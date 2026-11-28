@@ -1,3 +1,61 @@
+# MetaTreino 2027 RC 12 — Temas especiais, personalização, desafios e avatares
+
+**Etapa 1 — temas Ardósia e Natal.** Nenhuma etapa desta versão precisa publicar o `firestore.rules` (a escolha do tema já era salva na conta). Detalhes em `RELATORIO-RC12.md`.
+
+1. **Ardósia (permanente, Básico e Premium):** escuro suave, sem ser preto — azul-ardósia, cinza-pedra, verde-sálvia e branco suave. Cobre fundo, cartões, botões, campos, barras de progresso, janelas, seletores e os estados de sucesso, aviso e erro.
+2. **Natal (Básico e Premium, temporada):**
+   - cores: verde-pinheiro, dourado champanhe e branco quente; o vermelho aparece só no estado de erro;
+   - aparece de **1º de novembro a 1º de janeiro** (inclusive), pela data de Brasília, todo ano, sozinho;
+   - fora disso, some da escolha de temas. Quem estava com ele passa para o tema que usava antes, sem perder a escolha, e em 1º de novembro o Natal volta sozinho.
+3. **Enfeites de Natal (só com o tema Natal):**
+   - Início: estrela de Belém dourada e um pinheiro pequeno na ilustração do topo;
+   - outras abas: um fio de luzes fino no canto de cima, atrás do conteúdo.
+
+   Os enfeites ficam sem animação, não ficam sobre botões nem gráficos e somem com "Fundo decorativo" desligado. A cena especial de 24 e 25/12 continua como antes.
+4. **Nada mudou nos 10 temas antigos nem nas regras do Premium.** Os textos de "temas do Básico" agora citam Ardósia e, na temporada, Natal.
+
+**Etapa 2 — barra do modo de edição dos cards (Início e Progresso).**
+
+5. **Fundo sólido:** a barra usava a cor dos cartões, que é semitransparente, por isso o texto dos blocos aparecia por trás das instruções. Agora o fundo é opaco nos 12 temas.
+6. **Não cobre mais os blocos:**
+   - a barra fica encaixada no rodapé, no lugar da barra de abas;
+   - a barra de abas e o botão do assistente saem enquanto edita e voltam ao tocar em Concluir;
+   - o fim da tela ganha um espaço do tamanho exato da barra, então o último bloco sempre pode subir acima dela.
+7. **Instruções em linhas próprias** ("Segure e arraste para mudar a ordem" e "Toque no ✕ para esconder um bloco"). Os botões ficam numa área separada:
+   - Desfazer, Padrão e Mais opções numa linha;
+   - **Concluir** largo embaixo.
+8. **✕ maior e com anel de contraste**, legível em temas claros e escuros.
+9. **Animação:** a barra sobe suavemente ao entrar. Sem animação se o celular pede menos movimento.
+10. **Correção:** logo depois de arrastar um bloco, o primeiro toque numa janela (por exemplo, confirmar "Padrão") podia ser ignorado. Agora só é ignorado o toque que cai na própria tela editada.
+
+**Etapa 3 — desafio apagado, imagem do perfil e pisca-pisca de Natal.**
+
+11. **Desafio temático apagado some de vez.**
+    - Antes, o desafio saía do calendário, mas a inscrição continuava no app do aluno, e o Histórico mostrava "em andamento" para sempre (caso do "Teste Beta 2026 · 1/2 dias").
+    - Agora a inscrição em andamento sai do Início, de Desafios e do Histórico. A participação no servidor também sai.
+    - A remoção é sincronizada: o outro aparelho não traz de volta.
+    - Inscrições antigas que já tinham ficado órfãs são limpas do mesmo jeito.
+    - **Quem concluiu mantém a medalha.** Os desafios automáticos do calendário nunca são afetados.
+    - Só limpa quando a lista vem confirmada do servidor. Sem internet, nada é apagado.
+    - "Apagar personalização": quem estava participando continua no desafio automático que ela substituía.
+12. **Painel:** antes de apagar, a confirmação mostra quantos participantes há, quantos estão em andamento e quantos concluíram.
+13. **Imagem do perfil:** tocar na foto do Perfil (ou em "Alterar imagem") abre três opções.
+    - **Minha foto**, **Avatar MetaTreino** (18: 12 pessoas variadas e 6 de esporte) ou **Sem imagem** (inicial do nome).
+    - Prévia antes de salvar, inclusive da foto ("Usar esta foto?"). Trocar uma foto existente pede confirmação.
+    - Privacidade:
+      - a foto não é obrigatória e não fica pública;
+      - escolher avatar ou "Sem imagem" não apaga a foto guardada;
+      - "Apagar foto" é separado e pede confirmação;
+      - nenhum avatar é gerado a partir de foto.
+    - A ficha do aluno no painel mostra o que o aluno escolheu.
+    - Fica salvo na conta: volta igual depois de sair e entrar.
+14. **Natal:** as luzes piscam suavemente e as estrelas da cena do Início brilham.
+    - É só CSS, em poucos elementos pequenos.
+    - Para quando o celular está com "reduzir movimento" e quando o app vai para segundo plano.
+    - Só no tema Natal.
+
+---
+
 # MetaTreino 2027 RC 11 — Atualização 3: motor de orientações
 
 **Não precisa publicar o `firestore.rules`.** Nada é salvo de novo; o motor só lê os registros. Detalhes em `RELATORIO-RC11-MOTOR.md`. Testes no celular em `ROTEIRO-DE-TESTES.md`, seção 2027 RC 11.

@@ -2,6 +2,28 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
+## 00000. 2027 RC 12 — Etapa 3 (desafio apagado, imagem do perfil), em aparelho real
+1. No painel, criar um desafio de teste; com uma conta de aluno, entrar nele.
+2. No painel, apagar: a confirmação mostra "1 participante: 1 em andamento".
+3. No aluno, abrir o app com internet: o desafio some do Início, de Desafios e do Histórico. No segundo aparelho, também some (até sem reabrir, depois da sincronização).
+4. O antigo "Teste Beta 2026 · em andamento" já some ao abrir esta versão.
+5. Perfil → tocar na foto: escolher um avatar → Salvar. Depois Minha foto → escolher → prévia → Usar. Depois "Sem imagem". Sair e entrar: a escolha continua.
+6. Natal: as luzes piscam devagar, sem travar a rolagem. Com "remover animações" do Android ligado, ficam paradas.
+
+## 00000. 2027 RC 12 — Etapa 2 (barra da edição dos cards), em aparelho real
+1. Segurar um bloco no Início: a barra sobe no rodapé com fundo sólido (sem texto dos cards por trás). A barra de abas e o botão do assistente somem.
+2. Rolar até o fim: o último bloco sobe acima da barra.
+3. Esconder blocos até sobrarem 3, 2 e 1: os ✕ continuam visíveis; o último não sai.
+4. Arrastar um bloco e logo tocar em Padrão → Voltar ao padrão: funciona no primeiro toque.
+5. Concluir: a barra some e as abas voltam. Repetir no Progresso, num tema claro e num escuro.
+
+## 00000. 2027 RC 12 — Etapa 1 (temas Ardósia e Natal), em aparelho real
+1. Perfil → Aparência: Ardósia e Natal aparecem (em novembro e dezembro) também numa conta Básico.
+2. Escolher Ardósia e passar por Início, Treinos, Desafios, Progresso, Perfil, uma janela e um gráfico: tudo legível, sem cor fora do tema.
+3. Escolher Natal: estrela e pinheiro no topo do Início; fio de luzes discreto nas outras abas; desligar "Fundo decorativo" tira tudo.
+4. Mudar a data do celular para 2 de janeiro e abrir: volta o tema de antes e o Natal some da lista. Mudar para 1º de novembro: o Natal volta sozinho. Depois, voltar a data para automática.
+5. Em outro aparelho com a mesma conta: o tema escolhido vem junto.
+
 ## 00000. 2027 RC 11 — Atualização 3 (motor de orientações), em aparelho real
 Perfil deve mostrar "2027 RC 11".
 1. **Meta Assistente → "🧠 Recuperação e treino":** a resposta cita os seus registros reais (datas, esforço, km), diz "inclui estimativa" quando faltou o esforço e termina dizendo que não é diagnóstico.

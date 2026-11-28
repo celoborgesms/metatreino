@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 11 — app-plus.js
+// MetaTreino 2027 RC 12 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.11' };
+const MTP = { versao: '2027-rc.12' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -11188,7 +11188,7 @@ applyTheme = function(t, naoGuardar){
 };
 const _setThemeB40 = setTheme;
 setTheme = function(t){
-  if(!temaLiberado(t)){ mtPremiumAviso('temas', `O tema <b>${mtEsc(THEMES[normalizaTema(t)].nome)}</b> é do Premium. Os temas <b>Brasa</b> (escuro) e <b>Areia</b> (claro) continuam liberados.`); return; }
+  if(!temaLiberado(t)){ mtPremiumAviso('temas', `O tema <b>${mtEsc(THEMES[normalizaTema(t)].nome)}</b> é do Premium. Os temas <b>Brasa</b> (escuro), <b>Areia</b> (claro) e <b>Ardósia</b> continuam liberados${typeof natalTemporada === 'function' && natalTemporada() ? ', e o <b>Natal</b> nesta temporada' : ''}.`); return; }
   const r = _setThemeB40.apply(this, arguments);
   try{ state.prefs = state.prefs || {}; state.prefs.tema = normalizaTema(t); if(mtPremium()) delete state.prefs.temaPremium; saveData(); }catch(e){}
   return r;
@@ -11519,7 +11519,7 @@ openAparencia = function(){
       <div class="ap-name"><span>${mtEsc(t.nome)}</span>${k===cur?'<span style="color:var(--primary-2)">✓</span>':''}${trava||exclusivo?`<span class="pl-mini">${PL_EST}</span>`:''}</div><small style="color:var(--text-mute);font-size:11px;margin-top:-4px">${mtEsc(t.sub)}</small></button>`; };
   const deco = (typeof decoEnabled==='function') ? decoEnabled() : true;
   $('modal-inner').innerHTML = `<h3>Aparência</h3>
-    ${!prem ? `<div class="pl-faixa">No plano Básico: <b>Brasa</b> (escuro) e <b>Areia</b> (claro). Os outros temas são Premium. <a href="#" onclick="openPlanos();return false">Ver planos ›</a></div>` : ''}
+    ${!prem ? `<div class="pl-faixa">No plano Básico: <b>Brasa</b> (escuro), <b>Areia</b> (claro), <b>Ardósia</b>${typeof natalTemporada === 'function' && natalTemporada() ? ' e <b>Natal</b> (temporada)' : ''}. Os outros temas são Premium. <a href="#" onclick="openPlanos();return false">Ver planos ›</a></div>` : ''}
     <div class="mt-sec" style="margin-top:6px">Tema Noturno</div>
     <div class="ap-grid">${TEMAS_NOTURNOS.filter(k=>THEMES[k]).map(opt).join('')}</div>
     <div class="mt-sec">Tema Claro</div>
@@ -14217,7 +14217,7 @@ Object.assign(window, { mtMontagemErro, mtAtualizaVerificacao, openFormasDeEntra
 function _tcOrdem(){
   const base = (typeof TEMA_ORDEM_CAD !== 'undefined' ? TEMA_ORDEM_CAD : Object.keys(THEMES)).filter(k=>THEMES[k]);
   Object.keys(THEMES).forEach(k=>{ if(!base.includes(k)) base.push(k); });
-  return base;
+  return base.filter(k=>typeof temaVisivel !== 'function' || temaVisivel(k));   // RC 12: Natal só na temporada
 }
 function _tcPrevia(k){
   return `<div class="tc-prev" data-theme="${k}" aria-hidden="true">
@@ -24441,7 +24441,8 @@ document.addEventListener('contextmenu', e=>{ if(_edLp || ED.on || (ED._engole &
 // cliques: o que ativou a edição não conta; durante a edição, tocar num card não abre nada
 document.addEventListener('click', e=>{
   if(e.target.closest && e.target.closest('#ed-barra, .ed-x')) return;   // controles da edição sempre respondem
-  if(ED._engole && Date.now() - ED._engole < 900){ ED._engole = 0; e.preventDefault(); e.stopPropagation(); return; }
+  // RC 12: só engole o clique que cai na própria tela editada (antes podia engolir o 1º toque numa janela, ex.: confirmar "Padrão")
+  if(ED._engole && Date.now() - ED._engole < 900 && e.target.closest && e.target.closest('#scr-home, #scr-perf')){ ED._engole = 0; e.preventDefault(); e.stopPropagation(); return; }
   if(!ED.on) return;
   if(e.target.closest && e.target.closest('#' + ED.tela)){ e.preventDefault(); e.stopPropagation(); }
 }, true);
@@ -24470,7 +24471,7 @@ function mtEdicaoSai(){
   document.querySelectorAll('.ed-item, .ed-sub').forEach(e=>{ e.classList.remove('ed-item','ed-sub','ed-par','ed-foco'); e.style.animationDelay = ''; });
   document.querySelectorAll('.ed-x').forEach(x=>x.remove());
   const b = $('ed-barra'); if(b) b.remove();
-  document.documentElement.classList.remove('mt-editando');
+  document.documentElement.classList.remove('mt-editando'); document.documentElement.style.removeProperty('--ed-h');
   ED.on = false; ED.tela = null; ED.desfazer = null;
 }
 function _edDesenha(){
@@ -24487,12 +24488,16 @@ function _edDesenha(){
   let b = $('ed-barra');
   if(!b){ b = document.createElement('div'); b.id = 'ed-barra'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Editar ' + A.nome); document.body.appendChild(b); }
   const desk = document.documentElement.classList.contains('mt-desk');
-  b.innerHTML = `<div class="ed-dica">${desk ? '✕ esconde um bloco.' : 'Segure e arraste para mudar a ordem. ✕ esconde.'}</div>
+  // RC 12: barra sólida encaixada no rodapé (a barra de abas sai enquanto edita); instruções em linhas próprias
+  b.innerHTML = `<div class="ed-dica">${desk ? '' : '<span class="ed-dl"><span class="ed-ico" aria-hidden="true">⇅</span>Segure e arraste para mudar a ordem</span>'}
+      <span class="ed-dl"><span class="ed-ico ed-ico-x" aria-hidden="true">✕</span>Toque no ✕ para esconder um bloco</span></div>
     <div class="ed-bts">
       ${ED.desfazer ? `<button type="button" class="ed-b" onclick="mtEdicaoDesfaz()">Desfazer</button>` : ''}
       <button type="button" class="ed-b" onclick="mtEdicaoPadrao()">Padrão</button>
-      <button type="button" class="ed-b" onclick="mtEdicaoMais()">Mais opções</button>
-      <button type="button" class="ed-b ed-ok" onclick="mtEdicaoSai()">Concluir</button></div>`;
+      <button type="button" class="ed-b" onclick="mtEdicaoMais()">Mais opções</button></div>
+    <button type="button" class="ed-b ed-ok" onclick="mtEdicaoSai()">Concluir</button>`;
+  // espaço no fim da tela do tamanho real da barra: o último bloco sempre pode subir acima dela
+  requestAnimationFrame(()=>{ try{ document.documentElement.style.setProperty('--ed-h', Math.ceil(b.getBoundingClientRect().height) + 'px'); }catch(e){} });
 }
 function _edRegistra(A){ A = A || _edA(); if(A) ED.desfazer = A.foto(); }
 function _edSalva(A){ A = A || _edA(); saveData(); if(A) A.aplica(); requestAnimationFrame(_edDesenha); }
@@ -24600,18 +24605,32 @@ html.mt-lp #scr-home, html.mt-lp #scr-perf{-webkit-user-select:none;user-select:
 .ed-on .ed-sub{position:relative}
 @keyframes edBalanca{0%,100%{transform:rotate(-.32deg)}50%{transform:rotate(.32deg)}}
 @media (prefers-reduced-motion:reduce){.ed-on .ed-item{animation:none;outline:1px dashed var(--border);outline-offset:3px}}
-.ed-x{position:absolute;top:-9px;right:-7px;z-index:31;width:28px;height:28px;border-radius:50%;border:2px solid var(--bg,#0b0e12);background:var(--text,#f2f4f7);color:var(--bg,#0b0e12);
-  font-size:13px;font-weight:800;line-height:1;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;padding:0}
-.ed-x-sub{top:-6px;right:-4px;width:24px;height:24px;font-size:11px}
+.ed-x{position:absolute;top:-9px;right:-7px;z-index:31;width:30px;height:30px;border-radius:50%;border:2.5px solid var(--bg,#0b0e12);background:var(--text-strong,#fff);color:var(--bg,#0b0e12);
+  font-size:13px;font-weight:900;line-height:1;display:grid;place-items:center;box-shadow:0 0 0 1px var(--border-strong,rgba(255,255,255,.2)),0 3px 10px rgba(0,0,0,.40);cursor:pointer;padding:0}
+.ed-x::after{content:'';position:absolute;inset:-8px;border-radius:50%}
+html.tema-claro .ed-x{background:#1b2230;color:#fff;border-color:#fff}
+.ed-x-sub{top:-6px;right:-4px;width:26px;height:26px;font-size:11px}
 .ed-x:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-#ed-barra{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:900;max-width:560px;margin:0 auto;
-  background:var(--surface,#14181d);border:1px solid var(--border);border-radius:18px;padding:10px 10px 10px;box-shadow:0 12px 34px rgba(0,0,0,.45)}
-.ed-dica{font-size:12px;color:var(--text-dim);text-align:center;margin:0 0 8px}
-.ed-bts{display:flex;gap:6px}
-.ed-b{flex:1;min-width:0;height:40px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;padding:0 6px}
-.ed-b.ed-ok{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
-html.mt-desk #ed-barra{bottom:24px}
-html.mt-editando #scr-home .wrap, html.mt-editando #scr-perf .wrap{padding-bottom:150px}
+/* RC 12: fundo SÓLIDO (antes era a cor do cartão, que é semitransparente e deixava o texto dos blocos aparecer por trás) */
+#ed-barra{position:fixed;left:0;right:0;bottom:0;z-index:900;max-width:600px;margin:0 auto;
+  background:linear-gradient(var(--surface-2,#1b2027),var(--surface-2,#1b2027)),var(--bg,#0b0e12);
+  border:1px solid var(--border-strong,rgba(255,255,255,.18));border-bottom:0;border-radius:20px 20px 0 0;
+  padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 12px);box-shadow:0 -10px 30px rgba(0,0,0,.38);animation:edSobe .22s ease-out both}
+@keyframes edSobe{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.ed-dica{display:flex;flex-direction:column;gap:5px;margin:0 2px 10px;font-size:13px;line-height:1.3;color:var(--text,#eef1f4);font-weight:600}
+.ed-dl{display:flex;align-items:center;gap:8px;min-width:0}
+.ed-ico{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;background:var(--tint-primary,rgba(255,255,255,.1));color:var(--primary)}
+.ed-ico-x{background:var(--text-strong,#fff);color:var(--bg,#0b0e12);font-size:10px}
+html.tema-claro .ed-ico-x{background:#1b2230;color:#fff}
+.ed-bts{display:flex;gap:8px;margin-bottom:8px}
+.ed-b{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--border-strong,rgba(255,255,255,.18));background:var(--bg,#0b0e12);color:var(--text-strong,var(--text));font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.ed-b.ed-ok{display:block;width:100%;height:46px;font-size:15px;background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
+.ed-b:active{transform:scale(.98)}
+html.mt-editando:not(.mt-desk) #tabbar, html.mt-editando:not(.mt-desk) #ma-fab{transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .2s ease,opacity .2s ease}
+html.mt-desk #ed-barra{left:auto;right:24px;bottom:24px;width:420px;border-radius:18px;border-bottom:1px solid var(--border-strong,rgba(255,255,255,.18));padding-bottom:12px}
+html.mt-editando #scr-home .wrap, html.mt-editando #scr-perf .wrap{padding-bottom:calc(var(--ed-h,190px) + 20px)}
+@media (max-width:340px){.ed-b{font-size:12px}.ed-dica{font-size:12px}}
+@media (prefers-reduced-motion:reduce){#ed-barra{animation:none}}
 `;
   document.head.appendChild(s); })();
 Object.assign(window, { mtEdicaoEntra, mtEdicaoSai, mtEdicaoRemove, mtEdicaoDesfaz, mtEdicaoPadrao, mtEdicaoMais, ED });
@@ -24881,3 +24900,425 @@ mtGancho('openAssistant', { depois(){ try{ if(window._motNudgeId){ mtLS('mt_mot_
 (function(){ if(document.getElementById('mot-css')) return; const st = document.createElement('style'); st.id = 'mot-css';
   st.textContent = '.smart-por{display:block;margin-top:6px;font-size:12px;color:var(--text-mute);line-height:1.4}'; document.head.appendChild(st); })();
 Object.assign(window, { mtMotor, mtMotorRpe, mtExtrasEntre, mtMotorCorrida, mtMotorHTML, mtMotorHojeHome, respostaRecuperacao });
+// =====================================================================
+// 87. RC 12 — Etapa 1: temas Ardósia (permanente) e Natal (temporada)
+// ---------------------------------------------------------------------
+// • As cores ficam no index.html, como as de todos os temas (blocos [data-theme="ardosia"] / [data-theme="natal"]
+//   + os ajustes html[data-theme=...] de cartão, botão, campo, barra e janela). Nenhum tema antigo mudou.
+// • Os dois são GRATUITOS (Básico e Premium): entram em TEMAS_GRATIS. As regras do Premium para os outros
+//   temas continuam as mesmas (parte 36).
+// • Natal: aparece de 1º de novembro a 1º de janeiro (inclusive), pela data de Brasília, todo ano, sem
+//   atualizar o app. Fora da temporada:
+//     – some da escolha de temas (carrossel, grades, cadastro);
+//     – quem estava com ele passa para o tema que usava antes (ou Brasa), SEM apagar a escolha: a conta e o
+//       aparelho continuam guardando "natal", e em 1º de novembro ele volta sozinho;
+//     – o script do index.html faz a mesma conta antes de desenhar a tela (sem piscar a cor errada).
+// • Pisca-pisca nas luzes e brilho na estrela (CSS, só opacidade/escala; desligado com "reduzir movimento").
+// • Enfeites (só no tema Natal, na temporada): no Início, um pinheiro pequeno e a estrela de Belém na cena
+//   do topo; nas outras abas, um fio de luzes fino no alto, atrás do conteúdo. Nada sobre gráficos ou botões,
+//   pisca-pisca suave, e somem com "Fundo decorativo" desligado.
+// =====================================================================
+const NATAL_TZ = 'America/Sao_Paulo';
+function natalTemporada(d){
+  d = d || new Date(); let m, dia;
+  try{ const p = new Intl.DateTimeFormat('en-CA', { timeZone:NATAL_TZ, month:'numeric', day:'numeric' }).formatToParts(d);
+    m = +p.find(x=>x.type === 'month').value; dia = +p.find(x=>x.type === 'day').value; }
+  catch(e){ m = d.getMonth() + 1; dia = d.getDate(); }
+  return m === 11 || m === 12 || (m === 1 && dia === 1);
+}
+function temaVisivel(k){ return k !== 'natal' || natalTemporada(); }
+
+Object.assign(THEMES, {
+  ardosia: { nome:'Ardósia', sub:'Escuro suave · ardósia, pedra e sálvia', bar:'#1c242d', prev:{ bg:'#1c242d', a:'#86a7c8', b:'#9cc5a5', c:'#2f3a46' } },
+  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º/11 a 1º/1)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true }
+});
+['ardosia','natal'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
+if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); if(natalTemporada() && !TEMAS_NOTURNOS.includes('natal')) TEMAS_NOTURNOS.unshift('natal'); }
+if(typeof TEMA_ORDEM_CAD !== 'undefined'){
+  if(!TEMA_ORDEM_CAD.includes('ardosia')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('zepp') + 1), 0, 'ardosia');
+  if(natalTemporada() && !TEMA_ORDEM_CAD.includes('natal')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('ardosia') + 1), 0, 'natal');
+}
+try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os 12 temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e, de novembro a 1º de janeiro, o tema Natal.'; }catch(e){}
+
+// tema a usar quando o Natal não está na temporada: o de antes (se liberado) ou Brasa
+const NATAL_FORA_KEY = 'metatreino_tema_fora_natal';
+function temaForaNatal(){
+  let t = null;
+  try{ t = (state && state.prefs && state.prefs.temaForaNatal) || localStorage.getItem(NATAL_FORA_KEY); }catch(e){}
+  t = t && THEMES[t] && t !== 'natal' ? t : 'zepp';
+  try{ if(typeof temaLiberado === 'function' && !temaLiberado(t)) t = temaGratisDe(t); }catch(e){}
+  return t;
+}
+// aplicar: Natal fora da temporada vira o tema alternativo, sem gravar por cima da escolha "natal"
+const _applyThemeNatal = applyTheme;
+applyTheme = function(t, naoGuardar){
+  t = normalizaTema(t);
+  if(t === 'natal' && !natalTemporada()) return _applyThemeNatal.call(this, temaForaNatal(), true);
+  const r = _applyThemeNatal.call(this, t, naoGuardar);
+  try{ mtNatalEnfeites(); }catch(e){}
+  return r;
+};
+// tema em uso: fora da temporada, quem guardou "natal" está de fato com o alternativo
+const _currentThemeNatal = currentTheme;
+currentTheme = function(){ const t = _currentThemeNatal(); return t === 'natal' && !natalTemporada() ? temaForaNatal() : t; };
+// escolher: ao entrar no Natal, guarda o tema de antes (para a volta em janeiro)
+const _setThemeNatal = setTheme;
+setTheme = function(t){
+  const novo = normalizaTema(t), antes = currentTheme();
+  if(novo === 'natal' && !natalTemporada()){ toast('O tema Natal volta em 1º de novembro.'); return; }
+  if(novo === 'natal' && antes !== 'natal'){
+    try{ localStorage.setItem(NATAL_FORA_KEY, antes); state.prefs = state.prefs || {}; state.prefs.temaForaNatal = antes; }catch(e){}
+  }
+  return _setThemeNatal.apply(this, arguments);
+};
+
+// ---------- enfeites (só tema Natal, na temporada) ----------
+function _natalAtivo(){ try{ return document.documentElement.getAttribute('data-theme') === 'natal' && natalTemporada() && (typeof decoEnabled !== 'function' || decoEnabled()); }catch(e){ return false; } }
+// Início: pinheiro pequeno ao pé da montanha + estrela de Belém (estrela de quatro pontas com o raio de baixo
+// mais longo). Entra na cena do dia sem tirar clima, hora ou datas especiais.
+const NATAL_CENA = {
+  estrelaBelem: `<path class="c-acf nat-estrela" d="M372 5l1.4 5.6 5.6 1.4-5.6 1.4-1.4 13-1.4-13-5.6-1.4 5.6-1.4z"/>`,
+  pinheiro: `<path class="c-fill" d="M350 99l8-12h-4l7-10h-3l6-9 6 9h-3l7 10h-4l8 12z"/>`
+    + `<g class="c-luz"><circle cx="357" cy="91" r="1.3"/><circle cx="364" cy="84" r="1.3"/><circle cx="368" cy="93" r="1.3"/><circle cx="360" cy="78" r="1.1"/></g>`
+};
+if(typeof cenaInicio === 'function'){
+  const _cenaInicioNatal = cenaInicio;
+  cenaInicio = function(){
+    const r = _cenaInicioNatal.apply(this, arguments);
+    try{
+      if(!r || !_natalAtivo()) return r;
+      const extra = NATAL_CENA.estrelaBelem + (r.k === 'data-natal' ? '' : NATAL_CENA.pinheiro);
+      return Object.assign({}, r, { k: r.k + '-natal', svg: extra + r.svg });
+    }catch(e){ return r; }
+  };
+}
+// outras abas: fio de luzes no alto (atrás do conteúdo, sem toque)
+const NATAL_FIO = `<svg viewBox="0 0 240 60" fill="none" aria-hidden="true" focusable="false">
+  <path d="M2 6C56 36 118 36 172 12S228 1 238 4" stroke="var(--primary)" stroke-opacity=".38" stroke-width="1.1"/>
+  ${[[24,17,'--primary'],[52,25,'--prep'],[82,29,'--accent'],[112,28,'--primary'],[141,22,'--prep'],[168,14,'--accent'],[198,7,'--primary']].map(([x,y,c])=>
+    `<g class="nl" style="animation-delay:-${(x*37)%2600}ms"><circle cx="${x}" cy="${y+5}" r="5.5" fill="var(${c})" fill-opacity=".14"/><circle cx="${x}" cy="${y+5}" r="2.6" fill="var(${c})" fill-opacity=".9"/></g><rect x="${x-1.2}" y="${y}" width="2.4" height="2.4" rx=".6" fill="var(--text-mute)" fill-opacity=".7"/>`).join('')}
+  <path class="nat-estrela" d="M229 14l1.2 4.3 4.3 1.2-4.3 1.2-1.2 7-1.2-7-4.3-1.2 4.3-1.2z" fill="var(--primary)" fill-opacity=".8"/></svg>`;
+function mtNatalEnfeites(){
+  let el = document.getElementById('natal-orn');
+  if(!_natalAtivo()){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement('div'); el.id = 'natal-orn'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = NATAL_FIO; document.body.appendChild(el); }
+  const aba = (state && state.ui && state.ui.tab) || 'home';
+  el.classList.toggle('na-home', aba === 'home');
+}
+mtGancho('goTab', { depois(){ try{ mtNatalEnfeites(); }catch(e){} } });
+mtGancho('renderHome', { depois(){ try{ mtNatalEnfeites(); }catch(e){} } });
+
+// troca de tema pela conta (outro aparelho) e entrada no app: confere a temporada
+try{ applyTheme(_currentThemeNatal(), true); }catch(e){}   // "natal" guardado fora da temporada vira o tema alternativo
+
+(function(){ if(document.getElementById('natal-css')) return; const s = document.createElement('style'); s.id = 'natal-css';
+  s.textContent = `
+#natal-orn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 0px);right:0;width:min(56vw,240px);height:60px;z-index:0;pointer-events:none;opacity:.8}
+#natal-orn svg{width:100%;height:100%;display:block}
+#natal-orn.na-home, html.mt-desk #natal-orn, body.no-deco #natal-orn{display:none}
+#app-deco .c-luz{fill:var(--prep);fill-opacity:.9;stroke:none}
+[data-theme="natal"] #app-deco .c-acf{fill:var(--primary)}
+/* pisca-pisca e estrela brilhando: só opacidade/escala em poucos elementos pequenos (leve); para com "reduzir movimento"
+   e o navegador já pausa animações com o app em segundo plano */
+@keyframes natPisca{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes natBrilho{0%,100%{opacity:.6;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
+#natal-orn .nl{animation:natPisca 2.6s ease-in-out infinite}
+#app-deco .c-luz circle{animation:natPisca 2.2s ease-in-out infinite}
+#app-deco .c-luz circle:nth-child(2){animation-delay:-.7s}#app-deco .c-luz circle:nth-child(3){animation-delay:-1.3s}#app-deco .c-luz circle:nth-child(4){animation-delay:-1.8s}
+[data-theme="natal"] #app-deco .c-estrela{transform-box:fill-box;transform-origin:center;animation:natBrilho 3s ease-in-out infinite}
+[data-theme="natal"] #app-deco .c-estrela:nth-of-type(2n){animation-delay:-1s}[data-theme="natal"] #app-deco .c-estrela:nth-of-type(3n){animation-delay:-2s}
+.nat-estrela{transform-box:fill-box;transform-origin:center;animation:natBrilho 3.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){[data-theme="natal"] #app-deco .c-estrela,#natal-orn .nl,#app-deco .c-luz circle,.nat-estrela{animation:none}}
+`;
+  document.head.appendChild(s); })();
+Object.assign(window, { natalTemporada, temaVisivel, temaForaNatal, mtNatalEnfeites });
+// =====================================================================
+// 88. RC 12 — Etapa 3: desafio temático apagado some de vez + imagem do perfil (foto / avatar / nenhuma)
+// ---------------------------------------------------------------------
+// A) DESAFIO APAGADO PELO ADMINISTRADOR
+//   Antes: apagar o documento em desafiosTematicos tirava o desafio do calendário, mas a inscrição do aluno
+//   (state.eventos['adm-…']) continuava no estado dele e o "Histórico" mostrava "em andamento" para sempre.
+//   Agora:
+//   • o painel confere os participantes antes (quantos estão em andamento / concluíram) e mostra isso na
+//     confirmação; depois de apagar, tenta remover as participações em andamento (as concluídas ficam).
+//   • no aparelho do aluno, quando a lista de desafios vem CONFIRMADA DO SERVIDOR (nunca do cache offline), toda
+//     inscrição 'adm-…' que não existe mais no servidor e NÃO foi concluída é removida: some do Início, de
+//     Desafios, do Histórico e das conquistas, e a participação dele no servidor também é apagada.
+//     – Concluída = conquista legítima: a medalha e o registro ficam.
+//     – Desafios automáticos do calendário nunca são afetados (só chaves 'adm-').
+//     – "Personalização" apagada: a inscrição em andamento passa para o desafio automático que ela substituía.
+//   • Vale para inscrições antigas já órfãs e para o estado que chega de outro aparelho: a remoção grava uma marca
+//     (state.eventosApagados, sincronizada pela conta) para o outro aparelho — mesmo com a lista antiga em cache —
+//     não mostrar nem inscrever de novo o desafio apagado. Marcas com mais de 400 dias são descartadas.
+// B) IMAGEM DO PERFIL
+//   • Três escolhas: Minha foto, Avatar MetaTreino (coleção própria, em SVG) ou Sem imagem (inicial do nome).
+//   • Pré-visualização antes de salvar, inclusive da foto nova ("Usar esta foto?").
+//   • Privacidade: foto não é obrigatória; continua visível só para o aluno e para o treinador, como antes;
+//     escolher avatar ou "sem imagem" NÃO apaga a foto guardada (apagar é um botão separado, com confirmação);
+//     trocar uma foto existente pede confirmação; nenhum avatar é gerado a partir de foto.
+//   • Fica em state.user.profile (imgModo, avatar), salvo na conta: volta igual depois de sair e entrar.
+// =====================================================================
+
+// ---------------- A) desafio apagado ----------------
+let _evServidor = null;   // { ids:Set('adm-…'), antes:[docs do cache anterior] } — só quando a lista veio do servidor
+const _ehAdmKey = k=>String(k).startsWith('adm-');
+loadEventosCustom = async function(){
+  const antes = Array.isArray(evCustom) ? evCustom.slice() : [];
+  let snap = null, doServidor = false;
+  try{ snap = await db.collection('desafiosTematicos').get({ source:'server' }); doServidor = !(snap && snap.metadata && snap.metadata.fromCache); }
+  catch(e){ try{ snap = await db.collection('desafiosTematicos').get(); }catch(e2){ return; } }   // offline: segue com o cache, sem limpar nada
+  if(!snap) return;
+  const arr = []; snap.forEach(d=>{ const x = d.data(); if(x && x.inicio && x.fim) arr.push(Object.assign({ id:d.id }, x)); });
+  evCustom = arr; mtLS('mt_ev_custom', JSON.stringify(arr));
+  if(doServidor && navigator.onLine !== false){
+    const ids = new Set(); snap.forEach(d=>ids.add('adm-' + d.id));   // inclui os desativados: desativado ≠ apagado
+    _evServidor = { ids, antes };
+    try{ mtLimpaEventosOrfaos(); }catch(e){ console.log('limpeza de desafios:', e); }
+  }
+};
+function mtLimpaEventosOrfaos(){
+  if(!_evServidor || !state || !state.eventos) return [];
+  const tirados = [];
+  Object.keys(state.eventos).forEach(key=>{
+    if(!_ehAdmKey(key) || _evServidor.ids.has(key)) return;
+    const reg = state.eventos[key]; if(!reg) return;
+    if(reg.concluidoEm) return;                       // conquista legítima: fica
+    // personalização apagada: a inscrição continua no desafio automático que ela substituía
+    try{
+      const velho = (_evServidor.antes || []).find(c=>'adm-' + c.id === key);
+      const sub = velho && velho.substitui; const ev = sub && eventoPorKey(sub);
+      if(ev && !state.eventos[sub] && Date.now() < ev.fim){
+        const novo = Object.assign({}, reg, { nome:ev.nome, arte:ev.arte, ini:ev.ini, fim:ev.fim }); delete novo._sig;
+        state.eventos[sub] = novo;
+      }
+    }catch(e){}
+    delete state.eventos[key];
+    try{ if(state.eventosRecusados) delete state.eventosRecusados[key]; }catch(e){}
+    state.eventosApagados = state.eventosApagados || {}; state.eventosApagados[key] = Date.now();   // marca sincronizada: outro aparelho não readiciona
+    try{ if(fbUser) db.collection('desafiosTematicos').doc(key).collection('participantes').doc(uidDados()).delete().catch(()=>{}); }catch(e){}
+    tirados.push(key);
+  });
+  if(tirados.length){
+    try{ const lim = Date.now() - 400*86400000; Object.keys(state.eventosApagados).forEach(k=>{ if(state.eventosApagados[k] < lim) delete state.eventosApagados[k]; }); }catch(e){}
+    saveData();
+    try{ const t = state.ui && state.ui.tab; if(t === 'challenges') renderChallenges(); else if(t === 'home') renderHome(); }catch(e){}
+  }
+  return tirados;
+}
+// marcas de "desafio apagado" vindas de outro aparelho: tiram a inscrição em andamento daqui também, e o desafio
+// não volta a aparecer nem é inscrito de novo (ex.: aparelho que ainda tem a lista antiga em cache)
+function _evApagado(k){ return !!(state && state.eventosApagados && state.eventosApagados[k]); }
+function mtAplicaEventosApagados(){
+  if(!state || !state.eventos || !state.eventosApagados) return 0; let n = 0;
+  Object.keys(state.eventosApagados).forEach(k=>{ const r = state.eventos[k]; if(r && !r.concluidoEm){ delete state.eventos[k]; n++; } });
+  if(n){ saveData(); try{ const t = state.ui && state.ui.tab; if(t === 'challenges') renderChallenges(); else if(t === 'home') renderHome(); }catch(e){} }
+  return n;
+}
+const _todosEventosRC12 = todosEventos;
+todosEventos = function(){ return _todosEventosRC12.apply(this, arguments).filter(e=>!(e.custom && _evApagado(e.key))); };
+// estado que chega de outro aparelho / da nuvem passa pela mesma limpeza na próxima conferência
+const _checkEventosRC12 = checkEventos;
+checkEventos = function(){ try{ mtAplicaEventosApagados(); mtLimpaEventosOrfaos(); }catch(e){} return _checkEventosRC12.apply(this, arguments); };
+
+// painel: confere os participantes antes de apagar e limpa as participações em andamento depois
+apagarEventoAdmin = async function(id, personalizacao){
+  if(!mtAdmin()){ toast('🔒 Somente administradores.'); return; }
+  const key = 'adm-' + id; let total = 0, andando = 0, concl = 0, leu = false, docs = [];
+  try{ const sn = await db.collection('desafiosTematicos').doc(key).collection('participantes').get();
+    sn.forEach(d=>{ const x = d.data() || {}; docs.push({ id:d.id, concl:!!x.concluidoEm }); }); leu = true; }catch(e){}
+  total = docs.length; concl = docs.filter(d=>d.concl).length; andando = total - concl;
+  const resumo = leu ? (total ? `\n${total} participante${total>1?'s':''}: ${andando} em andamento, ${concl} concluíram.` : '\nNinguém entrou neste desafio.') : '';
+  appConfirm((personalizacao
+      ? 'A personalização sai e o desafio automático do calendário volta, com o texto e as datas originais.\nQuem estava participando continua no desafio automático. Quem já concluiu mantém a medalha.'
+      : 'O desafio sai da lista e some do app dos alunos (Início, Desafios e Histórico).\nQuem já concluiu mantém a medalha. Não dá para desfazer.') + resumo,
+    async ()=>{
+      try{ await db.collection('desafiosTematicos').doc(id).delete(); }
+      catch(e){ console.log(e); toast('⚠️ Não foi possível apagar. Confira a conexão e as regras do Firestore (desafiosTematicos).'); openAdminEventos(); return; }
+      // participações em andamento: remove o que as regras permitem (o resto cada aluno limpa ao abrir o app)
+      await Promise.all(docs.filter(d=>!d.concl).map(d=>db.collection('desafiosTematicos').doc(key).collection('participantes').doc(d.id).delete().catch(()=>{})));
+      toast(personalizacao ? 'Personalização apagada' : 'Desafio apagado');
+      await loadEventosCustom(); openAdminEventos();
+    }, { title: personalizacao ? 'Voltar ao automático?' : 'Apagar este desafio?', okLabel:'Apagar', danger:true, emo:'🗑️' });
+};
+
+// ---------------- B) imagem do perfil ----------------
+const AV_PELE = ['#f6d7c3','#eec0a0','#d9a07a','#b97b55','#8d5a3b','#5e3b27'];
+const AV_CAB = { preto:'#231a14', castanho:'#4a3020', ruivo:'#8a4a26', loiro:'#c9a36a', grisalho:'#a3a3a3' };
+// 12 pessoas (tons de pele, cabelos e estilos variados, roupa neutra) + 6 símbolos de esporte
+const AVATARES = [
+  { id:'p01', p:0, h:'curto',  c:'castanho', r:'#5b7a99', f:'#dfe8f1' },
+  { id:'p02', p:3, h:'crespo', c:'preto',    r:'#6f8f6a', f:'#e6efe3' },
+  { id:'p03', p:1, h:'longo',  c:'loiro',    r:'#8a6f9e', f:'#ece5f3' },
+  { id:'p04', p:5, h:'careca', c:'preto',    r:'#b0745c', f:'#f3e7df', barba:true },
+  { id:'p05', p:2, h:'coque',  c:'preto',    r:'#4f6d7a', f:'#e3eef0' },
+  { id:'p06', p:4, h:'bone',   c:'preto',    r:'#7d7d8a', f:'#ebeaf0' },
+  { id:'p07', p:1, h:'curto',  c:'ruivo',    r:'#6f8f6a', f:'#f3e7df', barba:true },
+  { id:'p08', p:4, h:'longo',  c:'preto',    r:'#b0745c', f:'#e6efe3' },
+  { id:'p09', p:2, h:'lenco',  c:'#5b7a99',  r:'#5b7a99', f:'#dfe8f1' },
+  { id:'p10', p:0, h:'curto',  c:'grisalho', r:'#4f6d7a', f:'#ebeaf0' },
+  { id:'p11', p:5, h:'coque',  c:'preto',    r:'#8a6f9e', f:'#ece5f3' },
+  { id:'p12', p:3, h:'crespo', c:'castanho', r:'#7d7d8a', f:'#e3eef0' },
+  { id:'s01', s:'corrida',  f:'#5f86a8' }, { id:'s02', s:'halter',   f:'#7b9a70' }, { id:'s03', s:'bike',  f:'#9b7aa8' },
+  { id:'s04', s:'natacao',  f:'#4f8a95' }, { id:'s05', s:'montanha', f:'#a9806a' }, { id:'s06', s:'pulso', f:'#7f7f95' }
+];
+const AV_POR_ID = {}; AVATARES.forEach(a=>{ AV_POR_ID[a.id] = a; });
+const AV_SIMB = {
+  corrida: '<circle cx="38" cy="15" r="4.2" fill="#fff"/><g stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M35 22l-5 11 7 5-3 10"/><path d="M25 27l7-4 6 3 5 6"/><path d="M30 33l-9 5"/></g>',
+  halter: '<rect x="20" y="30" width="24" height="4" rx="2" fill="#fff"/><rect x="14" y="23" width="6" height="18" rx="2" fill="#fff"/><rect x="44" y="23" width="6" height="18" rx="2" fill="#fff"/><rect x="9" y="27" width="4" height="10" rx="1.5" fill="#fff"/><rect x="51" y="27" width="4" height="10" rx="1.5" fill="#fff"/>',
+  bike: '<g stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"><circle cx="20" cy="38" r="8"/><circle cx="44" cy="38" r="8"/><path d="M20 38l8-12h10l6 12M28 26l6 12h-14M36 22h5"/></g>',
+  natacao: '<g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"><path d="M12 38c4 0 4-3 8-3s4 3 8 3 4-3 8-3 4 3 8 3 4-3 8-3"/><path d="M12 45c4 0 4-3 8-3s4 3 8 3 4-3 8-3 4 3 8 3 4-3 8-3" opacity=".6"/><path d="M22 31l9-7 8 5"/></g><circle cx="40" cy="22" r="3.5" fill="#fff"/>',
+  montanha: '<path d="M10 46l14-20 8 10 6-7 16 17z" fill="#fff"/><path d="M24 26l4 6-4-1-4 3z" fill="#a9806a" opacity=".5"/><circle cx="45" cy="18" r="3.5" fill="#fff"/>',
+  pulso: '<path d="M32 46s-16-9-16-20c0-5 4-9 9-9 3 0 5 2 7 4 2-2 4-4 7-4 5 0 9 4 9 9 0 11-16 20-16 20z" fill="#fff"/><path d="M18 31h8l3-5 4 9 3-4h10" stroke="#7f7f95" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'
+};
+function mtAvatarSvg(id){
+  const a = AV_POR_ID[id]; if(!a) return '';
+  const abre = `<svg class="mt-av" viewBox="0 0 64 64" role="img" aria-label="Avatar" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="32" fill="${a.f}"/>`;
+  if(a.s) return abre + (AV_SIMB[a.s] || '') + '</svg>';
+  const pele = AV_PELE[a.p] || AV_PELE[0], cab = AV_CAB[a.c] || a.c;
+  let atras = '', frente = '';
+  if(a.h === 'longo') { atras = `<path d="M19 29c0-10 6-17 13-17s13 7 13 17v15c-3 2-6 2-8 1V29H27v16c-2 1-5 1-8-1z" fill="${cab}"/>`; frente = `<path d="M20.5 26c1-8 6-12.5 11.5-12.5S42.5 18 43.5 26c-4-3.5-7.5-5-11.5-5s-7.5 1.5-11.5 5z" fill="${cab}"/>`; }
+  if(a.h === 'curto') frente = `<path d="M20.5 27c-.5-9 5-14.5 11.5-14.5S44 18 43.5 27c-2-4.5-6-7-11.5-7s-9.5 2.5-11.5 7z" fill="${cab}"/>`;
+  if(a.h === 'crespo'){ atras = `<ellipse cx="32" cy="21" rx="16" ry="13" fill="${cab}"/>`; }
+  if(a.h === 'coque') { atras = `<circle cx="32" cy="10.5" r="5.5" fill="${cab}"/>`; frente = `<path d="M20.5 26c.5-8 5.5-12.5 11.5-12.5S43 18 43.5 26c-3-3.5-7-5-11.5-5s-8.5 1.5-11.5 5z" fill="${cab}"/>`; }
+  if(a.h === 'bone')  { frente = `<path d="M20.5 23c.5-7 5.5-11 11.5-11s11 4 11.5 11z" fill="${a.r}"/><path d="M31 21.5h18c0 2.2-1.4 3.5-3.6 3.5H31z" fill="${a.r}"/><path d="M20.5 23h23" stroke="#000" stroke-opacity=".15"/>`; }
+  if(a.h === 'lenco') { atras = `<path d="M18.5 31c0-12 6-19 13.5-19s13.5 7 13.5 19v9c0 4-3 7-7 7.5H25.5c-4-.5-7-3.5-7-7.5z" fill="${cab}"/>`; }
+  const rosto = a.h === 'lenco' ? `<ellipse cx="32" cy="29" rx="9.5" ry="11" fill="${pele}"/>` : `<ellipse cx="32" cy="27.5" rx="11" ry="12.5" fill="${pele}"/>`;
+  const barba = a.barba ? `<path d="M21.5 29c1 8.5 5 13 10.5 13s9.5-4.5 10.5-13c-2 3-5.5 4.5-10.5 4.5S23.5 32 21.5 29z" fill="${cab}"/>` : '';
+  const olhos = `<circle cx="28" cy="28.5" r="1.25" fill="#2b2420" fill-opacity=".8"/><circle cx="36" cy="28.5" r="1.25" fill="#2b2420" fill-opacity=".8"/>`;
+  const boca = a.barba ? '' : `<path d="M29 34.2c1.8 1.3 4.2 1.3 6 0" stroke="#2b2420" stroke-opacity=".55" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
+  return abre + atras + `<path d="M9 64c0-13 10.5-21 23-21s23 8 23 21z" fill="${a.r}"/><rect x="27.5" y="36" width="9" height="9" rx="3" fill="${pele}"/>`
+    + rosto + barba + frente + olhos + boca + '</svg>';
+}
+function mtImgModo(p){
+  p = p || {};
+  if(p.imgModo === 'foto' || p.imgModo === 'avatar' || p.imgModo === 'nenhuma') return p.imgModo;
+  return p.photo ? 'foto' : (p.avatar && AV_POR_ID[p.avatar] ? 'avatar' : 'nenhuma');   // contas antigas: como antes
+}
+// usado também na ficha do aluno no painel (app.js): devolve '' para manter o comportamento antigo (foto)
+function mtAvatarDoPerfil(p, fotoOk){
+  const m = mtImgModo(p);
+  if(m === 'avatar' && p && AV_POR_ID[p.avatar]) return mtAvatarSvg(p.avatar);
+  if(m === 'nenhuma' || (m === 'foto' && !fotoOk)) return mtEsc(String((p && p.nickname) || '?').charAt(0).toUpperCase());
+  return '';
+}
+const _renderAvatarRC12 = renderAvatar;
+renderAvatar = function(id){
+  const el = $(id); if(!el) return;
+  const p = (state.user && state.user.profile) || {}; const m = mtImgModo(p);
+  if(m === 'avatar' && AV_POR_ID[p.avatar]){ el.innerHTML = mtAvatarSvg(p.avatar); return; }
+  if(m === 'nenhuma' || !p.photo){ el.textContent = (firstName() || 'A').charAt(0).toUpperCase(); return; }
+  return _renderAvatarRC12.apply(this, arguments);
+};
+function _ipRedesenhaTodos(){ ['pf-avatar','home-avatar','desk-avatar'].forEach(i=>{ try{ renderAvatar(i); }catch(e){} }); }
+
+// janela "Imagem do perfil"
+let _ip = null;
+function mtImagemPerfil(){
+  if(!state.user) return;
+  const p = state.user.profile || {};
+  if(!_ip) _ip = { modo: mtImgModo(p), avatar: AV_POR_ID[p.avatar] ? p.avatar : null };
+  const temFoto = !!p.photo;
+  const prev = _ip.modo === 'avatar' && _ip.avatar ? mtAvatarSvg(_ip.avatar)
+    : (_ip.modo === 'foto' && temFoto ? `<img src="${String(p.photo).replace(/"/g,'%22')}" alt="">` : mtEsc((firstName() || 'A').charAt(0).toUpperCase()));
+  const aba = (m, t)=>`<button type="button" class="ip-seg${_ip.modo === m ? ' on' : ''}" onclick="_ipModo('${m}')">${t}</button>`;
+  let corpo = '';
+  if(_ip.modo === 'foto') corpo = temFoto
+    ? `<p class="mt-muted ip-txt">Sua foto aparece no seu perfil e para o seu treinador, como antes. Ela não fica pública.</p>
+       <div class="ip-2"><button type="button" class="btn btn-ghost" onclick="_ipEscolheFoto()">Trocar foto</button><button type="button" class="btn btn-ghost ip-del" onclick="_ipApagaFoto()">Apagar foto</button></div>`
+    : `<p class="mt-muted ip-txt">Escolha uma foto do celular. Ela não é obrigatória e não fica pública.</p>
+       <button type="button" class="btn btn-ghost btn-block" onclick="_ipEscolheFoto()">Escolher foto</button>`;
+  if(_ip.modo === 'avatar') corpo = `<div class="ip-grade" role="listbox" aria-label="Avatares">${AVATARES.map(a=>`<button type="button" role="option" aria-selected="${_ip.avatar === a.id}" class="ip-av${_ip.avatar === a.id ? ' on' : ''}" data-av="${a.id}" onclick="_ipAvatar('${a.id}')">${mtAvatarSvg(a.id)}</button>`).join('')}</div>
+    ${temFoto ? '<p class="mt-muted ip-txt" style="margin-top:8px">Sua foto continua guardada só na sua conta; dá para voltar a ela depois.</p>' : ''}`;
+  if(_ip.modo === 'nenhuma') corpo = `<p class="mt-muted ip-txt">Mostra só a inicial do seu nome.${temFoto ? ' Sua foto continua guardada só na sua conta.' : ''}</p>`;
+  $('modal-inner').innerHTML = `<h3>Imagem do perfil</h3>
+    <div class="ip-prev profile-avatar" id="ip-prev">${prev}</div>
+    <div class="ip-segs">${aba('foto','Minha foto')}${aba('avatar','Avatar')}${aba('nenhuma','Sem imagem')}</div>
+    <div class="ip-corpo">${corpo}</div>
+    <button type="button" class="btn btn-primary btn-block" id="ip-salvar" onclick="_ipSalva()">Salvar</button>
+    <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="_ip=null; closeModal()">Cancelar</button>`;
+  $('modal-back').classList.add('on');
+}
+function _ipModo(m){ _ip.modo = m; if(m === 'avatar' && !_ip.avatar) _ip.avatar = AVATARES[0].id; mtImagemPerfil(); }
+function _ipAvatar(id){ _ip.avatar = id; mtImagemPerfil(); }
+function _ipSalva(){
+  const p = state.user.profile = state.user.profile || {};
+  if(_ip.modo === 'foto' && !p.photo){ toast('Escolha uma foto primeiro.'); return; }
+  if(_ip.modo === 'avatar' && !AV_POR_ID[_ip.avatar]){ toast('Escolha um avatar.'); return; }
+  p.imgModo = _ip.modo; if(_ip.modo === 'avatar') p.avatar = _ip.avatar;
+  _ip = null; saveData(); try{ syncToCloud(); }catch(e){}
+  closeModal(); _ipRedesenhaTodos(); try{ renderProfile(); }catch(e){}
+  toast('✅ Imagem do perfil salva');
+}
+function _ipEscolheFoto(){ const i = $('photo-input'); if(i){ i.value = ''; i.click(); } }
+function _ipApagaFoto(){
+  appConfirm('A foto sai da sua conta. Depois dá para escolher outra, usar um avatar ou ficar sem imagem.', ()=>{
+    const p = state.user.profile || {}; p.photo = null; delete p.fotoLeve; if(p.imgModo === 'foto') p.imgModo = 'nenhuma';
+    _ip = null; saveData(); try{ syncToCloud(); }catch(e){}
+    _ipRedesenhaTodos(); try{ renderProfile(); }catch(e){}
+    toast('🗑️ Foto apagada'); setTimeout(mtImagemPerfil, 80);
+  }, { title:'Apagar a foto?', emo:'🗑️', okLabel:'Apagar foto', danger:true });
+}
+// foto nova: recorta e reduz como antes (160 px), mas pergunta antes de usar (e avisa se vai trocar a atual)
+let _ipNova = null;
+onPhotoPicked = function(ev){
+  const f = ev && ev.target && ev.target.files && ev.target.files[0]; if(!f) return;
+  if(!/^image\//.test(f.type || 'image/')){ toast('Escolha um arquivo de imagem.'); return; }
+  const rd = new FileReader();
+  rd.onload = e=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const c = document.createElement('canvas'); const sz = 160; c.width = c.height = sz;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s)/2, (img.height - s)/2, s, s, 0, 0, sz, sz);
+      _ipNova = c.toDataURL('image/jpeg', 0.82);
+      const atual = state.user && state.user.profile && state.user.profile.photo;
+      $('modal-inner').innerHTML = `<h3>${atual ? 'Trocar a foto atual?' : 'Usar esta foto?'}</h3>
+        <div class="ip-compara">${atual ? `<div><div class="profile-avatar ip-prev ip-peq"><img src="${String(atual).replace(/"/g,'%22')}" alt=""></div><small>Atual</small></div><span aria-hidden="true">→</span>` : ''}
+          <div><div class="profile-avatar ip-prev" id="ip-nova"><img src="${_ipNova}" alt=""></div><small>Nova</small></div></div>
+        <p class="mt-muted ip-txt" style="text-align:center">Fica no seu perfil e para o seu treinador. Não fica pública.</p>
+        <button type="button" class="btn btn-primary btn-block" id="ip-usar" onclick="_ipUsaFoto()">${atual ? 'Trocar foto' : 'Usar esta foto'}</button>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="_ipNova=null; mtImagemPerfil()">Cancelar</button>`;
+      $('modal-back').classList.add('on');
+    };
+    img.onerror = ()=>toast('Não consegui abrir essa imagem.');
+    img.src = e.target.result;
+  };
+  rd.readAsDataURL(f);
+};
+function _ipUsaFoto(){
+  if(!_ipNova) return;
+  const p = state.user.profile = state.user.profile || {};
+  p.photo = _ipNova; p.fotoLeve = 1; p.imgModo = 'foto'; _ipNova = null; _ip = null;
+  saveData(); try{ syncToCloud(); }catch(e){}
+  closeModal(); _ipRedesenhaTodos(); try{ renderProfile(); }catch(e){}
+  toast('✅ Foto atualizada');
+}
+pickPhoto = function(){ _ip = null; mtImagemPerfil(); };
+mtGancho('renderProfile', { depois(){ try{
+  const rp = $('pf-remove-photo'); if(!rp) return;
+  rp.textContent = 'Alterar imagem'; rp.style.display = 'block'; rp.style.color = 'var(--primary)'; rp.onclick = ()=>{ _ip = null; mtImagemPerfil(); };
+}catch(e){} } });
+
+(function(){ if(document.getElementById('ip-css')) return; const s = document.createElement('style'); s.id = 'ip-css';
+  s.textContent = `
+.profile-avatar svg.mt-av,#home-avatar svg.mt-av,#desk-avatar svg.mt-av{width:100%;height:100%;display:block}
+.ip-prev{width:88px;height:88px;margin:4px auto 12px;overflow:hidden;font-size:34px}
+.ip-prev img,.ip-prev svg{width:100%;height:100%;object-fit:cover;display:block}
+.ip-peq{width:64px;height:64px;font-size:24px}
+.ip-segs{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2);border:1px solid var(--border);margin-bottom:12px}
+.ip-seg{flex:1;min-width:0;height:38px;border:0;border-radius:10px;background:transparent;color:var(--text-dim);font:inherit;font-size:12.5px;white-space:nowrap;padding:0 4px;font-weight:700;cursor:pointer}
+.ip-seg.on{background:var(--primary);color:var(--on-primary)}
+.ip-corpo{min-height:64px;margin-bottom:12px}
+.ip-txt{font-size:12.5px;margin:0 0 10px;line-height:1.4}
+.ip-2{display:flex;gap:8px}.ip-2 .btn{flex:1}.ip-del{color:var(--danger-soft)!important}
+.ip-grade{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ip-av{aspect-ratio:1;padding:0;border-radius:50%;border:2px solid transparent;background:none;cursor:pointer;overflow:hidden;display:block}
+.ip-av svg{width:100%;height:100%;display:block}
+.ip-av.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--primary)}
+.ip-av:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.ip-compara{display:flex;align-items:center;justify-content:center;gap:14px;text-align:center;color:var(--text-dim)}
+.ip-compara small{display:block;font-size:11.5px;margin-top:-6px}
+@media (max-width:350px){.ip-grade{grid-template-columns:repeat(5,1fr)}}
+`;
+  document.head.appendChild(s); })();
+Object.assign(window, { mtLimpaEventosOrfaos, mtAplicaEventosApagados, mtAvatarSvg, mtImgModo, mtAvatarDoPerfil, mtImagemPerfil, _ipModo, _ipAvatar, _ipSalva, _ipEscolheFoto, _ipApagaFoto, _ipUsaFoto, AVATARES });

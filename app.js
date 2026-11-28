@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 11 =====
-const APP_VERSION = '2027-rc.11';
+// ===== MetaTreino 2027 RC 12 =====
+const APP_VERSION = '2027-rc.12';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -11142,7 +11142,7 @@ function openStudent(email){
   $('stud-tag').textContent = 'Aluno · '+email;
   $('stud-content').innerHTML = `
     <div class="profile-head">
-      <div class="profile-avatar" style="overflow:hidden">${fotoOk?`<img src="${fotoOk}" alt="">`:E(String(p?.nickname||u?.nome||'?').charAt(0).toUpperCase())}</div>
+      <div class="profile-avatar" style="overflow:hidden">${(typeof mtAvatarDoPerfil === 'function' && mtAvatarDoPerfil(p, fotoOk)) || (fotoOk?`<img src="${fotoOk}" alt="">`:E(String(p?.nickname||u?.nome||'?').charAt(0).toUpperCase()))}</div>
       <div><div class="profile-name">${E(p?.nickname||u?.nome||'—')}</div><div class="profile-email">${E(email)}</div><div class="profile-tag">${a.active?'🎫 Ativo':'🔒 Bloqueado'} · ${daysLbl}</div></div>
     </div>
 
