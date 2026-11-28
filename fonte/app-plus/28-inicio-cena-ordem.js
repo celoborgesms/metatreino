@@ -83,7 +83,7 @@ function cenaInicio(){
       vespera: ceuData + paisagem(true) + CENA.cronometro,
       aniversario: ceuData + paisagem(true) + CENA.baloes,
       anonovo: estrelas + CENA.fogos(272, 24, 13) + CENA.fogos(306, 12, 8) + CENA.fogos(372, 38, 10) + paisagem(true),
-      natal: (noite ? estrelas : '') + CENA.serraFundo + CENA.montanha + CENA.bandeira + CENA.natal + CENA.frente
+      natal: (noite ? estrelas : '') + CENA.serraFundo + CENA.montanha + CENA.bandeira + CENA.frente + CENA.natal   // RC 13/15: presépio na frente do chão
     }[data];
     return { k:'data-'+data, svg: corpo };
   }
