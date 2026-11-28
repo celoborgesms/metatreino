@@ -20,7 +20,7 @@ const CENA = {
   bandeira: `<path class="c-ac" d="M336 30V10" stroke-width="2"/><path class="c-acf" d="M336 10h17l-5 5 5 5h-17z"/>`,
   trilha: `<path class="c-ac" d="M286 100c10-6 18-12 24-20s12-16 18-24 6-14 8-24" stroke-width="1.8" stroke-dasharray="1.5 6" stroke-opacity=".75"/>`,
   sol: (x, y, r)=>`<circle class="c-halo" cx="${x}" cy="${y}" r="${r*1.9}"/><circle class="c-astro" cx="${x}" cy="${y}" r="${r}"/>`
-    + `<path class="c-raio" d="${[0,45,90,135,180,225,270,315].map(g=>{ const a = g*Math.PI/180, r1 = r+5, r2 = r+9; return `M${(x+Math.cos(a)*r1).toFixed(1)} ${(y+Math.sin(a)*r1).toFixed(1)}L${(x+Math.cos(a)*r2).toFixed(1)} ${(y+Math.sin(a)*r2).toFixed(1)}`; }).join('')}"/>`,
+    + `<path class="c-raio c-gira" d="${[0,45,90,135,180,225,270,315].map(g=>{ const a = g*Math.PI/180, r1 = r+5, r2 = r+9; return `M${(x+Math.cos(a)*r1).toFixed(1)} ${(y+Math.sin(a)*r1).toFixed(1)}L${(x+Math.cos(a)*r2).toFixed(1)} ${(y+Math.sin(a)*r2).toFixed(1)}`; }).join('')}"/>`,
   // sol no horizonte (amanhecer e fim de tarde): só a metade de cima, com o brilho espalhado na linha do horizonte
   solBaixo: (x, y, r)=>`<ellipse class="c-halo" cx="${x}" cy="${y}" rx="${r*3.2}" ry="${r*1.5}"/><path class="c-astro" d="M${x-r} ${y}a${r} ${r} 0 0 1 ${r*2} 0z"/>`
     + `<path class="c-raio" d="M${x} ${y-r-5}v-5M${x-r-3} ${y-r+3}l-4-4M${x+r+3} ${y-r+3}l4-4M${x-r-6} ${y-1}h-5M${x+r+6} ${y-1}h5"/>`,
@@ -28,9 +28,9 @@ const CENA = {
   estrela: (x, y, s)=>`<path class="c-estrela" d="M${x} ${y-s}Q${x} ${y} ${x+s} ${y}Q${x} ${y} ${x} ${y+s}Q${x} ${y} ${x-s} ${y}Q${x} ${y} ${x} ${y-s}z"/>`,
   nuvem: (x, y, k)=>{ k = k || 1; const f = n=>+(n*k).toFixed(1);
     return `<path class="c-nuvem" d="M${x-f(26)} ${y+f(10)}h${f(50)}a${f(11)} ${f(11)} 0 0 0 0-${f(22)}a${f(15)} ${f(15)} 0 0 0-${f(28)}-${f(5)}a${f(11)} ${f(11)} 0 0 0-${f(22)} ${f(27)}z"/>`; },
-  chuva: (x, y)=>`<path class="c-chuva" d="M${x-14} ${y+16}l-3 9M${x-4} ${y+16}l-3 9M${x+6} ${y+16}l-3 9M${x+16} ${y+16}l-3 9M${x-9} ${y+29}l-2 6M${x+1} ${y+29}l-2 6M${x+11} ${y+29}l-2 6"/>`,
-  garoa: (x, y)=>`<path class="c-chuva" d="M${x-12} ${y+16}v3M${x-2} ${y+18}v3M${x+8} ${y+16}v3M${x-7} ${y+26}v3M${x+3} ${y+28}v3M${x+13} ${y+25}v3"/>`,
-  raio: (x, y)=>`<path class="c-acf" d="M${x+3} ${y+13}l-9 13h7l-4 12 11-15h-7l4-10z"/>`,
+  chuva: (x, y)=>`<path class="c-chuva" d="M${x-14} ${y+16}l-3 9M${x+6} ${y+16}l-3 9M${x+1} ${y+29}l-2 6"/><path class="c-chuva c-chuva2" d="M${x-4} ${y+16}l-3 9M${x+16} ${y+16}l-3 9M${x-9} ${y+29}l-2 6M${x+11} ${y+29}l-2 6"/>`,   // RC 13: dois grupos (animação defasada)
+  garoa: (x, y)=>`<path class="c-chuva" d="M${x-12} ${y+16}v3M${x+8} ${y+16}v3M${x+3} ${y+28}v3"/><path class="c-chuva c-chuva2" d="M${x-2} ${y+18}v3M${x-7} ${y+26}v3M${x+13} ${y+25}v3"/>`,
+  raio: (x, y)=>`<path class="c-acf c-relampago" d="M${x+3} ${y+13}l-9 13h7l-4 12 11-15h-7l4-10z"/>`,
   neve: (x, y)=>`<g class="c-floco">${[[-12,18],[0,23],[12,18],[-6,31],[7,33]].map(([a,b])=>`<circle cx="${x+a}" cy="${y+b}" r="1.8"/>`).join('')}</g>`,
   nevoa: `<path class="c-nevoa" d="M232 70c16-4 28 4 44 0s28-4 44 0 28 4 44 0 20-3 26-2M216 82c16-4 28 4 44 0s28-4 44 0 28 4 44 0 28-4 42-2M244 94c16-4 28 4 44 0s28-4 44 0 28 4 44 0"/>`,
   // datas

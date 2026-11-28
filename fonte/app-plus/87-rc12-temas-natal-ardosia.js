@@ -11,8 +11,8 @@
 //     – quem estava com ele passa para o tema que usava antes (ou Brasa), SEM apagar a escolha: a conta e o
 //       aparelho continuam guardando "natal", e em 1º de novembro ele volta sozinho;
 //     – o script do index.html faz a mesma conta antes de desenhar a tela (sem piscar a cor errada).
-// • Pisca-pisca nas luzes e brilho na estrela (CSS, só opacidade/escala; desligado com "reduzir movimento").
-// • Enfeites (só no tema Natal, na temporada): no Início, um pinheiro pequeno e a estrela de Belém na cena
+// • Pisca-pisca nas luzes e brilho na estrela: animações na parte 89 (RC 13), com a mesma pausa das animações de clima.
+// • Enfeites (só no tema Natal, na temporada): no Início, presépio (estrela de Belém + lapinha) e um pinheiro pequeno na cena
 //   do topo; nas outras abas, um fio de luzes fino no alto, atrás do conteúdo. Nada sobre gráficos ou botões,
 //   pisca-pisca suave, e somem com "Fundo decorativo" desligado.
 // =====================================================================
@@ -72,37 +72,77 @@ setTheme = function(t){
 
 // ---------- enfeites (só tema Natal, na temporada) ----------
 function _natalAtivo(){ try{ return document.documentElement.getAttribute('data-theme') === 'natal' && natalTemporada() && (typeof decoEnabled !== 'function' || decoEnabled()); }catch(e){ return false; } }
-// Início: pinheiro pequeno ao pé da montanha + estrela de Belém (estrela de quatro pontas com o raio de baixo
-// mais longo). Entra na cena do dia sem tirar clima, hora ou datas especiais.
+// Início (RC 13): o centro da decoração de Natal é o presépio — a estrela de Belém no alto, com um feixe de luz
+// bem fraco descendo até a lapinha (Maria, José e o Menino na manjedoura, só em silhueta), ao pé da montanha do
+// MetaTreino. Ao lado, um pinheiro pequeno com poucas luzes douradas. Tudo no canto direito da cena, longe do
+// texto, sem palavras nem versículos (respeita quem não é cristão). Entra na cena do dia sem tirar clima nem hora.
+// Só no tema Natal (RC 14). A estrela de Belém é sempre amarela-dourada, igual em qualquer horário.
 const NATAL_CENA = {
-  estrelaBelem: `<path class="c-acf nat-estrela" d="M372 5l1.4 5.6 5.6 1.4-5.6 1.4-1.4 13-1.4-13-5.6-1.4 5.6-1.4z"/>`,
-  pinheiro: `<path class="c-fill" d="M350 99l8-12h-4l7-10h-3l6-9 6 9h-3l7 10h-4l8 12z"/>`
-    + `<g class="c-luz"><circle cx="357" cy="91" r="1.3"/><circle cx="364" cy="84" r="1.3"/><circle cx="368" cy="93" r="1.3"/><circle cx="360" cy="78" r="1.1"/></g>`
+  feixe: `<path class="nat-feixe" d="M364.7 22L351 66h27l-11.3-44z"/>`,
+  estrelaBelem: `<path class="c-acf nat-estrela" d="M366 1.5l1.4 5 5 1.4-5 1.4-1.4 13-1.4-13-5-1.4 5-1.4z"/>`,
+  arvore: `<g class="c-arvore-g" transform="translate(333 100) scale(.7) translate(-373 -100)">`
+    + `<rect class="c-tronco" x="371.2" y="95" width="3.6" height="5" rx="1"/>`
+    + `<path class="c-arvore" d="M357.5 96.5c5 2.4 26 2.4 31 0L374.6 72.5h-3.2z"/>`
+    + `<path class="c-arvore c-arvore2" d="M360.5 83c4.4 2 20.6 2 25 0L374.3 63.5h-2.6z"/>`
+    + `<path class="c-arvore c-arvore3" d="M363.8 70.5c3.6 1.5 15 1.5 18.4 0L374 56h-2z"/>`
+    + `<path class="c-fita" d="M361 91c6 2.6 16 2.4 24-1.4M363.5 78.5c5 2 12 1.8 18-1.2"/>`
+    + `<g class="c-luzes"><circle cx="365" cy="92.6" r="1.6"/><circle cx="381" cy="91.2" r="1.6"/><circle cx="373" cy="85.6" r="1.5"/><circle cx="368" cy="79.6" r="1.5"/><circle cx="378.5" cy="78.2" r="1.5"/><circle cx="373" cy="66" r="1.4"/></g></g>`,
+  presepio: `<g class="nat-presepio">`
+    + `<path class="nat-lapa" d="M346 71.2L364 61.8l18 9.4V97h-36z"/>`
+    + `<circle class="nat-luz" cx="364" cy="87" r="8"/>`
+    + `<path class="nat-viga" d="M347.2 71.6V97M380.8 71.6V97"/>`
+    + `<path class="nat-teto" d="M341.5 72.4L364 60.6l22.5 11.8"/>`
+    + `<path class="nat-fig" d="M349.2 97c-.2-6.4 1-10.6 3.4-12 2.6.4 4.2 2.8 4.8 5.6l-2 1.4 1.4 5z"/><circle class="nat-fig" cx="352.6" cy="81.6" r="2.3"/>`
+    + `<path class="nat-fig" d="M372 97l.9-14.2c.9-1.7 4.8-1.7 5.7 0l.9 14.2z"/><circle class="nat-fig" cx="375.7" cy="78.6" r="2.4"/><path class="nat-cajado" d="M381.4 97V76.2c0-1.4 1.6-1.8 2.2-.6"/>`
+    + `<path class="nat-manj" d="M357.4 89.6h13.2l-2.1 5h-9z"/><ellipse class="nat-bebe" cx="364" cy="88.4" rx="3.6" ry="1.8"/>`
+    + `</g>`
 };
+NATAL_CENA.tudo = NATAL_CENA.feixe + NATAL_CENA.estrelaBelem;          // céu: atrás da paisagem
+NATAL_CENA.chao = NATAL_CENA.arvore + NATAL_CENA.presepio;              // chão: na frente da montanha
+// RC 14: o presépio é só do tema Natal. Nos outros temas, 24 e 25/12 continuam com a cena de Natal de sempre
+// (árvore e estrela, desde a Beta 36). No tema Natal, nesses dias, a árvore antiga dá lugar ao presépio.
+const NATAL_ARVORE_DIA = (typeof CENA !== 'undefined' && CENA.natal) || '';
 if(typeof cenaInicio === 'function'){
   const _cenaInicioNatal = cenaInicio;
   cenaInicio = function(){
     const r = _cenaInicioNatal.apply(this, arguments);
     try{
-      if(!r || !_natalAtivo()) return r;
-      const extra = NATAL_CENA.estrelaBelem + (r.k === 'data-natal' ? '' : NATAL_CENA.pinheiro);
-      return Object.assign({}, r, { k: r.k + '-natal', svg: extra + r.svg });
+      if(!r) return r;
+      if(!_natalAtivo()) return r;
+      if(r.k === 'data-natal') return Object.assign({}, r, { k: r.k + '-natal', svg: NATAL_CENA.tudo + r.svg.replace(NATAL_ARVORE_DIA, '') + NATAL_CENA.chao });
+      return Object.assign({}, r, { k: r.k + '-natal', svg: NATAL_CENA.tudo + r.svg + NATAL_CENA.chao });
     }catch(e){ return r; }
   };
 }
-// outras abas: fio de luzes no alto (atrás do conteúdo, sem toque)
-const NATAL_FIO = `<svg viewBox="0 0 240 60" fill="none" aria-hidden="true" focusable="false">
-  <path d="M2 6C56 36 118 36 172 12S228 1 238 4" stroke="var(--primary)" stroke-opacity=".38" stroke-width="1.1"/>
-  ${[[24,17,'--primary'],[52,25,'--prep'],[82,29,'--accent'],[112,28,'--primary'],[141,22,'--prep'],[168,14,'--accent'],[198,7,'--primary']].map(([x,y,c])=>
-    `<g class="nl" style="animation-delay:-${(x*37)%2600}ms"><circle cx="${x}" cy="${y+5}" r="5.5" fill="var(${c})" fill-opacity=".14"/><circle cx="${x}" cy="${y+5}" r="2.6" fill="var(${c})" fill-opacity=".9"/></g><rect x="${x-1.2}" y="${y}" width="2.4" height="2.4" rx=".6" fill="var(--text-mute)" fill-opacity=".7"/>`).join('')}
-  <path class="nat-estrela" d="M229 14l1.2 4.3 4.3 1.2-4.3 1.2-1.2 7-1.2-7-4.3-1.2 4.3-1.2z" fill="var(--primary)" fill-opacity=".8"/></svg>`;
+// outras abas (RC 13): fio de luzes reto na borda de cima da tela, de ponta a ponta, em pequenos arcos — acima do
+// cabeçalho (não passa mais por cima do nome do app nem do desenho da aba). Desenhado na largura real da tela.
+function _natalFioSvg(w){
+  w = Math.max(240, Math.round(w || 360));
+  const n = Math.max(4, Math.round(w / 64)), passo = w / n, cores = ['--primary', '--accent', '--prep'];
+  let fio = 'M0 1', luzes = '', k = 0;
+  for(let i = 0; i < n; i++){
+    const x0 = i * passo, x1 = x0 + passo;
+    fio += ` Q${(x0 + passo/2).toFixed(1)} 9 ${x1.toFixed(1)} 1`;
+    [0.3, 0.7].forEach(f=>{
+      const x = x0 + passo * f, y = 1 + 16 * f * (1 - f) + 1.2;   // ponto da curva (Bézier) + gancho
+      const c = cores[k % 3]; const atraso = (k * 730) % 2900; k++;
+      luzes += `<rect x="${(x-1).toFixed(1)}" y="${(y-1.6).toFixed(1)}" width="2" height="1.8" rx=".5" fill="var(--text-mute)" fill-opacity=".7"/>`
+        + `<g class="nl" style="animation-delay:-${atraso}ms"><circle cx="${x.toFixed(1)}" cy="${(y+2.6).toFixed(1)}" r="4.2" fill="var(${c})" fill-opacity=".13"/>`
+        + `<ellipse cx="${x.toFixed(1)}" cy="${(y+2.6).toFixed(1)}" rx="1.9" ry="2.4" fill="var(${c})" fill-opacity=".95"/></g>`;
+    });
+  }
+  return `<svg width="${w}" height="16" viewBox="0 0 ${w} 16" fill="none" aria-hidden="true" focusable="false"><path d="${fio}" stroke="var(--primary)" stroke-opacity=".42" stroke-width="1"/>${luzes}</svg>`;
+}
 function mtNatalEnfeites(){
   let el = document.getElementById('natal-orn');
   if(!_natalAtivo()){ if(el) el.remove(); return; }
-  if(!el){ el = document.createElement('div'); el.id = 'natal-orn'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = NATAL_FIO; document.body.appendChild(el); }
+  if(!el){ el = document.createElement('div'); el.id = 'natal-orn'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  const w = Math.min(innerWidth || 360, 600);
+  if(el.dataset.w !== String(w)){ el.dataset.w = String(w); el.innerHTML = _natalFioSvg(w); }
   const aba = (state && state.ui && state.ui.tab) || 'home';
   el.classList.toggle('na-home', aba === 'home');
 }
+let _natalFioT = 0; window.addEventListener('resize', ()=>{ clearTimeout(_natalFioT); _natalFioT = setTimeout(()=>{ try{ mtNatalEnfeites(); }catch(e){} }, 250); }, { passive:true });
 mtGancho('goTab', { depois(){ try{ mtNatalEnfeites(); }catch(e){} } });
 mtGancho('renderHome', { depois(){ try{ mtNatalEnfeites(); }catch(e){} } });
 
@@ -111,22 +151,27 @@ try{ applyTheme(_currentThemeNatal(), true); }catch(e){}   // "natal" guardado f
 
 (function(){ if(document.getElementById('natal-css')) return; const s = document.createElement('style'); s.id = 'natal-css';
   s.textContent = `
-#natal-orn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 0px);right:0;width:min(56vw,240px);height:60px;z-index:0;pointer-events:none;opacity:.8}
-#natal-orn svg{width:100%;height:100%;display:block}
+#natal-orn{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;max-width:600px;margin:0 auto;height:16px;z-index:0;pointer-events:none;overflow:hidden;opacity:.9}
+#natal-orn svg{display:block;margin:0 auto}
 #natal-orn.na-home, html.mt-desk #natal-orn, body.no-deco #natal-orn{display:none}
-#app-deco .c-luz{fill:var(--prep);fill-opacity:.9;stroke:none}
+#app-deco .c-arvore{fill:color-mix(in srgb,#5f9e78 52%,var(--bg));stroke:#7fbf98;stroke-opacity:.5;stroke-width:.8}   /* pinheiro: verde natural em todos os temas, misturado ao fundo do tema */
+#app-deco .c-arvore2{fill:color-mix(in srgb,#5f9e78 60%,var(--bg))}
+#app-deco .c-arvore3{fill:color-mix(in srgb,#5f9e78 68%,var(--bg))}
+#app-deco .c-tronco{fill:color-mix(in srgb,var(--prep) 45%,var(--bg));stroke:none}
+#app-deco .c-fita{stroke:var(--primary);stroke-opacity:.55;stroke-width:.9;fill:none}
+#app-deco .c-luzes{fill:#e8cf8f;stroke:none}   /* luzes douradas (como a estrela do tema Natal) */
+#app-deco .nat-feixe{fill:#f5cd4f;fill-opacity:.08;stroke:none}
+html #app-deco .c-acf.nat-estrela{fill:#f5cd4f;fill-opacity:1}   /* estrela de Belém: amarela (RC 14) */
+#app-deco .nat-lapa{fill:color-mix(in srgb,var(--text) 7%,var(--bg));stroke:none}
+#app-deco .nat-teto{stroke:var(--primary);stroke-width:2;stroke-opacity:.85;fill:none}
+#app-deco .nat-viga{stroke:color-mix(in srgb,var(--primary) 55%,var(--bg));stroke-width:1.6;fill:none}
+#app-deco .nat-fig{fill:color-mix(in srgb,var(--text) 55%,var(--bg));stroke:none}
+#app-deco .nat-cajado{stroke:color-mix(in srgb,var(--text) 55%,var(--bg));stroke-width:1.1;fill:none}
+#app-deco .nat-manj{fill:color-mix(in srgb,var(--primary) 50%,var(--bg));stroke:none}
+#app-deco .nat-bebe{fill:var(--primary-2,var(--primary));stroke:none}
+#app-deco .nat-luz{fill:var(--primary);fill-opacity:.16;stroke:none}
 [data-theme="natal"] #app-deco .c-acf{fill:var(--primary)}
-/* pisca-pisca e estrela brilhando: só opacidade/escala em poucos elementos pequenos (leve); para com "reduzir movimento"
-   e o navegador já pausa animações com o app em segundo plano */
-@keyframes natPisca{0%,100%{opacity:1}50%{opacity:.25}}
-@keyframes natBrilho{0%,100%{opacity:.6;transform:scale(.9)}50%{opacity:1;transform:scale(1.1)}}
-#natal-orn .nl{animation:natPisca 2.6s ease-in-out infinite}
-#app-deco .c-luz circle{animation:natPisca 2.2s ease-in-out infinite}
-#app-deco .c-luz circle:nth-child(2){animation-delay:-.7s}#app-deco .c-luz circle:nth-child(3){animation-delay:-1.3s}#app-deco .c-luz circle:nth-child(4){animation-delay:-1.8s}
-[data-theme="natal"] #app-deco .c-estrela{transform-box:fill-box;transform-origin:center;animation:natBrilho 3s ease-in-out infinite}
-[data-theme="natal"] #app-deco .c-estrela:nth-of-type(2n){animation-delay:-1s}[data-theme="natal"] #app-deco .c-estrela:nth-of-type(3n){animation-delay:-2s}
-.nat-estrela{transform-box:fill-box;transform-origin:center;animation:natBrilho 3.4s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){[data-theme="natal"] #app-deco .c-estrela,#natal-orn .nl,#app-deco .c-luz circle,.nat-estrela{animation:none}}
+/* animações (pisca-pisca, brilho): regras na parte 89, junto das animações de clima (mesma pausa e acessibilidade) */
 `;
   document.head.appendChild(s); })();
 Object.assign(window, { natalTemporada, temaVisivel, temaForaNatal, mtNatalEnfeites });
