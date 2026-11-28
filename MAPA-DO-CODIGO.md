@@ -122,21 +122,6 @@ Entram em ordem alfabética. **A ordem importa**: uma parte usa o que as anterio
 | `84-rc6-aniversario.js` | RC 6: cartão de aniversário do Início (bolo em SVG, sem emoji, 5 frases por ano), gancho do `renderHome`. |
 | `83-rc4-desafios-inicio.js` | RC 4 (Etapa 2): **aba Desafios** reorganizada (`mtDesafiosOrganiza`, último gancho do `renderChallenges`: move os blocos das outras partes para as seções Desafio atual, Em grupo, Conquistas, Histórico e Em breve); desafio do mês no Início em uma linha (gancho do `renderMonthlyCard`; os elementos antigos ficam escondidos porque outras partes os atualizam); **indicadores do Início** com regra única `mtIndicadoresAjusta` (as cópias das partes 16 e 28 saíram); CSS do aviso de conquista, das dicas de clima recolhidas e das metas do mês. |
 
-### RC 11 — Atualização 3: motor de orientações
-- Parte 86 (`86-rc11-motor.js`): `mtMotor()` (fonte única), `mtMotorRpe` (fato × estimativa), `mtExtrasEntre` (regra única de extras; `_awExtras` da parte 81 chama esta), `mtMotorCorrida` (volume e ritmo; usada pela `analiseCorrida` da parte 05), `respostaRecuperacao` / `mtMotorHTML` (assistente), `mtMotorHojeHome` (cartão de sugestão do Início, parte 05, e lembrete).
-- Parte 87 (`87-rc12-temas-natal-ardosia.js`): temas Ardósia e Natal (cores no index.html), `natalTemporada()` (1º/11 a 1º/1, Brasília), `temaVisivel`, `temaForaNatal` (preferência preservada), ganchos em applyTheme/currentTheme/setTheme, enfeites `#natal-orn` e estrela/pinheiro na `cenaInicio`. Pisca-pisca (CSS natPisca/natBrilho).
-- Parte 88 (`88-rc12-desafio-apagado-avatares.js`): `loadEventosCustom` (servidor), `mtLimpaEventosOrfaos`, `state.eventosApagados` + `mtAplicaEventosApagados`, filtro em `todosEventos`, `apagarEventoAdmin` com resumo de participantes; imagem do perfil (`AVATARES`, `mtAvatarSvg`, `mtImgModo`, `mtAvatarDoPerfil`, `mtImagemPerfil`, `onPhotoPicked` com prévia, `pickPhoto`).
-- Parte 89 (`89-rc13-animacoes-tema-padrao.js`): Perfil sem desenho (`decoChaveDaTela`), animações de clima/Natal (`mtAnimacoesConfere`, classes `mt-anim-clima`/`mt-anim-natal`/`mt-anim-pausa`), Natal como tema padrão (`temaPadraoApp`, `mtTemaManual`, `mtTemaPadraoConfere`, `_mtTemaPadraoAparelho`).
-
-### RC 10 — Atualização 2: editar cards na própria tela
-- Parte 85 (`85-rc10-edicao-cards.js`): toque longo, modo de edição, ✕, arrastar, barra (`mtEdicaoEntra`, `mtEdicaoSai`, `mtEdicaoRemove`, `mtEdicaoDesfaz`, `mtEdicaoPadrao`). Adaptadores `ED_TELAS['scr-home'|'scr-perf']` usam só as funções das partes 16, 28 e 54 (nenhum dado novo).
-
-### RC 9 — Atualização 1: sono
-- Qualidade sugerida (regra única): parte 76 (`sonoQualSugerida`, `sonoQualSugeridaDe`; `sonoSalvar` tira `qs` quando a pessoa responde). Formulário: parte 81 (`_sonoSugDesenha`, `_sonoMarca5`, `sonoRegSalva`).
-- Cochilos na recuperação: parte 76 (`sonoSinal`). Análise dos cochilos: parte 81 (`sonoCochAnalise`, `_sonoCochResumo`).
-- Tempo acordado e qualidades estimadas na análise: parte 81 (`sonoAnalise`, `sonoAnaliseHTML`). Gráfico: parte 81 (override de `sonoGrafico`).
-- `mtEsc` mínimo antes do app.js: index.html (script de diagnóstico de abertura).
-
 ### RC 8 — sono: tempo acordado e cochilos
 - Duração com o tempo acordado (`acor`): parte 76 (`sonoMinDe`, `sonoAcordado`, `sonoSalvar`).
 - Cochilos (`state.sono.c`): parte 76 (`sonoCochilos`, `sonoCochiloMin`, junção em `mtSonoMescla`); formulário, total, atalho, histórico e resumo: parte 81 (`_sonoCochLinha`, `_sonoCochLe`, `_sonoCochResumo`).

@@ -2,69 +2,6 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
-## 00000. 2027 RC 13 (Natal, animações, tema padrão), em aparelho real
-1. Conta que nunca escolheu tema: abre no Natal, sem aviso. Escolher Ardósia, fechar e abrir: continua Ardósia. Sair e entrar, e abrir em outro celular: Ardósia.
-2. Início no tema Natal: estrela de Belém com o feixe fraco, presépio e pinheiro no canto direito, sem cobrir o texto nem a foto.
-3. Perfil: sem o desenho de pessoa no fundo; foto/avatar normais; no Natal, o fio de luzes reto no alto.
-4. Conta Básico: no Natal, as luzes piscam e o clima anima; em Ardósia/Areia fica parado. Conta Premium: anima em todos os temas.
-5. Rolar o Início com as animações ligadas, num Android simples e num iPhone: sem travar. Deixar o app 10 min aberto e conferir se a bateria não cai diferente do normal.
-6. Android "Remover animações" / iPhone "Reduzir movimento": tudo parado.
-7. Mudar a data para 2/1: quem não escolheu fica em Brasa; quem escolheu Natal volta ao tema de antes. 1º/11: o Natal volta só para quem não escolheu outro tema.
-
-## 00000. 2027 RC 12 — Etapa 3 (desafio apagado, imagem do perfil), em aparelho real
-1. No painel, criar um desafio de teste; com uma conta de aluno, entrar nele.
-2. No painel, apagar: a confirmação mostra "1 participante: 1 em andamento".
-3. No aluno, abrir o app com internet: o desafio some do Início, de Desafios e do Histórico. No segundo aparelho, também some (até sem reabrir, depois da sincronização).
-4. O antigo "Teste Beta 2026 · em andamento" já some ao abrir esta versão.
-5. Perfil → tocar na foto: escolher um avatar → Salvar. Depois Minha foto → escolher → prévia → Usar. Depois "Sem imagem". Sair e entrar: a escolha continua.
-6. Natal: as luzes piscam devagar, sem travar a rolagem. Com "remover animações" do Android ligado, ficam paradas.
-
-## 00000. 2027 RC 12 — Etapa 2 (barra da edição dos cards), em aparelho real
-1. Segurar um bloco no Início: a barra sobe no rodapé com fundo sólido (sem texto dos cards por trás). A barra de abas e o botão do assistente somem.
-2. Rolar até o fim: o último bloco sobe acima da barra.
-3. Esconder blocos até sobrarem 3, 2 e 1: os ✕ continuam visíveis; o último não sai.
-4. Arrastar um bloco e logo tocar em Padrão → Voltar ao padrão: funciona no primeiro toque.
-5. Concluir: a barra some e as abas voltam. Repetir no Progresso, num tema claro e num escuro.
-
-## 00000. 2027 RC 12 — Etapa 1 (temas Ardósia e Natal), em aparelho real
-1. Perfil → Aparência: Ardósia e Natal aparecem (em novembro e dezembro) também numa conta Básico.
-2. Escolher Ardósia e passar por Início, Treinos, Desafios, Progresso, Perfil, uma janela e um gráfico: tudo legível, sem cor fora do tema.
-3. Escolher Natal: estrela e pinheiro no topo do Início; fio de luzes discreto nas outras abas; desligar "Fundo decorativo" tira tudo.
-4. Mudar a data do celular para 2 de janeiro e abrir: volta o tema de antes e o Natal some da lista. Mudar para 1º de novembro: o Natal volta sozinho. Depois, voltar a data para automática.
-5. Em outro aparelho com a mesma conta: o tema escolhido vem junto.
-
-## 00000. 2027 RC 11 — Atualização 3 (motor de orientações), em aparelho real
-Perfil deve mostrar "2027 RC 11".
-1. **Meta Assistente → "🧠 Recuperação e treino":** a resposta cita os seus registros reais (datas, esforço, km), diz "inclui estimativa" quando faltou o esforço e termina dizendo que não é diagnóstico.
-2. **Pergunte "posso treinar hoje?":** abre a mesma análise.
-3. **Corrida forte (esforço 8) num dia e treino de pernas no dia seguinte:** no Início aparece "Recuperação · Pernas hoje depois de cardio forte", com "Por quê". O assistente diz o mesmo.
-4. **Duas noites curtas registradas:** a análise mostra o sono, cita o cochilo do dia se houver, e o plano não muda.
-5. **Conta nova ou poucos registros:** a análise diz que faltam dados, sem inventar.
-6. **Análise da corrida:** se avisar volume alto, a "Recuperação e treino" também avisa (mesma regra).
-
-## 00000. 2027 RC 10 — Atualização 2 (editar cards), em aparelho real
-Perfil deve mostrar "2027 RC 10". No Android:
-1. **Toque normal** em "Atividade da semana": abre o detalhe, como sempre.
-2. **Role a página** passando o dedo sobre os blocos: nada de edição.
-3. **Segure "Atividade da semana"** (meio segundo): entra a edição (balanço leve, ✕ nos blocos, barra no rodapé) e o detalhe não abre.
-4. **✕ em "Semana":** o bloco some e os outros fecham o espaço. Depois, **Desfazer**: ele volta.
-5. **Segure um bloco e arraste** para baixo de outro: a ordem muda. Toque em **Concluir**.
-6. **Feche o app** (tire da lista de recentes) e abra de novo: a ordem continua. Confira no outro aparelho depois de sincronizar.
-7. **Padrão** (na edição): confirma e volta tudo.
-8. **Progresso:** segure um bloco: mesma edição, salva por modalidade.
-9. **Personalizar início:** a janela é a mesma de antes e ganhou "Editar na própria tela".
-
-## 00000. 2027 RC 9 — Atualização 1 (sono), em aparelho real
-Perfil deve mostrar "2027 RC 9".
-1. **Sono → Dormi / acordei:** 23:47 e 06:58. O total mostra 7 h 11, e "Boa" aparece tracejada com "Sugestão: Boa (estimativa…)". A disposição fica sem nada marcado.
-2. **Tempo acordado:** ponha 50 no campo. O total cai e a sugestão desce um nível ("noite interrompida").
-3. **Salvar sem escolher a qualidade.** No histórico, a noite aparece como "Boa (sugerida)". Reabra e toque em "Boa": vira resposta sua (sem "(sugerida)").
-4. **Escolher outra qualidade:** vale a sua escolha, com uma nota discreta da estimativa.
-5. **Só o total:** 6 h 37 sugere "Razoável".
-6. **Cochilos:** um curto (15 min, 13:10) e um longo (90 min, 17:30). A noite não muda. O gráfico mostra o losango naquele dia.
-7. **Progresso → Sono:** confira "Tempo acordado durante a noite", "Cochilos (30 dias)" e a nota de qualidades estimadas. Com poucos dados, a comparação com a noite seguinte explica o que falta.
-8. **Noites antigas** continuam com a mesma duração e a mesma qualidade.
-
 ## 00000. 2027 RC 8 — em aparelho real
 Perfil deve mostrar "2027 RC 8".
 1. **Sono → Dormi / acordei:** 23:00 e 07:00, e 25 em "Acordado no meio da noite". O total mostra "Dormiu 7 h 35 (8 h na cama − 25 min acordado)". Salve e reabra: continua 25.
