@@ -10,7 +10,7 @@
 function _tcOrdem(){
   const base = (typeof TEMA_ORDEM_CAD !== 'undefined' ? TEMA_ORDEM_CAD : Object.keys(THEMES)).filter(k=>THEMES[k]);
   Object.keys(THEMES).forEach(k=>{ if(!base.includes(k)) base.push(k); });
-  return base;
+  return base.filter(k=>typeof temaVisivel !== 'function' || temaVisivel(k));   // RC 12: Natal só na temporada
 }
 function _tcPrevia(k){
   return `<div class="tc-prev" data-theme="${k}" aria-hidden="true">
