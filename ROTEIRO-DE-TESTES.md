@@ -2,6 +2,38 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
+## 00000. 2027 RC 11 — Atualização 3 (motor de orientações), em aparelho real
+Perfil deve mostrar "2027 RC 11".
+1. **Meta Assistente → "🧠 Recuperação e treino":** a resposta cita os seus registros reais (datas, esforço, km), diz "inclui estimativa" quando faltou o esforço e termina dizendo que não é diagnóstico.
+2. **Pergunte "posso treinar hoje?":** abre a mesma análise.
+3. **Corrida forte (esforço 8) num dia e treino de pernas no dia seguinte:** no Início aparece "Recuperação · Pernas hoje depois de cardio forte", com "Por quê". O assistente diz o mesmo.
+4. **Duas noites curtas registradas:** a análise mostra o sono, cita o cochilo do dia se houver, e o plano não muda.
+5. **Conta nova ou poucos registros:** a análise diz que faltam dados, sem inventar.
+6. **Análise da corrida:** se avisar volume alto, a "Recuperação e treino" também avisa (mesma regra).
+
+## 00000. 2027 RC 10 — Atualização 2 (editar cards), em aparelho real
+Perfil deve mostrar "2027 RC 10". No Android:
+1. **Toque normal** em "Atividade da semana": abre o detalhe, como sempre.
+2. **Role a página** passando o dedo sobre os blocos: nada de edição.
+3. **Segure "Atividade da semana"** (meio segundo): entra a edição (balanço leve, ✕ nos blocos, barra no rodapé) e o detalhe não abre.
+4. **✕ em "Semana":** o bloco some e os outros fecham o espaço. Depois, **Desfazer**: ele volta.
+5. **Segure um bloco e arraste** para baixo de outro: a ordem muda. Toque em **Concluir**.
+6. **Feche o app** (tire da lista de recentes) e abra de novo: a ordem continua. Confira no outro aparelho depois de sincronizar.
+7. **Padrão** (na edição): confirma e volta tudo.
+8. **Progresso:** segure um bloco: mesma edição, salva por modalidade.
+9. **Personalizar início:** a janela é a mesma de antes e ganhou "Editar na própria tela".
+
+## 00000. 2027 RC 9 — Atualização 1 (sono), em aparelho real
+Perfil deve mostrar "2027 RC 9".
+1. **Sono → Dormi / acordei:** 23:47 e 06:58. O total mostra 7 h 11, e "Boa" aparece tracejada com "Sugestão: Boa (estimativa…)". A disposição fica sem nada marcado.
+2. **Tempo acordado:** ponha 50 no campo. O total cai e a sugestão desce um nível ("noite interrompida").
+3. **Salvar sem escolher a qualidade.** No histórico, a noite aparece como "Boa (sugerida)". Reabra e toque em "Boa": vira resposta sua (sem "(sugerida)").
+4. **Escolher outra qualidade:** vale a sua escolha, com uma nota discreta da estimativa.
+5. **Só o total:** 6 h 37 sugere "Razoável".
+6. **Cochilos:** um curto (15 min, 13:10) e um longo (90 min, 17:30). A noite não muda. O gráfico mostra o losango naquele dia.
+7. **Progresso → Sono:** confira "Tempo acordado durante a noite", "Cochilos (30 dias)" e a nota de qualidades estimadas. Com poucos dados, a comparação com a noite seguinte explica o que falta.
+8. **Noites antigas** continuam com a mesma duração e a mesma qualidade.
+
 ## 00000. 2027 RC 8 — em aparelho real
 Perfil deve mostrar "2027 RC 8".
 1. **Sono → Dormi / acordei:** 23:00 e 07:00, e 25 em "Acordado no meio da noite". O total mostra "Dormiu 7 h 35 (8 h na cama − 25 min acordado)". Salve e reabra: continua 25.

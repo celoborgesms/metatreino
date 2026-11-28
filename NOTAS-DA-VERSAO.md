@@ -1,3 +1,71 @@
+# MetaTreino 2027 RC 11 — Atualização 3: motor de orientações
+
+**Não precisa publicar o `firestore.rules`.** Nada é salvo de novo; o motor só lê os registros. Detalhes em `RELATORIO-RC11-MOTOR.md`. Testes no celular em `ROTEIRO-DE-TESTES.md`, seção 2027 RC 11.
+
+1. **Motor local e gratuito (parte 86):** regras explícitas e contas simples sobre os registros, sem API e sem IA de conversa. Cada orientação diz o que a motivou ("Por quê: corrida, 10 km, esforço 8/10, ontem; hoje no plano: musculação com pernas") e marca quando usa estimativa.
+2. **Sinais que ele acompanha:**
+   - pernas fortes antes de corrida forte;
+   - corrida/bike forte antes de pernas;
+   - noites curtas (cochilo citado, sem somar);
+   - vários dias com esforço alto;
+   - atividades extras recentes;
+   - carga da semana bem acima do normal;
+   - volume de corrida subindo rápido;
+   - ritmo melhorando (comparando só distâncias parecidas);
+   - cargas prontas para subir e exercícios em platô (mesma regra do painel de progressão).
+3. **Onde aparece:**
+   - Meta Assistente: "🧠 Recuperação e treino", também por pergunta livre ("posso treinar hoje?");
+   - Início: cartão de sugestão, só quando nenhum outro cartão já fala disso;
+   - lembrete do assistente: uma vez por dia.
+
+   A "Análise da corrida" e os extras da semana passaram a usar a mesma regra.
+4. **Segurança:**
+   - nunca muda o plano sozinho;
+   - não diagnostica;
+   - sem dados suficientes, diz isso;
+   - "sem registro" não é tratado como descanso.
+
+---
+
+# MetaTreino 2027 RC 10 — Atualização 2: editar os cards na própria tela
+
+**Não precisa publicar o `firestore.rules`.** A edição usa as mesmas preferências de antes (salvas na conta). Detalhes em `RELATORIO-RC10-CARDS.md`. Testes no celular em `ROTEIRO-DE-TESTES.md`, seção 2027 RC 10.
+
+1. **Toque longo.** Segurar um bloco do Início ou do Progresso por cerca de meio segundo, sem arrastar o dedo, entra no modo de edição.
+   - Rolar a página não ativa, e o toque que ativou não abre o card.
+   - Os blocos balançam de leve, e cada bloco que pode sair ganha um ✕.
+   - Segurar um bloco e arrastar muda a ordem.
+   - Barra no rodapé: Desfazer · Padrão · Mais opções · Concluir.
+2. **Mesma personalização de antes.** O botão "Personalizar início" / "Personalizar progresso" continua e ganhou "Editar na própria tela". O toque longo e a janela mexem na mesma configuração, que é salva na conta e sincroniza como sempre.
+3. **Proteções:**
+   - o treino de hoje e os avisos ficam fixos;
+   - pelo menos um bloco fica visível;
+   - "Padrão" pede confirmação.
+   - No computador (colunas), dá para esconder blocos, mas não arrastar.
+   - No Progresso, a edição bloco a bloco continua sendo do Premium, como na janela.
+
+---
+
+# MetaTreino 2027 RC 9 — Atualização 1: sono
+
+**Não precisa publicar o `firestore.rules`.** Os dados continuam no estado do próprio aluno. Registros antigos não são apagados nem reescritos. Detalhes em `RELATORIO-RC9-SONO.md`. Testes no celular em `ROTEIRO-DE-TESTES.md`, seção 2027 RC 9.
+
+1. **Qualidade sugerida.** Com a duração (pelos horários ou pelo total), o app sugere uma qualidade e mostra o motivo, como estimativa. Por exemplo: "Sugestão: Boa (estimativa: 7 h 11 de sono). Toque para confirmar ou escolha outra."
+   - A sugestão aparece com contorno tracejado.
+   - Salvando sem escolher, ela fica gravada como "sugerida".
+   - A disposição ao acordar nunca é preenchida.
+   - O app nunca sugere "Ótima".
+2. **Cochilos na recuperação.** Continuam separados da noite. O aviso de noite curta cita o cochilo do dia ("ajuda, mas não substitui a noite") sem mudar a classificação.
+3. **Análise do sono:**
+   - tempo acordado durante a noite: noites com interrupção, média e % do tempo na cama;
+   - quantas qualidades foram respondidas e quantas só estimadas;
+   - cochilos: frequência, curtos × longos, duração média e horário típico;
+   - comparação com a noite seguinte, só como associação e só com dados suficientes.
+4. **Gráfico:** barra mais clara quando a qualidade foi só sugerida, e um losango no alto nos dias com cochilo (fora da barra).
+5. **Correção de estabilidade (fora do sono, mínima):** em dia de descanso das duas modalidades, a Home podia dar erro se o login voltasse antes de o `app-plus.js` terminar de carregar. Achado pelos testes.
+
+---
+
 # MetaTreino 2027 RC 8 — sono: tempo acordado e cochilos
 
 **Não precisa publicar o `firestore.rules`.** Os campos novos ficam no estado do próprio aluno. Noites já registradas não mudam. Detalhes em `RELATORIO-RC8.md`. Testes no celular em `ROTEIRO-DE-TESTES.md`, seção 2027 RC 8.

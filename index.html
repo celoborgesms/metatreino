@@ -3816,7 +3816,7 @@ html[data-theme="coral"]{--t-rc:20px;--t-rb:999px;--card-bg:#ffffff;--shadow-sm:
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 8</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 11</span>
     </div>
   </div>
 </div>
@@ -3853,6 +3853,9 @@ html[data-theme="coral"]{--t-rc:20px;--t-rb:999px;--card-bg:#ffffff;--shadow-sm:
 </div>
 
 <script>
+// RC 9: textos do app.js que usam mtEsc (definido no app-plus.js) podem ser desenhados antes do app-plus.js terminar de
+// carregar (o login pode voltar entre os dois arquivos). Esta versão mínima evita o erro; o app-plus.js a substitui.
+window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
 // Diagnóstico de abertura: se o app travar ao entrar, mostra o motivo e um botão de reparo (sem precisar limpar dados na mão)
 (function(){
   var erros = []; window.__mtErros = erros;
@@ -3911,8 +3914,8 @@ html[data-theme="coral"]{--t-rc:20px;--t-rb:999px;--card-bg:#ffffff;--shadow-sm:
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.8"></script>
-<script src="./app-plus.js?v=2027-rc.8"></script>
+<script src="./app.js?v=2027-rc.11"></script>
+<script src="./app-plus.js?v=2027-rc.11"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
