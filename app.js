@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 8 =====
-const APP_VERSION = '2027-rc.8';
+// ===== MetaTreino 2027 RC 13 =====
+const APP_VERSION = '2027-rc.13';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -3870,7 +3870,7 @@ function renderRestDay(mod){
   const linhaOutro = !(om && om.plan) ? '' : wO
     ? (feitoO.length ? `<div class="rest-outro">✓ ${isLift?'Corrida':'Musculação'} de hoje já registrada.</div>`
       : puladoO ? `<div class="rest-outro">Você marcou descanso também na ${nomeO} hoje.</div>`
-      : `<div class="rest-outro">Hoje tem <b>${isLift ? mtEsc(wO.name) : 'Treino '+wO.k+' — '+mtEsc(wO.name)}</b> na ${nomeO}. <button type="button" class="link-mais" onclick="switchModule('${outro}')">Ver ${nomeO} ›</button></div>`)
+      : `<div class="rest-outro">Hoje tem <b>${isLift ? escHtml(wO.name) : 'Treino '+wO.k+' — '+escHtml(wO.name)}</b> na ${nomeO}. <button type="button" class="link-mais" onclick="switchModule('${outro}')">Ver ${nomeO} ›</button></div>`)
     : `<div class="rest-outro">A ${nomeO} também descansa hoje.</div>`;
   const titulo = (om && om.plan) ? `${nomeM}: descanso hoje` : 'Dia de Descanso';
   return `<div class="rest-card"><div class="rest-emoji">😴</div><div class="rest-title">${titulo}</div><div class="rest-sub">${(om && om.plan && wO && !puladoO) ? 'Só esta modalidade descansa hoje.' : 'Aproveite para recuperar. Você volta amanhã mais forte!'}</div>${linhaOutro}<div class="rest-divider">— ou —</div><div style="font-weight:700">Quer antecipar algum treino?</div><div class="anticipate">${ws.map(w=>`<div class="antic-card" onclick="openSession('${w.k||w.dayIdx}')"><div class="antic-letter">${(w.k||'').charAt(0)||'S'}</div><div class="antic-name">${isLift?'Treino '+w.k:w.name.split(' ')[0]}</div><div class="antic-day">${w.dayName}</div></div>`).join('')}</div>${freeRunBtn}</div>`;
@@ -11142,7 +11142,7 @@ function openStudent(email){
   $('stud-tag').textContent = 'Aluno · '+email;
   $('stud-content').innerHTML = `
     <div class="profile-head">
-      <div class="profile-avatar" style="overflow:hidden">${fotoOk?`<img src="${fotoOk}" alt="">`:E(String(p?.nickname||u?.nome||'?').charAt(0).toUpperCase())}</div>
+      <div class="profile-avatar" style="overflow:hidden">${(typeof mtAvatarDoPerfil === 'function' && mtAvatarDoPerfil(p, fotoOk)) || (fotoOk?`<img src="${fotoOk}" alt="">`:E(String(p?.nickname||u?.nome||'?').charAt(0).toUpperCase()))}</div>
       <div><div class="profile-name">${E(p?.nickname||u?.nome||'—')}</div><div class="profile-email">${E(email)}</div><div class="profile-tag">${a.active?'🎫 Ativo':'🔒 Bloqueado'} · ${daysLbl}</div></div>
     </div>
 
