@@ -86,3 +86,15 @@ Base: `MetaTreino-2027-RC12-final.zip`. Atualização incremental: nada do RC 12
 - Pausa em segundo plano no iPhone com o app instalado (PWA).
 - "Reduzir movimento" (Android: Remover animações; iPhone: Reduzir movimento).
 - Visual do presépio e do pinheiro em telas pequenas e com fonte grande.
+
+## RC 14 (ajuste sobre o RC 13)
+- **Parte 28:** a cena de 24/25/12 voltou à ordem original (`CENA.natal` antes do chão), igual ao RC 12.
+- **Parte 87:**
+  - removida a troca global de `CENA.natal`;
+  - no tema Natal, em 24/25/12, a cena tira a árvore antiga e põe o presépio (`data-natal-natal`);
+  - estrela de Belém e feixe em `#f5cd4f`, independente do tema.
+- **Testes:**
+  - `rc13-natal-animacoes.py`: 42 ok. Confere a estrela amarela; 25/12 em Ardósia sem presépio; 25/12 no Natal com o presépio uma única vez.
+  - `rc13-dois-aparelhos.py`: 9 ok.
+  - `rc12-cards`, `rc12-desafios-avatares`, `rc12-temas` e RC 4 a 11: ok.
+  - beta39, 55 e 58; acabamento; dois-aparelhos; regras; sincronização: ok.

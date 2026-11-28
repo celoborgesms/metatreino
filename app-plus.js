@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 13 — app-plus.js
+// MetaTreino 2027 RC 14 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.13' };
+const MTP = { versao: '2027-rc.14' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -8880,7 +8880,7 @@ function cenaInicio(){
       vespera: ceuData + paisagem(true) + CENA.cronometro,
       aniversario: ceuData + paisagem(true) + CENA.baloes,
       anonovo: estrelas + CENA.fogos(272, 24, 13) + CENA.fogos(306, 12, 8) + CENA.fogos(372, 38, 10) + paisagem(true),
-      natal: (noite ? estrelas : '') + CENA.serraFundo + CENA.montanha + CENA.bandeira + CENA.frente + CENA.natal   // RC 13: presépio na frente do chão
+      natal: (noite ? estrelas : '') + CENA.serraFundo + CENA.montanha + CENA.bandeira + CENA.natal + CENA.frente
     }[data];
     return { k:'data-'+data, svg: corpo };
   }
@@ -24978,7 +24978,7 @@ function _natalAtivo(){ try{ return document.documentElement.getAttribute('data-
 // bem fraco descendo até a lapinha (Maria, José e o Menino na manjedoura, só em silhueta), ao pé da montanha do
 // MetaTreino. Ao lado, um pinheiro pequeno com poucas luzes douradas. Tudo no canto direito da cena, longe do
 // texto, sem palavras nem versículos (respeita quem não é cristão). Entra na cena do dia sem tirar clima nem hora.
-// A mesma composição vale para a cena especial de 24 e 25/12 (em todos os temas).
+// Só no tema Natal (RC 14). A estrela de Belém é sempre amarela-dourada, igual em qualquer horário.
 const NATAL_CENA = {
   feixe: `<path class="nat-feixe" d="M364.7 22L351 66h27l-11.3-44z"/>`,
   estrelaBelem: `<path class="c-acf nat-estrela" d="M366 1.5l1.4 5 5 1.4-5 1.4-1.4 13-1.4-13-5-1.4 5-1.4z"/>`,
@@ -25001,16 +25001,17 @@ const NATAL_CENA = {
 };
 NATAL_CENA.tudo = NATAL_CENA.feixe + NATAL_CENA.estrelaBelem;          // céu: atrás da paisagem
 NATAL_CENA.chao = NATAL_CENA.arvore + NATAL_CENA.presepio;              // chão: na frente da montanha
-// 24 e 25/12 (todos os temas): a cena especial do dia vira o presépio (antes: árvore enfeitada)
-try{ if(typeof CENA !== 'undefined') CENA.natal = NATAL_CENA.chao; }catch(e){}
+// RC 14: o presépio é só do tema Natal. Nos outros temas, 24 e 25/12 continuam com a cena de Natal de sempre
+// (árvore e estrela, desde a Beta 36). No tema Natal, nesses dias, a árvore antiga dá lugar ao presépio.
+const NATAL_ARVORE_DIA = (typeof CENA !== 'undefined' && CENA.natal) || '';
 if(typeof cenaInicio === 'function'){
   const _cenaInicioNatal = cenaInicio;
   cenaInicio = function(){
     const r = _cenaInicioNatal.apply(this, arguments);
     try{
       if(!r) return r;
-      if(r.k === 'data-natal') return Object.assign({}, r, { svg: NATAL_CENA.tudo + r.svg });   // estrela também nos outros temas nesse dia
       if(!_natalAtivo()) return r;
+      if(r.k === 'data-natal') return Object.assign({}, r, { k: r.k + '-natal', svg: NATAL_CENA.tudo + r.svg.replace(NATAL_ARVORE_DIA, '') + NATAL_CENA.chao });
       return Object.assign({}, r, { k: r.k + '-natal', svg: NATAL_CENA.tudo + r.svg + NATAL_CENA.chao });
     }catch(e){ return r; }
   };
@@ -25061,7 +25062,8 @@ try{ applyTheme(_currentThemeNatal(), true); }catch(e){}   // "natal" guardado f
 #app-deco .c-tronco{fill:color-mix(in srgb,var(--prep) 45%,var(--bg));stroke:none}
 #app-deco .c-fita{stroke:var(--primary);stroke-opacity:.55;stroke-width:.9;fill:none}
 #app-deco .c-luzes{fill:#e8cf8f;stroke:none}   /* luzes douradas (como a estrela do tema Natal) */
-#app-deco .nat-feixe{fill:var(--primary);fill-opacity:.07;stroke:none}
+#app-deco .nat-feixe{fill:#f5cd4f;fill-opacity:.08;stroke:none}
+html #app-deco .c-acf.nat-estrela{fill:#f5cd4f;fill-opacity:1}   /* estrela de Belém: amarela (RC 14) */
 #app-deco .nat-lapa{fill:color-mix(in srgb,var(--text) 7%,var(--bg));stroke:none}
 #app-deco .nat-teto{stroke:var(--primary);stroke-width:2;stroke-opacity:.85;fill:none}
 #app-deco .nat-viga{stroke:color-mix(in srgb,var(--primary) 55%,var(--bg));stroke-width:1.6;fill:none}

@@ -1,3 +1,14 @@
+# MetaTreino 2027 RC 14 — Natal só no tema Natal
+
+Não precisa publicar o `firestore.rules`. Não precisa rodar o `montar.py`.
+
+1. **O presépio, a estrela de Belém e o pinheiro com luzes aparecem só no tema Natal.**
+   - Nos outros temas, os dias 24 e 25/12 voltam a ter a cena de Natal de sempre (árvore e estrela), como era antes do RC 13.
+   - No tema Natal, nesses dois dias, a árvore antiga dá lugar ao presépio.
+2. **A estrela de Belém é sempre amarela-dourada.** O feixe de luz que desce até a manjedoura tem o mesmo tom.
+
+---
+
 # MetaTreino 2027 RC 13 — Natal com presépio, animações de clima e Natal como tema padrão
 
 Não precisa publicar o `firestore.rules` (não mudou). Detalhes em `RELATORIO-RC13.md`.
