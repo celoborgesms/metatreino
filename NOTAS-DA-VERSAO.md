@@ -1,3 +1,36 @@
+# MetaTreino 2027 RC 13 — Natal com presépio, animações de clima e Natal como tema padrão
+
+Não precisa publicar o `firestore.rules` (não mudou). Detalhes em `RELATORIO-RC13.md`.
+
+1. **Perfil mais limpo:** saiu o desenho de pessoa do fundo do Perfil, em todos os temas. Foto, avatar e dados continuam iguais. No tema Natal, o fio de luzes continua no alto.
+2. **Natal no Início, centrado no presépio:**
+   - a estrela de Belém no céu, com um feixe de luz bem fraco descendo até a lapinha: Maria, José e o Menino na manjedoura, só em silhueta, sem texto;
+   - ao lado, um pinheiro pequeno, verde natural, com poucas luzes douradas;
+   - fica no canto direito da cena, ao pé da montanha do MetaTreino, sem cruzar a saudação, a foto, o clima ou os cartões;
+   - em 24 e 25/12 essa é a cena do dia em todos os temas (antes era uma árvore enfeitada).
+3. **Fio de luzes reto** na borda de cima das outras abas, de ponta a ponta. Ele não fica mais torto nem por cima do desenho de cada aba.
+4. **Animações de clima na cena do Início**, acompanhando o clima real que o app já mostra:
+   - sol girando bem devagar e com brilho suave;
+   - nuvens andando, chuva caindo, relâmpago discreto na tempestade;
+   - neve, névoa, estrelas piscando à noite;
+   - halo do amanhecer e do fim de tarde.
+5. **Quem tem animação:**
+   - **Premium:** em todos os temas.
+   - **Básico:** só no tema Natal. O Natal é a exceção da temporada: pisca-pisca, estrela, luzes da árvore e o clima animam no Básico e no Premium.
+   - As animações normais do app (transições, toques) não mudaram.
+6. **Leve:**
+   - só CSS (transparência e movimento) nos poucos elementos que já existiam, sem imagens, vídeos ou bibliotecas;
+   - pausa com o app em segundo plano e quando a cena sai da tela ao rolar;
+   - com "reduzir movimento" no celular, ou "Fundo decorativo" desligado, fica tudo parado.
+7. **Natal como tema padrão na temporada** (1º/11 a 1º/1):
+   - quem nunca escolheu um tema entra no Natal sozinho, sem aviso;
+   - quem escolhe outro tema (ou o próprio Natal) fica com a escolha: em qualquer aparelho, depois de sair e entrar e depois de atualizar;
+   - depois de 1º/1, volta ao último tema escolhido ou à Brasa;
+   - na temporada seguinte, só quem nunca escolheu recebe o Natal de novo;
+   - usa o mesmo campo de sempre (`prefs.tema` na conta), sem configuração nova.
+
+---
+
 # MetaTreino 2027 RC 12 — Temas especiais, personalização, desafios e avatares
 
 **Etapa 1 — temas Ardósia e Natal.** Nenhuma etapa desta versão precisa publicar o `firestore.rules` (a escolha do tema já era salva na conta). Detalhes em `RELATORIO-RC12.md`.

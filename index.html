@@ -12,16 +12,19 @@
 <script>
   // aplica o tema salvo ANTES de renderizar, evitando piscar a tela na cor errada
   (function(){
-    var t = 'zepp';
-    try{ t = localStorage.getItem('metatreino_theme') || 'zepp'; }catch(e){}
+    // RC 12/13: temporada do Natal = 1º/11 a 1º/1 (data de Brasília)
+    var mm = 0, dd = 0;
+    try{ var pp = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',month:'numeric',day:'numeric'}).formatToParts(new Date());
+      for(var i=0;i<pp.length;i++){ if(pp[i].type==='month') mm = +pp[i].value; if(pp[i].type==='day') dd = +pp[i].value; } }catch(e){ var dn = new Date(); mm = dn.getMonth()+1; dd = dn.getDate(); }
+    var temporada = mm===11 || mm===12 || (mm===1 && dd===1);
+    // RC 13: aparelho sem tema guardado abre no tema padrão do app — na temporada, o Natal
+    var t = temporada ? 'natal' : 'zepp';
+    try{ t = localStorage.getItem('metatreino_theme') || t; }catch(e){}
     if(t==='dark') t = 'zepp'; if(t==='light') t = 'claro';
     if(['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal'].indexOf(t)<0) t = 'zepp';
-    // RC 12: tema Natal só de 1º/11 a 1º/1 (data de Brasília). Fora disso, usa o tema de antes, sem apagar a escolha.
+    // Natal fora da temporada: usa o tema de antes, sem apagar a escolha
     if(t==='natal'){
-      var mm = 0, dd = 0;
-      try{ var pp = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',month:'numeric',day:'numeric'}).formatToParts(new Date());
-        for(var i=0;i<pp.length;i++){ if(pp[i].type==='month') mm = +pp[i].value; if(pp[i].type==='day') dd = +pp[i].value; } }catch(e){ var dn = new Date(); mm = dn.getMonth()+1; dd = dn.getDate(); }
-      if(!(mm===11 || mm===12 || (mm===1 && dd===1))){ var fb = 'zepp'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'zepp'; }catch(e){}
+      if(!temporada){ var fb = 'zepp'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'zepp'; }catch(e){}
         t = ['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia'].indexOf(fb) < 0 ? 'zepp' : fb; }
     }
     document.documentElement.setAttribute('data-theme', t);
@@ -3881,7 +3884,7 @@ html[data-theme="natal"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180de
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 12</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 13</span>
     </div>
   </div>
 </div>
@@ -3979,8 +3982,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.12"></script>
-<script src="./app-plus.js?v=2027-rc.12"></script>
+<script src="./app.js?v=2027-rc.13"></script>
+<script src="./app-plus.js?v=2027-rc.13"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga

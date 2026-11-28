@@ -2,6 +2,15 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
+## 00000. 2027 RC 13 (Natal, animações, tema padrão), em aparelho real
+1. Conta que nunca escolheu tema: abre no Natal, sem aviso. Escolher Ardósia, fechar e abrir: continua Ardósia. Sair e entrar, e abrir em outro celular: Ardósia.
+2. Início no tema Natal: estrela de Belém com o feixe fraco, presépio e pinheiro no canto direito, sem cobrir o texto nem a foto.
+3. Perfil: sem o desenho de pessoa no fundo; foto/avatar normais; no Natal, o fio de luzes reto no alto.
+4. Conta Básico: no Natal, as luzes piscam e o clima anima; em Ardósia/Areia fica parado. Conta Premium: anima em todos os temas.
+5. Rolar o Início com as animações ligadas, num Android simples e num iPhone: sem travar. Deixar o app 10 min aberto e conferir se a bateria não cai diferente do normal.
+6. Android "Remover animações" / iPhone "Reduzir movimento": tudo parado.
+7. Mudar a data para 2/1: quem não escolheu fica em Brasa; quem escolheu Natal volta ao tema de antes. 1º/11: o Natal volta só para quem não escolheu outro tema.
+
 ## 00000. 2027 RC 12 — Etapa 3 (desafio apagado, imagem do perfil), em aparelho real
 1. No painel, criar um desafio de teste; com uma conta de aluno, entrar nele.
 2. No painel, apagar: a confirmação mostra "1 participante: 1 em andamento".
