@@ -94,7 +94,7 @@ function renderHomeSmart(){
   const c = contextoAluno();
   const fechado = mtLS('mt_smart_fechado') === mtDia0()+'';
   if(c.ferias || c.dor || fechado){ el.innerHTML = ''; return; }
-  let k = '', t = '', p = '', a = '', cls = '';
+  let k = '', t = '', p = '', a = '', cls = '', MOT = null;
   const prox = _proxTreinoTxt();
   if(c.planFuturo && !c.hojeFeito){
     // Beta 58: plano que ainda não começou — nada de pausa, atraso ou "semana em risco"
@@ -117,6 +117,12 @@ function renderHomeSmart(){
     p = `Hidratação, uma refeição com proteína e uma boa noite de sono completam o treino.${prox?` Próxima sessão ${prox}.`:''}`;
     a = `<button class="btn btn-ghost" onclick="openWeekSummary()">Resumo da semana</button>`;
     cls = 'info';
+  } else if(!c.hojeFeito && (MOT = (typeof mtMotorHojeHome === 'function' ? mtMotorHojeHome() : null))){
+    // RC 11: orientação de recuperação do motor (parte 86) — a mesma do assistente; só quando nenhum outro cartão já a mostra
+    k = 'Recuperação'; t = MOT.titulo;
+    p = `${mtEsc(MOT.texto)}<span class="smart-por">Por quê: ${MOT.motivos.slice(0, 2).map(mtEsc).join('; ')}${MOT.estimado ? ' (inclui estimativa)' : ''}.</span>`;
+    a = `<button class="btn btn-ghost" onclick="mtPergunta('recuperacao')">Ver detalhes</button>`;
+    cls = 'warn';
   } else if(c.diasSem !== null && c.diasSem >= 4 && c.pausaReal !== false){
     k = 'Retomada'; t = `${c.diasSem} dias sem treinar — vamos voltar com calma`;
     p = 'Na primeira semana, use cerca de 70% das cargas de antes e menos séries. Voltar bem vale mais que voltar forte.';
@@ -415,10 +421,13 @@ function analiseCorrida(){
   const longa = runs.reduce((m,x)=>(+x.distance>+m.distance?x:m), runs[0]);
   let t = `<b>Sua corrida em números</b> (${runs.length} corridas registradas):<br><br>`;
   t += `• Ritmo médio das últimas ${ult.length}: <b>${mtPaceStr(pU)}</b>`;
-  if(pA){ const d = (pA-pU)*60; t += Math.abs(d)<3 ? ' (estável)' : d>0 ? ` — <span style="color:var(--accent)">${Math.round(d)}s/km mais rápido</span> que as ${ant.length} anteriores` : ` — ${Math.round(-d)}s/km mais lento que as anteriores`; }
+  if(pA && typeof mtMotorCorrida !== 'function'){ const d = (pA-pU)*60;   // RC 11: a comparação de ritmo vem do motor, só entre distâncias parecidas
+    t += Math.abs(d)<3 ? ' (estável)' : d>0 ? ` — <span style="color:var(--accent)">${Math.round(d)}s/km mais rápido</span> que as ${ant.length} anteriores` : ` — ${Math.round(-d)}s/km mais lento que as anteriores`; }
   t += `<br>• Volume nos últimos 7 dias: <b>${mtFmtKm(km7)} km</b>${km28?` (média das 3 semanas anteriores: ${mtFmtKm(km28)} km)`:''}<br>• Corrida mais longa: <b>${mtFmtKm(longa.distance)} km</b> em ${mtFmtData(longa.at)}<br><br>`;
-  if(km28 > 0 && km7 > km28*1.5 && km7 >= 10) t += '⚠️ O volume desta semana está bem acima do seu normal (mais de 50%). Aumentos bruscos são uma causa comum de lesão — segure o crescimento perto de 10% por semana.';
-  else if(pA && pA-pU > 0.05) t += 'O ritmo está melhorando. Mantenha a maioria das corridas leves (ritmo de conversa) — é ela que sustenta essa evolução.';
+  const _MC = typeof mtMotorCorrida === 'function' ? mtMotorCorrida() : null;   // RC 11: regra única (parte 86)
+  if(_MC && _MC.ritmo) t += `• Mesma faixa de distância (${_MC.ritmo.faixa}): ${mtPaceStr(_MC.ritmo.pU)} nas últimas ${_MC.ritmo.nU} × ${mtPaceStr(_MC.ritmo.pA)} nas ${_MC.ritmo.nA} anteriores${_MC.ritmo.melhorou ? ' — melhorando' : _MC.ritmo.piorou ? ' — mais lento' : ' — estável'}<br><br>`;
+  if(_MC ? _MC.volumePico : (km28 > 0 && km7 > km28*1.5 && km7 >= 10)) t += '⚠️ O volume desta semana está bem acima do seu normal (mais de 50%). Aumentos bruscos são uma causa comum de lesão — segure o crescimento perto de 10% por semana.';
+  else if(_MC ? (_MC.ritmo && _MC.ritmo.melhorou) : (pA && pA-pU > 0.05)) t += 'O ritmo está melhorando. Mantenha a maioria das corridas leves (ritmo de conversa) — é ela que sustenta essa evolução.';
   else t += 'Para evoluir o ritmo: 80% das corridas leves e 1 treino de qualidade por semana (tiros ou ritmo forte controlado).';
   let prova = null; try{ prova = daysToRace(); }catch(e){}
   if(prova !== null && prova >= 0) t += `<br><br>🏁 Faltam <b>${prova}</b> dias para a prova.${prova<=10?' Fase de polimento: reduza o volume e mantenha um pouco de intensidade.':''}`;

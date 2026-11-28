@@ -18,11 +18,13 @@ const SONO_D5 = { 1:'Muito baixa', 2:'Baixa', 3:'Normal', 4:'Boa', 5:'Ótima' };
 const _q3de5 = v=>v ? (v <= 2 ? 1 : v === 3 ? 2 : 3) : null;
 const _q5de3 = v=>v ? ({1:2, 2:3, 3:4})[v] : null;
 function _sonoQ5(x){ return x ? (x.q5 || _q5de3(x.q)) : null; }
+function _sonoQTxt(x){ const q = _sonoQ5(x); return q ? SONO_Q5[q][0] + (x.qs ? ' (sugerida)' : '') : ''; }   // RC 9
 function _sonoD5(x){ return x ? (x.d5 || _q5de3(x.d)) : null; }
 function _sonoFmtH(h){ return h == null ? '—' : sonoFmtMin(Math.round(h*60)); }   // compatibilidade: o app usa sonoFmtMin (parte 76)
 window.sonoRegistrar = function(dk){
   dk = dk || _sonoHoje(); const x = sonoNoite(dk) || {};
-  window.__sonoDk = dk; window.__sonoQ5 = _sonoQ5(x); window.__sonoD5 = _sonoD5(x);
+  // RC 9: qualidade que era só sugerida não conta como escolhida (a sugestão é recalculada com os dados da tela)
+  window.__sonoDk = dk; window.__sonoQ5 = x.qs ? null : _sonoQ5(x); window.__sonoQ5Nada = false; window.__sonoSug = null; window.__sonoD5 = _sonoD5(x);
   const tot = sonoMinDe(x); const soTotal = tot != null && !(x.dor && x.aco);
   const modo = (soTotal && !x.dor && !x.aco) ? 'h' : 'hor';
   const hh = soTotal ? Math.floor(tot/60) : '', mm = soTotal ? tot % 60 : '';
@@ -40,6 +42,7 @@ window.sonoRegistrar = function(dk){
     <button type="button" class="link-mais" id="sono-coch-add" onclick="_sonoCochAdd()">+ Adicionar cochilo</button>
     <div class="sono-lbl">Qualidade do sono</div>
     <div class="sono-5" id="sono-q5">${[1,2,3,4,5].map(v=>`<button type="button" class="${window.__sonoQ5===v?'on':''}" data-v="${v}" aria-pressed="${window.__sonoQ5===v}" onclick="_sonoMarca5('q5',${v})"><i style="background:${SONO_Q5[v][1]}"></i>${SONO_Q5[v][0]}</button>`).join('')}</div>
+    <div class="sono-sug" id="sono-sug" aria-live="polite"></div>
     <div class="sono-lbl">Disposição ao acordar</div>
     <div class="sono-5" id="sono-d5">${[1,2,3,4,5].map(v=>`<button type="button" class="${window.__sonoD5===v?'on':''}" data-v="${v}" aria-pressed="${window.__sonoD5===v}" onclick="_sonoMarca5('d5',${v})">${SONO_D5[v]}</button>`).join('')}</div>
     <div class="row" style="gap:8px;margin-top:16px"><button class="btn btn-ghost btn-block" onclick="closeModal()">Cancelar</button><button class="btn btn-primary btn-block" onclick="sonoRegSalva()">Salvar</button></div>
@@ -47,14 +50,44 @@ window.sonoRegistrar = function(dk){
   $('modal-back').classList.add('on'); _sonoCochBotao(); _sonoTotal();
 };
 const _sonoMinTxt = m=>m < 60 ? `${m} min` : sonoFmtMin(m);
-// RC 8: resumo dos cochilos (30 dias), separado da noite. Não entra nas médias nem na regra de "noite ruim".
+// RC 9: cochilos — frequência, duração, horário e possível relação com a noite seguinte (60 dias).
+// Nenhum cochilo é classificado como prejudicial. A comparação só aparece com 4+ noites em cada grupo e é mostrada
+// como associação: "cochilo longo (mais de 45 min) ou começado depois das 16 h" × "dia sem cochilo".
+function sonoCochAnalise(){
+  const DIA = 86400000; const dias = []; for(let i=0; i<60; i++){ const dk = chaveDia(new Date(Date.now() - i*DIA)); dias.push(dk); }
+  const com = dias.map(dk=>({ dk, c:sonoCochilos(dk) })).filter(o=>o.c.length);
+  const d30 = com.filter(o=>o.dk >= dias[29]);
+  const todos30 = d30.flatMap(o=>o.c);
+  const ini = todos30.filter(z=>z.ini).map(z=>_sonoMin(z.ini)).sort((a,b)=>a-b);
+  const res = { dias30:d30.length, n30:todos30.length, med: todos30.length ? _sonoMedia(todos30.map(z=>+z.min)) : null,
+    curtos: todos30.filter(z=>+z.min <= 30).length, longos: todos30.filter(z=>+z.min > 30).length,
+    hora: ini.length >= 3 ? ini[Math.floor(ini.length/2)] : null, ult: d30.slice(0, 5), rel:null };
+  // noite seguinte: a noite de "dk + 1" (guardada no dia em que a pessoa acordou)
+  const prox = dk=>{ const t = new Date(dk + 'T12:00:00').getTime() + DIA; return chaveDia(new Date(t)); };
+  const pesado = c=>c.some(z=>+z.min > 45 || (z.ini && _sonoMin(z.ini) >= 16*60));
+  const gA = [], gB = [];
+  dias.slice(1).forEach(dk=>{ const n = sonoNoite(prox(dk)); const m = sonoMinDe(n); if(m == null) return;
+    const c = sonoCochilos(dk); const q = n && !n.qs ? _sonoQ5(n) : null;
+    if(c.length && pesado(c)) gA.push({ m, q }); else if(!c.length && !((state.sono||{}).c||{})[dk]) gB.push({ m, q }); });
+  if(gA.length >= 4 && gB.length >= 4){
+    const boa = g=>{ const qs = g.filter(o=>o.q); return qs.length >= 3 ? Math.round(qs.filter(o=>o.q >= 4).length / qs.length * 100) : null; };
+    res.rel = { nA:gA.length, nB:gB.length, mA:_sonoMedia(gA.map(o=>o.m)), mB:_sonoMedia(gB.map(o=>o.m)), bA:boa(gA), bB:boa(gB) };
+  } else res.rel = { falta:true, nA:gA.length, nB:gB.length };
+  return res;
+}
 function _sonoCochResumo(){
-  const L = []; for(let i=0; i<30; i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); const c = sonoCochilos(dk); if(c.length) L.push({ dk, c }); }
-  if(!L.length) return '';
-  const tot = L.reduce((t,o)=>t + o.c.reduce((a,b)=>a + +b.min, 0), 0); const n = L.reduce((t,o)=>t + o.c.length, 0);
-  const ult = L.slice(0, 5).map(o=>`<div class="aw-li"><b>${new Date(o.dk + 'T12:00:00').toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' })}</b><span>${o.c.map(z=>_sonoMinTxt(+z.min) + (z.ini ? ' às ' + z.ini : '')).join(' + ')}</span></div>`).join('');
+  const A = sonoCochAnalise(); if(!A.n30 && !(A.rel && !A.rel.falta)) return '';
+  const fmtH = m=>`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+  const ult = A.ult.map(o=>`<div class="aw-li"><b>${new Date(o.dk + 'T12:00:00').toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' })}</b><span>${o.c.map(z=>_sonoMinTxt(+z.min) + (z.ini ? ' às ' + z.ini : '')).join(' + ')}</span></div>`).join('');
+  let rel = '';
+  if(A.rel && !A.rel.falta){ const R = A.rel; const dif = Math.round(R.mA - R.mB);
+    rel = `<p class="integ-mini" style="font-size:12.5px;margin:6px 0 2px">Noite depois de cochilo longo (mais de 45 min) ou no fim da tarde (depois das 16 h): média de <b>${sonoFmtMin(R.mA)}</b> (${R.nA} noites). Depois de dia sem cochilo: <b>${sonoFmtMin(R.mB)}</b> (${R.nB} noites)${Math.abs(dif) < 15 ? ' — praticamente igual' : ''}.${R.bA != null && R.bB != null ? ` Noites que você respondeu como boas ou ótimas: ${R.bA}% e ${R.bB}%.` : ''}</p>
+      <p class="integ-mini">É o que aparece junto nos seus registros dos últimos 60 dias, não prova que o cochilo mudou a noite.</p>`; }
+  else if(A.n30) rel = `<p class="integ-mini">Para comparar com a noite seguinte são precisas 4 noites depois de cochilo longo ou no fim da tarde e 4 depois de dia sem cochilo (agora: ${A.rel.nA} e ${A.rel.nB}).</p>`;
   return `<div class="section-lbl" style="margin:14px 0 4px">Cochilos (30 dias)</div>
-    <p class="integ-mini">${n} ${n===1?'cochilo':'cochilos'} em ${L.length} ${L.length===1?'dia':'dias'} · média de ${_sonoMinTxt(Math.round(tot/n))}. Ficam separados da noite: não entram na média nem na conta de noite ruim.</p><div class="aw-lista">${ult}</div>`;
+    ${A.n30 ? `<div class="ip-cards"><div class="ip-c"><small>Frequência</small><b>${A.n30} em ${A.dias30} ${A.dias30===1?'dia':'dias'}</b><small>${A.curtos} até 30 min · ${A.longos} mais longos</small></div><div class="ip-c"><small>Duração média</small><b>${_sonoMinTxt(Math.round(A.med))}</b><small>${A.hora != null ? 'costuma começar ' + fmtH(A.hora) : 'registre o horário para ver quando'}</small></div></div>
+    <p class="integ-mini">Ficam separados da noite: não entram na média nem na conta de noite ruim. Um cochilo curto costuma ajudar; não existe cochilo "errado" aqui.</p><div class="aw-lista">${ult}</div>` : ''}
+    ${rel}`;
 }
 // RC 8: cochilos — duração (min) e, se quiser, a hora em que começou; até 3 por dia
 function _sonoCochLinha(o){ o = o || {}; return `<div class="sono-campos sono-coch-l"><label>Duração (min)<input class="input mono sc-min" type="number" min="5" max="240" step="1" inputmode="numeric" value="${o.min||''}" placeholder="20" oninput="_sonoTotal()"></label><label>Começou (opcional)<input class="input mono sc-ini" type="time" aria-label="Cochilo: começou" value="${o.ini||''}"></label><button type="button" class="sc-x" aria-label="Tirar este cochilo" onclick="this.parentNode.remove();_sonoCochBotao();_sonoTotal()">✕</button></div>`; }
@@ -85,14 +118,28 @@ function _sonoTotal(){ const el = $('sono-total'); if(!el) return; const T = _so
   const partes = [];
   if(T.min != null) partes.push(T.acor ? `Dormiu ${sonoFmtMin(T.min)} (${sonoFmtMin(T.cama)} na cama − ${T.acor} min acordado)` : `Total: ${sonoFmtMin(T.min)} de sono`);
   if(cm) partes.push(`cochilos ${sonoFmtMin(cm).replace(/^0 h (\d+)$/, '$1 min')}` + (T.min != null ? ` · ${sonoFmtMin(T.min + cm)} no dia` : ''));
-  el.textContent = C.erro || partes.join(' · '); }
+  el.textContent = C.erro || partes.join(' · ');
+  window.__sonoSug = T.min != null ? sonoQualSugerida(T.min, T.acor || 0, T.cama || null) : null; _sonoSugDesenha(); }
+// RC 9: mostra a qualidade sugerida (estimativa) enquanto a pessoa não escolhe; escolher ou tocar nela confirma
+function _sonoSugDesenha(){
+  const box = $('sono-sug'); const sug = window.__sonoSug; const esc = window.__sonoQ5;
+  const mostra = !esc && !window.__sonoQ5Nada && sug;
+  document.querySelectorAll('#sono-q5 button').forEach(b=>{ const v = +b.dataset.v; b.classList.toggle('sug', !!mostra && v === sug.q5); });
+  if(!box) return;
+  box.innerHTML = mostra ? `Sugestão: <b>${SONO_Q5[sug.q5][0]}</b> <span>(estimativa: ${mtEsc(sug.motivo)})</span>. Toque para confirmar ou escolha outra.`
+    : (esc && sug && esc !== sug.q5 ? `<span>Pelos números, a estimativa seria ${SONO_Q5[sug.q5][0]}; vale o que você sentiu.</span>` : '');
+}
 function _sonoMarca5(k, v){ const cur = window['__sono' + (k==='q5'?'Q5':'D5')]; const nv = cur === v ? null : v; window['__sono' + (k==='q5'?'Q5':'D5')] = nv;
-  document.querySelectorAll(`#sono-${k} button`).forEach(b=>{ const on = +b.dataset.v === nv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+  if(k === 'q5') window.__sonoQ5Nada = cur === v;   // RC 9: desmarcou a própria escolha = sem qualidade (a sugestão não volta)
+  document.querySelectorAll(`#sono-${k} button`).forEach(b=>{ const on = +b.dataset.v === nv; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  if(k === 'q5') _sonoSugDesenha(); }
 window._sonoModo = function(m){ $('sono-h').hidden = m !== 'h'; $('sono-hor').hidden = m !== 'hor'; if($('sono-acor-box')) $('sono-acor-box').hidden = m !== 'hor'; document.querySelectorAll('.sono-modo button').forEach((b,i)=>b.classList.toggle('on', (i===0) === (m==='hor'))); _sonoTotal(); };
 window.sonoRegSalva = function(){
   const dk = window.__sonoDk || _sonoHoje();
-  const q5 = window.__sonoQ5 || null, d5 = window.__sonoD5 || null;
-  const d = { q5, d5, q:_q3de5(q5), d:_q3de5(d5), min:null, h:null, dor:null, aco:null };
+  // RC 9: sem escolha, grava a sugestão marcada como sugerida (qs:1) e sem o campo q (não muda a regra de noite ruim)
+  const esc = window.__sonoQ5 || null; const sug = !esc && !window.__sonoQ5Nada && window.__sonoSug ? window.__sonoSug.q5 : null;
+  const q5 = esc || sug, d5 = window.__sonoD5 || null;
+  const d = { q5, qs: sug && !esc ? 1 : null, d5, q: esc ? _q3de5(esc) : null, d:_q3de5(d5), min:null, h:null, dor:null, aco:null };
   // os dois modos usam a mesma base: minutos inteiros (só um horário: guarda, sem inventar o total)
   if(!$('sono-hor').hidden){ d.dor = $('sono-dor').value || null; d.aco = $('sono-aco').value || null; }
   const T = _sonoLeTotal(); if(T.erro){ toast(T.erro); return; }
@@ -101,7 +148,7 @@ window.sonoRegSalva = function(){
   if(T.min != null && T.min > 0){ d.min = T.min; d.h = T.min/60; }
   if(d.min != null && (d.min < 30 || d.min > 960)){ toast('Confira o horário: o total ficou em ' + sonoFmtMin(d.min)); return; }
   const S = sonoEst(); const ant = S.n[dk] || {}; const novo = Object.assign({}, ant);
-  ['q5','d5','q','d','min','h','dor','aco','acor'].forEach(k=>{ if(d[k] == null) delete novo[k]; else novo[k] = d[k]; });
+  ['q5','qs','d5','q','d','min','h','dor','aco','acor'].forEach(k=>{ if(d[k] == null) delete novo[k]; else novo[k] = d[k]; });
   delete novo.em;
   // cochilos do dia (separados da noite): grava só se mudou; lista vazia com data = apagados
   const antC = sonoCochilos(dk); const mudouC = JSON.stringify(antC) !== JSON.stringify(C.l);
@@ -146,6 +193,13 @@ function sonoAnalise(){
   const tend = (dpR != null && dpA != null) ? (dpR + 10 < dpA ? 'mais regular' : dpR > dpA + 10 ? 'menos regular' : 'estável') : null;
   // qualidade e disposição (30 dias): quantas noites em cada nível
   const qual = {1:0,2:0,3:0,4:0,5:0}, disp = {1:0,2:0,3:0,4:0,5:0}; L30.forEach(o=>{ const q = _sonoQ5(o.x), d = _sonoD5(o.x); if(q) qual[q]++; if(d) disp[d]++; });
+  // RC 9: quantas qualidades foram só sugeridas (estimativa) × respondidas
+  const qSug = L30.filter(o=>o.x.qs && _sonoQ5(o.x)).length, qInf = L30.filter(o=>!o.x.qs && _sonoQ5(o.x)).length;
+  // RC 9: tempo acordado durante a noite (30 dias) — só noites com os dois horários dizem algo sobre interrupção
+  const comHor = L30.filter(o=>o.x.dor && o.x.aco); const comAcor = comHor.filter(o=>sonoAcordado(o.x) > 0);
+  const efs = comHor.map(o=>{ const c = sonoMinutosDe(o.x.dor, o.x.aco); return c ? sonoMinDe(o.x)/c : null; }).filter(v=>v != null);
+  const acordado = { noites:comHor.length, com:comAcor.length, med: comAcor.length ? _sonoMedia(comAcor.map(o=>sonoAcordado(o.x))) : null,
+    longas: comAcor.filter(o=>sonoAcordado(o.x) >= 30).length, ef: efs.length ? _sonoMedia(efs) : null };
   // sono × atividade (90 dias). Noite boa = qualidade boa/ótima ou 7 h+ sem ser ruim; noite ruim = regra do app (sonoRuim)
   const boaN = x=>!!x && !sonoRuim(x) && ((_sonoQ5(x)||0) >= 4 || (sonoMinDe(x) != null && sonoMinDe(x) >= 420));
   const G = { boa:{ noites:0, comAtiv:0, ativ:0, rpe:[], mod:{} }, ruim:{ noites:0, comAtiv:0, ativ:0, rpe:[], mod:{} } };
@@ -155,7 +209,7 @@ function sonoAnalise(){
     const doDia = ativEm(t0, t0 + DIA); g.noites++; if(doDia.length) g.comAtiv++;
     doDia.forEach(x=>{ g.ativ++; g.mod[x._m] = (g.mod[x._m]||0) + 1; if(+x.rpe > 0) g.rpe.push(+x.rpe); });
   });
-  return { semanas, meses, dorMed:_sonoMedia(dor), acoMed:_sonoMedia(aco), dpDor:_sonoDp(dor), dpAco:_sonoDp(aco), tend, qual, disp, n30:L30.length,
+  return { semanas, meses, dorMed:_sonoMedia(dor), acoMed:_sonoMedia(aco), dpDor:_sonoDp(dor), dpAco:_sonoDp(aco), tend, qual, disp, n30:L30.length, qSug, qInf, acordado,
     boa:G.boa.rpe, ruim:G.ruim.rpe, G };
 }
 function sonoAnaliseHTML(){
@@ -185,8 +239,12 @@ function sonoAnaliseHTML(){
     <div class="section-lbl" style="margin:14px 0 6px">Regularidade (30 dias)</div>
     <div class="ip-cards"><div class="ip-c"><small>Dormir (média)</small><b>${_sonoFmtMin(A.dorMed)}</b><small>${reg(A.dpDor)}</small></div><div class="ip-c"><small>Acordar (média)</small><b>${_sonoFmtMin(A.acoMed)}</b><small>${reg(A.dpAco)}</small></div></div>
     ${A.tend ? `<p class="integ-mini">Horário de dormir nas 2 últimas semanas, comparado às 2 anteriores: <b>${A.tend}</b>.</p>` : ''}
+    <div class="section-lbl" style="margin:14px 0 6px">Tempo acordado durante a noite (30 dias)</div>
+    ${A.acordado.noites ? `<div class="ip-cards"><div class="ip-c"><small>Noites com interrupção</small><b>${A.acordado.com} de ${A.acordado.noites}</b><small>${A.acordado.longas ? `${A.acordado.longas} com 30 min ou mais` : 'nenhuma com 30 min ou mais'}</small></div><div class="ip-c"><small>Acordado (média)</small><b>${A.acordado.med != null ? Math.round(A.acordado.med) + ' min' : '—'}</b><small>${A.acordado.ef != null ? `dormiu ${Math.round(A.acordado.ef*100)}% do tempo na cama` : ''}</small></div></div>
+    <p class="integ-mini">Conta só as noites com os horários de dormir e acordar. O tempo acordado já sai da duração de cada noite.</p>` : '<p class="integ-mini">Registre os horários de dormir e acordar (e, se acordar no meio da noite, quanto tempo) para ver as interrupções aqui.</p>'}
     <div class="section-lbl" style="margin:14px 0 6px">Qualidade do sono (30 dias)</div>
     ${dist(A.qual, v=>SONO_Q5[v][0], v=>SONO_Q5[v][1])}
+    ${A.qSug ? `<p class="integ-mini">${A.qInf} ${A.qInf === 1 ? 'noite respondida' : 'noites respondidas'} por você e ${A.qSug} só ${A.qSug === 1 ? 'estimada' : 'estimadas'} pelo app (pela duração e pelo tempo acordado). A estimativa não é diagnóstico; para corrigir, toque na noite e escolha a qualidade.</p>` : ''}
     <div class="section-lbl" style="margin:14px 0 6px">Disposição ao acordar (30 dias)</div>
     ${dist(A.disp, v=>SONO_D5[v], v=>SONO_Q5[v][1])}
     <div class="section-lbl" style="margin:14px 0 6px">Sono e atividade física</div>
@@ -202,9 +260,9 @@ window.openSono = function(){
     const det = tela.querySelector('details.integ-sec'); if(det) det.insertAdjacentHTML('beforebegin', sonoAnaliseHTML() + _sonoCochResumo());
     // lista: mostra a qualidade e a disposição de 5 níveis
     tela.querySelectorAll('.integ-item').forEach(b=>{ const m = /sonoRegistrar\('([\d-]+)'\)/.exec(b.getAttribute('onclick')||''); if(!m) return; const x = sonoNoite(m[1]); const sm = b.querySelector('small'); if(!x || !sm) return;
-      sm.textContent = [sonoMinDe(x) != null ? sonoFmtMin(sonoMinDe(x)) : '', x.dor && x.aco ? `${x.dor}–${x.aco}` : (x.dor ? `dormiu ${x.dor}` : x.aco ? `acordou ${x.aco}` : ''), sonoAcordado(x) ? `${sonoAcordado(x)} min acordado` : '', sonoCochiloMin(m[1]) ? `+ cochilo ${_sonoMinTxt(sonoCochiloMin(m[1]))}` : '', _sonoQ5(x) ? SONO_Q5[_sonoQ5(x)][0] : '', _sonoD5(x) ? 'disposição ' + SONO_D5[_sonoD5(x)].toLowerCase() : ''].filter(Boolean).join(' · '); });
+      sm.textContent = [sonoMinDe(x) != null ? sonoFmtMin(sonoMinDe(x)) : '', x.dor && x.aco ? `${x.dor}–${x.aco}` : (x.dor ? `dormiu ${x.dor}` : x.aco ? `acordou ${x.aco}` : ''), sonoAcordado(x) ? `${sonoAcordado(x)} min acordado` : '', sonoCochiloMin(m[1]) ? `+ cochilo ${_sonoMinTxt(sonoCochiloMin(m[1]))}` : '', _sonoQTxt(x), _sonoD5(x) ? 'disposição ' + SONO_D5[_sonoD5(x)].toLowerCase() : ''].filter(Boolean).join(' · '); });
     const leg = [...tela.querySelectorAll('.integ-mini')].find(p=>/Barras: horas da noite/.test(p.textContent));
-    if(leg) leg.innerHTML = `<span class="sono-leg">${[5,4,3,2,1].map(v=>`<span><i style="background:${SONO_Q5[v][1]}"></i>${SONO_Q5[v][0]}</span>`).join('')}<span><i class="sl-sem"></i>sem qualidade</span></span>Barras: duração de cada noite; a cor é a qualidade. Faixa clara: 7 a 9 h (recomendação geral para adultos). Linha: média dos últimos 7 dias registrados.`;
+    if(leg) leg.innerHTML = `<span class="sono-leg">${[5,4,3,2,1].map(v=>`<span><i style="background:${SONO_Q5[v][1]}"></i>${SONO_Q5[v][0]}</span>`).join('')}<span><i class="sl-sem"></i>sem qualidade</span></span>Barras: duração de cada noite (já sem o tempo acordado); a cor é a qualidade, mais clara quando foi só sugerida. Faixa clara: 7 a 9 h (recomendação geral para adultos). Linha: média dos últimos 7 dias registrados.${Object.keys((state.sono||{}).c||{}).length ? ' Losango no alto: dia com cochilo (não entra na barra).' : ''}`;
     const int = `<details class="integ-sec"><summary>Relógio e outros apps</summary><p class="integ-mini">O MetaTreino funciona no navegador e o navegador não tem acesso aos dados de sono do relógio (Health Connect, Apple Saúde, Zepp). Por isso o registro é manual e leva poucos segundos. Nenhum valor é estimado pelo app.</p></details>`;
     if(det) det.insertAdjacentHTML('afterend', int);
   }catch(e){ console.log('sono (tela):', e); }
@@ -217,6 +275,12 @@ window.sonoGrafico = function(dias){
     const L = _sonoUltimas(dias).reverse(); const W = 330, H = 170, pl = 26, pb = 22, pt = 8, max = 11; const bw = (W - pl - 6)/dias;
     const Y = h=>pt + (1 - Math.min(h, max)/max)*(H - pt - pb);
     L.forEach(o=>{ if(!o.x || sonoMinDe(o.x) == null) return; const q5 = _sonoQ5(o.x); if(q5) svg = svg.replace(new RegExp(`(<rect [^>]*fill=")[^"]*("><title>${new Date(o.dk + 'T12:00:00').toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }).replace('/', '\\/')}:)`), `$1${SONO_Q5[q5][1]}$2`); });
+    // RC 9: barra mais clara = qualidade sugerida (estimativa); losango no alto = dia com cochilo (fora da barra: não soma à noite)
+    L.forEach(o=>{ if(!o.x || !o.x.qs || sonoMinDe(o.x) == null) return; const dt = new Date(o.dk + 'T12:00:00').toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }).replace('/', '\\/');
+      svg = svg.replace(new RegExp(`(<rect [^>]*)(><title>${dt}:)`), '$1 fill-opacity=".5"$2'); });
+    let coch = ''; L.forEach((o,i)=>{ const cm = sonoCochiloMin(o.dk); if(!cm) return; const cx = pl + i*bw + bw/2, cy = pt + 3, r = Math.min(3.2, bw/2.4);
+      coch += `<path d="M${cx.toFixed(1)} ${(cy-r).toFixed(1)}L${(cx+r).toFixed(1)} ${cy.toFixed(1)}L${cx.toFixed(1)} ${(cy+r).toFixed(1)}L${(cx-r).toFixed(1)} ${cy.toFixed(1)}Z" fill="var(--accent)" class="sono-coch-m"><title>${new Date(o.dk + 'T12:00:00').toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}: cochilo ${_sonoMinTxt(cm)}</title></path>`; });
+    if(coch) svg = svg.replace('</svg>', coch + '</svg>');
     const pts = []; L.forEach((o,i)=>{ const janela = L.slice(Math.max(0, i-6), i+1).filter(z=>z.x && sonoMinDe(z.x) != null); if(janela.length >= 3 && o.x) pts.push(`${(pl + i*bw + bw/2).toFixed(1)},${Y(_sonoMedia(janela.map(z=>sonoMinDe(z.x)))/60).toFixed(1)}`); });
     if(pts.length >= 2) svg = svg.replace('</svg>', `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--text)" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round"/></svg>`);
   }catch(e){}
@@ -234,7 +298,7 @@ function _sonoTile(){
   const v = x && xm != null ? `${sonoFmtMin(xm).replace(' h', '<small>h</small>').replace(/ (\d\d)$/, '<small>$1</small>')}` : (x && q5 ? `<span style="font-size:20px">${SONO_Q5[q5][0]}</span>` : '–');
   const media = R && R.medMin != null && R.n >= 2 ? `média 7 dias ${sonoFmtMin(R.medMin)}` : '';
   const cochHoje = sonoCochiloMin(_sonoHoje());
-  const sub = x ? [q5 && xm != null ? SONO_Q5[q5][0] : '', cochHoje ? `+ cochilo ${_sonoMinTxt(cochHoje)}` : '', media].filter(Boolean).join(' · ') || 'Noite registrada'
+  const sub = x ? [q5 && xm != null ? (x.qs ? SONO_Q5[q5][0] + ' (estimada)' : SONO_Q5[q5][0]) : '', cochHoje ? `+ cochilo ${_sonoMinTxt(cochHoje)}` : '', media].filter(Boolean).join(' · ') || 'Noite registrada'
     : temHist ? ['Hoje: toque para registrar', media].filter(Boolean).join(' · ')
     : (S.on ? 'Toque para registrar a noite' : 'Registre seu sono');
   return `<div class="met met-sono" onclick="${x || temHist ? 'openSono()' : 'sonoRegistrar()'}"><div class="met-sono-a"><div class="met-h"><i>🌙</i>Sono</div><div class="met-v">${v}</div><div class="met-s">${mtEsc(sub)}</div></div>${_sonoMini()}</div>`;
@@ -339,14 +403,7 @@ function _awPlanoSemana(){
   }); });
   return itens.sort((a,b)=>a.w.dayIdx - b.w.dayIdx || (a.m < b.m ? -1 : 1));
 }
-function _awExtras(){
-  const ini = mtSemanaIni(Date.now());
-  const planos = { lift: !!(state.modules.lift && state.modules.lift.plan), run: !!(state.modules.run && state.modules.run.plan) };
-  const runWs = (planos.run && state.modules.run.plan.workouts) || []; const cc = runWs.some(w=>w.motor && ['caminhada','camcorre'].includes(w.motor.tipo));
-  const modDe = x=>x._t === 'musculacao' ? (planos.lift ? 'lift' : null) : (x._t === 'corrida' || (x._t === 'caminhada' && cc)) ? (planos.run ? 'run' : null) : null;
-  const vistos = new Set(); const out = [];
-  mtHist().filter(x=>x.at >= ini).forEach(x=>{ if(x.adicional){ out.push(x); return; } const m = modDe(x); const k = m + '|' + mtDia0(x.at); if(m && !vistos.has(k)) vistos.add(k); else out.push(x); });
-  return out;
+function _awExtras(){ return mtExtrasEntre(mtSemanaIni(Date.now()));   // RC 11: mesma regra do motor (parte 86)
 }
 const _awNomeAtv = x=>x._t === 'musculacao' ? String(x.name||'Musculação') : ({ corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' }[x._t] || 'Atividade');
 const _awDetAtv = x=>[x.duration ? fmtDur(x.duration) : '', x.distance ? `${mtFmtKm(x.distance)} km` : '', +x.rpe > 0 ? `esforço ${x.rpe}/10` : ''].filter(Boolean).join(' · ');
@@ -468,6 +525,11 @@ s.textContent = `
 .nutri-agua .na-link:last-child{margin-left:auto}
 /* Sono (RC 8): tempo acordado e cochilos */
 .sono-opc{font-weight:600;text-transform:none;letter-spacing:0;color:var(--text-mute)}
+/* RC 9: qualidade sugerida — contorno tracejado no nível estimado e uma linha explicando */
+#sono-q5 button.sug:not(.on){border-style:dashed;border-color:var(--primary);color:var(--text)}
+.sono-sug{font-size:12.5px;line-height:1.4;color:var(--text-dim);margin:6px 2px 0;min-height:0}
+.sono-sug:empty{display:none}
+.sono-sug span{color:var(--text-mute)}
 .sono-coch-l{align-items:flex-end}
 .sono-coch-l .sc-x{flex:0 0 auto;width:36px;height:42px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:15px;cursor:pointer}
 #sono-coch-add{margin-top:6px}
