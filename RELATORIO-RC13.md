@@ -98,3 +98,17 @@ Base: `MetaTreino-2027-RC12-final.zip`. Atualização incremental: nada do RC 12
   - `rc13-dois-aparelhos.py`: 9 ok.
   - `rc12-cards`, `rc12-desafios-avatares`, `rc12-temas` e RC 4 a 11: ok.
   - beta39, 55 e 58; acabamento; dois-aparelhos; regras; sincronização: ok.
+
+## RC 15 (ajuste sobre o RC 14)
+- **24/25/12 em todos os temas:**
+  - `CENA.natal` = presépio + pinheiro (parte 87), desenhado depois do chão (parte 28);
+  - a estrela de Belém e o feixe entram na cena `data-natal` em qualquer tema;
+  - o fio de luzes continua só no tema Natal.
+- **Pisca-pisca:**
+  - lâmpadas do fio com rx 2,4 e ry 3 (antes 1,9 e 2,4) e halo r 5,6 com opacidade ,22; o fio passou a ter 18 px;
+  - `natPisca` vai de 1 a ,12 (antes ,28), com duração de 2,2 a 2,4 s;
+  - luzes do pinheiro com r 1,8 a 2,1.
+- **Testes:** `rc13-natal-animacoes.py`: 43 ok. Confere:
+  - presépio e estrela em 25/12 em Ardósia, e não em 20/12;
+  - presépio uma única vez no tema Natal.
+- **Regressão:** RC 4, 10, 11 e 12; beta39; acabamento: ok.

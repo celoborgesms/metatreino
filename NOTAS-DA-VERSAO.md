@@ -1,3 +1,16 @@
+# MetaTreino 2027 RC 15 — presépio em 24 e 25/12 em todos os temas; pisca-pisca mais visível
+
+Não precisa publicar o `firestore.rules`. Não precisa rodar o `montar.py`.
+
+1. **24 e 25/12, em todos os temas:** a cena do Início é o presépio, com a estrela de Belém amarela e o feixe de luz. No resto da temporada, o presépio, o pinheiro e o fio de luzes continuam só no tema Natal.
+2. **Pisca-pisca mais visível:**
+   - as lâmpadas do fio ficaram maiores e com mais brilho em volta;
+   - agora elas apagam e acendem de verdade (antes só esmaeciam), cada uma no seu tempo;
+   - as luzes do pinheiro ficaram um pouco maiores e piscam do mesmo jeito.
+   - Continua só CSS, com a mesma pausa e o mesmo respeito a "reduzir movimento".
+
+---
+
 # MetaTreino 2027 RC 14 — Natal só no tema Natal
 
 Não precisa publicar o `firestore.rules`. Não precisa rodar o `montar.py`.
