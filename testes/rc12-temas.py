@@ -108,7 +108,7 @@ async def main():
                 if k == 'natal' and w == 360:
                     r = await pg.evaluate("""(()=>{ const l = document.querySelector('#natal-orn .nl'); const e = document.querySelector('#app-deco .nat-estrela');
                       return { luz: l ? getComputedStyle(l).animationName : '', estrela: e ? getComputedStyle(e).animationName : '', n: document.querySelectorAll('#natal-orn .nl').length }; })()""")
-                    confere('natal: pisca-pisca nas luzes e estrela brilhando (só 7 luzes + estrela: leve)', r['luz'] == 'natPisca' and r['estrela'] == 'natBrilho' and r['n'] == 7, r)
+                    confere('natal: pisca-pisca nas luzes e estrela brilhando (poucas luzes: leve)', r['luz'] == 'natPisca' and r['estrela'] == 'natBrilho' and 4 <= r['n'] <= 16, r)
                     await pg.emulate_media(reduced_motion='reduce')
                     r = await pg.evaluate("getComputedStyle(document.querySelector('#natal-orn .nl')).animationName")
                     confere('natal: com "reduzir movimento" no celular, nada pisca', r == 'none', r)

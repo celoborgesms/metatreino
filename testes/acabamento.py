@@ -7,7 +7,7 @@ import asyncio, sys, json
 from playwright.async_api import async_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/index.html'
 TEMAS = ['zepp','aurora','classico','oceano','claro','amoled','rubi','areia']
-COM_DESENHO = {'sessions':'#sess-qlinks','library':'#lib-count','plan':'#plan-title','challenges':'#chal-root','profile':'.card-info','history':'.stat-grid','perf':'#perf-resumo'}
+COM_DESENHO = {'sessions':'#sess-qlinks','library':'#lib-count','plan':'#plan-title','challenges':'#chal-root','history':'.stat-grid','perf':'#perf-resumo'}   # RC 13: o Perfil ficou sem desenho de fundo (de propósito)
 ok = falhou = 0
 def confere(nome, cond, info=''):
     global ok, falhou
