@@ -2,6 +2,16 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
+## 00000. 2027 RC 17 (Alimentação Premium), em aparelho real
+Automático (não precisa repetir): `testes/rc17-alimentacao.py` (71 verificações) e `testes/rc17-casa-dois-celulares.py` (22). No celular:
+1. Conta Premium: Início → Alimentação → aparece "Uma alimentação que acompanha sua rotina." → **Começar avaliação**. Conferir peso (com a data da última pesagem), altura, idade e treino.
+2. Fazer a avaliação inteira no celular: os campos de hora e número abrem o seletor do app? A barra de progresso anda? "‹ Voltar" volta uma etapa? Sair no meio e voltar: continua de onde parou.
+3. Cardápio pronto: horários iguais aos da avaliação; nada do que marcou como "nunca"; "Outro prato" troca só aquele dia; "Repetir em outros dias / trocar de dia"; "Cardápio do mês".
+4. Lista de compras: trocar um alimento (tocar no alimento → Trocar por outro) e ver a lista mudar.
+5. Você e a Emilly no mesmo grupo: cada um faz a própria avaliação; almoço/jantar do grupo iguais nos dois celulares, quantidades diferentes; "Tirar algo só para mim" num item → some só do seu prato.
+6. Marcar uma condição de saúde de teste (ex.: Pressão alta) em Minha avaliação → o cardápio some e fica a tela de organização. Desmarcar depois.
+7. Conta Gratuita: continua o aviso do Premium (sem avaliação).
+
 ## 00000. 2027 RC 16 (Ano Novo), em aparelho real
 1. Mudar a data do celular para 28/12: conta que não escolheu tema (ou que escolheu Natal) abre no Ano Novo, com fogos e "FELIZ ANO NOVO 2027" no Início, sem cobrir a saudação.
 2. Outras abas: faixa de brilhos no alto. Rolar o Início com os fogos animando: sem travar.

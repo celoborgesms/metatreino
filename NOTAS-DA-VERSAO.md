@@ -1,3 +1,32 @@
+# MetaTreino 2027 RC 17 — Alimentação Premium: avaliação, tabela TACO e cardápio do seu jeito
+
+Não precisa publicar o `firestore.rules` (não mudou). Não precisa rodar o `montar.py`. Detalhes em `RELATORIO-RC17.md`.
+
+1. **Avaliação nutricional antes do cardápio (Premium):**
+   - o Gratuito continua vendo a apresentação do Premium;
+   - no Premium sem avaliação aparece "Uma alimentação que acompanha sua rotina." e o botão "Começar avaliação". Feita uma vez, não pergunta de novo;
+   - usa o perfil (peso com a data da última pesagem, altura, idade, sexo, objetivo, treinos), mostra para confirmar ou corrigir e pergunta só o que falta. Usar o perfil depende de autorização; dá para digitar os dados só para a alimentação;
+   - 12 etapas com barra de progresso e "Voltar": objetivo, saúde e restrições, gostos por grupo, alimentos específicos (com busca), frutas e legumes, bebidas, rotina e horários, praticidade, orçamento e um fecho;
+   - "Minha avaliação" no cardápio: atualiza só a parte que mudou.
+2. **Segurança:** com diabetes, doença renal, transtorno alimentar, gestação, amamentação, alergia grave ou outra condição médica, o app **não** monta cardápio nem calcula calorias. Fica a organização (horários, água, anotar o que comeu) e a orientação de procurar nutricionista. Menores de 18 anos: sem plano, como antes.
+3. **Tabela TACO (UNICAMP):** os alimentos dos cardápios passaram a usar os números da TACO 4ª edição. Os 597 alimentos da tabela entram na busca, com cru e cozido separados, fibra, fonte e medida caseira. Os que não existem na TACO (whey, cottage, granola, salgados de lanchonete…) mostram que o valor é de rótulo. São 20 categorias e a busca entende sinônimos (aipim = mandioca = macaxeira; batata-doce = batata doce).
+4. **Cardápio pelas respostas:** o que você nunca come, as alergias e as restrições não aparecem. O que não gosta é trocado quando dá. Também contam o orçamento, o tempo para cozinhar e a marmita. A semana segue o seu modo:
+   - mesma marmita;
+   - 2–3 opções alternando;
+   - variedade.
+   Os horários são os seus, e o pré-treino é o lanche antes do seu treino. Novos botões:
+   - "Outro prato" troca só aquele dia;
+   - "Repetir em outros dias / trocar de dia";
+   - "Cardápio do mês".
+   A troca de alimento entra na lista de compras.
+5. **Casa:**
+   - cada pessoa faz a própria avaliação;
+   - o prato do grupo respeita o que cada um nunca come (vai para o grupo só a lista de alimentos, sem motivo, sem saúde, sem peso), e as quantidades continuam de cada um;
+   - "Tirar algo só para mim": o item sai só do seu prato e as suas porções se ajustam;
+   - a lista da casa soma tudo por alimento.
+
+---
+
 # MetaTreino 2027 RC 16 — tema de Ano Novo
 
 Não precisa publicar o `firestore.rules`. Não precisa rodar o `montar.py`.
