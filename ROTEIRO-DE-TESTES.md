@@ -2,6 +2,12 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
+## 00000. 2027 RC 16 (Ano Novo), em aparelho real
+1. Mudar a data do celular para 28/12: conta que não escolheu tema (ou que escolheu Natal) abre no Ano Novo, com fogos e "FELIZ ANO NOVO 2027" no Início, sem cobrir a saudação.
+2. Outras abas: faixa de brilhos no alto. Rolar o Início com os fogos animando: sem travar.
+3. 31/12 num tema comum (ex.: Ardósia): cena com fogos e a mensagem.
+4. 3/1: volta o tema de antes. Voltar a data para automática.
+
 ## 00000. 2027 RC 13 (Natal, animações, tema padrão), em aparelho real
 1. Conta que nunca escolheu tema: abre no Natal, sem aviso. Escolher Ardósia, fechar e abrir: continua Ardósia. Sair e entrar, e abrir em outro celular: Ardósia.
 2. Início no tema Natal: estrela de Belém com o feixe fraco, presépio e pinheiro no canto direito, sem cobrir o texto nem a foto.

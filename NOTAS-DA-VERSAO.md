@@ -1,3 +1,24 @@
+# MetaTreino 2027 RC 16 — tema de Ano Novo
+
+Não precisa publicar o `firestore.rules`. Não precisa rodar o `montar.py`.
+
+1. **Duas temporadas seguidas** (data de Brasília):
+   - **Natal:** 1º/11 a 26/12.
+   - **Ano Novo:** 27/12 a 2/1. É gratuito, como o Natal.
+2. **Tema Ano Novo:**
+   - cores de noite azul-marinho, champanhe e prata; o vermelho aparece só no estado de erro;
+   - no Início, fogos de artifício que estouram e somem em sequência, e ao fundo "FELIZ ANO NOVO" com o número do ano (de 27 a 31/12 aparece o ano que vai começar);
+   - nas outras abas, uma faixa fina de brilhos dourados e prateados que cintilam.
+3. **31/12 e 1º/1 em todos os temas:** a cena especial com fogos que já existia ganhou a mensagem com o ano. Os fogos ficam animados no Premium; no tema Ano Novo, animam também no Básico.
+4. **Tema padrão:**
+   - quem nunca escolheu tema recebe o Natal e, em 27/12, o Ano Novo;
+   - quem escolheu o Natal passa sozinho ao Ano Novo em 27/12;
+   - depois de 2/1, todos voltam ao tema de antes (ou à Brasa);
+   - quem escolheu qualquer outro tema não é afetado.
+5. **Leve:** só CSS e só 3 fogos. A animação pausa em segundo plano e fica parada com "reduzir movimento".
+
+---
+
 # MetaTreino 2027 RC 15 — presépio em 24 e 25/12 em todos os temas; pisca-pisca mais visível
 
 Não precisa publicar o `firestore.rules`. Não precisa rodar o `montar.py`.

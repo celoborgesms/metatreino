@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 15 — app-plus.js
+// MetaTreino 2027 RC 16 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.15' };
+const MTP = { versao: '2027-rc.16' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -11188,7 +11188,7 @@ applyTheme = function(t, naoGuardar){
 };
 const _setThemeB40 = setTheme;
 setTheme = function(t){
-  if(!temaLiberado(t)){ mtPremiumAviso('temas', `O tema <b>${mtEsc(THEMES[normalizaTema(t)].nome)}</b> é do Premium. Os temas <b>Brasa</b> (escuro), <b>Areia</b> (claro) e <b>Ardósia</b> continuam liberados${typeof natalTemporada === 'function' && natalTemporada() ? ', e o <b>Natal</b> nesta temporada' : ''}.`); return; }
+  if(!temaLiberado(t)){ mtPremiumAviso('temas', `O tema <b>${mtEsc(THEMES[normalizaTema(t)].nome)}</b> é do Premium. Os temas <b>Brasa</b> (escuro), <b>Areia</b> (claro) e <b>Ardósia</b> continuam liberados${typeof temporadaAtual === 'function' && temporadaAtual() ? ', e o <b>' + THEMES[temporadaAtual()].nome + '</b> nesta temporada' : ''}.`); return; }
   const r = _setThemeB40.apply(this, arguments);
   try{ state.prefs = state.prefs || {}; state.prefs.tema = normalizaTema(t); if(mtPremium()) delete state.prefs.temaPremium; saveData(); }catch(e){}
   return r;
@@ -11519,7 +11519,7 @@ openAparencia = function(){
       <div class="ap-name"><span>${mtEsc(t.nome)}</span>${k===cur?'<span style="color:var(--primary-2)">✓</span>':''}${trava||exclusivo?`<span class="pl-mini">${PL_EST}</span>`:''}</div><small style="color:var(--text-mute);font-size:11px;margin-top:-4px">${mtEsc(t.sub)}</small></button>`; };
   const deco = (typeof decoEnabled==='function') ? decoEnabled() : true;
   $('modal-inner').innerHTML = `<h3>Aparência</h3>
-    ${!prem ? `<div class="pl-faixa">No plano Básico: <b>Brasa</b> (escuro), <b>Areia</b> (claro), <b>Ardósia</b>${typeof natalTemporada === 'function' && natalTemporada() ? ' e <b>Natal</b> (temporada)' : ''}. Os outros temas são Premium. <a href="#" onclick="openPlanos();return false">Ver planos ›</a></div>` : ''}
+    ${!prem ? `<div class="pl-faixa">No plano Básico: <b>Brasa</b> (escuro), <b>Areia</b> (claro), <b>Ardósia</b>${typeof temporadaAtual === 'function' && temporadaAtual() ? ' e <b>' + THEMES[temporadaAtual()].nome + '</b> (temporada)' : ''}. Os outros temas são Premium. <a href="#" onclick="openPlanos();return false">Ver planos ›</a></div>` : ''}
     <div class="mt-sec" style="margin-top:6px">Tema Noturno</div>
     <div class="ap-grid">${TEMAS_NOTURNOS.filter(k=>THEMES[k]).map(opt).join('')}</div>
     <div class="mt-sec">Tema Claro</div>
@@ -24919,33 +24919,45 @@ Object.assign(window, { mtMotor, mtMotorRpe, mtExtrasEntre, mtMotorCorrida, mtMo
 //   pisca-pisca suave, e somem com "Fundo decorativo" desligado.
 // =====================================================================
 const NATAL_TZ = 'America/Sao_Paulo';
-function natalTemporada(d){
-  d = d || new Date(); let m, dia;
-  try{ const p = new Intl.DateTimeFormat('en-CA', { timeZone:NATAL_TZ, month:'numeric', day:'numeric' }).formatToParts(d);
-    m = +p.find(x=>x.type === 'month').value; dia = +p.find(x=>x.type === 'day').value; }
-  catch(e){ m = d.getMonth() + 1; dia = d.getDate(); }
-  return m === 11 || m === 12 || (m === 1 && dia === 1);
+// RC 16: duas temporadas seguidas — Natal de 1º/11 a 26/12 e Ano Novo de 27/12 a 2/1 (data de Brasília)
+function _dataBR(d){
+  d = d || new Date(); let a, m, dia;
+  try{ const p = new Intl.DateTimeFormat('en-CA', { timeZone:NATAL_TZ, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(d);
+    a = +p.find(x=>x.type === 'year').value; m = +p.find(x=>x.type === 'month').value; dia = +p.find(x=>x.type === 'day').value; }
+  catch(e){ a = d.getFullYear(); m = d.getMonth() + 1; dia = d.getDate(); }
+  return { a, m, dia };
 }
-function temaVisivel(k){ return k !== 'natal' || natalTemporada(); }
+function temporadaAtual(d){
+  const { m, dia } = _dataBR(d);
+  if(m === 11 || (m === 12 && dia <= 26)) return 'natal';
+  if((m === 12 && dia >= 27) || (m === 1 && dia <= 2)) return 'anonovo';
+  return null;
+}
+function natalTemporada(d){ return temporadaAtual(d) === 'natal'; }
+function anoNovoTemporada(d){ return temporadaAtual(d) === 'anonovo'; }
+const TEMAS_SAZONAIS = ['natal','anonovo'];
+function temaSazonal(k){ return TEMAS_SAZONAIS.includes(k); }
+function temaVisivel(k){ return !temaSazonal(k) || temporadaAtual() === k; }
 
 Object.assign(THEMES, {
   ardosia: { nome:'Ardósia', sub:'Escuro suave · ardósia, pedra e sálvia', bar:'#1c242d', prev:{ bg:'#1c242d', a:'#86a7c8', b:'#9cc5a5', c:'#2f3a46' } },
-  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º/11 a 1º/1)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true }
+  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º/11 a 26/12)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true },
+  anonovo: { nome:'Ano Novo', sub:'Temporada · noite, champanhe e prata (27/12 a 2/1)', bar:'#0a0e1c', prev:{ bg:'#0a0e1c', a:'#e3c77e', b:'#b9c4e4', c:'#1c2446' }, sazonal:true }
 });
-['ardosia','natal'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
-if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); if(natalTemporada() && !TEMAS_NOTURNOS.includes('natal')) TEMAS_NOTURNOS.unshift('natal'); }
+['ardosia','natal','anonovo'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
+if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); const sz = temporadaAtual(); if(sz && !TEMAS_NOTURNOS.includes(sz)) TEMAS_NOTURNOS.unshift(sz); }
 if(typeof TEMA_ORDEM_CAD !== 'undefined'){
   if(!TEMA_ORDEM_CAD.includes('ardosia')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('zepp') + 1), 0, 'ardosia');
-  if(natalTemporada() && !TEMA_ORDEM_CAD.includes('natal')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('ardosia') + 1), 0, 'natal');
+  const sz = temporadaAtual(); if(sz && !TEMA_ORDEM_CAD.includes(sz)) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('ardosia') + 1), 0, sz);
 }
-try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os 12 temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e, de novembro a 1º de janeiro, o tema Natal.'; }catch(e){}
+try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º/11 a 26/12) e Ano Novo (27/12 a 2/1).'; }catch(e){}
 
 // tema a usar quando o Natal não está na temporada: o de antes (se liberado) ou Brasa
 const NATAL_FORA_KEY = 'metatreino_tema_fora_natal';
 function temaForaNatal(){
   let t = null;
   try{ t = (state && state.prefs && state.prefs.temaForaNatal) || localStorage.getItem(NATAL_FORA_KEY); }catch(e){}
-  t = t && THEMES[t] && t !== 'natal' ? t : 'zepp';
+  t = t && THEMES[t] && !temaSazonal(t) ? t : 'zepp';
   try{ if(typeof temaLiberado === 'function' && !temaLiberado(t)) t = temaGratisDe(t); }catch(e){}
   return t;
 }
@@ -24953,20 +24965,21 @@ function temaForaNatal(){
 const _applyThemeNatal = applyTheme;
 applyTheme = function(t, naoGuardar){
   t = normalizaTema(t);
-  if(t === 'natal' && !natalTemporada()) return _applyThemeNatal.call(this, temaForaNatal(), true);
+  // temas de temporada são uma "família": quem está no Natal passa ao Ano Novo em 27/12; fora das temporadas, volta ao de antes
+  if(temaSazonal(t)){ const at = temporadaAtual(); if(!at) return _applyThemeNatal.call(this, temaForaNatal(), true); t = at; }
   const r = _applyThemeNatal.call(this, t, naoGuardar);
   try{ mtNatalEnfeites(); }catch(e){}
   return r;
 };
 // tema em uso: fora da temporada, quem guardou "natal" está de fato com o alternativo
 const _currentThemeNatal = currentTheme;
-currentTheme = function(){ const t = _currentThemeNatal(); return t === 'natal' && !natalTemporada() ? temaForaNatal() : t; };
+currentTheme = function(){ const t = _currentThemeNatal(); if(!temaSazonal(t)) return t; return temporadaAtual() || temaForaNatal(); };
 // escolher: ao entrar no Natal, guarda o tema de antes (para a volta em janeiro)
 const _setThemeNatal = setTheme;
 setTheme = function(t){
   const novo = normalizaTema(t), antes = currentTheme();
-  if(novo === 'natal' && !natalTemporada()){ toast('O tema Natal volta em 1º de novembro.'); return; }
-  if(novo === 'natal' && antes !== 'natal'){
+  if(temaSazonal(novo) && temporadaAtual() !== novo){ toast(novo === 'natal' ? 'O tema Natal fica disponível de 1º/11 a 26/12.' : 'O tema Ano Novo fica disponível de 27/12 a 2/1.'); return; }
+  if(temaSazonal(novo) && !temaSazonal(antes)){
     try{ localStorage.setItem(NATAL_FORA_KEY, antes); state.prefs = state.prefs || {}; state.prefs.temaForaNatal = antes; }catch(e){}
   }
   return _setThemeNatal.apply(this, arguments);
@@ -25402,10 +25415,12 @@ function mtAnimacoesConfere(){
   const h = document.documentElement;
   let deco = true; try{ deco = decoEnabled(); }catch(e){}
   const natal = _temaEmUso() === 'natal' && typeof natalTemporada === 'function' && natalTemporada();
+  const anoNovo = _temaEmUso() === 'anonovo' && typeof anoNovoTemporada === 'function' && anoNovoTemporada();   // RC 16
   let premium = false; try{ premium = !!mtPremium(); }catch(e){}
   const pode = deco && !_menosMovimento();
   h.classList.toggle('mt-anim-natal', pode && natal);
-  h.classList.toggle('mt-anim-clima', pode && (premium || natal));
+  h.classList.toggle('mt-anim-anonovo', pode && anoNovo);
+  h.classList.toggle('mt-anim-clima', pode && (premium || natal || anoNovo));
   _animPausa();
 }
 // pausa: app em segundo plano ou cena fora da tela
@@ -25422,13 +25437,13 @@ try{ _mqMenosMov && _mqMenosMov.addEventListener && _mqMenosMov.addEventListener
 ['applyTheme','goTab','updateDeco','toggleDeco','mtPlanoVerifica'].forEach(f=>{ try{ if(typeof window[f] === 'function') mtGancho(f, { depois(){ try{ mtAnimacoesConfere(); }catch(e){} } }); }catch(e){} });
 
 // ---------------- 3) Natal como tema padrão ----------------
-function temaPadraoApp(){ return typeof natalTemporada === 'function' && natalTemporada() ? 'natal' : 'zepp'; }
+function temaPadraoApp(){ return (typeof temporadaAtual === 'function' && temporadaAtual()) || 'zepp'; }   // RC 16: Natal ou Ano Novo na temporada
 function mtTemaManual(){
   try{
     const t = state && state.prefs && state.prefs.tema;
     if(t && THEMES[t]) return t;                                   // escolha salva na conta
     const ls = localStorage.getItem(THEME_KEY), dono = localStorage.getItem('metatreino_theme_uid'), u = uidDados();
-    if(ls && THEMES[ls] && ls !== 'zepp' && ls !== 'natal' && u && dono === u) return ls;   // escolha antiga, só no aparelho
+    if(ls && THEMES[ls] && ls !== 'zepp' && !temaSazonal(ls) && u && dono === u) return ls;   // escolha antiga, só no aparelho
   }catch(e){}
   return null;
 }
@@ -25445,9 +25460,9 @@ function mtTemaPadraoConfere(){
       return;
     }
     const alvo = temaPadraoApp();
-    if(alvo === 'natal'){
+    if(alvo !== 'zepp'){
       _natalAuto = true;
-      if(_temaEmUso() !== 'natal') applyTheme('natal', true);      // não grava nada: nem na conta nem no aparelho (é o padrão)
+      if(_temaEmUso() !== alvo) applyTheme(alvo, true);      // não grava nada: nem na conta nem no aparelho (é o padrão)
     }
   }catch(e){ console.log('tema padrão:', e); }
 }
@@ -25508,3 +25523,98 @@ html.mt-anim-pausa #app-deco *, html.mt-anim-pausa #natal-orn *{animation-play-s
   document.head.appendChild(s); })();
 try{ mtAnimacoesConfere(); }catch(e){}
 Object.assign(window, { mtAnimacoesConfere, temaPadraoApp, mtTemaManual, mtTemaPadraoConfere });
+// =====================================================================
+// 90. RC 16 — tema e decoração de Ano Novo (temporada 27/12 a 2/1)
+// ---------------------------------------------------------------------
+// • Temporadas (parte 87): Natal de 1º/11 a 26/12 e Ano Novo de 27/12 a 2/1, pela data de Brasília.
+//   Os dois são gratuitos e formam uma "família": quem escolheu o Natal passa sozinho ao Ano Novo em 27/12;
+//   quem nunca escolheu tema recebe o da temporada (parte 89); fora delas, volta o tema de antes.
+// • Cores no index.html ([data-theme="anonovo"]): noite azul-marinho, champanhe e prata.
+// • Início no tema Ano Novo (a temporada inteira): fogos de artifício no céu e, ao fundo da cena, à direita,
+//   "Feliz Ano Novo" e o número do ano (27 a 31/12 → o ano que vai começar; 1º e 2/1 → o ano que começou).
+//   Em 31/12 e 1º/1, a cena especial que todos os temas já tinham (fogos) ganha a mesma mensagem.
+// • Outras abas no tema Ano Novo: uma faixa fina de brilhos dourados e prateados no alto (no lugar do fio de luzes).
+// • Animação: os fogos estouram e somem em sequência, e os brilhos cintilam — no Básico e no Premium dentro do
+//   tema Ano Novo (exceção de temporada, como o Natal); nos outros temas, os fogos de 31/12 e 1º/1 animam no
+//   Premium. Só CSS (opacity/transform), com a mesma pausa e o mesmo "reduzir movimento" da parte 89.
+// =====================================================================
+function anoDaVirada(d){ const { a, m } = _dataBR(d); return m === 12 ? a + 1 : a; }
+function _anoNovoAtivo(){ try{ return document.documentElement.getAttribute('data-theme') === 'anonovo' && anoNovoTemporada() && (typeof decoEnabled !== 'function' || decoEnabled()); }catch(e){ return false; } }
+
+// fogos: mesmo desenho de antes (8 raios), agora num grupo que pode estourar; cor alternada pelo tema
+let _fogoN = 0;
+const _fogosOrig = CENA.fogos;
+CENA.fogos = function(x, y, r){
+  const cls = ['c-fogo-a','c-fogo-b','c-fogo-c'][_fogoN % 3], atraso = (_fogoN * 1100) % 3300; _fogoN++;
+  const raios = [0,45,90,135,180,225,270,315].map(g=>{ const a = g*Math.PI/180;
+    return `M${(x+Math.cos(a)*r*0.45).toFixed(1)} ${(y+Math.sin(a)*r*0.45).toFixed(1)}L${(x+Math.cos(a)*r).toFixed(1)} ${(y+Math.sin(a)*r).toFixed(1)}`; }).join('');
+  const pontas = [22.5,67.5,112.5,157.5,202.5,247.5,292.5,337.5].map(g=>{ const a = g*Math.PI/180;
+    return `<circle cx="${(x+Math.cos(a)*r*0.8).toFixed(1)}" cy="${(y+Math.sin(a)*r*0.8).toFixed(1)}" r="${(r/13).toFixed(2)}"/>`; }).join('');
+  return `<g class="c-fogo ${cls}" style="animation-delay:-${atraso}ms"><path stroke-width="2" stroke-linecap="round" d="${raios}"/><g class="c-fogo-p">${pontas}</g></g>`;
+};
+function _anoNovoMsg(){
+  return `<g class="an-msg" aria-hidden="true"><text class="an-feliz" x="388" y="62" text-anchor="end">FELIZ ANO NOVO</text>`
+    + `<text class="an-ano" x="388" y="90" text-anchor="end">${anoDaVirada()}</text></g>`;
+}
+// cena própria (tema Ano Novo na temporada e, em todos os temas, 31/12 e 1º/1): céu com fogos e a mensagem,
+// serra baixa ao fundo — sem a montanha/bandeira, para os fogos e o ano terem espaço sem encostar no texto
+function _anoNovoCena(){
+  _fogoN = 0;
+  let noite = false; try{ noite = _cenaHora() === 'noite'; }catch(e){}
+  const estrelas = noite ? CENA.estrela(300, 44, 2) + CENA.estrela(338, 30, 2.2) + CENA.estrela(384, 8, 2) : '';
+  const fogos = CENA.fogos(318, 18, 14) + CENA.fogos(362, 10, 9.5) + CENA.fogos(381, 35, 8.5);
+  return estrelas + fogos + CENA.serraFundo + CENA.frente + _anoNovoMsg();
+}
+const _cenaInicioRC16 = cenaInicio;
+cenaInicio = function(){
+  const r = _cenaInicioRC16.apply(this, arguments);
+  try{
+    if(!r) return r;
+    if(r.k === 'data-anonovo' || _anoNovoAtivo()) return Object.assign({}, r, { k: (r.k === 'data-anonovo' ? 'data-anonovo-' : 'anonovo-') + anoDaVirada(), svg: _anoNovoCena() });
+    return r;
+  }catch(e){ return r; }
+};
+
+// outras abas: faixa de brilhos no alto
+function _anoNovoBrilhosSvg(w){
+  w = Math.max(240, Math.round(w || 360));
+  const n = Math.max(5, Math.round(w / 56)); let g = '';
+  for(let i = 0; i < n; i++){
+    const x = (i + 0.5) * w / n, y = 4 + (i % 3) * 3.2, s = i % 2 ? 3.2 : 4.4, c = i % 2 ? '--prep' : '--primary';
+    g += `<path class="an-b" style="animation-delay:-${(i * 640) % 2600}ms" fill="var(${c})" d="M${x.toFixed(1)} ${(y - s).toFixed(1)}l${(s*0.28).toFixed(2)} ${(s*0.72).toFixed(2)} ${(s*0.72).toFixed(2)} ${(s*0.28).toFixed(2)}-${(s*0.72).toFixed(2)} ${(s*0.28).toFixed(2)}-${(s*0.28).toFixed(2)} ${(s*0.72).toFixed(2)}-${(s*0.28).toFixed(2)}-${(s*0.72).toFixed(2)}-${(s*0.72).toFixed(2)}-${(s*0.28).toFixed(2)} ${(s*0.72).toFixed(2)}-${(s*0.28).toFixed(2)}z"/>`;
+  }
+  return `<svg width="${w}" height="16" viewBox="0 0 ${w} 16" aria-hidden="true" focusable="false">${g}</svg>`;
+}
+function mtAnoNovoEnfeites(){
+  let el = document.getElementById('anonovo-orn');
+  if(!_anoNovoAtivo()){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement('div'); el.id = 'anonovo-orn'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  const w = Math.min(innerWidth || 360, 600);
+  if(el.dataset.w !== String(w)){ el.dataset.w = String(w); el.innerHTML = _anoNovoBrilhosSvg(w); }
+  el.classList.toggle('na-home', ((state && state.ui && state.ui.tab) || 'home') === 'home');
+}
+let _anFioT = 0; window.addEventListener('resize', ()=>{ clearTimeout(_anFioT); _anFioT = setTimeout(()=>{ try{ mtAnoNovoEnfeites(); }catch(e){} }, 250); }, { passive:true });
+['goTab','renderHome','applyTheme','updateDeco'].forEach(f=>{ try{ mtGancho(f, { depois(){ try{ mtAnoNovoEnfeites(); }catch(e){} } }); }catch(e){} });
+
+(function(){ if(document.getElementById('anonovo-css')) return; const s = document.createElement('style'); s.id = 'anonovo-css';
+  s.textContent = `
+#anonovo-orn{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;max-width:600px;margin:0 auto;height:16px;z-index:0;pointer-events:none;overflow:hidden;opacity:.85}
+#anonovo-orn svg{display:block;margin:0 auto}
+#anonovo-orn.na-home, html.mt-desk #anonovo-orn, body.no-deco #anonovo-orn{display:none}
+#app-deco .c-fogo path{fill:none;stroke-opacity:.9}
+#app-deco .c-fogo-a path{stroke:var(--primary)} #app-deco .c-fogo-a .c-fogo-p{fill:var(--primary)}
+#app-deco .c-fogo-b path{stroke:var(--prep,var(--accent))} #app-deco .c-fogo-b .c-fogo-p{fill:var(--prep,var(--accent))}
+#app-deco .c-fogo-c path{stroke:var(--pink,var(--primary))} #app-deco .c-fogo-c .c-fogo-p{fill:var(--pink,var(--primary))}
+#app-deco .an-msg text{font-family:inherit;stroke:none}
+#app-deco .an-feliz{font-size:8.6px;font-weight:700;letter-spacing:1.6px;fill:var(--text);fill-opacity:.72}
+#app-deco .an-ano{font-size:29px;font-weight:800;letter-spacing:.5px;fill:var(--primary);fill-opacity:.9}
+@keyframes anFogo{0%{transform:scale(.25);opacity:0}12%{opacity:1}55%{transform:scale(1);opacity:.95}85%,100%{transform:scale(1.08);opacity:0}}
+@keyframes anBrilho{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.7)}}
+html.mt-anim-anonovo #app-deco .c-fogo, html.mt-anim-clima #app-deco .c-fogo{transform-box:fill-box;transform-origin:center;animation:anFogo 3.3s ease-out infinite}
+html.mt-anim-anonovo #anonovo-orn .an-b{transform-box:fill-box;transform-origin:center;animation:anBrilho 2.6s ease-in-out infinite}
+html.mt-anim-pausa #anonovo-orn *{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){#anonovo-orn *{animation:none!important}}
+`;
+  document.head.appendChild(s); })();
+try{ mtAnoNovoEnfeites(); }catch(e){}
+Object.assign(window, { anoDaVirada, mtAnoNovoEnfeites, temporadaAtual, anoNovoTemporada, temaSazonal });

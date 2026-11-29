@@ -12,19 +12,20 @@
 <script>
   // aplica o tema salvo ANTES de renderizar, evitando piscar a tela na cor errada
   (function(){
-    // RC 12/13: temporada do Natal = 1º/11 a 1º/1 (data de Brasília)
+    // RC 16: temporadas (data de Brasília) — Natal de 1º/11 a 26/12; Ano Novo de 27/12 a 2/1
     var mm = 0, dd = 0;
     try{ var pp = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',month:'numeric',day:'numeric'}).formatToParts(new Date());
       for(var i=0;i<pp.length;i++){ if(pp[i].type==='month') mm = +pp[i].value; if(pp[i].type==='day') dd = +pp[i].value; } }catch(e){ var dn = new Date(); mm = dn.getMonth()+1; dd = dn.getDate(); }
-    var temporada = mm===11 || mm===12 || (mm===1 && dd===1);
-    // RC 13: aparelho sem tema guardado abre no tema padrão do app — na temporada, o Natal
-    var t = temporada ? 'natal' : 'zepp';
+    var temporada = (mm===11 || (mm===12 && dd<=26)) ? 'natal' : ((mm===12 && dd>=27) || (mm===1 && dd<=2)) ? 'anonovo' : '';
+    // RC 13: aparelho sem tema guardado abre no tema padrão do app — na temporada, o tema dela
+    var t = temporada || 'zepp';
     try{ t = localStorage.getItem('metatreino_theme') || t; }catch(e){}
     if(t==='dark') t = 'zepp'; if(t==='light') t = 'claro';
-    if(['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal'].indexOf(t)<0) t = 'zepp';
-    // Natal fora da temporada: usa o tema de antes, sem apagar a escolha
-    if(t==='natal'){
-      if(!temporada){ var fb = 'zepp'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'zepp'; }catch(e){}
+    if(['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal','anonovo'].indexOf(t)<0) t = 'zepp';
+    // tema de temporada: na temporada, o tema dela; fora, o tema de antes, sem apagar a escolha
+    if(t==='natal' || t==='anonovo'){
+      if(temporada) t = temporada;
+      else { var fb = 'zepp'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'zepp'; }catch(e){}
         t = ['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia'].indexOf(fb) < 0 ? 'zepp' : fb; }
     }
     document.documentElement.setAttribute('data-theme', t);
@@ -32,7 +33,7 @@
     try{ if(localStorage.getItem('metatreino_estilo') !== 'colorido') document.documentElement.classList.add('sobrio'); }catch(e){ document.documentElement.classList.add('sobrio'); }
     try{ var pk = localStorage.getItem('metatreino_pack'); if(pk==='fina') document.documentElement.classList.add('ico-fina'); if(pk==='duo') document.documentElement.classList.add('ico-duo'); }catch(e){}
     try{ if(localStorage.getItem('metatreino_sessao')) document.documentElement.classList.add('restaurando'); }catch(e){}
-    var cores = {amoled:'#000000', zepp:'#000000', aurora:'#070a1a', classico:'#050914', oceano:'#04111b', claro:'#f5f6fb', rubi:'#0c0d10', areia:'#f6f1e8', ametista:'#100b17', coral:'#fff8f4', ardosia:'#1c242d', natal:'#0b1712'};
+    var cores = {amoled:'#000000', zepp:'#000000', aurora:'#070a1a', classico:'#050914', oceano:'#04111b', claro:'#f5f6fb', rubi:'#0c0d10', areia:'#f6f1e8', ametista:'#100b17', coral:'#fff8f4', ardosia:'#1c242d', natal:'#0b1712', anonovo:'#0a0e1c'};
     var m = document.querySelector('meta[name="theme-color"]');
     if(m) m.setAttribute('content', cores[t]);
   })();
@@ -2575,6 +2576,35 @@ html.nr-aberta body{overflow:hidden}
   --grad-primary:linear-gradient(135deg,#e3c98c,#b89a54);
   --card-bg:linear-gradient(var(--surface),var(--surface)),var(--bg);
 }
+/* RC 16: Ano Novo (temporada 27/12 a 2/1, gratuito) — noite azul-marinho, champanhe e prata; vermelho só no erro */
+[data-theme="anonovo"]{
+  --bg:#0a0e1c; --bg-2:#0f1528;
+  --surface:rgba(26,33,62,.86); --surface-2:rgba(36,45,80,.92);
+  --border:rgba(220,226,245,0.10); --border-strong:rgba(220,226,245,0.18);
+  --primary:#e3c77e; --primary-2:#f0dcaa; --primary-dark:#bfa35a; --primary-rgb:227,199,126; --primary-glow:rgba(227,199,126,0.26);
+  --accent:#8fd1b0; --accent-2:#b5e3cb; --accent-rgb:143,209,176;
+  --prep:#b9c4e4; --prep-soft:#d6ddf0; --prep-rgb:185,196,228;
+  --danger:#ef7a6c; --danger-soft:#f6aca3; --info:#9cc3f0; --info-soft:#c4dbf6; --pink:#f0a6c0; --teal:#8fd1c4;
+  --text:#f2f3f8; --text-strong:#ffffff; --text-dim:#bac0d3; --text-mute:#979eb6;
+  --run:#8fd1b0; --lift:#e3c77e;
+  --on-primary:#1c160a; --toast-bg:#172040; --scrim:rgba(4,6,14,.80);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.40); --shadow-md:0 12px 32px rgba(0,0,0,.50);
+  --glow:0 0 0 1px rgba(227,199,126,.08), 0 8px 28px rgba(227,199,126,.08);
+  --tint-primary:rgba(227,199,126,.11); --line-primary:rgba(227,199,126,.36);
+  --tint-accent:rgba(143,209,176,.10);  --line-warn:rgba(236,184,96,.38); --tint-warn:rgba(236,184,96,.09);
+  --tint-info:rgba(156,195,240,.08); --line-info:rgba(156,195,240,.30);
+  --tint-danger:rgba(239,122,108,.10); --line-danger:rgba(239,122,108,.34);
+  --tint-prep:rgba(185,196,228,.09);  --line-prep:rgba(185,196,228,.32);
+  --bg-grad-1:rgba(227,199,126,.07); --bg-grad-2:rgba(185,196,228,.06); --bg-grad-3:rgba(240,166,192,.03);
+  --bar-bg:rgba(15,21,40,0.94);
+  --grad-primary:linear-gradient(135deg,#ecd59a,#bfa35a);
+  --card-bg:linear-gradient(var(--surface),var(--surface)),var(--bg);
+}
+html[data-theme="anonovo"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180deg,rgba(227,199,126,.05),rgba(227,199,126,0) 38%),linear-gradient(var(--surface),var(--surface)),var(--bg);--border:rgba(227,199,126,.13);
+  --t-btn-sh:0 6px 18px rgba(227,199,126,.22);--t-in-bg:rgba(36,45,80,.85);--t-in-bd:rgba(227,199,126,.18);--t-track:rgba(227,199,126,.13);--t-fill:linear-gradient(90deg,#bfa35a,#f0dcaa);--t-modal:linear-gradient(180deg,#172040,#0e1430);--t-modal-bd:rgba(227,199,126,.20)}
+[data-theme="anonovo"] .screen .stud,[data-theme="anonovo"] .trophy{background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
+[data-theme="anonovo"] .brand-logo{background:var(--grad-primary)!important;color:var(--on-primary)!important}
+[data-theme="anonovo"] .filter-chip.on,[data-theme="anonovo"] .seg.on,[data-theme="anonovo"] .pill.on,[data-theme="anonovo"] .nd.on{color:var(--on-primary)!important}
 [data-theme="ardosia"] .screen .stud,[data-theme="ardosia"] .trophy,[data-theme="natal"] .screen .stud,[data-theme="natal"] .trophy{background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
 [data-theme="ardosia"] .brand-logo,[data-theme="natal"] .brand-logo{background:var(--grad-primary)!important;color:var(--on-primary)!important}
 [data-theme="ardosia"] .filter-chip.on,[data-theme="ardosia"] .seg.on,[data-theme="ardosia"] .pill.on,[data-theme="ardosia"] .nd.on,
@@ -3884,7 +3914,7 @@ html[data-theme="natal"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180de
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 15</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 16</span>
     </div>
   </div>
 </div>
@@ -3982,8 +4012,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.15"></script>
-<script src="./app-plus.js?v=2027-rc.15"></script>
+<script src="./app.js?v=2027-rc.16"></script>
+<script src="./app-plus.js?v=2027-rc.16"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
