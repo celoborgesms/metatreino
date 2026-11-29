@@ -33,10 +33,12 @@ function mtAnimacoesConfere(){
   const h = document.documentElement;
   let deco = true; try{ deco = decoEnabled(); }catch(e){}
   const natal = _temaEmUso() === 'natal' && typeof natalTemporada === 'function' && natalTemporada();
+  const anoNovo = _temaEmUso() === 'anonovo' && typeof anoNovoTemporada === 'function' && anoNovoTemporada();   // RC 16
   let premium = false; try{ premium = !!mtPremium(); }catch(e){}
   const pode = deco && !_menosMovimento();
   h.classList.toggle('mt-anim-natal', pode && natal);
-  h.classList.toggle('mt-anim-clima', pode && (premium || natal));
+  h.classList.toggle('mt-anim-anonovo', pode && anoNovo);
+  h.classList.toggle('mt-anim-clima', pode && (premium || natal || anoNovo));
   _animPausa();
 }
 // pausa: app em segundo plano ou cena fora da tela
@@ -53,13 +55,13 @@ try{ _mqMenosMov && _mqMenosMov.addEventListener && _mqMenosMov.addEventListener
 ['applyTheme','goTab','updateDeco','toggleDeco','mtPlanoVerifica'].forEach(f=>{ try{ if(typeof window[f] === 'function') mtGancho(f, { depois(){ try{ mtAnimacoesConfere(); }catch(e){} } }); }catch(e){} });
 
 // ---------------- 3) Natal como tema padrão ----------------
-function temaPadraoApp(){ return typeof natalTemporada === 'function' && natalTemporada() ? 'natal' : 'zepp'; }
+function temaPadraoApp(){ return (typeof temporadaAtual === 'function' && temporadaAtual()) || 'zepp'; }   // RC 16: Natal ou Ano Novo na temporada
 function mtTemaManual(){
   try{
     const t = state && state.prefs && state.prefs.tema;
     if(t && THEMES[t]) return t;                                   // escolha salva na conta
     const ls = localStorage.getItem(THEME_KEY), dono = localStorage.getItem('metatreino_theme_uid'), u = uidDados();
-    if(ls && THEMES[ls] && ls !== 'zepp' && ls !== 'natal' && u && dono === u) return ls;   // escolha antiga, só no aparelho
+    if(ls && THEMES[ls] && ls !== 'zepp' && !temaSazonal(ls) && u && dono === u) return ls;   // escolha antiga, só no aparelho
   }catch(e){}
   return null;
 }
@@ -76,9 +78,9 @@ function mtTemaPadraoConfere(){
       return;
     }
     const alvo = temaPadraoApp();
-    if(alvo === 'natal'){
+    if(alvo !== 'zepp'){
       _natalAuto = true;
-      if(_temaEmUso() !== 'natal') applyTheme('natal', true);      // não grava nada: nem na conta nem no aparelho (é o padrão)
+      if(_temaEmUso() !== alvo) applyTheme(alvo, true);      // não grava nada: nem na conta nem no aparelho (é o padrão)
     }
   }catch(e){ console.log('tema padrão:', e); }
 }

@@ -17,33 +17,45 @@
 //   pisca-pisca suave, e somem com "Fundo decorativo" desligado.
 // =====================================================================
 const NATAL_TZ = 'America/Sao_Paulo';
-function natalTemporada(d){
-  d = d || new Date(); let m, dia;
-  try{ const p = new Intl.DateTimeFormat('en-CA', { timeZone:NATAL_TZ, month:'numeric', day:'numeric' }).formatToParts(d);
-    m = +p.find(x=>x.type === 'month').value; dia = +p.find(x=>x.type === 'day').value; }
-  catch(e){ m = d.getMonth() + 1; dia = d.getDate(); }
-  return m === 11 || m === 12 || (m === 1 && dia === 1);
+// RC 16: duas temporadas seguidas — Natal de 1º/11 a 26/12 e Ano Novo de 27/12 a 2/1 (data de Brasília)
+function _dataBR(d){
+  d = d || new Date(); let a, m, dia;
+  try{ const p = new Intl.DateTimeFormat('en-CA', { timeZone:NATAL_TZ, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(d);
+    a = +p.find(x=>x.type === 'year').value; m = +p.find(x=>x.type === 'month').value; dia = +p.find(x=>x.type === 'day').value; }
+  catch(e){ a = d.getFullYear(); m = d.getMonth() + 1; dia = d.getDate(); }
+  return { a, m, dia };
 }
-function temaVisivel(k){ return k !== 'natal' || natalTemporada(); }
+function temporadaAtual(d){
+  const { m, dia } = _dataBR(d);
+  if(m === 11 || (m === 12 && dia <= 26)) return 'natal';
+  if((m === 12 && dia >= 27) || (m === 1 && dia <= 2)) return 'anonovo';
+  return null;
+}
+function natalTemporada(d){ return temporadaAtual(d) === 'natal'; }
+function anoNovoTemporada(d){ return temporadaAtual(d) === 'anonovo'; }
+const TEMAS_SAZONAIS = ['natal','anonovo'];
+function temaSazonal(k){ return TEMAS_SAZONAIS.includes(k); }
+function temaVisivel(k){ return !temaSazonal(k) || temporadaAtual() === k; }
 
 Object.assign(THEMES, {
   ardosia: { nome:'Ardósia', sub:'Escuro suave · ardósia, pedra e sálvia', bar:'#1c242d', prev:{ bg:'#1c242d', a:'#86a7c8', b:'#9cc5a5', c:'#2f3a46' } },
-  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º/11 a 1º/1)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true }
+  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º/11 a 26/12)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true },
+  anonovo: { nome:'Ano Novo', sub:'Temporada · noite, champanhe e prata (27/12 a 2/1)', bar:'#0a0e1c', prev:{ bg:'#0a0e1c', a:'#e3c77e', b:'#b9c4e4', c:'#1c2446' }, sazonal:true }
 });
-['ardosia','natal'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
-if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); if(natalTemporada() && !TEMAS_NOTURNOS.includes('natal')) TEMAS_NOTURNOS.unshift('natal'); }
+['ardosia','natal','anonovo'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
+if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); const sz = temporadaAtual(); if(sz && !TEMAS_NOTURNOS.includes(sz)) TEMAS_NOTURNOS.unshift(sz); }
 if(typeof TEMA_ORDEM_CAD !== 'undefined'){
   if(!TEMA_ORDEM_CAD.includes('ardosia')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('zepp') + 1), 0, 'ardosia');
-  if(natalTemporada() && !TEMA_ORDEM_CAD.includes('natal')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('ardosia') + 1), 0, 'natal');
+  const sz = temporadaAtual(); if(sz && !TEMA_ORDEM_CAD.includes(sz)) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('ardosia') + 1), 0, sz);
 }
-try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os 12 temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e, de novembro a 1º de janeiro, o tema Natal.'; }catch(e){}
+try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º/11 a 26/12) e Ano Novo (27/12 a 2/1).'; }catch(e){}
 
 // tema a usar quando o Natal não está na temporada: o de antes (se liberado) ou Brasa
 const NATAL_FORA_KEY = 'metatreino_tema_fora_natal';
 function temaForaNatal(){
   let t = null;
   try{ t = (state && state.prefs && state.prefs.temaForaNatal) || localStorage.getItem(NATAL_FORA_KEY); }catch(e){}
-  t = t && THEMES[t] && t !== 'natal' ? t : 'zepp';
+  t = t && THEMES[t] && !temaSazonal(t) ? t : 'zepp';
   try{ if(typeof temaLiberado === 'function' && !temaLiberado(t)) t = temaGratisDe(t); }catch(e){}
   return t;
 }
@@ -51,20 +63,21 @@ function temaForaNatal(){
 const _applyThemeNatal = applyTheme;
 applyTheme = function(t, naoGuardar){
   t = normalizaTema(t);
-  if(t === 'natal' && !natalTemporada()) return _applyThemeNatal.call(this, temaForaNatal(), true);
+  // temas de temporada são uma "família": quem está no Natal passa ao Ano Novo em 27/12; fora das temporadas, volta ao de antes
+  if(temaSazonal(t)){ const at = temporadaAtual(); if(!at) return _applyThemeNatal.call(this, temaForaNatal(), true); t = at; }
   const r = _applyThemeNatal.call(this, t, naoGuardar);
   try{ mtNatalEnfeites(); }catch(e){}
   return r;
 };
 // tema em uso: fora da temporada, quem guardou "natal" está de fato com o alternativo
 const _currentThemeNatal = currentTheme;
-currentTheme = function(){ const t = _currentThemeNatal(); return t === 'natal' && !natalTemporada() ? temaForaNatal() : t; };
+currentTheme = function(){ const t = _currentThemeNatal(); if(!temaSazonal(t)) return t; return temporadaAtual() || temaForaNatal(); };
 // escolher: ao entrar no Natal, guarda o tema de antes (para a volta em janeiro)
 const _setThemeNatal = setTheme;
 setTheme = function(t){
   const novo = normalizaTema(t), antes = currentTheme();
-  if(novo === 'natal' && !natalTemporada()){ toast('O tema Natal volta em 1º de novembro.'); return; }
-  if(novo === 'natal' && antes !== 'natal'){
+  if(temaSazonal(novo) && temporadaAtual() !== novo){ toast(novo === 'natal' ? 'O tema Natal fica disponível de 1º/11 a 26/12.' : 'O tema Ano Novo fica disponível de 27/12 a 2/1.'); return; }
+  if(temaSazonal(novo) && !temaSazonal(antes)){
     try{ localStorage.setItem(NATAL_FORA_KEY, antes); state.prefs = state.prefs || {}; state.prefs.temaForaNatal = antes; }catch(e){}
   }
   return _setThemeNatal.apply(this, arguments);

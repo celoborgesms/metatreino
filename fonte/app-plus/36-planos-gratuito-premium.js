@@ -112,7 +112,7 @@ applyTheme = function(t, naoGuardar){
 };
 const _setThemeB40 = setTheme;
 setTheme = function(t){
-  if(!temaLiberado(t)){ mtPremiumAviso('temas', `O tema <b>${mtEsc(THEMES[normalizaTema(t)].nome)}</b> é do Premium. Os temas <b>Brasa</b> (escuro), <b>Areia</b> (claro) e <b>Ardósia</b> continuam liberados${typeof natalTemporada === 'function' && natalTemporada() ? ', e o <b>Natal</b> nesta temporada' : ''}.`); return; }
+  if(!temaLiberado(t)){ mtPremiumAviso('temas', `O tema <b>${mtEsc(THEMES[normalizaTema(t)].nome)}</b> é do Premium. Os temas <b>Brasa</b> (escuro), <b>Areia</b> (claro) e <b>Ardósia</b> continuam liberados${typeof temporadaAtual === 'function' && temporadaAtual() ? ', e o <b>' + THEMES[temporadaAtual()].nome + '</b> nesta temporada' : ''}.`); return; }
   const r = _setThemeB40.apply(this, arguments);
   try{ state.prefs = state.prefs || {}; state.prefs.tema = normalizaTema(t); if(mtPremium()) delete state.prefs.temaPremium; saveData(); }catch(e){}
   return r;
@@ -443,7 +443,7 @@ openAparencia = function(){
       <div class="ap-name"><span>${mtEsc(t.nome)}</span>${k===cur?'<span style="color:var(--primary-2)">✓</span>':''}${trava||exclusivo?`<span class="pl-mini">${PL_EST}</span>`:''}</div><small style="color:var(--text-mute);font-size:11px;margin-top:-4px">${mtEsc(t.sub)}</small></button>`; };
   const deco = (typeof decoEnabled==='function') ? decoEnabled() : true;
   $('modal-inner').innerHTML = `<h3>Aparência</h3>
-    ${!prem ? `<div class="pl-faixa">No plano Básico: <b>Brasa</b> (escuro), <b>Areia</b> (claro), <b>Ardósia</b>${typeof natalTemporada === 'function' && natalTemporada() ? ' e <b>Natal</b> (temporada)' : ''}. Os outros temas são Premium. <a href="#" onclick="openPlanos();return false">Ver planos ›</a></div>` : ''}
+    ${!prem ? `<div class="pl-faixa">No plano Básico: <b>Brasa</b> (escuro), <b>Areia</b> (claro), <b>Ardósia</b>${typeof temporadaAtual === 'function' && temporadaAtual() ? ' e <b>' + THEMES[temporadaAtual()].nome + '</b> (temporada)' : ''}. Os outros temas são Premium. <a href="#" onclick="openPlanos();return false">Ver planos ›</a></div>` : ''}
     <div class="mt-sec" style="margin-top:6px">Tema Noturno</div>
     <div class="ap-grid">${TEMAS_NOTURNOS.filter(k=>THEMES[k]).map(opt).join('')}</div>
     <div class="mt-sec">Tema Claro</div>
