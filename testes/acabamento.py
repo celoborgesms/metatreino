@@ -96,7 +96,7 @@ async def main():
                 await pg.evaluate("closeModal()")
             iguais = all(cores[t] == cores['zepp'] for t in TEMAS)
             confere('paletas com as mesmas cores em qualquer tema e sem filtro/opacidade', iguais and all('|1|none' in x for x in cores['zepp']), [t for t in TEMAS if cores[t] != cores['zepp']])
-            esperado = await pg.evaluate("Object.keys(THEMES).length")
+            esperado = await pg.evaluate("Object.keys(THEMES).filter(k=>typeof temaVisivel !== 'function' || temaVisivel(k)).length")   # RC 16: só o tema de temporada vigente aparece
             confere('uma amostra por tema', len(cores['zepp']) == esperado, len(cores['zepp']))
             # pixel da amostra = cor do tema, com o tema atual escuro e claro
             pix = {}

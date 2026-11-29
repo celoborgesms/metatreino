@@ -32,15 +32,15 @@ async def main():
         ctx = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR', timezone_id='America/Manaus')
         pg, err = await pagina(ctx, 'tm1', tempo=brt(2026,10,31,23,30)*1000)
         casos = [((2026,10,31,23,30), False, '31/10 23:30'), ((2026,11,1,0,5), True, '1º/11 00:05'), ((2026,12,25,12), True, '25/12'),
-                 ((2027,1,1,23,50), True, '1º/1 23:50'), ((2027,1,2,0,10), False, '2/1 00:10'), ((2027,6,15,12), False, 'junho'),
+                 ((2026,12,26,23,50), True, '26/12 23:50'), ((2026,12,27,0,10), False, '27/12 00:10 (Ano Novo)'), ((2027,6,15,12), False, 'junho'),
                  ((2027,11,1,9), True, '1º/11 do ano seguinte')]
         res = []
         for tup, esperado, nome in casos:
             r = await pg.evaluate("(t)=>({ t: natalTemporada(new Date(t)) })", brt(*tup)*1000)
             res.append((nome, r['t'], esperado))
-        confere('1º/11 aparece, 1º/1 inclusive disponível, 2/1 some, volta em 1º/11 do ano seguinte', all(a == c for _, a, c in res), res)
-        r = await pg.evaluate("natalTemporada(new Date(Date.UTC(2027,0,2,2,30)))")   # 1º/1 23:30 em Brasília = 2/1 02:30 UTC
-        confere('usa a data de Brasília (2/1 02:30 UTC ainda é 1º/1 23:30 no Brasil → disponível)', r is True, r)
+        confere('RC 16: 1º/11 aparece, 26/12 inclusive disponível, 27/12 sai (vira Ano Novo), volta em 1º/11 do ano seguinte', all(a == c for _, a, c in res), res)
+        r = await pg.evaluate("natalTemporada(new Date(Date.UTC(2026,11,27,2,30)))")   # 26/12 23:30 em Brasília = 27/12 02:30 UTC
+        confere('usa a data de Brasília (27/12 02:30 UTC ainda é 26/12 23:30 no Brasil → Natal)', r is True, r)
         await ctx.close()
 
         print('2. Escolha, fim da temporada e volta (preferência preservada)')
@@ -50,10 +50,10 @@ async def main():
         await pg.evaluate("setTheme('areia'); setTheme('natal')")
         r = await pg.evaluate("({ dt: document.documentElement.getAttribute('data-theme'), ls: localStorage.getItem('metatreino_theme'), conta: state.prefs.tema, antes: state.prefs.temaForaNatal, natal: _tcOrdem().includes('natal') })")
         confere('em dezembro: Natal aparece, aplica, fica salvo no aparelho e na conta (e guarda o tema de antes)', r == {'dt':'natal','ls':'natal','conta':'natal','antes':'areia','natal':True}, r)
-        await pg.clock.set_system_time(brt(2027,1,2,9))
+        await pg.clock.set_system_time(brt(2027,1,3,9))
         await pg.reload(); await pg.clock.run_for(2500)
         r = await pg.evaluate("({ dt: document.documentElement.getAttribute('data-theme'), ls: localStorage.getItem('metatreino_theme'), conta: (state.prefs||{}).tema, natal: _tcOrdem().includes('natal'), atual: currentTheme() })")
-        confere('2/1 ao abrir: usa o tema de antes (Areia) sem apagar a escolha "natal"; Natal some da lista', r['dt'] == 'areia' and r['ls'] == 'natal' and r['conta'] == 'natal' and not r['natal'] and r['atual'] == 'areia', r)
+        confere('3/1 (depois das temporadas) ao abrir: usa o tema de antes (Areia) sem apagar a escolha "natal"; Natal some da lista', r['dt'] == 'areia' and r['ls'] == 'natal' and r['conta'] == 'natal' and not r['natal'] and r['atual'] == 'areia', r)
         t = await pg.evaluate("setTheme('natal'); document.documentElement.getAttribute('data-theme')")
         confere('fora da temporada não dá para escolher o Natal (avisa a data de volta)', t == 'areia')
         await pg.clock.set_system_time(brt(2027,11,1,8))
