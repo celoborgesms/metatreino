@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 52 — Ajustes do prato da casa com calorias (recomendado × com ajuste), semana de cada pessoa no
 grupo, PDF da casa por pessoa, lista de compras somada, cardápio mais amplo e alimentos "fora da rotina".
 Uso: python3 testes/beta52.py URL_DO_APP [pasta_para_prints]"""
@@ -31,7 +32,7 @@ async def main():
           const nomes = new Set(); NUTRI_REFEICOES.forEach(r=>r.opcoes.forEach(o=>{ nomes.add(r.id+o.n); }));
           return { fora: [...ids].filter(id=>NUTRI_FORA_IDS.has(id)), ok: NUTRI_REFEICOES.every(r=>r.opcoes.every(o=>o.i.every(([id])=>NUTRI_ALIMENTOS[id]))), cat: !!NUTRI_CATEG.fora }; })()""")
         confere('pratos novos só com alimentos da tabela; "fora da rotina" nunca entra no cardápio', r['ok'] and not r['fora'] and r['cat'], r)
-        await pg.evaluate("openNutri(); nutriAddAbrir('almoco'); window.__nutriAddCat='fora'; nutriAddRender()"); await pg.wait_for_timeout(200)
+        await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); nutriAddAbrir('almoco'); window.__nutriAddCat='fora'; nutriAddRender()"); await pg.wait_for_timeout(200)
         t = await pg.evaluate("document.getElementById('nadd-lista').innerText")
         confere('"Adicionar alimento" › Fora da rotina: pizza, hambúrguer, refrigerante, cerveja…', all(x in t for x in ['Pizza', 'Hambúrguer', 'Refrigerante', 'Cerveja', 'Brigadeiro']), t[:200])
         await pg.evaluate("nutriAddEscolher('almoco','pizza')"); await pg.wait_for_timeout(150)
@@ -47,11 +48,11 @@ async def main():
           return { casa: m0.compartilhada, itens: m0.itens.map(i=>i.id), k: Math.round(m0.tot.kcal), mudou: m0.mudouCasa }; })()""")
         confere('almoço é da casa e começa sem ajuste', r['casa'] and not r['mudou'], r)
         tirar = r['itens'][0]
-        r = await pg.evaluate(f"""(()=>{{ openNutri(); famTirarDaCasa('almoco','{tirar}'); const pl = nutriMontarPlano(getDayIdx()); const m = pl.refeicoes.find(m=>m.id==='almoco');
+        r = await pg.evaluate(f"""(()=>{{ (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); famTirarDaCasa('almoco','{tirar}'); const pl = nutriMontarPlano(getDayIdx()); const m = pl.refeicoes.find(m=>m.id==='almoco');
           return {{ mudou: m.mudouCasa, delta: m.casaDelta, rec: m.recKcal, k: Math.round(m.tot.kcal), diaDelta: pl.casaDelta, diaRec: pl.diaRec, dia: Math.round(pl.dia.kcal) }}; }})()""")
         confere('tirar um alimento: o almoço fica com menos calorias que o recomendado (sem recalcular o resto)', r['mudou'] and r['delta'] < 0 and r['rec'] > r['k'], r)
         confere('o dia mostra o mesmo saldo (recomendado − ajuste)', r['diaDelta'] == r['delta'] and abs(r['dia'] - (r['diaRec'] + r['diaDelta'])) <= 1, r)
-        await pg.evaluate("openNutri(); document.querySelectorAll('details.mealc').forEach(d=>d.open=true); 0"); await pg.wait_for_timeout(300)
+        await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); document.querySelectorAll('details.mealc').forEach(d=>d.open=true); 0"); await pg.wait_for_timeout(300)
         t = await pg.evaluate("[document.getElementById('fam-ajuste-dia')?.innerText||'', [...document.querySelectorAll('.fam-ajuste')].map(e=>e.innerText).join(' | ')]")
         confere('tela: aviso do dia "recomendado → com os ajustes" e linha na refeição', 'Recomendado' in t[0] and '−' in t[0] and 'sem ' in t[0] and 'Recomendado' in t[1], t)
         if SAIDA: os.makedirs(SAIDA, exist_ok=True); await pg.evaluate("document.getElementById('fam-ajuste-dia').scrollIntoView({block:'start'})"); await pg.screenshot(path=os.path.join(SAIDA, 'b52-ajuste-casa.png'))

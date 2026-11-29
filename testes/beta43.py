@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 43 — mensagem amigável na falha de acesso (sem detalhe técnico para o aluno), renovação da credencial
 antes de tentar de novo, diagnóstico seguro para o administrador e a seção "Lanches para sair da rotina"
 do plano alimentar (porção ajustada ao plano, restrições, favoritos, telas pequenas).
@@ -113,7 +114,7 @@ async def receitas(b):
     print('6. Lanches para sair da rotina')
     ctx, pg, erros = await nova(b)
     await pg.evaluate("mtSemente()"); await pg.wait_for_timeout(1200)
-    await pg.evaluate(f"closeModal(); state.user.profile = Object.assign(state.user.profile||{{}}, {PERFIS['massa_m']}); state.nutri = null; nutriConfig(); openNutri()"); await pg.wait_for_timeout(400)
+    await pg.evaluate(f"closeModal(); state.user.profile = Object.assign(state.user.profile||{{}}, {PERFIS['massa_m']}); state.nutri = null; nutriConfig(); (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(400)
     r = await pg.evaluate("(()=>{ const e = document.getElementById('rc-entrada'); const ds = [...document.querySelectorAll('#modal-inner details.mealc')]; return { tem: !!e, depoisDicas: e && ds.length && e.previousElementSibling === ds[ds.length-1], refeicoes: document.querySelectorAll('#modal-inner .mealc').length }; })()")
     confere('entrada "Lanches para sair da rotina" no plano alimentar (discreta, depois das dicas)', r['tem'] and r['depoisDicas'], r)
     await foto(pg, 'b43-03-entrada-plano')
@@ -182,7 +183,7 @@ async def receitas(b):
     confere('favoritar guarda em state.nutri.receitasFav e salva', await pg.evaluate("state.nutri.receitasFav.includes('crepioca') && Object.keys(localStorage).some(k=>(localStorage.getItem(k)||'').includes('receitasFav'))"))
     await pg.evaluate("rcCat('fav')"); await pg.wait_for_timeout(200)
     confere('categoria Favoritas mostra a receita', 'Crepioca' in await pg.evaluate("[...document.querySelectorAll('#modal-inner .rc-card')].map(c=>c.textContent).join('|')"))
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(200)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(200)
     confere('entrada do plano mostra quantas favoritas', '1 favorita' in await pg.evaluate("document.getElementById('rc-entrada').textContent"))
     # registrar no lugar do jantar
     await pg.evaluate("state.nutri.objetivo='massa'; state.user.profile = Object.assign(state.user.profile, " + PERFIS['massa_m'] + "); openReceita('hamb_caseiro', 'jantar')"); await pg.wait_for_timeout(200)

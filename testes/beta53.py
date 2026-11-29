@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 53 — Calorias do dia pelo gasto real dos treinos (musculação + corrida, previsto × feito).
 Uso: python3 testes/beta53.py URL_DO_APP [pasta_para_prints]"""
 import asyncio, sys, os
@@ -72,7 +73,7 @@ async def main():
         print('4. Segurança e tela')
         r = await pg.evaluate("""(()=>{ state.nutri.objetivo = 'emagrecer'; const c = nutriCalcular(); const ks = [1,2,3,4,5,6,7].map(d=>nutriDiaEnergia(d).kcal); state.nutri.objetivo = 'manter'; return { min: Math.min(...ks), bmr: c.bmr }; })()""")
         confere('emagrecer: nenhum dia abaixo do metabolismo basal (mínimo seguro)', r['min'] >= r['bmr'] - 10, r)
-        await pg.evaluate("openNutri()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
         t = await pg.evaluate("(document.getElementById('en-dia')||{}).innerText || ''")
         confere('tela do plano: de onde vêm as calorias do dia', 'Rotina do dia' in t and 'Gasto estimado do dia' in t and 'meta' in t, t)
         if SAIDA: os.makedirs(SAIDA, exist_ok=True); await pg.evaluate("document.getElementById('en-dia').scrollIntoView({block:'center'})"); await pg.screenshot(path=os.path.join(SAIDA, 'b53-energia.png'))

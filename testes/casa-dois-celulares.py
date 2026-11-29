@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 49 — Alimentação da casa com DOIS celulares de pessoas diferentes, na mesma nuvem simulada
 (testes/nuvem-simulada.py) com as regras de "familias" traduzidas de firestore.rules.
 Cobre: o erro "Não consegui gerar um código livre" (criar sem ler antes), entrar pelo código, administrador,
@@ -68,7 +69,7 @@ async def main():
             print('1. Causa do "Não consegui gerar um código livre"')
             r = await tenta(pb, "db.collection('familias').doc('K7M2QX').get()")
             confere('ler um código que não existe é negado para quem não é o administrador principal (era o que o app fazia antes de criar)', r == 'permission-denied', r)
-            await pb.evaluate("openNutri(); openFamilia(); famCriar()")
+            await pb.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); openFamilia(); famCriar()")
             okB = await espera(pb, "!!(state.nutri.familia && state.nutri.familia.id)")
             idB = await pb.evaluate("state.nutri.familia && state.nutri.familia.id")
             confere('o segundo celular (conta comum) cria o grupo sem erro', okB and idB and len(idB) == 6, idB)
@@ -79,7 +80,7 @@ async def main():
             confere('o último a sair apaga o grupo', familia_doc()[0] is None, familia_doc())
 
             print('2. Criar e entrar pelo código')
-            await pa.evaluate("openNutri(); openFamilia(); famCriar()")
+            await pa.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); openFamilia(); famCriar()")
             await espera(pa, "!!(state.nutri.familia && state.nutri.familia.id)")
             cod = await pa.evaluate("state.nutri.familia.id")
             await pb.evaluate(f"openFamilia(); document.getElementById('fam-codigo').value = '{cod.lower()}'; famEntrar()")

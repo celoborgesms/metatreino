@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 46 — alimentação da casa (grupo de 2 a 6 pessoas), assistente sem corrida para quem só faz musculação
 e avisos do primeiro acesso sem sobreposição.
 Uso: python3 testes/beta46.py http://localhost:8765/index.html [pasta-de-saida]"""
@@ -29,7 +30,7 @@ async def casa(b):
     ctx = await b.new_context(viewport={'width':390,'height':844}, device_scale_factor=2, locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg, erros = await nova(ctx, {'uid':'uA','email':'a@example.com','displayName':'Marcelo','emailVerified':True})
     antes = await pg.evaluate("nutriMontarPlano(3).refeicoes.map(m=>m.id+':'+m.prato).join('|')")
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
     confere('entrada "Cardápio compartilhado" no plano alimentar', await pg.evaluate("!!document.getElementById('fam-entrada')"))
     await pg.evaluate("openFamilia()"); await pg.wait_for_timeout(200)
     t = await pg.evaluate("document.getElementById('modal-inner').innerText")
@@ -46,7 +47,7 @@ async def casa(b):
     confere('no grupo: só apelido, restrições e proporção da porção (sem peso, idade, e-mail)', 'a@example.com' not in txt and '"80"' not in txt and 'currentWeight' not in txt and 'fatores' in json.dumps(d.get('perfis',{})), list((d.get('perfis') or {}).get('uA',{}).keys()))
     pl = await pg.evaluate("nutriMontarPlano(3).refeicoes.map(m=>({id:m.id, casa:!!m.compartilhada, prato:m.prato}))")
     confere('almoço e jantar marcados como refeições da casa; o resto é individual', all(m['casa'] == (m['id'] in ('almoco','jantar')) for m in pl), pl)
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
     confere('selo "Compartilhada" nas refeições compartilhadas', await pg.evaluate("document.querySelectorAll('#modal-inner .fam-selo').length") == 2)
     solo = await pg.evaluate("Object.values(nutriComprasTotais('7dias').tot).reduce((s,t)=>s+t.g,0)")
     # outra pessoa entra (simula o celular dela): vegetariana, porção 20% maior
@@ -62,18 +63,20 @@ async def casa(b):
     confere('tela da lista mostra "para 2 pessoas"', 'do grupo' in t and '2 pessoas' in t, t[:200])
     await foto(pg, 'b46-03-lista-casa')
     # Beta 49: "comi" é pessoal (a alimentação é individual) — não vai para o grupo
-    await pg.evaluate("openNutri(); nutriComi('almoco'); 0"); await pg.wait_for_timeout(1600)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); nutriComi('almoco'); 0"); await pg.wait_for_timeout(1600)
     hoje = await pg.evaluate("chaveDia(new Date())")
     reg = await pg.evaluate(f"window.__mockFS[{FAM}].registro || null")
     confere('Beta 49: "comi" numa refeição da casa é pessoal (não vai para o grupo)', reg is None, reg)
     # a composição do prato decidida pelo administrador (outro celular) aparece aqui, na minha porção
-    item = await pg.evaluate("(()=>{ const it = nutriMontarPlano(getDayIdx()).refeicoes.find(m=>m.id==='jantar').itens; return it[it.length-1].id; })()")
+    # RC 17: o prato do jantar agora sai do gerador; tira o item de MENOR caloria (o teste mede o recálculo, não um prato fixo)
+    item, ik = await pg.evaluate("(()=>{ const it = nutriMontarPlano(getDayIdx()).refeicoes.find(m=>m.id==='jantar').itens.slice().sort((a,b)=>a.kcal-b.kcal); return [it[0].id, Math.round(it[0].kcal)]; })()")
     kcal0 = await pg.evaluate("Math.round(nutriMontarPlano(getDayIdx()).refeicoes.find(m=>m.id==='jantar').tot.kcal)")
     await pg.evaluate(f"""(()=>{{ const k = {FAM}; const d = window.__mockFS[k]; d.cardapio = d.cardapio || {{}}; d.cardapio['{hoje}'] = {{ jantar: {{ x:['{item}'], add:[] }} }}; window.__mockAvisa(k); }})()""")
     await pg.wait_for_timeout(600)
     r = await pg.evaluate(f"(()=>{{ const m = nutriMontarPlano(getDayIdx()).refeicoes.find(m=>m.id==='jantar'); return {{ tem: m.itens.some(i=>i.id==='{item}'), kcal: Math.round(m.tot.kcal) }}; }})()")
     confere('o alimento tirado do prato da casa sai daqui também', not r['tem'], r)
-    confere('e a minha porção é recalculada (calorias do meu plano, ±8%)', abs(r['kcal'] - kcal0) <= kcal0*0.08, [kcal0, r])
+    # Beta 52: sem "manter as calorias de cada um", o resto do prato não sobe; a refeição perde só o que foi tirado
+    confere('e a minha porção é recalculada (calorias do meu plano menos o item tirado, ±8%)', abs(r['kcal'] - (kcal0 - ik)) <= kcal0*0.08, [kcal0, ik, r])
     # trocar o prato da casa troca para todos
     ch = await pg.evaluate("nutriMontarPlano(3).refeicoes.find(m=>m.id==='almoco').chave")
     p0 = await pg.evaluate("nutriMontarPlano(3).refeicoes.find(m=>m.id==='almoco').prato")

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 49 — cardápio mais claro e variado, lista de compras padronizada, conquistas sem desbloqueio em massa
 (experiência anterior, celebração agrupada), metas do mês × medalha do desafio, participação automática,
 assistente separando treinos do plano e atividades extras, troca sem repetir, desenho do cadastro e
@@ -40,7 +41,7 @@ async def cardapio(b):
     confere('mais opções no modo econômico (café ≥ 12, almoço ≥ 14, jantar ≥ 10)', o.get('cafe',0) >= 12 and o.get('almoco',0) >= 14 and o.get('jantar',0) >= 10, r)
     r = await pg.evaluate("""(()=>{ const out = []; for(let d=1; d<=7; d++) nutriMontarPlano(d).refeicoes.forEach(m=>m.itens.forEach(i=>{ if(['azeite','oleo','legumes','salada','mel','manteiga','requeijao','amendoim'].includes(i.id)) out.push({ id:i.id, nome:i.nome, texto:i.texto, uso:i.uso }); })); return out; })()""")
     confere('óleo/azeite: em ml, com a finalidade ("no preparo" / "temperar"), nunca só "óleo"', r and all(x['uso'] for x in r) and all(('ml' in x['texto']) for x in r if x['id'] in ('oleo','azeite')) and all(re.search('preparo|temperar', x['uso']) for x in r if x['id'] in ('oleo','azeite')), r[:4])
-    await pg.evaluate("window.__nutriAbertos = { almoco:true, jantar:true }; openNutri()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("window.__nutriAbertos = { almoco:true, jantar:true }; (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
     t = await pg.evaluate("[...document.querySelectorAll('#modal-inner .n-uso')].map(e=>e.textContent).join(' | ')")
     confere('na tela, cada alimento mostra o uso e as calorias', 'kcal' in t and ('preparo' in t or 'temperar' in t), t[:200])
     await foto(pg, 'b49-01-cardapio')
@@ -48,7 +49,7 @@ async def cardapio(b):
     confere('compras: unidades, kg cru, ml e L', u[0]['n']=='15' and u[0]['un']=='unid.' and u[1]['un'] == 'g' and u[1]['obs']=='cru' and u[2]['un']=='ml' and u[3]['un']=='L' and u[4]['un'] in ('g','kg') and u[4]['obs']=='cru', u)
     await pg.evaluate("nutriListaCompras('7dias')"); await pg.wait_for_timeout(200)
     t = await pg.evaluate("document.getElementById('modal-inner').innerText")
-    confere('lista individual (sem grupo): período e categorias, sem "Grupo todo"', 'Período' in t and 'Grupo todo' not in t and 'frutas' in t.lower() and 'verduras e legumes' in t.lower(), t[:300])
+    confere('lista individual (sem grupo): período e categorias, sem "Grupo todo"', 'Período' in t and 'Grupo todo' not in t and 'frutas' in t.lower() and ('verduras e legumes' in t.lower() or 'legumes' in t.lower()), t[:300])   # RC 17: 20 categorias (Verduras e folhas / Legumes)
     rp = await pg.evaluate("""(()=>{ const out = []; const S = { precisa(){}, secao(t,s){ out.push('S:'+t+'|'+(s||'')); }, tabela(c, l){ out.push('T:'+c.map(x=>x.t).join('/')+':'+l.length); }, nota(t){ out.push('N:'+t); } };
        nutriPdfCompras(S, { C:{ a:'#000', aClaro:'#eee', ink:'#000', dim:'#555' } }, 'eu'); return out; })()""")
     confere('PDF: Alimento | Quantidade | Unidade, por categoria e com o período', any(x.startswith('T:Alimento/Quantidade/Unidade') for x in rp) and any('período' in x for x in rp), rp[:6])
@@ -148,7 +149,7 @@ async def rodada2(b):
     # Beta 50: o mapa saiu do topo de Treinos (virou consulta) — conferido em testes/beta50.py
     await pg.evaluate("state.active='lift'; goTab('sessions')"); await pg.wait_for_timeout(600)
     confere('Treinos: orientações do treino no lugar do mapa fixo', await pg.evaluate("!!document.getElementById('mg-card') && !document.querySelector('#session-detail-slot .mm-svg')"))
-    await pg.evaluate("window.__anims=0; const o=Element.prototype.animate; Element.prototype.animate=function(){ if(this.id==='modal-inner') window.__anims++; return o.apply(this,arguments); }; window.mtPremium=()=>true; openNutri(); document.querySelectorAll('details.mealc[ontoggle*=nutriTog]').forEach(d=>d.open=true); 0"); await pg.wait_for_timeout(400)
+    await pg.evaluate("window.__anims=0; const o=Element.prototype.animate; Element.prototype.animate=function(){ if(this.id==='modal-inner') window.__anims++; return o.apply(this,arguments); }; window.mtPremium=()=>true; (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); document.querySelectorAll('details.mealc[ontoggle*=nutriTog]').forEach(d=>d.open=true); 0"); await pg.wait_for_timeout(400)
     y0 = await pg.evaluate("""(()=>{ const d=[...document.querySelectorAll('details.mealc[ontoggle*=nutriTog]')].filter(x=>x.querySelector('.ba .ib')).slice(-1)[0]; d.scrollIntoView({block:'start'}); window.__anims=0; return Math.round(d.getBoundingClientRect().top); })()""")
     await pg.evaluate("""(()=>{ const d=[...document.querySelectorAll('details.mealc[ontoggle*=nutriTog]')].filter(x=>x.querySelector('.ba .ib')).slice(-1)[0]; d.querySelector('.ba .ib:last-child').click(); })()"""); await pg.wait_for_timeout(500)
     r = await pg.evaluate("""(()=>{ const d=[...document.querySelectorAll('details.mealc[ontoggle*=nutriTog]')].filter(x=>x.querySelector('.ba .ib')).slice(-1)[0]; return [Math.round(d.getBoundingClientRect().top), window.__anims]; })()""")

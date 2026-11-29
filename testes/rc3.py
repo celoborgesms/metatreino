@@ -1,3 +1,4 @@
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 # 2027 RC 3 — testes automatizados (Firebase simulado, navegador Chromium sem tela).
 # Etapa 1: contas no mesmo aparelho, login estável, treino adicional, treino feito em outro dia, recordes,
 #          esforço × cansaço, mensagens do assistente, descanso, equipamentos e dupla.
@@ -230,7 +231,7 @@ async def dupla(b):
     confere('mesmo aparelho na mesma fase do treino = pendência; em fases distantes = sem pendência', r['mesma'] >= 1 and r['longe'] == 0, r)
     confere('verificação de dupla desligada: nenhuma pendência de disputa', r['desligado'] == 0, r)
     # conquista em dupla: a outra pessoa publica horários que cruzam com os meus → desbloqueia aqui sem eu salvar nada
-    await pg.evaluate("openNutri(); openFamilia(); famCriar()"); await pg.wait_for_timeout(1500)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); openFamilia(); famCriar()"); await pg.wait_for_timeout(1500)
     await pg.evaluate("closeModal(); _duplaCfg().on = true; _duplaCfg().conq = true; state.trophies = (state.trophies||[]).filter(t=>!/^dupla_|^sec_dupla/.test(t)); saveData()")
     r = await pg.evaluate(f"""(()=>{{ const x = state.modules.lift.history[state.modules.lift.history.length-1]; const ini = new Date(_mtInicio(x)); const p = v=>String(v).padStart(2,'0');
         const s = `${{ini.getFullYear()}}${{p(ini.getMonth()+1)}}${{p(ini.getDate())}}:${{p(ini.getHours())}}${{p(ini.getMinutes())}}:50:m`;
@@ -394,7 +395,7 @@ async def etapa3(b):
     print('14. Água em Alimentação e Atividade da semana')
     ctx = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR')
     pg, err = await pagina(ctx, 'e3ag', semente=True)
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(500)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(500)
     r = await pg.evaluate("({ bloco: !!document.getElementById('nutri-agua'), txt: (document.getElementById('nutri-agua')||{}).innerText||'' })")
     confere('Alimentação tem o bloco de hidratação (meta, progresso, +250/+500, 7 dias)', r['bloco'] and '+250' in r['txt'] and '+500' in r['txt'], r)
     await pg.evaluate("document.querySelectorAll('#nutri-agua .aguabtn')[1].click()"); await pg.wait_for_timeout(500)

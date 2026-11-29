@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Teste de navegador do MetaTreino com Firebase simulado (sem conta real).
 Passa por todas as abas, janelas principais e os 8 temas, no celular (360 e 390 px) e no computador.
 Confere: erros de console, página mais larga que a tela, texto com pouco contraste e IDs repetidos.
@@ -10,7 +11,7 @@ URL = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8765/index.html'
 FOTOS = sys.argv[2] if len(sys.argv) > 2 else None
 TEMAS = ['zepp','aurora','classico','oceano','claro','amoled','rubi','areia']
 ABAS = ['home','sessions','library','plan','perf','history','challenges','profile']
-JANELAS = ['openTrophies()','openSomFim()','openAparencia()','openPersonalizarInicio()','openWeekSummary()','openMonthly()','openMedals()','openAgua()','openNutri()','openAssistant()',
+JANELAS = ['openTrophies()','openSomFim()','openAparencia()','openPersonalizarInicio()','openWeekSummary()','openMonthly()','openMedals()','openAgua()','(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())','openAssistant()',
            "openSetLog(state.modules.lift.plan.workouts[0].exercises[0].id, state.modules.lift.plan.workouts[0].exercises[0].name)",
            "openExerciseSheet(state.modules.lift.plan.workouts[0].exercises[0].name)", "openHistoryEntry(state.modules[state.active].history.length-1)"]
 CONTRASTE_JS = r"""

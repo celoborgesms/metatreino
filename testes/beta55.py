@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 55 — auditoria: retomada por modalidade, importação integrada (conquistas, compartilhar, detalhes,
 PDF), conquistas novas vistas uma a uma, novidades em Desafios, Progresso pela modalidade ativa, atalho de
 importação em Treinos, números impossíveis, substituição de alimentos, login sem piscar o cadastro e
@@ -127,7 +128,7 @@ async def main():
         confere('Treinos (corrida): o registro fica embaixo, no treino (não no topo)', not any('Registrar' in x for x in r), r)   # RC 3
 
         print('6. Substituição inteligente de alimentos')
-        await pg.evaluate("state.active='lift'; state.nutri = state.nutri || {}; state.nutri.vegetariano=false; state.nutri.semLactose=false; state.nutri.semGluten=false; openNutri()"); await pg.wait_for_timeout(400)
+        await pg.evaluate("state.active='lift'; state.nutri = state.nutri || {}; state.nutri.vegetariano=false; state.nutri.semLactose=false; state.nutri.semGluten=false; (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(400)
         r = await pg.evaluate("""(()=>{ const pl = nutriMontarPlano(nutriDiaSel()); for(const m of pl.refeicoes){ for(const i of m.itens){ if(NUTRI_CATEG.frutas[1].includes(i.id)) return [m.id, i.id]; } } return null })()""")
         confere('cardápio tem uma fruta para testar', bool(r), r)
         if r:
@@ -174,7 +175,7 @@ async def main():
         for w in (360, 320):
             pq, _ = await nova(b, w, 'u55r' + str(w))
             ruins = {}
-            for n, c in [('perf', "goTab('perf')"), ('sessions', "goTab('sessions')"), ('challenges', "goTab('challenges')"), ('trofeus', "openTrophies()"), ('cardio', "openCardio('corrida')"), ('mapa', "mmAbrir({modo:'semana'})"), ('integ', "openIntegracoes()"), ('nutri', "openNutri()"), ('run-perf', "state.active='run'; goTab('perf')")]:
+            for n, c in [('perf', "goTab('perf')"), ('sessions', "goTab('sessions')"), ('challenges', "goTab('challenges')"), ('trofeus', "openTrophies()"), ('cardio', "openCardio('corrida')"), ('mapa', "mmAbrir({modo:'semana'})"), ('integ', "openIntegracoes()"), ('nutri', "(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"), ('run-perf', "state.active='run'; goTab('perf')")]:
                 await pq.evaluate("closeModal(); " + c); await pq.wait_for_timeout(450)
                 f = await pq.evaluate(JS)
                 if f: ruins[n] = f

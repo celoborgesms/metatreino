@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 """Beta 40: planos Gratuito/Premium, cadastro automático, teste de 30 dias, temas, assistente, PDFs,
 correções do cadastro (peso, ícones, data, IMC, explicações, objetivos, início, tempo de prova),
 limitações, terreno, RPE e painel (planos, remover administrador, excluir conta).
@@ -108,7 +109,7 @@ async def gratuito(b):
     await pg.evaluate("closeModal(); renderLibrary()")
     confere('renderLibrary chamado direto também não lista o catálogo', 'Premium' in await pg.evaluate("document.getElementById('lib-list').textContent"))
     # outros recursos Premium
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(200)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(200)
     confere('plano alimentar: aviso Premium', 'Plano alimentar' in await pg.evaluate("document.getElementById('modal-inner').textContent") and not await pg.evaluate("!!document.querySelector('#modal-inner .mealc')"))
     await pg.evaluate("closeModal(); arqRelatorio()"); await pg.wait_for_timeout(200)
     confere('relatório PDF: aviso Premium', 'Relatório completo' in await pg.evaluate("document.getElementById('modal-inner').textContent"))
@@ -147,7 +148,7 @@ async def premium(b):
     await pg.evaluate("closeModal(); pdfTreino('run')"); await pg.wait_for_timeout(2500)
     n = await salva_pdf(pg, 'b40-plano-corrida.pdf')
     confere('PDF do plano de corrida gerado', n > 20000, n)
-    await pg.evaluate("closeModal(); openNutri()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("closeModal(); (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
     confere('plano alimentar abre com o botão de PDF', await pg.evaluate("!!document.getElementById('nutri-pdf')"))
     await pg.evaluate("pdfAlimentacao()"); await pg.wait_for_timeout(3000)
     n = await salva_pdf(pg, 'b40-plano-alimentar.pdf')

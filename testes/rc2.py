@@ -1,3 +1,4 @@
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 # 2027 RC 2 — vibração (casos separados), importação com esforço, corridas extras, sono, alcance no cardápio,
 # desafio juntos, início enxuto, cadastro, Premium, Home e painel administrativo (verificações dirigidas).
 # Uso: python3 testes/rc2.py [URL]   (padrão http://localhost:8765/index.html, Firebase simulado)
@@ -203,13 +204,13 @@ async def sono(b):
 async def alcance(b):
     print('5. Cardápio compartilhado: alcance das mudanças do administrador')
     ctx, pg, err = await pagina(b, 'adm1')
-    await pg.evaluate("openNutri(); openFamilia(); famCriar()"); await pg.wait_for_timeout(1500)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); openFamilia(); famCriar()"); await pg.wait_for_timeout(1500)
     await pg.evaluate(f"""(()=>{{ const k = {FAM}; const d = window.__mockFS[k]; d.membros.push('uB'); d.nomes.uB = 'Emilly'; d.perfis.uB = {{ veg:false, lac:false, glu:false }}; window.__mockAvisa(k); }})()""")
     await pg.wait_for_timeout(600)
     # dia de hoje, refeição compartilhada com alimentos
     info = await pg.evaluate("(()=>{ const pl = nutriMontarPlano(nutriDiaSel()); const m = pl.refeicoes.find(x=>x.compartilhada); return m ? { mid:m.id, fid:m.itens[0].id, fid2:m.itens[1] && m.itens[1].id, chave:m.chave } : null; })()")
     confere('refeição compartilhada disponível', bool(info), info)
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
     r = await pg.evaluate("[document.querySelectorAll('#modal-inner .fam-alc').length, [...document.querySelectorAll('#modal-inner .fam-alc-b.on')].map(b=>b.dataset.v)]")
     confere('linha "Suas mudanças valem para" dentro das refeições compartilhadas (padrão: Perguntar)', r[0] >= 1 and set(r[1]) == {'perguntar'}, r)
     # perguntar com "lembrar"
@@ -228,7 +229,7 @@ async def alcance(b):
     r = await pg.evaluate("/Lembrar esta escolha/.test(document.getElementById('modal-inner').innerText)")
     confere('com a preferência definida, não pergunta de novo', not r, r)
     # mudar para "só para mim" com um toque
-    await pg.evaluate("openNutri()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(300)
     await pg.evaluate("document.querySelector('#modal-inner .fam-alc-b[data-v=eu]').click()"); await pg.wait_for_timeout(200)
     antes = await pg.evaluate(f"JSON.stringify(window.__mockFS[{FAM}].cardapio||{{}})")
     await pg.evaluate(f"nutriRemover('{info['mid']}','{info['fid']}')"); await pg.wait_for_timeout(600)
@@ -241,7 +242,7 @@ async def alcance(b):
     # membro comum não altera o prato do grupo
     r = await pg.evaluate(f"(()=>{{ const k = {FAM}; window.__mockFS[k].dono = 'uB'; window.__mockAvisa(k); return 1; }})()")
     await pg.wait_for_timeout(600)
-    r = await pg.evaluate(f"(()=>{{ openNutri(); return {{ adm: famSouAdm(), linha: document.querySelectorAll('#modal-inner .fam-alc').length }}; }})()")
+    r = await pg.evaluate(f"(()=>{{ (state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); return {{ adm: famSouAdm(), linha: document.querySelectorAll('#modal-inner .fam-alc').length }}; }})()")
     confere('quem não é administrador não vê o controle de alcance', r['adm'] is False and r['linha'] == 0, r)
     confere('sem erros de página (cardápio)', not err, err[:2])
     await ctx.close()
@@ -250,7 +251,7 @@ async def alcance(b):
 async def desafio(b):
     print('6. Desafio juntos e conquistas cooperativas')
     ctx, pg, err = await pagina(b, 'dj1')
-    await pg.evaluate("openNutri(); openFamilia(); famCriar()"); await pg.wait_for_timeout(1500)
+    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri()); openFamilia(); famCriar()"); await pg.wait_for_timeout(1500)
     await pg.evaluate(f"""(()=>{{ const k = {FAM}; const d = window.__mockFS[k]; d.membros.push('uB'); d.nomes.uB = 'Emilly'; d.perfis.uB = {{ veg:false, lac:false, glu:false }}; window.__mockAvisa(k); }})()""")
     await pg.wait_for_timeout(600)
     await pg.evaluate("openFamilia()"); await pg.wait_for_timeout(300)

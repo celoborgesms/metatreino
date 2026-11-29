@@ -1,3 +1,4 @@
+# RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
 # Beta 64 — equipamentos 0/1/2+, link discreto, Minha casa no Perfil, barra de macros, alimentos e busca,
 # plano respeita o tempo sem esconder grupos, volta da dor devolve o mesmo treino, restauração de backup.
 # Uso: python3 testes/beta64.py   (site de teste em http://localhost:8765)
@@ -52,7 +53,7 @@ async def main():
         r = await pg.evaluate("document.getElementById('pf-casa-val').textContent")
         confere('Perfil mostra quantas pessoas (singular certo)', r.startswith('1 pessoa '), r)
         print('3. Barra de macros e alimentos')
-        await pg.evaluate("openNutri()"); await pg.wait_for_timeout(400)
+        await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(400)
         a = await pg.evaluate("document.querySelector('.maclg').innerText")
         await pg.evaluate("famAlcanceDefine('grupo'); nutriTrocar(nutriMontarPlano(nutriDiaSel()).refeicoes[2].chave)"); await pg.wait_for_timeout(400)
         b2 = await pg.evaluate("document.querySelector('.maclg').innerText")
@@ -65,7 +66,8 @@ async def main():
             await pg.evaluate(f"window.__nutriAddBusca={json.dumps(q)}; nutriAddFiltra()")
             busca[q] = await pg.evaluate("(document.querySelector('#nadd-lista .n')||{}).innerText || ''")
         confere('busca sem acento, por apelido e por várias palavras', all(busca.values()) and 'frito' in busca['ovo frito'].lower() and 'zero' in busca['refri zero'].lower() and 'Destilado' in busca['pinga'] and 'cana' in busca['garapa'].lower(), busca)
-        r = await pg.evaluate("Object.values(NUTRI_MAIS).filter(v=>!/Destilado|Chope|Vinho|Caipirinha|zero|sem açúcar|Chá|Energético zero/i.test(v[0])).filter(v=>{ const c=v[2]*4+v[3]*4+v[4]*9; return Math.abs(c-v[1])/v[1] > .15; }).map(v=>v[0])")
+        # RC 17: os que passaram a ter o valor da TACO ficam fora desta conta (a TACO usa fatores de conversão próprios de cada alimento)
+        r = await pg.evaluate("Object.entries(NUTRI_MAIS).filter(([id])=>!/^TACO/.test((NUTRI_INFO[id]||{}).fonte||'')).map(([,v])=>v).filter(v=>!/Destilado|Chope|Vinho|Caipirinha|zero|sem açúcar|Chá|Energético zero/i.test(v[0])).filter(v=>{ const c=v[2]*4+v[3]*4+v[4]*9; return Math.abs(c-v[1])/v[1] > .15; }).map(v=>v[0])")
         confere('alimentos novos: calorias batem com os macros (exceto álcool)', not r, r)
         r = await pg.evaluate("({beb: (NUTRI_CATEG.bebidas||[])[1]?.length, pra:(NUTRI_CATEG.pratos||[])[1]?.length, ovos: Object.values(NUTRI_ALIMENTOS).filter(v=>/^Ovo|^Omelete|^Clara/.test(v[0])).length})")
         confere('categorias Bebidas e Pratos; 6+ tipos de ovo', r['beb'] >= 15 and r['pra'] >= 15 and r['ovos'] >= 6, r)
