@@ -1,51 +1,30 @@
 # MetaTreino 2027 RC 19 — relatório
 
-## Ajuste das animações de Natal e Ano Novo (atualização incremental da RC 19)
+## Ajuste 2 — Natal e Ano Novo dentro da abertura do MetaTreino
 
-**Mexi só na parte 990.** Os arquivos abaixo estão byte a byte iguais aos da RC 19 entregue (conferido com `cmp`):
-- parte 97 (abertura da montanha e Metamorfose);
-- parte 991 e `firestore.rules.cupons-rc19` (cupons);
-- partes 95 e 96;
-- `index.html`.
+**O que você pediu (depois do vídeo):** que o Natal e o Ano Novo apareçam na **própria tela de abertura** (a da montanha), não numa tela separada depois dela.
 
-As regras do Firestore e os dados não mudaram. A versão continua `2027-rc.19`.
+**Mexi só na parte 990.** A parte 97 (abertura e Metamorfose), a parte 991, as regras dos cupons e o `index.html` estão byte a byte iguais aos da RC 19 entregue (conferido com `cmp`). Banco e regras não mudaram. A versão continua `2027-rc.19`.
 
-**Peso:** a parte 990 continua com cerca de 19 KB. A montanha não é uma imagem: são os mesmos 5 caminhos vetoriais da abertura (`MT_ABERTURA_SVG`), copiados para dentro da cena. Não há imagem, internet nem biblioteca. Cada cena é um único SVG, e as animações usam só opacidade e transformação, que são leves em Android simples.
-
-| Pedido | Como ficou |
+| Ponto | Como ficou |
 |---|---|
-| Natal no universo do MetaTreino | A montanha da abertura fica no fundo da cena. Os mesmos contornos ganharam a neve do pico, a serra e o primeiro plano. A bandeira com o M aparece no topo, na cor do tema e balançando de leve. A estrela de Belém fica no céu, e o raio de luz desce até o menino Jesus na manjedoura, sob o abrigo iluminado. A árvore de Natal fica ao pé da montanha, com luzes delicadas e estrela. A montanha está desenhada dentro do céu, não colada por cima. |
-| Sem Papai Noel | O trenó e a escolha de estilo saíram. Ficou só a cena cristã. |
-| Ano Novo com a mesma identidade | Mesma montanha com a bandeira M, céu noturno, 6 fogos distribuídos em volta do texto (não por cima), clarão suave refletindo na montanha e o ano em destaque. |
-| Natal de 1º a 25/12 | 1º a 24: "**Tempo de Natal** — Que a esperança e a união preparem nossos corações para o Natal." Dia 25: "**Feliz Natal!** — Que o nascimento de Jesus renove a esperança, a fé e o amor em nossos corações." |
-| Ano Novo de 26/12 a 5/1 | 26 a 31/12: o ano que vai começar ("2027"), em tamanho menor, com "**Um novo ciclo se aproxima** — Que a renovação traga novos começos e novas conquistas." De 1º a 5/1: "**2027 · Feliz Ano Novo!** — Que seja um ano de novas conquistas!". De 6/1 em diante, só a abertura normal. |
-| Data local e virada | Tudo segue a data e a hora do celular. Com o Início aberto, o app confere a data a cada 30 s, mas só nos dias 25/12 e 1º/1, quando a mensagem muda: quem estiver no app à meia-noite vê "Feliz Natal!" ou "Feliz Ano Novo!". |
-| Perfil | A escolha de estilos saiu. Ficou só um liga/desliga, "Animações de datas especiais", **ligado por padrão**, com o link "Ver agora". Não é preciso abrir nada para ver a animação. |
-| Entrada do app | A abertura da montanha continua a mesma. A animação especial espera a abertura sair e entra em seguida, com o mesmo esmaecimento. Antes ela podia atrasar até 30 s se a abertura demorasse; isso foi corrigido. |
-| Evitar repetição | Aparece **no máximo uma vez por dia**, na primeira entrada do dia, por conta e por aparelho. Dura ~4,6 s (5,5 s parada com "reduzir movimento"), sai com um toque e nunca aparece por cima de treino com séries abertas, descanso, montagem de plano ou janela aberta. |
+| Na abertura | A parte 97 coloca a abertura na tela como sempre; a parte 990 acrescenta camadas no **mesmo** desenho: céu estrelado acima da montanha, estrela de Belém com o raio de luz descendo até o menino Jesus na manjedoura ao pé da montanha, árvore de Natal com luzes delicadas. A montanha se desenha, a bandeira sobe e o M aparece exatamente como antes (mesmas animações). Abaixo do "METATREINO", a mensagem do dia. |
+| Ano Novo | Na mesma cena: fogos no céu acima da montanha, clarão suave sobre ela, o ano em destaque e a mensagem. |
+| Tamanho | Só na temporada, o desenho fica mais largo (até 92% da tela) e ganha céu acima da montanha (`viewBox 150 -58 240 166`). Fora da temporada, o enquadramento e o tamanho de sempre. |
+| Tempo | A animação base continua 2,5 s. Na temporada, a abertura segura até ~3,8 s no total para dar tempo de ler — e só quando o app ficaria pronto antes disso (se o carregamento demora, como no vídeo, não acrescenta nada). O limite de 9 s continua. |
+| Mensagens | 1º–24/12 "Tempo de Natal — Que a esperança e a união preparem nossos corações para o Natal."; 25/12 "Feliz Natal! — Que o nascimento de Jesus renove a esperança, a fé e o amor em nossos corações."; 26–31/12 o ano que vai começar + "Um novo ciclo se aproxima — Que a renovação traga novos começos e novas conquistas."; 1º–5/1 "2027 · Feliz Ano Novo! — Que seja um ano de novas conquistas!"; 6/1 em diante, abertura normal. Data local do aparelho. |
+| Quantas vezes | Sempre que a abertura aparece (app aberto do zero), como a própria abertura. Recarregar dentro da mesma sessão não repete (regra da abertura). A cena separada da versão anterior saiu. |
+| Virada com o app aberto | À meia-noite de 25/12 e de 1º/1, com o Início livre, a mesma cena da abertura passa uma vez com a mensagem nova. Com descanso, treino com séries abertas ou janela aberta, espera ficar livre. |
+| Reduzir movimento | A abertura animada não aparece (como antes); na temporada entra a mesma cena **parada**, com a mensagem, por ~3 s. |
+| Descanso em andamento ao abrir | Sem abertura e sem cena, como antes. |
+| Perfil | Só "Animações de datas especiais" (liga/desliga, **ligado por padrão**) com "Ver agora". A escolha também fica no aparelho (a abertura roda antes do login). |
+| Peso | A parte 990 tem ~20 KB (a maior parte é CSS); as camadas são acrescentadas ao próprio desenho da abertura. Sem imagem, internet ou biblioteca. |
 
-**Decisão a confirmar:** como o período ficou longo (36 dias), escolhi "uma vez por dia", e não "uma vez por temporada". Assim a pessoa vê a mudança de mensagem no dia 25 e no dia 1º. Se achar que diário é demais, dá para trocar para "a cada 3 dias" ou "só nos dias de mensagem nova", mudando uma linha.
+**Testes do ajuste 2 (simulação, Chromium sem tela, relógio controlado): `testes/rc19-sazonais.py` 46 ok, 0 falha** — datas 01/12, 24/12, 25/12, 26/12, 31/12, 01/01, 05/01 (cena e mensagem certas na abertura), 06/01 e 30/11 (abertura normal, mesmo enquadramento); um único desenho com montanha, bandeira, estrela, raio, manjedoura, árvore e luzes, sem trenó/imagem, animações da montanha intactas; Ano Novo com fogos e ano; tempo (aos ~3,3 s ainda na tela na temporada, saiu até ~5,3 s; fora da temporada, tempo de sempre); recarregar não repete, nova abertura repete; viradas 24→25/12 e 31/12→01/01 com o Início aberto; virada com descanso só aparece depois; abrir com descanso em andamento; reduzir movimento (cena parada, montanha já desenhada, sai em ~3 s); 5 temas (cores do tema na bandeira e no fundo); Perfil (ligado por padrão, "Ver agora", desligar e religar valem na próxima abertura); aniversário e Metamorfose (regressão).
 
-**Testes do ajuste (simulação, Chromium sem tela, relógio controlado): `testes/rc19-sazonais.py` 47 ok, 0 falha.**
-- Datas: 01/12, 24/12 e 25/12 (Natal, com a mensagem certa); 26/12 e 31/12 (expectativa, sem "Feliz Ano Novo"); 01/01 e 05/01 (Feliz Ano Novo); 06/01 e 30/11 (só a abertura).
-- Cena: montanha e bandeira dentro do SVG, bandeira na cor do tema, sem trenó e sem imagem externa; Ano Novo com 6 fogos e o ano.
-- Uma vez por dia: aparece na 1ª entrada, some sozinha, não repete ao voltar ao Início nem ao reabrir o app, e volta no dia seguinte.
-- Viradas com o app aberto: 24/12 23:59:30 passa para "Feliz Natal!" à 00:00; 31/12 23:59:30 passa para "Feliz Ano Novo!" 2027 à 00:00 e não repete.
-- Entrada real com a abertura da montanha: a abertura vem primeiro, as duas nunca ficam juntas e a especial entra menos de 1,5 s depois.
-- Não aparece com descanso, janela aberta ou séries abertas; aparece quando fica livre; "Fechar" sai na hora.
-- "Reduzir movimento": a cena fica parada.
-- 6 temas (amoled, claro, areia, natal, ardósia, anonovo): a cena abre sem erro, com a bandeira na cor de cada um.
-- Perfil: só o liga/desliga; "Ver agora" funciona e a prévia não conta como vista; desligado, não aparece.
-- Regressão: correção do aniversário e Metamorfose (sem coração, 9 objetos, termina).
+**Regressão:** `rc19-cupons` 79/0, `rc18-etapa1` 37/0, `rc18-etapa2` 26/0, `rc18-etapas345` 91/0, `rc3` 99/0, `navegador` 0 janelas com falha. No `rc18-etapas345`, o teste de tempo da abertura passou a rodar com as datas especiais desligadas (ele mede a abertura normal; em dezembro ela agora segura ~1 s a mais, de propósito).
 
-**Regressão completa (depois do ajuste):** `rc19-cupons` 79/0, `rc18-etapa1` 37/0, `rc18-etapa2` 26/0, `rc18-etapas345` 91/0, `rc3` 99/0, `navegador` 0 janelas com falha.
-
-**Depende de aparelho real (não testado em celular):**
-- fluidez da cena num Android intermediário;
-- nitidez dos traços finos da manjedoura e da árvore;
-- iPhone (área segura do botão "Fechar");
-- abrir o app de verdade num dia de dezembro, para conferir a passagem da abertura para a cena;
-- a virada com o celular com tela desligada (o app só confere a data com o Início aberto e o app em primeiro plano).
+**Depende de aparelho real (não testado em celular):** abrir o app do zero num dia de dezembro e conferir a cena dentro da abertura e a leitura da mensagem; fluidez num Android intermediário; nitidez da manjedoura e da árvore em tela pequena; tema claro (contraste da estrela); iPhone.
 
 ---
 
