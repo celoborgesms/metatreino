@@ -1,3 +1,35 @@
+# MetaTreino 2027 RC 18 — correções, compartilhamento novo, abertura e um Meta Assistente mais completo
+
+Não precisa publicar o `firestore.rules` (não mudou). Partes novas 95–99 em `fonte/app-plus`; o `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC18.md`.
+
+1. **Correções importantes:**
+   - **Importação FIT:** acabou o "Não foi possível montar todos os detalhes (object is not iterable)". A causa era a nuvem guardar as parciais e o gráfico num formato diferente; agora o app entende os dois. **As atividades que já davam o erro voltam a abrir completas, sem excluir nada.** O percurso passa a ficar também na sua conta (resumido): o mapa aparece no outro celular e sem o arquivo original.
+   - **Musculação:** voltar para Treinos durante o descanso abre o treino que você está fazendo (não o de segunda, já concluído), com as séries e o cronômetro.
+   - **Minha semana:** todo compartilhamento da semana usa a tela nova (formatos, logo, foto). "Sua semana passada" compartilha a semana passada.
+   - **Conquistas com números** (11:11, SEG, 1º, 100, S·D): centradas, também na imagem compartilhada.
+   - **Botões do compartilhamento** não se espremem com fonte grande ou tela estreita.
+   - **Meta Assistente** não fala mais de carga de musculação num dia só de corrida, e não chama de "dia de descanso" o dia em que só uma modalidade descansa.
+2. **Compartilhar:**
+   - musculação: **Cargas no card** — Mostrar tudo, Sem pesos, Só a divisão (A, B, C…), Exercícios sem carga;
+   - corrida e caminhada: **Mostrar ritmo (pace)**, liga/desliga, sem buraco no card;
+   - estilo **Mapa** (corrida, caminhada, bike): com GPS, o percurso de verdade, com início e fim; sem GPS, um mapa ilustrativo com legenda;
+   - estilos **Natal** (até 26/12) e **Ano Novo** (27/12 a 2/1), escolhidos por você, com e sem foto. Nunca trocam o seu estilo sozinhos.
+   - Tudo isso muda só a imagem: seus registros continuam completos.
+3. **Abertura:** a montanha do MetaTreino aparece, a bandeirinha com o **M** sobe até o topo e o app entra (~1,6 s, só ao abrir; parada com "reduzir movimento"). A montanha do Início ganhou a mesma bandeira.
+4. **Carregamentos por etapas:** ao montar o plano e gerar o PDF, uma etapa de cada vez, com a trilha da montanha avançando. Erro aparece com "Fechar"; nunca fica girando para sempre.
+5. **O app abre na modalidade do dia:** dia de corrida → Corrida; dia de musculação (ou dos dois) → Musculação. Se você trocar, vale a sua escolha. Dá para desligar no Perfil.
+6. **Sono de dias anteriores:** em Sono → "Registrar ou corrigir outra noite". Médias, gráficos e o assistente se atualizam.
+7. **Meta Assistente:**
+   - **Personalidade** (botão no alto do assistente): Parceiro e motivador (o jeito de sempre), Direto e exigente, Calmo e equilibrado, Analítico e técnico. Muda o jeito de falar; cálculos e cuidados de segurança são os mesmos;
+   - olha sono, alimentação, água, musculação e corrida juntos (ex.: noites ruins + corrida forte; pernas hoje + corrida de qualidade amanhã; segura a subida de carga quando a recuperação está ruim);
+   - pergunta nova **Visão geral**, que diz o que é registrado, estimado ou sem registro;
+   - avisos importantes do dia chegam pelo assistente, sem cartão a mais no Início.
+8. **Início:** a frase do dia fica logo abaixo da saudação, mais compacta, com frases novas (sem culpa, menos clichê). Cartão de aniversário novo, pequeno e com o seu nome em destaque.
+9. **Halteres:** o registro de séries diz qual peso informar — **o de UM halter** (10 kg em cada mão → 10). Era assim que o app já contava; nada do histórico mudou.
+10. **9 conquistas secretas novas** de sono, alimentação e constância. Só valem anotações feitas no dia (preencher a semana de uma vez não conta) e nenhuma premia dormir pouco, treinar demais ou comer menos.
+
+---
+
 # MetaTreino 2027 RC 17 — Alimentação Premium: avaliação, tabela TACO e cardápio do seu jeito
 
 Não precisa publicar o `firestore.rules` (não mudou). Não precisa rodar o `montar.py`. Detalhes em `RELATORIO-RC17.md`.

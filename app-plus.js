@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 17 — app-plus.js
+// MetaTreino 2027 RC 18 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.17' };
+const MTP = { versao: '2027-rc.18' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -27619,3 +27619,1415 @@ nutriEquivalencias = window.nutriEquivalencias = function(){
     L.forEach(g=>{ g.l = g.l.filter(x=>!nomes.some(n=>x.startsWith(n))); }); }catch(e){}
   return L;
 };
+// =====================================================================
+// 95. RC 18 — Etapa 1: correções críticas
+// ---------------------------------------------------------------------
+// 1) FIT/GPX/TCX: "object is not iterable" no detalhe da atividade depois de um dia.
+//    CAUSA: o Firestore não aceita array dentro de array. O limpaParaNuvem (app.js) guarda cada linha
+//    [km, s, fc] de imp.parciais e [x, vel, fc, alt] de imp.serie como { a:[...] }. Quando a cópia da
+//    nuvem passa a valer (outro aparelho, ou o dia seguinte, quando ela é a mais nova), o detalhe faz
+//    .map(([km,s,fc])=>…) num objeto e quebra; o gráfico some porque filtra Array.isArray.
+//    CORREÇÃO: mtImpNormaliza devolve o formato original (sem apagar nada) em todo caminho de entrada do
+//    estado (abertura, nuvem, junção) e antes de abrir o detalhe. Registros que já estavam "quebrados" são
+//    recuperados: os números continuam dentro do { a:[...] }. O percurso passa a ir também para a conta,
+//    como texto (polilinha codificada, ≤180 pontos, ~1,5 KB): o detalhe e o card do mapa funcionam em
+//    outro aparelho e sem o arquivo original.
+// 2) Musculação: voltar para a aba no descanso abria o treino de segunda (já concluído) em vez do de quinta.
+//    CAUSA: mtSessaoPadrao (parte 82) achava "o treino em andamento" pelo PRIMEIRO treino do plano que tivesse
+//    QUALQUER exercício com séries abertas hoje. Exercício repetido entre A e D → voltava no A.
+//    CORREÇÃO: a sessão ativa é lembrada (state.ui.sessaoAtiva = treino + dia) quando uma série é registrada;
+//    sem marca, vence o treino com mais exercícios abertos, depois o do dia, depois o não concluído.
+// 3) "Minha semana de treinos": o compartilhamento da semana caía no desenho antigo quando a semana atual
+//    estava vazia (ex.: segunda-feira, vindo de "Sua semana passada") e a semana passada compartilhava os
+//    números desta. Agora todos os caminhos usam a Central (mtsAbrir) com o período certo; sem atividade,
+//    um aviso. O desenho antigo (buildShareCanvas/buildWeekCanvas) não é mais chamado pela semana.
+// 4) Botões do compartilhamento espremidos em telas estreitas / fonte do sistema maior (Redmi Note 10 Pro).
+// 5) Conquistas com texto no desenho (11:11, SEG, 1º, 100, S·D): no card (imagem) o texto não tinha cor nem
+//    alinhamento (a regra .tg-t é do CSS da página, que não vale dentro da imagem) e saía torto, fora do
+//    visor. O 11:11 virou desenho de relógio digital (sem depender de fonte); os outros ganharam alinhamento,
+//    largura fixa (textLength) e cor dentro do próprio SVG.
+// 6) Meta Assistente: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
+//    (mtContextoHoje): musculação, corrida, caminhada/bike, descanso de uma modalidade × descanso geral.
+// =====================================================================
+
+// ---------- 1. atividades importadas: formato da nuvem → formato do app ----------
+function _mtLinhaDaNuvem(x){ return (x && typeof x === 'object' && !Array.isArray(x) && Array.isArray(x.a) && Object.keys(x).length === 1) ? x.a : x; }
+function _mtListaDe(v){
+  if(Array.isArray(v)) return v;
+  if(v && typeof v === 'object'){ const ks = Object.keys(v).filter(k=>/^\d+$/.test(k)).sort((a,b)=>a-b); return ks.map(k=>v[k]); }
+  return [];
+}
+// devolve true quando mexeu (para salvar só o que mudou)
+function mtImpNormaliza(imp){
+  if(!imp || typeof imp !== 'object') return false;
+  let mudou = false;
+  ['parciais', 'serie'].forEach(k=>{
+    if(imp[k] == null) return;
+    const orig = imp[k];
+    const lista = _mtListaDe(orig).map(_mtLinhaDaNuvem).filter(r=>Array.isArray(r));
+    if(!Array.isArray(orig) || lista.length !== orig.length || lista.some((r,i)=>r !== orig[i])){ imp[k] = lista; mudou = true; }
+  });
+  if(imp.melhores != null && (typeof imp.melhores !== 'object' || Array.isArray(imp.melhores))){ delete imp.melhores; mudou = true; }
+  if(imp.mantidos != null && !Array.isArray(imp.mantidos)){ imp.mantidos = _mtListaDe(imp.mantidos); mudou = true; }
+  return mudou;
+}
+function mtImpRepara(st){
+  st = st || state; let n = 0;
+  try{ ['lift','run'].forEach(m=>{ const h = st && st.modules && st.modules[m] && st.modules[m].history; (Array.isArray(h) ? h : []).forEach(x=>{ if(x && x.imp && mtImpNormaliza(x.imp)) n++; }); }); }catch(e){ console.log('reparo das importações:', e); }
+  return n;
+}
+// polilinha codificada (algoritmo do Google, precisão 1e-5): texto puro, cabe no Firestore sem array aninhado
+function mtPolyEnc(pts){
+  let out = '', pa = 0, pb = 0;
+  const enc = v=>{ v = v < 0 ? ~(v << 1) : (v << 1); let s = ''; while(v >= 0x20){ s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
+  (pts||[]).forEach(p=>{ if(!Array.isArray(p) || !isFinite(+p[0]) || !isFinite(+p[1])) return; const a = Math.round(+p[0]*1e5), b = Math.round(+p[1]*1e5); out += enc(a - pa) + enc(b - pb); pa = a; pb = b; });
+  return out;
+}
+function mtPolyDec(s){
+  const pts = []; if(typeof s !== 'string' || !s) return pts;
+  let i = 0, la = 0, lo = 0;
+  try{
+    while(i < s.length){
+      const d = [0,0];
+      for(let k=0;k<2;k++){ let r = 0, sh = 0, b; do{ if(i >= s.length) return pts; b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; }while(b >= 0x20); d[k] = (r & 1) ? ~(r >> 1) : (r >> 1); }
+      la += d[0]; lo += d[1]; pts.push([la/1e5, lo/1e5]);
+    }
+  }catch(e){}
+  return pts;
+}
+function _mtRotaParaNuvem(track){
+  const ok = (track||[]).filter(p=>Array.isArray(p) && isFinite(+p[0]) && isFinite(+p[1]) && !(+p[0] === 0 && +p[1] === 0));
+  if(ok.length < 2) return '';
+  const simp = typeof _atvSimplifica === 'function' ? _atvSimplifica(ok, 180) : ok;
+  const lim = simp.length > 220 ? simp.filter((_,i)=>i % Math.ceil(simp.length/200) === 0 || i === simp.length-1) : simp;
+  return mtPolyEnc(lim);
+}
+function _mtImpPorId(id){
+  for(const m of ['run','lift']){ const h = ((state.modules[m]||{}).history)||[]; const x = h.find(e=>e && e.imp && e.imp.id === id); if(x) return x.imp; }
+  return null;
+}
+// salvar: grava também o percurso resumido na conta (só quando houver GPS de verdade)
+if(typeof window.atvSalvar === 'function'){
+  const _atvSalvaRC17 = window.atvSalvar;
+  window.atvSalvar = function(A, op){
+    const r = _atvSalvaRC17.apply(this, arguments);
+    try{
+      if(r && r.id && A && A.temGps && A.track && A.track.length > 1){ const imp = _mtImpPorId(r.id); const s = _mtRotaParaNuvem(A.track); if(imp && s) imp.rota = s; }
+    }catch(e){ console.log('percurso na conta:', e); }
+    return r;
+  };
+}
+// leitura local: sem o percurso neste aparelho, usa o da conta (o detalhe e o mapa funcionam em qualquer aparelho)
+if(typeof window.atvLocalLe === 'function'){
+  const _atvLocalLeRC17 = window.atvLocalLe;
+  window.atvLocalLe = async function(id){
+    let r = null; try{ r = await _atvLocalLeRC17.apply(this, arguments); }catch(e){ r = null; }
+    if(r && Array.isArray(r.track) && r.track.length > 1) return r;
+    const imp = _mtImpPorId(id);
+    if(imp && imp.rota){ const tr = mtPolyDec(imp.rota); if(tr.length > 1) return Object.assign({}, r || {}, { track:tr, daConta:true }); }
+    return r;
+  };
+}
+// detalhe: normaliza antes de abrir (registro que veio da nuvem nesta sessão, arquivo anual etc.)
+if(typeof window.openAtividade === 'function'){
+  const _openAtvRC17 = window.openAtividade;
+  window.openAtividade = async function(mk, idx){
+    try{ const x = (((state.modules[mk]||{}).history)||[])[idx]; if(x && x.imp && mtImpNormaliza(x.imp)) salvarLocal(); }catch(e){}
+    return _openAtvRC17.apply(this, arguments);
+  };
+}
+// todo caminho por onde o estado entra: abertura, nuvem mais nova, junção com o outro aparelho
+mtGancho('ensureStateShape', { depois(){ try{ if(mtImpRepara()) salvarLocal(); }catch(e){} } });
+mtGancho('ensureStats', { depois(){ try{ if(mtImpRepara()) salvarLocal(); }catch(e){} } });
+mtGancho('bootAfterAuth', { antes(){ try{ mtImpRepara(); }catch(e){} } });
+try{ if(window.__mtOk && mtImpRepara()) salvarLocal(); }catch(e){}   // login que terminou antes do app-plus.js
+// percursos importados antes da RC 18 (só neste aparelho): sobem para a conta uma vez, sem pressa
+async function mtRotasParaConta(){
+  try{
+    if(window.__mtRotasFeito) return; window.__mtRotasFeito = true;
+    let n = 0;
+    for(const m of ['run','lift']){
+      for(const x of (((state.modules[m]||{}).history)||[])){
+        const I = x && x.imp; if(!I || I.rota || !I.temGps || !I.id) continue;
+        let loc = null; try{ loc = await _atvLocalLeRC17Puro(I.id); }catch(e){}
+        const s = loc && _mtRotaParaNuvem(loc.track); if(s){ I.rota = s; n++; }
+      }
+    }
+    if(n) saveData();
+  }catch(e){ console.log('percursos para a conta:', e); }
+}
+function _atvLocalLeRC17Puro(id){ return (typeof _atvDB === 'function') ? _atvDB().then(db=>new Promise(ok=>{ const q = db.transaction('itens').objectStore('itens').get(id); q.onsuccess = ()=>ok(q.result || null); q.onerror = ()=>ok(null); })).catch(()=>null) : Promise.resolve(null); }
+mtGancho('bootAfterAuth', { depois(){ setTimeout(mtRotasParaConta, 6000); } });
+// card da atividade (qualquer caminho): o percurso da conta entra quando o do aparelho não existe
+if(typeof window.mtsDeHistorico === 'function'){
+  const _mtsDeHistRC17 = window.mtsDeHistorico;
+  window.mtsDeHistorico = function(x){
+    const d = _mtsDeHistRC17.apply(this, arguments);
+    try{ if(d && x && x.imp && x.imp.rota && !(d.rota && d.rota.length > 1)){ const tr = mtPolyDec(x.imp.rota); if(tr.length > 1) d.rota = tr; } }catch(e){}
+    return d;
+  };
+}
+
+// ---------- 2. aba Treinos: volta na sessão que está em andamento ----------
+// a marca é gravada quando o aluno abre o registro de um exercício a partir do treino que está vendo
+mtGancho('openSetLog', { antes(exId){
+  try{
+    if(!state.ui || state.active !== 'lift') return;
+    const ws = ((state.modules.lift||{}).plan||{}).workouts || [];
+    const sel = state.ui.selectedSession;
+    let w = ws.find(x=>String(x.k||x.dayIdx) === String(sel));
+    if(!w || !(w.exercises||[]).some(e=>e.id === exId)){
+      // aberto por fora do treino (cronômetro, atalho): fica a marca que já existia hoje, ou o treino do dia que tem o exercício
+      const A = state.ui.sessaoAtiva; if(A && A.dia === mtDia0()) return;
+      w = ws.find(x=>x.dayIdx === getDayIdx() && (x.exercises||[]).some(e=>e.id === exId)) || w;
+    }
+    if(w) state.ui.sessaoAtiva = { k:String(w.k||w.dayIdx), dia:mtDia0() };
+  }catch(e){}
+}});
+function _mtAbertasNoTreino(w){ try{ return (w.exercises||[]).filter(ex=>typeof mtTemSeriesAbertasHoje === 'function' && mtTemSeriesAbertasHoje(ex.id)).length; }catch(e){ return 0; } }
+if(typeof window.mtSessaoPadrao === 'function'){
+  const _sessPadraoRC17 = window.mtSessaoPadrao;
+  window.mtSessaoPadrao = function(mod, m){
+    try{
+      const ws = (mod && mod.plan && mod.plan.workouts) || [];
+      if(m === 'lift' && ws.length){
+        const A = state.ui && state.ui.sessaoAtiva;
+        const descansando = typeof restTimerInt !== 'undefined' && restTimerInt != null;
+        if(A && A.dia === mtDia0()){ const w = ws.find(x=>String(x.k||x.dayIdx) === String(A.k)); if(w && (_mtAbertasNoTreino(w) || descansando)) return w; }
+        const cand = ws.map(w=>({ w, n:_mtAbertasNoTreino(w) })).filter(o=>o.n > 0);
+        if(cand.length){
+          const hj = getDayIdx();
+          const naoFeito = w=>{ try{ return entradaConcluidaSemana(w, 'lift') ? 0 : 1; }catch(e){ return 1; } };
+          cand.sort((a,b)=>(b.n - a.n) || ((b.w.dayIdx === hj) - (a.w.dayIdx === hj)) || (naoFeito(b.w) - naoFeito(a.w)));
+          return cand[0].w;
+        }
+      }
+    }catch(e){ console.log('sessão ativa:', e); }
+    return _sessPadraoRC17.apply(this, arguments);
+  };
+}
+// o treino salvo encerra a marca (o próximo "voltar" segue a regra normal)
+mtGancho('confirmLiftWorkout', { depois(){ try{ if(state.ui) delete state.ui.sessaoAtiva; }catch(e){} } });
+
+// ---------- 3. semana: um caminho só, sempre a Central de compartilhamento ----------
+function mtsDeSemanaPeriodo(ini){
+  ini = mtSemanaIni(ini == null ? Date.now() : ini);
+  const fim = ini + 7*DIA_MS;
+  const H = mtHist().filter(x=>x.at >= ini && x.at < fim).sort((a,b)=>a.at - b.at);
+  if(!H.length) return null;
+  const conta = t=>H.filter(x=>x._t === t).length;
+  const lift = conta('musculacao'), runs = conta('corrida');
+  const km = H.reduce((s,x)=>s + (+x.distance > 0 ? +x.distance : 0), 0);
+  const min = H.reduce((s,x)=>s + (+x.duration > 0 ? +x.duration : 0), 0);
+  const nums = [];
+  if(lift) nums.push({ l:'Musculação', v:String(lift), u: lift === 1 ? 'treino' : 'treinos' });
+  if(runs) nums.push({ l:'Corridas', v:String(runs), u:'' });
+  if(km) nums.push({ l:'Distância total', v:_mtsN(km, 1), u:'km' });
+  if(min) nums.push(Object.assign({ l:'Tempo total' }, _mtsDur(min)));
+  const fmt = t=>new Date(t).toLocaleDateString('pt-BR', { day:'numeric', month:'short' }).replace('.', '');
+  const DN = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const lista = H.map(x=>{ const t = new Date(x.at); const dia = `${DN[t.getDay()]} ${t.getDate()}`;
+    const nome = x._t === 'musculacao' ? (String(_mtsSemEmoji(x.name)||'Musculação').replace(/^Treino (\w+) — .*$/, 'Musculação · Treino $1') + (x.adicional ? ' (adicional)' : '')) : ({ corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' }[x._t] || 'Atividade');
+    const det = [x.distance ? `${mtFmtKm(x.distance)} km` : '', x.duration ? fmtDur(x.duration, true) : ''].filter(Boolean).join(' · ');
+    return { dia, txt: nome + (det ? ' · ' + det : '') }; });
+  const atual = ini === mtSemanaIni(Date.now());
+  return { tipo:'semana', titulo: atual ? 'Esta semana' : 'Semana passada', data:null, periodo:`Semana de ${fmt(ini)} a ${fmt(fim - DIA_MS)}`,
+    hero:{ v:String(H.length), u: H.length === 1 ? 'atividade' : 'atividades' }, nums:nums.slice(0,3), lista, texto:'Minha semana no MetaTreino', _semIni:ini };
+}
+window.mtsDeSemana = function(ini){ return mtsDeSemanaPeriodo(ini); };
+function mtsCompartilharSemana(ini){
+  const d = mtsDeSemanaPeriodo(ini);
+  if(!d){ toast(ini != null && mtSemanaIni(ini) !== mtSemanaIni(Date.now()) ? 'Não há atividades registradas nessa semana.' : 'Ainda não há atividades nesta semana para compartilhar.'); return; }
+  try{ closeModal(); }catch(e){}
+  setTimeout(()=>mtsAbrir(d), 60);
+}
+// os três botões antigos (Resumo da semana, Sua semana passada, Compartilhar minha semana) vão para a Central
+window.shareWeekImage = function(){ mtsCompartilharSemana(); };
+window.shareWeekSummary = function(){ mtsCompartilharSemana(); };
+mtGancho('openLastWeekDetail', { depois(){
+  try{
+    const ini = mtSemanaIni(Date.now()) - 7*DIA_MS;
+    document.querySelectorAll('#modal-inner button').forEach(b=>{ if(/shareWeekImage/.test(b.getAttribute('onclick')||'')) b.setAttribute('onclick', `mtsCompartilharSemana(${ini})`); });
+  }catch(e){}
+}});
+
+// ---------- 5. glifos com texto: independentes do CSS da página e da fonte instalada ----------
+(function(){
+  if(typeof TROPHY_GLYPH !== 'object' || !TROPHY_GLYPH) return;
+  // visor digital "11:11" em segmentos (traço do próprio glifo): centrado no visor em qualquer tamanho
+  const um = x=>`<path d="M${(x-1.3).toFixed(1)} 9.9L${x} 8.7V15.3"/>`;
+  TROPHY_GLYPH.digital = '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/>' + um(7.1) + um(10.1)
+    + '<circle cx="12" cy="10.4" r=".35"/><circle cx="12" cy="13.6" r=".35"/>' + um(15.2) + um(18.2);
+  const T = (x, y, tam, larg, txt)=>`<text x="${x}" y="${y}" class="tg-t" font-size="${tam}" text-anchor="middle" font-weight="800" font-family="Outfit, Arial, sans-serif" stroke="none"${larg ? ` textLength="${larg}" lengthAdjust="spacingAndGlyphs"` : ''}>${txt}</text>`;
+  const cal = '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>';
+  TROPHY_GLYPH.calseg = cal + T(12, 17.6, 6, 10, 'SEG');
+  TROPHY_GLYPH.cal1 = cal + T(12, 17.9, 7.2, 0, '1º');
+  TROPHY_GLYPH.calfds = cal + T(12, 17.6, 5.6, 9.5, 'S·D');
+  TROPHY_GLYPH.hundred = T(12, 15.4, 10, 15, '100') + '<path d="M4 18.5h16"/>';
+})();
+// medalha virando imagem (cards e coleção): o texto dos glifos precisa de cor e alinhamento dentro do próprio SVG
+if(typeof window._mtsMedalhaImg === 'function'){
+  const _medImgRC17 = window._mtsMedalhaImg;
+  window._mtsMedalhaImg = function(svgHtml, cor, corTxt){
+    const extra = `<style>.tg-t{fill:${cor};fill-opacity:1;stroke:none;font-weight:800;text-anchor:middle;font-family:Outfit,Arial,sans-serif}</style>`;
+    return _medImgRC17.call(this, String(svgHtml).replace(/^(<svg[^>]*>)/, '$1' + extra), cor, corTxt);
+  };
+}
+
+// ---------- 6. Meta Assistente: o dia inteiro antes de falar de carga ----------
+const MT_GRUPO_PERNA = /perna|gl[uú]teo|panturr|quadr|posterior/i;
+function mtContextoHoje(){
+  const h0 = mtDia0(), agora = Date.now();
+  const L = typeof mtHojeModalidade === 'function' ? mtHojeModalidade('lift') : null;
+  const R = typeof mtHojeModalidade === 'function' ? mtHojeModalidade('run') : null;
+  const feitas = mtHist().filter(x=>mtDia0(x.at) === h0);
+  const extras = feitas.filter(x=>x._t === 'caminhada' || x._t === 'bike');
+  const runW = R && R.w ? R.w : null;
+  const runForte = !!(runW && typeof MOT_CORRIDA_FORTE !== 'undefined' && MOT_CORRIDA_FORTE.test(String(runW.name||'') + ' ' + String((runW.motor||{}).tipo||'')));
+  const ctx = {
+    liftHoje: !!(L && L.st === 'hoje'), liftFeito: !!(L && L.st === 'feito'), liftW: L && L.w || null, liftDescanso: !!(L && (L.st === 'desc' || L.st === 'livre')),
+    runHoje: !!(R && R.st === 'hoje'), runFeito: !!(R && R.st === 'feito'), runW, runForte, runDescanso: !!(R && (R.st === 'desc' || R.st === 'livre')),
+    extrasHoje: extras.map(x=>x._t), feitasHoje: feitas.length,
+    ultimo: mtHist().filter(x=>x.at <= agora).pop() || null,
+    recuperando: []
+  };
+  // "descanso geral" = nenhuma modalidade com treino pendente ou feito hoje (descanso de UMA não é descanso geral)
+  ctx.descansoGeral = !ctx.liftHoje && !ctx.runHoje && !ctx.liftFeito && !ctx.runFeito && !feitas.length;
+  try{ const map = fatigueMap(); ctx.recuperando = Object.keys(map).filter(k=>map[k] >= 70).sort((a,b)=>map[b]-map[a]).map(k=>({ g:k, v:map[k], perna: MT_GRUPO_PERNA.test(k) })); }catch(e){}
+  ctx.gruposLiftHoje = ctx.liftW ? (ctx.liftW.parts||[]).map(String) : [];
+  return ctx;
+}
+function _mtGrupoNoTreino(g, partes){
+  const n = mtNorm(g);
+  return (partes||[]).some(p=>{ const q = mtNorm(p); if(q === n) return true; if(MT_GRUPO_PERNA.test(g) && MT_GRUPO_PERNA.test(p)) return true; return false; });
+}
+if(typeof window.fatigueInsight === 'function'){
+  const _fatigueRC17 = window.fatigueInsight;
+  window.fatigueInsight = function(){
+    try{
+      const cic = (typeof cicloAtual === 'function') ? cicloAtual() : null;
+      const C = mtContextoHoje();
+      if(!C.recuperando.length || (cic && cic.nome === 'Deload')) return _fatigueRC17.apply(this, arguments);
+      // já treinou hoje: a mensagem de depois do treino (RC 3) continua igual
+      if(C.feitasHoje) return _fatigueRC17.apply(this, arguments);
+      const fmt = r=>{ const g = concordaGrupo(r.g); return `${g.posse} <b>${r.g.toLowerCase()}</b>`; };
+      const verbo = r=>concordaGrupo(r.g).verbo;
+      if(C.liftHoje){
+        // musculação hoje: só fala de carga do grupo que ESTÁ no treino de hoje
+        const r = C.recuperando.find(o=>_mtGrupoNoTreino(o.g, C.gruposLiftHoje));
+        if(r) return `💪 ${fmt(r)} ainda ${verbo(r)} se recuperando do treino recente e entra no treino de hoje. Se notar queda de força, priorize uma boa execução em vez de aumentar a carga — recuperação também é treino.`;
+        if(C.runHoje && C.runForte){ const p = C.recuperando.find(o=>o.perna); if(p) return `🏃 Hoje tem corrida forte e ${fmt(p).replace(/^Seu|^Sua|^Seus|^Suas/, s=>s.toLowerCase())} ainda ${verbo(p)} se recuperando. Comece a corrida leve e só mantenha os trechos fortes se a passada estiver solta.`; }
+        return _mtFatigueSemCarga.apply(this, arguments);
+      }
+      if(C.runHoje){
+        // só corrida hoje: recuperação muscular só entra quando afeta a corrida (pernas), e explicando a relação
+        const p = C.recuperando.find(o=>o.perna);
+        if(p) return `🏃 Hoje é dia de corrida, não de musculação. ${fmt(p)} ainda ${verbo(p)} se recuperando do treino recente, e a corrida usa ${concordaGrupo(p.g).verbo === 'estão' ? 'esses músculos' : 'esse músculo'}: ${C.runForte ? 'comece leve e só faça os trechos fortes se a passada estiver solta' : 'mantenha o ritmo de conversa e não force o final'}.`;
+        return _mtFatigueSemCarga.apply(this, arguments);
+      }
+      if(C.extrasHoje.length) return _mtFatigueSemCarga.apply(this, arguments);
+      if(C.descansoGeral){
+        const r = C.recuperando[0];
+        return `😌 Hoje é descanso no seu plano. ${fmt(r)} ainda ${verbo(r)} se recuperando do treino recente — o descanso de hoje faz parte disso. Sono e boa alimentação ajudam mais que qualquer treino extra.`;
+      }
+      return _mtFatigueSemCarga.apply(this, arguments);
+    }catch(e){ console.log('fatigueInsight (RC 18):', e); return null; }
+  };
+}
+// as outras observações do assistente (grupo esquecido, treinos intensos seguidos), sem a frase de carga
+function _mtFatigueSemCarga(){
+  try{
+    const lifts = (((state.modules.lift||{}).history)||[]);
+    if(lifts.length >= 4){
+      const ultimo = {};
+      lifts.forEach(x=>(x.parts||[]).forEach(p=>{ ultimo[p] = Math.max(ultimo[p]||0, x.at); }));
+      const alvo = Object.keys(ultimo).map(p=>({ p, dias:Math.floor((Date.now()-ultimo[p])/86400000) })).sort((a,b)=>b.dias-a.dias)[0];
+      if(alvo && alvo.dias >= 6) return `📌 Faz <b>${alvo.dias} dias</b> que você não treina <b>${alvo.p}</b>. Vale encaixar esse grupo nos próximos dias para manter o equilíbrio.`;
+    }
+    const recentes = lifts.filter(x=>Date.now()-x.at < 4*86400000).slice(-3);
+    if(recentes.length === 3 && recentes.every(x=>['cansado','exausto'].includes(x.feel)))
+      return `😮‍💨 Foram <b>3 treinos intensos seguidos</b>. Dormir bem hoje vai render mais que qualquer série extra — o corpo cresce na recuperação.`;
+  }catch(e){}
+  return null;
+}
+
+// ---------- CSS ----------
+(function(){ if(document.getElementById('rc18-e1-css')) return; const s = document.createElement('style'); s.id = 'rc18-e1-css';
+s.textContent = `
+/* botões do compartilhamento: nunca espremidos (fonte do sistema maior, telas de 320–400 px, barra de gestos) */
+.mts-acoes{grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr));align-items:stretch}
+.mts-acoes .btn{min-width:0;min-height:48px;height:auto;padding:12px 10px;white-space:normal;line-height:1.2;overflow-wrap:anywhere}
+#modal-inner:has(.mts-acoes){padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.mts-foto .btn{min-width:min(140px,100%);white-space:normal;line-height:1.2}
+.mts-chips button{min-width:0;overflow-wrap:anywhere}
+.mts-prev{max-width:100%}
+.mts-prev canvas{max-width:100%;height:auto}
+/* botões do detalhe do histórico (Compartilhar, Editar, Excluir…) no mesmo critério */
+#modal-inner .btn-block{white-space:normal;line-height:1.25;min-height:46px;height:auto}
+/* texto dos glifos: cor cheia também no estilo "duo" de ícones */
+.tg-t{fill:var(--c,currentColor);fill-opacity:1}
+`; document.head.appendChild(s); })();
+
+Object.assign(window, { mtImpNormaliza, mtImpRepara, mtPolyEnc, mtPolyDec, mtRotasParaConta, mtsDeSemanaPeriodo, mtsCompartilharSemana, mtContextoHoje });
+// =====================================================================
+// 96. RC 18 — Etapa 2: compartilhamento
+// ---------------------------------------------------------------------
+// Tudo pela Central (parte 26). Nada aqui muda registros, histórico, volume ou evolução: as opções
+// trabalham numa CÓPIA dos dados do card, só na hora de desenhar a imagem.
+//  • Musculação — "Cargas no card": Mostrar tudo · Sem pesos · Só a divisão (A, B, C… + grupos) ·
+//    Exercícios sem carga (nome e número de séries). Preferência no aparelho (mt_share_cargas).
+//  • Corrida e caminhada — "Mostrar ritmo (pace)": desligado, saem ritmo e velocidade (um revela o outro) e
+//    os outros números sobem para o lugar, sem espaço vazio. Preferência no aparelho (mt_share_pace).
+//  • Estilo "Mapa" (corrida, caminhada, bike): mapa estilizado no fundo, meio transparente.
+//      com GPS (percurso do arquivo importado, deste aparelho ou da conta): o trajeto VERDADEIRO, enquadrado
+//      sozinho, com início e fim marcados (um marcador só quando a volta termina onde começou);
+//      sem GPS: ruas abstratas, sem nenhum trajeto, e a legenda "Mapa ilustrativo" (nada é inventado).
+//  • Estilos de temporada, escolhidos à mão (nunca trocam o estilo habitual sozinhos):
+//      Natal (1º/11 a 26/12): verde-pinheiro, dourado champanhe, poucas estrelas e um fio de luzes fino;
+//      Ano Novo (27/12 a 2/1): azul-noite, champanhe e prata, brilho discreto e o ano da virada ao fundo.
+//    Com foto, os dois viram uma moldura fina nas bordas (o rosto/a foto continuam livres).
+//    Fora da temporada o estilo some da lista; a preferência guardada não é apagada e o card usa o Escuro.
+// Proporções e formatos (Stories 9:16, Feed 4:5, Quadrado 1:1) não mudam.
+// =====================================================================
+const MTS_CARGAS = { tudo:'Mostrar tudo', sem:'Sem pesos', divisao:'Só a divisão', nomes:'Exercícios sem carga' };
+const MTS_ESPECIAIS = { mapa:'Mapa', natal:'Natal', anonovo:'Ano Novo' };
+function _mtsEhRun(d){ return !!d && ['corrida','caminhada','bike'].includes(d.tipo); }
+function mtsEstilosDisponiveis(d){
+  const L = [];
+  if(_mtsEhRun(d)) L.push('mapa');
+  try{ if(typeof natalTemporada === 'function' && natalTemporada()) L.push('natal'); }catch(e){}
+  try{ if(typeof anoNovoTemporada === 'function' && anoNovoTemporada()) L.push('anonovo'); }catch(e){}
+  return L;
+}
+// lista de estilos da tela: os de sempre + os que valem para ESTE card agora
+mtGancho('mtsAbrir', { antes(d){
+  try{
+    Object.keys(MTS_ESPECIAIS).forEach(k=>{ delete MTS_ESTILOS[k]; });
+    mtsEstilosDisponiveis(d).forEach(k=>{ MTS_ESTILOS[k] = MTS_ESPECIAIS[k]; });
+    MTS.cargas = _mtsPref('cargas', 'tudo'); if(!MTS_CARGAS[MTS.cargas]) MTS.cargas = 'tudo';
+    MTS.pace = _mtsPref('pace', '1') !== '0';
+  }catch(e){ console.log('central (estilos):', e); }
+}});
+// estilo guardado que não vale para este card (fora da temporada, ou "Mapa" num treino de musculação): usa o
+// padrão SÓ nesta abertura — a preferência fica como estava
+if(typeof window._mtsPref === 'function'){
+  const _mtsPrefRC17 = window._mtsPref;
+  window._mtsPref = function(k, padrao){
+    const v = _mtsPrefRC17.apply(this, arguments);
+    if(k === 'estilo' && !MTS_ESTILOS[v]) return padrao;
+    return v;
+  };
+}
+// opções da tela (privacidade do card)
+mtGancho('mtsAbrir', { depois(d){
+  try{
+    const mi = $('modal-inner'); if(!mi || !d || mi.querySelector('#mts-priv-op')) return;
+    const ref = mi.querySelector('.mts-acoes'); if(!ref) return;
+    let html = '';
+    if(d.tipo === 'musculacao'){
+      html = `<div class="mts-sec">Cargas no card</div><div class="mts-chips" role="radiogroup" aria-label="Cargas no card">${Object.entries(MTS_CARGAS).map(([k,v])=>`<button type="button" role="radio" aria-checked="${k===MTS.cargas}" class="${k===MTS.cargas?'on':''}" onclick="mtsCargas('${k}')">${v}</button>`).join('')}</div>
+        <div class="mts-nota">Muda só a imagem. Seus registros, o histórico e a evolução continuam com as cargas.</div>`;
+      if(MTS.cargas !== 'tudo'){ const vol = [...mi.querySelectorAll('.mts-nome')].find(l=>/volume/i.test(l.textContent)); if(vol){ vol.hidden = true; const n = vol.nextElementSibling; if(n && n.classList.contains('mts-nota')) n.hidden = true; } }
+    } else if(d.tipo === 'corrida' || d.tipo === 'caminhada'){
+      html = `<label class="mts-nome"><input type="checkbox" ${MTS.pace?'checked':''} onchange="mtsPace(this.checked)"> Mostrar ritmo (pace)</label>
+        <div class="mts-nota">Desligado, o card não mostra ritmo nem velocidade. O registro continua completo.</div>`;
+    }
+    if(MTS.estilo === 'mapa' && !(d.rota && d.rota.length > 1)) html += `<div class="mts-nota">Sem GPS nesta atividade: o fundo é um mapa ilustrativo, sem percurso.</div>`;
+    if(!html) return;
+    const box = document.createElement('div'); box.id = 'mts-priv-op'; box.innerHTML = html; ref.before(box);
+  }catch(e){ console.log('central (opções):', e); }
+}});
+function mtsCargas(k){ if(!MTS_CARGAS[k]) return; MTS.cargas = k; _mtsSalvaPref('cargas', k); mtsAbrir(MTS.d, MTS.classico); }
+function mtsPace(on){ MTS.pace = !!on; _mtsSalvaPref('pace', on ? '1' : '0'); mtsDesenhaPrev(); }
+
+// dados que a privacidade precisa (exercícios e divisão; todos os números da corrida antes do corte em 3)
+if(typeof window.mtsDeHistorico === 'function'){
+  const _mtsDeHistE2 = window.mtsDeHistorico;
+  window.mtsDeHistorico = function(x){
+    const d = _mtsDeHistE2.apply(this, arguments);
+    try{
+      if(!d || !x) return d;
+      if(d.tipo === 'musculacao'){
+        d._exs = (x.exercisesDone||[]).map(e=>({ nome:_mtsSemEmoji(e.name||''), series:+e.sets||0 })).filter(e=>e.nome);
+        const m = String(x.name||'').match(/Treino\s+([A-Z0-9]{1,2})\b/); d._letra = m ? m[1] : (/^[A-Z]$/.test(String(x.id||'')) ? x.id : '');
+      } else if(d.tipo === 'corrida' || d.tipo === 'caminhada'){
+        const km = +x.distance || 0, dur = +x.duration || 0; const I = x.imp || {}; const t = _mtsDur(dur); const L = [];
+        if(km) L.push({ l:'Tempo', v:t.v, u:t.u });
+        const p = _mtsPace(dur, km) || (x.pace ? String(x.pace).replace(/\/?km$/,'') : null); if(p) L.push({ l:'Ritmo médio', v:p, u:'/km', _pace:1 });
+        if(I.fcMed) L.push({ l:'FC média', v:String(I.fcMed), u:'bpm' });
+        if(km && dur) L.push({ l:'Velocidade', v:_mtsN(km/(dur/60),1), u:'km/h', _pace:1 });
+        if(x.elev || x.elevacao || I.subida) L.push({ l:'Subida', v:_mtsN(x.elev||x.elevacao||I.subida), u:'m' });
+        if(I.kcal) L.push({ l:'Calorias', v:_mtsN(I.kcal), u:'kcal' });
+        if(!km && dur) L.unshift({ l:'Tempo', v:t.v, u:t.u });
+        d._numsRun = L; d._comKm = !!km;
+      }
+    }catch(e){ console.log('card (dados extras):', e); }
+    return d;
+  };
+}
+// cópia dos dados do card com as escolhas de privacidade aplicadas (o original nunca muda)
+function mtsAplicaPrivacidade(d, o){
+  if(!d) return d;
+  const c = Object.assign({}, d);
+  if(d.tipo === 'musculacao' && o && o.cargas && o.cargas !== 'tudo'){
+    c._volTxt = ''; c._descBase = ''; c.desc = '';
+    if(o.cargas === 'divisao'){
+      c.hero = d._letra ? { v:d._letra, u:'divisão do treino' } : { v:String((d.extra||[]).length || ''), u:(d.extra||[]).length === 1 ? 'grupo muscular' : 'grupos musculares' };
+      if(!c.hero.v) c.hero = null;
+      c.nums = []; c.lista = null;
+    } else if(o.cargas === 'nomes'){
+      const exs = d._exs || [];
+      c.lista = exs.map(e=>({ dia: e.series ? `${e.series} ${e.series === 1 ? 'série' : 'séries'}` : '', txt:e.nome }));
+      c.nums = (d.nums||[]).filter(n=>!/carga|volume|kg/i.test(n.l + ' ' + n.u));
+    } else c.nums = (d.nums||[]).filter(n=>!/carga|volume/i.test(n.l) && n.u !== 'kg' && n.u !== 't');
+  }
+  if((d.tipo === 'corrida' || d.tipo === 'caminhada') && o && o.pace === false){
+    const todos = (d._numsRun || d.nums || []).filter(n=>!n._pace && !/ritmo|pace|velocidade/i.test(n.l));
+    c.nums = (d._comKm ? todos : todos.slice(1)).slice(0, 3);
+    if(c.hero && /\//.test(String(c.hero.u||''))) c.hero = null;
+    c.titulo = String(d.titulo||'').replace(/\s*[@·-]?\s*\d{1,2}:\d{2}\s*(min)?\s*\/\s*km/gi, '').trim() || d.titulo;
+  }
+  return c;
+}
+
+// ---------- desenho ----------
+// paleta dos estilos novos: sem foto, o fundo do desenho original fica transparente e o fundo especial entra por baixo
+if(typeof window._mtsPaleta === 'function'){
+  const _mtsPaletaRC17 = window._mtsPaleta;
+  window._mtsPaleta = function(estilo, d, comFoto){
+    if(!MTS_ESPECIAIS[estilo]) return _mtsPaletaRC17.apply(this, arguments);
+    const P = _mtsPaletaRC17.call(this, 'escuro', d, comFoto);
+    if(estilo === 'natal') Object.assign(P, { acc:'#e3c27a', txt:'#fbf7ee', dim:'rgba(251,247,238,.74)', linha:'rgba(227,194,122,.24)', painel:'rgba(6,20,14,.55)', marcaTxt:'#10241a' });
+    if(estilo === 'anonovo') Object.assign(P, { acc:'#e9d29a', txt:'#f6f7fb', dim:'rgba(226,231,245,.74)', linha:'rgba(200,210,235,.22)', painel:'rgba(6,10,30,.55)', marcaTxt:'#0c1430' });
+    if(estilo === 'mapa') Object.assign(P, { painel:'rgba(8,12,18,.62)' });
+    if(!comFoto){ P.bg1 = 'rgba(0,0,0,0)'; P.bg2 = 'rgba(0,0,0,0)'; }
+    return P;
+  };
+}
+// o desenho de fundo por modalidade (barras, arcos) não entra por cima do mapa/temporada
+if(typeof window._mtsPadrao === 'function'){
+  const _mtsPadraoRC17 = window._mtsPadrao;
+  window._mtsPadrao = function(x){ if(x && x.__mtsSemPadrao) return; return _mtsPadraoRC17.apply(this, arguments); };
+}
+function _mtsAleat(seed){ let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return ()=>(s = s * 16807 % 2147483647) / 2147483647; }
+function _mtsAreaTopo(W, H, fmt){ return { y0: W*0.17, y1: fmt === 'story' ? H*0.55 : fmt === 'feed' ? H*0.47 : H*0.42 }; }
+function _mtsFundoMapa(x, W, H, d, P, fmt){
+  const cor = P.acc; const rota = (d.rota && d.rota.length > 1) ? d.rota : null;
+  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0d1218'); g.addColorStop(1, '#141c26'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const rnd = _mtsAleat((d.data || 7) / 1000 + (rota ? rota.length : 3));
+  // quarteirões e parques (formas suaves) — mapa estilizado, não cartográfico
+  x.save(); x.globalAlpha = rota ? 0.55 : 0.45;
+  for(let i=0;i<5;i++){ x.fillStyle = i % 2 ? 'rgba(80,160,120,.10)' : 'rgba(255,255,255,.035)'; const bx = rnd()*W, by = rnd()*H, bw = W*(0.12 + rnd()*0.2), bh = W*(0.08 + rnd()*0.18); _mtsRet(x, bx, by, bw, bh, W*0.02); x.fill(); }
+  // rio
+  x.strokeStyle = 'rgba(90,160,220,.16)'; x.lineWidth = W*0.03; x.lineCap = 'round'; x.beginPath(); const ry = H*(0.25 + rnd()*0.5); x.moveTo(-W*0.1, ry); x.bezierCurveTo(W*0.3, ry - H*0.12, W*0.6, ry + H*0.14, W*1.1, ry - H*0.05); x.stroke();
+  // ruas: grade levemente girada; sem GPS ficam tracejadas (visual de ilustração)
+  x.translate(W/2, H/2); x.rotate((rnd() - 0.5) * 0.5); x.translate(-W/2, -H/2);
+  x.strokeStyle = 'rgba(255,255,255,.09)'; x.lineCap = 'butt';
+  if(!rota) x.setLineDash([W*0.018, W*0.012]);
+  for(let i=-3;i<14;i++){ x.lineWidth = W*(i % 4 === 0 ? 0.008 : 0.0035); const px = i*W*0.11 + rnd()*W*0.03; x.beginPath(); x.moveTo(px, -H*0.2); x.lineTo(px + W*0.06, H*1.2); x.stroke(); }
+  for(let i=-3;i<24;i++){ x.lineWidth = W*(i % 5 === 0 ? 0.008 : 0.0035); const py = i*H*0.07 + rnd()*H*0.02; x.beginPath(); x.moveTo(-W*0.2, py); x.lineTo(W*1.2, py - H*0.03); x.stroke(); }
+  x.restore();
+  // percurso verdadeiro
+  if(rota){
+    const A = _mtsAreaTopo(W, H, fmt); const caixaW = W*0.84, caixaH = A.y1 - A.y0;
+    const la = rota.map(p=>+p[0]), lo = rota.map(p=>+p[1]); const la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
+    const k = Math.cos((la0+la1)/2*Math.PI/180); const w = Math.max(1e-6, (lo1-lo0)*k), h = Math.max(1e-6, la1-la0);
+    const esc = Math.min(caixaW/w, caixaH/h); const ox = (W - w*esc)/2, oy = A.y0 + (caixaH - h*esc)/2;
+    const pt = p=>[ox + (+p[1]-lo0)*k*esc, oy + (la1-(+p[0]))*esc];
+    x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
+    x.strokeStyle = _mtsRgba(cor, .28); x.lineWidth = W*0.03; x.beginPath(); rota.forEach((p,i)=>{ const [a,b] = pt(p); i ? x.lineTo(a,b) : x.moveTo(a,b); }); x.stroke();
+    x.strokeStyle = cor; x.lineWidth = W*0.011; x.shadowColor = _mtsRgba(cor, .6); x.shadowBlur = W*0.02; x.stroke(); x.restore();
+    const [ax, ay] = pt(rota[0]), [zx, zy] = pt(rota[rota.length-1]); const perto = Math.hypot(ax-zx, ay-zy) < W*0.035;
+    const marca = (px, py, c, txt, lado)=>{ x.save(); x.fillStyle = '#0d1218'; x.beginPath(); x.arc(px, py, W*0.02, 0, Math.PI*2); x.fill(); x.fillStyle = c; x.beginPath(); x.arc(px, py, W*0.013, 0, Math.PI*2); x.fill();
+      x.font = `700 ${W*0.024}px Outfit, system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.88)'; x.textAlign = lado < 0 ? 'right' : 'left'; x.textBaseline = 'middle'; x.fillText(txt, px + lado*W*0.032, py); x.restore(); };
+    if(perto) marca(ax, ay, '#3ecf8e', 'INÍCIO · FIM', ax > W*0.6 ? -1 : 1);
+    else { marca(ax, ay, '#3ecf8e', 'INÍCIO', ax > zx ? 1 : -1); marca(zx, zy, '#ffffff', 'FIM', zx >= ax ? 1 : -1); }
+  }
+  // véu escuro onde ficam os números (legibilidade), mapa continua aparecendo atrás
+  const v = x.createLinearGradient(0, H*0.38, 0, H); v.addColorStop(0, 'rgba(8,11,16,0)'); v.addColorStop(0.45, 'rgba(8,11,16,.72)'); v.addColorStop(1, 'rgba(8,11,16,.9)'); x.fillStyle = v; x.fillRect(0, H*0.38, W, H*0.62);
+  const t = x.createLinearGradient(0, 0, 0, W*0.22); t.addColorStop(0, 'rgba(8,11,16,.7)'); t.addColorStop(1, 'rgba(8,11,16,0)'); x.fillStyle = t; x.fillRect(0, 0, W, W*0.22);
+}
+function _mtsEstrela(x, cx, cy, r, cor, a){ x.save(); x.globalAlpha = a == null ? 1 : a; x.fillStyle = cor; x.beginPath();
+  for(let i=0;i<8;i++){ const ang = i*Math.PI/4 - Math.PI/2, rr = i % 2 ? r*0.28 : r; x.lineTo(cx + Math.cos(ang)*rr, cy + Math.sin(ang)*rr); } x.closePath(); x.fill(); x.restore(); }
+function _mtsFioLuzes(x, W, y, cores, n, amp){
+  x.save(); x.strokeStyle = 'rgba(227,194,122,.35)'; x.lineWidth = W*0.0022; x.beginPath();
+  for(let i=0;i<=60;i++){ const px = W*i/60, py = y + Math.sin(i/60*Math.PI*3)*amp; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+  for(let i=0;i<n;i++){ const t = (i+0.5)/n, px = W*t, py = y + Math.sin(t*Math.PI*3)*amp + W*0.012; const c = cores[i % cores.length];
+    const g = x.createRadialGradient(px, py, 0, px, py, W*0.018); g.addColorStop(0, _mtsRgba(c, .55)); g.addColorStop(1, _mtsRgba(c, 0)); x.fillStyle = g; x.beginPath(); x.arc(px, py, W*0.018, 0, Math.PI*2); x.fill();
+    x.fillStyle = c; x.beginPath(); x.arc(px, py, W*0.0055, 0, Math.PI*2); x.fill(); }
+  x.restore();
+}
+function _mtsFundoNatal(x, W, H){
+  const g = x.createLinearGradient(0, 0, W*0.4, H); g.addColorStop(0, '#12352a'); g.addColorStop(1, '#06150f'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const rg = x.createRadialGradient(W*0.82, H*0.14, 0, W*0.82, H*0.14, W*0.7); rg.addColorStop(0, 'rgba(227,194,122,.20)'); rg.addColorStop(1, 'rgba(227,194,122,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H);
+  _mtsFioLuzes(x, W, W*0.035, ['#f3d48a', '#fff4d6', '#e8b65a'], 13, W*0.012);
+  // pinheiro geométrico em linha fina, canto superior direito
+  x.save(); x.strokeStyle = 'rgba(227,194,122,.30)'; x.lineWidth = W*0.004; x.lineJoin = 'round'; const cx = W*0.84, top = W*0.2;
+  [[0, 0.09], [0.07, 0.13], [0.15, 0.17]].forEach(([dy, half])=>{ x.beginPath(); x.moveTo(cx, top + dy*W); x.lineTo(cx - half*W, top + (dy + 0.12)*W); x.lineTo(cx + half*W, top + (dy + 0.12)*W); x.closePath(); x.stroke(); });
+  x.beginPath(); x.moveTo(cx, top + 0.27*W); x.lineTo(cx, top + 0.31*W); x.stroke(); x.restore();
+  _mtsEstrela(x, W*0.84, W*0.185, W*0.026, '#f3d48a', .95);
+  const rnd = _mtsAleat(2512);
+  for(let i=0;i<7;i++) _mtsEstrela(x, W*(0.08 + rnd()*0.6), W*(0.09 + rnd()*0.3), W*(0.006 + rnd()*0.008), '#fff4d6', .35 + rnd()*0.35);
+  for(let i=0;i<26;i++){ x.fillStyle = `rgba(255,255,255,${.05 + rnd()*.08})`; x.beginPath(); x.arc(rnd()*W, rnd()*H*0.6, W*(0.002 + rnd()*0.003), 0, Math.PI*2); x.fill(); }
+}
+function _mtsFundoAnoNovo(x, W, H){
+  const g = x.createLinearGradient(0, 0, W*0.3, H); g.addColorStop(0, '#111a3e'); g.addColorStop(1, '#050817'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const rg = x.createRadialGradient(W*0.78, H*0.16, 0, W*0.78, H*0.16, W*0.75); rg.addColorStop(0, 'rgba(233,210,154,.18)'); rg.addColorStop(1, 'rgba(233,210,154,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H);
+  let ano = new Date().getFullYear(); try{ if(typeof anoDaVirada === 'function') ano = anoDaVirada(); }catch(e){}
+  x.save(); x.font = `800 ${W*0.36}px Outfit, system-ui, sans-serif`; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+  x.strokeStyle = 'rgba(233,210,154,.10)'; x.lineWidth = W*0.003; x.strokeText(String(ano), W*1.03, W*0.5); x.restore();
+  // dois brilhos de fogos em traço fino (sem explosão colorida)
+  [[0.8, 0.33, 0.12, '#e9d29a'], [0.6, 0.23, 0.065, '#c9d2ea']].forEach(([fx, fy, r, c])=>{ x.save(); x.strokeStyle = _mtsRgba(c, .55); x.lineWidth = W*0.0028; x.lineCap = 'round';
+    for(let i=0;i<16;i++){ const a = i*Math.PI/8; x.beginPath(); x.moveTo(W*fx + Math.cos(a)*W*r*0.35, W*fy + Math.sin(a)*W*r*0.35); x.lineTo(W*fx + Math.cos(a)*W*r, W*fy + Math.sin(a)*W*r); x.stroke(); }
+    x.fillStyle = c; x.beginPath(); x.arc(W*fx, W*fy, W*0.006, 0, Math.PI*2); x.fill(); x.restore(); });
+  const rnd = _mtsAleat(3112);
+  for(let i=0;i<9;i++) _mtsEstrela(x, W*(0.06 + rnd()*0.5), W*(0.07 + rnd()*0.32), W*(0.005 + rnd()*0.008), i % 2 ? '#e9d29a' : '#dfe5f5', .3 + rnd()*0.4);
+}
+// com foto: só uma moldura fina e brilhos nos cantos (não cobre a foto nem os dados)
+function _mtsMolduraSazonal(x, W, H, est){
+  const c = est === 'natal' ? '#e3c27a' : '#e9d29a'; const m = W*0.028;
+  x.save(); x.strokeStyle = _mtsRgba(c, .75); x.lineWidth = W*0.0035; _mtsRet(x, m, m, W - m*2, H - m*2, W*0.03); x.stroke();
+  x.strokeStyle = _mtsRgba(c, .35); x.lineWidth = W*0.0018; _mtsRet(x, m*1.5, m*1.5, W - m*3, H - m*3, W*0.026); x.stroke(); x.restore();
+  if(est === 'natal') _mtsFioLuzes(x, W, m*0.55, ['#f3d48a', '#fff4d6'], 11, W*0.006);
+  [[m*1.5, m*1.5], [W - m*1.5, m*1.5], [m*1.5, H - m*1.5], [W - m*1.5, H - m*1.5]].forEach(([px, py])=>_mtsEstrela(x, px, py, W*0.016, c, .95));
+}
+// legenda do mapa ilustrativo (canto de baixo, à esquerda; a assinatura fica à direita)
+function _mtsLegendaMapa(x, W, H){ x.save(); x.font = `600 ${W*0.022}px Outfit, system-ui, sans-serif`; x.fillStyle = 'rgba(255,255,255,.55)'; x.textAlign = 'left'; x.fillText('Mapa ilustrativo · atividade sem GPS', W*0.075, H - W*0.075*0.75); x.restore(); }
+
+if(typeof window.mtsDesenhar === 'function'){
+  const _mtsDesenharRC17 = window.mtsDesenhar;
+  window.mtsDesenhar = async function(cv, d, o){
+    o = o || MTS;
+    const d2 = mtsAplicaPrivacidade(d, o);
+    const est = MTS_ESPECIAIS[o.estilo] && mtsEstilosDisponiveis(d).includes(o.estilo) ? o.estilo : (MTS_ESPECIAIS[o.estilo] ? 'escuro' : o.estilo);
+    const o2 = Object.assign({}, o, { estilo: est });
+    if(!MTS_ESPECIAIS[est]) return _mtsDesenharRC17.call(this, cv, d2, o2);
+    if(o.foto){
+      await _mtsDesenharRC17.call(this, cv, Object.assign({}, d2, est === 'mapa' ? {} : {}), o2);
+      if(est !== 'mapa') _mtsMolduraSazonal(cv.getContext('2d'), cv.width, cv.height, est);
+      return cv;
+    }
+    // sem foto: o desenho do app (textos, números, marca) numa camada transparente, por cima do fundo especial
+    const A = document.createElement('canvas'); const ax = A.getContext('2d'); ax.__mtsSemPadrao = true;
+    const d3 = est === 'mapa' ? Object.assign({}, d2, { rota:null }) : d2;
+    await _mtsDesenharRC17.call(this, A, d3, o2);
+    cv.width = A.width; cv.height = A.height; const x = cv.getContext('2d'); const W = A.width, H = A.height;
+    const P = window._mtsPaleta(est, d2, false);
+    if(est === 'mapa') _mtsFundoMapa(x, W, H, d2, P, o.fmt); else if(est === 'natal') _mtsFundoNatal(x, W, H); else _mtsFundoAnoNovo(x, W, H);
+    x.drawImage(A, 0, 0);
+    if(est === 'mapa' && !(d2.rota && d2.rota.length > 1)) _mtsLegendaMapa(x, W, H);
+    return cv;
+  };
+}
+
+(function(){ if(document.getElementById('rc18-e2-css')) return; const s = document.createElement('style'); s.id = 'rc18-e2-css';
+s.textContent = `#mts-priv-op{margin-top:2px}
+#mts-priv-op .mts-nota,.mts-nota{font-size:12px;line-height:1.4;color:var(--text-mute);margin:6px 2px 0}
+#mts-priv-op .mts-chips{margin-top:2px}`;
+document.head.appendChild(s); })();
+Object.assign(window, { MTS_CARGAS, mtsCargas, mtsPace, mtsAplicaPrivacidade, mtsEstilosDisponiveis });
+// =====================================================================
+// 97. RC 18 — Etapa 3: abertura, carregamentos, modalidade do dia, aniversário e frase do dia
+// ---------------------------------------------------------------------
+// 1) Abertura: a montanha do Início é desenhada, a bandeirinha sobe até o cume e o "M" aparece nela;
+//    a cena some e o app aparece. ~1,6 s, só na abertura do app (não volta ao trocar de aba nem ao
+//    recarregar na mesma sessão). Não roda com "reduzir movimento", com descanso do cronômetro em andamento
+//    ou com o diagnóstico de abertura na tela. Um toque pula. Não espera nada: o app carrega por baixo.
+//    A bandeira do Início ganhou o mesmo "M" (CENA.bandeira, parte 28).
+// 2) Carregamentos por etapas: uma etapa de cada vez (a anterior some, a próxima entra), com o desenho da
+//    montanha avançando a cada etapa REAL concluída (sem porcentagem inventada).
+//    • montagem do plano (runBuildingScreen): mesmas etapas reais de buildingSteps e o mesmo tempo de leitura
+//      (parte 43); só a apresentação muda — antes era a lista inteira empilhada;
+//    • relatório em PDF (arqGerarPDF): as etapas são as mensagens reais do gerador (arquivo anual, gráficos);
+//      erro vira mensagem com "Fechar"; nunca fica preso (prazo de 40 s).
+//    • mtEtapasAbrir(titulo) → { passo(txt), fim(txt), erro(txt) } para outras operações demoradas.
+//    O cardápio é montado em milissegundos: não ganhou tela de espera (seria espera inventada).
+// 3) Modalidade do dia na abertura: só musculação hoje → musculação; só corrida → corrida; as duas → musculação;
+//    nenhuma → a última escolha do aluno. Uma vez por dia por aparelho; não mexe se houver treino em
+//    andamento/descanso, nem depois de o aluno trocar à mão no dia. A troca manual vira a preferência
+//    (state.prefs.modManual) usada nos dias sem treino. Dá para desligar: Perfil › "Abrir na modalidade do dia".
+// 4) Aniversário: cartão compacto, nome em destaque, desenho fino nas cores do tema, brilho discreto.
+// 5) Frase do dia mais alta no Início por padrão (logo abaixo da saudação, antes dos cartões), mais compacta. Quem já organizou o
+//    Início continua com a própria ordem.
+// =====================================================================
+
+// ---------- 1. abertura ----------
+const MT_ABERTURA_SVG = `<svg viewBox="150 0 240 108" class="ab-svg" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path class="ab-serra" d="M150 100V86c26-6 48-4 72-12s40-16 64-14 36 10 56 6 32-10 48-8v42z"/>
+  <path class="ab-mont" pathLength="100" d="M236 100l46-36 14 10 40-44 54 56v14z"/>
+  <path class="ab-neve" d="M326 41l10-11 10 11-5-2-5 4-5-4z"/>
+  <path class="ab-frente" d="M196 100c22-8 44-9 66-6s46 3 70-4 40-7 58-3v13z"/>
+  <path class="ab-mastro" pathLength="100" d="M336 30V10"/>
+  <g class="ab-band"><path class="ab-pano" d="M336 10h17l-5 5 5 5h-17z"/><path class="ab-m" pathLength="100" d="M339.2 17.6v-5.2l2.9 3.4 2.9-3.4v5.2"/></g>
+</svg>`;
+function mtAberturaPode(){
+  try{
+    if(sessionStorage.getItem('mt_abertura') === '1') return false;
+    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const r = JSON.parse(localStorage.getItem('mt_descanso') || 'null'); if(r && r.fim && r.fim > Date.now()) return false;
+    if(document.getElementById('mt-diag')) return false;
+    return true;
+  }catch(e){ return false; }
+}
+function mtAbertura(){
+  if(!mtAberturaPode()) return null;
+  try{ sessionStorage.setItem('mt_abertura', '1'); }catch(e){}
+  const ov = document.createElement('div'); ov.id = 'mt-abertura'; ov.setAttribute('role', 'presentation');
+  ov.innerHTML = `<div class="ab-cena">${MT_ABERTURA_SVG}<div class="ab-marca">METATREINO</div></div>`;
+  const sai = ()=>{ if(!ov.isConnected || ov.classList.contains('ab-sai')) return; ov.classList.add('ab-sai'); setTimeout(()=>ov.remove(), 380); };
+  ov.addEventListener('pointerdown', sai);
+  document.body.appendChild(ov);
+  setTimeout(sai, 1650);
+  setTimeout(()=>{ if(ov.isConnected) ov.remove(); }, 4000);   // nunca fica na frente
+  return ov;
+}
+// a bandeira do Início ganha o mesmo "M"
+try{ if(typeof CENA === 'object' && CENA.bandeira && !/c-bandm/.test(CENA.bandeira)) CENA.bandeira += '<path class="c-bandm" d="M339.2 17.6v-5.2l2.9 3.4 2.9-3.4v5.2" stroke-width="1.3"/>'; }catch(e){}
+mtAbertura();
+
+// ---------- 2. carregamentos por etapas ----------
+const MT_ETAPAS_CENA = `<svg viewBox="150 0 240 108" class="et-svg" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path class="ab-serra" d="M150 100V86c26-6 48-4 72-12s40-16 64-14 36 10 56 6 32-10 48-8v42z"/>
+  <path class="ab-mont et-mont" d="M236 100l46-36 14 10 40-44 54 56v14z"/>
+  <path class="ab-frente" d="M196 100c22-8 44-9 66-6s46 3 70-4 40-7 58-3v13z"/>
+  <path class="et-trilha" d="M286 100c10-6 18-12 24-20s12-16 18-24 6-14 8-24"/>
+  <path class="et-trilha-feita" pathLength="100" d="M286 100c10-6 18-12 24-20s12-16 18-24 6-14 8-24"/>
+  <path class="ab-mastro" d="M336 30V10"/><g class="et-band"><path class="ab-pano" d="M336 10h17l-5 5 5 5h-17z"/><path class="ab-m" d="M339.2 17.6v-5.2l2.9 3.4 2.9-3.4v5.2"/></g>
+</svg>`;
+// montagem do plano: a mesma tela (mesmas etapas e tempos), uma etapa por vez e a cena acompanhando
+if(typeof window.runBuildingScreen === 'function'){
+  const _buildRC17 = window.runBuildingScreen;
+  window.runBuildingScreen = function(m, steps, done, opts){
+    const r = _buildRC17.apply(this, arguments);
+    try{
+      const ov = document.getElementById('building-ov'); const box = ov && ov.querySelector('.mb-box'); if(!box) return r;
+      ov.classList.add('mt-etapas');
+      if(!box.querySelector('.et-svg')) box.insertAdjacentHTML('afterbegin', `<div class="et-cena">${MT_ETAPAS_CENA}</div>`);
+      const bar = document.getElementById('mb-bar');
+      const atualiza = ()=>{ const p = Math.min(100, parseFloat(bar && bar.style.width) || 0); box.style.setProperty('--et-p', p); ov.classList.toggle('et-cume', p >= 100); };
+      if(bar && window.MutationObserver) new MutationObserver(atualiza).observe(bar, { attributes:true, attributeFilter:['style'] });
+      atualiza();
+      // nunca fica preso: some sozinha se passar muito do tempo das etapas
+      const limite = (steps.length * 1300) + 6000;
+      setTimeout(()=>{ if(ov.classList.contains('on') && ov.classList.contains('mt-etapas')){ ov.classList.remove('on'); setTimeout(()=>{ ov.className = ''; ov.innerHTML = ''; ov.setAttribute('style','display:none'); }, 300); } }, limite);
+    }catch(e){ console.log('montagem (etapas):', e); }
+    return r;
+  };
+}
+// operações demoradas em geral: etapas reais informadas por quem chama
+function mtEtapasAbrir(titulo, op){
+  op = op || {};
+  let ov = document.getElementById('mt-etapas-ov'); if(ov) ov.remove();
+  ov = document.createElement('div'); ov.id = 'mt-etapas-ov'; ov.className = 'mt-etapas mt-build'; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
+  ov.innerHTML = `<div class="mb-box"><div class="et-cena">${MT_ETAPAS_CENA}</div><div class="mb-marca">METATREINO</div><div class="mb-t">${mtEsc(titulo)}</div>
+    <div class="et-linha"><span class="et-tx"></span></div><div class="et-acoes" hidden><button type="button" class="btn btn-outline">Fechar</button></div></div>`;
+  document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add('on'));
+  const tx = ()=>ov.querySelector('.et-tx'); const box = ov.querySelector('.mb-box');
+  let n = 0, total = op.total || 0, fechado = false;
+  const fecha = (atraso)=>setTimeout(()=>{ if(fechado) return; fechado = true; ov.classList.remove('on'); setTimeout(()=>ov.remove(), 280); }, atraso || 0);
+  const troca = (t)=>{ const el = tx(); if(!el) return; el.classList.remove('et-entra'); void el.offsetWidth; el.textContent = t; el.classList.add('et-entra'); };
+  const ctl = {
+    passo(t){ if(fechado) return; n++; troca(t); const p = total ? Math.min(95, n/(total+1)*100) : Math.min(90, n*25); box.style.setProperty('--et-p', p); },
+    fim(t){ if(fechado) return; box.style.setProperty('--et-p', 100); ov.classList.add('et-cume'); if(t) troca(t); fecha(t ? 700 : 150); },
+    erro(t){ if(fechado) return; ov.classList.add('et-erro'); troca(t || 'Não foi possível concluir.'); const a = ov.querySelector('.et-acoes'); a.hidden = false; a.querySelector('button').onclick = ()=>fecha(0); clearTimeout(prazo); },
+    fechar(){ fecha(0); }
+  };
+  const prazo = setTimeout(()=>ctl.erro('Isso está demorando mais que o normal. Confira a internet e tente de novo.'), op.prazo || 40000);
+  const _fim = ctl.fim, _fechar = ctl.fechar; ctl.fim = t=>{ clearTimeout(prazo); _fim(t); }; ctl.fechar = ()=>{ clearTimeout(prazo); _fechar(); };
+  if(op.primeiro) ctl.passo(op.primeiro);
+  return ctl;
+}
+// relatório em PDF: as mesmas mensagens do gerador viram as etapas
+if(typeof window.arqGerarPDF === 'function'){
+  const _pdfRC17 = window.arqGerarPDF;
+  window.arqGerarPDF = async function(){
+    const st = document.getElementById('pdf-status');
+    const lift = document.getElementById('pdf-lift'), run = document.getElementById('pdf-run');
+    if(!(lift && lift.checked) && !(run && run.checked)) return _pdfRC17.apply(this, arguments);   // validação de sempre, sem tela de espera
+    const E = mtEtapasAbrir('Preparando seu relatório', { total:3, primeiro:'Reunindo seus treinos do período' });
+    let obs = null;
+    if(st && window.MutationObserver){ obs = new MutationObserver(()=>{ const t = (st.textContent||'').trim(); if(!t) return; if(/não foi possível/i.test(t)) E.erro(t.replace(/^⚠️\s*/, '')); else E.passo(t.replace(/\.\.\.$/, '')); }); obs.observe(st, { childList:true, characterData:true, subtree:true }); }
+    try{ const r = await _pdfRC17.apply(this, arguments); if(!document.querySelector('#mt-etapas-ov.et-erro')) E.fim('Relatório pronto'); return r; }
+    catch(e){ E.erro('Não foi possível gerar o PDF.'); }
+    finally{ if(obs) obs.disconnect(); }
+  };
+}
+
+// ---------- 3. modalidade do dia na abertura ----------
+function mtModalidadeDoDia(){
+  const L = typeof mtHojeModalidade === 'function' ? mtHojeModalidade('lift') : null;
+  const R = typeof mtHojeModalidade === 'function' ? mtHojeModalidade('run') : null;
+  const tem = o=>!!(o && o.w && (o.st === 'hoje' || o.st === 'feito'));
+  const l = tem(L), r = tem(R);
+  if(l) return 'lift';            // só musculação, ou as duas: musculação primeiro
+  if(r) return 'run';
+  return null;                    // dia sem treino de nenhuma: não é "descanso geral" inventado, só não sugere
+}
+function mtModalidadeAbertura(){
+  try{
+    if(!state || !state.modules || !(state.modules.lift && state.modules.lift.plan) || !(state.modules.run && state.modules.run.plan)) return;
+    state.prefs = state.prefs || {};
+    if(state.prefs.modAuto === false) return;
+    const hoje = chaveDia(new Date());
+    if(mtLS('mt_mod_sugerida') === hoje) return;
+    mtLS('mt_mod_sugerida', hoje);
+    if(state.prefs.modManualEm === hoje) return;                       // trocou à mão hoje
+    if(typeof restTimerInt !== 'undefined' && restTimerInt != null) return;
+    if(((state.modules.lift.plan.workouts)||[]).some(w=>(w.exercises||[]).some(ex=>typeof mtTemSeriesAbertasHoje === 'function' && mtTemSeriesAbertasHoje(ex.id)))) return;   // treino em andamento
+    const alvo = mtModalidadeDoDia() || (['lift','run'].includes(state.prefs.modManual) ? state.prefs.modManual : null);
+    if(alvo && alvo !== state.active && state.modules[alvo] && state.modules[alvo].plan){ state.active = alvo; window.__mtModSugerida = alvo; }
+  }catch(e){ console.log('modalidade do dia:', e); }
+}
+mtGancho('bootAfterAuth', { antes(){ mtModalidadeAbertura(); } });
+// o login pode terminar antes do app-plus.js acabar de carregar (RC 9): nesse caso a abertura já passou — aplica agora
+try{ if(window.__mtOk && state && state.user && state.user.profile && state.user.profile.quiz_done){ const antes = state.active; mtModalidadeAbertura(); if(state.active !== antes){ const t = (state.ui && state.ui.tab) || 'home'; if(t === 'home' && !document.querySelector('#modal-back.on')) (typeof goTabSemSalvar === 'function' ? goTabSemSalvar('home') : goTab('home')); } } }catch(e){ console.log('modalidade do dia (tardia):', e); }
+mtGancho('switchModule', { depois(to){ try{ state.prefs = state.prefs || {}; state.prefs.modManual = to; state.prefs.modManualEm = chaveDia(new Date()); saveData(); }catch(e){} } });
+function mtModAutoLigar(on){ state.prefs = state.prefs || {}; state.prefs.modAuto = !!on; saveData(); toast(on ? 'O app abre na modalidade que você tem hoje.' : 'O app abre na última modalidade que você escolheu.'); }
+mtGancho('renderProfile', { depois(){
+  try{
+    if(document.getElementById('pf-modauto-row')) return;
+    if(!(state.modules.lift && state.modules.lift.plan && state.modules.run && state.modules.run.plan)) return;
+    const ref = document.getElementById('pf-cargaextra-row') || document.querySelector('#scr-profile .list-row'); if(!ref) return;
+    const on = !(state.prefs && state.prefs.modAuto === false);
+    const el = document.createElement('label'); el.id = 'pf-modauto-row'; el.className = 'pf-toggle-row';
+    el.innerHTML = `<span><b>Abrir na modalidade do dia</b><small>Corrida nos dias de corrida; musculação nos dias de musculação (ou quando há as duas).</small></span><input type="checkbox" ${on?'checked':''} onchange="mtModAutoLigar(this.checked)">`;
+    ref.after(el);
+  }catch(e){}
+}});
+
+// ---------- 4. aniversário ----------
+const BDAY2_COM = [
+  n=>`${n} no MetaTreino. Que o novo ciclo venha com saúde e boas conquistas.`,
+  n=>`Um ano novo começa hoje — e você chega nele com ${n}.`,
+  n=>`${n} até aqui. Hoje o melhor treino é comemorar.`,
+  n=>`Mais um ano, ${n} e muita estrada pela frente.`,
+  n=>`Parabéns pelos ${n}. Que este ano seja leve e forte.`
+];
+const BDAY2_SEM = [
+  ()=>'Que o novo ciclo venha com saúde e disposição.',
+  ()=>'Um ano novo começa hoje. Bom momento para cuidar de você.',
+  ()=>'Hoje o melhor treino é comemorar.',
+  ()=>'Que este ano seja leve, saudável e cheio de conquistas.',
+  ()=>'Feliz novo ciclo. O seu plano está pronto quando você quiser.'
+];
+const BDAY2_ARTE = `<svg viewBox="0 0 64 64" class="bd2-arte" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="32" cy="32" r="27" class="bd2-anel"/>
+  <path d="M20 46h24M22 46V36a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10"/><path d="M22 40c2 1.5 4 1.5 6.7 0s4.6-1.5 6.6 0 4.6 1.5 6.7 0"/>
+  <path d="M32 34v-5"/><path class="bd2-chama" d="M32 26.4c-1.3-1.1-1.3-2.6 0-4.3 1.3 1.7 1.3 3.2 0 4.3z"/>
+  <path class="bd2-brilho b1" d="M16 18l1 2.2 2.2 1-2.2 1L16 24.4l-1-2.2-2.2-1 2.2-1z"/><path class="bd2-brilho b2" d="M48 14l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/><path class="bd2-brilho b3" d="M50 40l.7 1.4 1.4.7-1.4.7-.7 1.4-.7-1.4-1.4-.7 1.4-.7z"/>
+</svg>`;
+window.mtAniversarioDesenha = function(){
+  try{
+    const card = $('card-birthday'); if(!card || card.classList.contains('hidden')) return;
+    const prof = state.user && state.user.profile;
+    const nome = String((prof && prof.nickname) || (state.user && state.user.name) || '').trim().split(/\s+/)[0] || 'atleta';
+    const total = mtHist().length;
+    const i = new Date().getFullYear() % 5;
+    const n = `${total} ${total === 1 ? 'treino registrado' : 'treinos registrados'}`;
+    const msg = total > 0 ? BDAY2_COM[i](n) : BDAY2_SEM[i]();
+    const chave = nome + '|' + msg;
+    if(card.dataset.bd2 === chave) return;
+    card.dataset.bd2 = chave; card.className = 'card bd2-card'; card.removeAttribute('style');
+    card.innerHTML = `${BDAY2_ARTE}<div class="bd2-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><p id="bday-msg">${mtEsc(msg.charAt(0).toUpperCase() + msg.slice(1))}</p></div>`;
+  }catch(e){ console.log('aniversário (RC 18):', e); }
+};
+
+// ---------- 5. frase do dia mais alta (padrão) ----------
+try{ if(Array.isArray(INICIO_ORDEM_PADRAO) && INICIO_ORDEM_PADRAO[0] !== 'frase'){ const i = INICIO_ORDEM_PADRAO.indexOf('frase'); if(i > 0){ INICIO_ORDEM_PADRAO.splice(i, 1); INICIO_ORDEM_PADRAO.unshift('frase'); } } }catch(e){}
+
+// ---------- CSS ----------
+(function(){ if(document.getElementById('rc18-e3-css')) return; const s = document.createElement('style'); s.id = 'rc18-e3-css';
+s.textContent = `
+/* abertura */
+#mt-abertura{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:var(--bg,#0b0e12);transition:opacity .36s ease}
+#mt-abertura.ab-sai{opacity:0;pointer-events:none}
+#mt-abertura .ab-cena{width:min(78vw,360px);display:grid;justify-items:center;gap:14px;animation:abFundo .35s ease-out both}
+#mt-abertura .ab-svg{width:100%;height:auto;overflow:visible}
+.ab-serra{fill:color-mix(in srgb,var(--text,#fff) 6%,var(--bg,#0b0e12));stroke:none}
+.ab-mont{fill:color-mix(in srgb,var(--text,#fff) 11%,var(--bg,#0b0e12));stroke:color-mix(in srgb,var(--text,#fff) 40%,transparent);stroke-width:1.4}
+.ab-neve{fill:color-mix(in srgb,var(--text,#fff) 30%,transparent);stroke:none}
+.ab-frente{fill:color-mix(in srgb,var(--text,#fff) 8%,var(--bg,#0b0e12));stroke:none}
+.ab-mastro{stroke:var(--primary,#ff6a2b);stroke-width:1.6}
+.ab-pano{fill:var(--primary,#ff6a2b);stroke:none}
+.ab-m{stroke:var(--bg,#0b0e12);stroke-width:1.3}
+#mt-abertura .ab-serra{animation:abSobe .45s .1s ease-out both}
+#mt-abertura .ab-mont{stroke-dasharray:100;stroke-dashoffset:100;fill-opacity:0;animation:abDesenha .55s .15s ease-out forwards,abEnche .35s .55s ease-out forwards}
+#mt-abertura .ab-neve,#mt-abertura .ab-frente{animation:abSobe .4s .5s ease-out both}
+#mt-abertura .ab-mastro{stroke-dasharray:100;stroke-dashoffset:100;animation:abDesenha .3s .72s ease-out forwards}
+#mt-abertura .ab-band{transform-box:fill-box;transform-origin:0 50%;animation:abBandeira .38s .95s cubic-bezier(.2,.8,.3,1.2) both}
+#mt-abertura .ab-m{stroke-dasharray:100;stroke-dashoffset:100;animation:abDesenha .3s 1.22s ease-out forwards}
+#mt-abertura .ab-marca{font:800 12px/1 Outfit,system-ui,sans-serif;letter-spacing:.32em;color:var(--text-dim,#aab);animation:abSobe .45s .6s ease-out both;padding-left:.32em}
+@keyframes abFundo{from{opacity:0}to{opacity:1}}
+@keyframes abSobe{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes abDesenha{to{stroke-dashoffset:0}}
+@keyframes abEnche{to{fill-opacity:1}}
+@keyframes abBandeira{from{transform:scaleX(0);opacity:0}to{transform:none;opacity:1}}
+/* bandeira do Início com M */
+#app-deco .c-bandm,.c-bandm{stroke:var(--bg,#0b0e12);fill:none}
+/* carregamento por etapas */
+.mt-etapas .mb-list li{display:none}
+.mt-etapas .mb-list li.now{display:flex;animation:etEntra .35s ease-out both}
+.mt-etapas .mb-list{min-height:46px;margin:10px 0 0}
+.mt-etapas .mb-list li.now{opacity:1!important;color:var(--text-strong,#fff)!important;justify-content:center;text-align:center}
+.mt-etapas .mb-list li.now .mb-tx{font-size:15px;line-height:1.35;color:var(--text-strong,#fff);opacity:1}
+.mt-etapas .mb-list li.now .mb-ck{display:none}
+.mt-etapas .mb-anel,.mt-etapas .mb-spin{display:none}
+.mt-etapas .mb-s{display:none}
+.mt-etapas .et-cena{width:min(64vw,260px);margin:0 auto 6px}
+.mt-etapas .et-svg{width:100%;height:auto;overflow:visible}
+.et-trilha{stroke:color-mix(in srgb,var(--text,#fff) 25%,transparent);stroke-width:1.6;stroke-dasharray:1.5 5}
+.et-trilha-feita{stroke:var(--primary,#ff6a2b);stroke-width:2.2;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--et-p,0));transition:stroke-dashoffset .6s ease}
+.mt-etapas .et-band{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(0);opacity:0;transition:transform .4s cubic-bezier(.2,.8,.3,1.2),opacity .3s}
+.mt-etapas.et-cume .et-band,.mt-etapas.mb-pronto .et-band{transform:none;opacity:1}
+#mt-etapas-ov{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;background:color-mix(in srgb,var(--bg,#0b0e12) 94%,transparent);opacity:0;transition:opacity .25s}
+#mt-etapas-ov.on{opacity:1}
+#mt-etapas-ov .mb-box{width:min(88vw,360px);text-align:center;padding:22px 18px}
+#mt-etapas-ov .mb-marca{font:800 11px/1 Outfit,system-ui,sans-serif;letter-spacing:.3em;color:var(--text-mute);margin:6px 0 10px}
+#mt-etapas-ov .mb-t{font-weight:800;font-size:18px;color:var(--text-strong)}
+.et-linha{min-height:44px;margin-top:10px;color:var(--text-dim);font-size:15px;line-height:1.35}
+.et-tx.et-entra{display:inline-block;animation:etEntra .35s ease-out both}
+.et-erro .et-linha{color:var(--danger-soft,#f87171)}
+.et-acoes{margin-top:12px}
+@keyframes etEntra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* aniversário */
+.bd2-card{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1px solid rgba(var(--primary-rgb),.35);background:linear-gradient(110deg,rgba(var(--primary-rgb),.12),transparent 70%)}
+.bd2-arte{flex:0 0 auto;width:52px;height:52px;color:var(--primary-2,var(--primary))}
+.bd2-anel{stroke-opacity:.35}
+.bd2-chama{fill:currentColor;stroke:none}
+.bd2-brilho{fill:currentColor;stroke:none;opacity:.8;transform-box:fill-box;transform-origin:center;animation:bdBrilho 1.6s ease-in-out 3 both}
+.bd2-brilho.b2{animation-delay:.4s}.bd2-brilho.b3{animation-delay:.8s}
+.bd2-tx{min-width:0}
+.bd2-tx small{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-mute)}
+.bd2-tx b{display:block;font-size:16px;line-height:1.25;color:var(--text-strong);margin-top:2px}
+.bd2-tx b span{color:var(--primary-2,var(--primary))}
+.bd2-tx p{margin:3px 0 0;font-size:13px;line-height:1.4;color:var(--text-dim)}
+@keyframes bdBrilho{0%,100%{opacity:.25;transform:scale(.75)}50%{opacity:1;transform:scale(1)}}
+/* frase do dia: mais alta e compacta (quem organizou o Início mantém a própria ordem: regra com !important da parte 28) */
+#scr-home .wrap > .quote{order:10;padding:10px 14px;margin-bottom:10px}
+#scr-home .quote .quote-txt{font-size:14px;line-height:1.4;margin-top:3px}
+#scr-home .quote .quote-label{font-size:10px}
+.pf-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);margin:8px 0}
+.pf-toggle-row small{display:block;color:var(--text-mute);font-size:12px;line-height:1.35;margin-top:2px}
+.pf-toggle-row input{flex:0 0 auto;width:20px;height:20px}
+@media (prefers-reduced-motion:reduce){.mt-etapas .mb-list li.now,.et-tx.et-entra,.bd2-brilho{animation:none}.et-trilha-feita,.mt-etapas .et-band{transition:none}}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalidadeAbertura, mtModAutoLigar });
+// =====================================================================
+// 98. RC 18 — Etapa 4: sono de dias anteriores, personalidades e integração do Meta Assistente
+// ---------------------------------------------------------------------
+// 1) Sono: "Registrar outra noite" no histórico do sono (noites sem registro dos últimos 14 dias + qualquer data
+//    até 180 dias atrás). A noite é guardada no dia em que a pessoa ACORDOU (o mesmo critério de sempre, parte 76),
+//    e o formulário diz "noite de domingo (29/11) para segunda (30/11)". Usa o mesmo formulário e a mesma gravação
+//    (sonoRegistrar/sonoRegSalva, parte 81): não duplica noite, não mexe em outros dias, entra na junção entre
+//    aparelhos pelo campo "em" e atualiza médias, gráficos e o motor do assistente na hora. Data futura é recusada.
+// 2) Personalidade do Meta Assistente (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
+//    sempre), Direto e exigente, Calmo e equilibrado, Analítico e técnico. Muda SÓ a redação, num ponto único
+//    (maReply e o balão): abertura, fecho, emojis, frases de incentivo e, conforme o estilo, uma linha com os dados
+//    reais (analítico) ou a cobrança do plano da semana (direto). Frases de segurança (dor, médico, profissional,
+//    diagnóstico, gestação…) e números nunca são removidos nem alterados; cálculos e regras são os mesmos.
+// 3) Integração: novas regras no motor (parte 86), todas só com dados registrados e dizendo o que é estimativa:
+//    sono ruim + corrida forte hoje · pernas hoje + corrida de qualidade amanhã · cargas prontas para subir com
+//    recuperação ruim (segura a progressão) · constância em várias frentes · água abaixo da meta nos dias anotados.
+//    Pergunta nova "Visão geral": sono, alimentação/água, musculação, corrida e recuperação, cada item marcado como
+//    registrado, estimado ou sem registro. A abertura do assistente não chama mais de "dia de descanso" o dia em que
+//    só a outra modalidade descansa.
+// 4) Avisos importantes (orientação de recuperação "atenção" de hoje e atividade com dados inconsistentes) vão para o
+//    Meta Assistente — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
+// 5) Frases do dia revisadas: sem culpa, sem "preguiça", menos clichê; alternam motivação, reflexão e constância
+//    (lista intercalada: dias seguidos trocam o tipo) e só repetem depois de passar por todas.
+// =====================================================================
+
+// ---------- 1. sono de dias anteriores ----------
+const _MT_DIAS_SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function _sonoDkValida(dk){ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dk||''))) return false; const hoje = _sonoHoje(); const lim = chaveDia(new Date(Date.now() - 180*86400000)); return dk <= hoje && dk >= lim; }
+function sonoNoiteTxt(dk){
+  const fim = new Date(dk + 'T12:00:00'), ini = new Date(fim.getTime() - 86400000);
+  const f = d=>d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
+  return `noite de ${_MT_DIAS_SEM[ini.getDay()]} (${f(ini)}) para ${_MT_DIAS_SEM[fim.getDay()]} (${f(fim)})`;
+}
+if(typeof window.sonoRegistrar === 'function'){
+  const _sonoRegRC17 = window.sonoRegistrar;
+  window.sonoRegistrar = function(dk){
+    if(dk && !_sonoDkValida(dk)){ toast(dk > _sonoHoje() ? 'Essa noite ainda não aconteceu.' : 'Dá para registrar noites dos últimos 180 dias.'); return; }
+    const r = _sonoRegRC17.apply(this, arguments);
+    try{ const d = dk || _sonoHoje(); const p = document.querySelector('#sono-reg > p.mt-muted'); if(p) p.innerHTML = `${d === _sonoHoje() ? 'Última noite' : 'Registro de uma noite anterior'}: <b>${sonoNoiteTxt(d)}</b>. Preencha só o que quiser.`; }catch(e){}
+    return r;
+  };
+}
+function sonoOutraNoite(v){ if(!v) return; window.__sonoDaLista = true; sonoRegistrar(v); }
+mtGancho('openSono', { depois(){
+  try{
+    const tela = $('sono-tela'); if(!tela || tela.querySelector('#sono-outra')) return;
+    const bt = [...tela.querySelectorAll('button.btn-primary')].find(b=>/sonoRegistrar\(\)/.test(b.getAttribute('onclick')||'')); if(!bt) return;
+    const falta = []; for(let i=1;i<=14;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); if(!sonoNoite(dk)) falta.push(dk); }
+    const hoje = _sonoHoje(), min = chaveDia(new Date(Date.now() - 180*86400000));
+    const box = document.createElement('div'); box.id = 'sono-outra';
+    box.innerHTML = `<details class="integ-sec sono-outra"${falta.length ? ' open' : ''}><summary>Registrar ou corrigir outra noite</summary>
+      ${falta.length ? `<p class="integ-mini">Noites sem registro nos últimos 14 dias (a noite fica no dia em que você acordou):</p><div class="sono-faltam">${falta.slice(0,8).map(dk=>{ const d = new Date(dk+'T12:00:00'); return `<button type="button" onclick="sonoOutraNoite('${dk}')">${d.toLocaleDateString('pt-BR',{ weekday:'short', day:'2-digit', month:'2-digit' })}</button>`; }).join('')}</div>` : '<p class="integ-mini">Todas as noites dos últimos 14 dias estão registradas. Toque numa noite da lista para corrigir.</p>'}
+      <label class="sono-data">Outra data (dia em que acordou)<input class="input mono" type="date" id="sono-outra-dt" min="${min}" max="${hoje}"></label>
+      <button type="button" class="btn btn-outline btn-block" style="margin-top:8px" onclick="sonoOutraNoite(document.getElementById('sono-outra-dt').value)">Abrir esta noite</button></details>`;
+    bt.after(box);
+    tela.querySelectorAll('.integ-item').forEach(b=>{ if(/sonoRegistrar\('/.test(b.getAttribute('onclick')||'')) b.addEventListener('click', ()=>{ window.__sonoDaLista = true; }, true); });
+  }catch(e){ console.log('sono (outra noite):', e); }
+}});
+mtGancho('sonoRegSalva', { depois(){ try{ if(window.__sonoDaLista && !document.querySelector('#modal-back.on')){ window.__sonoDaLista = false; setTimeout(()=>{ try{ openSono(); }catch(e){} }, 60); } }catch(e){} } });
+
+// ---------- 2. personalidades ----------
+const MA_PERSONAS = {
+  parceiro: { nome:'Parceiro e motivador', desc:'Próximo e amigável. Incentiva a continuidade e reconhece as pequenas evoluções.', ex:'Mais uma semana registrada — é assim que o hábito se firma. Tô acompanhando com você.' },
+  direto: { nome:'Direto e exigente', desc:'Firme e objetivo. Cobra o plano com os seus números, sem elogio à toa e sem humilhar.', ex:'Plano da semana: 2 de 3 treinos feitos. Falta 1. Próximo: amanhã.' },
+  calmo: { nome:'Calmo e equilibrado', desc:'Tom tranquilo. Prioriza orientação e recuperação e lembra que dias difíceis acontecem.', ex:'Se hoje não for um bom dia, tudo bem. O que conta é o conjunto das semanas.' },
+  analitico: { nome:'Analítico e técnico', desc:'Explica o porquê com os seus dados. Sem frases motivacionais desnecessárias.', ex:'Base: 3 de 3 treinos do plano · sono médio 7 h 05 (5 noites registradas).' }
+};
+function mtPersona(){ const p = state && state.prefs && state.prefs.maPersona; return MA_PERSONAS[p] ? p : 'parceiro'; }
+const MT_SEGURANCA = /profissional|m[ée]dic|\bdor\b|dores|les[ãa]o|procure|diagn[óo]stic|n[ãa]o substitui|pare\b|interromp|emerg|peito|tontura|falta de ar|nutricionista|pediatra|gesta|amament|desmai|sangr/i;
+const MT_ENFEITE = /(continue assim|continue firme|bora\b|vamos nessa|arrasou|mandou bem|isso a[ií]|baita|\bshow\b|incr[ií]vel|m[áa]quina de|orgulho|voc[êe] consegue|hist[óo]ria sendo constru|cada uma construiu|o corpo agradece|segura a m[ãa]o|vai com tudo|voc[êe] [ée] fera)/i;
+const MT_EMOJI = /(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}](?:\u{FE0F})?(?:\u{200D}[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}](?:\u{FE0F})?)*)/gu;
+function _mtSemEmoji(t){ return t.replace(MT_EMOJI, m=>/⚠/.test(m) ? m : '').replace(/^\s+/, '').replace(/\s{2,}/g, ' '); }
+// sem lookbehind (iOS antigo não entende): marca o fim de frase e corta
+function _mtFrases(bloco){ return String(bloco).replace(/([.!?…])\s+(?=(?:<[^>]+>)*[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}])/gu, '$1\u0001').split('\u0001'); }
+function _mtTxt(h){ return String(h).replace(/<[^>]+>/g, ''); }
+// dados reais da semana (para o analítico e o direto); cada número diz de onde vem
+function mtPlanoSemana(){
+  const out = { feitos:0, previstos:0, faltam:[] }; const hj = getDayIdx(); const ini = mtSemanaIni(Date.now());
+  ['lift','run'].forEach(m=>{ const mod = state.modules[m]; if(!mod || !mod.plan) return; const st = (typeof planStartTs === 'function' && planStartTs(mod)) || 0;
+    (mod.plan.workouts||[]).forEach(w=>{ if(w.dayIdx > hj) return; const dia = ini + (w.dayIdx-1)*86400000; if(st && dia < mtDia0(st)) return;
+      out.previstos++; let ok = false; try{ ok = !!entradaConcluidaSemana(w, m); }catch(e){}
+      const pul = (state.skips||[]).some(s=>s.module === m && mtDia0(s.at) === dia);
+      if(ok) out.feitos++; else if(pul) out.previstos--; else out.faltam.push(m === 'lift' ? 'Treino ' + w.k : String(w.name||'corrida').split('(')[0].trim()); }); });
+  return out;
+}
+function mtPersonaDados(){
+  const L = [];
+  try{ const P = mtPlanoSemana(); if(P.previstos) L.push(`${P.feitos} de ${P.previstos} treinos do plano até hoje nesta semana`); }catch(e){}
+  try{ const n = _sonoUltimas(7).filter(o=>o.x && sonoMinDe(o.x) != null); L.push(n.length ? `sono médio ${sonoFmtMin(n.reduce((s,o)=>s + sonoMinDe(o.x), 0)/n.length)} (${n.length} de 7 noites registradas)` : 'sono: sem registro nos últimos 7 dias'); }catch(e){}
+  try{ const a = (state.agua||{})[chaveDia(new Date())]; if(a) L.push(`água hoje ${fmtL(a)} L de ${fmtL(aguaMeta())} L (meta estimada)`); }catch(e){}
+  return L;
+}
+function mtPersonaRedige(html, ctx){
+  const p = mtPersona(); if(p === 'parceiro' || !html) return html;
+  const t = String(html);
+  if(/<button|<input|<select|onclick=/.test(t) && !/<br>\s*<br>/.test(t)) return p === 'analitico' || p === 'direto' ? _mtSemEmoji(t) : t;
+  const blocos = t.split(/<br>\s*<br>/);
+  const novo = blocos.map(b=>{
+    if(/<button|<input|<select/.test(b)) return (p === 'analitico' || p === 'direto') ? _mtSemEmoji(b) : b;
+    let fr = _mtFrases(b);
+    fr = fr.map(f=>{
+      const txt = _mtTxt(f); const seg = MT_SEGURANCA.test(txt);
+      if(seg) return f;
+      if((p === 'analitico' || p === 'direto') && MT_ENFEITE.test(txt) && !/\d/.test(txt) && fr.length > 1) return '';
+      let g = f;
+      if(p === 'analitico' || p === 'direto'){ g = _mtSemEmoji(g).replace(/!+/g, '.').replace(/\.\s*\./g, '.'); }
+      if(p === 'calmo'){ g = g.replace(/[🔥💪⚡🚀😤🥵]️?/gu, '').replace(/!+/g, '.').replace(/Não quebre a corrente hoje\.?/i, 'Se der, mantenha o ritmo hoje.').replace(/\s{2,}/g, ' ').trim(); }
+      return g;
+    }).filter(Boolean);
+    return fr.join(' ');
+  }).filter(x=>x.trim());
+  let out = novo.join('<br><br>');
+  const plano = _mtTxt(out);
+  const alerta = /⚠|aten[çc][ãa]o|cuidado|dor\b|recupera/i.test(plano);
+  if(p === 'analitico' && !(ctx && ctx.curto)){
+    const D = mtPersonaDados(); if(D.length) out += `<br><br><span style="font-size:12px;opacity:.85">Base: ${D.map(mtEsc).join(' · ')}.</span>`;
+  }
+  const umaVez = k=>{ const d = String(mtDia0()); if(mtLS('mt_pers_' + k) === d) return false; mtLS('mt_pers_' + k, d); return true; };
+  if(p === 'direto' && !alerta && !(ctx && ctx.curto) && umaVez('direto')){
+    try{ const P = mtPlanoSemana(); if(P.previstos && P.feitos < P.previstos) out += `<br><br><b>Plano da semana: ${P.feitos} de ${P.previstos} feitos até hoje.</b> Falta: ${P.faltam.slice(0,3).map(mtEsc).join(', ')}. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.`;
+      else if(P.previstos && P.feitos >= P.previstos) out += `<br><br>Plano da semana em dia (${P.feitos} de ${P.previstos}). Mantenha.`; }catch(e){}
+  }
+  if(p === 'calmo' && (alerta || /cansad|n[ãa]o vou treinar|faltou|perdeu|semana dif[íi]cil|noite ruim|dormiu mal/i.test(plano)) && !(ctx && ctx.curto) && umaVez('calmo')){
+    out += '<br><br>Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.';
+  }
+  return out;
+}
+if(typeof window.maReply === 'function'){
+  const _maReplyRC17 = window.maReply;
+  window.maReply = function(txt, work){ try{ txt = mtPersonaRedige(txt); }catch(e){ console.log('personalidade:', e); } return _maReplyRC17.call(this, txt, work); };
+}
+if(typeof window.maNudge === 'function'){
+  const _maNudgePers = window.maNudge;
+  window.maNudge = function(){
+    window.__mtCanalAssistente = true;
+    let n; try{ n = _maNudgePers.apply(this, arguments); } finally { window.__mtCanalAssistente = false; }
+    try{ if(n && n.text) n = Object.assign({}, n, { text: mtPersonaRedige(n.text, { curto:true }) }); }catch(e){}
+    return n;
+  };
+}
+function mtPersonaEscolher(k){
+  if(!MA_PERSONAS[k]) return; state.prefs = state.prefs || {}; state.prefs.maPersona = k; saveData();
+  toast('Meta Assistente: ' + MA_PERSONAS[k].nome);
+  try{ openAssistant(); setTimeout(()=>maReply(`Combinado. A partir de agora eu falo no estilo <b>${MA_PERSONAS[k].nome.toLowerCase()}</b>. As orientações, os cálculos e os cuidados de segurança continuam os mesmos.`), 300); }catch(e){}
+}
+function mtPersonaTela(){
+  const atual = mtPersona(); const mi = $('modal-inner');
+  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Meta Assistente</h3>
+    <p class="integ-mini">Muda só o jeito de falar. Cálculos, segurança, limites de treino e recomendações técnicas são os mesmos em todas.</p>
+    ${Object.entries(MA_PERSONAS).map(([k,v])=>`<button type="button" class="ma-pers ${k===atual?'on':''}" aria-pressed="${k===atual}" onclick="mtPersonaEscolher('${k}')"><b>${v.nome}${k==='parceiro'?' <small>padrão</small>':''}</b><span>${v.desc}</span><i>“${v.ex}”</i></button>`).join('')}
+    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openAssistant()">‹ Voltar ao assistente</button></div>`;
+  $('modal-back').classList.add('on');
+}
+mtGancho('openAssistant', { depois(){
+  try{
+    const mi = $('modal-inner'); if(!mi || mi.querySelector('#ma-pers-bt')) return;
+    const cab = mi.querySelector('div[style*="border-bottom"]'); if(!cab) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'ma-pers-bt'; b.className = 'ma-pers-bt'; b.setAttribute('aria-label', 'Personalidade do assistente');
+    b.innerHTML = `<span>${MA_PERSONAS[mtPersona()].nome.split(' e ')[0]}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>`;
+    b.onclick = mtPersonaTela; cab.appendChild(b);
+  }catch(e){}
+}});
+
+// ---------- 3. integração: regras novas do motor ----------
+function _mtRelatouCansaco(dias){ try{ const lim = Date.now() - dias*86400000; return (state.relatosCansaco||[]).some(r=>(+r.at || +r || 0) >= lim); }catch(e){ return false; } }
+function _mtRunAmanha(){ const d = (getDayIdx() % 7) + 1; const mod = state.modules.run; const w = mod && mod.plan ? (mod.plan.workouts||[]).find(x=>x.dayIdx === d) : null; return w && MOT_CORRIDA_FORTE.test(String(w.name||'') + ' ' + String((w.motor||{}).tipo||'')) ? w : null; }
+if(typeof window._mtMotorCalc === 'function'){
+  const _motCalcRC17 = window._mtMotorCalc;
+  window._mtMotorCalc = function(){
+    const R = _motCalcRC17.apply(this, arguments);
+    try{
+      const S = R.sinais; const C = mtContextoHoje(); const tem = id=>S.find(s=>s.id === id);
+      const sono = typeof sonoSinal === 'function' ? sonoSinal() : null;
+      const noites = (typeof _sonoUltimas === 'function' ? _sonoUltimas(3) : []).filter(o=>o.x && sonoRuim(o.x));
+      // sono ruim (registrado) + corrida forte hoje
+      if(C.runHoje && C.runForte && noites.length >= 2 && !tem('sono_corrida')){
+        S.push({ id:'sono_corrida', nivel:'atencao', mod:'run', hoje:true, titulo:'Noites ruins e corrida forte hoje',
+          texto:'Comece leve. Se depois de 15 minutos ainda estiver pesado, faça o treino todo em ritmo confortável — a sessão forte rende mais com sono em dia.',
+          motivos: noites.map(o=>`${sonoNoiteTxt(o.dk)}: ${sonoMinDe(o.x) != null ? sonoFmtMin(sonoMinDe(o.x)) : 'sem duração'}${o.x.qs ? ' (qualidade estimada)' : ''}`).concat([`hoje no plano: ${C.runW.name}`]), estimado: noites.some(o=>o.x.qs) });
+      }
+      // pernas hoje + corrida de qualidade amanhã
+      const amanha = _mtRunAmanha();
+      if(C.liftHoje && amanha && (C.gruposLiftHoje||[]).some(g=>MT_GRUPO_PERNA.test(g)) && !tem('pernas_amanha')){
+        S.push({ id:'pernas_amanha', nivel:'info', mod:'lift', hoje:true, titulo:'Pernas hoje e corrida de qualidade amanhã',
+          texto:'Faça as pernas com boa técnica e sem ir até a falha; mantenha as cargas (sem tentar subir hoje). Assim a corrida de amanhã não começa cansada.',
+          motivos:[`hoje: musculação com ${(C.gruposLiftHoje||[]).filter(g=>MT_GRUPO_PERNA.test(g)).map(g=>g.toLowerCase()).join(' e ')}`, `amanhã: ${amanha.name}`], estimado:false });
+      }
+      // progressão de carga × recuperação ruim: não recomenda subir automaticamente
+      const ev = tem('evolucao_cargas');
+      const recRuim = noites.length >= 2 || !!tem('esforco_seguido') || _mtRelatouCansaco(3);
+      if(ev && recRuim){
+        ev.nivel = 'info'; ev.titulo = ev.titulo.replace('prontos para subir', 'prontos para subir — mas segure por enquanto').replace('pronto para subir', 'pronto para subir — mas segure por enquanto');
+        ev.texto = 'Você fechou o topo da faixa nesses exercícios, mas a recuperação dos últimos dias está abaixo do normal. Mantenha a carga atual e suba quando sono e disposição voltarem ao seu normal.';
+        ev.motivos = ev.motivos.concat([noites.length >= 2 ? `${noites.length} das últimas 3 noites registradas foram ruins` : tem('esforco_seguido') ? 'vários dias seguidos com esforço alto' : 'cansaço relatado nos últimos 3 dias']);
+      }
+      // constância em várias frentes (só com dados registrados)
+      const P = mtPlanoSemana();
+      const sono7 = (typeof _sonoUltimas === 'function' ? _sonoUltimas(7) : []).filter(o=>o.x).length;
+      let alim7 = 0; for(let i=0;i<7;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); const ag = (state.agua||{})[dk]; const nl = (state.nutriLog||{})[dk]; if(ag || (nl && Object.values(nl).some(x=>x === true || (x && x.ok)))) alim7++; }
+      if(P.previstos >= 2 && P.feitos >= P.previstos && sono7 >= 5 && alim7 >= 4 && !tem('constancia')){
+        S.push({ id:'constancia', nivel:'positivo', mod:null, hoje:false, titulo:'Constância em várias frentes',
+          texto:'Treinos do plano em dia, sono registrado e alimentação acompanhada na mesma semana. É essa combinação que sustenta a evolução.',
+          motivos:[`plano: ${P.feitos} de ${P.previstos} até hoje`, `sono: ${sono7} de 7 noites registradas`, `alimentação/água anotadas em ${alim7} de 7 dias`], estimado:false });
+      }
+      // água abaixo da meta nos dias anotados (dia sem anotação não conta como "não bebeu")
+      try{ const meta = aguaMeta(); const dias = []; for(let i=1;i<=7;i++){ const v = (state.agua||{})[chaveDia(new Date(Date.now() - i*86400000))]; if(v) dias.push(v); }
+        if(dias.length >= 4 && dias.filter(v=>v < meta*0.5).length >= 4 && !tem('agua_baixa'))
+          S.push({ id:'agua_baixa', nivel:'info', mod:null, hoje:false, titulo:'Água abaixo da meta nos dias anotados',
+            texto:'Nos dias em que você anotou a água, ficou abaixo da metade da meta. Deixe uma garrafa à vista nos dias de treino; a meta é uma estimativa pelo seu peso.',
+            motivos:[`${dias.filter(v=>v < meta*0.5).length} de ${dias.length} dias anotados abaixo de ${fmtL(meta*0.5)} L`], estimado:true }); }catch(e){}
+      const ordem = { atencao:0, info:1, positivo:2 };
+      S.sort((a,b)=>(ordem[a.nivel] - ordem[b.nivel]) || ((b.hoje?1:0) - (a.hoje?1:0)));
+    }catch(e){ console.log('motor (RC 18):', e); }
+    return R;
+  };
+}
+// visão geral (pergunta nova): cada área com a origem do dado
+function mtVisaoGeralHTML(){
+  const L = []; const lin = (tit, txt, origem)=>L.push(`<b>${tit}</b> · ${txt} <span style="font-size:11.5px;opacity:.75">(${origem})</span>`);
+  try{ const n = _sonoUltimas(7).filter(o=>o.x); const m = n.filter(o=>sonoMinDe(o.x) != null);
+    if(!n.length) lin('Sono', 'nenhuma noite registrada nos últimos 7 dias', 'sem registro');
+    else lin('Sono', `${n.length} de 7 noites registradas${m.length ? `, média de ${sonoFmtMin(m.reduce((s,o)=>s+sonoMinDe(o.x),0)/m.length)}` : ''}${n.filter(o=>sonoRuim(o.x)).length ? `, ${n.filter(o=>sonoRuim(o.x)).length} ruim(ns)` : ''}`, n.some(o=>o.x.qs) ? 'registrado; algumas qualidades estimadas' : 'registrado'); }catch(e){}
+  try{ let dias = 0, ref = 0; for(let i=0;i<7;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); const nl = (state.nutriLog||{})[dk]; const k = nl ? Object.values(nl).filter(x=>x === true || (x && x.ok)).length : 0; if(k){ dias++; ref += k; } }
+    const ag = []; for(let i=0;i<7;i++){ const v = (state.agua||{})[chaveDia(new Date(Date.now() - i*86400000))]; if(v) ag.push(v); }
+    lin('Alimentação', dias || ag.length ? `${ref} refeição(ões) marcada(s) em ${dias} dia(s)${ag.length ? `; água anotada em ${ag.length} dia(s), média ${fmtL(ag.reduce((a,b)=>a+b,0)/ag.length)} L (meta estimada ${fmtL(aguaMeta())} L)` : ''}` : 'nada anotado nos últimos 7 dias — não marcar não quer dizer que não comeu', dias || ag.length ? 'registrado' : 'sem registro'); }catch(e){}
+  const ini = Date.now() - 7*86400000; const H = mtHist().filter(x=>x.at >= ini);
+  const lf = H.filter(x=>x._t === 'musculacao'); const grupos = [...new Set(lf.flatMap(x=>x.parts||[]))];
+  lin('Musculação', lf.length ? `${lf.length} treino(s) em 7 dias${grupos.length ? `: ${grupos.slice(0,5).join(', ').toLowerCase()}` : ''}` : 'nenhum treino em 7 dias', lf.length ? 'registrado' : 'sem registro');
+  const rn = H.filter(x=>x._t === 'corrida'); const km = rn.reduce((s,x)=>s + (+x.distance||0), 0);
+  if(state.modules.run || rn.length) lin('Corrida', rn.length ? `${rn.length} corrida(s), ${mtFmtKm(km)} km em 7 dias` : 'nenhuma corrida em 7 dias', rn.length ? 'registrado' : 'sem registro');
+  try{ const M = mtMotor(); const at = M.sinais.filter(s=>s.nivel === 'atencao');
+    lin('Recuperação', at.length ? at.map(s=>s.titulo.toLowerCase()).join('; ') : 'nada nos registros pede ajuste agora', M.dados.estimadas14 ? `esforço de ${M.dados.estimadas14} atividade(s) estimado` : 'registrado'); }catch(e){}
+  try{ const P = mtPlanoSemana(); if(P.previstos) lin('Plano da semana', `${P.feitos} de ${P.previstos} treinos feitos até hoje`, 'registrado'); }catch(e){}
+  return `<b>Visão geral dos últimos 7 dias</b><br>${L.join('<br>')}<br><br><span style="font-size:12px;opacity:.8">Só uso o que você registrou. Onde não há registro, eu não suponho nada. Não é avaliação médica.</span>`;
+}
+try{
+  MA_ANSWERS.visao = mtVisaoGeralHTML;
+  if(!MA_SUGGESTIONS.some(s=>s.key === 'visao')) MA_SUGGESTIONS.splice(1, 0, { lbl:'🧭 Visão geral', key:'visao' });
+  if(!MA_SUGGESTIONS.some(s=>s.key === 'persona')) MA_SUGGESTIONS.push({ lbl:'🎛️ Personalidade', key:'persona' });
+  MA_ANSWERS.persona = ()=>`Hoje eu falo no estilo <b>${MA_PERSONAS[mtPersona()].nome.toLowerCase()}</b>. Dá para trocar quando quiser — muda só o jeito de falar.<br><br><button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="mtPersonaTela()">Escolher personalidade</button>`;
+}catch(e){}
+if(typeof maInterpret === 'function'){
+  const _maInterpretRC18 = maInterpret;
+  maInterpret = function(txt){
+    const t = mtNorm(txt); const has = (...w)=>w.some(x=>t.includes(x));
+    if(has('visao geral','como estou','resumo geral','como eu estou','meu resumo')) return 'visao';
+    if(has('personalidade','seu jeito de falar','mude o tom','tom do assistente')) return 'persona';
+    return _maInterpretRC18(txt);
+  };
+}
+// abertura do assistente: descanso de UMA modalidade não é "dia de descanso"
+if(typeof window.maOpeningSummary === 'function'){
+  const _maAberturaRC17 = window.maOpeningSummary;
+  window.maOpeningSummary = function(){
+    let t = _maAberturaRC17.apply(this, arguments);
+    try{
+      if(typeof t !== 'string' || !/dia de descanso/.test(t)) return t;
+      const C = mtContextoHoje(); const outra = state.active === 'lift' ? (C.runHoje || C.runFeito ? C.runW : null) : (C.liftHoje || C.liftFeito ? C.liftW : null);
+      if(outra) t = t.replace(/😴 Hoje é seu dia de descanso\./, `😴 Hoje a ${state.active === 'lift' ? 'musculação' : 'corrida'} descansa, mas tem ${state.active === 'lift' ? 'corrida' : 'musculação'} no plano: <b>${mtEsc(state.active === 'lift' ? outra.name : 'Treino ' + outra.k + ' — ' + outra.name)}</b>.`);
+      else if(C.extrasHoje.length) t = t.replace(/😴 Hoje é seu dia de descanso\./, '😴 Hoje não há treino no plano (você já registrou atividade extra).');
+    }catch(e){}
+    return t;
+  };
+}
+
+// ---------- 4. avisos importantes pelo Meta Assistente ----------
+function mtAvisoImportante(){
+  try{
+    const M = mtMotor(); const s = M.sinais.find(x=>x.hoje && x.nivel === 'atencao'); if(s) return { id:'mot_' + s.id, titulo:s.titulo, html: mtMotorHTML(x=>x === s) };
+    const inv = mtHist().filter(x=>x.at >= Date.now() - 3*86400000).find(x=>typeof mtAtvInvalida === 'function' && mtAtvInvalida(x));
+    if(inv) return { id:'inv_' + inv.at, titulo:'Atividade com dados inconsistentes', html:`⚠️ <b>Atividade com dados inconsistentes</b><br>${mtEsc(_mtsSemEmoji(inv.name||'Atividade'))} (${new Date(inv.at).toLocaleDateString('pt-BR')}) tem velocidade ou GPS fora do possível. Ela continua no histórico, mas não conta para recordes e conquistas. Confira a distância e o tempo no Histórico.` };
+  }catch(e){}
+  return null;
+}
+// no Início, a orientação de recuperação de hoje não vira cartão: o canal é o assistente (balão e primeira mensagem)
+if(typeof window.mtMotorHojeHome === 'function'){
+  const _motHomeRC17 = window.mtMotorHojeHome;
+  window.mtMotorHojeHome = function(){ return window.__mtCanalAssistente ? _motHomeRC17.apply(this, arguments) : null; };
+}
+mtGancho('openAssistant', { depois(){
+  try{
+    const A = mtAvisoImportante(); if(!A) return;
+    const k = 'mt_aviso_ma_' + A.id; if(mtLS(k) === String(mtDia0())) return;
+    mtLS(k, String(mtDia0()));
+    setTimeout(()=>{ try{ maReply(A.html); }catch(e){} }, 1200);
+  }catch(e){}
+}});
+
+// ---------- 5. frases do dia ----------
+const MT_FRASES = {
+  motivacao: [
+    'Treino feito num dia comum vale mais do que o treino perfeito que ficou para depois.',
+    'Você não precisa de um dia perfeito. Precisa de um começo.',
+    'O próximo treino é a única coisa que precisa caber no seu dia.',
+    'Seu ritmo é o certo quando dá para repetir na semana que vem.',
+    'Dez minutos também contam. Aparecer é o que mantém o caminho aberto.',
+    'O progresso aparece primeiro nos registros, depois no espelho.',
+    'Hoje é mais um tijolo. A obra é feita de dias assim.',
+    'Força também é voltar depois de uma semana bagunçada.',
+    'Cada série bem feita ensina o corpo a fazer a próxima.',
+    'Comece pelo aquecimento. O resto costuma vir junto.',
+    'Não é sobre compensar ontem. É sobre fazer o de hoje.',
+    'Um treino de cada vez já é um plano.'
+  ],
+  reflexao: [
+    'Descanso bem feito também é parte do plano.',
+    'O corpo se adapta no intervalo entre os treinos, não só durante eles.',
+    'Comparar-se com quem você era há três meses é a única comparação justa.',
+    'Dormir bem é o treino que acontece de olhos fechados.',
+    'Ouvir o corpo não é desistir: é ajustar a rota.',
+    'Evoluir devagar ainda é evoluir.',
+    'Dias difíceis acontecem. O que define a jornada é o conjunto das semanas.',
+    'Técnica antes de carga: é assim que a carga chega para ficar.',
+    'Às vezes o melhor treino é o mais leve que você consegue fazer bem.',
+    'O corpo lembra de cada semana que você não desistiu.',
+    'Respeitar a recuperação também é ter disciplina.',
+    'O objetivo é chegar bem — não chegar exausto.'
+  ],
+  constancia: [
+    'Constância não é nunca falhar. É sempre voltar.',
+    'Três treinos por semana durante um ano mudam mais do que um mês de exagero.',
+    'Hábito se constrói repetindo o simples.',
+    'A semana não precisa ser perfeita para ser boa.',
+    'O que você repete toda semana vira parte de quem você é.',
+    'Ritmo sustentável vence pressa.',
+    'Registrar o treino é conversar com o seu eu do futuro.',
+    'Metas pequenas cumpridas valem mais que metas grandes adiadas.',
+    'A regularidade transforma o difícil em rotina.',
+    'Faça hoje o que dá para manter amanhã.',
+    'Sequência boa é a que cabe na sua vida.',
+    'Mais uma semana registrada é mais uma prova de que dá.'
+  ]
+};
+(function(){
+  try{
+    if(typeof QUOTES === 'undefined' || !Array.isArray(QUOTES)) return;
+    const n = Math.max(MT_FRASES.motivacao.length, MT_FRASES.reflexao.length, MT_FRASES.constancia.length);
+    const lista = []; for(let i=0;i<n;i++) ['motivacao','reflexao','constancia'].forEach(k=>{ if(MT_FRASES[k][i]) lista.push(MT_FRASES[k][i]); });
+    QUOTES.length = 0; lista.forEach(f=>QUOTES.push(f));
+  }catch(e){ console.log('frases:', e); }
+})();
+// frases de contexto (sequência, retomada, registros) sem cobrança e sem emoji pesado
+if(typeof window.contextualQuote === 'function'){
+  const _ctxQuoteRC17 = window.contextualQuote;
+  window.contextualQuote = function(){
+    const q = _ctxQuoteRC17.apply(this, arguments); if(!q) return q;
+    return String(q).replace(/^\S+\s/, '').replace('Que saudade! Vamos retomar hoje — o corpo agradece e a mente também.', 'Faz alguns dias desde o último treino. Retomar com um treino leve já conta.')
+      .replace('Não quebre a corrente hoje!', 'Se der, mantenha o ritmo hoje.').replace('Você virou uma máquina de constância.', 'Constância de verdade.');
+  };
+}
+
+(function(){ if(document.getElementById('rc18-e4-css')) return; const s = document.createElement('style'); s.id = 'rc18-e4-css';
+s.textContent = `
+.sono-outra summary{font-weight:700}
+.sono-faltam{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.sono-faltam button{min-height:38px;padding:8px 12px;border-radius:12px;border:1px dashed var(--border-strong,var(--border));background:var(--surface);color:var(--text);font:600 13px/1.2 inherit;cursor:pointer;text-transform:capitalize}
+.sono-data{display:block;margin-top:6px;font-size:12.5px;color:var(--text-dim)}
+.sono-data input{width:100%;margin-top:4px}
+.ma-pers-bt{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);font:700 12px/1 inherit;cursor:pointer}
+.ma-pers-bt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.ma-pers{display:block;width:100%;text-align:left;margin:8px 0 0;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
+.ma-pers.on{border-color:var(--primary);background:rgba(var(--primary-rgb),.10)}
+.ma-pers b{display:block;font-size:14.5px;color:var(--text-strong)}
+.ma-pers b small{font-size:11px;font-weight:700;color:var(--text-mute);margin-left:6px}
+.ma-pers span{display:block;font-size:12.5px;line-height:1.4;color:var(--text-dim);margin-top:3px}
+.ma-pers i{display:block;font-size:12.5px;line-height:1.4;color:var(--text);margin-top:6px;font-style:italic;opacity:.85}
+`; document.head.appendChild(s); })();
+Object.assign(window, { sonoNoiteTxt, sonoOutraNoite, MA_PERSONAS, mtPersona, mtPersonaRedige, mtPersonaEscolher, mtPersonaTela, mtPlanoSemana, mtVisaoGeralHTML, mtAvisoImportante, MT_FRASES });
+// =====================================================================
+// 99. RC 18 — Etapa 5: conceito de carga (halteres, barra, máquina, um lado) e conquistas secretas de hábito
+// ---------------------------------------------------------------------
+// 1) CONCEITO DA CARGA (o que o aluno digita no campo "kg"):
+//      dois halteres (supino/rosca/desenvolvimento com halteres): o peso de UM halter — 10 kg em cada mão = 10;
+//      um halter só (goblet, serrote, concentrada, kettlebell): o peso desse halter;
+//      unilateral em máquina/polia: a carga de um lado;
+//      barra (livre ou Smith): o total que você costuma anotar (barra + anilhas), sempre do mesmo jeito;
+//      máquina/polia: o número da carga do aparelho;
+//      peso do corpo: só repetições; colete/anilha/halter vão em "+ Usei carga extra" (RC 3), à parte.
+//    É exatamente como o app já guardava: o motor de volume (parte 80) usa a carga registrada × repetições, SEM
+//    dobrar halter. Nada é migrado nem recalculado (o histórico continua idêntico); o que muda é que a tela agora
+//    diz qual peso informar (cabeçalho e dica no registro de séries) e o card diz "por halter".
+//    mtCargaInfo(exId) → { modo, cab, dica, fator }. "fator" = quantas vezes a carga registrada se repete no
+//    movimento (2 para dois halteres). É informativo: nenhum cálculo do app usa o fator, para não dobrar volume.
+// 2) CONQUISTAS SECRETAS de hábito (só aparecem depois de ganhas, como as outras secretas):
+//      sono: 7 noites seguidas registradas no próprio dia · horário de dormir regular (10 de 14 noites, variação
+//      ≤ 30 min) · voltou a registrar o sono depois de 7+ dias e manteve 3 noites;
+//      alimentação: refeições marcadas 7 dias seguidos · meta de água em 5 de 7 dias · 5 frutas/verduras/legumes
+//      diferentes anotados em 14 dias;
+//      integração: semana com o plano em dia e 5+ noites registradas · corrida e musculação do plano completas na
+//      mesma semana · semana com plano, sono e alimentação acompanhados.
+//    Critérios objetivos, sem premiar dormir pouco, treinar demais ou comer menos (nada conta horas mínimas/máximas
+//    de sono, calorias ou volume extra). Contra registro falso: sequência de sono/refeições só conta o que foi anotado
+//    no próprio dia ou na manhã seguinte (preencher a semana inteira de uma vez não desbloqueia). Cada uma aparece
+//    uma vez, pela fila de conquistas de sempre (sem notificação extra).
+// =====================================================================
+
+// ---------- 1. carga ----------
+function mtCargaInfo(exId){
+  let nome = ''; try{ nome = (typeof nomeDoEx === 'function' ? nomeDoEx(exId) : '') || ''; }catch(e){}
+  const n = mtNorm(nome + ' ' + String(exId||'').replace(/-/g, ' '));
+  let tipo = 'carga'; try{ if(typeof exTipoRegistro === 'function') tipo = exTipoRegistro(exId); }catch(e){}
+  if(tipo !== 'carga') return { modo:'corpo', cab:'CARGA (kg)', dica:'', fator:1 };
+  const unil = /unilateral|um braco|uma perna|single|isolad/.test(n);
+  if(/halteres/.test(n) && !/um halter|1 halter/.test(n)) return unil
+    ? { modo:'um', cab:'KG DO HALTER', dica:'Informe o peso do halter que você usou.', fator:1 }
+    : { modo:'par', cab:'KG POR HALTER', dica:'Informe o peso de UM halter. Ex.: 10 kg em cada mão → 10.', fator:2 };
+  if(/halter|kettlebell|kettle|concentrad|serrote|goblet/.test(n)) return { modo:'um', cab:'KG DO HALTER', dica:'Informe o peso do halter (ou kettlebell) que você usou.', fator:1 };
+  if(unil && /maquina|polia|cabo|crossover|cadeira|mesa|leg press|cross/.test(n)) return { modo:'lado', cab:'KG (UM LADO)', dica:'Informe a carga de um lado.', fator:1 };
+  if(/smith|barra/.test(n) && !/barra fixa|na barra fixa|paralela/.test(n)) return { modo:'barra', cab:'KG TOTAL', dica:'Informe o total que você costuma anotar (barra + anilhas), sempre do mesmo jeito.', fator:1 };
+  if(/maquina|polia|cabo|crossover|leg press|cadeira|mesa|hack|puxada|pulldown|peck|voador|graviton|pec deck/.test(n)) return { modo:'maquina', cab:'KG DO APARELHO', dica:'', fator:1 };
+  return { modo:'livre', cab:'CARGA (kg)', dica:'', fator:1 };
+}
+mtGancho('renderSetLogModal', { depois(){
+  try{
+    if(typeof curLog === 'undefined' || !curLog || !curLog.exId) return;
+    const I = mtCargaInfo(curLog.exId); if(I.modo === 'corpo') return;
+    const mi = $('modal-inner'); if(!mi) return;
+    const cab = [...mi.querySelectorAll('.set-row div')].find(d=>/^CARGA \(kg\)$/i.test(d.textContent.trim())); if(cab) cab.textContent = I.cab;
+    if(I.dica && !mi.querySelector('#sl-carga-dica')){ const p = mi.querySelector('h3 + p'); if(p) p.insertAdjacentHTML('afterend', `<p id="sl-carga-dica" class="sl-carga-dica">${mtEsc(I.dica)}</p>`); }
+  }catch(e){}
+}});
+// card de musculação: "Maior carga: 10 kg por halter"
+if(typeof window.mtsDeHistorico === 'function'){
+  const _mtsDeHistE5 = window.mtsDeHistorico;
+  window.mtsDeHistorico = function(x){
+    const d = _mtsDeHistE5.apply(this, arguments);
+    try{
+      if(d && d.tipo === 'musculacao' && d._descBase){
+        const V = typeof mtVolumeTreino === 'function' ? mtVolumeTreino(x) : null;
+        if(V && V.maior && V.maior.ex){ const I = mtCargaInfo(V.maior.ex); const suf = I.modo === 'par' ? ' por halter' : I.modo === 'lado' ? ' (um lado)' : '';
+          if(suf){ d._descBase = d._descBase.replace(/(Maior carga: [\d.,]+ kg)/, '$1' + suf); d.desc = d._descBase; } }
+      }
+    }catch(e){}
+    return d;
+  };
+}
+
+// ---------- 2. conquistas secretas de hábito ----------
+const MT_CQ_HABITO = [
+  { id:'sec_sono_diario', name:'Diário do Sono', desc:'Registrou o sono por 7 noites seguidas', g:'calendar' },
+  { id:'sec_sono_regular', name:'Relógio em Dia', desc:'Foi dormir em horário regular em 10 de 14 noites', g:'hourglass' },
+  { id:'sec_sono_volta', name:'De Volta à Rotina', desc:'Voltou a registrar o sono depois de uma pausa e manteve 3 noites', g:'uturn' },
+  { id:'sec_prato_7', name:'Prato Acompanhado', desc:'Marcou as refeições por 7 dias seguidos', g:'calcheck' },
+  { id:'sec_agua_5', name:'Hidratação em Dia', desc:'Bateu a meta de água em 5 de 7 dias', g:'batt' },
+  { id:'sec_colorido', name:'Prato Colorido', desc:'Anotou 5 frutas, verduras ou legumes diferentes em 14 dias', g:'clover' },
+  { id:'sec_treino_sono', name:'Treino e Descanso', desc:'Semana com o plano em dia e 5 noites de sono registradas', g:'shieldheart' },
+  { id:'sec_duas_frentes', name:'Duas Frentes', desc:'Completou a corrida e a musculação do plano na mesma semana', g:'hybrid' },
+  { id:'sec_tres_frentes', name:'Tudo em Sintonia', desc:'Semana com treino, sono e alimentação acompanhados', g:'target' }
+];
+(function(){
+  try{
+    MT_CQ_HABITO.forEach(c=>{
+      if(!TROPHIES.some(t=>t.id === c.id)) TROPHIES.push({ secret:true, id:c.id, emoji:'✨', name:c.name, desc:c.desc, cat:'geral' });
+      if(typeof TROPHY_ICO === 'object' && !TROPHY_ICO[c.id]) TROPHY_ICO[c.id] = [TROPHY_GLYPH[c.g] ? c.g : 'medal'];
+    });
+  }catch(e){ console.log('conquistas de hábito:', e); }
+})();
+const _cqDk = i=>chaveDia(new Date(Date.now() - i*86400000));
+// anotado "na hora": no próprio dia ou até o meio-dia seguinte (o sono é anotado na manhã em que acordou)
+function _cqNaHora(dk, em){ if(!em) return false; const fim = new Date(dk + 'T12:00:00').getTime() + 24*3600e3; return em <= fim; }
+function _cqSequenciaSono(n){
+  let seq = 0, melhor = 0;
+  for(let i=0;i<30;i++){ const dk = _cqDk(i); const x = sonoNoite(dk);
+    if(x && _cqNaHora(dk, x.em)){ seq++; melhor = Math.max(melhor, seq); } else if(i > 0 || x) seq = 0; }
+  return melhor >= n;
+}
+function _cqRefeicoesDia(dk){ const d = (state.nutriLog||{})[dk]; if(!d) return 0; return Object.values(d).filter(x=>x === true || (x && x.ok)).length; }
+function mtConquistasHabito(){
+  const out = [];
+  try{
+    // sono
+    if(typeof sonoNoite === 'function'){
+      if(_cqSequenciaSono(7)) out.push('sec_sono_diario');
+      const hs = []; for(let i=0;i<14;i++){ const x = sonoNoite(_cqDk(i)); if(x && x.dor){ let m = _sonoMin(x.dor); if(m != null){ if(m < 12*60) m += 1440; hs.push(m); } } }
+      if(hs.length >= 10){ const md = hs.reduce((a,b)=>a+b,0)/hs.length; const dp = Math.sqrt(hs.reduce((t,v)=>t + (v-md)**2, 0)/hs.length); if(dp <= 30) out.push('sec_sono_regular'); }
+      // voltou: 3 noites seguidas recentes, antes delas 7+ dias sem nenhuma noite, e antes disso já havia registros
+      const tem = i=>!!sonoNoite(_cqDk(i));
+      for(let a=0;a<10;a++){ if(tem(a) && tem(a+1) && tem(a+2)){ let vazio = 0, j = a+3; while(j < 60 && !tem(j)){ vazio++; j++; } if(vazio >= 7 && j < 60){ out.push('sec_sono_volta'); } break; } }
+    }
+    // alimentação
+    let seqR = 0, melhorR = 0; for(let i=0;i<30;i++){ if(_cqRefeicoesDia(_cqDk(i)) >= 2){ seqR++; melhorR = Math.max(melhorR, seqR); } else if(i > 0) seqR = 0; }
+    if(melhorR >= 7) out.push('sec_prato_7');
+    try{ const meta = aguaMeta(); let ok = 0; for(let i=0;i<7;i++){ if(((state.agua||{})[_cqDk(i)]||0) >= meta) ok++; } if(ok >= 5) out.push('sec_agua_5'); }catch(e){}
+    try{ const vistos = new Set(); for(let i=0;i<14;i++){ const d = (state.nutriLog||{})[_cqDk(i)] || {}; Object.values(d).forEach(m=>(m && Array.isArray(m.add) ? m.add : []).forEach(a=>{ const c = typeof nutriCatDe === 'function' ? String(nutriCatDe(a.id)||'') : ''; if(/fruta|verdura|legume|hortali/i.test(c)) vistos.add(a.id); })); }
+      if(vistos.size >= 5) out.push('sec_colorido'); }catch(e){}
+    // integração (semana corrente ou a anterior, fechada)
+    const semana = desloc=>{
+      const ini = mtSemanaIni(Date.now()) - desloc*7*86400000, fim = ini + 7*86400000; const hj = desloc ? 7 : getDayIdx();
+      const r = { liftP:0, liftF:0, runP:0, runF:0, sono:0, alim:0 };
+      ['lift','run'].forEach(m=>{ const mod = state.modules[m]; if(!mod || !mod.plan) return; const st = (typeof planStartTs === 'function' && planStartTs(mod)) || 0;
+        (mod.plan.workouts||[]).forEach(w=>{ if(w.dayIdx > hj) return; const dia = ini + (w.dayIdx-1)*86400000; if(st && dia < mtDia0(st)) return;
+          const feito = (mod.history||[]).some(h=>String(h.id) === String(w.k) && h.at >= ini && h.at < fim);
+          if(m === 'lift'){ r.liftP++; if(feito) r.liftF++; } else { r.runP++; if(feito) r.runF++; } }); });
+      for(let t = ini; t < Math.min(fim, Date.now() + 1); t += 86400000){ const dk = chaveDia(new Date(t)); if(typeof sonoNoite === 'function' && sonoNoite(dk)) r.sono++; if(_cqRefeicoesDia(dk) || (state.agua||{})[dk]) r.alim++; }
+      r.completa = desloc > 0; return r;
+    };
+    [semana(1), semana(0)].forEach(S=>{
+      const planoOk = (S.liftP + S.runP) >= 2 && S.liftF >= S.liftP && S.runF >= S.runP;
+      if(S.completa && planoOk && S.sono >= 5) out.push('sec_treino_sono');
+      if(S.completa && S.liftP >= 2 && S.runP >= 2 && S.liftF >= S.liftP && S.runF >= S.runP) out.push('sec_duas_frentes');
+      if(S.completa && planoOk && S.sono >= 5 && S.alim >= 5) out.push('sec_tres_frentes');
+    });
+  }catch(e){ console.log('conquistas de hábito (cálculo):', e); }
+  return [...new Set(out)];
+}
+mtGancho('checkTrophies', { depois(){ try{ mtConquistasHabito().forEach(id=>{ if(!(state.trophies||[]).includes(id)) unlockTrophy(id); }); }catch(e){} } });
+// sono e alimentação não passam pelo registro de treino: confere quando eles são salvos
+mtGancho('sonoRegSalva', { depois(){ try{ checkTrophies(); }catch(e){} } });
+if(typeof window.sonoRapido === 'function') mtGancho('sonoRapido', { depois(){ try{ checkTrophies(); }catch(e){} } });
+if(typeof window.aguaAdd === 'function') mtGancho('aguaAdd', { depois(){ try{ checkTrophies(); }catch(e){} } });
+if(typeof window.nutriMarcarHome === 'function') mtGancho('nutriMarcarHome', { depois(){ try{ checkTrophies(); }catch(e){} } });
+
+// ---------- chaves locais pessoais novas da RC 18 (não passam para outra conta no mesmo aparelho) ----------
+try{ ['mt_mod_sugerida'].forEach(k=>{ if(!MT_LOCAL_PESSOAL.includes(k)) MT_LOCAL_PESSOAL.push(k); }); ['mt_pers_','mt_aviso_ma_'].forEach(p=>{ if(!MT_LOCAL_PESSOAL_PREFIXOS.includes(p)) MT_LOCAL_PESSOAL_PREFIXOS.push(p); }); }catch(e){}
+
+(function(){ if(document.getElementById('rc18-e5-css')) return; const s = document.createElement('style'); s.id = 'rc18-e5-css';
+s.textContent = `.sl-carga-dica{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(var(--primary-rgb),.08);font-size:12.5px;line-height:1.4;color:var(--text)}`;
+document.head.appendChild(s); })();
+Object.assign(window, { mtCargaInfo, mtConquistasHabito, MT_CQ_HABITO });

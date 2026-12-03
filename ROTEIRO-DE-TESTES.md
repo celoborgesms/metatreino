@@ -2,6 +2,23 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
 
+## 00000. 2027 RC 18, em aparelho real
+Automático (não precisa repetir): `testes/rc18-etapa1.py`, `testes/rc18-etapa2.py`, `testes/rc18-etapas345.py`. No celular (anote modelo, Android/iOS e navegador):
+1. **Abertura:** fechar o app de vez e abrir. A montanha é desenhada, a bandeirinha sobe com o "M" e a cena some (~1,6 s). Trocar de aba: não repete. Com "Remover animações" ligado: não aparece. No Início, a bandeira da montanha tem o mesmo M.
+2. **FIT:** importar um FIT com GPS. Abrir o detalhe no mesmo dia. **No dia seguinte** (ou depois de abrir no outro celular): o detalhe abre completo (parciais, gráfico e mapa), sem "Não foi possível montar…". No segundo celular, o mapa aparece mesmo sem o arquivo original. Uma atividade que já mostrava o erro na RC 17 deve abrir normal agora, sem excluir.
+3. **Musculação + descanso:** começar o treino de quinta, concluir uma série (o descanso começa), ir para Início/Progresso e voltar em Treinos: continua no treino de quinta, com a série e o cronômetro.
+4. **Semana:** Progresso → "Compartilhar minha semana"; Início → Resumo da semana → Compartilhar; numa segunda-feira, "Sua semana passada" → Compartilhar. Os três abrem a Central nova (formatos, logo, foto). Nenhum abre o desenho antigo "Minha semana de treinos".
+5. **Redmi Note 10 Pro (o aparelho do problema):** Histórico → abrir um treino → Compartilhar. Os botões "Compartilhar" e "Salvar imagem" no fim da tela ficam inteiros? Repetir com a fonte do sistema no maior tamanho. Mandar print (o problema não se repetiu nos testes automáticos: ver relatório).
+6. **Conquistas:** abrir "Desafios → Conquistas" e a tela da conquista 11:11 (se tiver) e compartilhar: o visor digital fica centrado, dentro do desenho, na tela e na imagem.
+7. **Assistente num dia só de corrida:** com bíceps treinado pesado ontem, o assistente não fala de "aumentar carga". Num dia de pernas com corrida forte, a orientação cita a corrida.
+8. **Compartilhamento:** treino de musculação → "Cargas no card": Sem pesos / Só a divisão / Exercícios sem carga (a imagem muda; o histórico não). Corrida → desligar "Mostrar ritmo (pace)". Corrida importada com GPS → estilo **Mapa** (percurso verdadeiro, início e fim); corrida manual → mapa ilustrativo com a legenda. Em dezembro: estilo **Natal** (e de 27/12 a 2/1, **Ano Novo**), com e sem foto. Salvar e postar um de cada no Instagram/WhatsApp e ver se a imagem sai nítida.
+9. **Modalidade do dia:** com corrida ter/qui e musculação seg/qua/sex, abrir o app na terça (abre em Corrida) e na quarta (Musculação). Trocar à mão: no mesmo dia continua o que você escolheu. Perfil → "Abrir na modalidade do dia" desligado: abre na última escolha.
+10. **Carregamento:** recriar um plano (Perfil) e gerar um PDF (Seus dados → Relatório): uma etapa por vez, a trilha da montanha avança; sem internet o PDF mostra o erro e o botão Fechar.
+11. **Sono:** Progresso → Sono → "Registrar ou corrigir outra noite" → escolher uma noite sem registro de dias atrás → salvar. A média e o gráfico mudam; no outro celular a noite aparece depois da sincronização.
+12. **Personalidade:** abrir o assistente → botão no canto (Parceiro) → escolher cada uma e perguntar "Visão geral". O jeito de falar muda; os números e os avisos de segurança não.
+13. **Aniversário:** mudar a data de nascimento para hoje (e voltar depois): cartão pequeno com o nome em destaque.
+14. **Halteres:** abrir um exercício "com halteres": o cabeçalho diz "KG POR HALTER" e a dica explica (10 kg em cada mão → 10).
+
 ## 00000. 2027 RC 17 (Alimentação Premium), em aparelho real
 Automático (não precisa repetir): `testes/rc17-alimentacao.py` (71 verificações) e `testes/rc17-casa-dois-celulares.py` (22). No celular:
 1. Conta Premium: Início → Alimentação → aparece "Uma alimentação que acompanha sua rotina." → **Começar avaliação**. Conferir peso (com a data da última pesagem), altura, idade e treino.
