@@ -15,6 +15,13 @@ def confere(n, c, d=''):
     else: fal += 1; print('  ❌', n, str(d)[:700])
 USER = "window.__MOCK_USER = {uid:'%s', displayName:'Aluno', email:'%s@example.com', emailVerified:true};"
 IGNORA = ('ERR_TUNNEL', 'Failed to load resource')
+CENA_JS = r"""(()=>{ const ov = document.getElementById('building-ov');
+  return { fase: (ov.querySelector('.ld-fase')||{}).textContent || '',
+    monta: ov.querySelector('.ld-lift') ? 'lift' : ov.querySelector('.ld-run') ? 'run' : null,
+    montanha: !!ov.querySelector('.ab-mont, .et-band, .ab-mastro'),
+    linhas: [...ov.querySelectorAll('.ld-row')].map(r=>r.textContent.replace(/\s+/g,' ').trim()),
+    on: ov.querySelectorAll('.ld-row.on, .ld-grupos .on, .ld-dia.on, .ld-km .on').length,
+    dias: [...ov.querySelectorAll('.ld-dia.tem')].map(d=>+d.dataset.d) }; })()"""
 def sem_erros(err): return not [e for e in err if not any(i in e for i in IGNORA)]
 async def pagina(ctx, uid, tempo, op='{semanas:2}', semente=True, init=''):
     pg = await ctx.new_page(); err = []; pg.on('pageerror', lambda e: err.append(str(e)))
@@ -28,17 +35,35 @@ async def etapa3(b):
     print('3.1 Abertura')
     ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg = await ctx.new_page(); err = []; pg.on('pageerror', lambda e: err.append(str(e)))
-    await pg.add_init_script(USER % ('ab1','ab1')); await pg.goto(URL); await pg.wait_for_timeout(250)
+    await pg.add_init_script(USER % ('ab1','ab1')); await pg.goto(URL, wait_until='commit'); await pg.wait_for_selector('#mt-abertura', state='attached', timeout=8000); await pg.wait_for_timeout(250)   # tempos contados a partir do surgimento da abertura
     r = await pg.evaluate("({ on: !!document.getElementById('mt-abertura'), m: !!document.querySelector('#mt-abertura .ab-m'), band: !!document.querySelector('#mt-abertura .ab-band') })")
     confere('abertura aparece com a montanha, a bandeira e o M', r['on'] and r['m'] and r['band'], r)
-    if FOTOS: await pg.wait_for_timeout(1050); await pg.screenshot(path=os.path.join(FOTOS, 'e3-abertura.png'))
-    await pg.wait_for_timeout(1900)
-    confere('some sozinha (~2 s depois de abrir)', await pg.evaluate("!document.getElementById('mt-abertura')"))
+    await pg.wait_for_timeout(1500)
+    r = await pg.evaluate("(()=>{ const o = document.getElementById('mt-abertura'); return { existe: !!o, saindo: !!(o && o.classList.contains('ab-sai')) }; })()")
+    confere('animação não é cortada: ainda inteira aos ~1,75 s', r['existe'] and not r['saindo'], r)
+    await pg.evaluate("document.getElementById('mt-abertura') && document.getElementById('mt-abertura').dispatchEvent(new PointerEvent('pointerdown'))"); await pg.wait_for_timeout(300)
+    confere('toque durante a animação não interrompe', await pg.evaluate("!!document.getElementById('mt-abertura') && !document.getElementById('mt-abertura').classList.contains('ab-sai')"))
+    await pg.wait_for_timeout(1700)
+    confere('app pronto: sai com transição logo depois da animação (sem espera extra, ~3,2 s no total)', await pg.evaluate("!document.getElementById('mt-abertura')"))
     await pg.evaluate("mtSemente({semanas:2})"); await pg.wait_for_timeout(800)
     for aba in ['sessions','perf','home']: await pg.evaluate(f"goTab('{aba}')"); await pg.wait_for_timeout(150)
     confere('trocar de aba não repete a abertura', await pg.evaluate("!document.getElementById('mt-abertura')"))
     await pg.reload(); await pg.wait_for_timeout(250)
     confere('recarregar na mesma sessão não repete', await pg.evaluate("!document.getElementById('mt-abertura')"))
+    await ctx.close()
+    # carregamento real ainda em curso: a cena final fica até o app ficar pronto (simulado: __mtOk só quando o teste mandar)
+    ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR')
+    pg = await ctx.new_page(); await pg.add_init_script(USER % ('ab4','ab4') + "Object.defineProperty(window, '__mtOk', { get(){ return window.__testePronto || false; }, set(v){}, configurable:true });"); await pg.goto(URL)
+    await pg.wait_for_timeout(3600)
+    r = await pg.evaluate("(()=>{ const o = document.getElementById('mt-abertura'); return { existe: !!o, espera: !!(o && o.classList.contains('ab-espera')) }; })()")
+    confere('app ainda carregando: a cena final fica até o carregamento real terminar', r['existe'] and r['espera'], r)
+    await pg.evaluate("window.__testePronto = true"); await pg.wait_for_timeout(1000)
+    confere('carregou: sai em seguida', await pg.evaluate("!document.getElementById('mt-abertura')"))
+    await ctx.close()
+    ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR')
+    pg = await ctx.new_page(); await pg.add_init_script(USER % ('ab5','ab5') + "Object.defineProperty(window, '__mtOk', { get(){ return false; }, set(v){}, configurable:true });"); await pg.goto(URL)
+    await pg.wait_for_timeout(10800)
+    confere('carregamento que não termina: a abertura sai sozinha no limite (9 s), sem ficar presa', await pg.evaluate("!document.getElementById('mt-abertura')"))
     await ctx.close()
     for nome, init, extra in [('reduzir movimento', '', {'reduced_motion':'reduce'}), ('descanso em andamento', "localStorage.setItem('mt_descanso', JSON.stringify({fim: Date.now()+60000, total:90}));", {})]:
         ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR', **extra)
@@ -63,6 +88,29 @@ async def etapa3(b):
     await pg.clock.run_for(8000)
     r = await pg.evaluate("({ fim: window.__fim, aberto: !!document.querySelector('#building-ov.on') })")
     confere('termina, chama o fim uma vez e fecha', r['fim'] == 1 and not r['aberto'], r)
+    print('3.2a Cenas próprias da montagem (musculação × corrida)')
+    for m in ['lift', 'run']:
+        antes = await pg.evaluate(f"JSON.stringify(state.modules.{m}.plan)")
+        await pg.evaluate(f"window.__fim = 0; runBuildingScreen('{m}', buildingSteps('{m}', state.modules.{m}.setup), ()=>{{ window.__fim++; }})")
+        fases = []; leituras = []
+        for i in range(8):
+            await pg.clock.run_for(800)
+            v = await pg.evaluate(CENA_JS); fases.append(v['fase']); leituras.append(v)
+        reais = await pg.evaluate(f"({{ ks: state.modules.{m}.plan.workouts.slice().sort((a,b)=>a.dayIdx-b.dayIdx).map(w=>String(w.k)), dias: [...new Set(state.modules.{m}.plan.workouts.map(w=>w.dayIdx))].sort() }})")
+        c0 = leituras[0]; nome = 'musculação' if m == 'lift' else 'corrida'
+        confere(f'{nome}: cena própria, sem montanha nem bandeira', c0['monta'] == m and not any(x['montanha'] for x in leituras), c0)
+        if m == 'lift': confere('musculação: a ficha mostra os treinos reais do plano (letra, grupos, dia)', len(c0['linhas']) == len(reais['ks']) and all(l.startswith(k) for l, k in zip(c0['linhas'], reais['ks'])), [c0['linhas'], reais])
+        else: confere('corrida: a semana mostra os dias reais das sessões do plano', sorted(c0['dias']) == reais['dias'], [c0['dias'], reais])
+        confere(f'{nome}: título da fase muda conforme as etapas reais', len(set(f for f in fases if f)) >= 3, fases)
+        confere(f'{nome}: a cena avança junto com as etapas', leituras[5]['on'] > leituras[0]['on'], [x['on'] for x in leituras])
+        await pg.clock.run_for(6000)
+        r = await pg.evaluate(f"({{ fim: window.__fim, aberto: !!document.querySelector('#building-ov.on'), plano: JSON.stringify(state.modules.{m}.plan) }})")
+        confere(f'{nome}: termina, chama o fim uma vez, some e não mexe no plano', r['fim'] == 1 and not r['aberto'] and r['plano'] == antes, {k: r[k] for k in ('fim','aberto')})
+    await pg.evaluate("window.__fim = 0; runBuildingScreen('lift', buildingSteps('lift', state.modules.lift.setup), ()=>{ window.__fim++; })"); await pg.clock.run_for(8500)
+    await pg.evaluate("runBuildingScreen('run', buildingSteps('run', state.modules.run.setup), ()=>{ window.__fim++; })"); await pg.clock.run_for(5400)
+    confere('duas montagens seguidas: a segunda não é fechada pelo limite de tempo da primeira', await pg.evaluate("!!document.querySelector('#building-ov.on .ld-run')"))
+    await pg.clock.run_for(5000)
+    confere('e termina normalmente (2 fins, tela fechada)', await pg.evaluate("window.__fim") == 2 and await pg.evaluate("!document.querySelector('#building-ov.on')"))
     await pg.evaluate("window.__E = mtEtapasAbrir('Teste', { total:2, primeiro:'Etapa um' })"); await pg.clock.run_for(400)
     await pg.evaluate("__E.passo('Etapa dois')"); await pg.clock.run_for(400)
     t = await pg.evaluate("document.querySelector('#mt-etapas-ov .et-tx').textContent")

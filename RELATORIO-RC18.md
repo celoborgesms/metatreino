@@ -28,6 +28,8 @@ Base: RC 17 (ZIP incremental). Partes novas: 95, 96, 97, 98 e 99 (`fonte/app-plu
 - **Limite:** os pesos ocultos valem para o card do treino de musculação. O card "Evolução de carga" de um exercício é, por definição, sobre a carga e não tem a opção.
 
 ## 3. Etapa 3 — abertura, carregamentos e Início (parte 97)
+> **Atualizado depois:** a abertura ficou mais longa (~2,5 s, sem corte, espera o carregamento real) e a montagem do plano ganhou cenas próprias de musculação e de corrida (sem montanha). Ver `RELATORIO-RC18-AJUSTE-CARREGAMENTOS.md`.
+
 - **Abertura:** a montanha do Início (mesmos traçados da `CENA`) é desenhada, a bandeira sobe com o M e a cena some (~1,6 s; um toque pula). Não roda de novo ao trocar de aba nem ao recarregar na mesma sessão; não roda com "reduzir movimento", com descanso do cronômetro em andamento nem com o diagnóstico de abertura na tela. Não espera nada: o app carrega por baixo. A bandeira do Início ganhou o M.
 - **Carregamento por etapas:** a montagem do plano mostra uma etapa de cada vez (são as mesmas etapas reais de `buildingSteps` e o mesmo tempo de leitura de antes), com a trilha da montanha avançando por etapa concluída e a bandeira no fim. O PDF usa as mensagens reais do gerador como etapas; erro vira mensagem com "Fechar"; prazo de 40 s. Função genérica `mtEtapasAbrir` para outras operações.
 - O cardápio é montado em milissegundos: **não** ganhou tela de espera, porque seria espera inventada.
