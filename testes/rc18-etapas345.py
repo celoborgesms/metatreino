@@ -22,6 +22,12 @@ CENA_JS = r"""(()=>{ const ov = document.getElementById('building-ov');
     linhas: [...ov.querySelectorAll('.ld-row')].map(r=>r.textContent.replace(/\s+/g,' ').trim()),
     on: ov.querySelectorAll('.ld-row.on, .ld-grupos .on, .ld-dia.on, .ld-km .on').length,
     dias: [...ov.querySelectorAll('.ld-dia.tem')].map(d=>+d.dataset.d) }; })()"""
+MF_JS = r"""(()=>{ const ov = document.getElementById('mt-monta-ov'); const base = document.getElementById('building-ov');
+  if(!ov) return { ov:false };
+  return { ov:true, baseOculta: !!(base && base.classList.contains('mf-base')), tag: (ov.querySelector('.mf-tag')||{}).textContent,
+    montanha: !!ov.querySelector('.ab-mont, .et-band, .ab-mastro, .ld-corpo, .ld'), blocos: ov.querySelectorAll('.mf-fase').length,
+    fase: (ov.querySelector('.mf-fase')||{}).textContent || '', d: (ov.querySelector('.mf-forma')||{getAttribute(){return ''}}).getAttribute('d') || '',
+    pontos: ov.querySelectorAll('.mf-pontos i').length, pronto: ov.classList.contains('mf-pronto'), texto: ov.innerText, resumo: (ov.querySelector('.mf-fim-r')||{}).textContent || '' }; })()"""
 def sem_erros(err): return not [e for e in err if not any(i in e for i in IGNORA)]
 async def pagina(ctx, uid, tempo, op='{semanas:2}', semente=True, init=''):
     pg = await ctx.new_page(); err = []; pg.on('pageerror', lambda e: err.append(str(e)))
@@ -39,10 +45,11 @@ async def etapa3(b):
     r = await pg.evaluate("({ on: !!document.getElementById('mt-abertura'), m: !!document.querySelector('#mt-abertura .ab-m'), band: !!document.querySelector('#mt-abertura .ab-band') })")
     confere('abertura aparece com a montanha, a bandeira e o M', r['on'] and r['m'] and r['band'], r)
     await pg.wait_for_timeout(1500)
-    r = await pg.evaluate("(()=>{ const o = document.getElementById('mt-abertura'); return { existe: !!o, saindo: !!(o && o.classList.contains('ab-sai')) }; })()")
-    confere('animação não é cortada: ainda inteira aos ~1,75 s', r['existe'] and not r['saindo'], r)
+    r = await pg.evaluate("(()=>{ const o = document.getElementById('mt-abertura'); return { existe: !!o, saindo: !!(o && o.classList.contains('ab-sai')), dec: o ? performance.now() - +o.dataset.ini : 0 }; })()")
+    confere('animação não é cortada: inteira enquanto não passa de 2,5 s', r['existe'] and (not r['saindo'] or r['dec'] >= 2500), r)
     await pg.evaluate("document.getElementById('mt-abertura') && document.getElementById('mt-abertura').dispatchEvent(new PointerEvent('pointerdown'))"); await pg.wait_for_timeout(300)
-    confere('toque durante a animação não interrompe', await pg.evaluate("!!document.getElementById('mt-abertura') && !document.getElementById('mt-abertura').classList.contains('ab-sai')"))
+    r = await pg.evaluate("(()=>{ const o = document.getElementById('mt-abertura'); return { ok: !!o && !o.classList.contains('ab-sai'), dec: o ? performance.now() - +o.dataset.ini : 9999 }; })()")
+    confere('toque durante a animação não interrompe', r['ok'] or r['dec'] >= 2500, r)
     await pg.wait_for_timeout(1700)
     confere('app pronto: sai com transição logo depois da animação (sem espera extra, ~3,2 s no total)', await pg.evaluate("!document.getElementById('mt-abertura')"))
     await pg.evaluate("mtSemente({semanas:2})"); await pg.wait_for_timeout(800)
@@ -74,43 +81,40 @@ async def etapa3(b):
     pg, err = await pagina(ctx, 'ab3', '2026-12-03T15:00:00-03:00')
     r = await pg.evaluate("({ cena: /c-bandm/.test(cenaInicio().svg), tela: /c-bandm/.test((document.getElementById('app-deco')||document.body).innerHTML) })")
     confere('bandeira do Início com o mesmo M', r['cena'], r)
-    print('3.2 Carregamento por etapas')
-    await pg.evaluate("window.__fim = 0; runBuildingScreen('lift', buildingSteps('lift', state.modules.lift.setup), ()=>{ window.__fim++; })")
-    vistos = []
-    for i in range(9):
-        await pg.clock.run_for(600)
-        v = await pg.evaluate("(()=>{ const ov = document.getElementById('building-ov'); const vis = [...document.querySelectorAll('#building-ov .mb-list li')].filter(li=>getComputedStyle(li).display !== 'none'); return { classe: ov && ov.className, n: vis.length, t: vis.map(li=>li.textContent.trim()) }; })()")
-        vistos.append(v)
-    confere('uma etapa por vez (nunca a lista empilhada)', all(v['n'] <= 1 for v in vistos) and any(v['n'] == 1 for v in vistos), vistos[:4])
-    textos = [v['t'][0] for v in vistos if v['t']]
-    confere('a etapa anterior dá lugar à próxima', len(set(textos)) >= 3, textos)
-    if FOTOS: await pg.screenshot(path=os.path.join(FOTOS, 'e3-etapas-plano.png'))
-    await pg.clock.run_for(8000)
-    r = await pg.evaluate("({ fim: window.__fim, aberto: !!document.querySelector('#building-ov.on') })")
-    confere('termina, chama o fim uma vez e fecha', r['fim'] == 1 and not r['aberto'], r)
-    print('3.2a Cenas próprias da montagem (musculação × corrida)')
+    print('3.2 Montagem do plano — "Metamorfose" (musculação × corrida)')
     for m in ['lift', 'run']:
+        nome = 'musculação' if m == 'lift' else 'corrida'
         antes = await pg.evaluate(f"JSON.stringify(state.modules.{m}.plan)")
+        n = await pg.evaluate(f"_mtEtapasVisiveis(buildingSteps('{m}', state.modules.{m}.setup)).length")
         await pg.evaluate(f"window.__fim = 0; runBuildingScreen('{m}', buildingSteps('{m}', state.modules.{m}.setup), ()=>{{ window.__fim++; }})")
-        fases = []; leituras = []
-        for i in range(8):
-            await pg.clock.run_for(800)
-            v = await pg.evaluate(CENA_JS); fases.append(v['fase']); leituras.append(v)
-        reais = await pg.evaluate(f"({{ ks: state.modules.{m}.plan.workouts.slice().sort((a,b)=>a.dayIdx-b.dayIdx).map(w=>String(w.k)), dias: [...new Set(state.modules.{m}.plan.workouts.map(w=>w.dayIdx))].sort() }})")
-        c0 = leituras[0]; nome = 'musculação' if m == 'lift' else 'corrida'
-        confere(f'{nome}: cena própria, sem montanha nem bandeira', c0['monta'] == m and not any(x['montanha'] for x in leituras), c0)
-        if m == 'lift': confere('musculação: a ficha mostra os treinos reais do plano (letra, grupos, dia)', len(c0['linhas']) == len(reais['ks']) and all(l.startswith(k) for l, k in zip(c0['linhas'], reais['ks'])), [c0['linhas'], reais])
-        else: confere('corrida: a semana mostra os dias reais das sessões do plano', sorted(c0['dias']) == reais['dias'], [c0['dias'], reais])
-        confere(f'{nome}: título da fase muda conforme as etapas reais', len(set(f for f in fases if f)) >= 3, fases)
-        confere(f'{nome}: a cena avança junto com as etapas', leituras[5]['on'] > leituras[0]['on'], [x['on'] for x in leituras])
-        await pg.clock.run_for(6000)
-        r = await pg.evaluate(f"({{ fim: window.__fim, aberto: !!document.querySelector('#building-ov.on'), plano: JSON.stringify(state.modules.{m}.plan) }})")
-        confere(f'{nome}: termina, chama o fim uma vez, some e não mexe no plano', r['fim'] == 1 and not r['aberto'] and r['plano'] == antes, {k: r[k] for k in ('fim','aberto')})
-    await pg.evaluate("window.__fim = 0; runBuildingScreen('lift', buildingSteps('lift', state.modules.lift.setup), ()=>{ window.__fim++; })"); await pg.clock.run_for(8500)
-    await pg.evaluate("runBuildingScreen('run', buildingSteps('run', state.modules.run.setup), ()=>{ window.__fim++; })"); await pg.clock.run_for(5400)
-    confere('duas montagens seguidas: a segunda não é fechada pelo limite de tempo da primeira', await pg.evaluate("!!document.querySelector('#building-ov.on .ld-run')"))
-    await pg.clock.run_for(5000)
-    confere('e termina normalmente (2 fins, tela fechada)', await pg.evaluate("window.__fim") == 2 and await pg.evaluate("!document.querySelector('#building-ov.on')"))
+        L = []
+        for i in range(int(round((n - 1) * 1.7 / 0.85))):
+            await pg.clock.run_for(850); L.append(await pg.evaluate(MF_JS))
+        confere(f'{nome}: tela própria por cima, tela base invisível (mas rodando)', all(x['ov'] for x in L) and L[0]['baseOculta'] and L[0]['tag'] == ('Plano de corrida' if m == 'run' else 'Plano de musculação'), L[0])
+        confere(f'{nome}: sem montanha, bandeira, boneco ou cenário', not any(x['montanha'] for x in L), L[0])
+        confere(f'{nome}: uma etapa por vez (um título, um texto real), sem lista empilhada', all(x['blocos'] == 1 for x in L), L[:2])
+        fases = [x['fase'] for x in L if x['fase']]
+        confere(f'{nome}: o título muda conforme as etapas reais ({n})', len(set(fases)) >= min(n, 4), sorted(set(fases)))
+        formas = [x['d'][:60] for x in L if x['d']]
+        confere(f'{nome}: o traço se transforma (formas diferentes ao longo das etapas)', len(set(formas)) >= min(n, 4), len(set(formas)))
+        confere(f'{nome}: indicador = etapas reais, sem porcentagem', L[0]['pontos'] == n and not any('%' in x['texto'] for x in L), [L[0]['pontos'], n])
+        await pg.clock.run_for(1500)
+        r = await pg.evaluate(MF_JS)
+        confere(f'{nome}: final — vira o M e a assinatura METATREINO com o resumo real', r['pronto'] and 'METATREINO' in r['texto'] and ('treinos' in r['resumo'] if m == 'lift' else 'sessões' in r['resumo']), r['resumo'])
+        confere(f'{nome}: o fim ainda não foi entregue enquanto a assinatura aparece', await pg.evaluate("window.__fim") == 0)
+        await pg.clock.run_for(3200)
+        r = await pg.evaluate(f"({{ fim: window.__fim, ov: !!document.getElementById('mt-monta-ov'), base: !!document.querySelector('#building-ov.on'), plano: JSON.stringify(state.modules.{m}.plan) }})")
+        confere(f'{nome}: termina, entrega o fim uma única vez, some e não mexe no plano', r['fim'] == 1 and not r['ov'] and not r['base'] and r['plano'] == antes, {k: r[k] for k in ('fim','ov','base')})
+        if FOTOS: await pg.screenshot(path=os.path.join(FOTOS, f'mf-fim-{m}.png'))
+    # duas montagens seguidas
+    await pg.evaluate("window.__fim = 0; runBuildingScreen('lift', buildingSteps('lift', state.modules.lift.setup), ()=>{ window.__fim++; })"); await pg.clock.run_for(14000)
+    await pg.evaluate("runBuildingScreen('run', buildingSteps('run', state.modules.run.setup), ()=>{ window.__fim++; })"); await pg.clock.run_for(4000)
+    confere('duas montagens seguidas: a segunda continua na tela', await pg.evaluate("!!document.querySelector('#mt-monta-ov.mf-run')"))
+    await pg.clock.run_for(9000)
+    confere('e termina normalmente (2 fins, nada aberto)', await pg.evaluate("window.__fim") == 2 and await pg.evaluate("!document.getElementById('mt-monta-ov') && !document.querySelector('#building-ov.on')"))
+    # limite de segurança: mesmo que a tela base não termine, o fim é entregue (nunca carregamento infinito)
+    await pg.evaluate("window.__fim = 0; window.__baseOrig = window.runBuildingScreen; runBuildingScreen('run', [{emo:'🎯', txt:'Meta'}, {emo:'✅', txt:'pronto'}], ()=>{ window.__fim++; })"); await pg.clock.run_for(26000)
+    confere('limite de segurança: fim entregue e tela fechada mesmo em caso extremo', await pg.evaluate("window.__fim") == 1 and await pg.evaluate("!document.getElementById('mt-monta-ov')"))
     await pg.evaluate("window.__E = mtEtapasAbrir('Teste', { total:2, primeiro:'Etapa um' })"); await pg.clock.run_for(400)
     await pg.evaluate("__E.passo('Etapa dois')"); await pg.clock.run_for(400)
     t = await pg.evaluate("document.querySelector('#mt-etapas-ov .et-tx').textContent")

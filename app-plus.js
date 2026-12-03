@@ -28236,11 +28236,9 @@ Object.assign(window, { MTS_CARGAS, mtsCargas, mtsPace, mtsAplicaPrivacidade, mt
 //    "reduzir movimento", com descanso do cronômetro em andamento ou com o diagnóstico de abertura na tela.
 //    A bandeira do Início ganhou o mesmo "M" (CENA.bandeira, parte 28).
 // 2) Carregamentos por etapas: uma etapa de cada vez (a anterior some, a próxima entra), avançando a cada etapa
-//    REAL concluída (sem porcentagem inventada). Ajuste RC 18: a montagem do plano tem cena própria por modalidade
-//    (musculação: barra + ficha real + grupos; corrida: percurso + corredor + semana real) — a montanha ficou só
-//    na abertura e no relatório em PDF.
-//    • montagem do plano (runBuildingScreen): mesmas etapas reais de buildingSteps e o mesmo tempo de leitura
-//      (parte 43); só a apresentação muda — antes era a lista inteira empilhada;
+//    REAL concluída (sem porcentagem inventada). A montanha ficou só na abertura e no relatório em PDF.
+//    • montagem do plano (runBuildingScreen): "Metamorfose" — um traço contínuo que vira os objetos de cada
+//      modalidade e termina no M do MetaTreino (detalhes no bloco abaixo); mesmas etapas reais de buildingSteps;
 //    • relatório em PDF (arqGerarPDF): as etapas são as mensagens reais do gerador (arquivo anual, gráficos);
 //      erro vira mensagem com "Fechar"; nunca fica preso (prazo de 40 s).
 //    • mtEtapasAbrir(titulo) → { passo(txt), fim(txt), erro(txt) } para outras operações demoradas.
@@ -28284,7 +28282,7 @@ function mtAbertura(){
   try{ sessionStorage.setItem('mt_abertura', '1'); }catch(e){}
   const ov = document.createElement('div'); ov.id = 'mt-abertura'; ov.setAttribute('role', 'presentation');
   ov.innerHTML = `<div class="ab-cena">${MT_ABERTURA_SVG}<div class="ab-marca">METATREINO</div></div>`;
-  const t0 = Date.now(); let terminou = false;
+  const t0 = Date.now(); let terminou = false; ov.dataset.ini = String(Math.round(performance.now()));
   const sai = ()=>{ if(!ov.isConnected || ov.classList.contains('ab-sai')) return; ov.classList.add('ab-sai'); setTimeout(()=>ov.remove(), 650); };
   ov.addEventListener('pointerdown', ()=>{ if(terminou) sai(); });       // durante a animação, o toque não corta
   document.body.appendChild(ov);
@@ -28310,106 +28308,148 @@ const MT_ETAPAS_CENA = `<svg viewBox="150 0 240 108" class="et-svg" aria-hidden=
   <path class="et-trilha-feita" pathLength="100" d="M286 100c10-6 18-12 24-20s12-16 18-24 6-14 8-24"/>
   <path class="ab-mastro" d="M336 30V10"/><g class="et-band"><path class="ab-pano" d="M336 10h17l-5 5 5 5h-17z"/><path class="ab-m" d="M339.2 17.6v-5.2l2.9 3.4 2.9-3.4v5.2"/></g>
 </svg>`;
-// ---------- montagem do plano: cena própria de cada modalidade ----------
-// RC 18 (ajuste): a montanha e a bandeira ficam só na abertura (identidade geral). A montagem ganhou uma cena por
-// modalidade, alimentada SÓ pelo que é real:
-//  • as etapas são as mesmas de buildingSteps (o texto real fica embaixo); o título de cada etapa vem do tipo dela
-//    (o ícone que buildingSteps já usa: objetivo, exercícios, dias, padrões, séries, histórico, prova, pronto);
-//  • o conteúdo da cena é o plano que acabou de ser gerado (o plano já está pronto quando a tela abre):
-//    musculação → barra animada e a ficha com os treinos de verdade (letra, grupos, dia) entrando um a um e os
-//    grupos musculares do plano se acendendo; corrida → percurso sendo desenhado com o corredor na ponta e a semana
-//    com as sessões reais (dia e duração).
-//  • o avanço é o das etapas concluídas (sem porcentagem). Nada aqui mexe no plano, nos tempos ou no fim da tela.
+// ---------- montagem do plano: "Metamorfose" (RC 18, ajuste 2) ----------
+// Um único traço contínuo que se transforma, etapa por etapa, nos objetos do esporte — como a bola que vira
+// outra bola. Linha fina, sem boneco e sem cenário: o desenho é ÍCONE, não mascote.
+//  • Musculação: anilha → halter → barra → kettlebell → ficha de treino → "M" do MetaTreino.
+//  • Corrida: alvo/meta (pino) → tênis → pista → cronômetro → batimento (coração) → "M".
+//  • Cada etapa REAL de buildingSteps (mesmo conteúdo e mesmo critério de antes) troca o objeto, o título da fase
+//    e o texto real — uma etapa por vez, nada empilhado. Pontos embaixo = etapas reais (sem porcentagem).
+//  • A etapa final vira o "M", que se preenche, e a assinatura METATREINO se fecha com o resumo real do plano
+//    ("3 treinos · 18 exercícios · 54 séries" / "2 sessões por semana · 12 semanas").
+//  • Mais calma que a tela base: ~1,7 s por etapa e ~2,6 s de assinatura (a montagem é rara; o pedido foi dar tempo).
+//    O plano já está gerado quando a tela abre: a tela base continua rodando por baixo (mesmos tempos, mesmo fim),
+//    e o "fim" só é entregue quando as DUAS terminam. Limite de segurança: o fim nunca passa de 25 s.
+// Nada aqui mexe no plano, nas etapas ou no que acontece depois da tela.
 const MT_FASE_LIFT = { '🎯':'Definindo o objetivo do treino', '🏋️':'Selecionando os exercícios', '📅':'Organizando a rotina da semana',
   '🧠':'Distribuindo os grupos musculares', '📊':'Organizando séries e repetições', '🧩':'Analisando seu histórico de treinamento', '✅':'Preparando seu treino' };
 const MT_FASE_RUN = { '🎯':'Definindo a sua meta', '🏃':'Avaliando seu nível e sua evolução', '🛣️':'Ajustando distâncias e intensidades',
   '📅':'Organizando os treinos da semana', '🏁':'Alinhando o plano com a sua prova', '🧩':'Analisando seu histórico de corrida', '✅':'Preparando seu planejamento' };
-// mesma escolha de etapas da tela base (até 6, pelas prioridades) para saber o tipo de cada <li>
+const _mtSemVS = s=>String(s||'').replace(/️/g, '');
 function _mtEtapasVisiveis(steps){
   if(!Array.isArray(steps)) return [];
   if(steps.length <= 6) return steps;
   return steps.map((x,idx)=>({ x, idx, pri:x.pri||2 })).sort((a,b)=>a.pri-b.pri || a.idx-b.idx).slice(0,6).map(o=>o.idx).sort((a,b)=>a-b).map(i=>steps[i]);
 }
-function _mtFaseDe(m, s){ const T = m === 'run' ? MT_FASE_RUN : MT_FASE_LIFT; const e = String((s && s.emo) || '').replace(/️/g, ''); const k = Object.keys(T).find(x=>x.replace(/️/g, '') === e); return k ? T[k] : (m === 'run' ? 'Estruturando seu plano de corrida' : 'Montando sua ficha'); }
-const _MT_DIAS1 = ['','Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
-function _mtCenaLift(){
-  const ws = (((state.modules.lift||{}).plan||{}).workouts||[]).slice().sort((a,b)=>a.dayIdx - b.dayIdx).slice(0,6);
-  const grupos = [...new Set(ws.flatMap(w=>(w.parts||[]).map(String)))].slice(0,8);
-  return `<div class="ld ld-lift" aria-hidden="true">
-    <svg class="ld-barra" viewBox="0 0 120 44" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <g class="ld-ergue"><path class="ld-haste" d="M16 22h88"/><rect class="ld-anilha" x="18" y="9" width="7" height="26" rx="2"/><rect class="ld-anilha" x="27" y="13" width="5" height="18" rx="1.5"/>
-      <rect class="ld-anilha" x="95" y="9" width="7" height="26" rx="2"/><rect class="ld-anilha" x="88" y="13" width="5" height="18" rx="1.5"/></g>
-      <path class="ld-chao" d="M8 42h104"/></svg>
-    <div class="ld-ficha"><div class="ld-ficha-h"><span>Sua ficha</span><small>${ws.length ? `${ws.length} ${ws.length === 1 ? 'treino' : 'treinos'}` : ''}</small></div>
-      ${ws.map((w,i)=>`<div class="ld-row" data-i="${i}"><b>${mtEsc(String(w.k||'').slice(0,2))}</b><span>${mtEsc((w.parts||[]).slice(0,3).join(' · ') || w.name || '')}</span><i>${_MT_DIAS1[w.dayIdx]||''}</i></div>`).join('')}</div>
-    ${grupos.length ? `<div class="ld-grupos">${grupos.map((g,i)=>`<span data-i="${i}">${mtEsc(g)}</span>`).join('')}</div>` : ''}
-  </div>`;
+function _mtFaseDe(m, s){ const T = m === 'run' ? MT_FASE_RUN : MT_FASE_LIFT; const e = _mtSemVS(s && s.emo); const k = Object.keys(T).find(x=>_mtSemVS(x) === e); return k ? T[k] : (m === 'run' ? 'Estruturando seu plano de corrida' : 'Montando sua ficha'); }
+function _mtResumoPlano(mod){
+  const P = ((state.modules[mod]||{}).plan||{}); const ws = P.workouts || [];
+  if(mod === 'run') return [`${ws.length} ${ws.length === 1 ? 'sessão' : 'sessões'} por semana`, P.totalWeeks ? `${P.totalWeeks} semanas` : ''].filter(Boolean).join(' · ');
+  const ex = ws.reduce((s,w)=>s + (w.exercises||[]).length, 0), se = ws.reduce((s,w)=>s + (w.exercises||[]).reduce((t,e)=>t + (+e.sets||0), 0), 0);
+  return [`${ws.length} ${ws.length === 1 ? 'treino' : 'treinos'}`, ex ? `${ex} exercícios` : '', se ? `${se} séries` : ''].filter(Boolean).join(' · ');
 }
-function _mtCenaRun(){
-  const ws = (((state.modules.run||{}).plan||{}).workouts||[]);
-  const porDia = {}; ws.forEach(w=>{ porDia[w.dayIdx] = (porDia[w.dayIdx]||0) + (+w.duration || 30); });
-  const max = Math.max(1, ...Object.values(porDia));
-  return `<div class="ld ld-run" aria-hidden="true">
-    <svg class="ld-pista" viewBox="0 0 240 96" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path class="ld-rota-base" d="M14 78C44 78 50 34 86 34s38 38 72 38 42-48 70-50"/>
-      <path class="ld-rota" pathLength="100" d="M14 78C44 78 50 34 86 34s38 38 72 38 42-48 70-50"/>
-      <g class="ld-km">${[18,40,62,84].map((p,i)=>`<circle data-p="${p}" r="2.6"/>`).join('')}</g>
-      <g class="ld-corredor"><g class="ld-corpo"><circle cx="0" cy="-17" r="3"/><path d="M0-13.5l-1.8 7.5M-1.8-6l4.5 3.2 1.6 5.6M-1.8-6l-3.8 3.6-4.4-.6M-.6-11.6l4.4 2.6 3.6-2.2M-.8-11.4l-4 2.8-.6 4"/></g></g>
-    </svg>
-    <div class="ld-semana">${[1,2,3,4,5,6,7].map(d=>`<div class="ld-dia${porDia[d] ? ' tem' : ''}" data-d="${d}"><i style="--h:${porDia[d] ? Math.max(28, Math.round(porDia[d]/max*100)) : 8}%"></i><small>${_MT_DIAS1[d].charAt(0)}</small></div>`).join('')}</div>
-  </div>`;
+// ---- formas: contornos fechados num quadro 100 × 100, todos reamostrados para o mesmo número de pontos ----
+const MT_MF_N = 120;
+function _mfArco(cx, cy, r, a0, a1, n){ const p = []; for(let i=0;i<=n;i++){ const a = (a0 + (a1-a0)*i/n)*Math.PI/180; p.push([cx + r*Math.cos(a), cy + r*Math.sin(a)]); } return p; }
+function _mfRet(x0, y0, x1, y1, r){ return [..._mfArco(x1-r, y0+r, r, -90, 0, 6), ..._mfArco(x1-r, y1-r, r, 0, 90, 6), ..._mfArco(x0+r, y1-r, r, 90, 180, 6), ..._mfArco(x0+r, y0+r, r, 180, 270, 6)]; }
+const MT_FORMAS = {
+  anilha: ()=>[..._mfArco(50,50,36,-90,270,48), [50,40], ..._mfArco(50,50,10,-90,-450,20), [50,14]],
+  halter: ()=>[[10,30],[24,30],[24,45],[76,45],[76,30],[90,30],[90,70],[76,70],[76,55],[24,55],[24,70],[10,70]],
+  barra: ()=>[[4,46],[13,46],[13,24],[23,24],[23,46],[77,46],[77,24],[87,24],[87,46],[96,46],[96,54],[87,54],[87,76],[77,76],[77,54],[23,54],[23,76],[13,76],[13,54],[4,54]],
+  kettlebell: ()=>[..._mfArco(50,62,27,-60,240,36), [35,30], ..._mfArco(50,30,15,180,360,16), [63.5,38.6]],
+  ficha: ()=>[[40,16],[40,11],[60,11],[60,16], ..._mfRet(22,16,78,90,7).slice(0)],
+  pino: ()=>[..._mfArco(50,40,24,150,390,40), [50,90]],
+  tenis: ()=>[[10,73],[7,65],[8,55],[13,48],[24,47],[34,50],[41,41],[49,33],[57,35],[61,43],[73,49],[85,54],[93,60],[96,67],[92,73],[70,75],[40,75]],
+  pista: ()=>[..._mfArco(30,50,22,90,270,22), ..._mfArco(70,50,22,-90,90,22)],
+  cronometro: ()=>[..._mfArco(50,56,30,-80,260,44), [44.8,22],[43,22],[43,15],[57,15],[57,22],[55.2,22]],
+  coracao: ()=>{ const p = []; for(let i=0;i<60;i++){ const t = i/60*2*Math.PI; const x = 16*Math.sin(t)**3, y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t); p.push([50 + x*2.4, 47 - y*2.4]); } return p; },
+  m: ()=>[[18,82],[18,20],[32,20],[50,48],[68,20],[82,20],[82,82],[69,82],[69,42],[54,66],[46,66],[31,42],[31,82]]
+};
+// reamostra um contorno fechado em N pontos igualmente espaçados (por comprimento)
+function _mfAmostra(pts, n){
+  const P = pts.concat([pts[0]]); const seg = []; let tot = 0;
+  for(let i=1;i<P.length;i++){ const d = Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]); seg.push(d); tot += d; }
+  const out = []; let k = 0, acc = 0;
+  for(let j=0;j<n;j++){ const alvo = tot*j/n; while(k < seg.length-1 && acc + seg[k] < alvo){ acc += seg[k]; k++; } const f = seg[k] ? (alvo - acc)/seg[k] : 0; out.push([P[k][0] + (P[k+1][0]-P[k][0])*f, P[k][1] + (P[k+1][1]-P[k][1])*f]); }
+  return out;
 }
-// coloca o corredor e as marcas de km sobre o trecho já desenhado (posição real no traçado)
-function _mtRunPosiciona(box, p){
-  try{
-    const rota = box.querySelector('.ld-rota'), cor = box.querySelector('.ld-corredor'); if(!rota || !cor || !rota.getTotalLength) return;
-    const L = rota.getTotalLength(); const pt = rota.getPointAtLength(L * Math.max(0.02, Math.min(1, p/100)));
-    cor.style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px)`;
-    box.querySelectorAll('.ld-km circle').forEach(c=>{ const q = +c.dataset.p; const k = rota.getPointAtLength(L * q/100); c.setAttribute('cx', k.x.toFixed(1)); c.setAttribute('cy', k.y.toFixed(1)); c.classList.toggle('on', p >= q); });
-  }catch(e){}
+const _mfCache = {};
+function _mfForma(k){ return _mfCache[k] || (_mfCache[k] = _mfAmostra(MT_FORMAS[k](), MT_MF_N)); }
+// gira o ponto inicial do destino para o caminho mais curto (a forma "flui" em vez de se embaralhar)
+function _mfAlinha(de, para){
+  let melhor = 0, md = Infinity;
+  for(let o=0;o<MT_MF_N;o+=3){ let d = 0; for(let i=0;i<MT_MF_N;i+=4){ const q = para[(i+o) % MT_MF_N]; d += (de[i][0]-q[0])**2 + (de[i][1]-q[1])**2; } if(d < md){ md = d; melhor = o; } }
+  return para.map((_,i)=>para[(i+melhor) % MT_MF_N]);
 }
+const _mfD = pts=>'M' + pts.map(p=>p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('L') + 'Z';
+function _mtMorfo(path){
+  let atual = null, raf = 0;
+  const reduz = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return {
+    para(k, dur){
+      const alvo0 = _mfForma(k); cancelAnimationFrame(raf);
+      if(!atual || reduz){ atual = alvo0.map(p=>p.slice()); path.setAttribute('d', _mfD(atual)); return; }
+      const de = atual.map(p=>p.slice()), alvo = _mfAlinha(de, alvo0), t0 = performance.now(), D = dur || 900;
+      const passo = (agora)=>{
+        const x = Math.min(1, (agora - t0)/D); const e = x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3)/2;   // easeInOutCubic
+        atual = de.map((p,i)=>[p[0] + (alvo[i][0]-p[0])*e, p[1] + (alvo[i][1]-p[1])*e]);
+        path.setAttribute('d', _mfD(atual)); if(x < 1) raf = requestAnimationFrame(passo);
+      };
+      raf = requestAnimationFrame(passo);
+    },
+    parar(){ cancelAnimationFrame(raf); }
+  };
+}
+// objeto de cada etapa, pelo tipo real da etapa; sem repetir o anterior
+const MT_MF_LIFT = { '🎯':'anilha', '🏋️':'halter', '📅':'ficha', '🧠':'kettlebell', '📊':'barra', '🧩':'anilha' };
+const MT_MF_RUN = { '🎯':'pino', '🏃':'tenis', '🛣️':'pista', '📅':'cronometro', '🏁':'pino', '🧩':'coracao' };
+const MT_MF_RESERVA = { lift:['anilha','halter','barra','kettlebell','ficha'], run:['pino','tenis','pista','cronometro','coracao'] };
+function _mtFormasDasEtapas(mod, vis){
+  const T = mod === 'run' ? MT_MF_RUN : MT_MF_LIFT; const usadas = []; let ant = null;
+  return vis.map(s=>{
+    const e = _mtSemVS(s && s.emo); if(e === _mtSemVS('✅')) return 'm';
+    let k = (Object.keys(T).find(x=>_mtSemVS(x) === e) && T[Object.keys(T).find(x=>_mtSemVS(x) === e)]) || null;
+    if(!k || k === ant) k = MT_MF_RESERVA[mod].find(f=>f !== ant && !usadas.includes(f)) || MT_MF_RESERVA[mod].find(f=>f !== ant);
+    usadas.push(k); ant = k; return k;
+  });
+}
+const MT_MONTA_PASSO = 1700, MT_MONTA_FINAL = 2600, MT_MONTA_LIMITE = 25000;
 if(typeof window.runBuildingScreen === 'function'){
   const _buildRC17 = window.runBuildingScreen;
   window.runBuildingScreen = function(m, steps, done, opts){
-    const r = _buildRC17.apply(this, arguments);
+    const mod = m === 'run' ? 'run' : 'lift';
+    const vis = _mtEtapasVisiveis(steps);
+    let baseFim = false, meuFim = false, entregue = false, argsFim = [], ctxFim = null;
+    let ov = null;
+    const entrega = ()=>{
+      if(entregue || !baseFim || !meuFim) return; entregue = true;
+      if(ov){ ov.classList.add('mf-sai'); setTimeout(()=>{ try{ ov.remove(); }catch(e){} }, 520); }
+      window.__mtPlanoNovo = Date.now();   // a entrada da tela de treinos (parte 43) conta a partir de agora
+      try{ if(typeof done === 'function') done.apply(ctxFim, argsFim); }catch(e){ console.log('montagem (fim):', e); if(typeof mtMontagemErro === 'function') mtMontagemErro(m, e); }
+    };
+    const fimBase = function(){ baseFim = true; ctxFim = this; argsFim = arguments; entrega(); };
+    const r = _buildRC17.call(this, m, steps, fimBase, opts);
     try{
-      const ov = document.getElementById('building-ov'); const box = ov && ov.querySelector('.mb-box'); if(!box) return r;
-      const mod = m === 'run' ? 'run' : 'lift';
-      const idRun = String(Date.now()) + Math.random(); ov.dataset.mtRun = idRun;   // o limite de tempo vale só para ESTA montagem
-      ov.classList.add('mt-etapas', 'mt-monta', 'mt-monta-' + mod);
-      box.querySelectorAll('.et-cena, .ld').forEach(e=>e.remove());
-      box.insertAdjacentHTML('afterbegin', mod === 'run' ? _mtCenaRun() : _mtCenaLift());
-      const lista = box.querySelector('.mb-list'); if(lista && !box.querySelector('.ld-fase')) lista.insertAdjacentHTML('beforebegin', '<div class="ld-fase" aria-live="polite"></div>');
-      const vis = _mtEtapasVisiveis(steps);
-      const bar = document.getElementById('mb-bar');
-      let faseAtual = '';
-      const atualiza = ()=>{
-        const p = Math.min(100, parseFloat(bar && bar.style.width) || 0); box.style.setProperty('--et-p', p); ov.classList.toggle('et-cume', p >= 100);
-        // etapa atual (a que está "now") → título da fase, pelo tipo real da etapa
-        const lis = [...box.querySelectorAll('.mb-list li')]; const i = lis.findIndex(li=>li.classList.contains('now'));
-        const nT = (((state.modules[mod]||{}).plan||{}).workouts||[]).length;
-        const fase = i >= 0 ? _mtFaseDe(mod, vis[i]) : (p >= 100 && nT ? (mod === 'run' ? `${nT} ${nT === 1 ? 'sessão' : 'sessões'} por semana` : `${nT} ${nT === 1 ? 'treino' : 'treinos'} na sua ficha`) : '');
-        const el = box.querySelector('.ld-fase');
-        if(el && fase && fase !== faseAtual){ faseAtual = fase; el.classList.remove('et-entra'); void el.offsetWidth; el.textContent = fase; el.classList.add('et-entra'); }
-        // a cena avança junto com as etapas concluídas
-        const feitas = lis.filter(li=>li.classList.contains('ok')).length + (i >= 0 ? 1 : 0); const fr = lis.length ? feitas/lis.length : 0;
-        if(mod === 'lift'){
-          const rows = [...box.querySelectorAll('.ld-row')]; rows.forEach((rw,j)=>rw.classList.toggle('on', fr >= (j+1)/(rows.length+1) || p >= 100));
-          const gs = [...box.querySelectorAll('.ld-grupos span')]; gs.forEach((g,j)=>g.classList.toggle('on', fr >= 0.25 + 0.6*j/Math.max(1, gs.length) || p >= 100));
-        } else {
-          box.style.setProperty('--et-p-run', Math.round(fr*100)); _mtRunPosiciona(box, Math.max(4, fr*100));
-          box.querySelectorAll('.ld-dia').forEach(d=>d.classList.toggle('on', fr >= 0.5 || p >= 100));
-        }
+      // a tela base segue funcionando (etapas, tempos, fim) mas fica invisível: a Metamorfose fica por cima
+      const base = document.getElementById('building-ov'); if(base) base.classList.add('mf-base');
+      document.querySelectorAll('#mt-monta-ov').forEach(e=>e.remove());
+      ov = document.createElement('div'); ov.id = 'mt-monta-ov'; ov.className = 'mf mf-' + mod; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
+      const formas = _mtFormasDasEtapas(mod, vis);
+      ov.innerHTML = `<div class="mf-box">
+        <div class="mf-cab"><span class="mf-marca">METATREINO</span><span class="mf-tag">${mod === 'run' ? 'Plano de corrida' : 'Plano de musculação'}</span></div>
+        <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><circle class="mf-orbita" cx="50" cy="50" r="56"/><path class="mf-forma" d=""/></svg></div>
+        <div class="mf-txt"><div class="mf-fase"></div><div class="mf-real"></div></div>
+        <div class="mf-pontos">${vis.map(()=>'<i></i>').join('')}</div>
+        <div class="mf-fim"><div class="mf-fim-nome">METATREINO</div><div class="mf-fim-t">${mod === 'run' ? 'Seu plano de corrida está pronto' : 'Sua ficha está pronta'}</div><div class="mf-fim-r">${mtEsc(_mtResumoPlano(mod))}</div></div>
+      </div>`;
+      document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add('on'));
+      const morfo = _mtMorfo(ov.querySelector('.mf-forma'));
+      const fase = ov.querySelector('.mf-fase'), real = ov.querySelector('.mf-real'), pontos = [...ov.querySelectorAll('.mf-pontos i')];
+      const troca = (el, html)=>{ el.classList.remove('mf-entra'); void el.offsetWidth; el.innerHTML = html; el.classList.add('mf-entra'); };
+      const mostra = i=>{
+        const s = vis[i] || {}; const ultimo = i === vis.length - 1;
+        morfo.para(formas[i] || 'm', i === 0 ? 0 : 950);
+        troca(fase, mtEsc(_mtFaseDe(mod, s))); troca(real, String(s.txt || ''));   // texto real da etapa (vem do app)
+        pontos.forEach((p,j)=>{ p.classList.toggle('ok', j < i); p.classList.toggle('now', j === i); });
+        if(ultimo){
+          setTimeout(()=>{ ov.classList.add('mf-pronto'); pontos.forEach(p=>{ p.classList.add('ok'); p.classList.remove('now'); }); }, 1050);
+          setTimeout(()=>{ meuFim = true; entrega(); }, MT_MONTA_FINAL + 1050);
+        } else setTimeout(()=>mostra(i + 1), MT_MONTA_PASSO);
       };
-      if(window.MutationObserver){
-        if(bar) new MutationObserver(atualiza).observe(bar, { attributes:true, attributeFilter:['style'] });
-        if(lista) new MutationObserver(atualiza).observe(lista, { attributes:true, subtree:true, attributeFilter:['class'] });
-      }
-      atualiza();
-      // nunca fica preso: some sozinha se passar muito do tempo das etapas
-      const limite = (steps.length * 1300) + 6000;
-      setTimeout(()=>{ if(ov.dataset.mtRun === idRun && ov.classList.contains('on') && ov.classList.contains('mt-etapas')){ ov.classList.remove('on'); setTimeout(()=>{ ov.className = ''; ov.innerHTML = ''; ov.setAttribute('style','display:none'); }, 300); } }, limite);
-    }catch(e){ console.log('montagem (etapas):', e); }
+      if(vis.length) mostra(0); else { meuFim = true; }
+      // nunca fica preso: entrega o fim no limite, aconteça o que acontecer
+      setTimeout(()=>{ baseFim = true; meuFim = true; entrega(); }, MT_MONTA_LIMITE);
+    }catch(e){ console.log('montagem (metamorfose):', e); meuFim = true; entrega(); }
     return r;
   };
 }
@@ -28564,50 +28604,46 @@ s.textContent = `
 @keyframes abEnche{to{fill-opacity:1}}
 @keyframes abBandeira{from{transform:scaleX(0);opacity:0}to{transform:none;opacity:1}}
 @keyframes abRespira{0%,100%{opacity:1}50%{opacity:.55}}
-/* montagem do plano: cena por modalidade (sem montanha) */
-.mt-monta .et-cena{display:none}
-.mt-monta .mb-list li.now{display:block;font-size:13px}
-.mt-monta .mb-list li.now .mb-tx{font-size:13.5px;font-weight:500;color:var(--text-dim,#aab)!important}
-.mt-monta .mb-list li.now .mb-tx b{color:var(--text,#eee)}
-.ld-fase{min-height:24px;margin-top:12px;font-weight:800;font-size:16.5px;line-height:1.3;color:var(--text-strong,#fff)}
-.ld-fase.et-entra{animation:etEntra .35s ease-out both}
-.ld{width:min(80vw,300px);margin:0 auto 6px;display:grid;justify-items:center;gap:10px}
-/* musculação */
-.ld-barra{width:120px;height:44px;overflow:visible}
-.ld-haste{stroke:color-mix(in srgb,var(--text,#fff) 55%,transparent);stroke-width:3}
-.ld-anilha{fill:color-mix(in srgb,var(--primary,#ff6a2b) 85%,transparent);stroke:none}
-.ld-chao{stroke:color-mix(in srgb,var(--text,#fff) 18%,transparent);stroke-width:1.5}
-.ld-ergue{animation:ldErgue 1.8s ease-in-out infinite}
-@keyframes ldErgue{0%,100%{transform:translateY(5px)}45%,60%{transform:translateY(-3px)}}
-.ld-ficha{width:100%;text-align:left;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:14px;background:var(--surface,rgba(255,255,255,.04));padding:9px 10px 6px}
-.ld-ficha-h{display:flex;justify-content:space-between;align-items:baseline;font:800 11px/1 Outfit,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--text-mute,#889);margin-bottom:6px}
-.ld-ficha-h small{letter-spacing:0;text-transform:none;font-weight:600}
-.ld-row{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:5px 2px;border-top:1px solid color-mix(in srgb,var(--text,#fff) 7%,transparent);opacity:.18;transform:translateX(-6px);transition:opacity .45s ease,transform .45s ease}
-.ld-row.on{opacity:1;transform:none}
-.ld-row b{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:rgba(var(--primary-rgb,255,106,43),.16);color:var(--primary-2,var(--primary));font-size:12.5px}
-.ld-row span{font-size:12.5px;color:var(--text,#eee);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ld-row i{font-style:normal;font-size:11.5px;color:var(--text-mute,#889)}
-.ld-grupos{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
-.ld-grupos span{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;border:1px solid var(--border,rgba(255,255,255,.12));color:var(--text-mute,#889);transition:all .4s ease}
-.ld-grupos span.on{border-color:rgba(var(--primary-rgb,255,106,43),.55);color:var(--text-strong,#fff);background:rgba(var(--primary-rgb,255,106,43),.14)}
-/* corrida */
-.ld-pista{width:100%;height:auto;overflow:visible}
-.ld-rota-base{stroke:color-mix(in srgb,var(--text,#fff) 16%,transparent);stroke-width:2;stroke-dasharray:2 6}
-.ld-rota{stroke:var(--primary,#2fd4b5);stroke-width:3.2;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--et-p-run,0));transition:stroke-dashoffset .9s ease}
-.ld-km circle{fill:var(--bg,#0b0e12);stroke:color-mix(in srgb,var(--text,#fff) 30%,transparent);stroke-width:1.5;transition:all .4s}
-.ld-km circle.on{fill:var(--primary,#2fd4b5);stroke:var(--primary,#2fd4b5)}
-.ld-corredor{transition:transform .9s ease}
-.ld-corpo{fill:none;stroke:var(--text-strong,#fff);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:ldPassada .5s ease-in-out infinite alternate}
-.ld-corpo circle{fill:var(--text-strong,#fff);stroke:none}
-@keyframes ldPassada{from{transform:translateY(0)}to{transform:translateY(-1.6px)}}
-.ld-semana{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:100%;height:58px;align-items:end}
-.ld-dia{display:grid;grid-template-rows:1fr auto;height:100%;align-items:end;justify-items:center;gap:3px}
-.ld-dia i{display:block;width:70%;height:var(--h);max-height:100%;border-radius:4px 4px 2px 2px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);transform:scaleY(.15);transform-origin:bottom;transition:transform .6s ease,background .4s}
-.ld-dia.on i{transform:none}
-.ld-dia.tem.on i{background:var(--primary,#2fd4b5)}
-.ld-dia:not(.tem) i{height:4px;border-radius:2px}
-.ld-dia small{font-size:10.5px;color:var(--text-mute,#889);font-weight:700}
-@media (prefers-reduced-motion:reduce){.ld-ergue,.ld-corpo,#mt-abertura.ab-espera .ab-marca{animation:none}.ld-row,.ld-rota,.ld-corredor,.ld-dia i{transition:none}}
+/* montagem do plano — "Metamorfose" (RC 18, ajuste 2): um traço contínuo que vira cada objeto do esporte */
+#building-ov.mf-base{opacity:0!important;pointer-events:none!important}
+#mt-monta-ov{position:fixed;inset:0;z-index:9600;display:grid;place-items:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));
+  background-color:var(--bg,#0b0e12);background-image:radial-gradient(90% 55% at 50% 38%,rgba(var(--primary-rgb,255,106,43),.10),transparent 70%);opacity:0;transition:opacity .45s ease}
+#mt-monta-ov.on{opacity:1}
+#mt-monta-ov.mf-sai{opacity:0;transition:opacity .5s ease}
+.mf-box{position:relative;width:min(90vw,380px);display:grid;justify-items:center;text-align:center;gap:18px}
+.mf-cab{display:flex;flex-direction:column;align-items:center;gap:6px}
+.mf-marca{font:800 11.5px/1 Outfit,system-ui,sans-serif;letter-spacing:.38em;padding-left:.38em;color:var(--text-strong,#fff)}
+.mf-tag{font:600 12px/1 Outfit,system-ui,sans-serif;letter-spacing:.04em;color:var(--text-mute,#889)}
+.mf-palco{position:relative;width:min(56vw,220px);aspect-ratio:1;display:grid;place-items:center}
+.mf-halo{position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle,rgba(var(--primary-rgb,255,106,43),.18),transparent 68%);animation:mfRespira 3.4s ease-in-out infinite}
+.mf-svg{position:relative;width:100%;height:100%;overflow:visible}
+.mf-orbita{fill:none;stroke:color-mix(in srgb,var(--text,#fff) 12%,transparent);stroke-width:.6;stroke-dasharray:1.2 5.2;transform-origin:50px 50px;animation:mfGira 24s linear infinite}
+.mf-forma{fill:rgba(var(--primary-rgb,255,106,43),.07);stroke:var(--primary,#ff6a2b);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(var(--primary-rgb,255,106,43),.35));transition:fill .8s ease}
+.mf-pronto .mf-forma{fill:var(--primary,#ff6a2b)}
+.mf-txt{min-height:92px;display:grid;align-content:start;gap:8px}
+.mf-fase{font:800 21px/1.2 Outfit,system-ui,sans-serif;letter-spacing:-.01em;color:var(--text-strong,#fff)}
+.mf-real{font-size:14px;line-height:1.45;color:var(--text-dim,#aab);max-width:32ch;margin:0 auto}
+.mf-real b{color:var(--text,#eee);font-weight:700}
+.mf-entra{animation:mfEntra .55s cubic-bezier(.2,.7,.2,1) both}
+.mf-real.mf-entra{animation-delay:.1s}
+.mf-pontos{display:flex;gap:8px}
+.mf-pontos i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--text,#fff) 16%,transparent);transition:all .4s ease}
+.mf-pontos i.ok{background:var(--primary,#ff6a2b)}
+.mf-pontos i.now{width:22px;border-radius:4px;background:var(--primary,#ff6a2b)}
+/* assinatura final: o M se preenche, os textos da etapa saem e o nome se fecha */
+.mf-fim{position:absolute;left:0;right:0;bottom:0;display:grid;gap:8px;justify-items:center;opacity:0;transform:translateY(8px);transition:opacity .6s ease .25s,transform .6s ease .25s;pointer-events:none}
+.mf-fim-nome{font:800 24px/1 Outfit,system-ui,sans-serif;letter-spacing:.8em;padding-left:.8em;color:var(--text-strong,#fff);transition:letter-spacing 1.1s cubic-bezier(.2,.7,.2,1) .2s,padding-left 1.1s cubic-bezier(.2,.7,.2,1) .2s}
+.mf-fim-t{font:700 15px/1.3 Outfit,system-ui,sans-serif;color:var(--primary-2,var(--primary))}
+.mf-fim-r{font-size:13px;color:var(--text-dim,#aab)}
+.mf-pronto .mf-txt,.mf-pronto .mf-pontos{opacity:0;transform:translateY(-6px);transition:opacity .4s ease,transform .4s ease}
+.mf-pronto .mf-fim{opacity:1;transform:none}
+.mf-pronto .mf-fim-nome{letter-spacing:.3em;padding-left:.3em}
+.mf-pronto .mf-orbita{stroke:rgba(var(--primary-rgb,255,106,43),.35)}
+@keyframes mfEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes mfGira{to{transform:rotate(360deg)}}
+@keyframes mfRespira{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+@media (max-height:640px){.mf-palco{width:min(44vw,170px)}.mf-box{gap:12px}.mf-fase{font-size:19px}}
+@media (prefers-reduced-motion:reduce){.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
 /* bandeira do Início com M */
 #app-deco .c-bandm,.c-bandm{stroke:var(--bg,#0b0e12);fill:none}
 /* carregamento por etapas */

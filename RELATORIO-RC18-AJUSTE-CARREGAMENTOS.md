@@ -11,6 +11,7 @@ Tudo está na parte `fonte/app-plus/97-rc18-abertura-navegacao.js`:
 
 ## Arquivos alterados
 - `fonte/app-plus/97-rc18-abertura-navegacao.js`: só os trechos da abertura e da montagem do plano, mais o CSS deles.
+- Observação: entre a entrega anterior e este ajuste, a parte 97 apareceu alterada por fora (um layout "o plano sendo composto", às 10:20) que não fazia parte do que entreguei. Foi substituído pela Metamorfose; a versão alterada ficou guardada à parte, caso seja sua.
 - `app-plus.js`: remontado (partes 00–94 e 95, 96, 98, 99 idênticas).
 - `testes/rc18-etapas345.py`: testes novos da abertura e das cenas.
 - `MAPA-DO-CODIGO.md` e `ROTEIRO-DE-TESTES.md`: atualizados.
@@ -27,17 +28,18 @@ Tudo está na parte `fonte/app-plus/97-rc18-abertura-navegacao.js`:
 - Limite de 9 s: o diagnóstico de abertura do `index.html` só entra aos 16 s.
 - Continua igual: aparece só ao abrir o app (não ao trocar de aba nem ao recarregar na mesma sessão); não aparece com "reduzir movimento" nem com descanso do cronômetro em andamento.
 
-## 2. Montagem de musculação (nova)
-- Sem montanha, sem bandeira, sem pessoa subindo.
-- **Barra com anilhas** com um movimento leve de subir e descer.
-- **"Sua ficha"** com os **treinos reais** do plano que acabou de ser gerado: letra, grupos musculares e dia. As linhas entram uma a uma conforme as etapas concluem.
-- **Grupos musculares do plano** acendendo um a um.
+## 2 e 3. Montagem do plano — "Metamorfose" (refeita depois do retorno do aluno)
+A primeira versão (barra + ficha / boneco correndo) foi descartada: o boneco ficou infantil e a barra solta ficou pobre.
 
-## 3. Montagem de corrida (nova)
-- Identidade diferente da musculação.
-- **Percurso** desenhado conforme as etapas, com o **corredor** (silhueta) na ponta, em posição calculada sobre o traçado.
-- **Marcas de distância** que acendem ao serem alcançadas.
-- **Semana com as sessões reais** do plano: dias e altura proporcional à duração de cada sessão.
+**Conceito:** um único traço contínuo, fino e luminoso, que se transforma de um objeto do esporte em outro a cada etapa real — a mesma ideia da bola que vira outra bola. Sem boneco, sem cenário, sem montanha. No fim, o traço vira o **M** do MetaTreino, que se preenche, e o nome METATREINO se fecha (letras se aproximando) com o resumo real do plano.
+
+- **Musculação:** anilha → halter → ficha de treino → kettlebell → barra → **M**. Fecho: "Sua ficha está pronta · 3 treinos · 22 exercícios · 64 séries" (números do plano gerado).
+- **Corrida:** pino de meta → tênis → pista → cronômetro → (batimento, quando há etapa de histórico) → **M**. Fecho: "Seu plano de corrida está pronto · 2 sessões por semana · 12 semanas".
+- O objeto de cada etapa vem do **tipo real** da etapa (objetivo, exercícios, dias, séries, nível, terreno…), nunca repete o anterior.
+- **Uma coisa por vez:** um título curto da fase + o texto real daquela etapa, trocando com transição; embaixo, um ponto por etapa real (o atual alongado). Sem lista, sem porcentagem.
+- **Tempo:** ~1,7 s por etapa e ~2,6 s de assinatura (≈ 10–12 s no total). A tela base do app continua rodando por baixo, invisível, com as mesmas etapas e o mesmo fim; o app só segue para o Início quando as duas terminaram. Limite de segurança: 25 s.
+- **Leve:** um caminho SVG de 120 pontos interpolado por quadro (easeInOutCubic) — nenhuma imagem, nenhuma biblioteca. Com "reduzir movimento", as formas trocam sem animar.
+- Fica na mesma identidade da abertura (traço na cor do tema, fundo escuro com brilho suave, METATREINO espaçado), mas com finalidade própria.
 
 ## Etapas e mensagens (as duas modalidades)
 - **As etapas continuam as reais** (`buildingSteps`, mesmas regras e mesmos tempos de leitura de antes).
@@ -63,25 +65,26 @@ Tudo está na parte `fonte/app-plus/97-rc18-abertura-navegacao.js`:
   - com um carregamento que não termina, sai sozinha no limite de 9 s;
   - não aparece com reduzir movimento nem com descanso em andamento;
   - não repete ao trocar de aba nem ao recarregar.
-- **Musculação e corrida:**
-  - cena própria em cada uma, sem nenhum elemento da montanha;
-  - ficha (musculação) e semana (corrida) iguais ao plano real;
-  - o título muda conforme as etapas e a cena avança junto;
+- **Musculação e corrida (Metamorfose):**
+  - tela própria por cima, sem montanha, bandeira, boneco ou cenário;
+  - uma etapa por vez, o título muda conforme as etapas reais e o traço vira formas diferentes;
+  - um ponto por etapa real, nenhuma porcentagem; final com o M, METATREINO e o resumo real;
+  - o fim só é entregue depois da assinatura; limite de 25 s testado;
   - termina, chama o fim uma única vez, some e **não altera o plano** (comparado antes e depois);
   - duas montagens seguidas não se atrapalham.
 - Resultados na seção abaixo.
 
-**Resultados (depois do ajuste, tudo de novo):**
+**Resultados (depois da Metamorfose, tudo de novo):**
 
 | Suíte | Resultado |
 |---|---|
 | `rc18-etapa1.py` (FIT, sessão, semana, botões, conquistas, assistente) | 37 ok, 0 falha |
 | `rc18-etapa2.py` (compartilhamento) | 26 ok, 0 falha |
-| `rc18-etapas345.py` (com os testes novos de abertura e cenas) | 85 ok, 0 falha |
+| `rc18-etapas345.py` (abertura + Metamorfose + demais itens) | 91 ok, 0 falha |
 | `rc3.py` (regressão antiga, com PDF) | 99 ok, 0 falha |
 | `navegador.py` (todas as abas e janelas, 3 larguras) | sem erros de JavaScript, sem página mais larga que a tela, sem ID repetido, contraste ok |
 
-Os únicos erros de console são de rede bloqueada no ambiente de teste (fontes e clima).
+Os únicos erros de console são de rede bloqueada no ambiente de teste (fontes e clima). Prévias em GIF (gravadas do app, 360 px): `previa-carregamento-musculacao.gif` e `previa-carregamento-corrida.gif`.
 
 ## Depende de aparelho real
 - Fluidez da abertura e das cenas num Android intermediário e no iPhone.

@@ -5,8 +5,8 @@ Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegado
 ## 00000. 2027 RC 18 — ajuste dos carregamentos, em aparelho real
 1. Fechar o app de vez e abrir: a montanha é desenhada, a bandeira sobe e o M aparece (~2,5 s, dá para ver inteira). Tocar durante a animação não corta. Depois, a passagem para o app é suave.
 2. Abrir com internet lenta (ou dados móveis fracos): a cena final fica parada até o app carregar, sem passar de ~9 s.
-3. Perfil → recriar o plano de musculação: barra, "Sua ficha" com os seus treinos (letra, grupos e dia) entrando um a um, grupos acendendo e uma mensagem por vez. Nada de montanha.
-4. Recriar o plano de corrida: percurso sendo desenhado com o corredor, a semana com os seus dias de corrida. Visual diferente do de musculação.
+3. Perfil → recriar o plano de musculação: um traço luminoso vira anilha, halter, ficha, kettlebell e barra, uma etapa por vez, e termina no M com "METATREINO · Sua ficha está pronta" e o resumo do plano. Leva uns 10–12 s.
+4. Recriar o plano de corrida: o traço vira pino, tênis, pista e cronômetro e termina no M com o resumo (sessões por semana, semanas). As formas são diferentes das de musculação.
 5. Nas duas: a tela some sozinha e o plano abre normal. Conferir num Android intermediário se a animação fica fluida.
 
 ## 00000. 2027 RC 18, em aparelho real
