@@ -20,4 +20,5 @@ for nome, conteudo in (('manifest.json', '{"name":"MetaTreino","short_name":"Met
 if not os.path.exists(os.path.join(dst, 'icon-512.png')):
     import base64
     open(os.path.join(dst, 'icon-512.png'), 'wb').write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+if os.path.exists(os.path.join(kit, 'jspdf.umd.min.js')) and not os.path.exists(os.path.join(dst, 'jspdf.umd.min.js')): shutil.copy(os.path.join(kit, 'jspdf.umd.min.js'), dst)   # jsPDF 2.5.2 (npm), só para o site de teste
 print('site pronto em', dst)

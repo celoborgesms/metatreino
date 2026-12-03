@@ -79,20 +79,45 @@
     return { docs, size: docs.length, empty: !docs.length, forEach: f=>docs.forEach(f), docChanges: ()=>docs.map(d=>({ type:'added', doc:d })), metadata:{ fromCache:false } };
   }
   const atraso = ()=>new Promise(r=>setTimeout(r, window.__mockAtraso || 5));
+  // RC 19: gravações aplicadas de forma ATÔMICA (lote/transação inteira ou nada) e, se o teste instalar
+  // window.__mockRegras(lista), conferidas como as regras do Firestore: devolve texto => permission-denied.
+  function _upd(path, d){
+    if(FS[path] === undefined) throw Object.assign(new Error('No document to update: ' + path), { code:'not-found' });
+    const plano = {}; Object.keys(d).forEach(k=>{ const ps = k.split('.'); let o = plano; ps.slice(0,-1).forEach(p=>{ o[p] = o[p] && typeof o[p]==='object' && !o[p].__sent ? o[p] : {}; o = o[p]; }); o[ps[ps.length-1]] = d[k]; });
+    valida(plano, '', false);
+    const base = clona(FS[path]);
+    Object.keys(d).forEach(k=>{ const ps = k.split('.'); let o = base; ps.slice(0,-1).forEach(p=>{ if(!o[p] || typeof o[p] !== 'object') o[p] = {}; o = o[p]; }); const ult = ps[ps.length-1]; const v = d[k]; if(v && v.__sent === 'del') delete o[ult]; else o[ult] = aplicaSent(o[ult], v); });
+    FS[path] = base;
+  }
+  function aplicaAtomico(ops){   // ops: [{tipo:'set'|'update'|'delete', path, d, o}]
+    const antes = {}; ops.forEach(op=>{ if(!(op.path in antes)) antes[op.path] = FS[op.path] === undefined ? undefined : clona(FS[op.path]); });
+    const volta = ()=>{ Object.keys(antes).forEach(k=>{ if(antes[k] === undefined) delete FS[k]; else FS[k] = antes[k]; }); };
+    try{
+      ops.forEach(op=>{
+        window.__mockLog.push([op.tipo, op.path]);
+        if(op.tipo === 'set'){ valida(op.d, '', false); FS[op.path] = op.o && op.o.merge ? mescla(FS[op.path], op.d) : aplicaSent(undefined, op.d); }
+        else if(op.tipo === 'update') _upd(op.path, op.d);
+        else delete FS[op.path];
+      });
+      if(typeof window.__mockRegras === 'function'){
+        const lista = Object.keys(antes).map(k=>({ path:k, antes:antes[k], depois: FS[k] === undefined ? undefined : clona(FS[k]), tipos: ops.filter(o=>o.path===k).map(o=>o.tipo) }));
+        const r = window.__mockRegras(lista, { antes:k=>(k in antes ? antes[k] : (FS[k] === undefined ? undefined : clona(FS[k]))), depois:k=>(FS[k] === undefined ? undefined : clona(FS[k])) });
+        if(r){ (window.__mockNegados = window.__mockNegados || []).push(r); throw Object.assign(new Error('Missing or insufficient permissions. (' + r + ')'), { code:'permission-denied' }); }
+      }
+    }catch(e){ volta(); throw e; }
+    persist(); Object.keys(antes).forEach(avisa);
+  }
+  window.__mockAplicaAtomico = aplicaAtomico;
+  function _leit(tipo, path){ if(typeof window.__mockRegrasLeitura !== 'function') return; const r = window.__mockRegrasLeitura(tipo, path); if(r){ (window.__mockNegados = window.__mockNegados || []).push(r); throw Object.assign(new Error('Missing or insufficient permissions. (' + r + ')'), { code:'permission-denied' }); } }
   class DocRef {
     constructor(path){ this.path = path; this.id = path.split('/').pop(); }
     collection(n){ return new ColRef(this.path + '/' + n); }
     get parent(){ return new ColRef(this.path.split('/').slice(0,-1).join('/')); }
-    async get(){ await atraso(); if(window.__MOCK_OFFLINE) throw Object.assign(new Error('offline'), { code:'unavailable' }); return snapDoc(this.path); }
-    async set(d, op){ valida(d, '', false); await atraso(); window.__mockLog.push(['set', this.path]); FS[this.path] = op && op.merge ? mescla(FS[this.path], d) : aplicaSent(undefined, d); persist(); avisa(this.path); }
-    async update(d){ await atraso(); if(FS[this.path] === undefined) throw Object.assign(new Error('No document to update: ' + this.path), { code:'not-found' });
-      const plano = {}; Object.keys(d).forEach(k=>{ const ps = k.split('.'); let o = plano; ps.slice(0,-1).forEach(p=>{ o[p] = o[p] && typeof o[p]==='object' && !o[p].__sent ? o[p] : {}; o = o[p]; }); o[ps[ps.length-1]] = d[k]; });
-      valida(plano, '', false); window.__mockLog.push(['update', this.path]);
-      // update troca o valor do caminho inteiro (não mescla objetos internos, como o Firestore)
-      const base = clona(FS[this.path]);
-      Object.keys(d).forEach(k=>{ const ps = k.split('.'); let o = base; ps.slice(0,-1).forEach(p=>{ if(!o[p] || typeof o[p] !== 'object') o[p] = {}; o = o[p]; }); const ult = ps[ps.length-1]; const v = d[k]; if(v && v.__sent === 'del') delete o[ult]; else o[ult] = aplicaSent(o[ult], v); });
-      FS[this.path] = base; persist(); avisa(this.path); }
-    async delete(){ await atraso(); window.__mockLog.push(['delete', this.path]); delete FS[this.path]; persist(); avisa(this.path); }
+    async get(){ await atraso(); if(window.__MOCK_OFFLINE) throw Object.assign(new Error('offline'), { code:'unavailable' }); _leit('get', this.path); return snapDoc(this.path); }
+    async set(d, op){ valida(d, '', false); await atraso(); aplicaAtomico([{ tipo:'set', path:this.path, d, o:op }]); }
+    // update troca o valor do caminho inteiro (não mescla objetos internos, como o Firestore)
+    async update(d){ await atraso(); aplicaAtomico([{ tipo:'update', path:this.path, d }]); }
+    async delete(){ await atraso(); aplicaAtomico([{ tipo:'delete', path:this.path }]); }
     onSnapshot(a, b, c){ const cb = typeof a === 'function' ? a : b; const l = { tipo:'doc', path:this.path, cb }; ouvintes.push(l); setTimeout(()=>{ try{ cb(snapDoc(this.path)); }catch(e){ console.log(e); } }, 10); return ()=>{ const i = ouvintes.indexOf(l); if(i>=0) ouvintes.splice(i,1); }; }
   }
   class ColRef {
@@ -103,14 +128,27 @@
     orderBy(c, dir){ return new ColRef(this.path, Object.assign({}, this.q, { ob:[c, dir] })); }
     limit(n){ return new ColRef(this.path, Object.assign({}, this.q, { lim:n })); }
     startAfter(){ return this; }
-    async get(){ await atraso(); return snapCol(this.q); }
+    async get(){ await atraso(); _leit('list', this.path); return snapCol(this.q); }
     onSnapshot(a, b){ const cb = typeof a === 'function' ? a : b; const l = { tipo:'col', path:this.path, q:this.q, cb }; ouvintes.push(l); setTimeout(()=>cb(snapCol(this.q)), 10); return ()=>{ const i = ouvintes.indexOf(l); if(i>=0) ouvintes.splice(i,1); }; }
   }
   const fsInst = {
     collection: p=>new ColRef(p), doc: p=>new DocRef(p),
     enablePersistence: ()=>Promise.resolve(),
-    batch(){ const ops = []; return { set:(r,d,o)=>ops.push(()=>r.set(d,o)), update:(r,d)=>ops.push(()=>r.update(d)), delete:r=>ops.push(()=>r.delete()), commit: async ()=>{ for(const f of ops) await f(); } }; },
-    runTransaction: async f=>f({ get:r=>r.get(), set:(r,d,o)=>r.set(d,o), update:(r,d)=>r.update(d), delete:r=>r.delete() }),
+    batch(){ const ops = []; return { set:(r,d,o)=>{ ops.push({ tipo:'set', path:r.path, d, o }); }, update:(r,d)=>{ ops.push({ tipo:'update', path:r.path, d }); }, delete:r=>{ ops.push({ tipo:'delete', path:r.path }); }, commit: async ()=>{ await atraso(); if(window.__MOCK_OFFLINE) throw Object.assign(new Error('offline'), { code:'unavailable' }); aplicaAtomico(ops); } }; },
+    // transação como a do SDK: lê, junta as gravações, confere se o que foi lido mudou (se mudou, roda de novo, até 5x)
+    runTransaction: async f=>{
+      for(let tent = 0; tent < 5; tent++){
+        const lidos = {}, ops = [];
+        const tx = { get: async r=>{ const s = await r.get(); lidos[r.path] = JSON.stringify(FS[r.path] === undefined ? null : FS[r.path]); return s; },
+          set:(r,d,o)=>{ ops.push({ tipo:'set', path:r.path, d, o }); return tx; }, update:(r,d)=>{ ops.push({ tipo:'update', path:r.path, d }); return tx; }, delete:r=>{ ops.push({ tipo:'delete', path:r.path }); return tx; } };
+        const res = await f(tx);
+        await atraso();
+        if(Object.keys(lidos).some(k=>JSON.stringify(FS[k] === undefined ? null : FS[k]) !== lidos[k])){ window.__mockRetentativas = (window.__mockRetentativas||0) + 1; continue; }
+        if(ops.length) aplicaAtomico(ops);
+        return res;
+      }
+      throw Object.assign(new Error('Transaction failed: too much contention'), { code:'aborted' });
+    },
     settings(){}, clearPersistence: ()=>Promise.resolve(), terminate: ()=>Promise.resolve()
   };
   // ---------- auth ----------

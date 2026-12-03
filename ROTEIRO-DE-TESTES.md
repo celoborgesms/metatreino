@@ -1,6 +1,21 @@
 # Roteiro de testes em aparelho real — MetaTreino Beta 42
 
-Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. As regras do Firestore não mudaram nesta versão.
+Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
+
+## 00000. 2027 RC 19, em aparelho real
+**Antes:** publique o bloco de `firestore.rules.cupons-rc19` (acrescentado às regras atuais). Se puder, rode antes `testes/rc19-regras-cupons.emulador.test.js` no emulador.
+1. **Metamorfose:** recriar o plano de musculação e o de corrida. Em cada etapa o traço chega na forma e os detalhes aparecem (anilha "20 KG", halter, ficha com caixinhas marcadas, kettlebell "16 KG", barra; pino com bandeira, tênis com cadarço e sola, pista com raias, cronômetro com ponteiro girando). Sem coração. Termina no M. Conferir num Android intermediário se fica fluido e se os traços finos aparecem nítidos.
+2. **Natal:** fechar o app de vez e abrir num dia de dezembro: primeiro a abertura da montanha (igual), depois, sem salto, a cena de Natal com a montanha e a bandeira M, estrela de Belém, manjedoura e árvore, com "Tempo de Natal". Fechar e abrir de novo no mesmo dia: não repete. Mudar a data para 25/12: "Feliz Natal!" com a mensagem completa. Conferir a bandeira em 2 ou 3 temas (cor do tema).
+3. **Durante treino:** com séries abertas no treino de hoje ou com o descanso rodando, ir ao Início: a animação NÃO aparece; ela espera ficar livre.
+4. **Ano Novo:** 26/12 e 31/12: "2027 · Um novo ciclo se aproxima" (sem "Feliz Ano Novo"). 31/12 às 23:59 com o Início aberto: logo depois da meia-noite, "Feliz Ano Novo!". 5/1: ainda aparece. 6/1: só a abertura normal.
+4b. Perfil › "Animações de datas especiais": desligar → não aparece; "Ver agora" mostra a de hoje.
+5. "Reduzir movimento" (iPhone) / "Remover animações" (Android): as cenas aparecem paradas.
+6. Voltar a data para automática.
+7. **Cupons (administrador):** Painel › Cupons promocionais › criar BEMVINDO2027 (30 dias, limite 2, sem encerramento). Conferir a lista (status, validade, 0 de 2, restam 2, data de criação).
+8. **Cupons (aluno, conta de teste com e-mail verificado):** Planos › "Tenho um cupom" › BEMVINDO2027 → Premium +30 dias. Usar de novo: "Você já usou este cupom". Segunda conta: usa (1 de 2 → 2 de 2). Terceira conta: "atingiu o limite de pessoas".
+9. Administrador: abrir o cupom → aparecem os e-mails e as datas. Cancelar → aluno novo não consegue; quem usou continua Premium. Reativar. Excluir → fica em "Excluídos com histórico", lista de quem usou continua.
+10. Um cupom individual antigo (8 caracteres) ainda funciona.
+11. **Aniversário:** com a data de nascimento de hoje, abrir o Início, ir a outra aba e voltar 3 vezes: sem erro, cartão novo.
 
 ## 00000. 2027 RC 18 — ajuste dos carregamentos, em aparelho real
 1. Fechar o app de vez e abrir: a montanha é desenhada, a bandeira sobe e o M aparece (~2,5 s, dá para ver inteira). Tocar durante a animação não corta. Depois, a passagem para o app é suave.

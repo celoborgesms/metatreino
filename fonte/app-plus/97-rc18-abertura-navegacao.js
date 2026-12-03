@@ -116,16 +116,55 @@ function _mfArco(cx, cy, r, a0, a1, n){ const p = []; for(let i=0;i<=n;i++){ con
 function _mfRet(x0, y0, x1, y1, r){ return [..._mfArco(x1-r, y0+r, r, -90, 0, 6), ..._mfArco(x1-r, y1-r, r, 0, 90, 6), ..._mfArco(x0+r, y1-r, r, 90, 180, 6), ..._mfArco(x0+r, y0+r, r, 180, 270, 6)]; }
 const MT_FORMAS = {
   anilha: ()=>[..._mfArco(50,50,36,-90,270,48), [50,40], ..._mfArco(50,50,10,-90,-450,20), [50,14]],
-  halter: ()=>[[10,30],[24,30],[24,45],[76,45],[76,30],[90,30],[90,70],[76,70],[76,55],[24,55],[24,70],[10,70]],
-  barra: ()=>[[4,46],[13,46],[13,24],[23,24],[23,46],[77,46],[77,24],[87,24],[87,46],[96,46],[96,54],[87,54],[87,76],[77,76],[77,54],[23,54],[23,76],[13,76],[13,54],[4,54]],
+  halter: ()=>[[6,22],[16,22],[16,30],[23,30],[23,40],[27,40],[27,45.5],[73,45.5],[73,40],[77,40],[77,30],[84,30],[84,22],[94,22],[94,78],[84,78],[84,70],[77,70],[77,60],[73,60],[73,54.5],[27,54.5],[27,60],[23,60],[23,70],[16,70],[16,78],[6,78]],
+  barra: ()=>[[2,47],[10,47],[10,40],[14,40],[14,24],[22,24],[22,30],[27,30],[27,40],[31,40],[31,47.5],[69,47.5],[69,40],[73,40],[73,30],[78,30],[78,24],[86,24],[86,40],[90,40],[90,47],[98,47],[98,53],[90,53],[90,60],[86,60],[86,76],[78,76],[78,70],[73,70],[73,60],[69,60],[69,52.5],[31,52.5],[31,60],[27,60],[27,70],[22,70],[22,76],[14,76],[14,60],[10,60],[10,53],[2,53]],
   kettlebell: ()=>[..._mfArco(50,62,27,-60,240,36), [35,30], ..._mfArco(50,30,15,180,360,16), [63.5,38.6]],
   ficha: ()=>[[40,16],[40,11],[60,11],[60,16], ..._mfRet(22,16,78,90,7).slice(0)],
-  pino: ()=>[..._mfArco(50,40,24,150,390,40), [50,90]],
-  tenis: ()=>[[10,73],[7,65],[8,55],[13,48],[24,47],[34,50],[41,41],[49,33],[57,35],[61,43],[73,49],[85,54],[93,60],[96,67],[92,73],[70,75],[40,75]],
+  pino: ()=>[..._mfArco(50,38,26,150,390,40), [50,92]],
+  tenis: ()=>[[10,74],[8,66],[8,56],[9,46],[12,37],[17,36],[24,39],[32,40],[39,36],[44,30],[49,27],[54,30],[58,38],[63,46],[72,51],[84,56],[93,60],[96,66],[94,71],[88,74]],
   pista: ()=>[..._mfArco(30,50,22,90,270,22), ..._mfArco(70,50,22,-90,90,22)],
   cronometro: ()=>[..._mfArco(50,56,30,-80,260,44), [44.8,22],[43,22],[43,15],[57,15],[57,22],[55.2,22]],
-  coracao: ()=>{ const p = []; for(let i=0;i<60;i++){ const t = i/60*2*Math.PI; const x = 16*Math.sin(t)**3, y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t); p.push([50 + x*2.4, 47 - y*2.4]); } return p; },
   m: ()=>[[18,82],[18,20],[32,20],[50,48],[68,20],[82,20],[82,82],[69,82],[69,42],[54,66],[46,66],[31,42],[31,82]]
+};
+// RC 19: depois que o traço chega na forma, os detalhes internos do objeto se desenham (linhas finas, preenchimentos
+// sutis, mostrador com ponteiros) — o objeto fica reconhecível, não uma sombra. Classes: .d = traço que se desenha,
+// .fino = traço secundário, .f = preenchimento sutil, .fu = "furo" na cor do fundo, .mf-tx = texto pequeno.
+const _mfCk = (x,y)=>`<rect class="f forte" x="${x}" y="${y}" width="3" height="3"/>`;
+const _mfPista = r=>`M${30} ${50-r}H70A${r} ${r} 0 0 1 70 ${50+r}H30A${r} ${r} 0 0 1 30 ${50-r}Z`;
+const MT_DETALHES = {
+  anilha: `<circle class="f" cx="50" cy="50" r="36"/><circle class="d" cx="50" cy="50" r="29"/><circle class="d fino" cx="50" cy="50" r="16.5"/>
+    ${[0,120,240].map(a=>`<rect class="d" x="44" y="22.5" width="12" height="5" rx="2.5" transform="rotate(${a} 50 50)"/>`).join('')}
+    <text class="mf-tx" x="50" y="75.5" text-anchor="middle">20 KG</text>`,
+  halter: `<rect class="f" x="6" y="22" width="10" height="56" rx="1.5"/><rect class="f" x="84" y="22" width="10" height="56" rx="1.5"/>
+    <path class="d fino" d="M9.5 26V74M90.5 26V74M19.5 33V67M80.5 33V67"/>
+    <path class="d" d="M27 45.5V54.5M73 45.5V54.5"/>
+    <path class="d fino" d="M35 47.5v5M39 47.5v5M43 47.5v5M47 47.5v5M53 47.5v5M57 47.5v5M61 47.5v5M65 47.5v5"/>`,
+  barra: `<rect class="f" x="14" y="24" width="8" height="52" rx="1.2"/><rect class="f" x="78" y="24" width="8" height="52" rx="1.2"/>
+    <path class="d fino" d="M17.5 28V72M82.5 28V72M24.5 33V67M75.5 33V67"/>
+    <path class="d" d="M31 47.5V52.5M69 47.5V52.5M6 47V53M94 47V53"/>
+    <path class="d fino" d="M38 48.5v3M42 48.5v3M46 48.5v3M54 48.5v3M58 48.5v3M62 48.5v3"/>`,
+  kettlebell: `<circle class="f" cx="50" cy="62" r="27"/><path class="fu" d="M41 39V31.5A9 9 0 0 1 59 31.5V39Z"/><path class="d" d="M41 39V31.5A9 9 0 0 1 59 31.5V39"/>
+    <path class="d fino" d="M32 60A18 18 0 0 1 41 46"/><path class="d" d="M38 88.5H62"/>
+    <text class="mf-tx" x="50" y="70" text-anchor="middle">16 KG</text>`,
+  ficha: `<rect class="f" x="22" y="16" width="56" height="74" rx="7"/><rect class="d" x="38" y="7.5" width="24" height="10" rx="3"/><circle class="fu" cx="50" cy="11" r="1.6"/>
+    <path class="d" d="M30 26.5H70"/>
+    ${[0,1,2,3].map(i=>{ const y = 38 + i*13; return `<rect class="d" x="30" y="${y-4}" width="8" height="8" rx="1.6"/>${i<2?`<path class="d" d="M31.6 ${y} l2 2.2 3.4-4.2"/>`:''}<path class="d fino" d="M43 ${y-1.5}h${i%2?20:26}M43 ${y+2}h${i%2?12:16}"/>`; }).join('')}`,
+  pino: `<circle class="f" cx="50" cy="38" r="26"/><circle class="fu" cx="50" cy="38" r="15"/><circle class="d fino" cx="50" cy="38" r="15"/>
+    <path class="d" d="M44 49V27"/><rect class="d" x="44" y="27" width="12" height="9"/>${_mfCk(44,27)}${_mfCk(50,27)}${_mfCk(47,30)}${_mfCk(53,30)}${_mfCk(44,33)}${_mfCk(50,33)}
+    <path class="d fino" d="M40 92h20"/>`,
+  tenis: `<path class="f" d="M10 74 8 66 8 56 9 46 12 37 17 36 24 39 32 40 39 36 44 30 49 27 54 30 58 38 63 46 72 51 84 56 93 60 96 66 94 71 88 74Z"/>
+    <path class="d" d="M8.5 66C40 67.5 70 67.5 95.5 65.5"/><path class="d fino" d="M16 74v-3.5M24 74v-3.5M32 74v-3.5M40 74v-3.5M48 74v-3.5M56 74v-3.5M64 74v-3.5M72 74v-3.5M80 74v-3.5"/>
+    <path class="d" d="M47 33l7 3.5M49 38.5l7 3M52 44l7 2.5M54 33.5l-6 6M56 38l-6 6"/>
+    <circle class="d fino" cx="47" cy="33" r="1"/><circle class="d fino" cx="49" cy="38.5" r="1"/><circle class="d fino" cx="52" cy="44" r="1"/>
+    <path class="d" d="M12 37l-1.5-6 5 1 1.5 4"/><path class="d fino" d="M14 56C26 55 36 51 44 46M16 61C30 60 42 56 50 50"/><path class="d fino" d="M84 57c-2 3-2 6 0 9"/>`,
+  pista: `<path class="f" d="${_mfPista(22)}"/><path class="fu" d="${_mfPista(10)}"/><path class="d fino" d="${_mfPista(16)}"/><path class="d" d="${_mfPista(10)}"/>
+    <rect class="f forte" x="47" y="28" width="3" height="3"/><rect class="f forte" x="50" y="31" width="3" height="3"/><rect class="f forte" x="47" y="34" width="3" height="3"/><rect class="f forte" x="50" y="37" width="3" height="3"/>
+    <path class="d fino" d="M47 28V40M53 28V40"/>`,
+  cronometro: `<circle class="f" cx="50" cy="56" r="30"/><circle class="fu" cx="50" cy="56" r="24"/><circle class="d fino" cx="50" cy="56" r="24"/>
+    <path class="d" d="${Array.from({length:12},(_,i)=>{ const a = i*30*Math.PI/180, r1 = i%3 ? 21 : 18.5, r2 = 23; return `M${(50+r1*Math.sin(a)).toFixed(2)} ${(56-r1*Math.cos(a)).toFixed(2)}L${(50+r2*Math.sin(a)).toFixed(2)} ${(56-r2*Math.cos(a)).toFixed(2)}`; }).join('')}"/>
+    <path class="d" d="M72 33l4-4"/>
+    <line class="mf-pont mf-pont-m" x1="50" y1="56" x2="50" y2="42"/><line class="mf-pont mf-pont-s" x1="50" y1="60" x2="50" y2="36"/><circle class="mf-centro" cx="50" cy="56" r="1.8"/>`,
+  m: ''
 };
 // reamostra um contorno fechado em N pontos igualmente espaçados (por comprimento)
 function _mfAmostra(pts, n){
@@ -164,8 +203,8 @@ function _mtMorfo(path){
 }
 // objeto de cada etapa, pelo tipo real da etapa; sem repetir o anterior
 const MT_MF_LIFT = { '🎯':'anilha', '🏋️':'halter', '📅':'ficha', '🧠':'kettlebell', '📊':'barra', '🧩':'anilha' };
-const MT_MF_RUN = { '🎯':'pino', '🏃':'tenis', '🛣️':'pista', '📅':'cronometro', '🏁':'pino', '🧩':'coracao' };
-const MT_MF_RESERVA = { lift:['anilha','halter','barra','kettlebell','ficha'], run:['pino','tenis','pista','cronometro','coracao'] };
+const MT_MF_RUN = { '🎯':'pino', '🏃':'tenis', '🛣️':'pista', '📅':'cronometro', '🏁':'pino', '🧩':'cronometro' };
+const MT_MF_RESERVA = { lift:['anilha','halter','barra','kettlebell','ficha'], run:['pino','tenis','pista','cronometro'] };   // RC 19: sem o coração
 function _mtFormasDasEtapas(mod, vis){
   const T = mod === 'run' ? MT_MF_RUN : MT_MF_LIFT; const usadas = []; let ant = null;
   return vis.map(s=>{
@@ -199,18 +238,24 @@ if(typeof window.runBuildingScreen === 'function'){
       const formas = _mtFormasDasEtapas(mod, vis);
       ov.innerHTML = `<div class="mf-box">
         <div class="mf-cab"><span class="mf-marca">METATREINO</span><span class="mf-tag">${mod === 'run' ? 'Plano de corrida' : 'Plano de musculação'}</span></div>
-        <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><circle class="mf-orbita" cx="50" cy="50" r="56"/><path class="mf-forma" d=""/></svg></div>
+        <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><circle class="mf-orbita" cx="50" cy="50" r="56"/><path class="mf-forma" d=""/><g class="mf-det"></g></svg></div>
         <div class="mf-txt"><div class="mf-fase"></div><div class="mf-real"></div></div>
         <div class="mf-pontos">${vis.map(()=>'<i></i>').join('')}</div>
         <div class="mf-fim"><div class="mf-fim-nome">METATREINO</div><div class="mf-fim-t">${mod === 'run' ? 'Seu plano de corrida está pronto' : 'Sua ficha está pronta'}</div><div class="mf-fim-r">${mtEsc(_mtResumoPlano(mod))}</div></div>
       </div>`;
       document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add('on'));
       const morfo = _mtMorfo(ov.querySelector('.mf-forma'));
+      const det = ov.querySelector('.mf-det'); let detT = 0;
+      const detalhes = (k, atraso)=>{   // apaga os detalhes do objeto anterior e desenha os do novo quando o traço chega
+        clearTimeout(detT); det.classList.remove('on');
+        detT = setTimeout(()=>{ det.innerHTML = MT_DETALHES[k] || ''; det.querySelectorAll('.d').forEach((el,j)=>{ el.setAttribute('pathLength', '1'); el.style.transitionDelay = (j*45) + 'ms'; });
+          void det.getBoundingClientRect(); requestAnimationFrame(()=>det.classList.add('on')); }, atraso);
+      };
       const fase = ov.querySelector('.mf-fase'), real = ov.querySelector('.mf-real'), pontos = [...ov.querySelectorAll('.mf-pontos i')];
       const troca = (el, html)=>{ el.classList.remove('mf-entra'); void el.offsetWidth; el.innerHTML = html; el.classList.add('mf-entra'); };
       const mostra = i=>{
         const s = vis[i] || {}; const ultimo = i === vis.length - 1;
-        morfo.para(formas[i] || 'm', i === 0 ? 0 : 950);
+        morfo.para(formas[i] || 'm', i === 0 ? 0 : 950); detalhes(formas[i] || 'm', i === 0 ? 80 : 820);
         troca(fase, mtEsc(_mtFaseDe(mod, s))); troca(real, String(s.txt || ''));   // texto real da etapa (vem do app)
         pontos.forEach((p,j)=>{ p.classList.toggle('ok', j < i); p.classList.toggle('now', j === i); });
         if(ultimo){
@@ -336,10 +381,13 @@ window.mtAniversarioDesenha = function(){
     const i = new Date().getFullYear() % 5;
     const n = `${total} ${total === 1 ? 'treino registrado' : 'treinos registrados'}`;
     const msg = total > 0 ? BDAY2_COM[i](n) : BDAY2_SEM[i]();
-    const chave = nome + '|' + msg;
-    if(card.dataset.bd2 === chave) return;
+    const chave = nome + '|' + msg, txt = msg.charAt(0).toUpperCase() + msg.slice(1);
+    // RC 19: o renderHome antigo (app.js) escreve em #bday-title e #bday-msg a cada visita ao Início; os dois
+    // continuam existindo (o título fica oculto) e a mensagem nova é reposta — antes, no dia do aniversário,
+    // a segunda visita ao Início dava erro por falta do #bday-title.
+    if(card.dataset.bd2 === chave && $('bday-title')){ const m = $('bday-msg'); if(m && m.textContent !== txt) m.textContent = txt; return; }
     card.dataset.bd2 = chave; card.className = 'card bd2-card'; card.removeAttribute('style');
-    card.innerHTML = `${BDAY2_ARTE}<div class="bd2-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><p id="bday-msg">${mtEsc(msg.charAt(0).toUpperCase() + msg.slice(1))}</p></div>`;
+    card.innerHTML = `${BDAY2_ARTE}<div class="bd2-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><span id="bday-title" hidden></span><p id="bday-msg">${mtEsc(txt)}</p></div>`;
   }catch(e){ console.log('aniversário (RC 18):', e); }
 };
 
@@ -392,6 +440,21 @@ s.textContent = `
 .mf-orbita{fill:none;stroke:color-mix(in srgb,var(--text,#fff) 12%,transparent);stroke-width:.6;stroke-dasharray:1.2 5.2;transform-origin:50px 50px;animation:mfGira 24s linear infinite}
 .mf-forma{fill:rgba(var(--primary-rgb,255,106,43),.07);stroke:var(--primary,#ff6a2b);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(var(--primary-rgb,255,106,43),.35));transition:fill .8s ease}
 .mf-pronto .mf-forma{fill:var(--primary,#ff6a2b)}
+/* RC 19: detalhes internos dos objetos */
+.mf-det .d{fill:none;stroke:var(--primary,#ff6a2b);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .6s ease}
+.mf-det .d.fino{stroke-width:.9;stroke-opacity:.75}
+.mf-det .f{fill:rgba(var(--primary-rgb,255,106,43),.10);stroke:none;opacity:0;transition:opacity .6s ease}
+.mf-det .f.forte{fill:var(--primary,#ff6a2b);fill-opacity:.85}
+.mf-det .fu{fill:var(--bg,#0b0e12);stroke:none;opacity:0;transition:opacity .4s ease}
+.mf-det .mf-tx{fill:var(--primary-2,var(--primary,#ff6a2b));font:800 6.2px/1 Outfit,system-ui,sans-serif;letter-spacing:.06em;opacity:0;transition:opacity .6s ease .35s}
+.mf-det .mf-pont{stroke:var(--text-strong,#fff);stroke-linecap:round;opacity:0;transition:opacity .4s ease .3s;transform-box:fill-box;transform-origin:50% 100%}
+.mf-det .mf-pont-s{transform-origin:50% 83.33%}
+.mf-det .mf-pont-m{stroke-width:1.8}.mf-det .mf-pont-s{stroke-width:.9;stroke:var(--primary-2,var(--primary,#ff6a2b))}
+.mf-det .mf-centro{fill:var(--text-strong,#fff);opacity:0;transition:opacity .4s ease .3s}
+.mf-det.on .d{stroke-dashoffset:0}
+.mf-det.on .f,.mf-det.on .fu,.mf-det.on .mf-tx,.mf-det.on .mf-pont,.mf-det.on .mf-centro{opacity:1}
+.mf-det.on .mf-pont-s{animation:mfGira 2.4s linear infinite}
+.mf-det.on .mf-pont-m{animation:mfGira 28s linear infinite}
 .mf-txt{min-height:92px;display:grid;align-content:start;gap:8px}
 .mf-fase{font:800 21px/1.2 Outfit,system-ui,sans-serif;letter-spacing:-.01em;color:var(--text-strong,#fff)}
 .mf-real{font-size:14px;line-height:1.45;color:var(--text-dim,#aab);max-width:32ch;margin:0 auto}
@@ -415,7 +478,7 @@ s.textContent = `
 @keyframes mfGira{to{transform:rotate(360deg)}}
 @keyframes mfRespira{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
 @media (max-height:640px){.mf-palco{width:min(44vw,170px)}.mf-box{gap:12px}.mf-fase{font-size:19px}}
-@media (prefers-reduced-motion:reduce){.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
+@media (prefers-reduced-motion:reduce){.mf-det .d,.mf-det .f,.mf-det .fu,.mf-det .mf-tx{transition:none}.mf-det.on .mf-pont-s,.mf-det.on .mf-pont-m{animation:none}.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
 /* bandeira do Início com M */
 #app-deco .c-bandm,.c-bandm{stroke:var(--bg,#0b0e12);fill:none}
 /* carregamento por etapas */

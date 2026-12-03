@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 18 — app-plus.js
+// MetaTreino 2027 RC 19 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.18' };
+const MTP = { versao: '2027-rc.19' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -28344,16 +28344,55 @@ function _mfArco(cx, cy, r, a0, a1, n){ const p = []; for(let i=0;i<=n;i++){ con
 function _mfRet(x0, y0, x1, y1, r){ return [..._mfArco(x1-r, y0+r, r, -90, 0, 6), ..._mfArco(x1-r, y1-r, r, 0, 90, 6), ..._mfArco(x0+r, y1-r, r, 90, 180, 6), ..._mfArco(x0+r, y0+r, r, 180, 270, 6)]; }
 const MT_FORMAS = {
   anilha: ()=>[..._mfArco(50,50,36,-90,270,48), [50,40], ..._mfArco(50,50,10,-90,-450,20), [50,14]],
-  halter: ()=>[[10,30],[24,30],[24,45],[76,45],[76,30],[90,30],[90,70],[76,70],[76,55],[24,55],[24,70],[10,70]],
-  barra: ()=>[[4,46],[13,46],[13,24],[23,24],[23,46],[77,46],[77,24],[87,24],[87,46],[96,46],[96,54],[87,54],[87,76],[77,76],[77,54],[23,54],[23,76],[13,76],[13,54],[4,54]],
+  halter: ()=>[[6,22],[16,22],[16,30],[23,30],[23,40],[27,40],[27,45.5],[73,45.5],[73,40],[77,40],[77,30],[84,30],[84,22],[94,22],[94,78],[84,78],[84,70],[77,70],[77,60],[73,60],[73,54.5],[27,54.5],[27,60],[23,60],[23,70],[16,70],[16,78],[6,78]],
+  barra: ()=>[[2,47],[10,47],[10,40],[14,40],[14,24],[22,24],[22,30],[27,30],[27,40],[31,40],[31,47.5],[69,47.5],[69,40],[73,40],[73,30],[78,30],[78,24],[86,24],[86,40],[90,40],[90,47],[98,47],[98,53],[90,53],[90,60],[86,60],[86,76],[78,76],[78,70],[73,70],[73,60],[69,60],[69,52.5],[31,52.5],[31,60],[27,60],[27,70],[22,70],[22,76],[14,76],[14,60],[10,60],[10,53],[2,53]],
   kettlebell: ()=>[..._mfArco(50,62,27,-60,240,36), [35,30], ..._mfArco(50,30,15,180,360,16), [63.5,38.6]],
   ficha: ()=>[[40,16],[40,11],[60,11],[60,16], ..._mfRet(22,16,78,90,7).slice(0)],
-  pino: ()=>[..._mfArco(50,40,24,150,390,40), [50,90]],
-  tenis: ()=>[[10,73],[7,65],[8,55],[13,48],[24,47],[34,50],[41,41],[49,33],[57,35],[61,43],[73,49],[85,54],[93,60],[96,67],[92,73],[70,75],[40,75]],
+  pino: ()=>[..._mfArco(50,38,26,150,390,40), [50,92]],
+  tenis: ()=>[[10,74],[8,66],[8,56],[9,46],[12,37],[17,36],[24,39],[32,40],[39,36],[44,30],[49,27],[54,30],[58,38],[63,46],[72,51],[84,56],[93,60],[96,66],[94,71],[88,74]],
   pista: ()=>[..._mfArco(30,50,22,90,270,22), ..._mfArco(70,50,22,-90,90,22)],
   cronometro: ()=>[..._mfArco(50,56,30,-80,260,44), [44.8,22],[43,22],[43,15],[57,15],[57,22],[55.2,22]],
-  coracao: ()=>{ const p = []; for(let i=0;i<60;i++){ const t = i/60*2*Math.PI; const x = 16*Math.sin(t)**3, y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t); p.push([50 + x*2.4, 47 - y*2.4]); } return p; },
   m: ()=>[[18,82],[18,20],[32,20],[50,48],[68,20],[82,20],[82,82],[69,82],[69,42],[54,66],[46,66],[31,42],[31,82]]
+};
+// RC 19: depois que o traço chega na forma, os detalhes internos do objeto se desenham (linhas finas, preenchimentos
+// sutis, mostrador com ponteiros) — o objeto fica reconhecível, não uma sombra. Classes: .d = traço que se desenha,
+// .fino = traço secundário, .f = preenchimento sutil, .fu = "furo" na cor do fundo, .mf-tx = texto pequeno.
+const _mfCk = (x,y)=>`<rect class="f forte" x="${x}" y="${y}" width="3" height="3"/>`;
+const _mfPista = r=>`M${30} ${50-r}H70A${r} ${r} 0 0 1 70 ${50+r}H30A${r} ${r} 0 0 1 30 ${50-r}Z`;
+const MT_DETALHES = {
+  anilha: `<circle class="f" cx="50" cy="50" r="36"/><circle class="d" cx="50" cy="50" r="29"/><circle class="d fino" cx="50" cy="50" r="16.5"/>
+    ${[0,120,240].map(a=>`<rect class="d" x="44" y="22.5" width="12" height="5" rx="2.5" transform="rotate(${a} 50 50)"/>`).join('')}
+    <text class="mf-tx" x="50" y="75.5" text-anchor="middle">20 KG</text>`,
+  halter: `<rect class="f" x="6" y="22" width="10" height="56" rx="1.5"/><rect class="f" x="84" y="22" width="10" height="56" rx="1.5"/>
+    <path class="d fino" d="M9.5 26V74M90.5 26V74M19.5 33V67M80.5 33V67"/>
+    <path class="d" d="M27 45.5V54.5M73 45.5V54.5"/>
+    <path class="d fino" d="M35 47.5v5M39 47.5v5M43 47.5v5M47 47.5v5M53 47.5v5M57 47.5v5M61 47.5v5M65 47.5v5"/>`,
+  barra: `<rect class="f" x="14" y="24" width="8" height="52" rx="1.2"/><rect class="f" x="78" y="24" width="8" height="52" rx="1.2"/>
+    <path class="d fino" d="M17.5 28V72M82.5 28V72M24.5 33V67M75.5 33V67"/>
+    <path class="d" d="M31 47.5V52.5M69 47.5V52.5M6 47V53M94 47V53"/>
+    <path class="d fino" d="M38 48.5v3M42 48.5v3M46 48.5v3M54 48.5v3M58 48.5v3M62 48.5v3"/>`,
+  kettlebell: `<circle class="f" cx="50" cy="62" r="27"/><path class="fu" d="M41 39V31.5A9 9 0 0 1 59 31.5V39Z"/><path class="d" d="M41 39V31.5A9 9 0 0 1 59 31.5V39"/>
+    <path class="d fino" d="M32 60A18 18 0 0 1 41 46"/><path class="d" d="M38 88.5H62"/>
+    <text class="mf-tx" x="50" y="70" text-anchor="middle">16 KG</text>`,
+  ficha: `<rect class="f" x="22" y="16" width="56" height="74" rx="7"/><rect class="d" x="38" y="7.5" width="24" height="10" rx="3"/><circle class="fu" cx="50" cy="11" r="1.6"/>
+    <path class="d" d="M30 26.5H70"/>
+    ${[0,1,2,3].map(i=>{ const y = 38 + i*13; return `<rect class="d" x="30" y="${y-4}" width="8" height="8" rx="1.6"/>${i<2?`<path class="d" d="M31.6 ${y} l2 2.2 3.4-4.2"/>`:''}<path class="d fino" d="M43 ${y-1.5}h${i%2?20:26}M43 ${y+2}h${i%2?12:16}"/>`; }).join('')}`,
+  pino: `<circle class="f" cx="50" cy="38" r="26"/><circle class="fu" cx="50" cy="38" r="15"/><circle class="d fino" cx="50" cy="38" r="15"/>
+    <path class="d" d="M44 49V27"/><rect class="d" x="44" y="27" width="12" height="9"/>${_mfCk(44,27)}${_mfCk(50,27)}${_mfCk(47,30)}${_mfCk(53,30)}${_mfCk(44,33)}${_mfCk(50,33)}
+    <path class="d fino" d="M40 92h20"/>`,
+  tenis: `<path class="f" d="M10 74 8 66 8 56 9 46 12 37 17 36 24 39 32 40 39 36 44 30 49 27 54 30 58 38 63 46 72 51 84 56 93 60 96 66 94 71 88 74Z"/>
+    <path class="d" d="M8.5 66C40 67.5 70 67.5 95.5 65.5"/><path class="d fino" d="M16 74v-3.5M24 74v-3.5M32 74v-3.5M40 74v-3.5M48 74v-3.5M56 74v-3.5M64 74v-3.5M72 74v-3.5M80 74v-3.5"/>
+    <path class="d" d="M47 33l7 3.5M49 38.5l7 3M52 44l7 2.5M54 33.5l-6 6M56 38l-6 6"/>
+    <circle class="d fino" cx="47" cy="33" r="1"/><circle class="d fino" cx="49" cy="38.5" r="1"/><circle class="d fino" cx="52" cy="44" r="1"/>
+    <path class="d" d="M12 37l-1.5-6 5 1 1.5 4"/><path class="d fino" d="M14 56C26 55 36 51 44 46M16 61C30 60 42 56 50 50"/><path class="d fino" d="M84 57c-2 3-2 6 0 9"/>`,
+  pista: `<path class="f" d="${_mfPista(22)}"/><path class="fu" d="${_mfPista(10)}"/><path class="d fino" d="${_mfPista(16)}"/><path class="d" d="${_mfPista(10)}"/>
+    <rect class="f forte" x="47" y="28" width="3" height="3"/><rect class="f forte" x="50" y="31" width="3" height="3"/><rect class="f forte" x="47" y="34" width="3" height="3"/><rect class="f forte" x="50" y="37" width="3" height="3"/>
+    <path class="d fino" d="M47 28V40M53 28V40"/>`,
+  cronometro: `<circle class="f" cx="50" cy="56" r="30"/><circle class="fu" cx="50" cy="56" r="24"/><circle class="d fino" cx="50" cy="56" r="24"/>
+    <path class="d" d="${Array.from({length:12},(_,i)=>{ const a = i*30*Math.PI/180, r1 = i%3 ? 21 : 18.5, r2 = 23; return `M${(50+r1*Math.sin(a)).toFixed(2)} ${(56-r1*Math.cos(a)).toFixed(2)}L${(50+r2*Math.sin(a)).toFixed(2)} ${(56-r2*Math.cos(a)).toFixed(2)}`; }).join('')}"/>
+    <path class="d" d="M72 33l4-4"/>
+    <line class="mf-pont mf-pont-m" x1="50" y1="56" x2="50" y2="42"/><line class="mf-pont mf-pont-s" x1="50" y1="60" x2="50" y2="36"/><circle class="mf-centro" cx="50" cy="56" r="1.8"/>`,
+  m: ''
 };
 // reamostra um contorno fechado em N pontos igualmente espaçados (por comprimento)
 function _mfAmostra(pts, n){
@@ -28392,8 +28431,8 @@ function _mtMorfo(path){
 }
 // objeto de cada etapa, pelo tipo real da etapa; sem repetir o anterior
 const MT_MF_LIFT = { '🎯':'anilha', '🏋️':'halter', '📅':'ficha', '🧠':'kettlebell', '📊':'barra', '🧩':'anilha' };
-const MT_MF_RUN = { '🎯':'pino', '🏃':'tenis', '🛣️':'pista', '📅':'cronometro', '🏁':'pino', '🧩':'coracao' };
-const MT_MF_RESERVA = { lift:['anilha','halter','barra','kettlebell','ficha'], run:['pino','tenis','pista','cronometro','coracao'] };
+const MT_MF_RUN = { '🎯':'pino', '🏃':'tenis', '🛣️':'pista', '📅':'cronometro', '🏁':'pino', '🧩':'cronometro' };
+const MT_MF_RESERVA = { lift:['anilha','halter','barra','kettlebell','ficha'], run:['pino','tenis','pista','cronometro'] };   // RC 19: sem o coração
 function _mtFormasDasEtapas(mod, vis){
   const T = mod === 'run' ? MT_MF_RUN : MT_MF_LIFT; const usadas = []; let ant = null;
   return vis.map(s=>{
@@ -28427,18 +28466,24 @@ if(typeof window.runBuildingScreen === 'function'){
       const formas = _mtFormasDasEtapas(mod, vis);
       ov.innerHTML = `<div class="mf-box">
         <div class="mf-cab"><span class="mf-marca">METATREINO</span><span class="mf-tag">${mod === 'run' ? 'Plano de corrida' : 'Plano de musculação'}</span></div>
-        <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><circle class="mf-orbita" cx="50" cy="50" r="56"/><path class="mf-forma" d=""/></svg></div>
+        <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><circle class="mf-orbita" cx="50" cy="50" r="56"/><path class="mf-forma" d=""/><g class="mf-det"></g></svg></div>
         <div class="mf-txt"><div class="mf-fase"></div><div class="mf-real"></div></div>
         <div class="mf-pontos">${vis.map(()=>'<i></i>').join('')}</div>
         <div class="mf-fim"><div class="mf-fim-nome">METATREINO</div><div class="mf-fim-t">${mod === 'run' ? 'Seu plano de corrida está pronto' : 'Sua ficha está pronta'}</div><div class="mf-fim-r">${mtEsc(_mtResumoPlano(mod))}</div></div>
       </div>`;
       document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add('on'));
       const morfo = _mtMorfo(ov.querySelector('.mf-forma'));
+      const det = ov.querySelector('.mf-det'); let detT = 0;
+      const detalhes = (k, atraso)=>{   // apaga os detalhes do objeto anterior e desenha os do novo quando o traço chega
+        clearTimeout(detT); det.classList.remove('on');
+        detT = setTimeout(()=>{ det.innerHTML = MT_DETALHES[k] || ''; det.querySelectorAll('.d').forEach((el,j)=>{ el.setAttribute('pathLength', '1'); el.style.transitionDelay = (j*45) + 'ms'; });
+          void det.getBoundingClientRect(); requestAnimationFrame(()=>det.classList.add('on')); }, atraso);
+      };
       const fase = ov.querySelector('.mf-fase'), real = ov.querySelector('.mf-real'), pontos = [...ov.querySelectorAll('.mf-pontos i')];
       const troca = (el, html)=>{ el.classList.remove('mf-entra'); void el.offsetWidth; el.innerHTML = html; el.classList.add('mf-entra'); };
       const mostra = i=>{
         const s = vis[i] || {}; const ultimo = i === vis.length - 1;
-        morfo.para(formas[i] || 'm', i === 0 ? 0 : 950);
+        morfo.para(formas[i] || 'm', i === 0 ? 0 : 950); detalhes(formas[i] || 'm', i === 0 ? 80 : 820);
         troca(fase, mtEsc(_mtFaseDe(mod, s))); troca(real, String(s.txt || ''));   // texto real da etapa (vem do app)
         pontos.forEach((p,j)=>{ p.classList.toggle('ok', j < i); p.classList.toggle('now', j === i); });
         if(ultimo){
@@ -28564,10 +28609,13 @@ window.mtAniversarioDesenha = function(){
     const i = new Date().getFullYear() % 5;
     const n = `${total} ${total === 1 ? 'treino registrado' : 'treinos registrados'}`;
     const msg = total > 0 ? BDAY2_COM[i](n) : BDAY2_SEM[i]();
-    const chave = nome + '|' + msg;
-    if(card.dataset.bd2 === chave) return;
+    const chave = nome + '|' + msg, txt = msg.charAt(0).toUpperCase() + msg.slice(1);
+    // RC 19: o renderHome antigo (app.js) escreve em #bday-title e #bday-msg a cada visita ao Início; os dois
+    // continuam existindo (o título fica oculto) e a mensagem nova é reposta — antes, no dia do aniversário,
+    // a segunda visita ao Início dava erro por falta do #bday-title.
+    if(card.dataset.bd2 === chave && $('bday-title')){ const m = $('bday-msg'); if(m && m.textContent !== txt) m.textContent = txt; return; }
     card.dataset.bd2 = chave; card.className = 'card bd2-card'; card.removeAttribute('style');
-    card.innerHTML = `${BDAY2_ARTE}<div class="bd2-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><p id="bday-msg">${mtEsc(msg.charAt(0).toUpperCase() + msg.slice(1))}</p></div>`;
+    card.innerHTML = `${BDAY2_ARTE}<div class="bd2-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><span id="bday-title" hidden></span><p id="bday-msg">${mtEsc(txt)}</p></div>`;
   }catch(e){ console.log('aniversário (RC 18):', e); }
 };
 
@@ -28620,6 +28668,21 @@ s.textContent = `
 .mf-orbita{fill:none;stroke:color-mix(in srgb,var(--text,#fff) 12%,transparent);stroke-width:.6;stroke-dasharray:1.2 5.2;transform-origin:50px 50px;animation:mfGira 24s linear infinite}
 .mf-forma{fill:rgba(var(--primary-rgb,255,106,43),.07);stroke:var(--primary,#ff6a2b);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(var(--primary-rgb,255,106,43),.35));transition:fill .8s ease}
 .mf-pronto .mf-forma{fill:var(--primary,#ff6a2b)}
+/* RC 19: detalhes internos dos objetos */
+.mf-det .d{fill:none;stroke:var(--primary,#ff6a2b);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .6s ease}
+.mf-det .d.fino{stroke-width:.9;stroke-opacity:.75}
+.mf-det .f{fill:rgba(var(--primary-rgb,255,106,43),.10);stroke:none;opacity:0;transition:opacity .6s ease}
+.mf-det .f.forte{fill:var(--primary,#ff6a2b);fill-opacity:.85}
+.mf-det .fu{fill:var(--bg,#0b0e12);stroke:none;opacity:0;transition:opacity .4s ease}
+.mf-det .mf-tx{fill:var(--primary-2,var(--primary,#ff6a2b));font:800 6.2px/1 Outfit,system-ui,sans-serif;letter-spacing:.06em;opacity:0;transition:opacity .6s ease .35s}
+.mf-det .mf-pont{stroke:var(--text-strong,#fff);stroke-linecap:round;opacity:0;transition:opacity .4s ease .3s;transform-box:fill-box;transform-origin:50% 100%}
+.mf-det .mf-pont-s{transform-origin:50% 83.33%}
+.mf-det .mf-pont-m{stroke-width:1.8}.mf-det .mf-pont-s{stroke-width:.9;stroke:var(--primary-2,var(--primary,#ff6a2b))}
+.mf-det .mf-centro{fill:var(--text-strong,#fff);opacity:0;transition:opacity .4s ease .3s}
+.mf-det.on .d{stroke-dashoffset:0}
+.mf-det.on .f,.mf-det.on .fu,.mf-det.on .mf-tx,.mf-det.on .mf-pont,.mf-det.on .mf-centro{opacity:1}
+.mf-det.on .mf-pont-s{animation:mfGira 2.4s linear infinite}
+.mf-det.on .mf-pont-m{animation:mfGira 28s linear infinite}
 .mf-txt{min-height:92px;display:grid;align-content:start;gap:8px}
 .mf-fase{font:800 21px/1.2 Outfit,system-ui,sans-serif;letter-spacing:-.01em;color:var(--text-strong,#fff)}
 .mf-real{font-size:14px;line-height:1.45;color:var(--text-dim,#aab);max-width:32ch;margin:0 auto}
@@ -28643,7 +28706,7 @@ s.textContent = `
 @keyframes mfGira{to{transform:rotate(360deg)}}
 @keyframes mfRespira{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
 @media (max-height:640px){.mf-palco{width:min(44vw,170px)}.mf-box{gap:12px}.mf-fase{font-size:19px}}
-@media (prefers-reduced-motion:reduce){.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
+@media (prefers-reduced-motion:reduce){.mf-det .d,.mf-det .f,.mf-det .fu,.mf-det .mf-tx{transition:none}.mf-det.on .mf-pont-s,.mf-det.on .mf-pont-m{animation:none}.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
 /* bandeira do Início com M */
 #app-deco .c-bandm,.c-bandm{stroke:var(--bg,#0b0e12);fill:none}
 /* carregamento por etapas */
@@ -29213,3 +29276,550 @@ try{ ['mt_mod_sugerida'].forEach(k=>{ if(!MT_LOCAL_PESSOAL.includes(k)) MT_LOCAL
 s.textContent = `.sl-carga-dica{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(var(--primary-rgb),.08);font-size:12.5px;line-height:1.4;color:var(--text)}`;
 document.head.appendChild(s); })();
 Object.assign(window, { mtCargaInfo, mtConquistasHabito, MT_CQ_HABITO });
+// =====================================================================
+// 990. RC 19 — Animações de datas especiais (Natal e Ano Novo) no universo visual do MetaTreino
+// ---------------------------------------------------------------------
+// Não é a abertura do app (que continua igual, montanha + bandeira) nem a Metamorfose: é um momento à parte que
+// entra logo DEPOIS da abertura, na entrada do app, quando o aluno chega ao Início sem nada em andamento (treino com
+// séries abertas, descanso, montagem de plano, janela aberta). ~4,6 s; sai sozinha; toque ou "Fechar" sai na hora.
+//
+// CENÁRIO: a mesma montanha e a mesma bandeira com o M da abertura (MT_ABERTURA_SVG, parte 97), redesenhadas aqui
+// como parte do céu noturno (sem tocar na abertura).
+//  • Natal (tema cristão, único): estrela de Belém com o raio de luz, menino Jesus na manjedoura, árvore de Natal
+//    com luzes delicadas, montanha com a bandeira M. Sem Papai Noel/trenó/personagens comerciais.
+//  • Ano Novo: céu noturno, fogos distribuídos, brilho refletindo na montanha, bandeira M e o ano em destaque.
+// QUANDO (data e hora LOCAIS do aparelho) e QUAL MENSAGEM:
+//  • 1º a 24/12  → Natal, mensagem de preparação (nunca "Feliz Natal" antes do dia 25);
+//  • 25/12       → "Feliz Natal!" + mensagem do nascimento de Jesus;
+//  • 26 a 31/12  → Ano Novo, mensagem de expectativa (nunca "Feliz Ano Novo" antes da virada), ano que vai começar;
+//  • 1º a 5/1    → "Feliz Ano Novo!" com o ano que começou;  6/1 em diante → só a abertura normal.
+// QUANTAS VEZES: no máximo uma por dia, na primeira entrada do dia (marca mt_saz_<uid>_<AAAA-MM-DD>, no aparelho).
+// Com o Início aberto, o app confere a data a cada 30 s só nos dias em que a mensagem muda (25/12 e 1º/1): quem
+// estiver com o app aberto na meia-noite vê o "Feliz Natal!" / "Feliz Ano Novo!".
+// PREFERÊNCIA: Perfil › "Animações de datas especiais" (liga/desliga; ligado por padrão; state.prefs.sazAnim).
+// Tudo em SVG/CSS desenhado aqui (sem imagem, sem internet, sem biblioteca). "Reduzir movimento": cena parada.
+// =====================================================================
+const MT_SAZ_MSG = {
+  natalPreparo: { tit:'Tempo de Natal', msg:'Que a esperança e a união preparem nossos corações para o Natal.' },
+  natal:        { tit:'Feliz Natal!',   msg:'Que o nascimento de Jesus renove a esperança, a fé e o amor em nossos corações.' },
+  anoAntes:     { tit:'Um novo ciclo se aproxima', msg:'Que a renovação traga novos começos e novas conquistas.' },
+  anoNovo:      { tit:'Feliz Ano Novo!', msg:'Que seja um ano de novas conquistas!' }
+};
+function mtSazonalAtual(d){
+  d = d || new Date();
+  const m = d.getMonth(), dia = d.getDate(), a = d.getFullYear();
+  if(m === 11 && dia <= 24) return { id:'natal', fase:'preparo', ano:a };
+  if(m === 11 && dia === 25) return { id:'natal', fase:'dia', ano:a };
+  if(m === 11) return { id:'anonovo', fase:'antes', ano:a + 1 };
+  if(m === 0 && dia <= 5) return { id:'anonovo', fase:'dia', ano:a };
+  return null;
+}
+function _mtSazLigado(){ const p = (state && state.prefs) || {}; return p.sazAnim !== false; }
+function _mtSazDia(d){ d = d || new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function _mtSazChave(d){ const uid = (typeof fbUser !== 'undefined' && fbUser && fbUser.uid) || (state && state.user && state.user.uid) || 'local'; return `mt_saz_${uid}_${_mtSazDia(d)}`; }
+// pode mostrar AGORA sem atrapalhar nada?
+function _mtSazLivre(){
+  try{
+    if(!state || !state.user || !(state.user.profile && state.user.profile.quiz_done)) return false;
+    if(document.hidden) return false;
+    if(document.getElementById('mt-abertura') || document.getElementById('mt-saz-ov') || document.getElementById('mt-monta-ov')) return false;
+    if(document.querySelector('#modal-back.on, #building-ov.on, #mt-etapas-ov')) return false;
+    const home = document.getElementById('scr-home'); if(!home || !home.classList.contains('active')) return false;
+    if(typeof restTimerInt !== 'undefined' && restTimerInt != null) return false;
+    const ws = ((state.modules.lift||{}).plan||{}).workouts || [];
+    if(typeof mtTemSeriesAbertasHoje === 'function' && ws.some(w=>(w.exercises||[]).some(ex=>mtTemSeriesAbertasHoje(ex.id)))) return false;
+    return true;
+  }catch(e){ return false; }
+}
+// tenta uma vez; devolve 'mostrou' | 'esperar' (ainda há algo na frente) | 'nao' (não é para mostrar)
+function mtSazonalTenta(){
+  try{
+    const agora = new Date(), o = mtSazonalAtual(agora); if(!o || !_mtSazLigado()) return 'nao';
+    if(mtLS(_mtSazChave(agora)) === '1') return 'nao';
+    if(!_mtSazLivre()) return 'esperar';
+    mtLS(_mtSazChave(agora), '1');   // marcada ao começar: fechar antes do fim não faz aparecer de novo
+    mtSazonalMostra(o);
+    return 'mostrou';
+  }catch(e){ console.log('datas especiais:', e); return 'nao'; }
+}
+// na entrada: espera a abertura terminar (até ~15 s) e entra logo em seguida, sem salto
+function _mtSazEntrada(){
+  clearTimeout(window.__mtSazT); let n = 0;
+  const vai = ()=>{ const r = mtSazonalTenta(); if(r === 'esperar' && ++n < 50 && (document.getElementById('mt-abertura') || n < 6)) window.__mtSazT = setTimeout(vai, 300); };
+  window.__mtSazT = setTimeout(vai, 450);
+}
+
+// ---------- cenário: montanha e bandeira do MetaTreino (mesmo desenho da abertura) ----------
+// coordenadas da abertura (viewBox 150 0 240 108) levadas para a cena 360×640: escala 2,1, pico à direita.
+const _SAZ_MT = 'translate(-450.6 413) scale(2.1)';
+function _sazMontanha(tom){
+  // tom: cores da noite de cada cena; a bandeira usa a cor do tema (var(--primary))
+  return `<g class="sz-mont" transform="${_SAZ_MT}" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M150 100V86c26-6 48-4 72-12s40-16 64-14 36 10 56 6 32-10 48-8v42z" fill="${tom.serra}"/>
+    <path class="sz-mont-luz" d="M236 100l46-36 14 10 40-44 54 56v14z" fill="${tom.mont}" stroke="${tom.borda}" stroke-width=".7"/>
+    <path d="M326 41l10-11 10 11-5-2-5 4-5-4z" fill="${tom.neve}"/>
+    <path d="M196 100c22-8 44-9 66-6s46 3 70-4 40-7 58-3v13z" fill="${tom.frente}"/>
+    <path d="M336 30V10" stroke="${tom.mastro}" stroke-width=".9" fill="none"/>
+    <g class="sz-band"><path d="M336 10h17l-5 5 5 5h-17z" fill="var(--primary,#ff6a2b)"/><path d="M339.2 17.6v-5.2l2.9 3.4 2.9-3.4v5.2" stroke="${tom.m}" stroke-width="1.1" fill="none"/></g>
+  </g>`;
+}
+function _sazEstrelas(n, seed, yMax){ let s = seed; const r = ()=>(s = s*16807 % 2147483647)/2147483647; let o = ''; for(let i=0;i<n;i++){ const x = (r()*360).toFixed(1), y = (r()*yMax).toFixed(1), rr = (0.5 + r()*1.1).toFixed(2); o += `<circle class="sz-pisca" cx="${x}" cy="${y}" r="${rr}" style="animation-delay:${(r()*2).toFixed(2)}s"/>`; } return o; }
+function _sazEstrela8(cx, cy, R, r){ let p = ''; for(let i=0;i<16;i++){ const a = i*Math.PI/8 - Math.PI/2, rr = i%2 ? r : (i%4 ? R*0.62 : R); p += `${i?'L':'M'}${(cx+Math.cos(a)*rr).toFixed(1)} ${(cy+Math.sin(a)*rr).toFixed(1)}`; } return p + 'Z'; }
+function _sazCenaNatal(){
+  const tom = { serra:'#141a3d', mont:'#1d2452', borda:'rgba(243,220,156,.35)', neve:'#e9e6f5', frente:'#0c1030', mastro:'#f3dc9c', m:'#0b0e1c' };
+  // árvore de Natal (camadas) com luzes delicadas
+  const arv = (x, y)=>`<g class="sz-arvore" transform="translate(${x} ${y})">
+    <path d="M0 -62L-14 -40H-7L-22 -18H-12L-30 6H30L12 -18H22L7 -40H14Z" fill="#123b2c" stroke="#2f7a55" stroke-width="1"/>
+    <rect x="-4" y="6" width="8" height="10" fill="#4a3220"/>
+    <path d="${_sazEstrela8(0,-66,7,2.2)}" fill="#ffe7a8" class="sz-pulsa"/>
+    ${[[-6,-46],[5,-38],[-12,-26],[9,-22],[-3,-14],[-18,-2],[16,0],[3,-2],[-8,2]].map(([a,b],i)=>`<circle cx="${a}" cy="${b}" r="1.6" fill="${['#ffd36b','#fff3cf','#ff9e8a','#9fe6c2'][i%4]}" class="sz-luz" style="animation-delay:${(i%4)*0.3}s"/>`).join('')}
+  </g>`;
+  return `<svg viewBox="0 0 360 640" preserveAspectRatio="xMidYMid slice" class="sz-svg" aria-hidden="true">
+    <defs><linearGradient id="szCeuC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0f2c"/><stop offset=".72" stop-color="#1a1f4a"/><stop offset="1" stop-color="#2a2550"/></linearGradient>
+      <radialGradient id="szLuzC" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2c9" stop-opacity=".95"/><stop offset="1" stop-color="#fff2c9" stop-opacity="0"/></radialGradient>
+      <linearGradient id="szRaio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c9" stop-opacity=".5"/><stop offset="1" stop-color="#fff2c9" stop-opacity="0"/></linearGradient></defs>
+    <rect width="360" height="640" fill="url(#szCeuC)"/>
+    <g fill="#fff" opacity=".7">${_sazEstrelas(42, 11, 430)}</g>
+    <path class="sz-raio" d="M106 112L114 112L150 590L40 590Z" fill="url(#szRaio)" opacity=".42"/>
+    <g class="sz-belem"><circle cx="110" cy="104" r="58" fill="url(#szLuzC)" class="sz-pulsa"/>
+      <path d="M110 50L114 100L158 104L114 108L110 182L106 108L62 104L106 100Z" fill="#fff2c9"/><path d="${_sazEstrela8(110,104,15,4)}" fill="#fff"/></g>
+    ${_sazMontanha(tom)}
+    <g class="sz-presepio" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="96" cy="588" r="52" fill="url(#szLuzC)" opacity=".38" class="sz-pulsa"/>
+      <g fill="none" stroke="#f3dc9c" stroke-width="1.4"><path d="M44 566L96 528L148 566"/><path d="M54 560V618M138 560V618"/></g>
+      <path d="M70 596H122L115 610H77Z" fill="rgba(243,220,156,.16)" stroke="#f3dc9c" stroke-width="1.3"/>
+      <path d="M78 610L73 624M114 610L119 624M84 610L88 624M108 610L104 624" stroke="#f3dc9c" stroke-width="1.2"/>
+      <path d="M72 595Q80 586 88 592Q96 583 104 592Q112 586 120 595" fill="#c9a24a" opacity=".55"/>
+      <ellipse cx="96" cy="590" rx="15" ry="6.5" fill="#f6efe0"/><path d="M84 590Q96 584 108 590" stroke="#d9cdb4" stroke-width=".8" fill="none"/>
+      <circle cx="109" cy="586.5" r="4.4" fill="#f1d3b4"/><circle cx="109" cy="586.5" r="8" fill="none" stroke="#fff2c9" stroke-width=".9" opacity=".8" class="sz-pulsa"/>
+    </g>
+    ${arv(196, 598)}
+  </svg>`;
+}
+function _sazCenaAnoNovo(){
+  const tom = { serra:'#0f1230', mont:'#181d45', borda:'rgba(245,210,122,.32)', neve:'#e6e8f6', frente:'#080a1f', mastro:'#f5d27a', m:'#090b1a' };
+  const fogo = (cx, cy, r, cor, atraso)=>`<g class="sz-fogo" style="animation-delay:${atraso}s" transform="translate(${cx} ${cy})">${Array.from({length:18},(_,i)=>{ const a = i*20*Math.PI/180; return `<line x1="${(Math.cos(a)*r*0.25).toFixed(1)}" y1="${(Math.sin(a)*r*0.25).toFixed(1)}" x2="${(Math.cos(a)*r).toFixed(1)}" y2="${(Math.sin(a)*r).toFixed(1)}" stroke="${cor}" style="animation-delay:${atraso}s"/>`; }).join('')}<circle r="2.4" fill="${cor}"/></g>`;
+  return `<svg viewBox="0 0 360 640" preserveAspectRatio="xMidYMid slice" class="sz-svg" aria-hidden="true">
+    <defs><linearGradient id="szCeuA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05060f"/><stop offset=".62" stop-color="#0d1233"/><stop offset="1" stop-color="#1a1440"/></linearGradient></defs>
+    <rect width="360" height="640" fill="url(#szCeuA)"/>
+    <g fill="#fff" opacity=".6">${_sazEstrelas(36, 23, 470)}</g>
+    <g stroke-width="1.6" stroke-linecap="round">${fogo(74,112,48,'#f5d27a',0.2)}${fogo(286,96,56,'#e9ecf8',0.7)}${fogo(178,58,32,'var(--primary,#ff6a2b)',1.2)}${fogo(52,392,34,'#f5d27a',1.7)}${fogo(318,372,36,'#c9b6ff',2.1)}${fogo(140,150,26,'#e9ecf8',2.6)}</g>
+    ${_sazMontanha(tom)}
+    <rect class="sz-clarao" x="0" y="440" width="360" height="200" fill="#f5d27a" opacity="0"/>
+  </svg>`;
+}
+function mtSazonalMostra(o, op){
+  op = op || {}; o = o || mtSazonalAtual() || { id:'natal', fase:'dia', ano:new Date().getFullYear() };
+  document.querySelectorAll('#mt-saz-ov').forEach(e=>e.remove());
+  const reduz = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const natal = o.id === 'natal';
+  const T = natal ? (o.fase === 'dia' ? MT_SAZ_MSG.natal : MT_SAZ_MSG.natalPreparo) : (o.fase === 'dia' ? MT_SAZ_MSG.anoNovo : MT_SAZ_MSG.anoAntes);
+  const ov = document.createElement('div'); ov.id = 'mt-saz-ov';
+  ov.className = `saz saz-${natal ? 'natal' : 'anonovo'} saz-${o.fase}` + (reduz ? ' saz-parado' : '');
+  ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'false');
+  ov.setAttribute('aria-label', `${T.tit} ${T.msg}`);
+  ov.innerHTML = `${natal ? _sazCenaNatal() : _sazCenaAnoNovo()}<div class="saz-txt">${natal ? '' : `<div class="saz-ano">${o.ano}</div>`}<div class="saz-tit">${mtEsc(T.tit)}</div><div class="saz-msg">${mtEsc(T.msg)}</div><div class="saz-marca">METATREINO</div></div>
+    <button type="button" class="saz-fechar" aria-label="Fechar">Fechar</button>`;
+  const sai = ()=>{ if(!ov.isConnected || ov.classList.contains('saz-sai')) return; ov.classList.add('saz-sai'); clearTimeout(t1); setTimeout(()=>ov.remove(), 600); };
+  ov.addEventListener('click', sai);
+  document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add('on'));
+  const t1 = setTimeout(sai, op.duracao || (reduz ? 5500 : 4600));
+  return ov;
+}
+// prévia (Perfil) — mostra a cena de hoje (ou a de Natal fora da temporada) e não marca como vista
+function mtSazonalPrevia(){ mtSazonalMostra(mtSazonalAtual() || { id:'natal', fase:'preparo', ano:new Date().getFullYear() }); }
+// ---------- gatilhos ----------
+mtGancho('renderHome', { depois(){ if(mtSazonalAtual()) _mtSazEntrada(); } });
+if(!window.__mtSazIntervalo) window.__mtSazIntervalo = setInterval(()=>{
+  try{ const d = new Date(); if((d.getMonth() === 11 && d.getDate() === 25) || (d.getMonth() === 0 && d.getDate() === 1)) mtSazonalTenta(); }catch(e){}
+}, 30000);
+// ---------- Perfil: só liga/desliga (ligado por padrão) ----------
+function mtSazPref(v){ state.prefs = state.prefs || {}; state.prefs.sazAnim = !!v; saveData(); toast(v ? 'Animações de datas especiais ligadas' : 'Animações de datas especiais desligadas'); }
+mtGancho('renderProfile', { depois(){
+  try{
+    if(document.getElementById('pf-saz-row')) return;
+    const d = new Date(), m = d.getMonth(), dia = d.getDate();
+    if(!(m === 11 || (m === 0 && dia <= 5) || (m === 10 && dia >= 20)) && !(typeof mtAdmin === 'function' && mtAdmin())) return;
+    const ref = document.getElementById('pf-modauto-row') || document.getElementById('pf-cargaextra-row') || document.querySelector('#scr-profile .list-row'); if(!ref) return;
+    const el = document.createElement('label'); el.id = 'pf-saz-row'; el.className = 'pf-toggle-row pf-saz';
+    el.innerHTML = `<span style="flex:1;min-width:0"><b>Animações de datas especiais</b><small>Natal (1º a 25/12) e Ano Novo (26/12 a 5/1), uma vez por dia na entrada. <a href="#" onclick="event.preventDefault();event.stopPropagation();mtSazonalPrevia()">Ver agora</a></small></span>
+      <input type="checkbox" ${_mtSazLigado() ? 'checked' : ''} onchange="mtSazPref(this.checked)">`;
+    ref.after(el);
+  }catch(e){}
+}});
+try{ if(!MT_LOCAL_PESSOAL_PREFIXOS.includes('mt_saz_')) MT_LOCAL_PESSOAL_PREFIXOS.push('mt_saz_'); }catch(e){}
+
+(function(){ if(document.getElementById('rc19-saz-css')) return; const s = document.createElement('style'); s.id = 'rc19-saz-css';
+s.textContent = `
+#mt-saz-ov{position:fixed;inset:0;z-index:99000;display:grid;place-items:center;overflow:hidden;background:#05060f;opacity:0;transition:opacity .6s ease;cursor:pointer}
+#mt-saz-ov.on{opacity:1}
+#mt-saz-ov.saz-sai{opacity:0}
+.sz-svg{position:absolute;inset:0;width:100%;height:100%}
+.saz-txt{position:relative;z-index:1;text-align:center;padding:0 28px;max-width:420px;margin-bottom:16vh;display:grid;gap:10px;justify-items:center}
+.saz-natal .saz-txt{margin-bottom:6vh}
+.saz-tit{font:800 clamp(28px,8.6vw,38px)/1.12 Outfit,system-ui,sans-serif;color:#fff8e6;letter-spacing:-.01em;text-shadow:0 2px 18px rgba(0,0,0,.5);animation:szSobe .9s .5s cubic-bezier(.2,.7,.2,1) both}
+.saz-msg{font:500 16px/1.5 Outfit,system-ui,sans-serif;color:rgba(255,248,230,.88);max-width:30ch;text-shadow:0 1px 10px rgba(0,0,0,.5);animation:szSobe .9s .9s cubic-bezier(.2,.7,.2,1) both}
+.saz-marca{margin-top:12px;font:800 11px/1 Outfit,system-ui,sans-serif;letter-spacing:.36em;padding-left:.36em;color:rgba(255,248,230,.6);animation:szSobe .9s 1.3s ease both}
+.saz-ano{font:800 clamp(60px,20vw,96px)/1 Outfit,system-ui,sans-serif;letter-spacing:.02em;background:linear-gradient(100deg,#c9a24a 0%,#fff3c4 40%,#f5d27a 55%,#c9a24a 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:szAno 1.1s .15s cubic-bezier(.2,.7,.2,1) both,szBrilha 2.6s 1.1s ease-in-out both}
+.saz-antes .saz-ano{font-size:clamp(44px,15vw,72px);opacity:.92}
+.saz-fechar{position:absolute;z-index:2;right:16px;top:calc(14px + env(safe-area-inset-top,0px));min-height:40px;padding:8px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.25);color:#fff;font:700 13px/1 Outfit,system-ui,sans-serif;cursor:pointer}
+.sz-pisca{animation:szPisca 2.2s ease-in-out infinite alternate}
+.sz-pulsa{transform-box:fill-box;transform-origin:center;animation:szPulsa 2.8s ease-in-out infinite}
+.sz-luz{animation:szPisca 1.2s ease-in-out infinite alternate}
+.sz-mont{animation:szAparece 1s ease both}
+.sz-band{transform-box:fill-box;transform-origin:0 50%;animation:szBand 2.4s ease-in-out infinite}
+.sz-belem{animation:szAparece 1.4s .1s ease both}
+.sz-raio{transform-box:fill-box;transform-origin:50% 0;animation:szRaio 2.2s .5s ease both}
+.sz-presepio{animation:szAparece 1.4s .9s ease both}
+.sz-arvore{animation:szAparece 1.2s .6s ease both}
+.sz-fogo line{stroke-dasharray:60;stroke-dashoffset:60;opacity:0;animation:szFogo 1.6s ease-out both}
+.sz-fogo circle{opacity:0;animation:szFagulha 1.6s ease-out both;animation-delay:inherit}
+.sz-clarao{animation:szClarao 2.4s .3s ease-in-out 2}
+@keyframes szSobe{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes szPisca{from{opacity:.25}to{opacity:1}}
+@keyframes szPulsa{0%,100%{transform:scale(.92);opacity:.75}50%{transform:scale(1.06);opacity:1}}
+@keyframes szAparece{from{opacity:0}to{opacity:1}}
+@keyframes szBand{0%,100%{transform:skewY(0)}50%{transform:skewY(-4deg)}}
+@keyframes szRaio{from{opacity:0;transform:scaleY(.2)}to{opacity:.42;transform:none}}
+@keyframes szFogo{0%{opacity:0;stroke-dashoffset:60}15%{opacity:1}60%{opacity:1;stroke-dashoffset:0}100%{opacity:0;stroke-dashoffset:-30}}
+@keyframes szFagulha{0%{opacity:1}40%{opacity:0}100%{opacity:0}}
+@keyframes szClarao{0%,100%{opacity:0}30%{opacity:.07}}
+@keyframes szAno{from{opacity:0;letter-spacing:.4em;filter:blur(6px)}to{opacity:1;letter-spacing:.02em;filter:none}}
+@keyframes szBrilha{from{background-position:120% 0}to{background-position:-20% 0}}
+.saz-parado *,.saz-parado .sz-svg *{animation:none!important}
+.saz-parado .sz-fogo line{stroke-dashoffset:0;opacity:.8}
+.pf-saz small a{color:var(--primary,#ff6a2b);font-weight:700;margin-left:4px}
+@media (prefers-reduced-motion:reduce){#mt-saz-ov *{animation:none!important}}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtSazonalAtual, mtSazonalTenta, mtSazonalMostra, mtSazonalPrevia, mtSazPref, MT_SAZ_MSG });
+// =====================================================================
+// 991. RC 19 — Cupons promocionais (código personalizado, várias pessoas)
+// ---------------------------------------------------------------------
+// Convive com os "Cupons de Premium" da Beta 48 (códigos aleatórios de 8 caracteres, um uso cada), que continuam
+// iguais. O cupom promocional é UM código escolhido pelo administrador (ex.: NATAL2026, BEMVINDO2027) que várias
+// pessoas usam; cada conta (e-mail) usa o mesmo código uma única vez.
+//
+// DADOS (Firestore)
+//  cuponsPromo/{CODIGO}             { codigo, dias, limite|null, usos, inicio(ms), fim(ms)|null, status, criadoEm,
+//                                     atualizadoEm?, arquivadoEm? }   status: 'ativo' | 'cancelado' | 'arquivado'
+//  cuponsPromo/{CODIGO}/usos/{email}  { email, uid, codigo, dias, premiumAte(ms), em }   ← registro de cada uso
+//  usuariosAutorizados/{email}      recebe { plano:'premium', premiumAte, cupomPromo, cupomPromoEm }
+//    (campos próprios: NÃO mexe em cupom/cupomEm, então o intervalo de 30 dias dos cupons da Beta 48 não muda)
+//
+// SEGURANÇA — quem decide é o servidor (regras em firestore.rules.cupons-rc19, bloco a acrescentar):
+//  • o uso é UMA gravação atômica (transação) com três partes: contador do cupom +1, registro usos/{email} e o
+//    Premium da própria conta. As regras só aceitam as três juntas, conferem o e-mail VERIFICADO do token
+//    (não o que o app manda), status ativo, início/encerramento pela hora do servidor, limite de pessoas,
+//    registro inexistente antes (um uso por e-mail) e prazo de Premium no máximo "base + dias do cupom";
+//  • duas pessoas ao mesmo tempo: o contador precisa ser exatamente o anterior + 1 — a segunda transação é
+//    refeita pelo SDK com o valor novo e, se o limite acabou, é recusada;
+//  • registros de uso não podem ser alterados nem apagados por ninguém pelo app; só o administrador lista;
+//  • cancelar/arquivar só impede usos NOVOS: ninguém perde o Premium que já ganhou (o prazo fica na conta).
+// =====================================================================
+const CP_COL = 'cuponsPromo';
+const CP_DIA = 86400000;
+function _cpNorm(c){ return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20); }
+const _cpOkCod = c => /^[A-Z0-9]{3,20}$/.test(c);
+const _cpDataHora = ms => { const d = new Date(ms); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }); };
+const _cpDiaIni = s => { const d = new Date(s + 'T00:00:00'); return isNaN(d) ? null : d.getTime(); };
+const _cpDiaFim = s => { const d = new Date(s + 'T23:59:59.999'); return isNaN(d) ? null : d.getTime(); };
+const _cpInputData = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+function _cpMs(v){ return typeof v === 'number' ? v : (typeof msDe === 'function' ? msDe(v) : 0); }
+// situação para mostrar (o servidor confere de novo na hora do uso)
+function cpSituacao(c, agora){
+  agora = agora || Date.now();
+  if(!c) return { k:'inexistente', txt:'Não encontrado' };
+  if(c.status === 'arquivado') return { k:'arquivado', txt:'Excluído (arquivado)' };
+  if(c.status === 'cancelado') return { k:'cancelado', txt:'Cancelado' };
+  if(c.status !== 'ativo') return { k:'cancelado', txt:'Indisponível' };
+  if(_cpMs(c.inicio) && agora < _cpMs(c.inicio)) return { k:'agendado', txt:'Agendado' };
+  if(c.fim != null && agora > _cpMs(c.fim)) return { k:'vencido', txt:'Encerrado' };
+  if(c.limite != null && (c.usos||0) >= c.limite) return { k:'esgotado', txt:'Esgotado' };
+  return { k:'ativo', txt:'Ativo' };
+}
+// prazo atual da conta, igual às regras: maior entre agora, Premium com prazo e fim do teste
+function cpBase(a, agora){
+  agora = agora || Date.now(); a = a || {};
+  let b = agora;
+  if(a.plano === 'premium' && a.premiumAte != null){ const x = _cpMs(a.premiumAte); if(x > b) b = x; }
+  if(a.plano === 'teste'){
+    const ini = a.testeInicio != null ? _cpMs(a.testeInicio) : (a.addedAt != null ? _cpMs(a.addedAt) : 0);
+    const dias = typeof TESTE_PREMIUM_DIAS !== 'undefined' ? TESTE_PREMIUM_DIAS : 30;
+    if(ini && ini + dias*CP_DIA > b) b = ini + dias*CP_DIA;
+  }
+  return b;
+}
+class CpErro extends Error { constructor(m){ super(m); this.cp = true; } }
+
+// ---------- aluno: usar um cupom promocional ----------
+async function cupomPromoResgatar(cod){
+  const msg = t=>{ const e = $('cupom-msg'); if(e) e.textContent = t; };
+  const bt = $('cupom-ok');
+  const u = (typeof fbUser !== 'undefined' && fbUser) || null;
+  const email = String((u && u.email) || '').toLowerCase();
+  if(!u || !email) return msg('Entre na sua conta para usar o cupom.');
+  if(/@aluno\.metatreino\.app$/.test(email)) return msg('Contas criadas pelo treinador recebem o Premium direto com ele.');
+  if(!u.emailVerified) return msg('Confirme seu e-mail antes de usar um cupom.');
+  const p0 = planoAtual();
+  if(p0.bloqueado) return msg('Sua conta está bloqueada. Fale com o suporte.');
+  if(p0.premium && p0.vitalicio) return msg('Você já tem Premium sem prazo.');
+  if(window.__cpUsando) return;   // dois toques no botão não fazem duas tentativas
+  window.__cpUsando = true;
+  if(bt){ bt.disabled = true; bt.textContent = 'Conferindo…'; }
+  const volta = ()=>{ window.__cpUsando = false; if(bt){ bt.disabled = false; bt.textContent = 'Usar cupom'; } };
+  const cRef = db.collection(CP_COL).doc(cod), uRef = cRef.collection('usos').doc(email), aRef = db.collection('usuariosAutorizados').doc(email);
+  let res = null;
+  try{
+    res = await db.runTransaction(async tx=>{
+      const cs = await tx.get(cRef);
+      if(!cs.exists) throw new CpErro('Cupom não encontrado. Confira as letras e números.');
+      const c = cs.data(), agora = Date.now(), sit = cpSituacao(c, agora);
+      if(sit.k === 'agendado') throw new CpErro('Este cupom ainda não começou. Vale a partir de ' + _cupData(_cpMs(c.inicio)) + '.');
+      if(sit.k === 'vencido') throw new CpErro('Este cupom encerrou em ' + _cupData(_cpMs(c.fim)) + '.');
+      if(sit.k === 'esgotado') throw new CpErro('Este cupom já atingiu o limite de pessoas.');
+      if(sit.k !== 'ativo') throw new CpErro('Este cupom não está disponível.');
+      const us = await tx.get(uRef);
+      if(us.exists) throw new CpErro('Você já usou este cupom.');
+      const as = await tx.get(aRef); const a = as.exists ? as.data() : null;
+      const p = planoDe(false, a, agora);
+      if(p.bloqueado) throw new CpErro('Sua conta está bloqueada. Fale com o suporte.');
+      if(p.premium && p.vitalicio) throw new CpErro('Você já tem Premium sem prazo.');
+      const dias = c.dias;
+      const ate = Math.round(cpBase(a, agora) + dias*CP_DIA);
+      const ts = firebase.firestore.FieldValue.serverTimestamp();
+      tx.update(cRef, { usos: (c.usos||0) + 1 });
+      tx.set(uRef, { email, uid:u.uid, codigo:cod, dias, premiumAte:ate, em:ts });
+      const dadosPlano = { plano:'premium', premiumAte:ate, cupomPromo:cod, cupomPromoEm:ts };
+      if(as.exists) tx.update(aRef, dadosPlano);
+      else tx.set(aRef, Object.assign({ name:String(u.displayName||'').slice(0,60) }, dadosPlano));
+      return { dias, ate };
+    });
+  }catch(e){
+    volta();
+    if(e && e.cp) return msg(e.message);
+    console.log('cupom promocional:', e && (e.code || e.message));
+    return msg(e && e.code === 'permission-denied' ? 'Não foi possível usar este cupom agora. Confira se a data e a hora do celular estão certas e tente de novo.' : 'Sem conexão agora. Tente de novo em instantes.');
+  }
+  window.__cpUsando = false;
+  try{ const d = await aRef.get(); if(d.exists) myAccess = d.data(); }catch(e){ myAccess = Object.assign({}, myAccess||{}, { plano:'premium', premiumAte:res.ate, cupomPromo:cod }); }
+  try{ localStorage.removeItem('mt_acesso_' + email); }catch(e){}
+  try{ mtPlanoVerifica(); }catch(e){}
+  $('modal-inner').innerHTML = `<div class="pl-aviso"><div class="pl-selo">${typeof PL_EST !== 'undefined' ? PL_EST : ''}Premium</div><h3>🎉 Cupom aplicado!</h3>
+    <p class="pl-txt">Cupom <b>${mtEsc(cod)}</b>: você ganhou <b>${res.dias} ${res.dias===1?'dia':'dias'} de Premium</b>. Seu Premium vai até <b>${_cupData(res.ate)}</b>.</p>
+    <button class="btn btn-primary btn-block" onclick="closeModal();goTab(state.ui.tab||'home')">Continuar</button></div>`;
+}
+// o botão "Usar cupom" procura primeiro um cupom promocional com esse código; se não houver (e o código tiver os
+// 8 caracteres dos cupons individuais), segue o fluxo antigo da Beta 48 sem mudança nenhuma
+const _cpLegado = window.cupomResgatar;
+window.cupomResgatar = async function(){
+  const msg = t=>{ const e = $('cupom-msg'); if(e) e.textContent = t; };
+  const cod = _cpNorm(($('cupom-cod')||{}).value);
+  if(!_cpOkCod(cod)) return msg('Digite o código do cupom (de 3 a 20 letras e números).');
+  if(window.__cpUsando) return;
+  // mesmas condições dos dois tipos de cupom (as regras conferem de novo no servidor)
+  const u = (typeof fbUser !== 'undefined' && fbUser) || null, email = String((u && u.email) || '').toLowerCase();
+  if(!u || !email) return msg('Entre na sua conta para usar o cupom.');
+  if(/@aluno\.metatreino\.app$/.test(email)) return msg('Contas criadas pelo treinador recebem o Premium direto com ele.');
+  if(!u.emailVerified) return msg('Confirme seu e-mail antes de usar um cupom.');
+  msg('');
+  const bt = $('cupom-ok'); if(bt){ bt.disabled = true; bt.textContent = 'Conferindo…'; }
+  const solta = ()=>{ if(bt){ bt.disabled = false; bt.textContent = 'Usar cupom'; } };
+  let existe = false, erro = null;
+  try{ existe = (await db.collection(CP_COL).doc(cod).get()).exists; }catch(e){ erro = e; }
+  solta();
+  if(existe) return cupomPromoResgatar(cod);
+  if(cod.length === 8 && typeof _cpLegado === 'function') return _cpLegado.apply(this, arguments);
+  if(erro) return msg(erro.code === 'permission-denied' ? 'Entre na sua conta para usar o cupom.' : 'Sem conexão agora. Tente de novo em instantes.');
+  msg('Cupom não encontrado. Confira as letras e números.');
+};
+// tela "Tenho um cupom": aceita códigos maiores e não trava o botão pela espera de 30 dias (que é só dos cupons antigos)
+mtGancho('openCupom', { depois(){
+  try{
+    const inp = $('cupom-cod'); if(!inp || inp.dataset.cp) return; inp.dataset.cp = '1';
+    inp.maxLength = 24; inp.placeholder = 'Ex.: NATAL2026';
+    const p = planoAtual(), bt = $('cupom-ok');
+    if(bt && bt.disabled && !(p.premium && p.vitalicio) && !p.bloqueado) bt.disabled = false;
+    const txt = $('cupom-tela') && $('cupom-tela').querySelector('.fam-p');
+    if(txt) txt.innerHTML = 'Digite o código do cupom. Ele libera dias de Premium na sua conta. <span class="cp-nota">Cupons promocionais (ex.: NATAL2026) valem uma vez por conta; os cupons individuais seguem o limite de um a cada 30 dias.</span>';
+  }catch(e){}
+}});
+
+// ---------- administrador ----------
+function _cpPode(){ return typeof mtAdmin === 'function' && mtAdmin(); }
+async function openCuponsPromo(){
+  if(!_cpPode()) return;
+  $('modal-inner').innerHTML = `<h3>🏷️ Cupons promocionais</h3><div class="mt-muted">Carregando…</div>`; $('modal-back').classList.add('on');
+  let L = [];
+  try{ const s = await db.collection(CP_COL).get(); s.forEach(d=>L.push(Object.assign({ id:d.id }, d.data()))); }
+  catch(e){ $('modal-inner').innerHTML = `<h3>🏷️ Cupons promocionais</h3><p class="fam-p">Não consegui ler os cupons (${mtEsc((e&&e.code)||'erro')}). Publique as regras da RC 19 (firestore.rules.cupons-rc19).</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button>`; return; }
+  L.sort((a,b)=>_cpMs(b.criadoEm) - _cpMs(a.criadoEm));
+  window.__cpLista = L;
+  const vis = L.filter(c=>c.status !== 'arquivado'), arq = L.filter(c=>c.status === 'arquivado');
+  const hoje = _cpInputData(Date.now());
+  $('modal-inner').innerHTML = `<h3>🏷️ Cupons promocionais</h3>
+    <p class="fam-p">Um código para várias pessoas (ex.: NATAL2026). Cada conta usa o mesmo código uma vez. Cancelar ou excluir só impede usos novos: quem já usou continua com o Premium que ganhou.</p>
+    <div class="cup-form" id="cp-form">
+      <label>Código<input class="input" id="cp-cod" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="Ex.: NATAL2026" style="text-transform:uppercase;font-weight:800;letter-spacing:1px" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')" data-teclado></label>
+      <div class="cup-linha"><label>Dias de Premium<input class="input" id="cp-dias" type="number" min="1" max="365" step="1" value="30"></label>
+      <label>Limite de pessoas<input class="input" id="cp-lim" type="number" min="1" max="100000" step="1" placeholder="Sem limite"></label></div>
+      <div class="cup-linha"><label>Início<input class="input" id="cp-ini" type="date" value="${hoje}"></label>
+      <label>Encerramento<input class="input" id="cp-fim" type="date"></label></div>
+      <label class="cp-chk"><input type="checkbox" id="cp-sem-fim" onchange="$('cp-fim').disabled=this.checked;if(this.checked)$('cp-fim').value=''"> Sem data de encerramento</label>
+      <button class="btn btn-primary btn-block" id="cp-criar" onclick="cupomPromoCriar()">Criar cupom</button>
+      <div id="cp-msg" class="fam-mini" aria-live="polite"></div>
+    </div>
+    <div class="fam-sec">Cupons</div>
+    <div id="cp-lista">${vis.map(_cpCartao).join('') || '<div class="mt-muted" style="font-size:13px">Nenhum cupom promocional ainda.</div>'}</div>
+    ${arq.length ? `<details class="cp-arq"><summary>Excluídos com histórico (${arq.length})</summary>${arq.map(_cpCartao).join('')}</details>` : ''}
+    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button>`;
+}
+function _cpCartao(c){
+  const s = cpSituacao(c), i = (window.__cpLista||[]).indexOf(c);
+  const ini = _cpMs(c.inicio), fim = c.fim != null ? _cpMs(c.fim) : null;
+  const restam = c.limite != null ? Math.max(0, c.limite - (c.usos||0)) : null;
+  return `<div class="adm-log cp-item" data-cod="${mtEsc(c.id)}"><div class="cp-topo"><b class="cp-cod">${mtEsc(c.id)}</b><span class="cp-st cp-st-${s.k}">${s.txt}</span></div>
+    <small>${c.dias} ${c.dias===1?'dia':'dias'} de Premium · validade: ${ini ? _cupData(ini) : '—'} até ${fim ? _cupData(fim) : 'sem encerramento'}</small><br>
+    <small>utilizações: <b>${c.usos||0}</b>${c.limite != null ? ` de ${c.limite} · restam <b>${restam}</b>` : ' · sem limite de pessoas'} · criado em ${c.criadoEm ? _cupData(_cpMs(c.criadoEm)) : '—'}</small>
+    <div class="cup-acoes"><button class="btn btn-ghost" onclick="cupomPromoUsos(${i})">👥 Ver quem usou</button>
+      ${c.status === 'ativo' ? `<button class="btn btn-ghost" onclick="cupomPromoStatus(${i},'cancelado')">⛔ Cancelar</button>` : ''}
+      ${c.status === 'cancelado' ? `<button class="btn btn-ghost" onclick="cupomPromoStatus(${i},'ativo')">✅ Reativar</button>` : ''}
+      ${c.status !== 'arquivado' ? `<button class="btn btn-ghost" onclick="cupomPromoEditar(${i})">✏️ Validade e limite</button><button class="btn btn-ghost" onclick="cupomPromoExcluir(${i})">🗑️ Excluir</button>` : ''}</div></div>`;
+}
+async function cupomPromoCriar(){
+  if(!_cpPode()) return;
+  const msg = t=>{ const e = $('cp-msg'); if(e) e.textContent = t; };
+  const cod = _cpNorm(($('cp-cod')||{}).value);
+  const dias = Number(($('cp-dias')||{}).value);
+  const limTxt = String(($('cp-lim')||{}).value || '').trim(), lim = limTxt === '' ? null : Number(limTxt);
+  const iniTxt = ($('cp-ini')||{}).value, fimTxt = ($('cp-fim')||{}).value, semFim = !!($('cp-sem-fim')||{}).checked;
+  if(!_cpOkCod(cod)) return msg('Código: de 3 a 20 letras (A–Z) e números, sem espaço.');
+  if(!(Number.isInteger(dias) && dias >= 1 && dias <= 365)) return msg('Dias de Premium: número inteiro de 1 a 365.');
+  if(lim !== null && !(Number.isInteger(lim) && lim >= 1 && lim <= 100000)) return msg('Limite de pessoas: número inteiro de 1 a 100.000 (ou deixe vazio para sem limite).');
+  const inicio = iniTxt ? _cpDiaIni(iniTxt) : _cpDiaIni(_cpInputData(Date.now()));
+  if(inicio == null) return msg('Data de início inválida.');
+  let fim = null;
+  if(!semFim){
+    if(!fimTxt) return msg('Escolha a data de encerramento ou marque "Sem data de encerramento".');
+    fim = _cpDiaFim(fimTxt); if(fim == null) return msg('Data de encerramento inválida.');
+    if(fim <= inicio) return msg('O encerramento precisa ser depois do início.');
+    if(fim < Date.now()) return msg('O encerramento já passou.');
+  }
+  const bt = $('cp-criar'); if(bt) bt.disabled = true; msg('Criando…');
+  try{
+    // um código promocional não pode ter o mesmo nome de um cupom individual antigo
+    const leg = await db.collection('cupons').doc(cod).get().catch(()=>null);
+    if(leg && leg.exists) throw new CpErro('Já existe um cupom individual com esse código. Escolha outro.');
+    const ref = db.collection(CP_COL).doc(cod);
+    await db.runTransaction(async tx=>{
+      const s = await tx.get(ref);
+      if(s.exists) throw new CpErro(s.data().status === 'arquivado' ? 'Esse código já foi usado por um cupom excluído (o histórico fica guardado). Escolha outro.' : 'Já existe um cupom com esse código.');
+      tx.set(ref, { codigo:cod, dias, limite:lim, usos:0, inicio, fim, status:'ativo', criadoEm:firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    try{ if(typeof admRegistrar === 'function') admRegistrar('cupons', cod, `cupom promocional criado: ${dias} dias${lim != null ? `, até ${lim} pessoas` : ''}`); }catch(e){}
+    toast('🏷️ Cupom ' + cod + ' criado');
+    await openCuponsPromo();
+  }catch(e){
+    if(bt) bt.disabled = false;
+    if(e && e.cp) return msg(e.message);
+    console.log('cupom promocional (criar):', e); msg('Não consegui criar (' + ((e&&e.code)||'erro') + '). Confira se publicou as regras da RC 19.');
+  }
+}
+function cupomPromoStatus(i, novo){
+  const c = (window.__cpLista||[])[i]; if(!c || !_cpPode()) return;
+  const faz = async ()=>{
+    try{
+      await db.collection(CP_COL).doc(c.id).update({ status:novo, atualizadoEm:firebase.firestore.FieldValue.serverTimestamp() });
+      try{ if(typeof admRegistrar === 'function') admRegistrar('cupons', c.id, novo === 'cancelado' ? 'cupom promocional cancelado' : 'cupom promocional reativado'); }catch(e){}
+      toast(novo === 'cancelado' ? '⛔ Cupom cancelado' : '✅ Cupom reativado');
+    }catch(e){ toast('Não consegui mudar agora (' + ((e&&e.code)||'erro') + ').'); }
+    openCuponsPromo();
+  };
+  if(novo === 'cancelado') appConfirm(`Cancelar o cupom ${c.id}? Ninguém mais consegue usar. Quem já usou (${c.usos||0}) continua com o Premium que ganhou, e você pode reativar depois.`, faz, { title:'Cancelar cupom?', emo:'⛔', okLabel:'Cancelar cupom', danger:true });
+  else faz();
+}
+function cupomPromoEditar(i){
+  const c = (window.__cpLista||[])[i]; if(!c || !_cpPode()) return;
+  const fim = c.fim != null ? _cpInputData(_cpMs(c.fim)) : '';
+  $('modal-inner').innerHTML = `<h3>✏️ ${mtEsc(c.id)}</h3>
+    <p class="fam-p">Muda só os usos daqui para frente. Quem já usou não é afetado.</p>
+    <div class="cup-form">
+      <label>Encerramento<input class="input" id="cpe-fim" type="date" value="${fim}" ${c.fim == null ? 'disabled' : ''}></label>
+      <label class="cp-chk"><input type="checkbox" id="cpe-sem-fim" ${c.fim == null ? 'checked' : ''} onchange="$('cpe-fim').disabled=this.checked"> Sem data de encerramento</label>
+      <label>Limite de pessoas (já usaram: ${c.usos||0})<input class="input" id="cpe-lim" type="number" min="${Math.max(1, c.usos||0)}" max="100000" step="1" value="${c.limite != null ? c.limite : ''}" placeholder="Sem limite"></label>
+      <button class="btn btn-primary btn-block" onclick="cupomPromoSalvarEdicao(${i})">Salvar</button>
+      <div id="cpe-msg" class="fam-mini" aria-live="polite"></div>
+    </div>
+    <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="openCuponsPromo()">Voltar</button>`;
+}
+async function cupomPromoSalvarEdicao(i){
+  const c = (window.__cpLista||[])[i]; if(!c || !_cpPode()) return;
+  const msg = t=>{ const e = $('cpe-msg'); if(e) e.textContent = t; };
+  const semFim = !!($('cpe-sem-fim')||{}).checked, fimTxt = ($('cpe-fim')||{}).value;
+  const limTxt = String(($('cpe-lim')||{}).value || '').trim(), lim = limTxt === '' ? null : Number(limTxt);
+  let fim = null;
+  if(!semFim){ if(!fimTxt) return msg('Escolha a data ou marque "Sem data de encerramento".'); fim = _cpDiaFim(fimTxt); if(fim == null || fim <= _cpMs(c.inicio)) return msg('O encerramento precisa ser depois do início.'); }
+  if(lim !== null && !(Number.isInteger(lim) && lim >= 1 && lim <= 100000)) return msg('Limite: número inteiro de 1 a 100.000 (ou vazio).');
+  try{
+    await db.runTransaction(async tx=>{
+      const ref = db.collection(CP_COL).doc(c.id); const s = await tx.get(ref); const d = s.exists ? s.data() : null;
+      if(!d || d.status === 'arquivado') throw new CpErro('Este cupom foi excluído.');
+      if(lim !== null && lim < (d.usos||0)) throw new CpErro(`O limite não pode ficar abaixo de quem já usou (${d.usos}).`);
+      tx.update(ref, { fim, limite:lim, atualizadoEm:firebase.firestore.FieldValue.serverTimestamp() });
+    });
+    try{ if(typeof admRegistrar === 'function') admRegistrar('cupons', c.id, `validade/limite: ${fim ? 'até ' + _cupData(fim) : 'sem encerramento'}, ${lim != null ? lim + ' pessoas' : 'sem limite'}`); }catch(e){}
+    toast('Cupom atualizado'); openCuponsPromo();
+  }catch(e){ if(e && e.cp) return msg(e.message); msg('Não consegui salvar (' + ((e&&e.code)||'erro') + ').'); }
+}
+function cupomPromoExcluir(i){
+  const c = (window.__cpLista||[])[i]; if(!c || !_cpPode()) return;
+  const usado = (c.usos||0) > 0;
+  appConfirm(usado
+    ? `Excluir o cupom ${c.id}? Ele já foi usado por ${c.usos} ${c.usos===1?'pessoa':'pessoas'}, então fica arquivado: ninguém mais consegue usar, mas a lista de quem usou e o Premium de cada um ficam guardados.`
+    : `Excluir o cupom ${c.id}? Ninguém usou ainda, então ele é apagado.`, async ()=>{
+    try{
+      const ref = db.collection(CP_COL).doc(c.id);
+      await db.runTransaction(async tx=>{
+        const s = await tx.get(ref); if(!s.exists) return; const d = s.data();
+        if((d.usos||0) > 0) tx.update(ref, { status:'arquivado', arquivadoEm:firebase.firestore.FieldValue.serverTimestamp(), atualizadoEm:firebase.firestore.FieldValue.serverTimestamp() });
+        else tx.delete(ref);
+      });
+      try{ if(typeof admRegistrar === 'function') admRegistrar('cupons', c.id, usado ? 'cupom promocional excluído (arquivado com histórico)' : 'cupom promocional apagado (sem usos)'); }catch(e){}
+      toast(usado ? '🗑️ Cupom arquivado com o histórico' : '🗑️ Cupom apagado');
+    }catch(e){ toast('Não consegui excluir agora (' + ((e&&e.code)||'erro') + ').'); }
+    openCuponsPromo();
+  }, { title:'Excluir cupom?', emo:'🗑️', okLabel:'Excluir', danger:true });
+}
+async function cupomPromoUsos(i){
+  const c = (window.__cpLista||[])[i]; if(!c || !_cpPode()) return;
+  $('modal-inner').innerHTML = `<h3>👥 ${mtEsc(c.id)}</h3><div class="mt-muted">Carregando…</div>`;
+  let U = [];
+  try{ const s = await db.collection(CP_COL).doc(c.id).collection('usos').get(); s.forEach(d=>U.push(Object.assign({ id:d.id }, d.data()))); }
+  catch(e){ $('modal-inner').innerHTML = `<h3>👥 ${mtEsc(c.id)}</h3><p class="fam-p">Não consegui ler (${mtEsc((e&&e.code)||'erro')}).</p><button class="btn btn-ghost btn-block" onclick="openCuponsPromo()">Voltar</button>`; return; }
+  U.sort((a,b)=>_cpMs(b.em) - _cpMs(a.em));
+  $('modal-inner').innerHTML = `<h3>👥 ${mtEsc(c.id)}</h3>
+    <p class="fam-p">${U.length} ${U.length===1?'utilização':'utilizações'}${c.limite != null ? ` de ${c.limite}` : ''}. Visível só para administradores.</p>
+    <div class="cp-usos">${U.map(x=>`<div class="adm-log"><b>${mtEsc(x.email || x.id)}</b><br><small>usou em ${x.em ? _cpDataHora(_cpMs(x.em)) : '—'} · ${x.dias} dias · Premium até ${x.premiumAte ? _cupData(_cpMs(x.premiumAte)) : '—'}</small></div>`).join('') || '<div class="mt-muted" style="font-size:13px">Ninguém usou ainda.</div>'}</div>
+    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openCuponsPromo()">Voltar</button>`;
+}
+mtGancho('goAdmin', { depois(){
+  try{
+    if(!_cpPode() || $('adm-cupomp-row')) return;
+    const ref = $('adm-cupom-row') || $('adm-diag-row') || $('adm-excl-row') || $('adm-tam-row') || $('adm-log-row'); if(!ref) return;
+    const d = document.createElement('div'); d.className = 'list-row'; d.id = 'adm-cupomp-row'; d.onclick = openCuponsPromo;
+    d.innerHTML = '🏷️ <span>Cupons promocionais</span><span style="margin-left:auto;font-size:11px;color:var(--text-dim)">NATAL2026…</span>'; ref.after(d);
+  }catch(e){}
+}});
+(function(){ if(document.getElementById('rc19-cp-css')) return; const s = document.createElement('style'); s.id = 'rc19-cp-css';
+s.textContent = `
+.cp-topo{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.cp-cod{font-size:15px;letter-spacing:.06em}
+.cp-st{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--surface-2,rgba(255,255,255,.06));color:var(--text-dim)}
+.cp-st-ativo{background:rgba(46,204,113,.16);color:#2ecc71}
+.cp-st-agendado{background:rgba(52,152,219,.16);color:#5dade2}
+.cp-st-cancelado,.cp-st-arquivado{background:rgba(231,76,60,.14);color:#ec7063}
+.cp-st-vencido,.cp-st-esgotado{background:rgba(241,196,15,.14);color:#f4d03f}
+.cp-chk{display:flex!important;gap:8px;align-items:center;font-size:13px}
+.cp-arq{margin-top:10px}.cp-arq summary{cursor:pointer;font-size:13px;color:var(--text-dim);padding:6px 0}
+.cp-nota{display:block;margin-top:4px;font-size:12px;color:var(--text-dim)}
+`; document.head.appendChild(s); })();
+Object.assign(window, { cpSituacao, cpBase, cupomPromoResgatar, openCuponsPromo, cupomPromoCriar, cupomPromoStatus, cupomPromoEditar, cupomPromoSalvarEdicao, cupomPromoExcluir, cupomPromoUsos, _cpNorm });
