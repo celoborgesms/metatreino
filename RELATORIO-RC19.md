@@ -1,30 +1,68 @@
 # MetaTreino 2027 RC 19 — relatório
 
-## Ajuste 2 — Natal e Ano Novo dentro da abertura do MetaTreino
+## Ajuste 3 — temporadas pelo tema, abertura com a ilustração do Início e card da semana (vale este)
 
-**O que você pediu (depois do vídeo):** que o Natal e o Ano Novo apareçam na **própria tela de abertura** (a da montanha), não numa tela separada depois dela.
+**Arquivos mudados:**
+- parte 990 (refeita);
+- parte 96 (opções do card da semana);
+- parte 95 (uma linha: o card da semana guarda distância e tempo separados).
 
-**Mexi só na parte 990.** A parte 97 (abertura e Metamorfose), a parte 991, as regras dos cupons e o `index.html` estão byte a byte iguais aos da RC 19 entregue (conferido com `cmp`). Banco e regras não mudaram. A versão continua `2027-rc.19`.
+**Iguais à RC 19 entregue** (conferido com `cmp`): parte 97 (abertura e Metamorfose), parte 991, `firestore.rules.cupons-rc19` e `index.html`. As regras e o banco não mudaram: o controle novo fica em `state.prefs.temaTemp`, junto das outras preferências da conta. A versão continua `2027-rc.19`.
 
-| Ponto | Como ficou |
+### 1. Regras do tema (membros novos e antigos)
+| Quando | O que acontece |
 |---|---|
-| Na abertura | A parte 97 coloca a abertura na tela como sempre; a parte 990 acrescenta camadas no **mesmo** desenho: céu estrelado acima da montanha, estrela de Belém com o raio de luz descendo até o menino Jesus na manjedoura ao pé da montanha, árvore de Natal com luzes delicadas. A montanha se desenha, a bandeira sobe e o M aparece exatamente como antes (mesmas animações). Abaixo do "METATREINO", a mensagem do dia. |
-| Ano Novo | Na mesma cena: fogos no céu acima da montanha, clarão suave sobre ela, o ano em destaque e a mensagem. |
-| Tamanho | Só na temporada, o desenho fica mais largo (até 92% da tela) e ganha céu acima da montanha (`viewBox 150 -58 240 166`). Fora da temporada, o enquadramento e o tamanho de sempre. |
-| Tempo | A animação base continua 2,5 s. Na temporada, a abertura segura até ~3,8 s no total para dar tempo de ler — e só quando o app ficaria pronto antes disso (se o carregamento demora, como no vídeo, não acrescenta nada). O limite de 9 s continua. |
-| Mensagens | 1º–24/12 "Tempo de Natal — Que a esperança e a união preparem nossos corações para o Natal."; 25/12 "Feliz Natal! — Que o nascimento de Jesus renove a esperança, a fé e o amor em nossos corações."; 26–31/12 o ano que vai começar + "Um novo ciclo se aproxima — Que a renovação traga novos começos e novas conquistas."; 1º–5/1 "2027 · Feliz Ano Novo! — Que seja um ano de novas conquistas!"; 6/1 em diante, abertura normal. Data local do aparelho. |
-| Quantas vezes | Sempre que a abertura aparece (app aberto do zero), como a própria abertura. Recarregar dentro da mesma sessão não repete (regra da abertura). A cena separada da versão anterior saiu. |
-| Virada com o app aberto | À meia-noite de 25/12 e de 1º/1, com o Início livre, a mesma cena da abertura passa uma vez com a mensagem nova. Com descanso, treino com séries abertas ou janela aberta, espera ficar livre. |
-| Reduzir movimento | A abertura animada não aparece (como antes); na temporada entra a mesma cena **parada**, com a mensagem, por ~3 s. |
-| Descanso em andamento ao abrir | Sem abertura e sem cena, como antes. |
-| Perfil | Só "Animações de datas especiais" (liga/desliga, **ligado por padrão**) com "Ver agora". A escolha também fica no aparelho (a abertura roda antes do login). |
-| Peso | A parte 990 tem ~20 KB (a maior parte é CSS); as camadas são acrescentadas ao próprio desenho da abertura. Sem imagem, internet ou biblioteca. |
+| Datas dos temas | Não mudaram: Natal de 1º/11 a 26/12 e Ano Novo de 27/12 a 2/1. Quem nunca escolheu tema continua no Natal desde 1º/11. |
+| 26 a 30/11 | **Aviso** no Início (logo abaixo da frase do dia) e pelo Meta Assistente: "Em 1º de dezembro o app muda sozinho para o tema Natal… Quer aplicar agora?". Os botões são **Aplicar agora**, **Manter meu tema** e ✕. Aparece uma vez. Não aparece para quem já está no Natal. |
+| **1º/12** | O tema **Natal é aplicado sozinho** para todos, inclusive quem tinha escolhido outro tema. O tema de antes fica guardado. |
+| 23 a 26/12 | Aviso do Ano Novo: "Em 27 de dezembro o app muda sozinho…", com **Ok** e **Manter meu tema**. |
+| **27/12** | O tema **Ano Novo é aplicado sozinho**. |
+| 3/1 | Volta o tema de antes (mecanismo que já existia na parte 87). |
+| Troca manual depois de aplicado, ou "Manter meu tema" | Vale a escolha da pessoa até o fim do ciclo: o app não aplica mais Natal nem Ano Novo. "Manter meu tema" no aviso do Ano Novo vale só para o Ano Novo: em 27/12 volta ao tema de antes. **No próximo ano a regra recomeça.** |
 
-**Testes do ajuste 2 (simulação, Chromium sem tela, relógio controlado): `testes/rc19-sazonais.py` 46 ok, 0 falha** — datas 01/12, 24/12, 25/12, 26/12, 31/12, 01/01, 05/01 (cena e mensagem certas na abertura), 06/01 e 30/11 (abertura normal, mesmo enquadramento); um único desenho com montanha, bandeira, estrela, raio, manjedoura, árvore e luzes, sem trenó/imagem, animações da montanha intactas; Ano Novo com fogos e ano; tempo (aos ~3,3 s ainda na tela na temporada, saiu até ~5,3 s; fora da temporada, tempo de sempre); recarregar não repete, nova abertura repete; viradas 24→25/12 e 31/12→01/01 com o Início aberto; virada com descanso só aparece depois; abrir com descanso em andamento; reduzir movimento (cena parada, montanha já desenhada, sai em ~3 s); 5 temas (cores do tema na bandeira e no fundo); Perfil (ligado por padrão, "Ver agora", desligar e religar valem na próxima abertura); aniversário e Metamorfose (regressão).
+**Decisões que tomei (confirme):**
+- A aplicação automática do Natal é em **1º/12**, e não em 1º/11, quando o tema passa a aparecer. Escolhi assim porque a época de Natal do app (abertura e mensagens) começa em 1º/12. Trocar o tema de quem escolheu outro já em novembro seria cedo demais. Mudar a data é uma linha.
+- Só conta como **troca manual** o toque de verdade no seletor de temas. O app também troca o tema sozinho, por exemplo ao abrir com a escolha salva na conta, e isso não pode ser confundido com uma escolha da pessoa.
+- **"Notificação"** aqui é o aviso dentro do app: cartão no Início e mensagem do Meta Assistente. O MetaTreino não tem notificação push. Para ter, seria preciso Firebase Cloud Messaging e um servidor ou Cloud Functions para disparar, o que não cabe no plano gratuito sem mudar a arquitetura.
 
-**Regressão:** `rc19-cupons` 79/0, `rc18-etapa1` 37/0, `rc18-etapa2` 26/0, `rc18-etapas345` 91/0, `rc3` 99/0, `navegador` 0 janelas com falha. No `rc18-etapas345`, o teste de tempo da abertura passou a rodar com as datas especiais desligadas (ele mede a abertura normal; em dezembro ela agora segura ~1 s a mais, de propósito).
+### 2. Abertura
+- **Tema Natal ativo, de 1º a 25/12:** a abertura de sempre ganha, no mesmo desenho, **a mesma ilustração do Início no tema Natal** (`NATAL_CENA`, parte 87). São a estrela de Belém com o feixe de luz, a lapinha com Maria, José e o Menino na manjedoura e o pinheiro com luzes. O enquadramento é mais próximo e maior. Os elementos aparecem em sequência depois da bandeira: estrela, feixe, pinheiro, lapinha. Abaixo do METATREINO vem "Tempo de Natal" até o dia 24, ou "Feliz Natal!" com a mensagem no dia 25.
+- **Tema Ano Novo ativo (27/12 a 2/1):** fogos acima da montanha e o ano em destaque, com "Um novo ciclo se aproxima" até 31/12 e "Feliz Ano Novo!" em 1º e 2/1.
+- **Outro tema** (escolhido ou mantido), ou 26/12 e 3 a 5/1: **abertura normal**. A cena separada e o liga/desliga do Perfil saíram.
+- A abertura segura até ~3,8 s para dar tempo de ler, só quando o app já estaria pronto antes disso. Com "reduzir movimento", a cena aparece parada. Se o app estiver aberto à meia-noite do dia 25 ou do dia 1º, a cena passa uma vez com a mensagem nova.
 
-**Depende de aparelho real (não testado em celular):** abrir o app do zero num dia de dezembro e conferir a cena dentro da abertura e a leitura da mensagem; fluidez num Android intermediário; nitidez da manjedoura e da árvore em tela pequena; tema claro (contraste da estrela); iPhone.
+### 3. Compartilhar a semana
+O card da semana nunca mostrou cargas nem ritmo. Ele mostra a contagem, a distância e o tempo. Por isso as opções novas são as que fazem sentido nele: **"Distâncias (km)"** e **"Tempos de treino"**. Desligadas, o card mostra só quantos treinos e quais foram, sem km e sem minutos nos números e na lista. A escolha fica lembrada no aparelho, como as do treino. Só a imagem muda; os registros continuam completos.
+
+### Testes do ajuste 3 (simulação, Chromium sem tela, relógio controlado)
+**`testes/rc19-sazonais.py`: 44 ok, 0 falha.** Cobre:
+- **Membro antigo com Ardósia:** em 27/11 continua no tema dele e vê o aviso no Início e no assistente. Em 1º/12 o Natal entra sozinho e a abertura já sai de Natal. Em 27/12 passa ao Ano Novo e em 3/1 volta à Ardósia.
+- **Troca manual para Areia em 2/12:** continua Areia no dia seguinte e em 27/12. Em 1º/12/2027 o Natal volta sozinho.
+- **Aviso:** "Aplicar agora" aplica o Natal. "Manter meu tema" mantém o tema em 1º/12 e em 27/12. "Manter meu tema" no Ano Novo faz voltar ao tema de antes em 27/12.
+- **Conta nova:** fica no Natal.
+- **Abertura:**
+  - datas 01/12, 24/12, 25/12, 26/12, 27/12, 31/12, 01/01, 02/01, 03/01 e 20/11;
+  - lapinha, estrela e pinheiro dentro do desenho;
+  - outro tema → abertura normal;
+  - tempo de leitura, reduzir movimento e virada do dia 25 com o app aberto.
+- **Card da semana:** as duas opções aparecem; desligadas, não sobra km nem tempo no card e os dados originais ficam intactos; a escolha fica lembrada.
+- **Regressão:** aniversário e Metamorfose.
+
+**Regressão:**
+- `rc19-cupons` 79/0, `rc18-etapa1` 37/0, `rc18-etapa2` 26/0, `rc18-etapas345` 91/0 e `rc3` 99/0.
+- `navegador`: nenhuma janela com falha.
+- `rc2` e `beta40/43/46/49/52/53/55/64`: mesmo resultado da RC 18, rodando as duas no mesmo ambiente.
+  - Uma exceção, explicada: rodando em dezembro, o `beta40` clica fora de uma janela 3 s depois de abrir o app, e nessa hora a abertura de Natal ainda está na tela. Com a espera zerada só para o teste, o resultado ficou idêntico ao da RC 18.
+  - Na prática: durante esse ~1 s a mais, um toque fecha a abertura, como já acontecia quando o carregamento demorava.
+  - No `rc18-etapas345`, o teste do tempo da abertura passou a rodar num aparelho que recusou o tema da temporada, para medir a abertura normal.
+
+### Depende de aparelho real (não testado em celular)
+- abrir o app em 1º/12 com outro tema e ver a troca para o Natal já na abertura;
+- o aviso de 26 a 30/11;
+- trocar o tema à mão e conferir que não volta;
+- dois celulares com a mesma conta: a escolha passa pela conta;
+- fluidez e nitidez da lapinha na abertura num Android intermediário;
+- iPhone.
 
 ---
 
