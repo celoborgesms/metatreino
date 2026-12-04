@@ -191,38 +191,7 @@ async def pdf(b):
     await ctx.close()
 
 async def etapa4(b):
-    print('4.1 Sono de dias anteriores')
-    ctx = await b.new_context(viewport={'width':393,'height':873}, device_scale_factor=2, locale='pt-BR', timezone_id='America/Sao_Paulo')
-    pg, err = await pagina(ctx, 'so1', '2026-12-02T09:00:00-03:00', op="{semanas:2, sono:true}")   # quarta
-    await pg.evaluate("delete state.sono.n['2026-11-30']; saveData()")   # esqueceu a noite de domingo para segunda
-    antes = await pg.evaluate("({ n: JSON.stringify(Object.assign({}, state.sono.n, {'2026-11-30':undefined})), med: _sonoResumo(7).medMin, regs: _sonoResumo(7).n })")
-    await pg.evaluate("openSono()"); await pg.clock.run_for(400)
-    r = await pg.evaluate("({ box: !!document.getElementById('sono-outra'), dias: [...document.querySelectorAll('.sono-faltam button')].map(b=>b.getAttribute('onclick')) })")
-    confere('histórico do sono oferece a segunda-feira sem registro', r['box'] and any('2026-11-30' in d for d in r['dias']), r)
-    if FOTOS: await pg.screenshot(path=os.path.join(FOTOS, 'e4-sono-outra-noite.png'))
-    await pg.evaluate("sonoOutraNoite('2026-11-30')"); await pg.clock.run_for(300)
-    txt = await pg.evaluate("document.querySelector('#sono-reg > p').textContent")
-    confere('formulário diz a noite certa (domingo para segunda)', 'domingo (29/11) para segunda (30/11)' in txt, txt)
-    await pg.evaluate("document.getElementById('sono-dor').value='23:10'; document.getElementById('sono-aco').value='06:40'; _sonoTotal(); _sonoMarca5('q5', 4); sonoRegSalva()"); await pg.clock.run_for(600)
-    r = await pg.evaluate("({ x: state.sono.n['2026-11-30'], outras: JSON.stringify(Object.assign({}, state.sono.n, {'2026-11-30':undefined})), med: _sonoResumo(7).medMin, regs: _sonoResumo(7).n, lista: !!document.getElementById('sono-tela'), nuvem: (window.__mockFS['usuarios/so1']||{}).estadoApp })")
-    confere('noite salva no dia certo (450 min, qualidade 4), sem mexer nas outras', r['x'] and r['x']['min'] == 450 and r['x']['q5'] == 4 and r['outras'] == antes['n'], r['x'])
-    confere('médias atualizadas (uma noite a mais nos 7 dias)', r['regs'] == antes['regs'] + 1, [antes, r['regs'], r['med']])
-    confere('volta para o histórico do sono', r['lista'])
-    await pg.clock.run_for(2500)
-    nv = await pg.evaluate("((window.__mockFS['usuarios/so1']||{}).estadoApp||{}).sono.n['2026-11-30']")
-    confere('vai para a nuvem (outro aparelho recebe)', nv and nv.get('min') == 450, nv)
-    # editar de novo não duplica; data futura é recusada
-    await pg.evaluate("sonoRegistrar('2026-11-30'); _sonoMarca5('q5', 4); _sonoMarca5('q5', 2); sonoRegSalva()"); await pg.clock.run_for(500)
-    r = await pg.evaluate("({ chaves: Object.keys(state.sono.n).filter(k=>k==='2026-11-30').length, q: state.sono.n['2026-11-30'].q5 })")
-    confere('corrigir a mesma noite: continua uma só, com o valor novo', r['chaves'] == 1 and r['q'] == 2, r)
-    await pg.evaluate("closeModal(); window.__sonoDk = null; sonoRegistrar('2026-12-05')"); await pg.clock.run_for(300)
-    confere('noite futura é recusada', await pg.evaluate("window.__sonoDk !== '2026-12-05' && !document.querySelector('#modal-back.on')"))
-    # junção com outro aparelho: a edição mais nova vale
-    r = await pg.evaluate("""(()=>{ const outra = JSON.parse(JSON.stringify(state)); outra.sono.n['2026-11-30'] = Object.assign({}, outra.sono.n['2026-11-30'], { q5:5, em: Date.now() + 5000 });
-      const copia = JSON.parse(JSON.stringify(state)); mesclaEstado(copia, outra); return copia.sono.n['2026-11-30'].q5; })()""")
-    confere('junção entre aparelhos: vale a edição mais recente da noite', r == 5, r)
-    confere('sem erros de página (sono)', sem_erros(err), err)
-    await ctx.close()
+    # 4.1 (sono de dias anteriores) saiu: o registro de sono foi removido na RC 22 (ver testes/rc22.py)
 
     print('4.2 Personalidades')
     ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR', timezone_id='America/Sao_Paulo')
@@ -251,24 +220,19 @@ async def etapa4(b):
     print('4.3 Integração, 4.4 avisos e abertura do assistente')
     ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg, err = await pagina(ctx, 'in1', '2026-12-03T07:30:00-03:00', op="{semanas:2, sono:true, diasLift:[1,3,5], diasRun:[2,4]}")   # quinta: corrida
-    await pg.evaluate("""(()=>{ const w = state.modules.run.plan.workouts.find(x=>x.dayIdx===4); w.name = 'Intervalado 6×400 m';
-      ['2026-12-03','2026-12-02'].forEach(dk=>{ state.sono.n[dk] = { min:300, h:5, q5:1, q:1, em: Date.now() }; }); saveData(); })()""")
+    await pg.evaluate("""(()=>{ const w = state.modules.run.plan.workouts.find(x=>x.dayIdx===4); w.name = 'Intervalado 6×400 m'; saveData(); })()""")
     r = await pg.evaluate("(()=>{ const M = _mtMotorCalc(); return M.sinais.map(s=>s.id); })()")
-    confere('sono ruim + corrida forte hoje → orientação específica', 'sono_corrida' in r, r)
+    confere('RC 22: sem sono no app, o motor não gera mais "sono ruim + corrida forte"', 'sono_corrida' not in r, r)
     await pg.evaluate("goTab('profile'); goTab('home')"); await pg.clock.run_for(600)
-    card = await pg.evaluate("((document.getElementById('home-smart')||{}).textContent||'')")
-    confere('aviso importante não vira cartão no Início', 'Noites ruins e corrida forte' not in card, card[:200])
-    n = await pg.evaluate("(()=>{ const n = maNudge(); return n && n.text; })()")
-    confere('balão do assistente com o aviso do dia', bool(n), n)
-    await pg.evaluate("localStorage.removeItem('mt_aviso_ma_mot_sono_corrida'); openAssistant()"); await pg.clock.run_for(6000)
+    await pg.evaluate("openAssistant()"); await pg.clock.run_for(6000)
     r = await pg.evaluate("maThread.filter(m=>m.who==='bot' && m.txt).map(m=>m.txt).join(' | ')")
-    confere('aviso chega pelo Meta Assistente ao abrir', 'Noites ruins e corrida forte' in r or 'corrida forte' in r.lower(), r[:300])
     confere('abertura do assistente: musculação descansa, mas não é "dia de descanso" (tem corrida)', 'Hoje é seu dia de descanso' not in r, r[:300])
     # cargas prontas para subir × recuperação ruim
+    await pg.evaluate("state.relatosCansaco = [Date.now() - 3600e3]; 1")   # RC 22: sem sono, a recuperação ruim vem do cansaço relatado
     r = await pg.evaluate("""(()=>{ const f = window.mtProgResumo; window.mtProgResumo = ()=>({ lista:[{ k:'subir', name:'Supino', ult:{ txt:'40 kg × 12' } }] }); const M = _mtMotorCalc(); window.mtProgResumo = f; const s = M.sinais.find(x=>x.id==='evolucao_cargas'); return s && { t:s.titulo, x:s.texto, n:s.nivel }; })()""")
     confere('progressão com recuperação ruim: segura a carga (não recomenda subir)', r and 'segure' in r['t'].lower() and 'mantenha a carga' in r['x'].lower(), r)
     v = await pg.evaluate("mtVisaoGeralHTML()")
-    confere('visão geral: sono, alimentação, musculação, corrida e recuperação, com a origem de cada dado', all(x in v for x in ['Sono','Alimentação','Musculação','Corrida','Recuperação']) and 'sem registro' in v and 'registrado' in v, v[:300])
+    confere('visão geral (RC 22): musculação, corrida e recuperação, sem sono e alimentação', all(x in v for x in ['Musculação','Corrida','Recuperação']) and 'Sono' not in v and 'Alimentação' not in v, v)
     confere('sem erros de página (integração)', sem_erros(err), err)
     await ctx.close()
 
@@ -296,21 +260,8 @@ async def etapa5(b):
     await pg.evaluate("closeSetLog(false)")
     v = await pg.evaluate("""(()=>{ const x = state.modules.lift.history.slice(-1)[0]; const V = mtVolumeTreino(x); let s = 0; mtEntradasDoTreino(x).forEach(e=>(e.sets||[]).forEach(z=>{ if((+z.peso||0) > 0 && (z.reps||0) > 0) s += z.peso*z.reps; })); return { kg: V.kg, manual: Math.round(s) }; })()""")
     confere('volume não dobra halter: continua carga registrada × repetições', v['kg'] == v['manual'], v)
-    print('   conquistas secretas')
-    r = await pg.evaluate("(()=>{ const t = TROPHIES.filter(t=>MT_CQ_HABITO.some(c=>c.id===t.id)); return { n: t.length, secretas: t.every(x=>x.secret), tem: t.filter(x=>state.trophies.includes(x.id)).map(x=>x.id) }; })()")
-    confere('9 conquistas novas, todas secretas', r['n'] == 9 and r['secretas'], r)
-    # 7 noites preenchidas de uma vez agora (registro tardio): não desbloqueia o "Diário do sono"
-    await pg.evaluate("""(()=>{ state.sono.n = {}; for(let i=0;i<8;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); state.sono.n[dk] = { min:430, h:7.2, dor:'23:00', aco:'06:10', q5:4, em: Date.now() }; } state.trophies = state.trophies.filter(t=>!t.startsWith('sec_')); checkTrophies(); })()""")
-    confere('7 noites preenchidas de uma vez (depois): não desbloqueia', not await pg.evaluate("state.trophies.includes('sec_sono_diario')"))
-    await pg.evaluate("""(()=>{ for(let i=0;i<8;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); state.sono.n[dk].em = new Date(dk + 'T08:00:00').getTime(); } checkTrophies(); })()""")
-    confere('7 noites seguidas anotadas na manhã de cada dia: desbloqueia "Diário do Sono"', await pg.evaluate("state.trophies.includes('sec_sono_diario')"))
-    confere('horário de dormir regular: desbloqueia "Relógio em Dia" só com 10 noites', not await pg.evaluate("state.trophies.includes('sec_sono_regular')"))
-    await pg.evaluate("""(()=>{ const meta = aguaMeta(); state.agua = {}; for(let i=0;i<5;i++) state.agua[chaveDia(new Date(Date.now() - i*86400000))] = meta; checkTrophies(); })()""")
-    confere('meta de água em 5 de 7 dias: "Hidratação em Dia"', await pg.evaluate("state.trophies.includes('sec_agua_5')"))
-    await pg.evaluate("""(()=>{ state.agua = {}; for(let i=0;i<7;i++) state.agua[chaveDia(new Date(Date.now() - i*86400000))] = 9000; state.trophies = state.trophies.filter(t=>t!=='sec_agua_5'); checkTrophies(); })()""")
-    confere('critério é a meta, não beber mais: exagero não muda nada (continua sendo só a meta)', await pg.evaluate("state.trophies.includes('sec_agua_5')"))
-    r = await pg.evaluate("(()=>{ const t = TROPHIES.find(x=>x.id==='sec_tres_frentes'); return { lock: /lock/.test(trophyIcoLocked()), desc: t.desc }; })()")
-    confere('secretas continuam escondidas até o desbloqueio (cadeado)', r['lock'], r)
+    print('   conquistas secretas de hábito (RC 22: saíram com sono e alimentação)')
+    confere('nenhuma conquista de sono/água/refeição na lista', await pg.evaluate("!TROPHIES.some(t=>/^sec_(sono|agua|prato|colorido|treino_sono|tres_frentes|duas_frentes)/.test(t.id))"))
     confere('sem erros de página (etapa 5)', sem_erros(err), err)
     await ctx.close()
 

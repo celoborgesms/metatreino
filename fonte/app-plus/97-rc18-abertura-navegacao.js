@@ -210,7 +210,9 @@ function _mtFormasDasEtapas(mod, vis){
   return vis.map(s=>{
     const e = _mtSemVS(s && s.emo); if(e === _mtSemVS('✅')) return 'm';
     let k = (Object.keys(T).find(x=>_mtSemVS(x) === e) && T[Object.keys(T).find(x=>_mtSemVS(x) === e)]) || null;
-    if(!k || k === ant) k = MT_MF_RESERVA[mod].find(f=>f !== ant && !usadas.includes(f)) || MT_MF_RESERVA[mod].find(f=>f !== ant);
+    // RC 20: nunca volta ao primeiro objeto (parecia que a animação recomeçava). Sem objeto próprio ou repetido:
+    // um que ainda não apareceu; se todos já apareceram, o mais recente que não seja o atual.
+    if(!k || k === ant || usadas.includes(k)) k = MT_MF_RESERVA[mod].find(f=>f !== ant && !usadas.includes(f)) || usadas.slice().reverse().find(f=>f !== ant) || MT_MF_RESERVA[mod].find(f=>f !== ant);
     usadas.push(k); ant = k; return k;
   });
 }
@@ -259,8 +261,10 @@ if(typeof window.runBuildingScreen === 'function'){
         troca(fase, mtEsc(_mtFaseDe(mod, s))); troca(real, String(s.txt || ''));   // texto real da etapa (vem do app)
         pontos.forEach((p,j)=>{ p.classList.toggle('ok', j < i); p.classList.toggle('now', j === i); });
         if(ultimo){
-          setTimeout(()=>{ ov.classList.add('mf-pronto'); pontos.forEach(p=>{ p.classList.add('ok'); p.classList.remove('now'); }); }, 1050);
-          setTimeout(()=>{ meuFim = true; entrega(); }, MT_MONTA_FINAL + 1050);
+          // RC 20: o fim é sempre o M — também quando a última etapa não é a de "pronto" (recriar, dor, equipamento)
+          if((formas[i] || 'm') !== 'm') setTimeout(()=>{ morfo.para('m', 950); detalhes('m', 0); }, 1050);
+          setTimeout(()=>{ ov.classList.add('mf-pronto'); pontos.forEach(p=>{ p.classList.add('ok'); p.classList.remove('now'); }); }, (formas[i] || 'm') !== 'm' ? 2000 : 1050);
+          setTimeout(()=>{ meuFim = true; entrega(); }, MT_MONTA_FINAL + ((formas[i] || 'm') !== 'm' ? 2000 : 1050));
         } else setTimeout(()=>mostra(i + 1), MT_MONTA_PASSO);
       };
       if(vis.length) mostra(0); else { meuFim = true; }

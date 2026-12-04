@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 19 — app-plus.js
+// MetaTreino 2027 RC 22 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.19' };
+const MTP = { versao: '2027-rc.22' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -25619,2007 +25619,6 @@ html.mt-anim-pausa #anonovo-orn *{animation-play-state:paused!important}
 try{ mtAnoNovoEnfeites(); }catch(e){}
 Object.assign(window, { anoDaVirada, mtAnoNovoEnfeites, temporadaAtual, anoNovoTemporada, temaSazonal });
 // =====================================================================
-// 91. RC 17 — Base de alimentos TACO (ARQUIVO GERADO: não edite à mão)
-// =====================================================================
-// Gerado por fonte/dados/gera-taco.py a partir da TACO 4ª edição revisada e ampliada (NEPA/UNICAMP, 2011).
-// Transcrição em CSV: projeto taco-api (Raul de Melo, licença MIT). Valores por 100 g de parte comestível;
-// "NA" e "Tr" (traços) entram como 0. Cru e cozido são alimentos diferentes (cada um com o próprio número).
-// Linha: [id TACO, nome, kcal, proteína, carboidrato, gordura, fibra, categoria do app, estado, g da medida, medida]
-// Medidas caseiras: aproximadas (tabelas de medidas caseiras brasileiras); servem só para ajudar a visualizar.
-const NUTRI_TACO_VERSAO = "TACO 4ª ed. (NEPA/UNICAMP, 2011)";
-const NUTRI_CATS20 = [["cereais", "🌾 Arroz, cereais e farinhas"], ["paes", "🍞 Pães, massas e biscoitos"], ["tuberculos", "🥔 Tubérculos e raízes"], ["leguminosas", "🫘 Feijões e leguminosas"], ["bovina", "🥩 Carne bovina"], ["aves", "🍗 Frango e aves"], ["suina", "🥓 Carne suína e embutidos"], ["peixes", "🐟 Peixes e frutos do mar"], ["ovos", "🥚 Ovos"], ["laticinios", "🥛 Leite e derivados"], ["folhas", "🥬 Verduras e folhas"], ["legumes", "🥕 Legumes"], ["frutas", "🍌 Frutas"], ["oleaginosas", "🥜 Castanhas e sementes"], ["gorduras", "🫒 Óleos e gorduras"], ["bebidas", "🥤 Bebidas"], ["doces", "🍫 Doces e açúcares"], ["pratos", "🍲 Pratos e preparações"], ["fora", "🍕 Lanches e fora da rotina"], ["outros", "🧂 Temperos, suplementos e outros"]];
-const NUTRI_TACO_LINHAS = [
-[1, "Arroz, integral, cozido", 124, 2.6, 25.8, 1.0, 2.7, "cereais", "cozido", 25, "col. de sopa cheia"],
-[2, "Arroz, integral, cru", 360, 7.3, 77.5, 1.9, 4.8, "cereais", "cru", 25, "col. de sopa"],
-[3, "Arroz, tipo 1, cozido", 128, 2.5, 28.1, 0.2, 1.6, "cereais", "cozido", 25, "col. de sopa cheia"],
-[4, "Arroz, tipo 1, cru", 358, 7.2, 78.8, 0.3, 1.6, "cereais", "cru", 25, "col. de sopa"],
-[5, "Arroz, tipo 2, cozido", 130, 2.6, 28.2, 0.4, 1.1, "cereais", "cozido", 25, "col. de sopa cheia"],
-[6, "Arroz, tipo 2, cru", 358, 7.2, 78.9, 0.3, 1.7, "cereais", "cru", 25, "col. de sopa"],
-[7, "Aveia, flocos, crua", 394, 13.9, 66.6, 8.5, 9.1, "cereais", "cru", 15, "col. de sopa"],
-[8, "Biscoito, doce, maisena", 443, 8.1, 75.2, 12.0, 2.1, "paes", "", 5, "unid."],
-[9, "Biscoito, doce, recheado com chocolate", 472, 6.4, 70.5, 19.6, 3.0, "paes", "", 15, "unid."],
-[10, "Biscoito, doce, recheado com morango", 471, 5.7, 71.0, 19.6, 1.5, "paes", "", 0, ""],
-[11, "Biscoito, doce, wafer, recheado de chocolate", 502, 5.6, 67.5, 24.7, 1.8, "paes", "", 0, ""],
-[12, "Biscoito, doce, wafer, recheado de morango", 513, 4.5, 67.4, 26.4, 0.8, "paes", "", 0, ""],
-[13, "Biscoito, salgado, cream cracker", 432, 10.1, 68.7, 14.4, 2.5, "paes", "", 7, "unid."],
-[14, "Bolo, mistura para", 419, 6.2, 84.7, 6.1, 1.7, "doces", "", 20, "col. de sopa"],
-[15, "Bolo, pronto, aipim", 324, 4.4, 47.9, 12.7, 0.7, "doces", "", 20, "col. de sopa"],
-[16, "Bolo, pronto, chocolate", 410, 6.2, 54.7, 18.5, 1.4, "doces", "", 20, "col. de sopa"],
-[17, "Bolo, pronto, coco", 333, 5.7, 52.3, 11.3, 1.1, "doces", "", 20, "col. de sopa"],
-[18, "Bolo, pronto, milho", 311, 4.8, 45.1, 12.4, 0.7, "doces", "", 20, "col. de sopa"],
-[19, "Canjica, branca, crua", 358, 7.2, 78.1, 1.0, 5.5, "pratos", "cru", 100, "concha média"],
-[20, "Canjica, com leite integral", 112, 2.4, 23.6, 1.2, 1.2, "pratos", "", 100, "concha média"],
-[21, "Cereais, milho, flocos, com sal", 370, 7.3, 80.8, 1.6, 5.3, "cereais", "", 25, "col. de sopa"],
-[22, "Cereais, milho, flocos, sem sal", 363, 6.9, 80.4, 1.2, 1.8, "cereais", "", 25, "col. de sopa"],
-[23, "Cereais, mingau, milho, infantil", 394, 6.4, 87.3, 1.1, 3.2, "cereais", "", 25, "col. de sopa"],
-[24, "Cereais, mistura para vitamina, trigo, cevada e aveia", 381, 8.9, 81.6, 2.1, 5.0, "cereais", "", 25, "col. de sopa"],
-[25, "Cereal matinal, milho", 365, 7.2, 83.8, 1.0, 4.1, "cereais", "", 25, "col. de sopa"],
-[26, "Cereal matinal, milho, açúcar", 377, 4.7, 88.8, 0.7, 2.1, "cereais", "", 25, "col. de sopa"],
-[27, "Creme de arroz, pó", 386, 7.0, 83.9, 1.2, 1.1, "cereais", "", 25, "col. de sopa"],
-[28, "Creme de milho, pó", 333, 4.8, 86.1, 1.6, 3.7, "cereais", "", 25, "col. de sopa"],
-[29, "Curau, milho verde", 78, 2.4, 13.9, 1.6, 0.5, "pratos", "", 100, "concha média"],
-[30, "Curau, milho verde, mistura para", 402, 2.2, 79.8, 13.4, 2.5, "pratos", "", 100, "concha média"],
-[31, "Farinha, de arroz, enriquecida", 363, 1.3, 85.5, 0.3, 0.6, "cereais", "", 25, "col. de sopa"],
-[32, "Farinha, de centeio, integral", 336, 12.5, 73.3, 1.8, 15.5, "cereais", "", 25, "col. de sopa"],
-[33, "Farinha, de milho, amarela", 351, 7.2, 79.1, 1.5, 5.5, "cereais", "", 15, "col. de sopa"],
-[34, "Farinha, de rosca", 371, 11.4, 75.8, 1.5, 4.8, "cereais", "", 25, "col. de sopa"],
-[35, "Farinha, de trigo", 360, 9.8, 75.1, 1.4, 2.3, "cereais", "", 15, "col. de sopa"],
-[36, "Farinha, láctea, de cereais", 415, 11.9, 77.8, 5.8, 1.9, "cereais", "", 25, "col. de sopa"],
-[37, "Lasanha, massa fresca, cozida", 164, 5.8, 32.5, 1.2, 1.6, "paes", "cozido", 0, ""],
-[38, "Lasanha, massa fresca, crua", 220, 7.0, 45.1, 1.3, 1.6, "paes", "cru", 0, ""],
-[39, "Macarrão, instantâneo", 436, 8.8, 62.4, 17.2, 5.6, "paes", "", 0, ""],
-[40, "Macarrão, trigo, cru", 371, 10.0, 77.9, 1.3, 2.9, "paes", "cru", 0, ""],
-[41, "Macarrão, trigo, cru, com ovos", 371, 10.3, 76.6, 2.0, 2.3, "paes", "cru", 0, ""],
-[42, "Milho, amido, cru", 361, 0.6, 87.1, 0.0, 0.7, "cereais", "cru", 25, "col. de sopa"],
-[43, "Milho, fubá, cru", 353, 7.2, 78.9, 1.9, 4.7, "cereais", "cru", 15, "col. de sopa"],
-[44, "Milho, verde, cru", 138, 6.6, 28.6, 0.6, 3.9, "cereais", "cru", 25, "col. de sopa"],
-[45, "Milho, verde, enlatado, drenado", 98, 3.2, 17.1, 2.4, 4.6, "cereais", "", 25, "col. de sopa"],
-[46, "Mingau tradicional, pó", 373, 0.6, 89.3, 0.4, 0.9, "cereais", "", 25, "col. de sopa"],
-[47, "Pamonha, barra para cozimento, pré-cozida", 171, 2.6, 30.7, 4.8, 2.4, "pratos", "cozido", 100, "concha média"],
-[48, "Pão, aveia, forma", 343, 12.4, 59.6, 5.7, 6.0, "paes", "", 25, "fatia"],
-[49, "Pão, de soja", 309, 11.3, 56.5, 3.6, 5.7, "paes", "", 0, ""],
-[50, "Pão, glúten, forma", 253, 12.0, 44.1, 2.7, 2.5, "paes", "", 0, ""],
-[51, "Pão, milho, forma", 292, 8.3, 56.4, 3.1, 4.3, "paes", "", 0, ""],
-[52, "Pão, trigo, forma, integral", 253, 9.4, 49.9, 3.7, 6.9, "paes", "", 25, "fatia"],
-[53, "Pão, trigo, francês", 300, 8.0, 58.6, 3.1, 2.3, "paes", "", 50, "unid."],
-[54, "Pão, trigo, sovado", 311, 8.4, 61.5, 2.8, 2.4, "paes", "", 50, "unid."],
-[55, "Pastel, de carne, cru", 289, 10.7, 42.0, 8.8, 1.0, "fora", "cru", 0, ""],
-[56, "Pastel, de carne, frito", 388, 10.1, 43.8, 20.1, 1.0, "fora", "frito", 60, "unid."],
-[57, "Pastel, de queijo, cru", 308, 9.9, 45.9, 9.6, 1.1, "fora", "cru", 0, ""],
-[58, "Pastel, de queijo, frito", 422, 8.7, 48.1, 22.7, 0.9, "fora", "frito", 0, ""],
-[59, "Pastel, massa, crua", 310, 6.9, 57.4, 5.5, 1.4, "fora", "cru", 0, ""],
-[60, "Pastel, massa, frita", 570, 6.0, 49.3, 40.9, 1.3, "fora", "frito", 0, ""],
-[61, "Pipoca, com óleo de soja, sem sal", 448, 9.9, 70.3, 15.9, 14.3, "fora", "", 0, ""],
-[62, "Polenta, pré-cozida", 103, 2.3, 23.3, 0.3, 2.4, "cereais", "cozido", 25, "col. de sopa"],
-[63, "Torrada, pão francês", 377, 10.5, 74.6, 3.3, 3.4, "paes", "torrado", 10, "unid."],
-[64, "Abóbora, cabotian, cozida", 48, 1.4, 10.8, 0.7, 2.5, "legumes", "cozido", 36, "col. de sopa cheia"],
-[65, "Abóbora, cabotian, crua", 39, 1.7, 8.4, 0.5, 2.2, "legumes", "cru", 25, "col. de sopa"],
-[66, "Abóbora, menina brasileira, crua", 14, 0.6, 3.3, 0.0, 1.2, "legumes", "cru", 25, "col. de sopa"],
-[67, "Abóbora, moranga, crua", 12, 1.0, 2.7, 0.1, 1.7, "legumes", "cru", 25, "col. de sopa"],
-[68, "Abóbora, moranga, refogada", 29, 0.4, 6.0, 0.8, 1.5, "legumes", "refogado", 25, "col. de sopa"],
-[69, "Abóbora, pescoço, crua", 24, 0.7, 6.1, 0.1, 2.3, "legumes", "cru", 25, "col. de sopa"],
-[70, "Abobrinha, italiana, cozida", 15, 1.1, 3.0, 0.2, 1.6, "legumes", "cozido", 25, "col. de sopa"],
-[71, "Abobrinha, italiana, crua", 19, 1.1, 4.3, 0.1, 1.4, "legumes", "cru", 25, "col. de sopa"],
-[72, "Abobrinha, italiana, refogada", 24, 1.1, 4.2, 0.8, 1.4, "legumes", "refogado", 25, "col. de sopa"],
-[73, "Abobrinha, paulista, crua", 31, 0.6, 7.9, 0.1, 2.6, "legumes", "cru", 25, "col. de sopa"],
-[74, "Acelga, crua", 21, 1.4, 4.6, 0.1, 1.1, "folhas", "cru", 40, "prato de sobremesa"],
-[75, "Agrião, cru", 17, 2.7, 2.3, 0.2, 2.1, "folhas", "cru", 40, "prato de sobremesa"],
-[76, "Aipo, cru", 19, 0.8, 4.3, 0.1, 1.0, "legumes", "cru", 25, "col. de sopa"],
-[77, "Alface, americana, crua", 9, 0.6, 1.7, 0.1, 1.0, "folhas", "cru", 40, "prato de sobremesa"],
-[78, "Alface, crespa, crua", 11, 1.3, 1.7, 0.2, 1.8, "folhas", "cru", 40, "prato de sobremesa"],
-[79, "Alface, lisa, crua", 14, 1.7, 2.4, 0.1, 2.3, "folhas", "cru", 40, "prato de sobremesa"],
-[80, "Alface, roxa, crua", 13, 0.9, 2.5, 0.2, 2.0, "folhas", "cru", 40, "prato de sobremesa"],
-[81, "Alfavaca, crua", 29, 2.7, 5.2, 0.5, 4.1, "folhas", "cru", 40, "prato de sobremesa"],
-[82, "Alho, cru", 113, 7.0, 23.9, 0.2, 4.3, "outros", "cru", 4, "dente"],
-[83, "Alho-poró, cru", 32, 1.4, 6.9, 0.1, 2.5, "legumes", "cru", 25, "col. de sopa"],
-[84, "Almeirão, cru", 18, 1.8, 3.3, 0.2, 2.6, "folhas", "cru", 40, "prato de sobremesa"],
-[85, "Almeirão, refogado", 65, 1.7, 5.7, 4.8, 3.4, "folhas", "refogado", 40, "prato de sobremesa"],
-[86, "Batata, baroa, cozida", 80, 0.9, 18.9, 0.2, 1.8, "tuberculos", "cozido", 90, "unid. média"],
-[87, "Batata, baroa, crua", 101, 1.0, 24.0, 0.2, 2.1, "tuberculos", "cru", 100, "pedaço médio"],
-[88, "Batata, doce, cozida", 77, 0.6, 18.4, 0.1, 2.2, "tuberculos", "cozido", 100, "pedaço médio"],
-[89, "Batata, doce, crua", 118, 1.3, 28.2, 0.1, 2.6, "tuberculos", "cru", 100, "pedaço médio"],
-[90, "Batata, frita, tipo chips, industrializada", 543, 5.6, 51.2, 36.6, 2.5, "tuberculos", "frito", 100, "pedaço médio"],
-[91, "Batata, inglesa, cozida", 52, 1.2, 11.9, 0.0, 1.3, "tuberculos", "cozido", 90, "unid. pequena"],
-[92, "Batata, inglesa, crua", 64, 1.8, 14.7, 0.0, 1.2, "tuberculos", "cru", 100, "pedaço médio"],
-[93, "Batata, inglesa, frita", 267, 5.0, 35.6, 13.1, 8.1, "tuberculos", "frito", 100, "pedaço médio"],
-[94, "Batata, inglesa, sauté", 68, 1.3, 14.1, 0.9, 1.4, "tuberculos", "", 100, "pedaço médio"],
-[95, "Berinjela, cozida", 19, 0.7, 4.5, 0.1, 2.5, "legumes", "cozido", 25, "col. de sopa"],
-[96, "Berinjela, crua", 20, 1.2, 4.4, 0.1, 2.9, "legumes", "cru", 25, "col. de sopa"],
-[97, "Beterraba, cozida", 32, 1.3, 7.2, 0.1, 1.9, "legumes", "cozido", 25, "col. de sopa"],
-[98, "Beterraba, crua", 49, 1.9, 11.1, 0.1, 3.4, "legumes", "cru", 25, "col. de sopa"],
-[99, "Biscoito, polvilho doce", 438, 1.3, 80.5, 12.2, 1.2, "fora", "", 0, ""],
-[100, "Brócolis, cozido", 25, 2.1, 4.4, 0.5, 3.4, "legumes", "cozido", 30, "ramo pequeno"],
-[101, "Brócolis, cru", 25, 3.6, 4.0, 0.3, 2.9, "legumes", "cru", 30, "ramo pequeno"],
-[102, "Cará, cozido", 78, 1.5, 18.9, 0.1, 2.6, "tuberculos", "cozido", 100, "pedaço médio"],
-[103, "Cará, cru", 96, 2.3, 23.0, 0.1, 7.3, "tuberculos", "cru", 100, "pedaço médio"],
-[104, "Caruru, cru", 34, 3.2, 6.0, 0.6, 4.5, "folhas", "cru", 40, "prato de sobremesa"],
-[105, "Catalonha, crua", 24, 1.9, 4.8, 0.3, 2.0, "folhas", "cru", 40, "prato de sobremesa"],
-[106, "Catalonha, refogada", 63, 2.0, 4.8, 4.8, 3.7, "folhas", "refogado", 40, "prato de sobremesa"],
-[107, "Cebola, crua", 39, 1.7, 8.9, 0.1, 2.2, "outros", "cru", 70, "unid. média"],
-[108, "Cebolinha, crua", 20, 1.9, 3.4, 0.4, 3.6, "folhas", "cru", 40, "prato de sobremesa"],
-[109, "Cenoura, cozida", 30, 0.8, 6.7, 0.2, 2.6, "legumes", "cozido", 25, "col. de sopa"],
-[110, "Cenoura, crua", 34, 1.3, 7.7, 0.2, 3.2, "legumes", "cru", 60, "unid. média"],
-[111, "Chicória, crua", 14, 1.1, 2.9, 0.1, 2.2, "folhas", "cru", 40, "prato de sobremesa"],
-[112, "Chuchu, cozido", 19, 0.4, 4.8, 0.0, 1.0, "legumes", "cozido", 25, "col. de sopa"],
-[113, "Chuchu, cru", 17, 0.7, 4.1, 0.1, 1.3, "legumes", "cru", 25, "col. de sopa"],
-[114, "Coentro, folhas desidratadas", 309, 20.9, 48.0, 10.4, 37.3, "folhas", "", 40, "prato de sobremesa"],
-[115, "Couve, manteiga, crua", 27, 2.9, 4.3, 0.5, 3.1, "folhas", "cru", 40, "prato de sobremesa"],
-[116, "Couve, manteiga, refogada", 90, 1.7, 8.7, 6.6, 5.7, "folhas", "refogado", 40, "prato de sobremesa"],
-[117, "Couve-flor, crua", 23, 1.9, 4.5, 0.2, 2.4, "legumes", "cru", 25, "col. de sopa"],
-[118, "Couve-flor, cozida", 19, 1.2, 3.9, 0.3, 2.1, "legumes", "cozido", 25, "ramo"],
-[119, "Espinafre, Nova Zelândia, cru", 16, 2.0, 2.6, 0.2, 2.1, "folhas", "cru", 40, "prato de sobremesa"],
-[120, "Espinafre, Nova Zelândia, refogado", 67, 2.7, 4.2, 5.4, 2.5, "folhas", "refogado", 40, "prato de sobremesa"],
-[121, "Farinha, de mandioca, crua", 361, 1.6, 87.9, 0.3, 6.4, "tuberculos", "cru", 16, "col. de sopa"],
-[122, "Farinha, de mandioca, torrada", 365, 1.2, 89.2, 0.3, 6.5, "tuberculos", "torrado", 16, "col. de sopa"],
-[123, "Farinha, de puba", 360, 1.6, 87.3, 0.5, 4.2, "tuberculos", "", 100, "pedaço médio"],
-[124, "Fécula, de mandioca", 331, 0.5, 81.1, 0.3, 0.6, "tuberculos", "", 20, "col. de sopa"],
-[125, "Feijão, broto, cru", 39, 4.2, 7.8, 0.1, 2.0, "legumes", "cru", 25, "col. de sopa"],
-[126, "Inhame, cru", 97, 2.1, 23.2, 0.2, 1.7, "tuberculos", "cru", 100, "pedaço médio"],
-[127, "Jiló, cru", 27, 1.4, 6.2, 0.2, 4.8, "legumes", "cru", 25, "col. de sopa"],
-[128, "Jurubeba, crua", 126, 4.4, 23.1, 3.9, 23.9, "legumes", "cru", 25, "col. de sopa"],
-[129, "Mandioca, cozida", 125, 0.6, 30.1, 0.3, 1.6, "tuberculos", "cozido", 100, "pedaço médio"],
-[130, "Mandioca, crua", 151, 1.1, 36.2, 0.3, 1.9, "tuberculos", "cru", 100, "pedaço médio"],
-[131, "Mandioca, farofa, temperada", 406, 2.1, 80.3, 9.1, 7.8, "tuberculos", "", 16, "col. de sopa"],
-[132, "Mandioca, frita", 300, 1.4, 50.3, 11.2, 1.9, "tuberculos", "frito", 100, "pedaço médio"],
-[133, "Manjericão, cru", 21, 2.0, 3.6, 0.4, 3.3, "folhas", "cru", 40, "prato de sobremesa"],
-[134, "Maxixe, cru", 14, 1.4, 2.7, 0.1, 2.2, "legumes", "cru", 25, "col. de sopa"],
-[135, "Mostarda, folha, crua", 18, 2.1, 3.2, 0.2, 1.9, "folhas", "cru", 40, "prato de sobremesa"],
-[136, "Nhoque, batata, cozido", 181, 5.9, 36.8, 1.9, 1.8, "tuberculos", "cozido", 100, "pedaço médio"],
-[137, "Nabo, cru", 18, 1.2, 4.1, 0.1, 2.6, "legumes", "cru", 25, "col. de sopa"],
-[138, "Palmito, juçara, em conserva", 23, 1.8, 4.3, 0.4, 3.2, "legumes", "", 25, "col. de sopa"],
-[139, "Palmito, pupunha, em conserva", 29, 2.5, 5.5, 0.5, 2.6, "legumes", "", 25, "col. de sopa"],
-[140, "Pão, de queijo, assado", 363, 5.1, 34.2, 24.6, 0.6, "tuberculos", "assado", 20, "unid. pequena"],
-[141, "Pão, de queijo, cru", 295, 3.6, 38.5, 14.0, 1.0, "tuberculos", "cru", 100, "pedaço médio"],
-[142, "Pepino, cru", 10, 0.9, 2.0, 0.0, 1.1, "legumes", "cru", 100, "unid. média"],
-[143, "Pimentão, amarelo, cru", 28, 1.2, 6.0, 0.4, 1.9, "legumes", "cru", 25, "col. de sopa"],
-[144, "Pimentão, verde, cru", 21, 1.1, 4.9, 0.2, 2.6, "legumes", "cru", 25, "col. de sopa"],
-[145, "Pimentão, vermelho, cru", 23, 1.0, 5.5, 0.1, 1.6, "legumes", "cru", 25, "col. de sopa"],
-[146, "Polvilho, doce", 351, 0.4, 86.8, 0.0, 0.2, "tuberculos", "", 100, "pedaço médio"],
-[147, "Quiabo, cru", 30, 1.9, 6.4, 0.3, 4.6, "legumes", "cru", 25, "col. de sopa"],
-[148, "Rabanete, cru", 14, 1.4, 2.7, 0.1, 2.2, "legumes", "cru", 25, "col. de sopa"],
-[149, "Repolho, branco, cru", 17, 0.9, 3.9, 0.1, 1.9, "legumes", "cru", 25, "col. de sopa"],
-[150, "Repolho, roxo, cru", 31, 1.9, 7.2, 0.1, 2.0, "legumes", "cru", 25, "col. de sopa"],
-[151, "Repolho, roxo, refogado", 42, 1.8, 7.6, 1.2, 1.8, "legumes", "refogado", 25, "col. de sopa"],
-[152, "Rúcula, crua", 13, 1.8, 2.2, 0.1, 1.7, "folhas", "cru", 40, "prato de sobremesa"],
-[153, "Salsa, crua", 33, 3.3, 5.7, 0.6, 1.9, "folhas", "cru", 40, "prato de sobremesa"],
-[154, "Seleta de legumes, enlatada", 57, 3.4, 12.7, 0.4, 3.1, "legumes", "", 25, "col. de sopa"],
-[155, "Serralha, crua", 30, 2.7, 4.9, 0.7, 3.5, "folhas", "cru", 40, "prato de sobremesa"],
-[156, "Taioba, crua", 34, 2.9, 5.4, 0.9, 4.5, "folhas", "cru", 40, "prato de sobremesa"],
-[157, "Tomate, com semente, cru", 15, 1.1, 3.1, 0.2, 1.2, "legumes", "cru", 80, "unid. média"],
-[158, "Tomate, extrato", 61, 2.4, 15.0, 0.2, 2.8, "legumes", "", 25, "col. de sopa"],
-[159, "Tomate, molho industrializado", 38, 1.4, 7.7, 0.9, 3.1, "legumes", "", 25, "col. de sopa"],
-[160, "Tomate, purê", 28, 1.4, 6.9, 0.0, 1.0, "legumes", "", 25, "col. de sopa"],
-[161, "Tomate, salada", 21, 0.8, 5.1, 0.0, 2.3, "legumes", "", 25, "col. de sopa"],
-[162, "Vagem, crua", 25, 1.8, 5.3, 0.2, 2.4, "legumes", "cru", 25, "col. de sopa"],
-[163, "Abacate, cru", 96, 1.2, 6.0, 8.4, 6.3, "frutas", "cru", 45, "col. de sopa"],
-[164, "Abacaxi, cru", 48, 0.9, 12.3, 0.1, 1.0, "frutas", "cru", 75, "fatia média"],
-[165, "Abacaxi, polpa, congelada", 31, 0.5, 7.8, 0.1, 0.3, "frutas", "", 100, "porção"],
-[166, "Abiu, cru", 62, 0.8, 14.9, 0.7, 1.7, "frutas", "cru", 100, "porção"],
-[167, "Açaí, polpa, com xarope de guaraná e glucose", 110, 0.7, 21.5, 3.7, 1.7, "frutas", "", 100, "porção"],
-[168, "Açaí, polpa, congelada", 58, 0.8, 6.2, 3.9, 2.6, "frutas", "", 100, "porção"],
-[169, "Acerola, crua", 33, 0.9, 8.0, 0.2, 1.5, "frutas", "cru", 12, "unid."],
-[170, "Acerola, polpa, congelada", 22, 0.6, 5.5, 0.0, 0.7, "frutas", "", 100, "porção"],
-[171, "Ameixa, calda, enlatada", 183, 0.4, 46.9, 0.0, 0.5, "doces", "", 20, "col. de sopa"],
-[172, "Ameixa, crua", 53, 0.8, 13.9, 0.0, 2.4, "frutas", "cru", 50, "unid."],
-[173, "Ameixa, em calda, enlatada, drenada", 177, 1.0, 47.7, 0.3, 4.5, "doces", "", 20, "col. de sopa"],
-[174, "Atemóia, crua", 97, 1.0, 25.3, 0.3, 2.1, "frutas", "cru", 100, "porção"],
-[175, "Banana, da terra, crua", 128, 1.4, 33.7, 0.2, 1.5, "frutas", "cru", 100, "unid."],
-[176, "Banana, doce em barra", 280, 2.2, 75.7, 0.1, 3.8, "doces", "", 20, "col. de sopa"],
-[177, "Banana, figo, crua", 105, 1.1, 27.8, 0.1, 2.8, "frutas", "cru", 100, "porção"],
-[178, "Banana, maçã, crua", 87, 1.8, 22.3, 0.1, 2.6, "frutas", "cru", 65, "unid. média"],
-[179, "Banana, nanica, crua", 92, 1.4, 23.8, 0.1, 1.9, "frutas", "cru", 86, "unid. média"],
-[180, "Banana, ouro, crua", 112, 1.5, 29.3, 0.2, 2.0, "frutas", "cru", 40, "unid."],
-[181, "Banana, pacova, crua", 78, 1.2, 20.3, 0.1, 2.0, "frutas", "cru", 100, "porção"],
-[182, "Banana, prata, crua", 98, 1.3, 26.0, 0.1, 2.0, "frutas", "cru", 55, "unid. média"],
-[183, "Cacau, cru", 74, 1.0, 19.4, 0.1, 2.2, "frutas", "cru", 100, "porção"],
-[184, "Cajá-Manga, cru", 46, 1.3, 11.4, 0.0, 2.6, "frutas", "cru", 100, "porção"],
-[185, "Cajá, polpa, congelada", 26, 0.6, 6.4, 0.2, 1.4, "frutas", "", 100, "porção"],
-[186, "Caju, cru", 43, 1.0, 10.3, 0.3, 1.7, "frutas", "cru", 100, "unid."],
-[187, "Caju, polpa, congelada", 37, 0.5, 9.4, 0.2, 0.8, "frutas", "", 100, "porção"],
-[188, "Caju, suco concentrado, envasado", 45, 0.4, 10.7, 0.2, 0.6, "bebidas", "", 200, "copo (200 ml)"],
-[189, "Caqui, chocolate, cru", 71, 0.4, 19.3, 0.1, 6.5, "frutas", "cru", 100, "porção"],
-[190, "Carambola, crua", 46, 0.9, 11.5, 0.2, 2.0, "frutas", "cru", 100, "porção"],
-[191, "Ciriguela, crua", 76, 1.4, 18.9, 0.4, 3.9, "frutas", "cru", 100, "porção"],
-[192, "Cupuaçu, cru", 49, 1.2, 10.4, 1.0, 3.1, "frutas", "cru", 100, "porção"],
-[193, "Cupuaçu, polpa, congelada", 49, 0.8, 11.4, 0.6, 1.6, "frutas", "", 100, "porção"],
-[194, "Figo, cru", 41, 1.0, 10.2, 0.2, 1.8, "frutas", "cru", 50, "unid."],
-[195, "Figo, enlatado, em calda", 184, 0.6, 50.3, 0.2, 2.0, "doces", "", 20, "col. de sopa"],
-[196, "Fruta-pão, crua", 67, 1.1, 17.2, 0.2, 5.5, "frutas", "cru", 100, "porção"],
-[197, "Goiaba, branca, com casca, crua", 52, 0.9, 12.4, 0.5, 6.3, "frutas", "cru", 170, "unid. média"],
-[198, "Goiaba, doce em pasta", 269, 0.6, 74.1, 0.0, 3.7, "doces", "", 30, "fatia"],
-[199, "Goiaba, doce, cascão", 286, 0.4, 78.7, 0.1, 4.4, "doces", "", 20, "col. de sopa"],
-[200, "Goiaba, vermelha, com casca, crua", 54, 1.1, 13.0, 0.4, 6.2, "frutas", "cru", 170, "unid. média"],
-[201, "Graviola, crua", 62, 0.8, 15.8, 0.2, 1.9, "frutas", "cru", 100, "porção"],
-[202, "Graviola, polpa, congelada", 38, 0.6, 9.8, 0.1, 1.2, "frutas", "", 100, "porção"],
-[203, "Jabuticaba, crua", 58, 0.6, 15.3, 0.1, 2.3, "frutas", "cru", 6, "unid."],
-[204, "Jaca, crua", 88, 1.4, 22.5, 0.3, 2.4, "frutas", "cru", 100, "porção"],
-[205, "Jambo, cru", 27, 0.9, 6.5, 0.1, 5.1, "frutas", "cru", 100, "porção"],
-[206, "Jamelão, cru", 41, 0.5, 10.6, 0.1, 1.8, "frutas", "cru", 100, "porção"],
-[207, "Kiwi, cru", 51, 1.3, 11.5, 0.6, 2.7, "frutas", "cru", 75, "unid."],
-[208, "Laranja, baía, crua", 45, 1.0, 11.5, 0.1, 1.1, "frutas", "cru", 160, "unid. média"],
-[209, "Laranja, baía, suco", 37, 0.7, 8.7, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[210, "Laranja, da terra, crua", 51, 1.1, 12.9, 0.2, 4.0, "frutas", "cru", 100, "porção"],
-[211, "Laranja, da terra, suco", 41, 0.7, 9.6, 0.1, 1.0, "bebidas", "", 200, "copo (200 ml)"],
-[212, "Laranja, lima, crua", 46, 1.1, 11.5, 0.1, 1.8, "frutas", "cru", 100, "porção"],
-[213, "Laranja, lima, suco", 39, 0.7, 9.2, 0.1, 0.4, "bebidas", "", 200, "copo (200 ml)"],
-[214, "Laranja, pêra, crua", 37, 1.0, 8.9, 0.1, 0.8, "frutas", "cru", 140, "unid. média"],
-[215, "Laranja, pêra, suco", 33, 0.7, 7.6, 0.1, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[216, "Laranja, valência, crua", 46, 0.8, 11.7, 0.2, 1.7, "frutas", "cru", 140, "unid. média"],
-[217, "Laranja, valência, suco", 36, 0.5, 8.6, 0.1, 0.4, "bebidas", "", 200, "copo (200 ml)"],
-[218, "Limão, cravo, suco", 14, 0.3, 5.2, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[219, "Limão, galego, suco", 22, 0.6, 7.3, 0.1, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[220, "Limão, tahiti, cru", 32, 0.9, 11.1, 0.1, 1.2, "frutas", "cru", 60, "unid."],
-[221, "Maçã, Argentina, com casca, crua", 63, 0.2, 16.6, 0.2, 2.0, "frutas", "cru", 130, "unid. média"],
-[222, "Maçã, Fuji, com casca, crua", 56, 0.3, 15.2, 0.0, 1.3, "frutas", "cru", 130, "unid. média"],
-[223, "Macaúba, crua", 404, 2.1, 13.9, 40.7, 13.4, "frutas", "cru", 100, "porção"],
-[224, "Mamão, doce em calda, drenado", 196, 0.2, 54.0, 0.1, 1.3, "doces", "", 20, "col. de sopa"],
-[225, "Mamão, Formosa, cru", 45, 0.8, 11.6, 0.1, 1.8, "frutas", "cru", 170, "fatia média"],
-[226, "Mamão, Papaia, cru", 40, 0.5, 10.4, 0.1, 1.0, "frutas", "cru", 155, "meia unid."],
-[227, "Mamão verde, doce em calda, drenado", 209, 0.3, 57.6, 0.1, 1.2, "doces", "", 20, "col. de sopa"],
-[228, "Manga, Haden, crua", 64, 0.4, 16.7, 0.3, 1.6, "frutas", "cru", 140, "meia unid."],
-[229, "Manga, Palmer, crua", 72, 0.4, 19.4, 0.2, 1.6, "frutas", "cru", 140, "meia unid."],
-[230, "Manga, polpa, congelada", 48, 0.4, 12.5, 0.2, 1.1, "frutas", "", 100, "porção"],
-[231, "Manga, Tommy Atkins, crua", 51, 0.9, 12.8, 0.2, 2.1, "frutas", "cru", 140, "meia unid."],
-[232, "Maracujá, cru", 68, 2.0, 12.3, 2.1, 1.1, "frutas", "cru", 45, "unid. (polpa)"],
-[233, "Maracujá, polpa, congelada", 39, 0.8, 9.6, 0.2, 0.5, "frutas", "", 100, "porção"],
-[234, "Maracujá, suco concentrado, envasado", 42, 0.8, 9.6, 0.2, 0.4, "bebidas", "", 200, "copo (200 ml)"],
-[235, "Melancia, crua", 33, 0.9, 8.1, 0.0, 0.1, "frutas", "cru", 200, "fatia média"],
-[236, "Melão, cru", 29, 0.7, 7.5, 0.0, 0.3, "frutas", "cru", 90, "fatia média"],
-[237, "Mexerica, Murcote, crua", 58, 0.9, 14.9, 0.1, 3.1, "frutas", "cru", 110, "unid. média"],
-[238, "Mexerica, Rio, crua", 37, 0.7, 9.3, 0.1, 2.7, "frutas", "cru", 110, "unid. média"],
-[239, "Morango, cru", 30, 0.9, 6.8, 0.3, 1.7, "frutas", "cru", 12, "unid."],
-[240, "Nêspera, crua", 43, 0.3, 11.5, 0.0, 3.0, "frutas", "cru", 100, "porção"],
-[241, "Pequi, cru", 205, 2.3, 13.0, 18.0, 19.0, "frutas", "cru", 100, "porção"],
-[242, "Pêra, Park, crua", 61, 0.2, 16.1, 0.2, 3.0, "frutas", "cru", 130, "unid. média"],
-[243, "Pêra, Williams, crua", 53, 0.6, 14.0, 0.1, 3.0, "frutas", "cru", 130, "unid. média"],
-[244, "Pêssego, Aurora, cru", 36, 0.8, 9.3, 0.0, 1.4, "frutas", "cru", 110, "unid."],
-[245, "Pêssego, enlatado, em calda", 63, 0.7, 16.9, 0.0, 1.0, "doces", "", 20, "col. de sopa"],
-[246, "Pinha, crua", 88, 1.5, 22.4, 0.3, 3.4, "frutas", "cru", 100, "porção"],
-[247, "Pitanga, crua", 41, 0.9, 10.2, 0.2, 3.2, "frutas", "cru", 100, "porção"],
-[248, "Pitanga, polpa, congelada", 19, 0.3, 4.8, 0.1, 0.7, "frutas", "", 100, "porção"],
-[249, "Romã, crua", 56, 0.4, 15.1, 0.0, 0.4, "frutas", "cru", 100, "porção"],
-[250, "Tamarindo, cru", 276, 3.2, 72.5, 0.5, 6.4, "frutas", "cru", 100, "porção"],
-[251, "Tangerina, Poncã, crua", 38, 0.8, 9.6, 0.1, 0.9, "frutas", "cru", 130, "unid. média"],
-[252, "Tangerina, Poncã, suco", 36, 0.5, 8.8, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[253, "Tucumã, cru", 262, 2.1, 26.5, 19.1, 12.7, "frutas", "cru", 100, "porção"],
-[254, "Umbu, cru", 37, 0.8, 9.4, 0.0, 2.0, "frutas", "cru", 100, "porção"],
-[255, "Umbu, polpa, congelada", 34, 0.5, 8.8, 0.1, 1.3, "frutas", "", 100, "porção"],
-[256, "Uva, Itália, crua", 53, 0.7, 13.6, 0.2, 0.9, "frutas", "cru", 8, "uva"],
-[257, "Uva, Rubi, crua", 49, 0.6, 12.7, 0.2, 0.9, "frutas", "cru", 8, "uva"],
-[258, "Uva, suco concentrado, envasado", 58, 0.0, 14.7, 0.0, 0.2, "bebidas", "", 200, "copo (200 ml)"],
-[259, "Azeite, de dendê", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[260, "Azeite, de oliva, extra virgem", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[261, "Manteiga, com sal", 726, 0.4, 0.1, 82.4, 0.0, "gorduras", "", 10, "col. de chá cheia"],
-[262, "Manteiga, sem sal", 758, 0.4, 0.0, 86.0, 0.0, "gorduras", "", 10, "col. de chá cheia"],
-[263, "Margarina, com óleo hidrogenado, com sal (65% de lipídeos)", 596, 0.0, 0.0, 67.4, 0.0, "gorduras", "", 8, "col. de sopa"],
-[264, "Margarina, com óleo hidrogenado, sem sal (80% de lipídeos)", 723, 0.0, 0.0, 81.7, 0.0, "gorduras", "", 8, "col. de sopa"],
-[265, "Margarina, com óleo interesterificado, com sal (65%de lipídeos)", 594, 0.0, 0.0, 67.2, 0.0, "gorduras", "", 8, "col. de sopa"],
-[266, "Margarina, com óleo interesterificado, sem sal (65% de lipídeos)", 593, 0.0, 0.0, 67.1, 0.0, "gorduras", "", 8, "col. de sopa"],
-[267, "Óleo, de babaçu", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[268, "Óleo, de canola", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[269, "Óleo, de girassol", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[270, "Óleo, de milho", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[271, "Óleo, de pequi", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[272, "Óleo, de soja", 884, 0.0, 0.0, 100.0, 0.0, "gorduras", "", 8, "col. de sopa"],
-[273, "Abadejo, filé, congelado, assado", 112, 23.5, 0.0, 1.2, 0.0, "peixes", "assado", 120, "porção média"],
-[274, "Abadejo, filé, congelado,cozido", 91, 19.3, 0.0, 0.9, 0.0, "peixes", "cozido", 120, "porção média"],
-[275, "Abadejo, filé, congelado, cru", 59, 13.1, 0.0, 0.4, 0.0, "peixes", "cru", 120, "porção média"],
-[276, "Abadejo, filé, congelado, grelhado", 130, 27.6, 0.0, 1.3, 0.0, "peixes", "grelhado", 120, "porção média"],
-[277, "Atum, conserva em óleo", 166, 26.2, 0.0, 6.0, 0.0, "peixes", "", 30, "col. de sopa"],
-[278, "Atum, fresco, cru", 118, 25.7, 0.0, 0.9, 0.0, "peixes", "cru", 120, "porção média"],
-[279, "Bacalhau, salgado, cru", 136, 29.0, 0.0, 1.3, 0.0, "peixes", "cru", 120, "porção média"],
-[280, "Bacalhau, salgado, refogado", 140, 24.0, 1.2, 3.6, 0.0, "peixes", "refogado", 120, "porção média"],
-[281, "Cação, posta, com farinha de trigo, frita", 208, 25.0, 3.1, 10.0, 0.5, "peixes", "frito", 120, "porção média"],
-[282, "Cação, posta, cozida", 116, 25.6, 0.0, 0.7, 0.0, "peixes", "cozido", 120, "porção média"],
-[283, "Cação, posta, crua", 83, 17.9, 0.0, 0.8, 0.0, "peixes", "cru", 120, "porção média"],
-[284, "Camarão, Rio Grande, grande, cozido", 90, 19.0, 0.0, 1.0, 0.0, "peixes", "cozido", 10, "unid. grande"],
-[285, "Camarão, Rio Grande, grande, cru", 47, 10.0, 0.0, 0.5, 0.0, "peixes", "cru", 120, "porção média"],
-[286, "Camarão, Sete Barbas, sem cabeça, com casca, frito", 231, 18.4, 2.9, 15.6, 0.0, "peixes", "frito", 120, "porção média"],
-[287, "Caranguejo, cozido", 83, 18.5, 0.0, 0.4, 0.0, "peixes", "cozido", 120, "porção média"],
-[288, "Corimba, cru", 128, 17.4, 0.0, 6.0, 0.0, "peixes", "cru", 120, "porção média"],
-[289, "Corimbatá, assado", 261, 19.9, 0.0, 19.6, 0.0, "peixes", "assado", 120, "porção média"],
-[290, "Corimbatá, cozido", 239, 20.1, 0.0, 16.9, 0.0, "peixes", "cozido", 120, "porção média"],
-[291, "Corvina de água doce, crua", 101, 18.9, 0.0, 2.2, 0.0, "peixes", "cru", 120, "porção média"],
-[292, "Corvina do mar, crua", 94, 18.6, 0.0, 1.6, 0.0, "peixes", "cru", 120, "porção média"],
-[293, "Corvina grande, assada", 147, 26.8, 0.0, 3.6, 0.0, "peixes", "assado", 120, "porção média"],
-[294, "Corvina grande, cozida", 100, 23.4, 0.0, 2.6, 0.0, "peixes", "cozido", 120, "porção média"],
-[295, "Dourada de água doce, fresca", 131, 18.8, 0.0, 5.6, 0.0, "peixes", "", 120, "porção média"],
-[296, "Lambari, congelado, cru", 131, 16.8, 0.0, 6.5, 0.0, "peixes", "cru", 120, "porção média"],
-[297, "Lambari, congelado, frito", 327, 28.4, 0.0, 22.8, 0.0, "peixes", "frito", 120, "porção média"],
-[298, "Lambari, fresco, cru", 152, 15.7, 0.0, 9.4, 0.0, "peixes", "cru", 120, "porção média"],
-[299, "Manjuba, com farinha de trigo, frita", 344, 23.5, 10.2, 22.6, 0.4, "peixes", "frito", 120, "porção média"],
-[300, "Manjuba, frita", 349, 30.1, 0.0, 24.5, 0.0, "peixes", "frito", 120, "porção média"],
-[301, "Merluza, filé, assado", 122, 26.6, 0.0, 0.9, 0.0, "peixes", "assado", 120, "filé médio"],
-[302, "Merluza, filé, cru", 89, 16.6, 0.0, 2.0, 0.0, "peixes", "cru", 120, "filé médio"],
-[303, "Merluza, filé, frito", 192, 26.9, 0.0, 8.5, 0.0, "peixes", "frito", 120, "porção média"],
-[304, "Pescada, branca, crua", 111, 16.3, 0.0, 4.6, 0.0, "peixes", "cru", 120, "porção média"],
-[305, "Pescada, branca, frita", 223, 27.4, 0.0, 11.8, 0.0, "peixes", "frito", 120, "porção média"],
-[306, "Pescada, filé, com farinha de trigo, frito", 283, 21.4, 5.0, 19.1, 0.0, "peixes", "frito", 120, "porção média"],
-[307, "Pescada, filé, cru", 107, 16.7, 0.0, 4.0, 0.0, "peixes", "cru", 120, "filé médio"],
-[308, "Pescada, filé, frito", 154, 28.6, 0.0, 3.6, 0.0, "peixes", "frito", 120, "porção média"],
-[309, "Pescada, filé, molho escabeche", 142, 11.8, 5.0, 8.0, 0.8, "peixes", "", 120, "porção média"],
-[310, "Pescadinha, crua", 76, 15.5, 0.0, 1.1, 0.0, "peixes", "cru", 120, "porção média"],
-[311, "Pintado, assado", 192, 36.5, 0.0, 4.0, 0.0, "peixes", "assado", 120, "porção média"],
-[312, "Pintado, cru", 91, 18.6, 0.0, 1.3, 0.0, "peixes", "cru", 120, "porção média"],
-[313, "Pintado, grelhado", 152, 30.8, 0.0, 2.3, 0.0, "peixes", "grelhado", 120, "porção média"],
-[314, "Porquinho, cru", 93, 20.5, 0.0, 0.6, 0.0, "peixes", "cru", 120, "porção média"],
-[315, "Salmão, filé, com pele, fresco, grelhado", 229, 23.9, 0.0, 14.0, 0.0, "peixes", "grelhado", 120, "porção média"],
-[316, "Salmão, sem pele, fresco, cru", 170, 19.3, 0.0, 9.7, 0.0, "peixes", "cru", 120, "porção média"],
-[317, "Salmão, sem pele, fresco, grelhado", 243, 26.1, 0.0, 14.5, 0.0, "peixes", "grelhado", 120, "posta média"],
-[318, "Sardinha, assada", 164, 32.2, 0.0, 3.0, 0.0, "peixes", "assado", 120, "porção média"],
-[319, "Sardinha, conserva em óleo", 285, 15.9, 0.0, 24.0, 0.0, "peixes", "", 25, "unid."],
-[320, "Sardinha, frita", 257, 33.4, 0.0, 12.7, 0.0, "peixes", "frito", 120, "porção média"],
-[321, "Sardinha, inteira, crua", 114, 21.1, 0.0, 2.7, 0.0, "peixes", "cru", 120, "porção média"],
-[322, "Tucunaré, filé, congelado, cru", 88, 18.0, 0.0, 1.2, 0.0, "peixes", "cru", 120, "porção média"],
-[323, "Apresuntado", 129, 13.5, 2.9, 6.7, 0.0, "suina", "", 100, "porção média"],
-[324, "Caldo de carne, tablete", 241, 7.8, 15.1, 16.6, 0.6, "outros", "", 0, ""],
-[325, "Caldo de galinha, tablete", 251, 6.3, 10.6, 20.4, 11.8, "outros", "", 0, ""],
-[326, "Carne, bovina, acém, moído, cozido", 212, 26.7, 0.0, 10.9, 0.0, "bovina", "cozido", 25, "col. de sopa"],
-[327, "Carne, bovina, acém, moído, cru", 137, 19.4, 0.0, 5.9, 0.0, "bovina", "cru", 25, "col. de sopa"],
-[328, "Carne, bovina, acém, sem gordura, cozido", 215, 27.3, 0.0, 10.9, 0.0, "bovina", "cozido", 100, "porção média"],
-[329, "Carne, bovina, acém, sem gordura, cru", 144, 20.8, 0.0, 6.1, 0.0, "bovina", "cru", 100, "porção média"],
-[330, "Carne, bovina, almôndegas, cruas", 189, 12.3, 9.8, 11.2, 0.0, "bovina", "cru", 100, "porção média"],
-[331, "Carne, bovina, almôndegas, fritas", 272, 18.2, 14.3, 15.8, 0.0, "bovina", "frito", 100, "porção média"],
-[332, "Carne, bovina, bucho, cozido", 133, 21.6, 0.0, 4.5, 0.0, "bovina", "cozido", 100, "porção média"],
-[333, "Carne, bovina, bucho, cru", 137, 20.5, 0.0, 5.5, 0.0, "bovina", "cru", 100, "porção média"],
-[334, "Carne, bovina, capa de contra-filé, com gordura, crua", 217, 19.2, 0.0, 15.0, 0.0, "bovina", "cru", 100, "porção média"],
-[335, "Carne, bovina, capa de contra-filé, com gordura, grelhada", 312, 30.7, 0.0, 20.0, 0.0, "bovina", "grelhado", 100, "porção média"],
-[336, "Carne, bovina, capa de contra-filé, sem gordura, crua", 131, 21.5, 0.0, 4.3, 0.0, "bovina", "cru", 100, "porção média"],
-[337, "Carne, bovina, capa de contra-filé, sem gordura, grelhada", 239, 35.1, 0.0, 10.0, 0.0, "bovina", "grelhado", 100, "porção média"],
-[338, "Carne, bovina, charque, cozido", 263, 36.4, 0.0, 11.9, 0.0, "bovina", "cozido", 100, "porção média"],
-[339, "Carne, bovina, charque, cru", 249, 22.7, 0.0, 16.8, 0.0, "bovina", "cru", 100, "porção média"],
-[340, "Carne, bovina, contra-filé, à milanesa", 352, 20.6, 12.2, 24.0, 0.4, "bovina", "", 100, "porção média"],
-[341, "Carne, bovina, contra-filé de costela, cru", 202, 19.8, 0.0, 13.1, 0.0, "bovina", "cru", 100, "porção média"],
-[342, "Carne, bovina, contra-filé de costela, grelhado", 275, 29.9, 0.0, 16.3, 0.0, "bovina", "grelhado", 100, "porção média"],
-[343, "Carne, bovina, contra-filé, com gordura, cru", 206, 21.2, 0.0, 12.8, 0.0, "bovina", "cru", 100, "porção média"],
-[344, "Carne, bovina, contra-filé, com gordura, grelhado", 278, 32.4, 0.0, 15.5, 0.0, "bovina", "grelhado", 100, "porção média"],
-[345, "Carne, bovina, contra-filé, sem gordura, cru", 157, 24.0, 0.0, 6.0, 0.0, "bovina", "cru", 100, "porção média"],
-[346, "Carne, bovina, contra-filé, sem gordura, grelhado", 194, 35.9, 0.0, 4.5, 0.0, "bovina", "grelhado", 100, "bife médio"],
-[347, "Carne, bovina, costela, assada", 373, 28.8, 0.0, 27.7, 0.0, "bovina", "assado", 100, "porção média"],
-[348, "Carne, bovina, costela, crua", 358, 16.7, 0.0, 31.8, 0.0, "bovina", "cru", 100, "porção média"],
-[349, "Carne, bovina, coxão duro, sem gordura, cozido", 217, 31.9, 0.0, 8.9, 0.0, "bovina", "cozido", 100, "porção média"],
-[350, "Carne, bovina, coxão duro, sem gordura, cru", 148, 21.5, 0.0, 6.2, 0.0, "bovina", "cru", 100, "porção média"],
-[351, "Carne, bovina, coxão mole, sem gordura, cozido", 219, 32.4, 0.0, 8.9, 0.0, "bovina", "cozido", 100, "porção média"],
-[352, "Carne, bovina, coxão mole, sem gordura, cru", 169, 21.2, 0.0, 8.7, 0.0, "bovina", "cru", 100, "porção média"],
-[353, "Carne, bovina, cupim, assado", 330, 28.6, 0.0, 23.0, 0.0, "bovina", "assado", 100, "porção média"],
-[354, "Carne, bovina, cupim, cru", 221, 19.5, 0.0, 15.3, 0.0, "bovina", "cru", 100, "porção média"],
-[355, "Carne, bovina, fígado, cru", 141, 20.7, 1.1, 5.4, 0.0, "bovina", "cru", 100, "porção média"],
-[356, "Carne, bovina, fígado, grelhado", 225, 29.9, 4.2, 9.0, 0.0, "bovina", "grelhado", 100, "bife médio"],
-[357, "Carne, bovina, filé mingnon, sem gordura, cru", 143, 21.6, 0.0, 5.6, 0.0, "bovina", "cru", 100, "porção média"],
-[358, "Carne, bovina, filé mingnon, sem gordura, grelhado", 220, 32.8, 0.0, 8.8, 0.0, "bovina", "grelhado", 100, "bife médio"],
-[359, "Carne, bovina, flanco, sem gordura, cozido", 196, 29.4, 0.0, 7.8, 0.0, "bovina", "cozido", 100, "porção média"],
-[360, "Carne, bovina, flanco, sem gordura, cru", 141, 20.0, 0.0, 6.2, 0.0, "bovina", "cru", 100, "porção média"],
-[361, "Carne, bovina, fraldinha, com gordura, cozida", 338, 24.2, 0.0, 26.0, 0.0, "bovina", "cozido", 100, "porção média"],
-[362, "Carne, bovina, fraldinha, com gordura, crua", 221, 17.6, 0.0, 16.1, 0.0, "bovina", "cru", 100, "porção média"],
-[363, "Carne, bovina, lagarto, cozido", 222, 32.9, 0.0, 9.1, 0.0, "bovina", "cozido", 100, "porção média"],
-[364, "Carne, bovina, lagarto, cru", 135, 20.5, 0.0, 5.2, 0.0, "bovina", "cru", 100, "porção média"],
-[365, "Carne, bovina, língua, cozida", 315, 21.4, 0.0, 24.8, 0.0, "bovina", "cozido", 100, "porção média"],
-[366, "Carne, bovina, língua, crua", 215, 17.1, 0.0, 15.8, 0.0, "bovina", "cru", 100, "porção média"],
-[367, "Carne, bovina, maminha, crua", 153, 20.9, 0.0, 7.0, 0.0, "bovina", "cru", 100, "porção média"],
-[368, "Carne, bovina, maminha, grelhada", 153, 30.7, 0.0, 2.4, 0.0, "bovina", "grelhado", 100, "porção média"],
-[369, "Carne, bovina, miolo de alcatra, sem gordura, cru", 163, 21.6, 0.0, 7.8, 0.0, "bovina", "cru", 100, "porção média"],
-[370, "Carne, bovina, miolo de alcatra, sem gordura, grelhado", 241, 31.9, 0.0, 11.6, 0.0, "bovina", "grelhado", 100, "bife médio"],
-[371, "Carne, bovina, músculo, sem gordura, cozido", 194, 31.2, 0.0, 6.7, 0.0, "bovina", "cozido", 100, "porção média"],
-[372, "Carne, bovina, músculo, sem gordura, cru", 142, 21.6, 0.0, 5.5, 0.0, "bovina", "cru", 100, "porção média"],
-[373, "Carne, bovina, paleta, com gordura, crua", 159, 21.4, 0.0, 7.5, 0.0, "bovina", "cru", 100, "porção média"],
-[374, "Carne, bovina, paleta, sem gordura, cozida", 194, 29.7, 0.0, 7.4, 0.0, "bovina", "cozido", 100, "porção média"],
-[375, "Carne, bovina, paleta, sem gordura, crua", 141, 21.0, 0.0, 5.7, 0.0, "bovina", "cru", 100, "porção média"],
-[376, "Carne, bovina, patinho, sem gordura, cru", 133, 21.7, 0.0, 4.5, 0.0, "bovina", "cru", 100, "bife médio"],
-[377, "Carne, bovina, patinho, sem gordura, grelhado", 219, 35.9, 0.0, 7.3, 0.0, "bovina", "grelhado", 100, "bife médio"],
-[378, "Carne, bovina, peito, sem gordura, cozido", 338, 22.2, 0.0, 27.0, 0.0, "bovina", "cozido", 100, "porção média"],
-[379, "Carne, bovina, peito, sem gordura, cru", 259, 17.6, 0.0, 20.4, 0.0, "bovina", "cru", 100, "porção média"],
-[380, "Carne, bovina, picanha, com gordura, crua", 213, 18.8, 0.0, 14.7, 0.0, "bovina", "cru", 100, "porção média"],
-[381, "Carne, bovina, picanha, com gordura, grelhada", 289, 26.4, 0.0, 19.5, 0.0, "bovina", "grelhado", 100, "porção média"],
-[382, "Carne, bovina, picanha, sem gordura, crua", 134, 21.3, 0.0, 4.7, 0.0, "bovina", "cru", 100, "porção média"],
-[383, "Carne, bovina, picanha, sem gordura, grelhada", 238, 31.9, 0.0, 11.3, 0.0, "bovina", "grelhado", 100, "porção média"],
-[384, "Carne, bovina, seca, cozida", 313, 26.9, 0.0, 21.9, 0.0, "bovina", "cozido", 100, "porção média"],
-[385, "Carne, bovina, seca, crua", 313, 19.7, 0.0, 25.4, 0.0, "bovina", "cru", 100, "porção média"],
-[386, "Coxinha de frango, frita", 283, 9.6, 34.5, 11.8, 5.0, "fora", "frito", 80, "unid. média"],
-[387, "Croquete, de carne, cru", 246, 12.0, 13.9, 15.6, 0.0, "fora", "cru", 0, ""],
-[388, "Croquete, de carne, frito", 347, 16.9, 18.1, 22.7, 0.0, "fora", "frito", 0, ""],
-[389, "Empada de frango, pré-cozida, assada", 358, 6.9, 47.5, 15.6, 2.2, "fora", "cozido", 0, ""],
-[390, "Empada, de frango, pré-cozida", 377, 7.3, 35.5, 22.9, 2.2, "fora", "cozido", 0, ""],
-[391, "Frango, asa, com pele, crua", 213, 18.1, 0.0, 15.1, 0.0, "aves", "cru", 100, "porção média"],
-[392, "Frango, caipira, inteiro, com pele, cozido", 243, 23.9, 0.0, 15.6, 0.0, "aves", "cozido", 100, "porção média"],
-[393, "Frango, caipira, inteiro, sem pele, cozido", 196, 29.6, 0.0, 7.7, 0.0, "aves", "cozido", 100, "porção média"],
-[394, "Frango, coração, cru", 222, 12.6, 0.0, 18.6, 0.0, "aves", "cru", 100, "porção média"],
-[395, "Frango, coração, grelhado", 207, 22.4, 0.6, 12.1, 0.0, "aves", "grelhado", 100, "porção média"],
-[396, "Frango, coxa, com pele, assada", 215, 28.5, 0.1, 10.4, 0.0, "aves", "assado", 100, "unid. média"],
-[397, "Frango, coxa, com pele, crua", 161, 17.1, 0.0, 9.8, 0.0, "aves", "cru", 100, "porção média"],
-[398, "Frango, coxa, sem pele, cozida", 167, 26.9, 0.0, 5.8, 0.0, "aves", "cozido", 100, "porção média"],
-[399, "Frango, coxa, sem pele, crua", 120, 17.8, 0.0, 4.9, 0.0, "aves", "cru", 100, "porção média"],
-[400, "Frango, fígado, cru", 106, 17.6, 0.0, 3.5, 0.0, "aves", "cru", 100, "porção média"],
-[401, "Frango, filé, à milanesa", 221, 28.5, 7.5, 7.8, 1.1, "aves", "", 100, "porção média"],
-[402, "Frango, inteiro, com pele, cru", 226, 16.4, 0.0, 17.3, 0.0, "aves", "cru", 100, "porção média"],
-[403, "Frango, inteiro, sem pele, assado", 187, 28.0, 0.0, 7.5, 0.0, "aves", "assado", 100, "porção média"],
-[404, "Frango, inteiro, sem pele, cozido", 170, 25.0, 0.0, 7.1, 0.0, "aves", "cozido", 100, "porção média"],
-[405, "Frango, inteiro, sem pele, cru", 129, 20.6, 0.0, 4.6, 0.0, "aves", "cru", 100, "porção média"],
-[406, "Frango, peito, com pele, assado", 212, 33.4, 0.0, 7.6, 0.0, "aves", "assado", 100, "porção média"],
-[407, "Frango, peito, com pele, cru", 149, 20.8, 0.0, 6.7, 0.0, "aves", "cru", 100, "porção média"],
-[408, "Frango, peito, sem pele, cozido", 163, 31.5, 0.0, 3.2, 0.0, "aves", "cozido", 100, "filé médio"],
-[409, "Frango, peito, sem pele, cru", 119, 21.5, 0.0, 3.0, 0.0, "aves", "cru", 100, "filé médio"],
-[410, "Frango, peito, sem pele, grelhado", 159, 32.0, 0.0, 2.5, 0.0, "aves", "grelhado", 100, "filé médio"],
-[411, "Frango, sobrecoxa, com pele, assada", 260, 28.7, 0.0, 15.2, 0.0, "aves", "assado", 100, "porção média"],
-[412, "Frango, sobrecoxa, com pele, crua", 255, 15.5, 0.0, 20.9, 0.0, "aves", "cru", 100, "porção média"],
-[413, "Frango, sobrecoxa, sem pele, assada", 233, 29.2, 0.0, 12.0, 0.0, "aves", "assado", 90, "unid. média"],
-[414, "Frango, sobrecoxa, sem pele, crua", 162, 17.6, 0.0, 9.6, 0.0, "aves", "cru", 100, "porção média"],
-[415, "Hambúrguer, bovino, cru", 215, 13.2, 4.2, 16.2, 0.0, "bovina", "cru", 100, "porção média"],
-[416, "Hambúrguer, bovino, frito", 258, 20.0, 6.3, 17.0, 0.0, "bovina", "frito", 100, "porção média"],
-[417, "Hambúrguer, bovino, grelhado", 210, 13.2, 11.3, 12.4, 0.0, "bovina", "grelhado", 100, "porção média"],
-[418, "Lingüiça, frango, crua", 218, 14.2, 0.0, 17.4, 0.0, "aves", "cru", 100, "porção média"],
-[419, "Lingüiça, frango, frita", 245, 18.3, 0.0, 18.5, 0.0, "aves", "frito", 100, "porção média"],
-[420, "Lingüiça, frango, grelhada", 244, 18.2, 0.0, 18.4, 0.0, "aves", "grelhado", 100, "porção média"],
-[421, "Lingüiça, porco, crua", 227, 16.1, 0.0, 17.6, 0.0, "suina", "cru", 100, "porção média"],
-[422, "Lingüiça, porco, frita", 280, 20.5, 0.0, 21.3, 0.0, "suina", "frito", 100, "porção média"],
-[423, "Lingüiça, porco, grelhada", 296, 23.2, 0.0, 21.9, 0.0, "suina", "grelhado", 100, "porção média"],
-[424, "Mortadela", 269, 12.0, 5.8, 21.6, 0.0, "suina", "", 100, "porção média"],
-[425, "Peru, congelado, assado", 163, 26.2, 0.0, 5.7, 0.0, "aves", "assado", 100, "porção média"],
-[426, "Peru, congelado, cru", 94, 18.1, 0.0, 1.8, 0.0, "aves", "cru", 100, "porção média"],
-[427, "Porco, bisteca, crua", 164, 21.5, 0.0, 8.0, 0.0, "suina", "cru", 100, "porção média"],
-[428, "Porco, bisteca, frita", 311, 33.7, 0.0, 18.5, 0.0, "suina", "frito", 100, "porção média"],
-[429, "Porco, bisteca, grelhada", 280, 28.9, 0.0, 17.4, 0.0, "suina", "grelhado", 100, "unid."],
-[430, "Porco, costela, assada", 402, 30.2, 0.0, 30.3, 0.0, "suina", "assado", 100, "porção média"],
-[431, "Porco, costela, crua", 256, 18.0, 0.0, 19.8, 0.0, "suina", "cru", 100, "porção média"],
-[432, "Porco, lombo, assado", 210, 35.7, 0.0, 6.4, 0.0, "suina", "assado", 100, "fatia média"],
-[433, "Porco, lombo, cru", 176, 22.6, 0.0, 8.8, 0.0, "suina", "cru", 100, "porção média"],
-[434, "Porco, orelha, salgada, crua", 258, 18.5, 0.0, 19.9, 0.0, "suina", "cru", 100, "porção média"],
-[435, "Porco, pernil, assado", 262, 32.1, 0.0, 13.9, 0.0, "suina", "assado", 100, "porção média"],
-[436, "Porco, pernil, cru", 186, 20.1, 0.0, 11.1, 0.0, "suina", "cru", 100, "porção média"],
-[437, "Porco, rabo, salgado, cru", 377, 15.6, 0.0, 34.5, 0.0, "suina", "cru", 100, "porção média"],
-[438, "Presunto, com capa de gordura", 128, 14.4, 1.4, 6.8, 0.0, "suina", "", 100, "porção média"],
-[439, "Presunto, sem capa de gordura", 94, 14.3, 2.1, 2.7, 0.0, "suina", "", 100, "porção média"],
-[440, "Quibe, assado", 136, 14.6, 12.9, 2.7, 1.9, "fora", "assado", 0, ""],
-[441, "Quibe, cru", 109, 12.4, 10.8, 1.7, 1.6, "fora", "cru", 0, ""],
-[442, "Quibe, frito", 254, 14.9, 12.3, 15.8, 0.0, "fora", "frito", 0, ""],
-[443, "Salame", 398, 25.8, 2.9, 30.6, 0.0, "suina", "", 100, "porção média"],
-[444, "Toucinho, cru", 593, 11.5, 0.0, 60.3, 0.0, "suina", "cru", 100, "porção média"],
-[445, "Toucinho, frito", 697, 27.3, 0.0, 64.3, 0.0, "suina", "frito", 100, "porção média"],
-[446, "Bebida láctea, pêssego", 55, 2.1, 7.6, 1.9, 0.3, "laticinios", "", 30, "porção"],
-[447, "Creme de Leite", 221, 1.5, 4.5, 22.5, 0.0, "laticinios", "", 15, "col. de sopa"],
-[448, "Iogurte, natural", 51, 4.1, 1.9, 3.0, 0.0, "laticinios", "", 170, "pote"],
-[449, "Iogurte, natural, desnatado", 41, 3.8, 5.8, 0.3, 0.0, "laticinios", "", 170, "pote"],
-[450, "Iogurte, sabor abacaxi", 0, 0.0, 0.0, 0.0, 0.0, "laticinios", "", 30, "porção"],
-[451, "Iogurte, sabor morango", 70, 2.7, 9.7, 2.3, 0.2, "laticinios", "", 30, "porção"],
-[452, "Iogurte, sabor pêssego", 68, 2.5, 9.4, 2.3, 0.7, "laticinios", "", 30, "porção"],
-[453, "Leite, condensado", 313, 7.7, 57.0, 6.7, 0.0, "laticinios", "", 20, "col. de sopa"],
-[454, "Leite, de cabra", 66, 3.1, 5.2, 3.8, 0.0, "laticinios", "", 200, "copo (200 ml)"],
-[455, "Leite, de vaca, achocolatado", 83, 2.1, 14.2, 2.2, 0.6, "laticinios", "", 30, "porção"],
-[456, "Leite, de vaca, desnatado, pó", 362, 34.7, 53.0, 0.9, 0.0, "laticinios", "", 30, "porção"],
-[457, "Leite, de vaca, desnatado, UHT", 0, 0.0, 0.0, 0.0, 0.0, "laticinios", "", 200, "copo (200 ml)"],
-[458, "Leite, de vaca, integral", 0, 0.0, 0.0, 0.0, 0.0, "laticinios", "", 200, "copo (200 ml)"],
-[459, "Leite, de vaca, integral, pó", 497, 25.4, 39.2, 26.9, 0.0, "laticinios", "", 30, "porção"],
-[460, "Leite, fermentado", 70, 1.9, 15.7, 0.1, 0.0, "laticinios", "", 30, "porção"],
-[461, "Queijo, minas, frescal", 264, 17.4, 3.2, 20.2, 0.0, "laticinios", "", 30, "fatia média"],
-[462, "Queijo, minas, meia cura", 321, 21.2, 3.6, 24.6, 0.0, "laticinios", "", 30, "porção"],
-[463, "Queijo, mozarela", 330, 22.6, 3.0, 25.2, 0.0, "laticinios", "", 20, "fatia"],
-[464, "Queijo, parmesão", 453, 35.6, 1.7, 33.5, 0.0, "laticinios", "", 10, "col. de sopa (ralado)"],
-[465, "Queijo, pasteurizado", 303, 9.4, 5.7, 27.4, 0.0, "laticinios", "", 30, "porção"],
-[466, "Queijo, petit suisse, morango", 121, 5.8, 18.5, 2.8, 0.0, "laticinios", "", 30, "porção"],
-[467, "Queijo, prato", 360, 22.7, 1.9, 29.1, 0.0, "laticinios", "", 20, "fatia"],
-[468, "Queijo, requeijão, cremoso", 257, 9.6, 2.4, 23.4, 0.0, "laticinios", "", 30, "col. de sopa"],
-[469, "Queijo, ricota", 140, 12.6, 3.8, 8.1, 0.0, "laticinios", "", 30, "fatia média"],
-[470, "Bebida isotônica, sabores variados", 26, 0.0, 6.4, 0.0, 0.0, "bebidas", "", 500, "garrafa (500 ml)"],
-[471, "Café, infusão 10%", 9, 0.7, 1.5, 0.1, 0.0, "bebidas", "", 50, "xícara de café"],
-[472, "Cana, aguardente 1", 216, 0.0, 0.0, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[473, "Cana, caldo de", 65, 0.0, 18.2, 0.0, 0.1, "bebidas", "", 300, "copo (300 ml)"],
-[474, "Cerveja, pilsen 2", 41, 0.6, 3.3, 0.0, 0.0, "bebidas", "", 350, "lata (350 ml)"],
-[475, "Chá, erva-doce, infusão 5%", 1, 0.0, 0.4, 0.0, 0.0, "bebidas", "", 200, "xícara (200 ml)"],
-[476, "Chá, mate, infusão 5%", 3, 0.0, 0.6, 0.1, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[477, "Chá, preto, infusão 5%", 2, 0.0, 0.6, 0.0, 0.0, "bebidas", "", 200, "xícara (200 ml)"],
-[478, "Coco, água de", 22, 0.0, 5.3, 0.0, 0.1, "bebidas", "", 200, "copo (200 ml)"],
-[479, "Refrigerante, tipo água tônica", 31, 0.0, 8.0, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[480, "Refrigerante, tipo cola", 34, 0.0, 8.7, 0.0, 0.0, "bebidas", "", 350, "lata (350 ml)"],
-[481, "Refrigerante, tipo guaraná", 39, 0.0, 10.0, 0.0, 0.0, "bebidas", "", 350, "lata (350 ml)"],
-[482, "Refrigerante, tipo laranja", 46, 0.0, 11.8, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[483, "Refrigerante, tipo limão", 40, 0.0, 10.3, 0.0, 0.0, "bebidas", "", 200, "copo (200 ml)"],
-[484, "Omelete, de queijo", 268, 15.6, 0.4, 22.0, 0.0, "pratos", "", 100, "concha média"],
-[485, "Ovo, de codorna, inteiro, cru", 177, 13.7, 0.8, 12.7, 0.0, "ovos", "cru", 10, "unid."],
-[486, "Ovo, de galinha, clara, cozida/10minutos", 59, 13.4, 0.0, 0.1, 0.0, "ovos", "cozido", 30, "clara"],
-[487, "Ovo, de galinha, gema, cozida/10minutos", 353, 15.9, 1.6, 30.8, 0.0, "ovos", "cozido", 0, ""],
-[488, "Ovo, de galinha, inteiro, cozido/10minutos", 146, 13.3, 0.6, 9.5, 0.0, "ovos", "cozido", 50, "unid."],
-[489, "Ovo, de galinha, inteiro, cru", 143, 13.0, 1.6, 8.9, 0.0, "ovos", "cru", 50, "unid."],
-[490, "Ovo, de galinha, inteiro, frito", 240, 15.6, 1.2, 18.6, 0.0, "ovos", "frito", 50, "unid."],
-[491, "Achocolatado, pó", 401, 4.2, 91.2, 2.2, 3.9, "bebidas", "", 200, "copo (200 ml)"],
-[492, "Açúcar, cristal", 387, 0.3, 99.6, 0.0, 0.0, "doces", "", 5, "col. de chá"],
-[493, "Açúcar, mascavo", 369, 0.8, 94.5, 0.1, 0.0, "doces", "", 5, "col. de chá"],
-[494, "Açúcar, refinado", 387, 0.3, 99.5, 0.0, 0.0, "doces", "", 5, "col. de chá"],
-[495, "Chocolate, ao leite", 540, 7.2, 59.6, 30.3, 2.2, "doces", "", 25, "barrinha"],
-[496, "Chocolate, ao leite, com castanha do Pará", 559, 7.4, 55.4, 34.2, 2.5, "doces", "", 20, "col. de sopa"],
-[497, "Chocolate, ao leite, dietético", 557, 6.9, 56.3, 33.8, 2.8, "doces", "", 20, "col. de sopa"],
-[498, "Chocolate, meio amargo", 475, 4.9, 62.4, 29.9, 4.9, "doces", "", 20, "col. de sopa"],
-[499, "Cocada branca", 449, 1.1, 81.4, 13.6, 3.6, "doces", "", 20, "col. de sopa"],
-[500, "Doce, de abóbora, cremoso", 199, 0.9, 54.6, 0.2, 2.3, "doces", "", 20, "col. de sopa"],
-[501, "Doce, de leite, cremoso", 306, 5.5, 59.5, 6.0, 0.0, "doces", "", 20, "col. de sopa"],
-[502, "Geléia, mocotó, natural", 106, 2.1, 24.2, 0.1, 0.0, "doces", "", 20, "col. de sopa"],
-[503, "Glicose de milho", 292, 0.0, 79.4, 0.0, 0.0, "doces", "", 20, "col. de sopa"],
-[504, "Maria mole", 301, 3.8, 73.6, 0.2, 0.7, "doces", "", 20, "col. de sopa"],
-[505, "Maria mole, coco queimado", 307, 3.9, 75.1, 0.1, 0.6, "doces", "", 20, "col. de sopa"],
-[506, "Marmelada", 257, 0.4, 70.8, 0.1, 4.1, "doces", "", 20, "col. de sopa"],
-[507, "Mel, de abelha", 309, 0.0, 84.0, 0.0, 0.0, "doces", "", 20, "col. de sopa"],
-[508, "Melado", 297, 0.0, 76.6, 0.0, 0.0, "doces", "", 20, "col. de sopa"],
-[509, "Quindim", 411, 4.7, 46.3, 24.4, 3.2, "doces", "", 20, "col. de sopa"],
-[510, "Rapadura", 352, 1.0, 90.8, 0.1, 0.0, "doces", "", 20, "col. de sopa"],
-[511, "Café, pó, torrado", 419, 14.7, 65.8, 11.9, 51.2, "bebidas", "torrado", 200, "copo (200 ml)"],
-[512, "Capuccino, pó", 417, 11.3, 73.6, 8.6, 2.4, "outros", "", 0, ""],
-[513, "Fermento em pó, químico", 90, 0.5, 43.9, 0.1, 0.0, "outros", "", 0, ""],
-[514, "Fermento, biológico, levedura, tablete", 90, 17.0, 7.7, 1.5, 4.2, "outros", "", 0, ""],
-[515, "Gelatina, sabores variados, pó", 380, 8.9, 89.2, 0.0, 0.0, "outros", "", 0, ""],
-[516, "Sal, dietético", 0, 0.0, 0.0, 0.0, 0.0, "outros", "", 0, ""],
-[517, "Sal, grosso", 0, 0.0, 0.0, 0.0, 0.0, "outros", "", 0, ""],
-[518, "Shoyu", 61, 3.3, 11.6, 0.3, 0.0, "outros", "", 0, ""],
-[519, "Tempero a base de sal", 21, 2.7, 2.1, 0.3, 0.6, "outros", "", 0, ""],
-[520, "Azeitona, preta, conserva", 194, 1.2, 5.5, 20.3, 4.6, "outros", "", 0, ""],
-[521, "Azeitona, verde, conserva", 137, 0.9, 4.1, 14.2, 3.8, "outros", "", 0, ""],
-[522, "Chantilly, spray, com gordura vegetal", 315, 0.5, 16.9, 27.3, 0.0, "gorduras", "", 8, "col. de sopa"],
-[523, "Leite, de coco", 166, 1.0, 2.2, 18.4, 0.7, "outros", "", 0, ""],
-[524, "Maionese, tradicional com ovos", 302, 0.6, 7.9, 30.5, 0.0, "gorduras", "", 8, "col. de sopa"],
-[525, "Acarajé", 289, 8.3, 19.1, 19.9, 9.4, "fora", "", 0, ""],
-[526, "Arroz carreteiro", 154, 10.8, 11.6, 7.1, 1.5, "pratos", "", 100, "concha média"],
-[527, "Baião de dois, arroz e feijão-de-corda", 136, 6.2, 20.4, 3.2, 5.1, "pratos", "", 100, "concha média"],
-[528, "Barreado", 165, 18.3, 0.2, 9.5, 0.1, "pratos", "", 100, "concha média"],
-[529, "Bife à cavalo, com contra filé", 291, 23.7, 0.0, 21.1, 0.0, "pratos", "", 100, "concha média"],
-[530, "Bolinho de arroz", 274, 8.0, 41.7, 8.3, 2.7, "fora", "", 0, ""],
-[531, "Camarão à baiana", 101, 7.9, 3.2, 6.0, 0.4, "pratos", "", 100, "concha média"],
-[532, "Charuto, de repolho", 78, 6.8, 10.1, 1.1, 1.5, "pratos", "", 100, "concha média"],
-[533, "Cuscuz, de milho, cozido com sal", 113, 2.2, 25.3, 0.7, 2.1, "pratos", "cozido", 50, "pedaço"],
-[534, "Cuscuz, paulista", 142, 2.6, 22.5, 4.6, 2.4, "pratos", "", 100, "concha média"],
-[535, "Cuxá, molho", 80, 5.6, 5.7, 3.6, 3.0, "pratos", "", 100, "concha média"],
-[536, "Dobradinha", 125, 19.8, 0.0, 4.4, 0.0, "pratos", "", 100, "concha média"],
-[537, "Estrogonofe de carne", 173, 15.0, 3.0, 10.8, 0.0, "pratos", "", 100, "concha média"],
-[538, "Estrogonofe de frango", 157, 17.6, 2.6, 8.0, 0.0, "pratos", "", 100, "concha média"],
-[539, "Feijão tropeiro mineiro", 152, 10.2, 19.6, 6.8, 3.6, "pratos", "", 100, "concha média"],
-[540, "Feijoada", 117, 8.7, 11.6, 6.5, 5.1, "pratos", "", 225, "concha grande"],
-[541, "Frango, com açafrão", 113, 9.7, 4.1, 6.2, 0.2, "pratos", "", 100, "concha média"],
-[542, "Macarrão, molho bolognesa", 120, 4.9, 22.5, 0.9, 0.8, "pratos", "", 100, "concha média"],
-[543, "Maniçoba", 134, 10.0, 3.4, 8.7, 2.2, "pratos", "", 100, "concha média"],
-[544, "Quibebe", 86, 8.6, 6.6, 2.7, 1.7, "pratos", "", 100, "concha média"],
-[545, "Salada, de legumes, com maionese", 96, 1.1, 8.9, 7.0, 2.2, "pratos", "", 100, "concha média"],
-[546, "Salada, de legumes, cozida no vapor", 35, 2.0, 7.1, 0.3, 2.5, "pratos", "cozido", 100, "concha média"],
-[547, "Salpicão, de frango", 148, 13.9, 4.6, 7.8, 0.4, "pratos", "", 100, "concha média"],
-[548, "Sarapatel", 123, 18.5, 1.1, 4.4, 0.0, "pratos", "", 100, "concha média"],
-[549, "Tabule", 57, 2.0, 10.6, 1.2, 2.1, "pratos", "", 100, "concha média"],
-[550, "Tacacá", 47, 7.0, 3.4, 0.4, 0.2, "pratos", "", 100, "concha média"],
-[551, "Tapioca, com manteiga", 348, 0.1, 63.6, 10.9, 0.0, "pratos", "", 100, "concha média"],
-[552, "Tucupi, com pimenta-de-cheiro", 27, 2.1, 4.7, 0.3, 0.2, "pratos", "", 100, "concha média"],
-[553, "Vaca atolada", 145, 5.1, 10.1, 9.3, 2.3, "pratos", "", 100, "concha média"],
-[554, "Vatapá", 255, 6.0, 9.7, 23.2, 1.7, "pratos", "", 100, "concha média"],
-[555, "Virado à paulista", 307, 10.2, 14.1, 25.6, 2.2, "pratos", "", 100, "concha média"],
-[556, "Yakisoba", 113, 7.5, 18.3, 2.6, 1.1, "pratos", "", 100, "concha média"],
-[557, "Amendoim, grão, cru", 544, 27.2, 20.3, 43.9, 8.0, "oleaginosas", "cru", 15, "col. de sopa"],
-[558, "Amendoim, torrado, salgado", 606, 22.5, 18.7, 54.0, 7.8, "oleaginosas", "torrado", 15, "col. de sopa"],
-[559, "Ervilha, em vagem", 88, 7.5, 14.2, 0.5, 9.7, "leguminosas", "", 86, "concha média"],
-[560, "Ervilha, enlatada, drenada", 74, 4.6, 13.4, 0.4, 5.1, "leguminosas", "", 86, "concha média"],
-[561, "Feijão, carioca, cozido", 76, 4.8, 13.6, 0.5, 8.5, "leguminosas", "cozido", 86, "concha média"],
-[562, "Feijão, carioca, cru", 329, 20.0, 61.2, 1.3, 18.4, "leguminosas", "cru", 86, "concha média"],
-[563, "Feijão, fradinho, cozido", 78, 5.1, 13.5, 0.6, 7.5, "leguminosas", "cozido", 86, "concha média"],
-[564, "Feijão, fradinho, cru", 339, 20.2, 61.2, 2.4, 23.6, "leguminosas", "cru", 86, "concha média"],
-[565, "Feijão, jalo, cozido", 93, 6.1, 16.5, 0.5, 13.9, "leguminosas", "cozido", 86, "concha média"],
-[566, "Feijão, jalo, cru", 328, 20.1, 61.5, 0.9, 30.3, "leguminosas", "cru", 86, "concha média"],
-[567, "Feijão, preto, cozido", 77, 4.5, 14.0, 0.5, 8.4, "leguminosas", "cozido", 86, "concha média"],
-[568, "Feijão, preto, cru", 324, 21.3, 58.8, 1.2, 21.8, "leguminosas", "cru", 86, "concha média"],
-[569, "Feijão, rajado, cozido", 85, 5.5, 15.3, 0.4, 9.3, "leguminosas", "cozido", 86, "concha média"],
-[570, "Feijão, rajado, cru", 326, 17.3, 62.9, 1.2, 24.0, "leguminosas", "cru", 86, "concha média"],
-[571, "Feijão, rosinha, cozido", 68, 4.5, 11.8, 0.5, 4.8, "leguminosas", "cozido", 86, "concha média"],
-[572, "Feijão, rosinha, cru", 337, 20.9, 62.2, 1.3, 20.6, "leguminosas", "cru", 86, "concha média"],
-[573, "Feijão, roxo, cozido", 77, 5.7, 12.9, 0.5, 11.5, "leguminosas", "cozido", 86, "concha média"],
-[574, "Feijão, roxo, cru", 331, 22.2, 60.0, 1.2, 33.8, "leguminosas", "cru", 86, "concha média"],
-[575, "Grão-de-bico, cru", 355, 21.2, 57.9, 5.4, 12.4, "leguminosas", "cru", 86, "concha média"],
-[576, "Guandu, cru", 344, 19.0, 64.0, 2.1, 21.3, "leguminosas", "cru", 86, "concha média"],
-[577, "Lentilha, cozida", 93, 6.3, 16.3, 0.5, 7.9, "leguminosas", "cozido", 86, "concha média"],
-[578, "Lentilha, crua", 339, 23.2, 62.0, 0.8, 16.9, "leguminosas", "cru", 86, "concha média"],
-[579, "Paçoca, amendoim", 487, 16.0, 52.4, 26.1, 7.3, "doces", "", 20, "col. de sopa"],
-[580, "Pé-de-moleque, amendoim", 503, 13.2, 54.7, 28.0, 3.4, "doces", "", 20, "col. de sopa"],
-[581, "Soja, farinha", 404, 36.0, 38.4, 14.6, 20.2, "leguminosas", "", 86, "concha média"],
-[582, "Soja, extrato solúvel, natural, fluido", 39, 2.4, 4.3, 1.6, 0.4, "bebidas", "", 200, "copo (200 ml)"],
-[583, "Soja, extrato solúvel, pó", 459, 35.7, 28.5, 26.2, 7.3, "bebidas", "", 200, "copo (200 ml)"],
-[584, "Soja, queijo (tofu)", 64, 6.6, 2.1, 4.0, 0.8, "leguminosas", "", 86, "concha média"],
-[585, "Tremoço, cru", 381, 33.6, 43.8, 10.3, 32.3, "leguminosas", "cru", 86, "concha média"],
-[586, "Tremoço, em conserva", 121, 11.1, 12.4, 3.8, 14.4, "leguminosas", "", 86, "concha média"],
-[587, "Amêndoa, torrada, salgada", 581, 18.6, 29.5, 47.3, 11.6, "oleaginosas", "torrado", 1.2, "unid."],
-[588, "Castanha-de-caju, torrada, salgada", 570, 18.5, 29.1, 46.3, 3.7, "oleaginosas", "torrado", 2.5, "unid."],
-[589, "Castanha-do-Brasil, crua", 643, 14.5, 15.1, 63.5, 7.9, "oleaginosas", "cru", 4, "unid."],
-[590, "Coco, cru", 406, 3.7, 10.4, 42.0, 5.4, "oleaginosas", "cru", 15, "col. de sopa"],
-[591, "Coco, verde, cru", 0, 0.0, 0.0, 0.0, 0.0, "oleaginosas", "cru", 15, "col. de sopa"],
-[592, "Farinha, de mesocarpo de babaçu, crua", 329, 1.4, 79.2, 0.2, 17.9, "oleaginosas", "cru", 15, "col. de sopa"],
-[593, "Gergelim, semente", 584, 21.2, 21.6, 50.4, 11.9, "oleaginosas", "", 10, "col. de sopa"],
-[594, "Linhaça, semente", 495, 14.1, 43.3, 32.3, 33.5, "oleaginosas", "", 10, "col. de sopa"],
-[595, "Pinhão, cozido", 174, 3.0, 43.9, 0.7, 15.6, "oleaginosas", "cozido", 15, "col. de sopa"],
-[596, "Pupunha, cozida", 219, 2.5, 29.6, 12.8, 4.3, "oleaginosas", "cozido", 15, "col. de sopa"],
-[597, "Noz, crua", 620, 14.0, 18.4, 59.4, 7.2, "oleaginosas", "cru", 5, "metade"],
-];
-// alimentos que os cardápios do app já usavam → valor TACO (t = id TACO; f = fonte; e = estado; n = nome novo)
-const NUTRI_TACO_MAPA = {"pao":{"v":[300,8.0,58.6,3.1,2.3],"f":"TACO: Pão, trigo, francês","e":"pronto","t":53},"paoint":{"v":[253,9.4,49.9,3.7,6.9],"f":"TACO: Pão, trigo, forma, integral","e":"pronto","t":52},"paodq":{"v":[363,5.1,34.2,24.6,0.6],"f":"TACO: Pão, de queijo, assado","e":"assado","t":140},"ovo":{"v":[146,13.3,0.6,9.5,0.0],"f":"TACO: Ovo, de galinha, inteiro, cozido/10minutos","e":"cozido","t":488},"aveia":{"v":[394,13.9,66.6,8.5,9.1],"f":"TACO: Aveia, flocos, crua","e":"cru","t":7},"leite":{"v":[0,0.0,0.0,0.0,0.0],"f":"TACO: Leite, de vaca, desnatado, UHT","e":"pronto","t":457},"iogurte":{"v":[51,4.1,1.9,3.0,0.0],"f":"TACO: Iogurte, natural","e":"pronto","t":448},"minas":{"v":[264,17.4,3.2,20.2,0.0],"f":"TACO: Queijo, minas, frescal","e":"pronto","t":461},"ricota":{"v":[140,12.6,3.8,8.1,0.0],"f":"TACO: Queijo, ricota","e":"pronto","t":469},"mucarela":{"v":[330,22.6,3.0,25.2,0.0],"f":"TACO: Queijo, mozarela","e":"pronto","t":463},"banana":{"v":[98,1.3,26.0,0.1,2.0],"f":"TACO: Banana, prata, crua","e":"cru","t":182},"maca":{"v":[56,0.3,15.2,0.0,1.3],"f":"TACO: Maçã, Fuji, com casca, crua","e":"cru","t":222},"laranja":{"v":[37,1.0,8.9,0.1,0.8],"f":"TACO: Laranja, pêra, crua","e":"cru","t":214},"mamao":{"v":[40,0.5,10.4,0.1,1.0],"f":"TACO: Mamão, Papaia, cru","e":"cru","t":226},"abacaxi":{"v":[48,0.9,12.3,0.1,1.0],"f":"TACO: Abacaxi, cru","e":"cru","t":164},"morango":{"v":[30,0.9,6.8,0.3,1.7],"f":"TACO: Morango, cru","e":"cru","t":239},"abacate":{"v":[96,1.2,6.0,8.4,6.3],"f":"TACO: Abacate, cru","e":"cru","t":163},"cuscuz":{"v":[113,2.2,25.3,0.7,2.1],"f":"TACO: Cuscuz, de milho, cozido com sal","e":"cozido","t":533},"arroz":{"v":[128,2.5,28.1,0.2,1.6],"f":"TACO: Arroz, tipo 1, cozido","e":"cozido","t":3},"feijao":{"v":[76,4.8,13.6,0.5,8.5],"f":"TACO: Feijão, carioca, cozido","e":"cozido","t":561},"frango":{"v":[159,32.0,0.0,2.5,0.0],"f":"TACO: Frango, peito, sem pele, grelhado","e":"grelhado","t":410},"sobrecoxa":{"v":[233,29.2,0.0,12.0,0.0],"f":"TACO: Frango, sobrecoxa, sem pele, assada","e":"assado","t":413},"patinho":{"v":[219,35.9,0.0,7.3,0.0],"f":"TACO: Carne, bovina, patinho, sem gordura, grelhado","e":"grelhado","t":377},"peixe":{"v":[122,26.6,0.0,0.9,0.0],"f":"TACO: Merluza, filé, assado","e":"assado","t":301,"n":"Peixe branco assado (merluza)"},"batata":{"v":[77,0.6,18.4,0.1,2.2],"f":"TACO: Batata, doce, cozida","e":"cozido","t":88},"mandioca":{"v":[125,0.6,30.1,0.3,1.6],"f":"TACO: Mandioca, cozida","e":"cozido","t":129},"macarrao":{"v":[169,4.5,35.4,0.6,1.3],"f":"TACO: Macarrão, trigo, cru ÷ 2,2 (rendimento do cozimento)","e":"cozido"},"lentilha":{"v":[93,6.3,16.3,0.5,7.9],"f":"TACO: Lentilha, cozida","e":"cozido","t":577},"grao":{"v":[142,8.5,23.2,2.2,5.0],"f":"TACO: Grão-de-bico, cru ÷ 2,5 (rendimento do cozimento)","e":"cozido"},"tofu":{"v":[64,6.6,2.1,4.0,0.8],"f":"TACO: Soja, queijo (tofu)","e":"pronto","t":584},"legumes":{"v":[22,1.1,4.7,0.2,2.1],"f":"TACO, média de: Cenoura, cozida; Abobrinha, italiana, cozida; Chuchu, cozido; Brócolis, cozido","e":"cozido"},"salada":{"v":[13,1.2,2.4,0.2,1.5],"f":"TACO, média de: Alface, crespa, crua; Tomate, com semente, cru","e":"cru"},"azeite":{"v":[884,0.0,0.0,100.0,0.0],"f":"TACO: Azeite, de oliva, extra virgem","e":"pronto","t":260},"mel":{"v":[309,0.0,84.0,0.0,0.0],"f":"TACO: Mel, de abelha","e":"pronto","t":507},"amendoim":{"v":[606,22.5,18.7,54.0,7.8],"f":"TACO: Amendoim, torrado, salgado","e":"torrado","t":558},"castanha":{"v":[643,14.5,15.1,63.5,7.9],"f":"TACO: Castanha-do-Brasil, crua","e":"cru","t":589},"figado":{"v":[225,29.9,4.2,9.0,0.0],"f":"TACO: Carne, bovina, fígado, grelhado","e":"grelhado","t":356},"acem":{"v":[212,26.7,0.0,10.9,0.0],"f":"TACO: Carne, bovina, acém, moído, cozido","e":"cozido","t":326},"sardinha":{"v":[285,15.9,0.0,24.0,0.0],"f":"TACO: Sardinha, conserva em óleo","e":"pronto","t":319},"oleo":{"v":[884,0.0,0.0,100.0,0.0],"f":"TACO: Óleo, de soja","e":"pronto","t":272},"batataing":{"v":[52,1.2,11.9,0.0,1.3],"f":"TACO: Batata, inglesa, cozida","e":"cozido","t":91},"milho":{"v":[98,3.2,17.1,2.4,4.6],"f":"TACO: Milho, verde, enlatado, drenado","e":"pronto","t":45},"tomate":{"v":[15,1.1,3.1,0.2,1.2],"f":"TACO: Tomate, com semente, cru","e":"cru","t":157},"melancia":{"v":[33,0.9,8.1,0.0,0.1],"f":"TACO: Melancia, crua","e":"cru","t":235},"uva":{"v":[53,0.7,13.6,0.2,0.9],"f":"TACO: Uva, Itália, crua","e":"cru","t":256},"pera":{"v":[61,0.2,16.1,0.2,3.0],"f":"TACO: Pêra, Park, crua","e":"cru","t":242},"manteiga":{"v":[726,0.4,0.1,82.4,0.0],"f":"TACO: Manteiga, com sal","e":"pronto","t":261},"requeijao":{"v":[257,9.6,2.4,23.4,0.0],"f":"TACO: Queijo, requeijão, cremoso","e":"pronto","t":468},"queijoprato":{"v":[360,22.7,1.9,29.1,0.0],"f":"TACO: Queijo, prato","e":"pronto","t":467},"presunto":{"v":[94,14.3,2.1,2.7,0.0],"f":"TACO: Presunto, sem capa de gordura","e":"pronto","t":439},"leiteint":{"v":[0,0.0,0.0,0.0,0.0],"f":"TACO: Leite, de vaca, integral","e":"pronto","t":458},"arrozint":{"v":[124,2.6,25.8,1.0,2.7],"f":"TACO: Arroz, integral, cozido","e":"cozido","t":1},"feijaopreto":{"v":[77,4.5,14.0,0.5,8.4],"f":"TACO: Feijão, preto, cozido","e":"cozido","t":567},"abobora":{"v":[48,1.4,10.8,0.7,2.5],"f":"TACO: Abóbora, cabotian, cozida","e":"cozido","t":64},"mandioquinha":{"v":[80,0.9,18.9,0.2,1.8],"f":"TACO: Batata, baroa, cozida","e":"cozido","t":86},"brocolis":{"v":[25,2.1,4.4,0.5,3.4],"f":"TACO: Brócolis, cozido","e":"cozido","t":100},"cenoura":{"v":[30,0.8,6.7,0.2,2.6],"f":"TACO: Cenoura, cozida","e":"cozido","t":109},"lombo":{"v":[210,35.7,0.0,6.4,0.0],"f":"TACO: Porco, lombo, assado","e":"assado","t":432},"goiaba":{"v":[54,1.1,13.0,0.4,6.2],"f":"TACO: Goiaba, vermelha, com casca, crua","e":"cru","t":200},"manga":{"v":[72,0.4,19.4,0.2,1.6],"f":"TACO: Manga, Palmer, crua","e":"cru","t":229},"tangerina":{"v":[38,0.8,9.6,0.1,0.9],"f":"TACO: Tangerina, Poncã, crua","e":"cru","t":251},"ovocozido":{"v":[146,13.3,0.6,9.5,0.0],"f":"TACO: Ovo, de galinha, inteiro, cozido/10minutos","e":"cozido","t":488},"ovofrito":{"v":[240,15.6,1.2,18.6,0.0],"f":"TACO: Ovo, de galinha, inteiro, frito","e":"frito","t":490},"clara":{"v":[59,13.4,0.0,0.1,0.0],"f":"TACO: Ovo, de galinha, clara, cozida/10minutos","e":"cozido","t":486},"codorna":{"v":[177,13.7,0.8,12.7,0.0],"f":"TACO: Ovo, de codorna, inteiro, cru","e":"cru","t":485},"carnepanela":{"v":[194,31.2,0.0,6.7,0.0],"f":"TACO: Carne, bovina, músculo, sem gordura, cozido","e":"cozido","t":371},"picanha":{"v":[289,26.4,0.0,19.5,0.0],"f":"TACO: Carne, bovina, picanha, com gordura, grelhada","e":"grelhado","t":381},"costela":{"v":[373,28.8,0.0,27.7,0.0],"f":"TACO: Carne, bovina, costela, assada","e":"assado","t":347},"carneseca":{"v":[313,26.9,0.0,21.9,0.0],"f":"TACO: Carne, bovina, seca, cozida","e":"cozido","t":384},"hamburgcasa":{"v":[210,13.2,11.3,12.4,0.0],"f":"TACO: Hambúrguer, bovino, grelhado","e":"grelhado","t":417},"frangoempan":{"v":[221,28.5,7.5,7.8,1.1],"f":"TACO: Frango, filé, à milanesa","e":"frito","t":401},"strogonoff":{"v":[157,17.6,2.6,8.0,0.0],"f":"TACO: Estrogonofe de frango","e":"pronto","t":538},"linguica":{"v":[296,23.2,0.0,21.9,0.0],"f":"TACO: Lingüiça, porco, grelhada","e":"grelhado","t":423},"feijoada":{"v":[117,8.7,11.6,6.5,5.1],"f":"TACO: Feijoada","e":"pronto","t":540},"peixefrito":{"v":[154,28.6,0.0,3.6,0.0],"f":"TACO: Pescada, filé, frito","e":"frito","t":308},"salmao":{"v":[243,26.1,0.0,14.5,0.0],"f":"TACO: Salmão, sem pele, fresco, grelhado","e":"grelhado","t":317},"camarao":{"v":[90,19.0,0.0,1.0,0.0],"f":"TACO: Camarão, Rio Grande, grande, cozido","e":"cozido","t":284},"farofa":{"v":[406,2.1,80.3,9.1,7.8],"f":"TACO: Mandioca, farofa, temperada","e":"pronto","t":131},"farinha":{"v":[365,1.2,89.2,0.3,6.5],"f":"TACO: Farinha, de mandioca, torrada","e":"torrado","t":122},"polenta":{"v":[103,2.3,23.3,0.3,2.4],"f":"TACO: Polenta, pré-cozida","e":"cozido","t":62},"mandiocafrita":{"v":[300,1.4,50.3,11.2,1.9],"f":"TACO: Mandioca, frita","e":"frito","t":132},"maionese":{"v":[96,1.1,8.9,7.0,2.2],"f":"TACO: Salada, de legumes, com maionese","e":"pronto","t":545},"docedeleite":{"v":[306,5.5,59.5,6.0,0.0],"f":"TACO: Doce, de leite, cremoso","e":"pronto","t":501},"goiabada":{"v":[269,0.6,74.1,0.0,3.7],"f":"TACO: Goiaba, doce em pasta","e":"pronto","t":198},"acucar":{"v":[387,0.3,99.5,0.0,0.0],"f":"TACO: Açúcar, refinado","e":"pronto","t":494},"sucolaranja":{"v":[33,0.7,7.6,0.1,0.0],"f":"TACO: Laranja, pêra, suco","e":"pronto","t":215},"cafe":{"v":[9,0.7,1.5,0.1,0.0],"f":"TACO: Café, infusão 10%","e":"pronto","t":471},"aguacoco":{"v":[22,0.0,5.3,0.0,0.1],"f":"TACO: Coco, água de","e":"pronto","t":478},"caldocana":{"v":[65,0.0,18.2,0.0,0.1],"f":"TACO: Cana, caldo de","e":"pronto","t":473},"cha":{"v":[2,0.0,0.6,0.0,0.0],"f":"TACO: Chá, preto, infusão 5%","e":"pronto","t":477},"isotonico":{"v":[26,0.0,6.4,0.0,0.0],"f":"TACO: Bebida isotônica, sabores variados","e":"pronto","t":470},"refri":{"v":[34,0.0,8.7,0.0,0.0],"f":"TACO: Refrigerante, tipo cola","e":"pronto","t":480},"cerveja":{"v":[41,0.6,3.3,0.0,0.0],"f":"TACO: Cerveja, pilsen 2","e":"pronto","t":474},"destilado":{"v":[216,0.0,0.0,0.0,0.0],"f":"TACO: Cana, aguardente 1","e":"pronto","t":472},"chocolate":{"v":[540,7.2,59.6,30.3,2.2],"f":"TACO: Chocolate, ao leite","e":"pronto","t":495},"biscoito":{"v":[472,6.4,70.5,19.6,3.0],"f":"TACO: Biscoito, doce, recheado com chocolate","e":"pronto","t":9},"coxinha":{"v":[283,9.6,34.5,11.8,5.0],"f":"TACO: Coxinha de frango, frita","e":"frito","t":386},"pastel":{"v":[388,10.1,43.8,20.1,1.0],"f":"TACO: Pastel, de carne, frito","e":"frito","t":56},"empada":{"v":[358,6.9,47.5,15.6,2.2],"f":"TACO: Empada de frango, pré-cozida, assada","e":"assado","t":389},"mortadela":{"v":[269,12.0,5.8,21.6,0.0],"f":"TACO: Mortadela","e":"pronto","t":424},"linhaca":{"v":[495,14.1,43.3,32.3,33.5],"f":"TACO: Linhaça, semente","e":"cru","t":594},"kiwi":{"v":[51,1.3,11.5,0.6,2.7],"f":"TACO: Kiwi, cru","e":"cru","t":207},"ameixa":{"v":[53,0.8,13.9,0.0,2.4],"f":"TACO: Ameixa, crua","e":"cru","t":172},"melao":{"v":[29,0.7,7.5,0.0,0.3],"f":"TACO: Melão, cru","e":"cru","t":236},"berinjela":{"v":[19,0.7,4.5,0.1,2.5],"f":"TACO: Berinjela, cozida","e":"cozido","t":95},"espinafre":{"v":[67,2.7,4.2,5.4,2.5],"f":"TACO: Espinafre, Nova Zelândia, refogado","e":"refogado","t":120},"couve":{"v":[90,1.7,8.7,6.6,5.7],"f":"TACO: Couve, manteiga, refogada","e":"refogado","t":116},"beterraba":{"v":[32,1.3,7.2,0.1,1.9],"f":"TACO: Beterraba, cozida","e":"cozido","t":97},"pepino":{"v":[10,0.9,2.0,0.0,1.1],"f":"TACO: Pepino, cru","e":"cru","t":142},"chuchu":{"v":[19,0.4,4.8,0.0,1.0],"f":"TACO: Chuchu, cozido","e":"cozido","t":112},"repolho":{"v":[17,0.9,3.9,0.1,1.9],"f":"TACO: Repolho, branco, cru","e":"cru","t":149},"abobrinha":{"v":[15,1.1,3.0,0.2,1.6],"f":"TACO: Abobrinha, italiana, cozida","e":"cozido","t":70},"leitecondensado":{"v":[313,7.7,57.0,6.7,0.0],"f":"TACO: Leite, condensado","e":"pronto","t":453},"pacoca":{"v":[487,16.0,52.4,26.1,7.3],"f":"TACO: Paçoca, amendoim","e":"pronto","t":579},"achocpo":{"v":[401,4.2,91.2,2.2,3.9],"f":"TACO: Achocolatado, pó","e":"pronto","t":491},"leitefermentado":{"v":[70,1.9,15.7,0.1,0.0],"f":"TACO: Leite, fermentado","e":"pronto","t":460},"frangoassado":{"v":[187,28.0,0.0,7.5,0.0],"f":"TACO: Frango, inteiro, sem pele, assado","e":"assado","t":403}};
-const NUTRI_TACO_USADOS = [1, 3, 7, 9, 45, 52, 53, 56, 62, 64, 70, 86, 88, 91, 95, 97, 100, 109, 112, 116, 120, 122, 129, 131, 132, 140, 142, 149, 157, 163, 164, 172, 182, 198, 200, 207, 214, 215, 222, 226, 229, 235, 236, 239, 242, 251, 256, 260, 261, 272, 284, 301, 308, 317, 319, 326, 347, 356, 371, 377, 381, 384, 386, 389, 401, 403, 410, 413, 417, 423, 424, 432, 439, 448, 453, 457, 458, 460, 461, 463, 467, 468, 469, 470, 471, 472, 473, 474, 477, 478, 480, 485, 486, 488, 490, 491, 494, 495, 501, 507, 533, 538, 540, 545, 558, 561, 567, 577, 579, 584, 589, 594];
-// =====================================================================
-// 92. RC 17 — Base de alimentos: valores da TACO, 20 categorias, sinônimos e busca rápida
-// =====================================================================
-// • Os alimentos que os cardápios já usavam passam a ter os números da TACO 4ª ed. (parte 91). Quando o
-//   alimento não existe na TACO (whey, cottage, granola, peito de peru fatiado, goma de tapioca, soja
-//   texturizada, atum em água...), o valor continua sendo o de rótulo típico e a fonte diz isso.
-// • Os 597 alimentos da TACO entram na busca de "Adicionar alimento" (menos os que já têm um nome do app).
-//   Cru e cozido são itens separados, cada um com o próprio valor.
-// • Cada alimento tem fonte, fibra, estado (cru, cozido, grelhado...) e medida caseira própria (aproximada).
-// • NUTRI_CATEG vira uma PARTIÇÃO em 20 categorias (cada alimento em uma só): a lista de compras e o PDF
-//   agrupam por ela e nada aparece duas vezes.
-// • Busca sem acento, sem vírgula/hífen e com sinônimos (batata-doce = batata doce; mandioca = aipim = macaxeira...).
-// • NUTRI_TAGS: marcas por alimento (carne, ave, bovina, suína, peixe, frutos do mar, ovo, leite/lactose, glúten,
-//   amendoim, castanhas, soja, mel, origem animal). A avaliação (parte 93) e o gerador (parte 94) usam isso
-//   para alergias, vegetariano/vegano e "nunca como".
-
-const NUTRI_INFO = {};      // id → { fonte, fib, estado, taco }
-const NUTRI_TAGS = {};      // id → Set de marcas
-const _nbN = t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[-,;:()/.]/g,' ').replace(/\s+/g,' ').trim();
-
-(function(){ try{
-  // 1) alimentos do app → números da TACO
-  Object.entries(NUTRI_TACO_MAPA).forEach(([id, m])=>{
-    const a = NUTRI_ALIMENTOS[id]; if(!a) return;
-    a[1] = m.v[0]; a[2] = m.v[1]; a[3] = m.v[2]; a[4] = m.v[3];
-    if(m.n) a[0] = m.n;
-    NUTRI_INFO[id] = { fonte: m.f, fib: m.v[4], estado: m.e || '', taco: m.t || null };
-  });
-  Object.keys(NUTRI_ALIMENTOS).forEach(id=>{ if(!NUTRI_INFO[id]) NUTRI_INFO[id] = { fonte: 'Valor típico de rótulo/receita (não existe igual na TACO): confira a embalagem', fib: null, estado:'', taco:null }; });
-  // 2) os demais alimentos da TACO entram com id "t" + número
-  const usados = new Set(NUTRI_TACO_USADOS);
-  NUTRI_TACO_LINHAS.forEach(([tid, nome, kcal, p, c, g, fib, cat, est, mg, mn])=>{
-    if(usados.has(tid)) return;
-    const id = 't' + tid;
-    NUTRI_ALIMENTOS[id] = [nome, kcal, p, c, g, null, mg ? { g: mg, nome: mn } : null, false];
-    NUTRI_INFO[id] = { fonte: 'TACO: ' + nome, fib, estado: est, taco: tid, cat };
-  });
-}catch(e){ console.log('base TACO:', e); } })();
-
-// 3) 20 categorias, cada alimento em uma só
-const NUTRI_CAT_APP = {
-  cereais:'arroz arrozint aveia granola milho cuscuz polenta quinoa',
-  paes:'pao paoint paoforma paodq macarrao paofermnat',
-  tuberculos:'batata batataing mandioca mandioquinha tapioca farinha farofa pure mandiocafrita batataair batatadoceair mandiocaair',
-  leguminosas:'feijao feijaopreto lentilha grao soja tofu',
-  bovina:'patinho acem figado bifeacebolado carnepanela picanha costela carneseca hamburgcasa almondega',
-  aves:'frango sobrecoxa peru frangofrito frangoempan frangomolho frangoair frangoassado',
-  suina:'presunto lombo linguica calabresa bacon salsicha mortadela',
-  peixes:'peixe atum sardinha peixefrito salmao camarao',
-  ovos:'ovo ovocozido ovofrito ovomexido omelete clara codorna ovopoche',
-  laticinios:'leite leiteint iogurte minas cottage ricota mucarela requeijao queijoprato queijocoalho iogurtegrego kefir leitesemi leitezero bebidalactea leitefermentado',
-  folhas:'salada espinafre couve repolho',
-  legumes:'tomate legumes brocolis cenoura abobora vinagrete legumesair abobrinha berinjela beterraba pepino chuchu vagem',
-  frutas:'banana maca laranja tangerina goiaba manga mamao abacaxi morango melancia uva pera abacate kiwi ameixa melao',
-  oleaginosas:'amendoim castanha chia linhaca',
-  gorduras:'manteiga azeite oleo',
-  bebidas:'sucolaranja sucouva sucoverde refrizero refri suco aguacoco caldocana cafe cafeacucar cafeleite achocolatado cha isotonico energetico energzero cervejazero cerveja chopp vinho vinhobranco caipirinha destilado vitamina bebamendoa bebaveia achoccaixa',
-  doces:'mel docedeleite goiabada acucar chocolate brigadeiro sorvete bolo biscoito picoleleite picolefruta bala pirulito chiclete pacoca achocpo leitecondensado',
-  pratos:'feijoada strogonoff macarraomolho maionese lasanha crepioca',
-  fora:'pizza hamburguer cachorro batatafrita coxinha pastel salgadinho acai miojo nuggets hambcongelado empada esfiha pipocamicro batatapalha',
-  outros:'whey'
-};
-const NUTRI_CAT_ANTIGA = { proteinas:'outros', graos:'cereais', carbo:'paes', frutas:'frutas', verduras:'legumes', lat:'laticinios', outros:'outros', fora:'fora', pratos:'pratos', bebidas:'bebidas' };
-function nutriCatDe(id){ return (NUTRI_INFO[id] && NUTRI_INFO[id].c20) || 'outros'; }
-(function(){ try{
-  const antiga = {}; Object.entries(NUTRI_CATEG).forEach(([k, v])=>{ (v[1]||[]).forEach(id=>{ if(!antiga[id]) antiga[id] = k; }); });
-  const exp = {}; Object.entries(NUTRI_CAT_APP).forEach(([k, s])=>s.split(' ').forEach(id=>{ exp[id] = k; }));
-  const novo = {}; NUTRI_CATS20.forEach(([k, t])=>{ novo[k] = [t, []]; });
-  Object.keys(NUTRI_ALIMENTOS).forEach(id=>{
-    const inf = NUTRI_INFO[id] || (NUTRI_INFO[id] = {});
-    let k = exp[id] || inf.cat || NUTRI_CAT_ANTIGA[antiga[id]] || 'outros';
-    if(window.NUTRI_FORA_IDS && window.NUTRI_FORA_IDS.has(id)) k = 'fora';      // "fora da rotina" fica junto (parte 67)
-    if(id === 't141') k = 'paes';
-    if(!novo[k]) k = 'outros';
-    inf.c20 = k; novo[k][1].push(id);
-  });
-  // ordem dentro da categoria: primeiro os do app (cardápios), depois TACO em ordem alfabética
-  Object.values(novo).forEach(v=>v[1].sort((a,b)=>((a[0]==='t' && /^t\d+$/.test(a)) - (b[0]==='t' && /^t\d+$/.test(b))) || (/^t\d+$/.test(a) ? NUTRI_ALIMENTOS[a][0].localeCompare(NUTRI_ALIMENTOS[b][0], 'pt') : 0)));
-  Object.keys(NUTRI_CATEG).forEach(k=>delete NUTRI_CATEG[k]);
-  Object.assign(NUTRI_CATEG, novo);
-}catch(e){ console.log('categorias 20:', e); } })();
-
-// 4) marcas (alergias, vegetariano/vegano, "nunca como")
-const NUTRI_TAG_APP = {
-  ave:'frango sobrecoxa peru frangofrito frangoempan frangomolho frangoair frangoassado nuggets coxinha empada strogonoff',
-  bovina:'patinho acem figado bifeacebolado carnepanela picanha costela carneseca hamburgcasa almondega hamburguer hambcongelado lasanha esfiha pastel feijoada',
-  suina:'presunto lombo linguica calabresa bacon salsicha mortadela cachorro feijoada',
-  peixe:'peixe atum sardinha peixefrito salmao',
-  mar:'camarao',
-  ovo:'ovo ovocozido ovofrito ovomexido omelete clara codorna ovopoche crepioca maionese bolo frangoempan nuggets empada pastel',
-  leite:'leite leiteint iogurte minas cottage ricota mucarela requeijao queijoprato queijocoalho iogurtegrego kefir leitesemi bebidalactea leitefermentado leitecondensado whey manteiga paodq docedeleite cafeleite achocolatado vitamina strogonoff pure chocolate brigadeiro sorvete picoleleite achoccaixa lasanha pizza acai bolo',
-  gluten:'pao paoint paoforma paofermnat macarrao macarraomolho aveia granola lasanha pizza hamburguer cachorro coxinha pastel biscoito bolo esfiha empada frangoempan nuggets miojo cerveja chopp almondega hamburgcasa',
-  amendoim:'amendoim pacoca',
-  castanha:'castanha',
-  soja:'soja tofu',
-  mel:'mel',
-  outro_animal:'whey'
-};
-(function(){ try{
-  const add = (id, t)=>{ (NUTRI_TAGS[id] = NUTRI_TAGS[id] || new Set()).add(t); };
-  Object.entries(NUTRI_TAG_APP).forEach(([t, s])=>s.split(' ').forEach(id=>{ if(NUTRI_ALIMENTOS[id]) add(id, t); }));
-  // leite sem lactose continua sendo leite de vaca (alergia à proteína do leite): marca "leite", não "lactose"
-  if(NUTRI_ALIMENTOS.leitezero) add('leitezero', 'leite');
-  Object.keys(NUTRI_ALIMENTOS).forEach(id=>{
-    if(!/^t\d+$/.test(id)) return;
-    const n = _nbN(NUTRI_ALIMENTOS[id][0]), k = nutriCatDe(id);
-    if(k === 'aves' || /\bfrango\b|\bperu\b|galinha/.test(n)) add(id, 'ave');
-    if(k === 'bovina' || /\bcarne\b|bovin|charque|dobradinha|barreado|sarapatel|vaca atolada|bife/.test(n)) add(id, 'bovina');
-    if(k === 'suina' || /porco|presunto|apresuntado|mortadela|salame|toucinho|linguica|feijoada|tropeiro/.test(n)) add(id, 'suina');
-    if(k === 'peixes'){ add(id, /camarao|caranguejo|siri|marisco/.test(n) ? 'mar' : 'peixe'); }
-    if(/camarao|vatapa|acaraje|caruru|tacaca/.test(n)) add(id, 'mar');
-    if(k === 'ovos' || /\bovo|omelete|quindim|maionese|bolo|pao de queijo|empada|quibe|nhoque/.test(n)) add(id, 'ovo');
-    if((k === 'laticinios' && !/soja/.test(n)) || /leite(?! de coco)|queijo|manteiga|iogurte|creme de leite|requeijao|chantilly|doce de leite|chocolate ao leite|estrogonofe|capuccino|canjica com leite|curau|mingau|farinha lactea|pao de queijo/.test(n)) add(id, 'leite');
-    if(/trigo|\bpao\b(?! de queijo)|macarrao|biscoito|bolo|lasanha|pastel|coxinha|empada|quibe|croquete|farinha de rosca|centeio|cevada|aveia|cerveja|torrada|yakisoba|nhoque|tabule|cuscuz paulista|bife a cavalo|milanesa|farinha lactea|gluten|esfiha|pizza/.test(n)) add(id, 'gluten');
-    if(/amendoim|pacoca|pe de moleque/.test(n)) add(id, 'amendoim');
-    if(/castanha|amendoa|\bnoz\b|pinhao|macauba/.test(n)) add(id, 'castanha');
-    if(/\bsoja\b|tofu|shoyu/.test(n)) add(id, 'soja');
-    if(/\bmel\b|melado/.test(n) && !/melancia|melao/.test(n)) add(id, 'mel');
-    if(/mocoto|gelatina/.test(n)) add(id, 'outro_animal');
-  });
-  // as listas antigas de lactose/glúten passam a valer para tudo que tem a marca
-  Object.keys(NUTRI_TAGS).forEach(id=>{
-    const t = NUTRI_TAGS[id];
-    if(t.has('leite') && id !== 'leitezero' && !NUTRI_LACTOSE.includes(id)) NUTRI_LACTOSE.push(id);
-    if(t.has('gluten') && !NUTRI_GLUTEN.includes(id)) NUTRI_GLUTEN.push(id);
-  });
-}catch(e){ console.log('marcas:', e); } })();
-function nutriTem(id, tag){ const t = NUTRI_TAGS[id]; return !!(t && t.has(tag)); }
-function nutriAnimal(id){ const t = NUTRI_TAGS[id]; return !!(t && ['ave','bovina','suina','peixe','mar','outro_animal'].some(x=>t.has(x))); }
-
-// 5) sinônimos para a busca
-const NUTRI_SINONIMOS = [
-  ['batata doce','batata-doce'], ['mandioca','aipim','macaxeira'], ['mandioquinha','batata baroa','batata salsa','batata-baroa'],
-  ['abobora','jerimum'], ['tangerina','mexerica','bergamota','ponca'], ['pao frances','pao de sal','cacetinho','pao careca'],
-  ['refrigerante','refri'], ['aipo','salsao'], ['mozarela','mucarela','mussarela','muzzarela'], ['biscoito','bolacha'],
-  ['linguica','linguicinha'], ['castanha do brasil','castanha do para'], ['carne moida','acem moido','moida'],
-  ['frango','galinha'], ['feijao carioca','feijao marrom'], ['abobrinha','abobrinha italiana'], ['cuscuz','cuscuz de milho','cuscuz nordestino'],
-  ['vagem','feijao vagem'], ['ervilha'], ['tapioca','goma'], ['fecula de mandioca','polvilho','goma'], ['cheiro verde','salsa','cebolinha'],
-  ['file mignon','mignon'], ['alcatra','miolo de alcatra'], ['estrogonofe','strogonoff','estrogonoff'], ['pipoca'],
-  ['milho verde','espiga'], ['maracuja'], ['beterraba'], ['agua de coco','coco verde'], ['cafe','cafezinho'],
-  ['iogurte','yogurt'], ['requeijao','catupiry'], ['peito de frango','file de frango'], ['ovo','ovos'], ['acucar','acucar refinado'],
-  ['manga'], ['ameixa'], ['pera'], ['carne seca','charque','jaba'], ['bife','carne'], ['peixe','pescado'], ['soja','tofu'],
-];
-const _nbSin = (function(){ const m = new Map(); NUTRI_SINONIMOS.forEach(g=>{ const gg = g.map(_nbN); gg.forEach(x=>m.set(x, gg)); }); return m; })();
-// índice de busca: nome normalizado + apelidos antigos + sinônimos de qualquer pedaço do nome
-let _nbIndice = null;
-function nutriIndiceBusca(){
-  if(_nbIndice && _nbIndice.n === Object.keys(NUTRI_ALIMENTOS).length) return _nbIndice.l;
-  const apel = (typeof NUTRI_APELIDOS === 'object' && NUTRI_APELIDOS) || {};
-  const l = Object.keys(NUTRI_ALIMENTOS).map(id=>{
-    const nome = _nbN(NUTRI_ALIMENTOS[id][0]);
-    let txt = nome + ' ' + _nbN(apel[id] || '');
-    _nbSin.forEach((g, k)=>{ if((' ' + nome + ' ').includes(' ' + k + ' ')) txt += ' ' + g.join(' '); });
-    return [id, nome, txt];
-  });
-  _nbIndice = { n: Object.keys(NUTRI_ALIMENTOS).length, l };
-  return l;
-}
-// busca: todos os termos precisam aparecer; o termo composto que é sinônimo vale como um só
-function nutriBuscar(q, opt){
-  opt = opt || {};
-  let qn = _nbN(q); if(!qn) return [];
-  _nbSin.forEach((g, k)=>{ if(k.includes(' ') && qn.includes(k)) qn = qn.replace(k, k.replace(/ /g, '_')); });
-  const termos = qn.split(' ').filter(Boolean).map(t=>t.replace(/_/g, ' '));
-  const fora = window.NUTRI_FORA_IDS || new Set();
-  const out = [];
-  nutriIndiceBusca().forEach(([id, nome, txt])=>{
-    if(opt.filtro && !opt.filtro(id)) return;
-    const pad = ' ' + txt + ' ';
-    if(!termos.every(t=>{ const alt = _nbSin.get(t) || [t]; return alt.some(a=>pad.includes(' ' + a) || txt.includes(a)); })) return;
-    const alt0 = _nbSin.get(termos[0]) || [termos[0]];
-    let p = alt0.some(a=>nome.startsWith(a)) ? 3 : alt0.some(a=>(' ' + nome).includes(' ' + a)) ? 2 : 1;
-    if(!/^t\d+$/.test(id)) p += 0.5;         // alimentos dos cardápios primeiro
-    if(fora.has(id)) p -= 0.2;
-    out.push([id, p]);
-  });
-  out.sort((a,b)=>b[1]-a[1] || NUTRI_ALIMENTOS[a[0]][0].length - NUTRI_ALIMENTOS[b[0]][0].length || NUTRI_ALIMENTOS[a[0]][0].localeCompare(NUTRI_ALIMENTOS[b[0]][0], 'pt'));
-  return out.slice(0, opt.max || 80).map(x=>x[0]);
-}
-function nutriFonteTxt(id){
-  const i = NUTRI_INFO[id] || {}; const p = [];
-  if(i.estado) p.push(i.estado);
-  if(i.fib != null) p.push(`fibra ${String(i.fib).replace('.', ',')} g`);
-  return p.join(' · ');
-}
-
-// 6) tela "Adicionar alimento": 20 categorias, busca com sinônimos e a fonte de cada número
-window.nutriAddRender = function(){
-  const cats = [['todos','Todos'], ...Object.entries(NUTRI_CATEG).map(([k,v])=>[k, v[0]])];
-  $('modal-inner').innerHTML = `<h3>➕ Adicionar alimento</h3>
-    <p style="color:var(--text-dim);font-size:13px;line-height:1.5;margin:4px 0 8px">As calorias do dia sobem de acordo com o que você acrescentar. Valores por 100 g da TACO (UNICAMP); cru e cozido são diferentes.</p>
-    <input class="input" id="nadd-busca" placeholder="Buscar: arroz, aipim, batata doce…" autocomplete="off" value="${escHtml(window.__nutriAddBusca||'')}" oninput="window.__nutriAddBusca=this.value;nutriAddFiltra()">
-    <div class="nxchips nb-cats" style="margin-top:10px">${cats.map(([k,n])=>`<button type="button" class="nxchip ${k===(window.__nutriAddCat||'todos')?'on':''}" onclick="window.__nutriAddCat='${k}';nutriAddRender()">${n}</button>`).join('')}</div>
-    <button class="btn btn-ghost btn-block" style="margin-top:10px;padding:10px" onclick="nutriAddCustom('${window.__nutriAddMid}')">✍️ Outro alimento (digitar calorias)</button>
-    <div id="nadd-lista" style="max-height:38vh;overflow-y:auto;margin-top:8px"></div>
-    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openNutri()">Voltar</button>`;
-  $('modal-back').classList.add('on'); nutriAddFiltra();
-};
-window.nutriAddFiltra = function(){
-  const q = (window.__nutriAddBusca||'').trim();
-  const cat = window.__nutriAddCat || 'todos';
-  const naCat = id=>cat === 'todos' || nutriCatDe(id) === cat;
-  const ids = q ? nutriBuscar(q, { filtro: naCat, max: 120 }) : (cat === 'todos' ? Object.values(NUTRI_CATEG).flatMap(v=>v[1].filter(id=>!/^t\d+$/.test(id))) : NUTRI_CATEG[cat][1]).slice(0, 150);
-  const el = $('nadd-lista'); if(!el) return;
-  el.innerHTML = ids.length ? ids.map(id=>{ const f = NUTRI_ALIMENTOS[id]; const ref = f[5] ? `${Math.round(f[1]*f[5]/100)} kcal por unid.` : `${f[1]} kcal por 100 g`; const x = nutriFonteTxt(id);
-    return `<div class="mrow" style="cursor:pointer" onclick="nutriAddEscolher('${window.__nutriAddMid}','${id}')"><span class="n">${escHtml(f[0])}<br><small style="color:var(--text-mute)">${ref}${x ? ' · ' + x : ''}</small></span><span class="q" style="color:var(--primary-2)">+</span></div>`; }).join('')
-    : `<div style="padding:14px 4px;color:var(--text-dim);font-size:13px">Nada encontrado. Use "Outro alimento" para digitar as calorias.</div>`;
-};
-// no editor de quantidade: de onde vem o número
-mtGancho('nutriEdRender', { depois(){
-  try{ const e = window.__ned; const mi = $('modal-inner'); if(!e || !mi || mi.querySelector('#nb-fonte')) return;
-    const i = NUTRI_INFO[e.fid]; if(!i || !i.fonte) return;
-    const x = nutriFonteTxt(e.fid);
-    mi.insertAdjacentHTML('beforeend', `<p id="nb-fonte" style="font-size:11px;color:var(--text-mute);line-height:1.45;margin-top:10px">Fonte: ${escHtml(i.fonte)}${x ? ' · ' + x + ' por 100 g' : ''}</p>`);
-  }catch(err){} } });
-
-(function(){ if(document.getElementById('rc17-base-css')) return; const s = document.createElement('style'); s.id = 'rc17-base-css';
-  s.textContent = `.nb-cats{flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.nb-cats::-webkit-scrollbar{display:none}.nb-cats .nxchip{flex:0 0 auto;white-space:nowrap}`;
-  document.head.appendChild(s); })();
-Object.assign(window, { nutriBuscar, nutriCatDe, nutriTem, nutriAnimal, nutriFonteTxt });
-// =====================================================================
-// 93. RC 17 — Avaliação nutricional inicial (Alimentação Premium)
-// =====================================================================
-// • Gratuito: continua vendo a apresentação do Premium (parte 36), nada muda.
-// • Premium SEM avaliação: abre a apresentação "Uma alimentação que acompanha sua rotina." e o botão
-//   "Começar avaliação". O cardápio só aparece depois da avaliação. Feita uma vez, não pergunta de novo:
-//   dá para atualizar uma parte (Minha avaliação → Editar) sem perder o resto.
-// • Reaproveita o perfil (peso e data da última atualização, altura, idade pela data de nascimento, sexo,
-//   objetivo, modalidade e frequência de treino): mostra um resumo para confirmar ou corrigir e pergunta só
-//   o que falta. Nada é presumido: o que a pessoa não informou fica "não informado".
-// • Consentimento: usar os dados do perfil depende de a pessoa autorizar. Sem autorização, ela digita os
-//   números só para a alimentação (ficam na avaliação, o perfil não muda).
-// • Segurança: condições de saúde (diabetes, doença renal, transtorno alimentar etc.), gestação,
-//   amamentação ou alergia alimentar grave → NÃO há cardápio nem meta de calorias automáticos. Fica só a
-//   organização (horários, água, anotar o que comeu) e a orientação de procurar nutricionista/médico.
-//   Menores de 18 anos: sem plano (como antes).
-// • Tudo fica em state.nutriAval (documento da própria pessoa). Nada da avaliação vai para o grupo da casa:
-//   o grupo recebe só a lista de alimentos que o prato compartilhado não pode ter (parte 94), sem motivo.
-
-const AVAL_VERSAO = 1;
-const AVAL_OBJ = { emagrecer:'🔥 Emagrecer', massa:'💪 Ganhar massa muscular', manter:'⚖️ Manter o peso', recomposicao:'🔁 Perder gordura e ganhar músculo', performance:'🏃 Render mais nos treinos', saude:'💚 Comer melhor / saúde' };
-const AVAL_OBJ_PLANO = { emagrecer:'emagrecer', massa:'massa', manter:'manter', recomposicao:'manter', performance:'manter', saude:'manter' };
-const AVAL_OBJ2 = { energia:'Mais energia no dia', saciedade:'Sentir menos fome', organizacao:'Organizar as refeições', economia:'Gastar menos com comida', praticidade:'Cozinhar menos', doces:'Comer menos doce', intestino:'Intestino mais regular', sono:'Comer melhor à noite' };
-const AVAL_GRUPOS = [
-  ['ave','🍗 Frango e aves'], ['bovina','🥩 Carne bovina'], ['suina','🥓 Porco e embutidos'], ['peixe','🐟 Peixes'], ['mar','🦐 Frutos do mar'],
-  ['ovos','🥚 Ovos'], ['laticinios','🥛 Leite e derivados'], ['arrozfeijao','🍚 Arroz e feijão'], ['folhas','🥬 Verduras (folhas)'],
-  ['legumes','🥕 Legumes'], ['frutas','🍌 Frutas']
-];
-const AVAL_PREF = { gosto:['✓','Gosto'], naogosto:['✗','Não gosto'], evito:['!','Evito'], nunca:['⊘','Nunca como'] };   // símbolos simples (o app troca emojis por ícones)
-const AVAL_ALERGIAS = { leite:'Leite (proteína do leite)', ovo:'Ovo', amendoim:'Amendoim', castanha:'Castanhas e nozes', soja:'Soja', gluten:'Trigo / glúten', peixe:'Peixe', mar:'Frutos do mar', outra:'Outra' };
-const AVAL_SAUDE = { diabetes:'Diabetes ou pré-diabetes', renal:'Doença nos rins', hipertensao:'Pressão alta', colesterol:'Colesterol ou triglicerídeos altos', figado:'Doença no fígado', coracao:'Doença do coração', tca:'Transtorno alimentar (atual ou passado)', bariatrica:'Cirurgia bariátrica', cancer:'Câncer em tratamento', gastro:'Doença intestinal ou do estômago (ex.: Crohn, gastrite forte)', outra:'Outra condição acompanhada por médico' };
-const AVAL_BEBIDAS = { cafe:'☕ Café', cha:'🍵 Chá', suconat:'🍊 Suco natural', sucocx:'🧃 Suco de caixinha / pó', refri:'🥤 Refrigerante', refrizero:'🥤 Refrigerante zero', leite:'🥛 Leite / achocolatado', alcool:'🍺 Bebida alcoólica', energetico:'⚡ Energético', aguacoco:'🥥 Água de coco' };
-const AVAL_FREQ = { nunca:'Nunca', raro:'Às vezes', semana:'Algumas vezes na semana', dia:'Todo dia' };
-const AVAL_DIFIC = { tempo:'Falta de tempo', doce:'Vontade de doce', noite:'Fome à noite', fora:'Comer fora', dinheiro:'Dinheiro', organizacao:'Organização', beliscar:'Beliscar entre as refeições', rotina:'Rotina que muda muito', nenhuma:'Nenhuma em especial' };
-const AVAL_FRUTAS = ['banana','maca','laranja','tangerina','mamao','abacaxi','manga','goiaba','melancia','melao','morango','uva','pera','kiwi','ameixa','abacate'];
-const AVAL_VEG = ['salada','tomate','cenoura','brocolis','abobrinha','abobora','chuchu','beterraba','pepino','berinjela','couve','espinafre','repolho','vagem','legumes'];
-const AVAL_SLOTS = { 2:['almoco','jantar'], 3:['cafe','almoco','jantar'], 4:['cafe','almoco','lanche2','jantar'], 5:['cafe','lanche1','almoco','lanche2','jantar'], 6:['cafe','lanche1','almoco','lanche2','jantar','ceia'] };
-const AVAL_SLOT_NOME = { cafe:'Café da manhã', lanche1:'Lanche da manhã', almoco:'Almoço', lanche2:'Lanche da tarde', jantar:'Jantar', ceia:'Ceia' };
-
-// ---------- leitura ----------
-function avalDe(){ return state && state.nutriAval || null; }
-function avalFeita(){ const a = avalDe(); return !!(a && a.feita); }
-function avalBloqueio(){ const a = avalDe(); return a && a.feita ? (a.bloqueio || null) : null; }
-function _avalNovo(){ return { v:AVAL_VERSAO, feita:null, consent:null, usaPerfil:true, dados:{}, obj:null, obj2:[], restr:{ alergias:[], alergiaGrave:false, alergiaOutra:'', intol:[], dieta:'onivoro', proibidos:[], saude:[], gest:'nao' }, pref:{ grupos:{}, ids:{} }, bebidas:{}, rotina:{}, pratica:{}, orc:null, extras:{ sempreTem:[], incluir:[], reduzir:[], dific:'', obs:'' } }; }
-function _avalClone(o){ return JSON.parse(JSON.stringify(o)); }
-function _hmMin(h){ const m = /^(\d{1,2}):(\d{2})$/.exec(h||''); return m ? (+m[1])*60 + (+m[2]) : null; }
-function _minHm(m){ m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0'); }
-function _arred15(m){ return Math.round(m/15)*15; }
-
-// preferência efetiva de um alimento (o específico vale mais que o grupo)
-function avalGrupoDe(id){
-  if(['arroz','arrozint','feijao','feijaopreto'].includes(id) || /^t(1|3|5|561|567|563|565|569|571|573)$/.test(id)) return 'arrozfeijao';
-  const c = nutriCatDe(id);
-  if(c === 'aves') return 'ave'; if(c === 'bovina') return 'bovina'; if(c === 'suina') return 'suina';
-  if(c === 'peixes') return nutriTem(id, 'mar') ? 'mar' : 'peixe';
-  if(c === 'ovos') return 'ovos'; if(c === 'laticinios') return 'laticinios'; if(c === 'folhas') return 'folhas';
-  if(c === 'legumes') return 'legumes'; if(c === 'frutas') return 'frutas';
-  return null;
-}
-function avalPrefDe(id, a){
-  a = a || avalDe(); if(!a || !a.pref) return '';
-  const p = a.pref.ids && a.pref.ids[id]; if(p) return p;
-  const g = avalGrupoDe(id); return (g && a.pref.grupos && a.pref.grupos[g]) || '';
-}
-// conjuntos usados pelo gerador: H = nunca pode aparecer; S = não gosta; R = evita; L = gosta / quer incluir
-function avalConjuntos(a){
-  a = a || avalDe();
-  const H = new Set(), S = new Set(), R = new Set(), L = new Set();
-  if(!a) return { H, S, R, L, vazio:true };
-  const r = a.restr || {};
-  const alerg = new Set([...(r.alergias||[]), ...(r.intol||[]).filter(x=>x==='celiaca').map(()=>'gluten')]);
-  Object.keys(NUTRI_ALIMENTOS).forEach(id=>{
-    const p = avalPrefDe(id, a);
-    if(p === 'nunca') H.add(id); else if(p === 'naogosto') S.add(id); else if(p === 'evito') R.add(id); else if(p === 'gosto') L.add(id);
-    alerg.forEach(t=>{ if(nutriTem(id, t)) H.add(id); });
-    if(r.dieta === 'vegetariano' && nutriAnimal(id)) H.add(id);
-    if(r.dieta === 'vegano' && (nutriAnimal(id) || nutriTem(id, 'ovo') || nutriTem(id, 'leite') || nutriTem(id, 'mel'))) H.add(id);
-    if((r.intol||[]).includes('lactose') && NUTRI_LACTOSE.includes(id)) H.add(id);
-    if((r.intol||[]).includes('gluten') && NUTRI_GLUTEN.includes(id)) H.add(id);
-  });
-  (r.proibidos||[]).forEach(id=>H.add(id));
-  const ex = a.extras || {};
-  (ex.incluir||[]).forEach(id=>{ if(!H.has(id)) L.add(id); });
-  (ex.reduzir||[]).forEach(id=>{ if(!H.has(id)) R.add(id); });
-  H.forEach(id=>{ S.delete(id); R.delete(id); L.delete(id); });
-  return { H, S, R, L };
-}
-// sinal para bloquear o plano automático
-function avalPrecisaProfissional(a){
-  a = a || avalDe(); if(!a) return null; const r = a.restr || {};
-  if((r.saude||[]).length) return 'saude';
-  if(r.gest === 'gestante' || r.gest === 'amamentando') return 'gestacao';
-  if(r.alergiaGrave) return 'alergia';
-  return null;
-}
-
-// ---------- dados do perfil (com consentimento) ----------
-function _avalUltimoPeso(){
-  try{ const w = (state.weights||[]).filter(x=>x && x.weight > 0).sort((a,b)=>a.date-b.date); const u = w[w.length-1]; return u ? { kg:u.weight, em:u.date } : null; }catch(e){ return null; }
-}
-function _avalIdade(p){ try{ if(p.birth && typeof ageFromBirth === 'function'){ const i = ageFromBirth(p.birth); if(i) return i; } }catch(e){} const i = parseInt(p.age, 10); return isFinite(i) && i > 0 ? i : null; }
-function avalPerfil(){
-  const p = (state.user && state.user.profile) || {};
-  const up = _avalUltimoPeso();
-  const peso = parseFloat(p.currentWeight) || null;
-  const lift = !!(state.modules && state.modules.lift && state.modules.lift.plan), run = !!(state.modules && state.modules.run && state.modules.run.plan);
-  let dias = 0; try{ dias = nutriDiasTreino().size; }catch(e){}
-  return { peso, pesoEm: (up && peso && Math.abs(up.kg - peso) < 0.05) ? up.em : null, alt: parseFloat(p.height) || null, idade: _avalIdade(p), nasc: p.birth || null,
-    sexo: p.sex === 'f' ? 'f' : p.sex === 'm' ? 'm' : null, goal: p.goal || null, lift, run, dias };
-}
-const _nutriDadosB93 = window.nutriDados;
-window.nutriDados = function(){
-  const a = avalDe();
-  if(a && a.feita && a.usaPerfil === false && a.dados){
-    const d = a.dados;
-    return { p:(state.user && state.user.profile) || {}, peso: parseFloat(d.peso), alt: parseFloat(d.alt), idade: parseInt(d.idade, 10), sexo: d.sexo === 'f' ? 'f' : d.sexo === 'm' ? 'm' : null };
-  }
-  return _nutriDadosB93.apply(this, arguments);
-};
-// com condição de saúde / gestação / alergia grave: sem meta automática
-const _nutriCalcularB93 = window.nutriCalcular;
-window.nutriCalcular = function(){
-  try{ if(avalBloqueio() === 'clinico') return { erro:'clinico' }; }catch(e){}
-  return _nutriCalcularB93.apply(this, arguments);
-};
-
-// ---------- etapas ----------
-function _avalEtapas(R){
-  const L = ['perfil','objetivo','restricoes'];
-  if(R && avalPrecisaProfissional(R)) return L.concat(['fim']);
-  return L.concat(['preferencias','alimentos','frutasveg','bebidas','rotina','praticidade','orcamento','extras','fim']);
-}
-const AVAL_TIT = { perfil:'Seus dados', objetivo:'Objetivo', restricoes:'Saúde e restrições', preferencias:'O que você gosta', alimentos:'Alimentos específicos', frutasveg:'Frutas, verduras e legumes', bebidas:'Bebidas', rotina:'Rotina e horários', praticidade:'Praticidade', orcamento:'Orçamento', extras:'Para fechar', fim:'Revisão' };
-
-function avalApresentacao(){
-  window.__nutriAberto = true;
-  const a = avalDe();
-  const continuar = a && a.rasc && !a.feita;
-  $('modal-inner').innerHTML = `<div class="av-apr">
-    <div class="av-apr-ico">🥗</div>
-    <h3 class="av-apr-tit">Uma alimentação que acompanha sua rotina.</h3>
-    <p class="av-apr-p">Antes de montar o seu cardápio, uma avaliação rápida: o que você gosta, o que não come, seus horários, quanto tempo tem para cozinhar e quanto quer gastar.</p>
-    <ul class="av-apr-l">
-      <li><b>Usa o que já está no seu perfil</b> (peso, altura, idade, treinos). Você confirma ou corrige.</li>
-      <li><b>Respeita</b> alergias, restrições e o que você nunca come.</li>
-      <li><b>Do seu jeito:</b> a mesma marmita na semana, 2 ou 3 opções alternando ou variedade todo dia.</li>
-      <li><b>Lista de compras</b> que acompanha as trocas que você fizer.</li>
-    </ul>
-    <p class="av-apr-mini">Leva uns 4 minutos. Dá para parar e continuar depois. As respostas de saúde ficam só na sua conta.</p>
-    <p class="av-apr-mini">O plano é uma orientação geral para pessoas saudáveis e não substitui nutricionista ou médico.</p>
-    <button class="btn btn-primary btn-block" style="margin-top:12px" onclick="avalComecar()">${continuar ? 'Continuar avaliação' : 'Começar avaliação'}</button>
-    <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Agora não</button>
-  </div>`;
-  $('modal-back').classList.add('on');
-}
-function avalComecar(){
-  const a = state.nutriAval = state.nutriAval || _avalNovo();
-  window.__avalR = _avalClone(a.rasc || (a.feita ? _avalCorpo(a) : _avalCorpo(_avalNovo())));
-  window.__avalEd = null;
-  const et = _avalEtapas(window.__avalR); const i = Math.max(0, et.indexOf(a.rascEtapa || 'perfil'));
-  avalIr(i);
-}
-function _avalCorpo(a){ const o = _avalClone(a); delete o.rasc; delete o.rascEtapa; delete o.feita; delete o.bloqueio; return o; }
-function avalEditar(etapa){
-  const a = avalDe(); if(!a) return avalComecar();
-  window.__avalR = _avalCorpo(a); window.__avalEd = etapa;
-  window.__avalR.consentOk = !!a.consent;
-  _avalRender(etapa);
-}
-function avalIr(i){
-  const R = window.__avalR; const et = _avalEtapas(R);
-  i = Math.max(0, Math.min(et.length - 1, i));
-  window.__avalI = i; _avalRender(et[i]);
-}
-function _avalGuardaRasc(etapa){
-  const a = state.nutriAval = state.nutriAval || _avalNovo();
-  if(window.__avalEd) return;
-  a.rasc = _avalClone(window.__avalR); a.rascEtapa = etapa; saveData();
-}
-// valida a etapa e avança
-function avalAvancar(){
-  const R = window.__avalR; const et = _avalEtapas(R); const etapa = window.__avalEd || et[window.__avalI];
-  const erro = _avalValida(etapa, R); if(erro){ toast(erro); return; }
-  if(etapa === 'perfil') _avalGravaPerfil(R);
-  if(window.__avalEd){ _avalSalvaEdicao(); return; }
-  const et2 = _avalEtapas(R); const i = et2.indexOf(etapa) + 1;
-  _avalGuardaRasc(et2[i] || etapa);
-  avalIr(i);
-}
-function avalVoltar(){
-  if(window.__avalEd){ window.__avalEd = null; return openNutri(); }
-  if(window.__avalI <= 0){ _avalGuardaRasc('perfil'); return avalApresentacao(); }
-  avalIr(window.__avalI - 1);
-}
-function _avalValida(etapa, R){
-  const P = avalPerfil();
-  if(etapa === 'perfil'){
-    if(!R.consentOk && R.usaPerfil !== false) return 'Para usar os dados do seu perfil, marque a autorização (ou escolha digitar os dados aqui).';
-    const d = R.usaPerfil === false ? (R.dados||{}) : Object.assign({}, { peso:P.peso, alt:P.alt, idade:P.idade, sexo:P.sexo }, R.corr||{});
-    if(!(+d.peso >= 30 && +d.peso <= 250)) return 'Informe o peso (entre 30 e 250 kg).';
-    if(!(+d.alt >= 120 && +d.alt <= 230)) return 'Informe a altura em centímetros (entre 120 e 230).';
-    if(!(+d.idade >= 10 && +d.idade <= 100)) return 'Informe a data de nascimento ou a idade.';
-    if(!d.sexo) return 'Informe o sexo (usado na conta do gasto de energia).';
-    if(+d.idade < 18) return 'Para menores de 18 anos o app não monta plano alimentar: nessa fase a alimentação precisa de acompanhamento de nutricionista ou pediatra.';
-  }
-  if(etapa === 'objetivo' && !R.obj) return 'Escolha o objetivo principal.';
-  if(etapa === 'restricoes' && !R.restr.dieta) return 'Escolha o tipo de alimentação.';
-  if(etapa === 'rotina'){
-    const r = R.rotina || {};
-    if(!r.refeicoes) return 'Quantas refeições você costuma fazer por dia?';
-    if(!r.turnos && (_hmMin(r.acorda) == null || _hmMin(r.dorme) == null)) return 'Informe a hora em que acorda e a hora em que dorme (ou marque que trabalha em turnos).';
-  }
-  if(etapa === 'praticidade' && !(R.pratica||{}).modo) return 'Escolha como prefere o cardápio da semana.';
-  if(etapa === 'orcamento' && !R.orc) return 'Escolha o orçamento.';
-  return null;
-}
-// perfil: com consentimento, correções vão para o perfil (peso entra no histórico com a data de hoje)
-function _avalGravaPerfil(R){
-  R.consent = R.consentOk ? (R.consent || Date.now()) : null;
-  if(R.usaPerfil === false) return;
-  const c = R.corr || {}; const p = state.user.profile = state.user.profile || {};
-  if(c.peso != null && +c.peso !== +p.currentWeight){ const kg = Math.round(+c.peso*10)/10; state.weights = state.weights || []; state.weights.push({ date:Date.now(), weight:kg }); p.currentWeight = kg; }
-  if(c.alt != null) p.height = Math.round(+c.alt);
-  if(c.nasc){ p.birth = c.nasc; try{ const i = ageFromBirth(c.nasc); if(i) p.age = i; }catch(e){} }
-  else if(c.idade != null && !p.birth) p.age = Math.round(+c.idade);
-  if(c.sexo) p.sex = c.sexo;
-  R.corr = {};
-  saveData();
-}
-function _avalSalvaEdicao(){
-  const a = state.nutriAval; const R = window.__avalR;
-  const manter = { feita:a.feita, rasc:a.rasc, rascEtapa:a.rascEtapa };
-  Object.keys(a).forEach(k=>delete a[k]); Object.assign(a, R, { feita:manter.feita || Date.now(), atualizada:Date.now() });
-  if(manter.rasc) { /* rascunho antigo já não vale */ }
-  window.__avalEd = null;
-  avalAplica(); saveData(); toast('✅ Avaliação atualizada. O cardápio já usa as novas respostas.');
-  openNutri();
-}
-function avalConcluir(){
-  const R = window.__avalR; const a = state.nutriAval = state.nutriAval || _avalNovo();
-  Object.keys(a).forEach(k=>delete a[k]); Object.assign(a, R, { v:AVAL_VERSAO, feita:Date.now() });
-  avalAplica(); saveData();
-  window.__avalR = null; window.__avalEd = null;
-  toast(a.bloqueio ? 'Avaliação salva.' : '✅ Avaliação concluída. Seu cardápio está pronto.');
-  openNutri();
-}
-// leva as respostas para a configuração que o resto do app já usa
-function avalAplica(){
-  const a = avalDe(); if(!a) return; const n = nutriConfig();
-  a.bloqueio = avalPrecisaProfissional(a) ? 'clinico' : null;
-  if(a.obj) n.objetivo = AVAL_OBJ_PLANO[a.obj] || 'manter';
-  const r = a.restr || {};
-  n.vegetariano = r.dieta === 'vegetariano' || r.dieta === 'vegano';
-  n.semLactose = (r.intol||[]).includes('lactose') || (r.alergias||[]).includes('leite') || r.dieta === 'vegano';
-  n.semGluten = (r.intol||[]).includes('gluten') || (r.intol||[]).includes('celiaca') || (r.alergias||[]).includes('gluten');
-  if(a.orc) n.economico = a.orc === 'economico';
-  const q = (a.rotina||{}).refeicoes; if(q) n.refeicoes = q === 'varia' ? 4 : Math.min(6, Math.max(2, +q || 5));
-  try{ if(typeof _nutriGerLimpa === 'function') _nutriGerLimpa(); }catch(e){}
-}
-
-// ---------- desenho das etapas ----------
-function _avalRender(etapa){
-  const R = window.__avalR; const et = _avalEtapas(R); const ed = !!window.__avalEd;
-  const i = ed ? et.indexOf(etapa) : window.__avalI; const tot = et.length;
-  const corpo = (AVAL_CORPO[etapa] || (()=>''))(R);
-  const pct = Math.round((i + 1) / tot * 100);
-  const fim = etapa === 'fim';
-  $('modal-inner').innerHTML = `<div class="av" data-etapa="${etapa}">
-    ${ed ? `<div class="av-ed">Editando: ${AVAL_TIT[etapa]}</div>` : `<div class="av-prog"><div class="av-prog-t"><span>Etapa ${i+1} de ${tot}</span><span>${AVAL_TIT[etapa]}</span></div><div class="av-bar"><i style="width:${pct}%"></i></div></div>`}
-    <h3 class="av-tit">${AVAL_TIT[etapa]}</h3>
-    <div class="av-corpo">${corpo}</div>
-    <div class="av-pe">
-      <button class="btn btn-ghost" onclick="avalVoltar()">${ed ? 'Cancelar' : '‹ Voltar'}</button>
-      ${fim ? `<button class="btn btn-primary" onclick="avalConcluir()">${avalPrecisaProfissional(R) ? 'Salvar' : 'Montar meu cardápio'}</button>` : `<button class="btn btn-primary" onclick="avalAvancar()">${ed ? 'Salvar' : 'Continuar ›'}</button>`}
-    </div></div>`;
-  $('modal-back').classList.add('on');
-  try{ const mi = $('modal-inner'); if(mi) mi.scrollTop = 0; }catch(e){}
-}
-function _avalRe(){ const R = window.__avalR; const et = _avalEtapas(R); const etapa = window.__avalEd || et[window.__avalI];
-  const mi = $('modal-inner'); const y = mi ? mi.scrollTop : 0; _avalRender(etapa); if(mi) mi.scrollTop = y; }
-// alterações simples: caminho "a.b.c"
-function avalSet(cam, v, sem){
-  const R = window.__avalR; const k = cam.split('.'); let o = R;
-  for(let j=0; j<k.length-1; j++){ o[k[j]] = o[k[j]] || {}; o = o[k[j]]; }
-  o[k[k.length-1]] = v;
-  if(!sem) _avalRe();
-}
-function avalAlterna(cam, v){
-  const R = window.__avalR; const k = cam.split('.'); let o = R;
-  for(let j=0; j<k.length-1; j++){ o[k[j]] = o[k[j]] || {}; o = o[k[j]]; }
-  const l = o[k[k.length-1]] = Array.isArray(o[k[k.length-1]]) ? o[k[k.length-1]] : [];
-  const p = l.indexOf(v); if(p >= 0) l.splice(p, 1); else l.push(v);
-  _avalRe();
-}
-const _avBtn = (on, txt, oc, cls)=>`<button type="button" class="av-op ${on ? 'on' : ''} ${cls||''}" onclick="${oc}">${txt}</button>`;
-const _avAt = s=>String(s).replace(/'/g, "\\'");
-
-const AVAL_CORPO = {
-  perfil(R){
-    const P = avalPerfil(); const c = R.corr || {};
-    const usa = R.usaPerfil !== false;
-    const linha = (rot, val, campo, input)=>{
-      const falta = val == null || val === '';
-      const abre = falta || c['_' + campo];
-      return `<div class="av-lin"><span class="av-lin-r">${rot}</span>${abre ? input : `<span class="av-lin-v">${val}</span><button class="av-mini" onclick="avalSet('corr._${campo}',true)">corrigir</button>`}${falta ? '<span class="av-falta">falta</span>' : ''}</div>`;
-    };
-    const num = (campo, v, ph, st)=>`<input class="input av-in" type="number" inputmode="decimal" step="${st||1}" placeholder="${ph}" value="${v != null ? v : ''}" onchange="avalSet('corr.${campo}', this.value === '' ? null : +this.value.replace(',','.'), true)">`;
-    const sexoSel = cur=>`<span class="av-seg">${_avBtn(cur==='m','Masculino',"avalSet('corr.sexo','m')")}${_avBtn(cur==='f','Feminino',"avalSet('corr.sexo','f')")}</span>`;
-    const dtPeso = P.pesoEm ? `atualizado em ${new Date(P.pesoEm).toLocaleDateString('pt-BR')}` : 'sem data registrada';
-    const modal = [P.lift ? 'Musculação' : '', P.run ? 'Corrida' : ''].filter(Boolean).join(' + ') || 'nenhum plano de treino';
-    const goalTxt = ({ emagrecer:'Emagrecer', massa:'Ganhar massa', forca:'Força', tonificar:'Definir', condicionamento:'Condicionamento', saude:'Saúde' })[P.goal] || null;
-    if(!usa){
-      const d = R.dados || {};
-      const ni = (campo, ph, st)=>`<input class="input av-in" type="number" inputmode="decimal" step="${st||1}" placeholder="${ph}" value="${d[campo] != null ? d[campo] : ''}" onchange="avalSet('dados.${campo}', this.value === '' ? null : +this.value.replace(',','.'), true)">`;
-      return `<p class="av-p">Tudo bem. Digite os dados só para a alimentação; seu perfil não muda.</p>
-        <div class="av-lin"><span class="av-lin-r">Peso (kg)</span>${ni('peso','ex.: 72,5',0.1)}</div>
-        <div class="av-lin"><span class="av-lin-r">Altura (cm)</span>${ni('alt','ex.: 170')}</div>
-        <div class="av-lin"><span class="av-lin-r">Idade</span>${ni('idade','anos')}</div>
-        <div class="av-lin"><span class="av-lin-r">Sexo</span><span class="av-seg">${_avBtn(d.sexo==='m','Masculino',"avalSet('dados.sexo','m')")}${_avBtn(d.sexo==='f','Feminino',"avalSet('dados.sexo','f')")}</span></div>
-        <button class="av-link" onclick="avalSet('usaPerfil',true)">Prefiro usar os dados do perfil</button>`;
-    }
-    const idadeTxt = P.idade ? `${P.idade} anos${P.nasc ? '' : ' (sem data de nascimento)'}` : null;
-    return `<p class="av-p">Isto é o que o seu perfil já tem. Confira e corrija o que estiver diferente.</p>
-      ${linha('Peso', P.peso ? `${String(c.peso != null ? c.peso : P.peso).replace('.', ',')} kg <small>${c.peso != null ? 'novo' : dtPeso}</small>` : null, 'peso', num('peso', c.peso != null ? c.peso : P.peso, 'kg', 0.1))}
-      ${linha('Altura', P.alt ? `${c.alt || P.alt} cm` : null, 'alt', num('alt', c.alt || P.alt, 'cm'))}
-      ${linha('Idade', idadeTxt, 'idade', `<input class="input av-in" type="date" value="${c.nasc || P.nasc || ''}" onchange="avalSet('corr.nasc', this.value || null, true); try{ avalSet('corr.idade', ageFromBirth(this.value), true); }catch(e){}">`)}
-      ${linha('Sexo', P.sexo ? (P.sexo === 'f' ? 'Feminino' : 'Masculino') : null, 'sexo', sexoSel(c.sexo || P.sexo))}
-      <div class="av-lin"><span class="av-lin-r">Objetivo no perfil</span><span class="av-lin-v">${goalTxt || 'não informado'}</span></div>
-      <div class="av-lin"><span class="av-lin-r">Treino</span><span class="av-lin-v">${modal}${P.dias ? ` · ${P.dias} ${P.dias === 1 ? 'dia' : 'dias'}/semana` : ''}</span></div>
-      <p class="av-mini">Modalidade e dias vêm do seu plano de treino (mude na aba Treinos).</p>
-      <label class="av-check"><input type="checkbox" ${R.consentOk ? 'checked' : ''} onchange="avalSet('consentOk', this.checked, true)"> Autorizo usar estes dados do meu perfil para calcular o plano alimentar. Correções feitas aqui atualizam o perfil.</label>
-      <button class="av-link" onclick="avalSet('usaPerfil',false)">Não quero usar o perfil: digitar os dados aqui</button>`;
-  },
-  objetivo(R){
-    return `<p class="av-p">Qual é o objetivo principal agora?</p>
-      <div class="av-col">${Object.entries(AVAL_OBJ).map(([k,t])=>_avBtn(R.obj===k, t, `avalSet('obj','${k}')`)).join('')}</div>
-      ${R.obj === 'emagrecer' ? '<p class="av-mini">O déficit é moderado (cerca de 20%) e nunca fica abaixo de um mínimo seguro. Sem promessas de quilos por semana.</p>' : ''}
-      <p class="av-p" style="margin-top:14px">Algo mais que importa para você? <small>(opcional, pode marcar vários)</small></p>
-      <div class="av-chips">${Object.entries(AVAL_OBJ2).map(([k,t])=>_avBtn((R.obj2||[]).includes(k), t, `avalAlterna('obj2','${k}')`, 'chip')).join('')}</div>`;
-  },
-  restricoes(R){
-    const r = R.restr = R.restr || {}; const P = avalPerfil(); const sexo = R.usaPerfil === false ? (R.dados||{}).sexo : ((R.corr||{}).sexo || P.sexo);
-    const alerta = avalPrecisaProfissional(R);
-    return `<p class="av-p">Tipo de alimentação</p>
-      <div class="av-seg3">${_avBtn(r.dieta==='onivoro','Como de tudo',"avalSet('restr.dieta','onivoro')")}${_avBtn(r.dieta==='vegetariano','Vegetariana',"avalSet('restr.dieta','vegetariano')")}${_avBtn(r.dieta==='vegano','Vegana',"avalSet('restr.dieta','vegano')")}</div>
-      ${r.dieta==='vegetariano' ? '<p class="av-mini">Vegetariana: sem carnes, aves, peixes e frutos do mar; ovos e laticínios liberados.</p>' : r.dieta==='vegano' ? '<p class="av-mini">Vegana: sem nenhum alimento de origem animal (também ovos, leite e mel). Vale conversar com um profissional sobre vitamina B12.</p>' : ''}
-      <p class="av-p">Alergia alimentar <small>(diagnosticada ou que você já percebeu)</small></p>
-      <div class="av-chips">${Object.entries(AVAL_ALERGIAS).map(([k,t])=>_avBtn((r.alergias||[]).includes(k), t, `avalAlterna('restr.alergias','${k}')`, 'chip')).join('')}</div>
-      ${(r.alergias||[]).includes('outra') ? `<input class="input" style="margin-top:6px" placeholder="Qual? (depois marque os alimentos em 'Nunca como')" value="${escHtml(r.alergiaOutra||'')}" onchange="avalSet('restr.alergiaOutra', this.value, true)">` : ''}
-      ${(r.alergias||[]).length ? `<label class="av-check"><input type="checkbox" ${r.alergiaGrave ? 'checked' : ''} onchange="avalSet('restr.alergiaGrave', this.checked)"> Alguma é grave: já tive falta de ar, inchaço no rosto ou na garganta, precisei de pronto-socorro ou tenho caneta de adrenalina.</label>` : ''}
-      <p class="av-p">Intolerância</p>
-      <div class="av-chips">${_avBtn((r.intol||[]).includes('lactose'),'Lactose',"avalAlterna('restr.intol','lactose')",'chip')}${_avBtn((r.intol||[]).includes('gluten'),'Glúten (sensibilidade)',"avalAlterna('restr.intol','gluten')",'chip')}${_avBtn((r.intol||[]).includes('celiaca'),'Doença celíaca',"avalAlterna('restr.intol','celiaca')",'chip')}</div>
-      ${(r.intol||[]).includes('celiaca') ? '<p class="av-mini">O cardápio fica sem trigo, centeio, cevada e aveia comum, mas o app não garante ausência de traços: confira sempre os rótulos e siga o seu médico.</p>' : ''}
-      <p class="av-p">Condições de saúde <small>(acompanhadas por médico)</small></p>
-      <div class="av-chips">${Object.entries(AVAL_SAUDE).map(([k,t])=>_avBtn((r.saude||[]).includes(k), t, `avalAlterna('restr.saude','${k}')`, 'chip')).join('')}</div>
-      ${sexo === 'f' ? `<p class="av-p">Gestação ou amamentação</p><div class="av-seg3">${_avBtn(r.gest==='nao' || !r.gest,'Não',"avalSet('restr.gest','nao')")}${_avBtn(r.gest==='gestante','Estou grávida',"avalSet('restr.gest','gestante')")}${_avBtn(r.gest==='amamentando','Amamentando',"avalSet('restr.gest','amamentando')")}</div>` : ''}
-      ${alerta ? `<div class="av-aviso">🩺 ${alerta === 'saude' ? 'Com essa condição de saúde' : alerta === 'gestacao' ? 'Na gestação e na amamentação' : 'Com alergia alimentar grave'}, a alimentação precisa ser montada por um <b>nutricionista</b> junto com o seu médico. O app <b>não</b> vai calcular calorias nem montar cardápio automático. Você continua podendo organizar horários, água e anotar o que comeu.</div>` : ''}`;
-  },
-  preferencias(R){
-    const r = R.restr || {}; const g = (R.pref = R.pref || { grupos:{}, ids:{} }).grupos = R.pref.grupos || {};
-    const pula = new Set(r.dieta === 'vegano' ? ['ave','bovina','suina','peixe','mar','ovos','laticinios'] : r.dieta === 'vegetariano' ? ['ave','bovina','suina','peixe','mar'] : []);
-    return `<p class="av-p">Para cada grupo, marque como é para você. Sem marcar = tanto faz.</p>
-      ${AVAL_GRUPOS.filter(([k])=>!pula.has(k)).map(([k,t])=>`<div class="av-grupo"><span class="av-grupo-t">${t}</span><span class="av-pref">${Object.entries(AVAL_PREF).map(([pk,[ic,tx]])=>`<button type="button" class="av-pb ${g[k]===pk?'on '+pk:''}" title="${tx}" onclick="avalSet('pref.grupos.${k}', '${g[k]===pk?'':pk}')"><small>${tx}</small></button>`).join('')}</span></div>`).join('')}
-      <p class="av-mini">"Não gosto": o app tenta trocar por outro do mesmo grupo. "Evito": aparece menos. "Nunca como": não aparece de jeito nenhum.</p>`;
-  },
-  alimentos(R){
-    const ids = (R.pref && R.pref.ids) || {};
-    const sel = Object.entries(ids).filter(([,v])=>v);
-    return `<p class="av-p">Algum alimento específico? Busque e marque. <small>(opcional)</small></p>
-      <input class="input" id="av-busca" placeholder="Buscar: tomate, cebola, fígado, aipim…" autocomplete="off" oninput="avalBusca(this.value)" value="${escHtml(window.__avBusca||'')}">
-      <div id="av-res" class="av-res">${_avalResultados(window.__avBusca||'', R)}</div>
-      ${sel.length ? `<p class="av-p" style="margin-top:12px">Marcados</p><div class="av-chips">${sel.map(([id,v])=>NUTRI_ALIMENTOS[id] ? `<button type="button" class="av-op chip on ${v}" onclick="avalPrefId('${id}','')">${AVAL_PREF[v][1]}: ${escHtml(NUTRI_ALIMENTOS[id][0])} ✕</button>` : '').join('')}</div>` : ''}`;
-  },
-  frutasveg(R){
-    const ids = (R.pref && R.pref.ids) || {}; const g = (R.pref && R.pref.grupos) || {};
-    const ch = id=>{ if(!NUTRI_ALIMENTOS[id]) return ''; const v = ids[id] || ''; return `<button type="button" class="av-op chip ${v ? 'on ' + v : ''}" onclick="avalCicla('${id}')">${v ? AVAL_PREF[v][0] + ' ' : ''}${escHtml(NUTRI_ALIMENTOS[id][0].replace(/\s*\(.*\)$/,''))}</button>`; };
-    return `<p class="av-p">Toque uma vez = gosto (✓), duas = não gosto (✗), três = desmarca.</p>
-      <p class="av-p">🍌 Frutas</p><div class="av-chips">${AVAL_FRUTAS.map(ch).join('')}</div>
-      <label class="av-check"><input type="checkbox" ${g.frutas==='nunca'?'checked':''} onchange="avalSet('pref.grupos.frutas', this.checked ? 'nunca' : '')"> Não como fruta nenhuma</label>
-      <p class="av-p" style="margin-top:12px">🥕 Verduras e legumes</p><div class="av-chips">${AVAL_VEG.map(ch).join('')}</div>
-      <label class="av-check"><input type="checkbox" ${(g.legumes==='nunca' && g.folhas==='nunca')?'checked':''} onchange="avalSet('pref.grupos.legumes', this.checked ? 'nunca' : '', true); avalSet('pref.grupos.folhas', this.checked ? 'nunca' : '')"> Não como verdura nem legume</label>
-      ${(g.frutas==='nunca' || g.legumes==='nunca') ? '<p class="av-mini">Sem frutas ou sem legumes, o cardápio fica sem esses itens e as porções do resto se ajustam. Fibras e vitaminas fazem falta: vale tentar aos poucos ou conversar com um nutricionista.</p>' : ''}`;
-  },
-  bebidas(R){
-    const b = R.bebidas = R.bebidas || {};
-    return `<p class="av-p">Com que frequência você toma?</p>
-      ${Object.entries(AVAL_BEBIDAS).map(([k,t])=>{ const x = b[k] || {}; return `<div class="av-beb"><span class="av-beb-t">${t}</span>
-        <span class="av-chips sm">${Object.entries(AVAL_FREQ).map(([fk,ft])=>_avBtn(x.f===fk, ft, `avalSet('bebidas.${k}.f','${fk}')`, 'chip')).join('')}</span>
-        ${x.f && x.f !== 'nunca' ? `<span class="av-beb-q">Quantidade: <input class="input av-in sm" type="number" min="0" step="1" value="${x.q != null ? x.q : ''}" onchange="avalSet('bebidas.${k}.q', this.value === '' ? null : +this.value, true)"> ${k==='alcool' ? 'doses/latas' : 'copos/xícaras'} ${x.f === 'dia' ? 'por dia' : 'por semana'}</span>` : ''}</div>`; }).join('')}
-      <p class="av-mini">As bebidas não entram sozinhas nas calorias do cardápio: o app usa isso para dicas e você registra quando tomar.</p>`;
-  },
-  rotina(R){
-    const r = R.rotina = R.rotina || {};
-    const tin = (campo, v)=>`<input class="input av-in" type="time" value="${v||''}" onchange="avalSet('rotina.${campo}', this.value || null)">`;
-    const qtd = r.refeicoes; const slots = AVAL_SLOTS[qtd === 'varia' ? 4 : qtd] || [];
-    const sug = avalHorariosSugeridos(r);
-    return `<div class="av-lin"><span class="av-lin-r">Acordo</span>${tin('acorda', r.acorda)}</div>
-      <div class="av-lin"><span class="av-lin-r">Durmo</span>${tin('dorme', r.dorme)}</div>
-      <label class="av-check"><input type="checkbox" ${r.turnos?'checked':''} onchange="avalSet('rotina.turnos', this.checked)"> Trabalho em turnos / escala (horários mudam)</label>
-      <div class="av-lin"><span class="av-lin-r">Trabalho</span><span class="av-par">${tin('trabIni', r.trabIni)}<span class="av-ate">às</span>${tin('trabFim', r.trabFim)}</span></div>
-      <div class="av-lin"><span class="av-lin-r">Treino</span>${tin('treino', r.treino)}<button class="av-mini" onclick="avalSet('rotina.treino', null)">não tenho horário fixo</button></div>
-      <p class="av-p">Quantas refeições por dia?</p>
-      <div class="av-chips">${[2,3,4,5,6,'varia'].map(k=>_avBtn(r.refeicoes===k, k==='varia' ? 'Varia' : k===6 ? '6 ou mais' : String(k), `avalSet('rotina.refeicoes', ${typeof k === 'string' ? "'varia'" : k})`, 'chip')).join('')}</div>
-      ${slots.length ? `<p class="av-p">Horários <small>(sugeridos pela sua rotina; mude o que quiser)</small></p>${slots.map(s=>`<div class="av-lin"><span class="av-lin-r">${AVAL_SLOT_NOME[s]}</span>${tin('horas.' + s, (r.horas||{})[s] || sug[s])}</div>`).join('')}` : ''}
-      ${r.refeicoes === 'varia' ? '<p class="av-mini">Com refeições que variam, o cardápio usa 4 refeições como base. Junte ou pule o lanche conforme o dia.</p>' : ''}`;
-  },
-  praticidade(R){
-    const p = R.pratica = R.pratica || {};
-    const M = { repetir:['🍱 Repetir a semana','a mesma marmita todos os dias; muda de uma semana para outra'], alternar:['🔁 2 ou 3 opções','alternando ao longo da semana'], variar:['🌈 Variedade','um prato diferente a cada dia'], tanto:['🤷 Tanto faz','o app escolhe (alterna 3 opções)'] };
-    const sn = (campo, txt)=>`<label class="av-check"><input type="checkbox" ${p[campo]?'checked':''} onchange="avalSet('pratica.${campo}', this.checked)"> ${txt}</label>`;
-    return `<p class="av-p">Como prefere o cardápio da semana?</p>
-      <div class="av-col">${Object.entries(M).map(([k,[t,s]])=>_avBtn(p.modo===k, `<b>${t}</b><small>${s}</small>`, `avalSet('pratica.modo','${k}')`)).join('')}</div>
-      <p class="av-p">Tempo para cozinhar por refeição</p>
-      <div class="av-chips">${[['15','até 15 min'],['30','até 30 min'],['60','até 1 h'],['mais','mais de 1 h']].map(([k,t])=>_avBtn(p.tempo===k, t, `avalSet('pratica.tempo','${k}')`, 'chip')).join('')}</div>
-      ${sn('cozinhaDia','Cozinho todo dia')}${sn('marmitas','Faço marmitas / cozinho para vários dias')}${sn('levaMarmita','Levo marmita para o trabalho/estudo')}
-      ${p.levaMarmita ? `<div class="av-chips">${_avBtn(p.geladeira,'Tem geladeira lá',"avalSet('pratica.geladeira', " + !p.geladeira + ")",'chip')}${_avBtn(p.micro,'Tem micro-ondas lá',"avalSet('pratica.micro', " + !p.micro + ")",'chip')}</div>` : ''}
-      <p class="av-p">Come fora (restaurante, marmitex, delivery)?</p>
-      <div class="av-seg3">${[['nunca','Quase nunca'],['as_vezes','Às vezes'],['frequente','Com frequência']].map(([k,t])=>_avBtn(p.fora===k, t, `avalSet('pratica.fora','${k}')`)).join('')}</div>`;
-  },
-  orcamento(R){
-    const O = { economico:['💰 Econômico','ingredientes baratos e fáceis de achar: frango, ovo, carne moída, arroz, feijão, fruta da estação'], intermediario:['⚖️ Intermediário','inclui de vez em quando queijos, carne bovina e peixe'], flexivel:['✨ Flexível','sem limite de ingredientes (salmão, castanhas, whey…)'] };
-    return `<p class="av-p">Quanto quer gastar com a comida da semana?</p>
-      <div class="av-col">${Object.entries(O).map(([k,[t,s]])=>_avBtn(R.orc===k, `<b>${t}</b><small>${s}</small>`, `avalSet('orc','${k}')`)).join('')}</div>
-      <p class="av-mini">O preço muda de cidade para cidade: o app não calcula valor em reais, só escolhe ingredientes mais ou menos caros.</p>`;
-  },
-  extras(R){
-    const e = R.extras = R.extras || {};
-    const lista = (campo, tit)=>`<p class="av-p">${tit}</p><div class="av-chips">${(e[campo]||[]).map(id=>NUTRI_ALIMENTOS[id] ? `<button type="button" class="av-op chip on" onclick="avalAlterna('extras.${campo}','${id}')">${escHtml(NUTRI_ALIMENTOS[id][0])} ✕</button>` : '').join('')}<button type="button" class="av-op chip mais" onclick="avalExtraBusca('${campo}')">＋ adicionar</button></div>`;
-    return `${lista('sempreTem','Alimentos que quase sempre tem em casa')}
-      ${lista('incluir','Quer incluir mais')}
-      ${lista('reduzir','Quer diminuir')}
-      <div id="av-extra-busca"></div>
-      <p class="av-p">Maior dificuldade hoje</p>
-      <div class="av-chips">${Object.entries(AVAL_DIFIC).map(([k,t])=>_avBtn(e.dific===k, t, `avalSet('extras.dific','${k}')`, 'chip')).join('')}</div>
-      <p class="av-p">Observações <small>(opcional)</small></p>
-      <textarea class="input" rows="3" maxlength="400" placeholder="Algo que o app precisa saber" onchange="avalSet('extras.obs', this.value, true)">${escHtml(e.obs||'')}</textarea>`;
-  },
-  fim(R){
-    const prof = avalPrecisaProfissional(R);
-    if(prof) return `<div class="av-aviso">🩺 Pelas suas respostas, o cardápio e as calorias automáticas ficam <b>desligados</b>. ${prof === 'saude' ? 'Condições de saúde' : prof === 'gestacao' ? 'Gestação e amamentação' : 'Alergia alimentar grave'} pedem um plano feito por <b>nutricionista</b>, junto com o seu médico.</div>
-      <p class="av-p">No app você continua tendo: horários das refeições, água do dia e um espaço para anotar o que comeu (útil para levar à consulta).</p>
-      <p class="av-mini">Se marcou algo por engano, volte e desmarque. Dá para mudar depois em Minha avaliação.</p>`;
-    const C = avalConjuntos(R); const p = R.pratica || {}, r = R.rotina || {};
-    const M = { repetir:'mesma marmita na semana', alternar:'2 ou 3 opções alternando', variar:'um prato diferente por dia', tanto:'o app escolhe (3 opções)' };
-    return `<p class="av-p">Tudo certo. O cardápio vai usar:</p>
-      <ul class="av-res-l">
-        <li><b>Objetivo:</b> ${AVAL_OBJ[R.obj] || '—'}</li>
-        <li><b>Refeições:</b> ${r.refeicoes === 'varia' ? 'variam (base de 4)' : (r.refeicoes || '—') + ' por dia'}${r.turnos ? ' · horários de turno' : ''}</li>
-        <li><b>Semana:</b> ${M[p.modo] || '—'}</li>
-        <li><b>Orçamento:</b> ${({economico:'econômico',intermediario:'intermediário',flexivel:'flexível'})[R.orc] || '—'}</li>
-        <li><b>Nunca aparece:</b> ${C.H.size ? C.H.size + (C.H.size === 1 ? ' alimento' : ' alimentos') + ' (alergias, restrições e o que você marcou)' : 'nada'}</li>
-        <li><b>Não gosta:</b> ${C.S.size ? C.S.size + (C.S.size === 1 ? ' alimento' : ' alimentos') + ' (troco quando der)' : 'nada'}</li>
-      </ul>
-      <p class="av-mini">As quantidades são estimativas para pessoas saudáveis, com base em tabelas brasileiras (TACO). Não substituem nutricionista. Mudou algo (peso, objetivo, rotina)? Atualize só a parte que mudou em Minha avaliação.</p>`;
-  }
-};
-function avalHorariosSugeridos(r){
-  r = r || {}; const ac = _hmMin(r.acorda), dm = _hmMin(r.dorme); const o = {};
-  const a = ac != null ? ac : 6*60+30; let d = dm != null ? dm : 22*60+30; if(d <= a) d += 1440;
-  o.cafe = _minHm(_arred15(a + 30));
-  o.almoco = _minHm(_arred15(Math.max(a + 4*60, Math.min(12*60 + 30, Math.max(11*60 + 30, a + 5*60 + 30)))));
-  const alm = _hmMin(o.almoco);
-  const jan = Math.max(alm + 5*60, Math.min(d - 2*60 - 30, 20*60 + 30));
-  o.jantar = _minHm(_arred15(jan));
-  o.lanche1 = _minHm(_arred15((a + 30 + alm) / 2));
-  o.lanche2 = _minHm(_arred15((alm + jan) / 2));
-  o.ceia = _minHm(_arred15(Math.max(jan + 90, d - 60)));
-  return o;
-}
-function avalHorarios(a){
-  a = a || avalDe(); if(!a || !a.rotina) return {};
-  return Object.assign({}, avalHorariosSugeridos(a.rotina), a.rotina.horas || {});
-}
-// busca na etapa "Alimentos específicos"
-function avalBusca(q){ window.__avBusca = q; const el = $('av-res'); if(el) el.innerHTML = _avalResultados(q, window.__avalR); }
-function _avalResultados(q, R){
-  if(!q || q.trim().length < 2) return '<div class="av-mini" style="padding:6px 2px">Digite ao menos 2 letras.</div>';
-  const ids = nutriBuscar(q, { max: 12 }); const sel = (R.pref && R.pref.ids) || {};
-  if(!ids.length) return '<div class="av-mini" style="padding:6px 2px">Nada encontrado.</div>';
-  return ids.map(id=>`<div class="av-ri"><span>${escHtml(NUTRI_ALIMENTOS[id][0])}</span><span class="av-pref sm">${Object.entries(AVAL_PREF).map(([pk,[ic,tx]])=>`<button type="button" class="av-pb ${sel[id]===pk?'on '+pk:''}" title="${tx}" onclick="avalPrefId('${id}','${sel[id]===pk?'':pk}')"><small>${tx.replace(' como','')}</small></button>`).join('')}</span></div>`).join('');
-}
-function avalPrefId(id, v){ const R = window.__avalR; R.pref = R.pref || { grupos:{}, ids:{} }; R.pref.ids = R.pref.ids || {}; if(v) R.pref.ids[id] = v; else delete R.pref.ids[id]; _avalRe(); }
-function avalCicla(id){ const R = window.__avalR; R.pref = R.pref || { grupos:{}, ids:{} }; R.pref.ids = R.pref.ids || {}; const v = R.pref.ids[id]; const nx = !v ? 'gosto' : v === 'gosto' ? 'naogosto' : ''; if(nx) R.pref.ids[id] = nx; else delete R.pref.ids[id]; _avalRe(); }
-function avalExtraBusca(campo){
-  window.__avExtra = campo; const el = $('av-extra-busca'); if(!el) return;
-  el.innerHTML = `<input class="input" id="av-xb" placeholder="Buscar alimento" autocomplete="off" oninput="avalExtraRes(this.value)"><div id="av-xr" class="av-res"></div>`;
-  const i = $('av-xb'); if(i) i.focus();
-}
-function avalExtraRes(q){
-  const el = $('av-xr'); if(!el) return; const campo = window.__avExtra;
-  const ids = q && q.trim().length >= 2 ? nutriBuscar(q, { max: 10 }) : [];
-  el.innerHTML = ids.map(id=>`<div class="av-ri" style="cursor:pointer" onclick="avalAlterna('extras.${campo}','${id}')"><span>${escHtml(NUTRI_ALIMENTOS[id][0])}</span><span>＋</span></div>`).join('');
-}
-
-// ---------- portão: Premium sem avaliação vê a apresentação; com bloqueio vê a organização ----------
-const _openNutriB93 = window.openNutri;
-window.openNutri = function(){
-  try{
-    if(typeof mtTem === 'function' && mtTem('alimentacao')){
-      const d = nutriDados();
-      if(d && d.idade > 0 && d.idade < 18) return _openNutriB93.apply(this, arguments);   // menor: a mensagem de sempre
-      if(!avalFeita()) return avalApresentacao();
-      if(avalBloqueio() === 'clinico') return nutriOrganizacao();
-    }
-  }catch(e){ console.log('avaliação (portão):', e); }
-  const r = _openNutriB93.apply(this, arguments);
-  try{ _avalCardNoPlano(); }catch(e){ console.log('avaliação (card):', e); }
-  return r;
-};
-// "Minha avaliação" dentro do plano
-function _avalResumoLinhas(a){
-  const r = a.restr || {}, p = a.pratica || {}, ro = a.rotina || {}; const C = avalConjuntos(a); const P = avalPerfil();
-  const M = { repetir:'mesma marmita na semana', alternar:'2–3 opções alternando', variar:'variedade', tanto:'o app escolhe' };
-  return [
-    ['perfil', 'Seus dados', a.usaPerfil === false ? 'digitados só para a alimentação' : `${P.peso ? String(P.peso).replace('.', ',') + ' kg' : 'peso?'}${P.pesoEm ? ' (' + new Date(P.pesoEm).toLocaleDateString('pt-BR') + ')' : ''} · ${P.alt || '?'} cm · ${P.idade || '?'} anos`],
-    ['objetivo', 'Objetivo', AVAL_OBJ[a.obj] || '—'],
-    ['restricoes', 'Saúde e restrições', [r.dieta === 'vegetariano' ? 'vegetariana' : r.dieta === 'vegano' ? 'vegana' : 'come de tudo', (r.alergias||[]).length ? 'alergias marcadas' : '', (r.intol||[]).length ? 'intolerâncias marcadas' : ''].filter(Boolean).join(' · ')],
-    ['preferencias', 'Preferências', `${C.H.size} nunca · ${C.S.size} não gosta · ${C.L.size} gosta`],
-    ['frutasveg', 'Frutas e legumes', 'gosto / não gosto'],
-    ['bebidas', 'Bebidas', Object.keys(a.bebidas||{}).filter(k=>a.bebidas[k] && a.bebidas[k].f && a.bebidas[k].f !== 'nunca').length + ' marcadas'],
-    ['rotina', 'Rotina', `${ro.refeicoes === 'varia' ? 'varia' : (ro.refeicoes || '?') + ' refeições'}${ro.acorda ? ' · acorda ' + ro.acorda : ''}${ro.turnos ? ' · turnos' : ''}`],
-    ['praticidade', 'Praticidade', M[p.modo] || '—'],
-    ['orcamento', 'Orçamento', ({economico:'econômico',intermediario:'intermediário',flexivel:'flexível'})[a.orc] || '—'],
-    ['extras', 'Extras', (a.extras && a.extras.dific && AVAL_DIFIC[a.extras.dific]) || '—']
-  ];
-}
-function _avalCardNoPlano(){
-  const a = avalDe(); const mi = $('modal-inner'); if(!a || !a.feita || !mi || mi.querySelector('#av-card')) return;
-  const lst = mi.querySelector('button[onclick="nutriListaCompras()"]'); if(!lst) return;
-  lst.insertAdjacentHTML('afterend', `<details class="mealc" id="av-card"><summary><span class="mi">📋</span><span class="mt"><b>Minha avaliação</b><small>atualize só o que mudou</small></span></summary><div class="mb">
-    ${_avalResumoLinhas(a).map(([k,t,v])=>`<div class="mrow"><span class="n">${t}<br><small style="color:var(--text-mute)">${escHtml(v)}</small></span><button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="avalEditar('${k}')">Editar</button></div>`).join('')}
-    <p style="font-size:11px;color:var(--text-mute);line-height:1.5;margin-top:8px">Feita em ${new Date(a.feita).toLocaleDateString('pt-BR')}${a.atualizada ? ' · atualizada em ' + new Date(a.atualizada).toLocaleDateString('pt-BR') : ''}. As respostas de saúde ficam só na sua conta.</p>
-  </div></details>`);
-}
-
-// ---------- organização (sem plano automático) ----------
-function nutriOrganizacao(){
-  window.__nutriAberto = true;
-  const a = avalDe() || {}; const dk = chaveDia(new Date());
-  const qtd = (a.rotina && a.rotina.refeicoes) || 4; const slots = AVAL_SLOTS[qtd === 'varia' ? 4 : qtd] || AVAL_SLOTS[4];
-  const H = avalHorarios(a);
-  const dia = (state.nutriLog||{})[dk] || {};
-  const ref = slots.map(s=>{
-    const add = ((dia[s]||{}).add||[]).map((x, i)=>{ const f = x.custom ? null : NUTRI_ALIMENTOS[x.id]; const nome = x.custom ? (x.nome || 'Alimento') : f ? f[0] : ''; return `<div class="mrow"><span class="n">${escHtml(nome)}<br><small style="color:var(--text-mute)">${x.custom ? '' : (typeof nutriTextoQtd === 'function' ? nutriTextoQtd(x.id, x.q) : '')}</small></span><button class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="nutriOrgTira('${s}',${i})">✕</button></div>`; }).join('');
-    return `<details class="mealc" ${add ? 'open' : ''}><summary><span class="mi">🕐</span><span class="mt"><b>${AVAL_SLOT_NOME[s]}</b><small>${H[s] || ''}</small></span></summary><div class="mb">${add || '<div style="font-size:12.5px;color:var(--text-dim);padding:4px 0">Nada anotado ainda.</div>'}
-      <button class="btn btn-ghost btn-block" style="margin-top:8px;padding:9px;font-size:13px" onclick="nutriAddAbrir('${s}')">✍️ Anotar o que comi</button></div></details>`;
-  }).join('');
-  $('modal-inner').innerHTML = `<h3>🥗 Alimentação</h3>
-    <div class="av-aviso">🩺 Pelas respostas da sua avaliação, o app <b>não</b> monta cardápio nem calcula calorias para você. Procure um <b>nutricionista</b> (e o seu médico) para um plano feito para o seu caso. Aqui você organiza a rotina e anota o que comeu para levar à consulta.</div>
-    <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-dim);margin:10px 0">💧 Hoje: <b style="color:var(--text-strong)">${(typeof fmtL === 'function' && typeof aguaHoje === 'function') ? fmtL(aguaHoje()) : ''} L</b><button class="aguabtn" style="margin-left:auto" onclick="aguaAdd(250);nutriOrganizacao()">+250 ml</button></div>
-    ${ref}
-    <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="avalEditar('restricoes')">Revisar respostas de saúde</button>
-    <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`;
-  $('modal-back').classList.add('on');
-}
-function nutriOrgTira(mid, i){ const m = nutriMealLog(mid, false); if(m && m.add) m.add.splice(i, 1); saveData(); nutriOrganizacao(); }
-// no modo organização, "Voltar" das telas de anotar volta para cá (openNutri já faz isso pelo portão)
-
-// cartão do Início: sem avaliação ou sem plano automático, diz isso (e não "complete o perfil")
-const _nutriTileB93 = _nutriTile;
-_nutriTile = function(){
-  const r = _nutriTileB93.apply(this, arguments);
-  try{
-    const t = document.querySelector('#home-metrics .met[onclick="openNutri()"]'); if(!t || !(typeof mtTem === 'function' && mtTem('alimentacao'))) return r;
-    const d = nutriDados(); if(d && d.idade > 0 && d.idade < 18) return r;
-    let msg = null, sub = null;
-    if(!avalFeita()){ msg = 'Faça a avaliação para montar seu cardápio'; sub = 'Leva uns 4 minutos'; }
-    else if(avalBloqueio() === 'clinico'){ msg = 'Horários e registro das refeições'; sub = 'Plano com nutricionista'; }
-    if(msg) t.innerHTML = `<div class="met-h"><i>🥗</i>Alimentação</div><div class="met-empty">${msg}</div><div class="met-s">${sub}</div>`;
-  }catch(e){}
-  return r;
-};
-
-(function(){ if(document.getElementById('rc17-aval-css')) return; const s = document.createElement('style'); s.id = 'rc17-aval-css';
-  s.textContent = `
-.av-apr{text-align:left}.av-apr-ico{font-size:40px;line-height:1;margin:4px 0 8px}
-.av-apr-tit{font-size:21px;line-height:1.25;margin:0 0 8px}.av-apr-p{font-size:14px;line-height:1.55;color:var(--text-dim);margin:0 0 10px}
-.av-apr-l{margin:0 0 10px;padding-left:18px;font-size:13.5px;line-height:1.55;color:var(--text)}.av-apr-l li{margin:4px 0}
-.av-apr-mini,.av-mini{font-size:11.5px;color:var(--text-mute);line-height:1.5;margin:6px 0}
-.av-prog{margin:0 0 6px}.av-prog-t{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-dim);margin-bottom:5px}
-.av-bar{height:6px;border-radius:6px;background:var(--surface-2,rgba(255,255,255,.08));overflow:hidden}.av-bar i{display:block;height:100%;background:var(--primary);border-radius:6px;transition:width .25s}
-.av-ed{font-size:12px;color:var(--primary-2);font-weight:600;margin-bottom:4px}
-.av-tit{margin:6px 0 8px}.av-corpo{max-height:62vh;overflow-y:auto;padding-right:2px}
-.av-p{font-size:13.5px;color:var(--text);margin:12px 0 6px;line-height:1.45}.av-p small{color:var(--text-mute);font-weight:400}
-.av-pe{display:flex;gap:8px;margin-top:12px}.av-pe .btn{flex:1}
-.av-lin{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border);font-size:13.5px}
-.av-lin-r{min-width:92px;color:var(--text-dim)}.av-lin-v{flex:1}.av-lin-v small{color:var(--text-mute);font-size:11.5px}
-.av-in{flex:1;min-width:90px;max-width:170px;padding:8px 10px}.av-in[type=time]{max-width:118px;min-width:100px}.av-in.sm{max-width:70px;display:inline-block}
-.av-par{display:flex;align-items:center;gap:6px;flex:1;min-width:0}.av-par .av-in{min-width:0;max-width:none;flex:1}
-.av-falta{font-size:11px;color:var(--accent-2,#f5b041)}.av-ate{color:var(--text-mute);font-size:12px}
-.av-mini{background:none;border:0}.av-lin .av-mini,.av-lin button.av-mini{color:var(--primary-2);font-size:12px;padding:4px 6px;cursor:pointer;margin:0}
-.av-link{background:none;border:0;color:var(--primary-2);font-size:12.5px;padding:10px 0 2px;cursor:pointer;text-align:left}
-.av-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;margin:10px 0;color:var(--text)}.av-check input{margin-top:3px;flex:0 0 auto}
-.av-col{display:flex;flex-direction:column;gap:8px}.av-seg,.av-seg3{display:flex;gap:6px;flex-wrap:wrap}.av-seg3 .av-op{flex:1}
-.av-chips{display:flex;flex-wrap:wrap;gap:6px}.av-chips.sm .av-op{padding:5px 9px;font-size:11.5px}
-.av-op{border:1px solid var(--border);background:var(--surface-2,transparent);color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;text-align:left;cursor:pointer}
-.av-op.chip{border-radius:999px;padding:7px 12px;font-size:12.5px}.av-op b{display:block;font-size:13.5px}.av-op small{display:block;color:var(--text-dim);font-size:11.5px;margin-top:2px}
-.av-op.on{border-color:var(--primary);background:rgba(var(--primary-rgb),.16)}.av-op.on.naogosto,.av-op.on.nunca{border-color:var(--danger,#e5484d);background:rgba(229,72,77,.12)}.av-op.on.evito{border-color:var(--accent-2,#f5b041);background:rgba(245,176,65,.12)}
-.av-op.mais{border-style:dashed;color:var(--text-dim)}
-.av-grupo{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 0;border-bottom:1px solid var(--border)}.av-grupo-t{font-size:13px;flex:1;min-width:0}
-.av-pref{display:flex;gap:4px}.av-pb{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:10px;padding:5px 6px;min-width:46px;font:inherit;cursor:pointer}
-.av-pb span{font-size:15px;line-height:1}.av-pb small{font-size:9.5px;color:var(--text-dim)}.av-pref.sm .av-pb{min-width:0;padding:5px 6px}.av-pref.sm .av-pb small{font-size:9.5px}.av-pb small{line-height:1.15;text-align:center}
-.av-pb.on{border-color:var(--primary);background:rgba(var(--primary-rgb),.18)}.av-pb.on.naogosto,.av-pb.on.nunca{border-color:var(--danger,#e5484d);background:rgba(229,72,77,.14)}.av-pb.on.evito{border-color:var(--accent-2,#f5b041);background:rgba(245,176,65,.14)}
-.av-res{margin-top:6px}.av-ri{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid var(--border);font-size:13px}
-.av-beb{padding:8px 0;border-bottom:1px solid var(--border)}.av-beb-t{display:block;font-size:13px;margin-bottom:5px}.av-beb-q{display:block;font-size:12px;color:var(--text-dim);margin-top:6px}
-.av-aviso{border:1px solid var(--accent-2,#f5b041);background:rgba(245,176,65,.10);border-radius:12px;padding:12px;font-size:13px;line-height:1.55;margin:12px 0}
-.av-res-l{margin:6px 0;padding-left:18px;font-size:13px;line-height:1.6}
-`;
-  document.head.appendChild(s); })();
-Object.assign(window, { avalApresentacao, avalComecar, avalEditar, avalIr, avalAvancar, avalVoltar, avalSet, avalAlterna, avalConcluir, avalBusca, avalPrefId, avalCicla, avalExtraBusca, avalExtraRes, nutriOrganizacao, nutriOrgTira, avalConjuntos, avalDe, avalFeita, avalBloqueio, avalHorarios, avalPrefDe, avalPrecisaProfissional });
-// =====================================================================
-// 94. RC 17 — Gerador do cardápio pela avaliação + casa compartilhada
-// =====================================================================
-// Onde entra: o prato de cada refeição era escolhido por rodízio (posição do dia + sementes), sem olhar o que a
-// pessoa gosta. Agora famPrato (parte 49) — que monta o prato em TODOS os caminhos (sozinho e no grupo) — é
-// substituído por uma versão que escolhe pelo gerador abaixo. Para quem está sozinho, o construtor do grupo
-// roda com um grupo "vazio" (nenhuma refeição compartilhada), então energia do dia (56), lanches (47),
-// trocas (59), compras e PDF continuam funcionando sem mudar nada neles.
-//
-// Gerador (pessoal):
-//  1. Junta os pratos da refeição (opções + vegetarianas, sem repetir nome).
-//  2. Adapta cada prato: alimento que NUNCA pode (alergia, intolerância, vegetariano/vegano, "nunca como",
-//     proibido) é trocado por outro do mesmo grupo que combine com a refeição, na quantidade que rende o mesmo
-//     nutriente principal; sem troca possível, sai do prato se for acompanhamento (fruta, verdura, gordura,
-//     laticínio) — senão o prato inteiro sai da lista. "Não gosto" tenta a mesma troca (se não der, fica e
-//     pesa contra). O nome do prato mostra a troca.
-//  3. Nota cada prato: gosta (+), não gosta/evita (−), orçamento (caros), tempo para cozinhar, marmita sem
-//     micro-ondas, objetivo (proteína no emagrecer, carboidrato no ganho de massa) e trocas feitas (−).
-//  4. Escolhe pelo modo da avaliação:
-//     • Repetir (marmita): almoço e jantar iguais a semana inteira; mudam de uma semana para outra.
-//       Café e lanches alternam 2 opções.
-//     • 2–3 opções: 3 pratos alternando (2 se a pessoa faz marmitas); o trio muda a cada semana.
-//     • Variedade: um prato diferente por dia (sem repetir na semana quando há pratos suficientes).
-//     • Tanto faz: como 2–3 opções.
-//     O mês é a sequência das semanas (cada semana desloca a escolha); "Cardápio do mês" mostra as 4–5 semanas.
-//  5. Horários vêm da avaliação; o pré-treino é o lanche antes do horário de treino informado.
-// Quantidades: continuam sendo calculadas pela meta de cada pessoa (porções arredondadas por medida, sem
-// casas decimais falsas). Nada de metas agressivas: o cálculo de calorias não mudou.
-//
-// Ações novas no cardápio: "Outro prato" agora troca só aquele dia (no modo marmita, a semana); "Repetir em
-// outros dias" e "Trocar de dia" (n.fixa); "Tirar algo só para mim" nas refeições do grupo.
-//
-// Casa: o prato compartilhado é escolhido com as regras de TODOS — alimentos que alguém nunca come (lista sx,
-// sem motivo) ficam fora; o que alguém não gosta (sn) pesa contra. Cada aparelho calcula o mesmo prato porque
-// usa só dados do grupo (sementes, trocas, sx/sn de cada um, orçamento e modo definidos pelo administrador).
-// "Tirar só para mim": o item sai do MEU prato e as minhas porções do resto sobem para manter as minhas
-// calorias; ninguém mais é afetado. Nada da avaliação (saúde, alergias, peso) vai para o grupo.
-
-NUTRI_SHARE[2] = NUTRI_SHARE[2] || { almoco:.55, jantar:.45 };
-NUTRI_SHARE[3] = NUTRI_SHARE[3] || { cafe:.30, almoco:.40, jantar:.30 };
-const GER_CARO_EXTRA = ['salmao','picanha','camarao','iogurtegrego','chia','quinoa','kiwi','castanha'];
-const GER_COZINHA = { arroz:25, arrozint:40, feijao:40, feijaopreto:40, lentilha:25, grao:40, macarrao:15, frango:15, sobrecoxa:35, patinho:15, acem:20, lombo:40, peixe:20, figado:15,
-  batata:25, batataing:25, mandioca:35, mandioquinha:25, abobora:20, legumes:15, brocolis:10, cenoura:15, cuscuz:10, ovo:5, tapioca:5, polenta:20, carnepanela:60, feijoada:90, strogonoff:30 };
-
-// grupos de troca (só alimentos dos cardápios)
-const GER_GRUPOS = {
-  proteina: { leve:['ovo','presunto','peru','atum','frango','tofu','minas','ricota','cottage','queijoprato','mucarela'], prato:['frango','sobrecoxa','patinho','acem','lombo','figado','peixe','atum','sardinha','ovo','tofu','soja','carnepanela','frangoassado','salmao'], ci:2 },
-  carbo: { leve:['pao','paoint','paoforma','paodq','tapioca','cuscuz','aveia','granola','batata','mandioca','mandioquinha','milho'], prato:['arroz','arrozint','macarrao','batata','batataing','mandioca','mandioquinha','cuscuz','polenta'], ci:3 },
-  leguminosa: { leve:[], prato:['feijao','feijaopreto','lentilha','grao'], ci:3 },
-  fruta: { leve:['banana','maca','laranja','tangerina','mamao','abacaxi','manga','goiaba','melancia','melao','morango','uva','pera','kiwi','ameixa'], prato:['laranja','tangerina','abacaxi','melancia','mamao'], ci:3 },
-  vegetal: { leve:['tomate','pepino','cenoura'], prato:['salada','tomate','legumes','brocolis','cenoura','abobrinha','abobora','chuchu','beterraba','pepino','couve','repolho','vagem','berinjela','espinafre'], ci:0 },
-  laticinio: { leve:['leite','leiteint','iogurte','leitezero','bebaveia','bebamendoa','iogurtegrego','kefir','leitesemi'], prato:['iogurte','leitezero'], ci:1 },
-  gordura: { leve:['azeite','manteiga','amendoim','castanha','abacate','requeijao'], prato:['azeite','oleo'], ci:4 }
-};
-const GER_REMOVIVEL = new Set(['fruta','vegetal','gordura','laticinio','doce']);
-function _gerGrupoDe(id){
-  for(const [g, v] of Object.entries(GER_GRUPOS)) if(v.prato.includes(id) || v.leve.includes(id)) return g;
-  const c = nutriCatDe(id);
-  return ({ aves:'proteina', bovina:'proteina', suina:'proteina', peixes:'proteina', ovos:'proteina', cereais:'carbo', paes:'carbo', tuberculos:'carbo', leguminosas:'leguminosa', frutas:'fruta', folhas:'vegetal', legumes:'vegetal', laticinios:'laticinio', gorduras:'gordura', oleaginosas:'gordura', doces:'doce' })[c] || 'outro';
-}
-const _gerLeve = mid=>!/almoco|jantar/.test(mid);
-function _gerG(id){ const a = NUTRI_ALIMENTOS[id]; return a ? a : null; }
-function _gerGramas(id, q){ const a = _gerG(id); return a ? (a[5] ? q*a[5] : q) : 0; }
-function _gerKcal(itens){ return itens.reduce((s,[id,q])=>{ const a = _gerG(id); return s + (a ? a[1]*_gerGramas(id,q)/100 : 0); }, 0); }
-function _gerHash(s){ let h = 2166136261; for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function _gerCurto(id){
-  const C = { frango:'frango', sobrecoxa:'frango', patinho:'carne', acem:'carne moída', lombo:'lombo', figado:'fígado', peixe:'peixe', atum:'atum', sardinha:'sardinha', ovo:'ovo', tofu:'tofu', soja:'soja',
-    arroz:'arroz', arrozint:'arroz integral', feijao:'feijão', feijaopreto:'feijão preto', lentilha:'lentilha', grao:'grão-de-bico', macarrao:'macarrão', batata:'batata-doce', batataing:'batata', mandioca:'mandioca',
-    mandioquinha:'mandioquinha', pao:'pão', paoint:'pão integral', paoforma:'pão de forma', tapioca:'tapioca', cuscuz:'cuscuz', aveia:'aveia', granola:'granola', leite:'leite', iogurte:'iogurte', minas:'queijo',
-    mucarela:'queijo', queijoprato:'queijo', ricota:'ricota', cottage:'cottage', presunto:'presunto', peru:'peito de peru', banana:'banana', maca:'maçã', mamao:'mamão', tomate:'tomate', salada:'salada', legumes:'legumes',
-    bebamendoa:'bebida de amêndoas', bebaveia:'bebida de aveia', leitezero:'leite sem lactose', leiteint:'leite', leitesemi:'leite', whey:'whey', iogurtegrego:'iogurte grego', ovocozido:'ovo', oleo:'óleo', azeite:'azeite', requeijao:'requeijão', amendoim:'pasta de amendoim', paodq:'pão de queijo', goiaba:'goiaba', manga:'manga', uva:'uva', laranja:'laranja', tangerina:'tangerina' };
-  if(C[id]) return C[id];
-  const a = _gerG(id); return a ? a[0].split(/[,(]/)[0].trim().toLowerCase() : id;
-}
-
-// ---------- contexto pessoal (com cache) ----------
-let _gerCacheK = '', _gerCacheV = null;
-function _nutriGerLimpa(){ _gerCacheK = ''; _gerCacheV = null; _gerRank = {}; }
-function _gerCtxPessoal(){
-  const a = avalDe(); const n = nutriConfig();
-  const k = JSON.stringify([a && a.restr, a && a.pref, a && a.extras, a && a.pratica, a && a.orc, a && a.obj, n.vegetariano, n.semLactose, n.semGluten, n.economico, n.casaSem || [], Object.keys(NUTRI_ALIMENTOS).length]);
-  if(k === _gerCacheK && _gerCacheV) return _gerCacheV;
-  const C = avalConjuntos(a);
-  if(n.semLactose) NUTRI_LACTOSE.forEach(id=>{ if(id !== 'leitezero') C.H.add(id); });
-  if(n.semGluten) NUTRI_GLUTEN.forEach(id=>C.H.add(id));
-  if(n.vegetariano) Object.keys(NUTRI_ALIMENTOS).forEach(id=>{ if(nutriAnimal(id)) C.H.add(id); });
-  const p = (a && a.pratica) || {};
-  const orc = (a && a.orc) || (n.economico ? 'economico' : 'intermediario');
-  const sempre = new Set(((a && a.extras && a.extras.sempreTem) || []));
-  _gerCacheK = k;
-  _gerCacheV = { H:C.H, S:C.S, R:C.R, L:C.L, sempre, orc, modo: (a && a.feita) ? (p.modo || 'tanto') : 'variar',     // sem avaliação: gira por todas as opções, como antes tempo: p.tempo || null, marmitas: !!p.marmitas, levaMarmita: !!p.levaMarmita, micro: !!p.micro,
-    obj: (a && a.obj) || n.objetivo, pessoal:true, chave:'p:' + _gerHash(k) };
-  return _gerCacheV;
-}
-// contexto do prato compartilhado: só dados do grupo (o mesmo em todos os aparelhos)
-function _gerCtxCasa(P){
-  const c = (typeof famCache === 'function' && famCache()) || {}; const cf = c.config || {};
-  const H = new Set(), S = new Set();
-  Object.values(c.perfis || {}).forEach(pf=>{ if(!pf) return; (pf.sx||[]).forEach(id=>H.add(id)); (pf.sn||[]).forEach(id=>S.add(id));
-    if(pf.vg) Object.keys(NUTRI_ALIMENTOS).forEach(id=>{ if(nutriAnimal(id) || nutriTem(id,'ovo') || nutriTem(id,'leite') || nutriTem(id,'mel')) H.add(id); }); });
-  try{ _gerCtxPessoal().H.forEach(id=>H.add(id)); }catch(e){}     // as minhas regras valem já, antes de chegarem à nuvem
-  if(P.veg) Object.keys(NUTRI_ALIMENTOS).forEach(id=>{ if(nutriAnimal(id)) H.add(id); });
-  if(P.lac) NUTRI_LACTOSE.forEach(id=>{ if(id !== 'leitezero') H.add(id); });
-  if(P.glu) NUTRI_GLUTEN.forEach(id=>H.add(id));
-  H.forEach(id=>S.delete(id));
-  const orc = cf.orc || (P.economico ? 'economico' : 'intermediario');
-  return { H, S, R:new Set(), L:new Set(), sempre:new Set(), orc, modo: cf.modo || 'tanto', tempo:null, marmitas:false, levaMarmita:false, micro:true, obj:null, pessoal:false,
-    chave:'c:' + _gerHash(JSON.stringify([[...H].sort(), [...S].sort(), orc, cf.modo || ''])) };
-}
-
-// ---------- adaptação de um prato ----------
-function _gerSubstituto(id, q, mid, X, noPrato){
-  const g = _gerGrupoDe(id); const G = GER_GRUPOS[g]; if(!G) return null;
-  const lista = (_gerLeve(mid) ? G.leve : G.prato).concat(_gerLeve(mid) ? [] : G.leve).filter((x,i,arr)=>arr.indexOf(x) === i);
-  const a = _gerG(id); const gr = _gerGramas(id, q);
-  const cand = lista.filter(x=>x !== id && _gerG(x) && !X.H.has(x) && !X.S.has(x) && !noPrato.has(x) && !(window.NUTRI_FORA_IDS && window.NUTRI_FORA_IDS.has(x)));
-  if(!cand.length) return null;
-  cand.sort((x,y)=>((X.L.has(y)?2:0) + (X.sempre.has(y)?1:0) - (X.R.has(y)?1:0)) - ((X.L.has(x)?2:0) + (X.sempre.has(x)?1:0) - (X.R.has(x)?1:0)) || _gerHash(id + x) - _gerHash(id + y));
-  const nid = cand[0]; const b = _gerG(nid);
-  let g2 = gr;
-  if(G.ci && a[G.ci] > 0 && b[G.ci] > 0) g2 = gr * a[G.ci] / b[G.ci];
-  g2 = Math.max(gr*0.4, Math.min(gr*2.5, g2));
-  const q2 = b[5] ? Math.max(1, Math.round(g2 / b[5])) : Math.max(5, Math.round(g2/5)*5);
-  return [nid, q2];
-}
-// nome do prato: em que palavras o alimento aparece
-function _gerToks(id){
-  const t = [_gerCurto(id)]; const a = _gerG(id);
-  if(a){ const w = a[0].split(/[\s,(]/)[0].toLowerCase(); if(w.length >= 3 && !['peito','filé','carne','queijo','bebida','suco','leite','pão'].includes(w)) t.push(w); }
-  return [...new Set(t)].sort((x,y)=>y.length - x.length);
-}
-const _gerEsc = s=>s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const _gerRe = (tok, antes)=>new RegExp((antes || '(^|[^\\p{L}])') + '(' + _gerEsc(tok) + ')(s|es)?(?=$|[^\\p{L}])', 'iu');
-function _gerAchaTok(nome, id){ for(const t of _gerToks(id)){ if(_gerRe(t).test(nome)) return t; } return null; }
-// o alimento é o "nome" do prato (primeira palavra ou "… de X")? então não dá para simplesmente tirar
-function _gerNucleo(nome, id){ const t = _gerAchaTok(nome, id); if(!t) return false; return new RegExp('^\\s*' + _gerEsc(t), 'iu').test(nome) || _gerRe(t, '(\\sde\\s)').test(nome); }
-function _gerNomeTroca(nome, de, para){
-  const t = _gerAchaTok(nome, de); const cp = _gerCurto(para);
-  if(t) return nome.replace(_gerRe(t), (m0, p1)=>p1 + cp);
-  return nome + ` (${cp} no lugar de ${_gerCurto(de)})`;
-}
-function _gerNomeTira(nome, de){
-  const t = _gerAchaTok(nome, de); if(!t) return nome + ` (sem ${_gerCurto(de)})`;
-  const T = _gerEsc(t) + '(?:s|es)?', B = '(?=$|[^\\p{L}])';
-  const tenta = [[new RegExp('\\s+com\\s+' + T + '\\s+e\\s+', 'iu'), ' com '], [new RegExp('\\s+e\\s+' + T + B, 'iu'), ''], [new RegExp(',\\s*' + T + B, 'iu'), ''],
-    [new RegExp('\\s+com\\s+' + T + B, 'iu'), ''], [new RegExp(T + '\\s*,\\s*', 'iu'), ''], [new RegExp(T + '\\s+e\\s+', 'iu'), '']];
-  for(const [re, sub] of tenta){ if(re.test(nome)){ const n2 = nome.replace(re, sub).replace(/\s{2,}/g, ' ').trim(); if(n2.length >= 4) return n2; } }
-  return nome + ` (sem ${_gerCurto(de)})`;
-}
-function _gerAdapta(op, mid, X){
-  let itens = op.i.map(([id,q])=>[id,q]); const trocas = []; let pena = 0; let nome = op.n;
-  const ids = ()=>new Set(itens.map(([id])=>id));
-  for(let j=0; j<itens.length; j++){
-    const [id, q] = itens[j]; const duro = X.H.has(id), mole = X.S.has(id);
-    if(!duro && !mole) continue;
-    const sub = _gerSubstituto(id, q, mid, X, ids());
-    if(sub){ itens[j] = sub; trocas.push([id, sub[0]]); nome = _gerNomeTroca(nome, id, sub[0]); pena += duro ? 1 : 1.5; continue; }
-    const g = _gerGrupoDe(id);
-    if((GER_REMOVIVEL.has(g) || itens.length >= 3) && !_gerNucleo(nome, id)){ itens.splice(j, 1); j--; trocas.push([id, null]); nome = _gerNomeTira(nome, id); pena += 1; continue; }
-    if(duro) return null;
-    pena += 3;    // não gosta, mas não há troca: fica e pesa contra
-  }
-  if(!itens.length || itens.some(([id])=>X.H.has(id))) return null;
-  // junta itens repetidos (troca que caiu num alimento que já estava no prato)
-  const m = new Map(); itens.forEach(([id,q])=>m.set(id, (m.get(id)||0) + q)); itens = [...m.entries()];
-  nome = nome.charAt(0).toUpperCase() + nome.slice(1);
-  return { n: nome, i: itens, base: op.n, trocas, pena };
-}
-function _gerNota(d, mid, X){
-  let s = -d.pena * 2;
-  const ids = d.i.map(([id])=>id);
-  ids.forEach(id=>{ if(X.L.has(id)) s += 2; if(X.sempre.has(id)) s += 1; if(X.S.has(id)) s -= 3; if(X.R.has(id)) s -= 1.5; });
-  const caros = ids.filter(id=>NUTRI_CARO.includes(id) || GER_CARO_EXTRA.includes(id)).length;
-  if(X.orc === 'economico') s -= 4*caros; else if(X.orc === 'intermediario') s -= 1.5*Math.max(0, caros - 1);
-  const cozinha = Math.max(0, ...ids.map(id=>GER_COZINHA[id] || 0));
-  if(X.tempo === '15'){ if(_gerLeve(mid) && cozinha > 10) s -= 2; if(!_gerLeve(mid) && !X.marmitas && cozinha > 30) s -= 2; }
-  else if(X.tempo === '30'){ if(!_gerLeve(mid) && !X.marmitas && cozinha > 45) s -= 1.5; }
-  if(mid === 'almoco' && X.levaMarmita && !X.micro && ids.some(id=>['arroz','feijao','feijaopreto','macarrao','lentilha'].includes(id))) s -= 1;
-  const kc = _gerKcal(d.i) || 1; const prot = d.i.reduce((t,[id,q])=>t + (_gerG(id)[2]||0)*_gerGramas(id,q)/100, 0);
-  if(X.obj === 'emagrecer') s += Math.min(2, prot*4/kc*4);
-  if(X.obj === 'massa'){ const carb = d.i.reduce((t,[id,q])=>t + (_gerG(id)[3]||0)*_gerGramas(id,q)/100, 0); s += Math.min(1.5, carb*4/kc*2); }
-  return s;
-}
-// pratos da refeição em ordem de preferência
-let _gerRank = {};
-function _gerRanking(r, X, seed){
-  const ck = r.id + '|' + X.chave + '|' + (seed||0) + '|' + (r.opcoes||[]).length + '|' + (r.veg||[]).length;
-  if(_gerRank[ck]) return _gerRank[ck];
-  const vistos = new Set(); const todos = [];
-  [...(r.opcoes||[]), ...(r.veg||[])].forEach(op=>{ if(!op || !op.n || vistos.has(op.n)) return; if(!op.i.every(([id])=>NUTRI_ALIMENTOS[id])) return; vistos.add(op.n); todos.push(op); });
-  const out = [];
-  todos.forEach(op=>{ const d = _gerAdapta(op, r.id, X); if(!d) return; d.nota = _gerNota(d, r.id, X); d.h = _gerHash(op.n + '|' + (seed||0)); out.push(d); });
-  out.sort((a,b)=>b.nota - a.nota || a.h - b.h);
-  if(Object.keys(_gerRank).length > 400) _gerRank = {};
-  return (_gerRank[ck] = out);
-}
-// semana absoluta (segunda-feira) de um dia
-function _gerSemana(dk){ const d = new Date(dk + 'T12:00:00'); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return { idx: Math.floor(d.getTime() / (7*86400000)), seg: chaveDia(d) }; }
-function _gerIndice(L, mid, diaIdx, sem, modo, off, marmitas){
-  if(!(L > 0)) return -1;
-  const leve = _gerLeve(mid);
-  if(modo === 'repetir' && !leve){ const pool = Math.min(L, 5); return (sem + off) % pool; }
-  if(modo === 'variar'){ const pool = Math.min(L, 14); return (((sem*7 + (diaIdx - 1) + off) % pool) + pool) % pool; }
-  // alternar / tanto faz / repetir nos lanches
-  const k = Math.min(L, (modo === 'repetir' || (marmitas && !leve)) ? 2 : 3);
-  const pool = Math.max(k, Math.min(L, 12));
-  const ini = (sem * k) % pool;
-  return (ini + ((diaIdx - 1) % k) + off) % pool;
-}
-function nutriGerEscolhe(r, diaIdx, dk, X, opt){
-  opt = opt || {};
-  const rk = _gerRanking(r, X, opt.seed);
-  if(!rk.length) return null;
-  const n = nutriConfig();
-  const fix = opt.fixa !== false && X.pessoal ? (n.fixa || {})[dk + '|' + r.id] : null;
-  if(fix){ const j = rk.findIndex(d=>d.base === fix); if(j >= 0) return { d: rk[j], v: j, total: rk.length, fixa:true }; }
-  const sem = _gerSemana(dk).idx;
-  const v = _gerIndice(rk.length, r.id, diaIdx, sem, X.modo, opt.off || 0, X.marmitas);
-  return { d: rk[v], v, total: rk.length };
-}
-function _gerOffPessoal(mid, dk, chave, fora){
-  const n = nutriConfig(); const X = _gerCtxPessoal();
-  const sem = _gerSemana(dk).seg;
-  return ((n.trocasDia || {})[dk + '|' + mid] || 0) + ((X.modo === 'repetir' && !_gerLeve(mid)) ? ((n.trocasSem || {})[sem + '|' + mid] || 0) : 0) + (fora || 0) + ((n.trocas || {})[chave] || 0);
-}
-
-// ---------- famPrato novo: monta o prato em todos os caminhos ----------
-const GER_P_SOZINHO = { refeicoes:[], seed:0, trocas:{}, dias:{}, horas:{}, cardapio:{}, veg:false, lac:false, glu:false, economico:true, compensa:false, casa:false, __sozinho:true };
-famPrato = function(r, diaIdx, P, n, idxSlot, dk){
-  dk = dk || nutriKeyDia(diaIdx);
-  const comp = !P.__sozinho && famDaCasaNoDia(P, r.id, diaIdx, dk);
-  const chave = r.id + ((comp ? P.veg : n.vegetariano) ? 'v' : '');
-  const fora = (!comp && P && P.casa && P.refeicoes.includes(r.id)) ? famFora(dk, r.id) : 0;
-  let esc = null, X;
-  if(comp){
-    X = _gerCtxCasa(P);
-    esc = nutriGerEscolhe(r, diaIdx, dk, X, { seed: P.seed, off: (P.trocas||{})[chave] || 0, fixa:false });
-  } else {
-    X = _gerCtxPessoal();
-    esc = nutriGerEscolhe(r, diaIdx, dk, X, { seed: n.seed, off: _gerOffPessoal(r.id, dk, chave, fora) });
-  }
-  if(!esc){   // nenhum prato possível com as restrições: usa o primeiro da lista sem o que é proibido (aviso no plano)
-    const op = (r.opcoes||[])[0]; const itens0 = op.i.filter(([id])=>!X.H.has(id)).map(([id,q])=>[id,q]);
-    esc = { d:{ n: op.n + ' (adaptado)', i: itens0.length ? itens0 : [['legumes', 100]], base: op.n, trocas:[], pena:9 }, v:0, total:1, semOpcao:true };
-  }
-  const op = { n: esc.d.n, i: esc.d.i };
-  const eco = comp ? P.economico : n.economico;
-  const trocaId = id=>(eco && id==='azeite' && !X.H.has('oleo')) ? 'oleo' : id;
-  let itens = op.i.map(([id,q])=>[trocaId(id), q]);
-  let orig = itens.map(([id,q])=>[id,q]);
-  const cp = (comp && P.casa) ? _famComposicao(P, dk, r.id) : { x:[], add:[] };
-  if(cp.x.length) itens = itens.filter(([id])=>!cp.x.includes(id));
-  cp.add.forEach(a=>{ if(!a || !NUTRI_ALIMENTOS[a.id] || !(+a.q > 0)) return; const ex = itens.find(([id])=>id===a.id); if(ex) ex[1] += +a.q; else itens.push([a.id, +a.q]); });
-  if(!itens.length) itens = op.i.map(([id,q])=>[trocaId(id), q]);
-  // só para mim: o que eu nunca posso comer e o que tirei do prato do grupo
-  let soEu = [];
-  if(comp){
-    const meuH = _gerCtxPessoal().H; const tira = new Set([...(n.casaSem||[]), ...(((n.casaTira||{})[dk + '|' + r.id]) || [])]);
-    const antes = itens.length;
-    soEu = itens.filter(([id])=>meuH.has(id) || tira.has(id)).map(([id])=>id);
-    if(soEu.length && soEu.length < antes){ itens = itens.filter(([id])=>!soEu.includes(id)); orig = orig.filter(([id])=>!soEu.includes(id)); if(!orig.length) orig = itens.map(x=>x.slice()); }
-    else soEu = [];
-  }
-  const kc = l=>_gerKcal(l) || 1;
-  const k0 = kc(itens), k0orig = kc(orig);
-  const acrescentados = cp.add.filter(a=>a && NUTRI_ALIMENTOS[a.id] && +a.q > 0).map(a=>a.id);
-  const mudou = !!(comp && P.casa && (cp.x.some(id=>orig.some(([o])=>o===id)) || acrescentados.length));
-  const ger = { trocas: esc.d.trocas || [], base: esc.d.base, fixa: !!esc.fixa, semOpcao: !!esc.semOpcao, soEu };
-  window.__gerUlt = window.__gerUlt || {}; window.__gerUlt[dk + '|' + r.id] = ger;     // detalhes para a tela
-  return { comp, op, v: esc.v, total: esc.total, chave, eco, k0, k0orig, orig, itens, tirados: cp.x.slice(), acrescentados, mudou, fora, ger };
-};
-
-// ---------- o construtor: sozinho = grupo vazio; depois horários, pré-treino e dicas ----------
-const _nutriMontarPlanoB94 = window.nutriMontarPlano;
-window.nutriMontarPlano = function(diaIdx, dkData){
-  let pl;
-  const P0 = famParams();
-  if(!P0){
-    const fp = famParams; famParams = ()=>GER_P_SOZINHO;
-    try{ pl = _nutriMontarPlanoB94.apply(this, arguments); } finally { famParams = fp; }
-  } else pl = _nutriMontarPlanoB94.apply(this, arguments);
-  try{ if(pl && !pl.erro) _gerPosPlano(pl, diaIdx || nutriDiaSel(), dkData || nutriKeyDia(diaIdx || nutriDiaSel()), P0); }catch(e){ console.log('gerador (pós):', e); }
-  return pl;
-};
-function _gerPosPlano(pl, diaIdx, dk, P){
-  const a = avalDe(); const H = a ? avalHorarios(a) : {};
-  const ro = (a && a.rotina) || {};
-  pl.refeicoes.forEach(m=>{
-    const adm = m.compartilhada && P && (P.horas||{})[m.id] && /^\d{2}:\d{2}$/.test(P.horas[m.id]);
-    if(!adm && H[m.id] && !ro.turnos) m.hora = H[m.id];
-    if(ro.turnos && !adm) m.hora = 'conforme o turno';
-  });
-  // pré-treino: o lanche antes do horário de treino informado
-  const tr = _hmMin(ro.treino);
-  if(pl.treino && tr != null && !ro.turnos){
-    let alvo = null;
-    pl.refeicoes.forEach(m=>{ const h = _hmMin(m.hora); if(h == null) return; if(h <= tr - 30 && h >= tr - 180 && (!alvo || h > _hmMin(alvo.hora))) alvo = m; });
-    if(alvo && /lanche|ceia|cafe/.test(alvo.id)){
-      pl.refeicoes.forEach(m=>{ if(m.preTreino && m !== alvo){ m.preTreino = false; const r = NUTRI_REFEICOES.find(x=>x.id === m.id); if(r){ m.nome = r.nome; m.icone = r.icone; } } });
-      alvo.preTreino = true; alvo.nome = 'Pré-treino'; alvo.icone = '⚡';
-    }
-  }
-  // dicas da avaliação
-  if(a && a.feita){
-    const d = pl.dicas || (pl.dicas = []); const add = t=>{ if(!d.includes(t)) d.splice(Math.max(0, d.length - 1), 0, t); };
-    const b = a.bebidas || {};
-    if(b.refri && b.refri.f === 'dia') add('Você toma refrigerante todo dia: ele não entra no cardápio. Trocar por água com gás e limão ou refrigerante zero em parte dos dias já ajuda.');
-    if(b.alcool && (b.alcool.f === 'dia' || b.alcool.f === 'semana')) add('Bebida alcoólica tem calorias e atrapalha a recuperação do treino. Quando beber, registre e capriche na água.');
-    if(b.sucocx && b.sucocx.f === 'dia') add('Suco de caixinha/pó todo dia soma açúcar. A fruta inteira sacia mais.');
-    const g = (a.pref && a.pref.grupos) || {};
-    if(g.frutas === 'nunca') add('Sem frutas no cardápio: as fibras e vitaminas vêm dos legumes, verduras e feijão. Se quiser tentar alguma fruta, marque em Minha avaliação.');
-    const df = a.extras && a.extras.dific;
-    if(df === 'tempo') add('Pouco tempo: cozinhe arroz, feijão e proteína 2 vezes na semana e guarde em potes. O cardápio já prioriza pratos rápidos.');
-    if(df === 'noite') add('Fome à noite: não pule o lanche da tarde e deixe o jantar com proteína e legumes.');
-    if(df === 'doce') add('Vontade de doce: uma fruta depois do almoço ou do jantar costuma ajudar.');
-    if(df === 'fora') add('Comendo fora: monte o prato com metade de salada/legumes, uma porção de proteína do tamanho da palma da mão e o resto de arroz/feijão.');
-    if((a.pratica||{}).levaMarmita && !(a.pratica||{}).micro) add('Marmita sem micro-ondas: leve em pote térmico ou prefira pratos que ficam bons frios (salada com frango, wrap, cuscuz).');
-  }
-  const U = window.__gerUlt || {};
-  if(pl.refeicoes.some(m=>(U[dk + '|' + m.id] || {}).semOpcao)) (pl.dicas || []).unshift('Com todas as suas restrições, uma refeição ficou sem prato completo: confira e ajuste em Minha avaliação, ou procure um nutricionista.');
-}
-
-// ---------- "Outro prato" só no dia (pessoal) ----------
-const _nutriTrocarB94 = window.nutriTrocar;
-window.nutriTrocar = function(chave){
-  if(typeof mtTem === 'function' && !mtTem('alimentacao')) return mtPremiumAviso('alimentacao');
-  try{
-    const mid = String(chave).replace(/v$/,''); const d = nutriDiaSel(), dk = nutriKeyDia(d); const P = famParams();
-    const doGrupo = P && (famDaCasaNoDia(P, mid, d, dk) || (P.casa && famFora(dk, mid)));
-    if(!doGrupo){
-      const n = nutriConfig(); const X = _gerCtxPessoal();
-      if(X.modo === 'repetir' && !_gerLeve(mid)){ const s = _gerSemana(dk).seg; n.trocasSem = n.trocasSem || {}; n.trocasSem[s + '|' + mid] = (n.trocasSem[s + '|' + mid] || 0) + 1; }
-      else { n.trocasDia = n.trocasDia || {}; n.trocasDia[dk + '|' + mid] = (n.trocasDia[dk + '|' + mid] || 0) + 1; }
-      if(n.fixa) delete n.fixa[dk + '|' + mid];
-      try{ const dia = (state.nutriLog||{})[dk]; if(dia) delete dia[mid]; }catch(e){}
-      _gerPoda(n);
-      window.__nutriAbertos = window.__nutriAbertos || {}; window.__nutriAbertos[chave] = true;
-      saveData(); toast(X.modo === 'repetir' && !_gerLeve(mid) ? '🍱 Marmita da semana trocada.' : '🔄 Prato trocado só neste dia.');
-      return openNutri();
-    }
-  }catch(e){ console.log('trocar (gerador):', e); }
-  return _nutriTrocarB94.apply(this, arguments);
-};
-function _gerPoda(n){
-  const lim = chaveDia(new Date(Date.now() - 21*86400000));
-  ['trocasDia','fixa','casaTira'].forEach(k=>{ const o = n[k]; if(!o) return; Object.keys(o).forEach(x=>{ if(x.split('|')[0] < lim) delete o[x]; }); });
-  if(n.trocasSem) Object.keys(n.trocasSem).forEach(x=>{ if(x.split('|')[0] < chaveDia(new Date(Date.now() - 35*86400000))) delete n.trocasSem[x]; });
-}
-
-// ---------- repetir em outros dias / trocar de dia ----------
-function nutriDiasAbrir(mid){
-  const d0 = nutriDiaSel(); const hoje = (typeof getDayIdx === 'function') ? getDayIdx() : 1;
-  const pratos = []; for(let d=1; d<=7; d++){ const pl = nutriMontarPlano(d); const m = pl && !pl.erro ? pl.refeicoes.find(x=>x.id === mid) : null; pratos.push(m ? { d, prato:m.prato, comp:m.compartilhada, base:(window.__gerUlt||{})[nutriKeyDia(d) + '|' + mid] } : null); }
-  const meu = pratos[d0-1]; if(!meu) return;
-  window.__gerDias = { mid, d0, base: meu.base && meu.base.base };
-  const n = nutriConfig(); const temFix = Object.keys(n.fixa || {}).some(k=>k.endsWith('|' + mid));
-  $('modal-inner').innerHTML = `<h3>📅 ${escHtml(AVAL_SLOT_NOME[mid] || mid)}: outros dias</h3>
-    <p class="sub-p">Prato de ${NUTRI_DIAS[d0-1]}: <b>${escHtml(meu.prato)}</b></p>
-    <p class="sub-p">Toque em um dia para <b>repetir</b> este prato lá, ou use ⇄ para <b>trocar</b> os pratos dos dois dias.</p>
-    ${pratos.map(x=>{ if(!x || x.d === d0) return ''; const passado = x.d < hoje; const bloq = passado || x.comp;
-      return `<div class="mrow" style="${bloq ? 'opacity:.5' : ''}"><span class="n"><b>${NUTRI_DIAS[x.d-1]}</b><br><small style="color:var(--text-mute)">${escHtml(x.prato)}${x.comp ? ' · prato do grupo' : ''}${passado ? ' · já passou' : ''}</small></span>
-        ${bloq ? '' : `<span style="display:flex;gap:6px"><button class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="nutriDiasRepetir(${x.d})">Repetir</button><button class="btn btn-ghost" style="padding:6px 10px;font-size:12px" onclick="nutriDiasTrocar(${x.d})">⇄</button></span>`}</div>`; }).join('')}
-    ${temFix ? `<button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="nutriDiasLimpa()">↩️ Voltar ao automático (esta refeição, todos os dias)</button>` : ''}
-    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openNutri()">‹ Voltar</button>`;
-  $('modal-back').classList.add('on');
-}
-function nutriDiasRepetir(d){
-  const G = window.__gerDias; if(!G || !G.base) return; const n = nutriConfig(); n.fixa = n.fixa || {};
-  n.fixa[nutriKeyDia(d) + '|' + G.mid] = G.base; n.fixa[nutriKeyDia(G.d0) + '|' + G.mid] = G.base;
-  try{ const dia = (state.nutriLog||{})[nutriKeyDia(d)]; if(dia) delete dia[G.mid]; }catch(e){}
-  saveData(); toast(`📅 Repetido em ${NUTRI_DIAS[d-1]}.`); nutriDiasAbrir(G.mid);
-}
-function nutriDiasTrocar(d){
-  const G = window.__gerDias; if(!G || !G.base) return; const n = nutriConfig(); n.fixa = n.fixa || {};
-  nutriMontarPlano(d); const outro = ((window.__gerUlt||{})[nutriKeyDia(d) + '|' + G.mid] || {}).base; if(!outro) return;
-  n.fixa[nutriKeyDia(d) + '|' + G.mid] = G.base; n.fixa[nutriKeyDia(G.d0) + '|' + G.mid] = outro;
-  [d, G.d0].forEach(x=>{ try{ const dia = (state.nutriLog||{})[nutriKeyDia(x)]; if(dia) delete dia[G.mid]; }catch(e){} });
-  saveData(); toast(`⇄ ${NUTRI_DIAS[G.d0-1]} e ${NUTRI_DIAS[d-1]} trocados.`); nutriDiasAbrir(G.mid);
-}
-function nutriDiasLimpa(){ const G = window.__gerDias; if(!G) return; const n = nutriConfig(); Object.keys(n.fixa || {}).forEach(k=>{ if(k.endsWith('|' + G.mid)) delete n.fixa[k]; }); saveData(); nutriDiasAbrir(G.mid); }
-
-// ---------- tirar algo só para mim (refeição do grupo) ----------
-function nutriSoEuAbrir(mid){
-  const d = nutriDiaSel(), dk = nutriKeyDia(d); const n = nutriConfig();
-  // composição do prato do grupo SEM as minhas retiradas, para poder marcar/desmarcar
-  const sem = n.casaSem, tira = n.casaTira; n.casaSem = []; n.casaTira = {};
-  let m; try{ const pl = nutriMontarPlano(d); m = pl && !pl.erro ? pl.refeicoes.find(x=>x.id === mid) : null; } finally { n.casaSem = sem; n.casaTira = tira; }
-  if(!m) return;
-  const hoje = new Set(((n.casaTira||{})[dk + '|' + mid]) || []), sempre = new Set(n.casaSem || []);
-  const meuH = _gerCtxPessoal().H;
-  $('modal-inner').innerHTML = `<h3>🙅 Tirar só para mim</h3>
-    <p class="sub-p">${escHtml(m.prato)}: o item sai só do <b>seu</b> prato. As suas porções do resto sobem para manter as suas calorias. O prato dos outros não muda.</p>
-    ${m.itens.map(i=>{ const h = hoje.has(i.id), s = sempre.has(i.id), x = meuH.has(i.id);
-      return `<div class="mrow"><span class="n">${escHtml(i.nome)}${x ? '<br><small style="color:var(--text-mute)">fica fora para você pela sua avaliação</small>' : ''}</span>${x ? '' : `<span style="display:flex;gap:6px">
-        <button class="btn ${h ? 'btn-primary' : 'btn-ghost'}" style="padding:6px 10px;font-size:12px" onclick="nutriSoEu('${mid}','${i.id}','dia')">${h ? '✓ ' : ''}Hoje</button>
-        <button class="btn ${s ? 'btn-primary' : 'btn-ghost'}" style="padding:6px 10px;font-size:12px" onclick="nutriSoEu('${mid}','${i.id}','sempre')">${s ? '✓ ' : ''}Sempre</button></span>`}</div>`; }).join('')}
-    <p class="sub-mini">"Sempre": vale para qualquer refeição do grupo em que esse alimento aparecer.</p>
-    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openNutri()">‹ Voltar</button>`;
-  $('modal-back').classList.add('on');
-}
-function nutriSoEu(mid, fid, modo){
-  const n = nutriConfig(); const dk = nutriKeyDia(nutriDiaSel());
-  if(modo === 'sempre'){ n.casaSem = n.casaSem || []; const i = n.casaSem.indexOf(fid); if(i >= 0) n.casaSem.splice(i, 1); else n.casaSem.push(fid); }
-  else { n.casaTira = n.casaTira || {}; const k = dk + '|' + mid; const l = n.casaTira[k] = n.casaTira[k] || []; const i = l.indexOf(fid); if(i >= 0) l.splice(i, 1); else l.push(fid); if(!l.length) delete n.casaTira[k]; }
-  _nutriGerLimpa(); _gerPoda(n); saveData();
-  try{ if(typeof famAgendaEnvio === 'function' && famAtiva()) famAgendaEnvio(); }catch(e){}
-  nutriSoEuAbrir(mid);
-}
-
-// ---------- cardápio do mês (sequência de semanas) ----------
-function nutriMesAbrir(){
-  const hoje = new Date(); hoje.setHours(12,0,0,0);
-  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12); const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0, 12);
-  // semanas do mês = as que têm a quinta-feira dentro do mês (sempre 4 ou 5, sem semana pela metade repetida)
-  const segs = []; const s0 = new Date(ini); s0.setDate(s0.getDate() - ((s0.getDay() + 6) % 7));
-  for(let s = new Date(s0); s <= fim; s.setDate(s.getDate() + 7)){ const qui = new Date(s); qui.setDate(qui.getDate() + 3); if(qui.getMonth() === hoje.getMonth()) segs.push(new Date(s)); }
-  const n = nutriConfig(); const X = _gerCtxPessoal(); const P = famParams();
-  const slots = NUTRI_REFEICOES.filter(r=>(NUTRI_SHARE[n.refeicoes] || NUTRI_SHARE[5])[r.id] && !_gerLeve(r.id));
-  const M = { repetir:'mesma marmita na semana', alternar:'2–3 opções alternando', variar:'um prato por dia', tanto:'3 opções alternando' };
-  const semanas = segs.map((seg, w)=>{
-    const lin = slots.map(r=>{
-      const vistos = []; for(let k=0; k<7; k++){ const d = new Date(seg); d.setDate(d.getDate() + k); const dk = chaveDia(d);
-        let nome = null;
-        try{ const comp = P && famDaCasaNoDia(P, r.id, k+1, dk); const X2 = comp ? _gerCtxCasa(P) : X;
-          const e = nutriGerEscolhe(r, k+1, dk, X2, comp ? { seed:P.seed, off:(P.trocas||{})[r.id + (P.veg?'v':'')] || 0, fixa:false } : { seed:n.seed, off:_gerOffPessoal(r.id, dk, r.id + (n.vegetariano?'v':''), 0) });
-          nome = e ? e.d.n : null; }catch(err){}
-        if(nome && !vistos.includes(nome)) vistos.push(nome); }
-      return `<div style="font-size:12.5px;margin:4px 0"><b>${r.nome}:</b> <span style="color:var(--text-dim)">${vistos.map(escHtml).join(' · ') || '—'}</span></div>`;
-    }).join('');
-    const f = d=>d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }); const fimS = new Date(seg); fimS.setDate(fimS.getDate() + 6);
-    return `<div class="card" style="padding:12px 14px;margin:8px 0"><div style="font-size:12px;color:var(--text-mute);margin-bottom:4px">Semana ${w+1} · ${f(seg)} a ${f(fimS)}</div>${lin}</div>`;
-  }).join('');
-  $('modal-inner').innerHTML = `<h3>📅 Cardápio do mês</h3>
-    <p class="sub-p">${hoje.toLocaleDateString('pt-BR', { month:'long', year:'numeric' })} · ${M[X.modo] || ''}. Cada semana muda a escolha; a quantidade de cada dia aparece no cardápio do dia.</p>
-    <div style="max-height:60vh;overflow-y:auto">${semanas}</div>
-    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openNutri()">‹ Voltar</button>`;
-  $('modal-back').classList.add('on');
-}
-
-// ---------- botões novos no cardápio ----------
-mtGancho('openNutri', { depois(){
-  try{
-    const mi = $('modal-inner'); if(!mi || mi.querySelector('.av') || mi.querySelector('.av-apr') || !mi.querySelector('details.mealc')) return;
-    const d = nutriDiaSel(), hoje = (typeof getDayIdx === 'function') ? getDayIdx() : 1; if(d < hoje) return;
-    const pl = nutriMontarPlano(d); if(!pl || pl.erro) return;
-    pl.refeicoes.forEach(m=>{
-      const det = [...mi.querySelectorAll('details.mealc')].find(x=>(x.getAttribute('ontoggle')||'').includes("'" + m.chave + "'")); if(!det) return;
-      const mb = det.querySelector('.mb'); if(!mb || mb.querySelector('.ger-acoes')) return;
-      const g = (window.__gerUlt||{})[nutriKeyDia(d) + '|' + m.id] || {};
-      let h = '<div class="ger-acoes">';
-      if(g.trocas && g.trocas.length){ h += `<div class="ger-nota">🔁 Adaptado para você: ${g.trocas.map(([de, para])=>para ? `${escHtml(_gerCurto(para))} no lugar de ${escHtml(_gerCurto(de))}` : `sem ${escHtml(_gerCurto(de))}`).join(' · ')}</div>`; }
-      if(g.soEu && g.soEu.length) h += `<div class="ger-nota">🙅 Só no seu prato: sem ${g.soEu.map(id=>escHtml(_gerCurto(id))).join(', ')}</div>`;
-      if(g.fixa) h += `<div class="ger-nota">📅 Prato escolhido por você para este dia</div>`;
-      if(m.compartilhada) h += `<button class="btn btn-ghost btn-block" style="margin-top:8px;padding:9px;font-size:13px" onclick="nutriSoEuAbrir('${m.id}')">🙅 Tirar algo só para mim</button>`;
-      else h += `<button class="btn btn-ghost btn-block" style="margin-top:8px;padding:9px;font-size:13px" onclick="nutriDiasAbrir('${m.id}')">📅 Repetir em outros dias / trocar de dia</button>`;
-      h += '</div>';
-      const foot = mb.querySelector('.mfoot'); if(foot) foot.insertAdjacentHTML('afterend', h); else mb.insertAdjacentHTML('beforeend', h);
-    });
-    const lst = mi.querySelector('button[onclick="nutriListaCompras()"]');
-    if(lst && !mi.querySelector('#ger-mes')) lst.insertAdjacentHTML('afterend', `<button class="btn btn-ghost btn-block" id="ger-mes" style="margin:0 0 8px" onclick="nutriMesAbrir()">📅 Cardápio do mês</button>`);
-  }catch(e){ console.log('gerador (tela):', e); }
-}});
-
-// ---------- painel antigo "Ajustar plano" ↔ avaliação ----------
-mtGancho('nutriSet', { antes(k, v){
-  try{ const a = avalDe(); if(!a || !a.feita) return; const val = (v === true || v === 'true');
-    if(k === 'objetivo' && AVAL_OBJ_PLANO[a.obj] !== v) a.obj = v;
-    if(k === 'refeicoes'){ a.rotina = a.rotina || {}; a.rotina.refeicoes = parseInt(v, 10); }
-    if(k === 'vegetariano'){ a.restr = a.restr || {}; if(val && a.restr.dieta === 'onivoro') a.restr.dieta = 'vegetariano'; if(!val) a.restr.dieta = 'onivoro'; }
-    if(k === 'semLactose'){ a.restr = a.restr || {}; const l = a.restr.intol = a.restr.intol || []; const i = l.indexOf('lactose'); if(val && i < 0) l.push('lactose'); if(!val && i >= 0) l.splice(i, 1); }
-    if(k === 'semGluten'){ a.restr = a.restr || {}; const l = a.restr.intol = a.restr.intol || []; const i = l.indexOf('gluten'); if(val && i < 0) l.push('gluten'); if(!val && i >= 0) l.splice(i, 1); }
-    if(k === 'economico') a.orc = val ? 'economico' : (a.orc === 'economico' ? 'intermediario' : a.orc);
-    a.atualizada = Date.now(); _nutriGerLimpa();
-  }catch(e){} } });
-
-// ---------- casa: publica só a lista do que o prato compartilhado não pode ter ----------
-function _gerPublicavel(){
-  const a = avalDe(); if(!a || !a.feita || a.bloqueio) return { sx:[], sn:[], vg:false };
-  const C = _gerCtxPessoal();
-  // só alimentos que aparecem em algum prato (lista curta; não revela o motivo)
-  const usados = new Set(); NUTRI_REFEICOES.forEach(r=>[...(r.opcoes||[]), ...(r.veg||[])].forEach(op=>op.i.forEach(([id])=>usados.add(id))));
-  const sx = [...C.H].filter(id=>usados.has(id)).sort(), sn = [...C.S].filter(id=>usados.has(id)).sort();
-  return { sx, sn, vg: (a.restr||{}).dieta === 'vegano' };
-}
-(function(){
-  const _mp = window._famMeuPerfil; if(typeof _mp !== 'function') return;
-  window._famMeuPerfil = function(){ const o = _mp.apply(this, arguments); try{ const p = _gerPublicavel(); o.sx = p.sx; o.sn = p.sn; if(p.vg) o.vg = true; }catch(e){} return o; };
-  try{ _famMeuPerfil = window._famMeuPerfil; }catch(e){}
-})();
-// famEnviar compara só alguns campos: se sx/sn mudaram, força o envio
-const _famEnviarB94 = window.famEnviar;
-famEnviar = window.famEnviar = function(){
-  try{
-    if(famAtiva()){
-      const c = famCache(), uid = _famUid(); const ant = (c.perfis||{})[uid];
-      const p = _gerPublicavel(); const J = x=>JSON.stringify(x || []);
-      if(ant && (J(ant.sx) !== J(p.sx) || J(ant.sn) !== J(p.sn) || !!ant.vg !== !!p.vg)){ delete c.perfis[uid]; }
-      // administrador: orçamento e modo do prato do grupo seguem a avaliação dele
-      if(famSouAdm()){ const a = avalDe(); const cf = c.config || {}; const campos = {};
-        const modo = a && a.feita && a.pratica && a.pratica.modo; const orc = a && a.feita && a.orc;
-        if(modo && cf.modo !== modo){ campos['config.modo'] = modo; cf.modo = modo; }
-        if(orc && cf.orc !== orc){ campos['config.orc'] = orc; cf.orc = orc; }
-        if(Object.keys(campos).length){ c.config = cf; _famGuardaCache(c); _famAtualiza(campos); } }
-    }
-  }catch(e){ console.log('casa (sx):', e); }
-  return _famEnviarB94.apply(this, arguments);
-};
-// mudança de sx/sn/vg de alguém muda o prato compartilhado: redesenha
-const _famRestrB94 = _famRestricoesMudaram;
-_famRestricoesMudaram = function(doc, ant){
-  if(_famRestrB94(doc, ant)) return true;
-  const r = d=>Object.keys((d && d.perfis) || {}).sort().map(u=>{ const p = d.perfis[u] || {}; return u + ':' + JSON.stringify([p.sx||[], p.sn||[], !!p.vg]); }).join('|');
-  const mudou = r(doc) !== r(ant); if(mudou) _nutriGerLimpa(); return mudou;
-};
-mtGancho('saveData', { depois(){ try{ _gerCacheK = ''; }catch(e){} } });
-
-// ---------- troca de alimento (parte 59): grupos novos, respeita a avaliação; a lista de compras acompanha ----------
-const GER_SUB_CAT = { proteina:'proteinas', carbo:'carbo', leguminosa:'graos', fruta:'frutas', vegetal:'verduras', laticinio:'lat', gordura:'outros' };
-subCandidatos = window.subCandidatos = function(mid, fid, q0){
-  const g = _gerGrupoDe(fid); const G = GER_GRUPOS[g]; if(!G) return { cat:null, lista:[] };
-  const X = _gerCtxPessoal(); const fora = window.NUTRI_FORA_IDS || new Set();
-  const o = _subMacros(fid, q0); const ci = G.ci || 1;
-  const alvoNut = ci === 1 ? o.kcal : [0, 0, o.p, o.c, o.g][ci];
-  const lista = [...new Set([...(_gerLeve(mid) ? G.leve : G.prato), ...(_gerLeve(mid) ? [] : G.leve)])];
-  const out = [];
-  lista.forEach(id=>{
-    if(id === fid || X.H.has(id) || fora.has(id) || !NUTRI_ALIMENTOS[id]) return;
-    const f = NUTRI_ALIMENTOS[id]; const por = ci === 0 ? f[1] : f[ci]; if(!por || por <= 0) return;
-    const gramas = ci === 0 ? o.gramas : alvoNut / por * 100; const qB = f[5] ? gramas / f[5] : gramas;
-    if(!isFinite(qB) || qB <= 0) return;
-    const q = _subArredonda(id, qB); const s = _subMacros(id, q);
-    if(!f[5] && s.gramas > Math.max(400, o.gramas*3)) return;
-    if(f[5] && q > 4) return;
-    const dk = s.kcal - o.kcal, tolK = Math.max(25, o.kcal*0.2);
-    if(ci !== 0 && Math.abs(dk) > tolK) return;
-    if(g === 'proteina' && Math.abs(s.g - o.g) > Math.max(6, o.g*0.8)) return;
-    if((g === 'fruta' || g === 'carbo') && Math.abs(s.p - o.p) > Math.max(6, o.p)) return;
-    let pena = Math.abs(dk)/Math.max(1, o.kcal) + Math.abs(s.p - o.p)/40 + Math.abs(s.g - o.g)/25 + Math.abs(s.c - o.c)/80;
-    if(X.S.has(id)) pena += 2; if(X.R.has(id)) pena += 0.6; if(X.L.has(id)) pena -= 0.4;
-    out.push({ id, q, s, dk, pena });
-  });
-  out.sort((a,b)=>a.pena - b.pena);
-  return { cat: GER_SUB_CAT[g] || null, lista: out.slice(0, 5), o };
-};
-mtGancho('subAbrir', { depois(){ try{ const mi = $('modal-inner'); if(!mi) return; mi.querySelectorAll('.sub-mini').forEach(p=>{ p.innerHTML = p.innerHTML.replace('O cardápio e a lista de compras continuam iguais.', 'O cardápio dos outros dias continua igual; a lista de compras já conta a troca.'); }); }catch(e){} } });
-
-(function(){ if(document.getElementById('rc17-ger-css')) return; const s = document.createElement('style'); s.id = 'rc17-ger-css';
-  s.textContent = `.ger-acoes{margin-top:6px}.ger-nota{font-size:11.5px;color:var(--text-dim);line-height:1.45;margin-top:6px}`;
-  document.head.appendChild(s); })();
-Object.assign(window, { nutriGerEscolhe, nutriDiasAbrir, nutriDiasRepetir, nutriDiasTrocar, nutriDiasLimpa, nutriSoEuAbrir, nutriSoEu, nutriMesAbrir, _nutriGerLimpa });
-
-// "Trocas equivalentes" do plano: sem o que a pessoa nunca pode comer
-const _nutriEquivB94 = window.nutriEquivalencias;
-nutriEquivalencias = window.nutriEquivalencias = function(){
-  const L = _nutriEquivB94.apply(this, arguments);
-  try{ const H = _gerCtxPessoal().H; const nomes = [...H].map(id=>NUTRI_ALIMENTOS[id] && NUTRI_ALIMENTOS[id][0] + ':').filter(Boolean);
-    L.forEach(g=>{ g.l = g.l.filter(x=>!nomes.some(n=>x.startsWith(n))); }); }catch(e){}
-  return L;
-};
-// =====================================================================
 // 95. RC 18 — Etapa 1: correções críticas
 // ---------------------------------------------------------------------
 // 1) FIT/GPX/TCX: "object is not iterable" no detalhe da atividade depois de um dia.
@@ -28452,7 +26451,9 @@ function _mtFormasDasEtapas(mod, vis){
   return vis.map(s=>{
     const e = _mtSemVS(s && s.emo); if(e === _mtSemVS('✅')) return 'm';
     let k = (Object.keys(T).find(x=>_mtSemVS(x) === e) && T[Object.keys(T).find(x=>_mtSemVS(x) === e)]) || null;
-    if(!k || k === ant) k = MT_MF_RESERVA[mod].find(f=>f !== ant && !usadas.includes(f)) || MT_MF_RESERVA[mod].find(f=>f !== ant);
+    // RC 20: nunca volta ao primeiro objeto (parecia que a animação recomeçava). Sem objeto próprio ou repetido:
+    // um que ainda não apareceu; se todos já apareceram, o mais recente que não seja o atual.
+    if(!k || k === ant || usadas.includes(k)) k = MT_MF_RESERVA[mod].find(f=>f !== ant && !usadas.includes(f)) || usadas.slice().reverse().find(f=>f !== ant) || MT_MF_RESERVA[mod].find(f=>f !== ant);
     usadas.push(k); ant = k; return k;
   });
 }
@@ -28501,8 +26502,10 @@ if(typeof window.runBuildingScreen === 'function'){
         troca(fase, mtEsc(_mtFaseDe(mod, s))); troca(real, String(s.txt || ''));   // texto real da etapa (vem do app)
         pontos.forEach((p,j)=>{ p.classList.toggle('ok', j < i); p.classList.toggle('now', j === i); });
         if(ultimo){
-          setTimeout(()=>{ ov.classList.add('mf-pronto'); pontos.forEach(p=>{ p.classList.add('ok'); p.classList.remove('now'); }); }, 1050);
-          setTimeout(()=>{ meuFim = true; entrega(); }, MT_MONTA_FINAL + 1050);
+          // RC 20: o fim é sempre o M — também quando a última etapa não é a de "pronto" (recriar, dor, equipamento)
+          if((formas[i] || 'm') !== 'm') setTimeout(()=>{ morfo.para('m', 950); detalhes('m', 0); }, 1050);
+          setTimeout(()=>{ ov.classList.add('mf-pronto'); pontos.forEach(p=>{ p.classList.add('ok'); p.classList.remove('now'); }); }, (formas[i] || 'm') !== 'm' ? 2000 : 1050);
+          setTimeout(()=>{ meuFim = true; entrega(); }, MT_MONTA_FINAL + ((formas[i] || 'm') !== 'm' ? 2000 : 1050));
         } else setTimeout(()=>mostra(i + 1), MT_MONTA_PASSO);
       };
       if(vis.length) mostra(0); else { meuFim = true; }
@@ -28772,9 +26775,9 @@ s.textContent = `
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalidadeAbertura, mtModAutoLigar });
 // =====================================================================
-// 98. RC 18 — Etapa 4: sono de dias anteriores, personalidades e integração do Meta Assistente
+// 98. RC 18 — Etapa 4: personalidades e integração do Meta Assistente (RC 22: sem sono e alimentação)
 // ---------------------------------------------------------------------
-// 1) Sono: "Registrar outra noite" no histórico do sono (noites sem registro dos últimos 14 dias + qualquer data
+// 1) (RC 22: saiu) Sono: "Registrar outra noite" no histórico do sono (noites sem registro dos últimos 14 dias + qualquer data
 //    até 180 dias atrás). A noite é guardada no dia em que a pessoa ACORDOU (o mesmo critério de sempre, parte 76),
 //    e o formulário diz "noite de domingo (29/11) para segunda (30/11)". Usa o mesmo formulário e a mesma gravação
 //    (sonoRegistrar/sonoRegSalva, parte 81): não duplica noite, não mexe em outros dias, entra na junção entre
@@ -28785,7 +26788,7 @@ Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalida
 //    reais (analítico) ou a cobrança do plano da semana (direto). Frases de segurança (dor, médico, profissional,
 //    diagnóstico, gestação…) e números nunca são removidos nem alterados; cálculos e regras são os mesmos.
 // 3) Integração: novas regras no motor (parte 86), todas só com dados registrados e dizendo o que é estimativa:
-//    sono ruim + corrida forte hoje · pernas hoje + corrida de qualidade amanhã · cargas prontas para subir com
+//    [RC 22: saíram as de sono e água] sono ruim + corrida forte hoje · pernas hoje + corrida de qualidade amanhã · cargas prontas para subir com
 //    recuperação ruim (segura a progressão) · constância em várias frentes · água abaixo da meta nos dias anotados.
 //    Pergunta nova "Visão geral": sono, alimentação/água, musculação, corrida e recuperação, cada item marcado como
 //    registrado, estimado ou sem registro. A abertura do assistente não chama mais de "dia de descanso" o dia em que
@@ -28796,40 +26799,7 @@ Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalida
 //    (lista intercalada: dias seguidos trocam o tipo) e só repetem depois de passar por todas.
 // =====================================================================
 
-// ---------- 1. sono de dias anteriores ----------
-const _MT_DIAS_SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-function _sonoDkValida(dk){ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(dk||''))) return false; const hoje = _sonoHoje(); const lim = chaveDia(new Date(Date.now() - 180*86400000)); return dk <= hoje && dk >= lim; }
-function sonoNoiteTxt(dk){
-  const fim = new Date(dk + 'T12:00:00'), ini = new Date(fim.getTime() - 86400000);
-  const f = d=>d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
-  return `noite de ${_MT_DIAS_SEM[ini.getDay()]} (${f(ini)}) para ${_MT_DIAS_SEM[fim.getDay()]} (${f(fim)})`;
-}
-if(typeof window.sonoRegistrar === 'function'){
-  const _sonoRegRC17 = window.sonoRegistrar;
-  window.sonoRegistrar = function(dk){
-    if(dk && !_sonoDkValida(dk)){ toast(dk > _sonoHoje() ? 'Essa noite ainda não aconteceu.' : 'Dá para registrar noites dos últimos 180 dias.'); return; }
-    const r = _sonoRegRC17.apply(this, arguments);
-    try{ const d = dk || _sonoHoje(); const p = document.querySelector('#sono-reg > p.mt-muted'); if(p) p.innerHTML = `${d === _sonoHoje() ? 'Última noite' : 'Registro de uma noite anterior'}: <b>${sonoNoiteTxt(d)}</b>. Preencha só o que quiser.`; }catch(e){}
-    return r;
-  };
-}
-function sonoOutraNoite(v){ if(!v) return; window.__sonoDaLista = true; sonoRegistrar(v); }
-mtGancho('openSono', { depois(){
-  try{
-    const tela = $('sono-tela'); if(!tela || tela.querySelector('#sono-outra')) return;
-    const bt = [...tela.querySelectorAll('button.btn-primary')].find(b=>/sonoRegistrar\(\)/.test(b.getAttribute('onclick')||'')); if(!bt) return;
-    const falta = []; for(let i=1;i<=14;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); if(!sonoNoite(dk)) falta.push(dk); }
-    const hoje = _sonoHoje(), min = chaveDia(new Date(Date.now() - 180*86400000));
-    const box = document.createElement('div'); box.id = 'sono-outra';
-    box.innerHTML = `<details class="integ-sec sono-outra"${falta.length ? ' open' : ''}><summary>Registrar ou corrigir outra noite</summary>
-      ${falta.length ? `<p class="integ-mini">Noites sem registro nos últimos 14 dias (a noite fica no dia em que você acordou):</p><div class="sono-faltam">${falta.slice(0,8).map(dk=>{ const d = new Date(dk+'T12:00:00'); return `<button type="button" onclick="sonoOutraNoite('${dk}')">${d.toLocaleDateString('pt-BR',{ weekday:'short', day:'2-digit', month:'2-digit' })}</button>`; }).join('')}</div>` : '<p class="integ-mini">Todas as noites dos últimos 14 dias estão registradas. Toque numa noite da lista para corrigir.</p>'}
-      <label class="sono-data">Outra data (dia em que acordou)<input class="input mono" type="date" id="sono-outra-dt" min="${min}" max="${hoje}"></label>
-      <button type="button" class="btn btn-outline btn-block" style="margin-top:8px" onclick="sonoOutraNoite(document.getElementById('sono-outra-dt').value)">Abrir esta noite</button></details>`;
-    bt.after(box);
-    tela.querySelectorAll('.integ-item').forEach(b=>{ if(/sonoRegistrar\('/.test(b.getAttribute('onclick')||'')) b.addEventListener('click', ()=>{ window.__sonoDaLista = true; }, true); });
-  }catch(e){ console.log('sono (outra noite):', e); }
-}});
-mtGancho('sonoRegSalva', { depois(){ try{ if(window.__sonoDaLista && !document.querySelector('#modal-back.on')){ window.__sonoDaLista = false; setTimeout(()=>{ try{ openSono(); }catch(e){} }, 60); } }catch(e){} } });
+// ---------- 1. (RC 22) o registro de sono saiu do app ----------
 
 // ---------- 2. personalidades ----------
 const MA_PERSONAS = {
@@ -28851,7 +26821,9 @@ function mtPlanoSemana(){
   const out = { feitos:0, previstos:0, faltam:[] }; const hj = getDayIdx(); const ini = mtSemanaIni(Date.now());
   ['lift','run'].forEach(m=>{ const mod = state.modules[m]; if(!mod || !mod.plan) return; const st = (typeof planStartTs === 'function' && planStartTs(mod)) || 0;
     (mod.plan.workouts||[]).forEach(w=>{ if(w.dayIdx > hj) return; const dia = ini + (w.dayIdx-1)*86400000; if(st && dia < mtDia0(st)) return;
-      out.previstos++; let ok = false; try{ ok = !!entradaConcluidaSemana(w, m); }catch(e){}
+      let ok = false; try{ ok = !!entradaConcluidaSemana(w, m); }catch(e){}
+      if(w.dayIdx === hj && !ok) return;   // RC 20: o treino de HOJE só conta depois de feito (antes aparecia como "falta" o dia todo)
+      out.previstos++;
       const pul = (state.skips||[]).some(s=>s.module === m && mtDia0(s.at) === dia);
       if(ok) out.feitos++; else if(pul) out.previstos--; else out.faltam.push(m === 'lift' ? 'Treino ' + w.k : String(w.name||'corrida').split('(')[0].trim()); }); });
   return out;
@@ -28859,8 +26831,6 @@ function mtPlanoSemana(){
 function mtPersonaDados(){
   const L = [];
   try{ const P = mtPlanoSemana(); if(P.previstos) L.push(`${P.feitos} de ${P.previstos} treinos do plano até hoje nesta semana`); }catch(e){}
-  try{ const n = _sonoUltimas(7).filter(o=>o.x && sonoMinDe(o.x) != null); L.push(n.length ? `sono médio ${sonoFmtMin(n.reduce((s,o)=>s + sonoMinDe(o.x), 0)/n.length)} (${n.length} de 7 noites registradas)` : 'sono: sem registro nos últimos 7 dias'); }catch(e){}
-  try{ const a = (state.agua||{})[chaveDia(new Date())]; if(a) L.push(`água hoje ${fmtL(a)} L de ${fmtL(aguaMeta())} L (meta estimada)`); }catch(e){}
   return L;
 }
 function mtPersonaRedige(html, ctx){
@@ -28889,7 +26859,7 @@ function mtPersonaRedige(html, ctx){
     const D = mtPersonaDados(); if(D.length) out += `<br><br><span style="font-size:12px;opacity:.85">Base: ${D.map(mtEsc).join(' · ')}.</span>`;
   }
   const umaVez = k=>{ const d = String(mtDia0()); if(mtLS('mt_pers_' + k) === d) return false; mtLS('mt_pers_' + k, d); return true; };
-  if(p === 'direto' && !alerta && !(ctx && ctx.curto) && umaVez('direto')){
+  if(p === 'direto' && !alerta && !(ctx && ctx.curto) && !/n[ãa]o foi registrado|Duas op[çc][õo]es/.test(plano) && umaVez('direto')){   // RC 20: não repete a cobrança logo depois da observação de falta
     try{ const P = mtPlanoSemana(); if(P.previstos && P.feitos < P.previstos) out += `<br><br><b>Plano da semana: ${P.feitos} de ${P.previstos} feitos até hoje.</b> Falta: ${P.faltam.slice(0,3).map(mtEsc).join(', ')}. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.`;
       else if(P.previstos && P.feitos >= P.previstos) out += `<br><br>Plano da semana em dia (${P.feitos} de ${P.previstos}). Mantenha.`; }catch(e){}
   }
@@ -28943,14 +26913,7 @@ if(typeof window._mtMotorCalc === 'function'){
     const R = _motCalcRC17.apply(this, arguments);
     try{
       const S = R.sinais; const C = mtContextoHoje(); const tem = id=>S.find(s=>s.id === id);
-      const sono = typeof sonoSinal === 'function' ? sonoSinal() : null;
-      const noites = (typeof _sonoUltimas === 'function' ? _sonoUltimas(3) : []).filter(o=>o.x && sonoRuim(o.x));
-      // sono ruim (registrado) + corrida forte hoje
-      if(C.runHoje && C.runForte && noites.length >= 2 && !tem('sono_corrida')){
-        S.push({ id:'sono_corrida', nivel:'atencao', mod:'run', hoje:true, titulo:'Noites ruins e corrida forte hoje',
-          texto:'Comece leve. Se depois de 15 minutos ainda estiver pesado, faça o treino todo em ritmo confortável — a sessão forte rende mais com sono em dia.',
-          motivos: noites.map(o=>`${sonoNoiteTxt(o.dk)}: ${sonoMinDe(o.x) != null ? sonoFmtMin(sonoMinDe(o.x)) : 'sem duração'}${o.x.qs ? ' (qualidade estimada)' : ''}`).concat([`hoje no plano: ${C.runW.name}`]), estimado: noites.some(o=>o.x.qs) });
-      }
+      const noites = [];   // RC 22: o sono saiu do app
       // pernas hoje + corrida de qualidade amanhã
       const amanha = _mtRunAmanha();
       if(C.liftHoje && amanha && (C.gruposLiftHoje||[]).some(g=>MT_GRUPO_PERNA.test(g)) && !tem('pernas_amanha')){
@@ -28963,24 +26926,9 @@ if(typeof window._mtMotorCalc === 'function'){
       const recRuim = noites.length >= 2 || !!tem('esforco_seguido') || _mtRelatouCansaco(3);
       if(ev && recRuim){
         ev.nivel = 'info'; ev.titulo = ev.titulo.replace('prontos para subir', 'prontos para subir — mas segure por enquanto').replace('pronto para subir', 'pronto para subir — mas segure por enquanto');
-        ev.texto = 'Você fechou o topo da faixa nesses exercícios, mas a recuperação dos últimos dias está abaixo do normal. Mantenha a carga atual e suba quando sono e disposição voltarem ao seu normal.';
+        ev.texto = 'Você fechou o topo da faixa nesses exercícios, mas a recuperação dos últimos dias está abaixo do normal. Mantenha a carga atual e suba quando a disposição voltar ao seu normal.';
         ev.motivos = ev.motivos.concat([noites.length >= 2 ? `${noites.length} das últimas 3 noites registradas foram ruins` : tem('esforco_seguido') ? 'vários dias seguidos com esforço alto' : 'cansaço relatado nos últimos 3 dias']);
       }
-      // constância em várias frentes (só com dados registrados)
-      const P = mtPlanoSemana();
-      const sono7 = (typeof _sonoUltimas === 'function' ? _sonoUltimas(7) : []).filter(o=>o.x).length;
-      let alim7 = 0; for(let i=0;i<7;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); const ag = (state.agua||{})[dk]; const nl = (state.nutriLog||{})[dk]; if(ag || (nl && Object.values(nl).some(x=>x === true || (x && x.ok)))) alim7++; }
-      if(P.previstos >= 2 && P.feitos >= P.previstos && sono7 >= 5 && alim7 >= 4 && !tem('constancia')){
-        S.push({ id:'constancia', nivel:'positivo', mod:null, hoje:false, titulo:'Constância em várias frentes',
-          texto:'Treinos do plano em dia, sono registrado e alimentação acompanhada na mesma semana. É essa combinação que sustenta a evolução.',
-          motivos:[`plano: ${P.feitos} de ${P.previstos} até hoje`, `sono: ${sono7} de 7 noites registradas`, `alimentação/água anotadas em ${alim7} de 7 dias`], estimado:false });
-      }
-      // água abaixo da meta nos dias anotados (dia sem anotação não conta como "não bebeu")
-      try{ const meta = aguaMeta(); const dias = []; for(let i=1;i<=7;i++){ const v = (state.agua||{})[chaveDia(new Date(Date.now() - i*86400000))]; if(v) dias.push(v); }
-        if(dias.length >= 4 && dias.filter(v=>v < meta*0.5).length >= 4 && !tem('agua_baixa'))
-          S.push({ id:'agua_baixa', nivel:'info', mod:null, hoje:false, titulo:'Água abaixo da meta nos dias anotados',
-            texto:'Nos dias em que você anotou a água, ficou abaixo da metade da meta. Deixe uma garrafa à vista nos dias de treino; a meta é uma estimativa pelo seu peso.',
-            motivos:[`${dias.filter(v=>v < meta*0.5).length} de ${dias.length} dias anotados abaixo de ${fmtL(meta*0.5)} L`], estimado:true }); }catch(e){}
       const ordem = { atencao:0, info:1, positivo:2 };
       S.sort((a,b)=>(ordem[a.nivel] - ordem[b.nivel]) || ((b.hoje?1:0) - (a.hoje?1:0)));
     }catch(e){ console.log('motor (RC 18):', e); }
@@ -28990,12 +26938,6 @@ if(typeof window._mtMotorCalc === 'function'){
 // visão geral (pergunta nova): cada área com a origem do dado
 function mtVisaoGeralHTML(){
   const L = []; const lin = (tit, txt, origem)=>L.push(`<b>${tit}</b> · ${txt} <span style="font-size:11.5px;opacity:.75">(${origem})</span>`);
-  try{ const n = _sonoUltimas(7).filter(o=>o.x); const m = n.filter(o=>sonoMinDe(o.x) != null);
-    if(!n.length) lin('Sono', 'nenhuma noite registrada nos últimos 7 dias', 'sem registro');
-    else lin('Sono', `${n.length} de 7 noites registradas${m.length ? `, média de ${sonoFmtMin(m.reduce((s,o)=>s+sonoMinDe(o.x),0)/m.length)}` : ''}${n.filter(o=>sonoRuim(o.x)).length ? `, ${n.filter(o=>sonoRuim(o.x)).length} ruim(ns)` : ''}`, n.some(o=>o.x.qs) ? 'registrado; algumas qualidades estimadas' : 'registrado'); }catch(e){}
-  try{ let dias = 0, ref = 0; for(let i=0;i<7;i++){ const dk = chaveDia(new Date(Date.now() - i*86400000)); const nl = (state.nutriLog||{})[dk]; const k = nl ? Object.values(nl).filter(x=>x === true || (x && x.ok)).length : 0; if(k){ dias++; ref += k; } }
-    const ag = []; for(let i=0;i<7;i++){ const v = (state.agua||{})[chaveDia(new Date(Date.now() - i*86400000))]; if(v) ag.push(v); }
-    lin('Alimentação', dias || ag.length ? `${ref} refeição(ões) marcada(s) em ${dias} dia(s)${ag.length ? `; água anotada em ${ag.length} dia(s), média ${fmtL(ag.reduce((a,b)=>a+b,0)/ag.length)} L (meta estimada ${fmtL(aguaMeta())} L)` : ''}` : 'nada anotado nos últimos 7 dias — não marcar não quer dizer que não comeu', dias || ag.length ? 'registrado' : 'sem registro'); }catch(e){}
   const ini = Date.now() - 7*86400000; const H = mtHist().filter(x=>x.at >= ini);
   const lf = H.filter(x=>x._t === 'musculacao'); const grupos = [...new Set(lf.flatMap(x=>x.parts||[]))];
   lin('Musculação', lf.length ? `${lf.length} treino(s) em 7 dias${grupos.length ? `: ${grupos.slice(0,5).join(', ').toLowerCase()}` : ''}` : 'nenhum treino em 7 dias', lf.length ? 'registrado' : 'sem registro');
@@ -29004,7 +26946,7 @@ function mtVisaoGeralHTML(){
   try{ const M = mtMotor(); const at = M.sinais.filter(s=>s.nivel === 'atencao');
     lin('Recuperação', at.length ? at.map(s=>s.titulo.toLowerCase()).join('; ') : 'nada nos registros pede ajuste agora', M.dados.estimadas14 ? `esforço de ${M.dados.estimadas14} atividade(s) estimado` : 'registrado'); }catch(e){}
   try{ const P = mtPlanoSemana(); if(P.previstos) lin('Plano da semana', `${P.feitos} de ${P.previstos} treinos feitos até hoje`, 'registrado'); }catch(e){}
-  return `<b>Visão geral dos últimos 7 dias</b><br>${L.join('<br>')}<br><br><span style="font-size:12px;opacity:.8">Só uso o que você registrou. Onde não há registro, eu não suponho nada. Não é avaliação médica.</span>`;
+  return `<b>Visão geral dos últimos 7 dias</b><br>${L.join('<br>')}<br><br><span style="font-size:12px;opacity:.8">Só uso o que você registrou. Não é avaliação médica.</span>`;
 }
 try{
   MA_ANSWERS.visao = mtVisaoGeralHTML;
@@ -29124,11 +27066,6 @@ if(typeof window.contextualQuote === 'function'){
 
 (function(){ if(document.getElementById('rc18-e4-css')) return; const s = document.createElement('style'); s.id = 'rc18-e4-css';
 s.textContent = `
-.sono-outra summary{font-weight:700}
-.sono-faltam{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
-.sono-faltam button{min-height:38px;padding:8px 12px;border-radius:12px;border:1px dashed var(--border-strong,var(--border));background:var(--surface);color:var(--text);font:600 13px/1.2 inherit;cursor:pointer;text-transform:capitalize}
-.sono-data{display:block;margin-top:6px;font-size:12.5px;color:var(--text-dim)}
-.sono-data input{width:100%;margin-top:4px}
 .ma-pers-bt{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-dim);font:700 12px/1 inherit;cursor:pointer}
 .ma-pers-bt svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .ma-pers{display:block;width:100%;text-align:left;margin:8px 0 0;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
@@ -29138,9 +27075,9 @@ s.textContent = `
 .ma-pers span{display:block;font-size:12.5px;line-height:1.4;color:var(--text-dim);margin-top:3px}
 .ma-pers i{display:block;font-size:12.5px;line-height:1.4;color:var(--text);margin-top:6px;font-style:italic;opacity:.85}
 `; document.head.appendChild(s); })();
-Object.assign(window, { sonoNoiteTxt, sonoOutraNoite, MA_PERSONAS, mtPersona, mtPersonaRedige, mtPersonaEscolher, mtPersonaTela, mtPlanoSemana, mtVisaoGeralHTML, mtAvisoImportante, MT_FRASES });
+Object.assign(window, { MA_PERSONAS, mtPersona, mtPersonaRedige, mtPersonaEscolher, mtPersonaTela, mtPlanoSemana, mtVisaoGeralHTML, mtAvisoImportante, MT_FRASES });
 // =====================================================================
-// 99. RC 18 — Etapa 5: conceito de carga (halteres, barra, máquina, um lado) e conquistas secretas de hábito
+// 99. RC 18 — Etapa 5: conceito de carga (halteres, barra, máquina, um lado)
 // ---------------------------------------------------------------------
 // 1) CONCEITO DA CARGA (o que o aluno digita no campo "kg"):
 //      dois halteres (supino/rosca/desenvolvimento com halteres): o peso de UM halter — 10 kg em cada mão = 10;
@@ -29154,17 +27091,7 @@ Object.assign(window, { sonoNoiteTxt, sonoOutraNoite, MA_PERSONAS, mtPersona, mt
 //    diz qual peso informar (cabeçalho e dica no registro de séries) e o card diz "por halter".
 //    mtCargaInfo(exId) → { modo, cab, dica, fator }. "fator" = quantas vezes a carga registrada se repete no
 //    movimento (2 para dois halteres). É informativo: nenhum cálculo do app usa o fator, para não dobrar volume.
-// 2) CONQUISTAS SECRETAS de hábito (só aparecem depois de ganhas, como as outras secretas):
-//      sono: 7 noites seguidas registradas no próprio dia · horário de dormir regular (10 de 14 noites, variação
-//      ≤ 30 min) · voltou a registrar o sono depois de 7+ dias e manteve 3 noites;
-//      alimentação: refeições marcadas 7 dias seguidos · meta de água em 5 de 7 dias · 5 frutas/verduras/legumes
-//      diferentes anotados em 14 dias;
-//      integração: semana com o plano em dia e 5+ noites registradas · corrida e musculação do plano completas na
-//      mesma semana · semana com plano, sono e alimentação acompanhados.
-//    Critérios objetivos, sem premiar dormir pouco, treinar demais ou comer menos (nada conta horas mínimas/máximas
-//    de sono, calorias ou volume extra). Contra registro falso: sequência de sono/refeições só conta o que foi anotado
-//    no próprio dia ou na manhã seguinte (preencher a semana inteira de uma vez não desbloqueia). Cada uma aparece
-//    uma vez, pela fila de conquistas de sempre (sem notificação extra).
+// 2) (RC 22) As conquistas secretas de hábito de sono e alimentação saíram junto com esses módulos.
 // =====================================================================
 
 // ---------- 1. carga ----------
@@ -29208,80 +27135,6 @@ if(typeof window.mtsDeHistorico === 'function'){
   };
 }
 
-// ---------- 2. conquistas secretas de hábito ----------
-const MT_CQ_HABITO = [
-  { id:'sec_sono_diario', name:'Diário do Sono', desc:'Registrou o sono por 7 noites seguidas', g:'calendar' },
-  { id:'sec_sono_regular', name:'Relógio em Dia', desc:'Foi dormir em horário regular em 10 de 14 noites', g:'hourglass' },
-  { id:'sec_sono_volta', name:'De Volta à Rotina', desc:'Voltou a registrar o sono depois de uma pausa e manteve 3 noites', g:'uturn' },
-  { id:'sec_prato_7', name:'Prato Acompanhado', desc:'Marcou as refeições por 7 dias seguidos', g:'calcheck' },
-  { id:'sec_agua_5', name:'Hidratação em Dia', desc:'Bateu a meta de água em 5 de 7 dias', g:'batt' },
-  { id:'sec_colorido', name:'Prato Colorido', desc:'Anotou 5 frutas, verduras ou legumes diferentes em 14 dias', g:'clover' },
-  { id:'sec_treino_sono', name:'Treino e Descanso', desc:'Semana com o plano em dia e 5 noites de sono registradas', g:'shieldheart' },
-  { id:'sec_duas_frentes', name:'Duas Frentes', desc:'Completou a corrida e a musculação do plano na mesma semana', g:'hybrid' },
-  { id:'sec_tres_frentes', name:'Tudo em Sintonia', desc:'Semana com treino, sono e alimentação acompanhados', g:'target' }
-];
-(function(){
-  try{
-    MT_CQ_HABITO.forEach(c=>{
-      if(!TROPHIES.some(t=>t.id === c.id)) TROPHIES.push({ secret:true, id:c.id, emoji:'✨', name:c.name, desc:c.desc, cat:'geral' });
-      if(typeof TROPHY_ICO === 'object' && !TROPHY_ICO[c.id]) TROPHY_ICO[c.id] = [TROPHY_GLYPH[c.g] ? c.g : 'medal'];
-    });
-  }catch(e){ console.log('conquistas de hábito:', e); }
-})();
-const _cqDk = i=>chaveDia(new Date(Date.now() - i*86400000));
-// anotado "na hora": no próprio dia ou até o meio-dia seguinte (o sono é anotado na manhã em que acordou)
-function _cqNaHora(dk, em){ if(!em) return false; const fim = new Date(dk + 'T12:00:00').getTime() + 24*3600e3; return em <= fim; }
-function _cqSequenciaSono(n){
-  let seq = 0, melhor = 0;
-  for(let i=0;i<30;i++){ const dk = _cqDk(i); const x = sonoNoite(dk);
-    if(x && _cqNaHora(dk, x.em)){ seq++; melhor = Math.max(melhor, seq); } else if(i > 0 || x) seq = 0; }
-  return melhor >= n;
-}
-function _cqRefeicoesDia(dk){ const d = (state.nutriLog||{})[dk]; if(!d) return 0; return Object.values(d).filter(x=>x === true || (x && x.ok)).length; }
-function mtConquistasHabito(){
-  const out = [];
-  try{
-    // sono
-    if(typeof sonoNoite === 'function'){
-      if(_cqSequenciaSono(7)) out.push('sec_sono_diario');
-      const hs = []; for(let i=0;i<14;i++){ const x = sonoNoite(_cqDk(i)); if(x && x.dor){ let m = _sonoMin(x.dor); if(m != null){ if(m < 12*60) m += 1440; hs.push(m); } } }
-      if(hs.length >= 10){ const md = hs.reduce((a,b)=>a+b,0)/hs.length; const dp = Math.sqrt(hs.reduce((t,v)=>t + (v-md)**2, 0)/hs.length); if(dp <= 30) out.push('sec_sono_regular'); }
-      // voltou: 3 noites seguidas recentes, antes delas 7+ dias sem nenhuma noite, e antes disso já havia registros
-      const tem = i=>!!sonoNoite(_cqDk(i));
-      for(let a=0;a<10;a++){ if(tem(a) && tem(a+1) && tem(a+2)){ let vazio = 0, j = a+3; while(j < 60 && !tem(j)){ vazio++; j++; } if(vazio >= 7 && j < 60){ out.push('sec_sono_volta'); } break; } }
-    }
-    // alimentação
-    let seqR = 0, melhorR = 0; for(let i=0;i<30;i++){ if(_cqRefeicoesDia(_cqDk(i)) >= 2){ seqR++; melhorR = Math.max(melhorR, seqR); } else if(i > 0) seqR = 0; }
-    if(melhorR >= 7) out.push('sec_prato_7');
-    try{ const meta = aguaMeta(); let ok = 0; for(let i=0;i<7;i++){ if(((state.agua||{})[_cqDk(i)]||0) >= meta) ok++; } if(ok >= 5) out.push('sec_agua_5'); }catch(e){}
-    try{ const vistos = new Set(); for(let i=0;i<14;i++){ const d = (state.nutriLog||{})[_cqDk(i)] || {}; Object.values(d).forEach(m=>(m && Array.isArray(m.add) ? m.add : []).forEach(a=>{ const c = typeof nutriCatDe === 'function' ? String(nutriCatDe(a.id)||'') : ''; if(/fruta|verdura|legume|hortali/i.test(c)) vistos.add(a.id); })); }
-      if(vistos.size >= 5) out.push('sec_colorido'); }catch(e){}
-    // integração (semana corrente ou a anterior, fechada)
-    const semana = desloc=>{
-      const ini = mtSemanaIni(Date.now()) - desloc*7*86400000, fim = ini + 7*86400000; const hj = desloc ? 7 : getDayIdx();
-      const r = { liftP:0, liftF:0, runP:0, runF:0, sono:0, alim:0 };
-      ['lift','run'].forEach(m=>{ const mod = state.modules[m]; if(!mod || !mod.plan) return; const st = (typeof planStartTs === 'function' && planStartTs(mod)) || 0;
-        (mod.plan.workouts||[]).forEach(w=>{ if(w.dayIdx > hj) return; const dia = ini + (w.dayIdx-1)*86400000; if(st && dia < mtDia0(st)) return;
-          const feito = (mod.history||[]).some(h=>String(h.id) === String(w.k) && h.at >= ini && h.at < fim);
-          if(m === 'lift'){ r.liftP++; if(feito) r.liftF++; } else { r.runP++; if(feito) r.runF++; } }); });
-      for(let t = ini; t < Math.min(fim, Date.now() + 1); t += 86400000){ const dk = chaveDia(new Date(t)); if(typeof sonoNoite === 'function' && sonoNoite(dk)) r.sono++; if(_cqRefeicoesDia(dk) || (state.agua||{})[dk]) r.alim++; }
-      r.completa = desloc > 0; return r;
-    };
-    [semana(1), semana(0)].forEach(S=>{
-      const planoOk = (S.liftP + S.runP) >= 2 && S.liftF >= S.liftP && S.runF >= S.runP;
-      if(S.completa && planoOk && S.sono >= 5) out.push('sec_treino_sono');
-      if(S.completa && S.liftP >= 2 && S.runP >= 2 && S.liftF >= S.liftP && S.runF >= S.runP) out.push('sec_duas_frentes');
-      if(S.completa && planoOk && S.sono >= 5 && S.alim >= 5) out.push('sec_tres_frentes');
-    });
-  }catch(e){ console.log('conquistas de hábito (cálculo):', e); }
-  return [...new Set(out)];
-}
-mtGancho('checkTrophies', { depois(){ try{ mtConquistasHabito().forEach(id=>{ if(!(state.trophies||[]).includes(id)) unlockTrophy(id); }); }catch(e){} } });
-// sono e alimentação não passam pelo registro de treino: confere quando eles são salvos
-mtGancho('sonoRegSalva', { depois(){ try{ checkTrophies(); }catch(e){} } });
-if(typeof window.sonoRapido === 'function') mtGancho('sonoRapido', { depois(){ try{ checkTrophies(); }catch(e){} } });
-if(typeof window.aguaAdd === 'function') mtGancho('aguaAdd', { depois(){ try{ checkTrophies(); }catch(e){} } });
-if(typeof window.nutriMarcarHome === 'function') mtGancho('nutriMarcarHome', { depois(){ try{ checkTrophies(); }catch(e){} } });
 
 // ---------- chaves locais pessoais novas da RC 18 (não passam para outra conta no mesmo aparelho) ----------
 try{ ['mt_mod_sugerida'].forEach(k=>{ if(!MT_LOCAL_PESSOAL.includes(k)) MT_LOCAL_PESSOAL.push(k); }); ['mt_pers_','mt_aviso_ma_'].forEach(p=>{ if(!MT_LOCAL_PESSOAL_PREFIXOS.includes(p)) MT_LOCAL_PESSOAL_PREFIXOS.push(p); }); }catch(e){}
@@ -29289,7 +27142,7 @@ try{ ['mt_mod_sugerida'].forEach(k=>{ if(!MT_LOCAL_PESSOAL.includes(k)) MT_LOCAL
 (function(){ if(document.getElementById('rc18-e5-css')) return; const s = document.createElement('style'); s.id = 'rc18-e5-css';
 s.textContent = `.sl-carga-dica{margin:4px 0 8px;padding:8px 10px;border-radius:10px;background:rgba(var(--primary-rgb),.08);font-size:12.5px;line-height:1.4;color:var(--text)}`;
 document.head.appendChild(s); })();
-Object.assign(window, { mtCargaInfo, mtConquistasHabito, MT_CQ_HABITO });
+Object.assign(window, { mtCargaInfo });
 // =====================================================================
 // 990. RC 19 — Temporadas de Natal e Ano Novo: regras do tema, aviso e abertura
 // ---------------------------------------------------------------------
@@ -29947,3 +27800,1431 @@ s.textContent = `
 .cp-nota{display:block;margin-top:4px;font-size:12px;color:var(--text-dim)}
 `; document.head.appendChild(s); })();
 Object.assign(window, { cpSituacao, cpBase, cupomPromoResgatar, openCuponsPromo, cupomPromoCriar, cupomPromoStatus, cupomPromoEditar, cupomPromoSalvarEdicao, cupomPromoExcluir, cupomPromoUsos, _cpNorm });
+// =====================================================================
+// 992. RC 20 — Musculação: próximo grupo sozinho, ordem pessoal do treino e tempo de treino com pausa
+// ---------------------------------------------------------------------
+// 1) PRÓXIMO GRUPO SOZINHO: ao SALVAR o registro que completa um grupo (todos os exercícios do grupo registrados
+//    hoje), o grupo fecha e o próximo grupo pendente (na ordem da tela) abre, com rolagem suave até ele. Só no
+//    salvar de verdade (closeSetLog(true) com séries) — abrir/olhar/cancelar não conta. Nada é bloqueado: a pessoa
+//    abre e fecha qualquer grupo (toggleBloco, igual), volta a um concluído e treina na ordem que quiser.
+//    Desligável em "Ordem do treino" (state.prefs.treinoAvanco; ligado por padrão).
+// 2) ORDEM PESSOAL: "↕ Organizar" na tela do treino abre a lista de grupos e, dentro de cada grupo, os
+//    exercícios, com a alça ⠿ (o mesmo arrasto do "Personalizar início"). Salvo em state.treinoOrdem[treino] =
+//    { g:[grupos], ex:{ grupo:[ids] } }. É só a ORDEM DE APRESENTAÇÃO: o plano (w.exercises), séries, cargas,
+//    histórico, substituições e ids não mudam. Exercício novo/substituído fica no lugar original dele.
+//    "Voltar à ordem original" apaga só a ordem salva.
+// 3) TEMPO DE TREINO (state.liftSessao, salvo na conta e no aparelho):
+//    • começa no momento em que a pessoa abriu o registro do PRIMEIRO exercício salvo do dia (o mesmo instante
+//      que a versão anterior usava), ou antes, se ela tocar "Começar agora" (ex.: para contar o aquecimento);
+//    • conta direto durante séries, descansos e trocas de exercício (não pausa sozinho por inatividade);
+//    • "Pausar"/"Continuar" opcionais; o tempo pausado é descontado. Registrar um exercício com o tempo pausado
+//      retoma a contagem (e avisa);
+//    • sair da tela, trocar de aba, bloquear o celular ou fechar o app não perde nada: são horários salvos;
+//    • no "Salvar treino": duração = tempo contado sem as pausas (history.duration), mais durationTotal e
+//      pausaMin. Se passou de 3 h (treino esquecido aberto), o app PERGUNTA qual tempo usar — não decide sozinho;
+//    • sessão de outro dia é descartada (o treino não salvo continua como antes).
+// =====================================================================
+const _tgChave = g => String(g).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/s$/,'');
+// grupos do treino na ordem original, com a mesma regra de agrupamento da tela (renderLiftBlocksBase, Beta 37)
+function mtTreinoGrupos(w){
+  const groups = {}, rotulo = {}, ordem = [];
+  ((w && w.exercises) || []).forEach(ex=>{
+    const g0 = (ex.sub||'').split(/[\s\/]/)[0] || 'Principal', k = _tgChave(g0);
+    if(!rotulo[k] || (g0.length > rotulo[k].length && /s$/.test(g0))) rotulo[k] = g0;
+    if(!groups[k]){ groups[k] = []; ordem.push(k); } groups[k].push(ex);
+  });
+  return ordem.map(k=>({ g:rotulo[k], exs:groups[k] }));
+}
+const _twk = w => String(w.k || w.dayIdx);
+function _toOrdem(wk){ return ((state.treinoOrdem || {})[wk]) || null; }
+// aplica a ordem salva só aos itens conhecidos; desconhecidos (novos/substituídos) ficam no lugar deles
+function _toAplica(lista, salvo, id){
+  if(!Array.isArray(salvo) || !salvo.length) return lista;
+  const conhecidos = lista.filter(x=>salvo.includes(id(x))).sort((a,b)=>salvo.indexOf(id(a)) - salvo.indexOf(id(b)));
+  let k = 0; return lista.map(x=>salvo.includes(id(x)) ? conhecidos[k++] : x);
+}
+function mtTreinoOrdenado(w){
+  const G = mtTreinoGrupos(w), o = _toOrdem(_twk(w)); if(!o) return G;
+  return _toAplica(G, o.g, x=>x.g).map(x=>({ g:x.g, exs:_toAplica(x.exs, (o.ex || {})[x.g], e=>e.id) }));
+}
+function _tgHoje(){ const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); }
+function _tgExFeito(ex){
+  const h = _tgHoje();
+  if((state.progress[ex.id] || []).some(p=>{ const d = new Date(p.date); d.setHours(0,0,0,0); return !p.sid && d.getTime() === h && p.sets && p.sets.length > 0; })) return true;
+  try{ return !!(typeof curSessionDoneEntry !== 'undefined' && curSessionDoneEntry && (curSessionDoneEntry.exercisesDone || []).some(e=>e.id === ex.id)); }catch(e){ return false; }
+}
+const _tgGrupoFeito = grp => grp.exs.length > 0 && grp.exs.every(_tgExFeito);
+function _tgTreinoDoEx(exId){
+  const L = state.modules.lift; if(!L || !L.plan) return null;
+  let w = null; try{ w = currentSelectedWorkout(L); }catch(e){}
+  if(w && (w.exercises || []).some(e=>e.id === exId)) return w;
+  return (L.plan.workouts || []).find(x=>(x.exercises || []).some(e=>e.id === exId)) || null;
+}
+
+// ---------- tempo de treino ----------
+function _tsDia(){ try{ return chaveDia(new Date()); }catch(e){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; } }
+function mtSessao(){
+  const s = state.liftSessao; if(!s) return null;
+  if(s.dia !== _tsDia() || !(s.inicio > 0)){ state.liftSessao = null; return null; }
+  if(!Array.isArray(s.pausas)) s.pausas = [];
+  return s;
+}
+function mtSessaoIniciar(wk, inicio, origem){
+  const s = mtSessao(); if(s) return s;
+  const agora = Date.now(), t = (inicio > 0 && inicio <= agora && _tsDiaDe(inicio) === _tsDia()) ? inicio : agora;
+  state.liftSessao = { dia:_tsDia(), wk:String(wk || ''), inicio:t, pausas:[], pausadoDesde:null, origem:origem || 'registro' };
+  saveData(); _tsAtualiza(); return state.liftSessao;
+}
+function _tsDiaDe(ms){ try{ return chaveDia(new Date(ms)); }catch(e){ return ''; } }
+function mtSessaoTempos(s, agora){
+  agora = agora || Date.now();
+  const total = Math.max(0, agora - s.inicio);
+  const pausa = (s.pausas || []).reduce((t,p)=>t + Math.max(0, (p.ate||0) - (p.de||0)), 0) + (s.pausadoDesde ? Math.max(0, agora - s.pausadoDesde) : 0);
+  return { total, pausa, efetivo:Math.max(0, total - pausa) };
+}
+function mtSessaoPausar(){ const s = mtSessao(); if(!s || s.pausadoDesde) return; s.pausadoDesde = Date.now(); saveData(); _tsAtualiza(); toast('⏸ Tempo do treino pausado'); }
+function mtSessaoContinuar(silencioso){ const s = mtSessao(); if(!s || !s.pausadoDesde) return; s.pausas.push({ de:s.pausadoDesde, ate:Date.now() }); s.pausadoDesde = null; saveData(); _tsAtualiza(); if(!silencioso) toast('▶ Tempo do treino retomado'); }
+function mtSessaoComecar(wk){ mtSessaoIniciar(wk, Date.now(), 'manual'); toast('⏱ Tempo do treino começou'); }
+function _tsFmt(ms){ const m = Math.floor(ms/60000), h = Math.floor(m/60), mm = m % 60, ss = Math.floor(ms/1000) % 60; return h ? `${h}h ${String(mm).padStart(2,'0')}m` : `${mm}m ${String(ss).padStart(2,'0')}s`; }   // "14m 02s" (não parece hora do dia)
+const _tsMin = ms => { const m = Math.round(ms/60000); return m >= 60 ? `${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}` : `${m} min`; };
+function _mtTreinoBarra(w){
+  const wk = _twk(w), s = mtSessao();
+  let tempo;
+  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa ao registrar o primeiro exercício</small></span></span>
+      <button type="button" class="trc-b" onclick="mtSessaoComecar('${wk}')">Começar agora</button>`;
+  else if(s.pausadoDesde) tempo = `<span class="trc-t trc-pausa"><span class="trc-ico">⏸</span><span><b id="trc-v">${_tsFmt(mtSessaoTempos(s).efetivo)}</b><small>pausado</small></span></span>
+      <button type="button" class="trc-b trc-prim" onclick="mtSessaoContinuar()">Continuar</button>`;
+  else tempo = `<span class="trc-t trc-on"><span class="trc-ico">⏱</span><span><b id="trc-v">${_tsFmt(mtSessaoTempos(s).efetivo)}</b><small>em treino</small></span></span>
+      <button type="button" class="trc-b" onclick="mtSessaoPausar()">Pausar</button>`;
+  return `<div class="trc" id="trc">${tempo}<button type="button" class="trc-b trc-org" onclick="mtTreinoOrganizar('${wk}')" aria-label="Organizar a ordem do treino">↕ Organizar</button></div>`;
+}
+function _tsAtualiza(){
+  const el = document.getElementById('trc'); if(!el) return;
+  try{ const L = state.modules.lift; const w = currentSelectedWorkout(L); if(w) el.outerHTML = _mtTreinoBarra(w); }catch(e){}
+}
+if(!window.__tsInt) window.__tsInt = setInterval(()=>{
+  try{ if(document.hidden) return; const v = document.getElementById('trc-v'); const s = state && mtSessao(); if(v && s && !s.pausadoDesde) v.textContent = _tsFmt(mtSessaoTempos(s).efetivo); }catch(e){}
+}, 1000);
+
+// ---------- a tela do treino: ordem pessoal + barra de tempo ----------
+if(typeof window.renderLiftBlocksBase === 'function'){
+  const _rlbRC20 = window.renderLiftBlocksBase;
+  window.renderLiftBlocksBase = function(w){
+    try{
+      if(w && Array.isArray(w.exercises) && w.exercises.length){
+        const G = mtTreinoOrdenado(w);
+        const w2 = Object.assign({}, w, { exercises:G.reduce((a,x)=>a.concat(x.exs), []) });   // cópia: o plano não muda
+        return _mtTreinoBarra(w) + _rlbRC20.call(this, w2);
+      }
+    }catch(e){ console.log('treino (ordem):', e); }
+    return _rlbRC20.apply(this, arguments);
+  };
+}
+
+// ---------- registrar: começa o tempo e abre o próximo grupo ----------
+mtGancho('openSetLog', { depois(){ try{ if(typeof curLog !== 'undefined' && curLog && curLog.entry) curLog.__jaFeito = (curLog.entry.sets || []).length > 0; }catch(e){} try{ const s = mtSessao(); if(s && s.pausadoDesde){ mtSessaoContinuar(true); toast('▶ Tempo do treino retomado'); } }catch(e){} } });
+mtGancho('closeSetLog', {
+  antes(save){
+    window.__tgCSL = null;
+    try{
+      if(!save || typeof curLog === 'undefined' || !curLog) return;
+      const w = _tgTreinoDoEx(curLog.exId);
+      const c = { exId:curLog.exId, entry:curLog.entry, abriuEm:curLog.entry && curLog.entry.date, w };
+      // o grupo já estava completo ANTES deste registro? (o exercício aberto conta como feito só se já tinha
+      // séries salvas quando o registro foi aberto — as séries digitadas agora ainda não foram salvas)
+      if(w){ const G = mtTreinoOrdenado(w), gi = G.findIndex(x=>x.exs.some(e=>e.id === curLog.exId)); if(gi >= 0){ c.g = G[gi].g; c.antes = G[gi].exs.every(e=>e.id === curLog.exId ? !!curLog.__jaFeito : _tgExFeito(e)); } }
+      window.__tgCSL = c;
+    }catch(e){}
+  },
+  depois(save){
+    const c = window.__tgCSL; window.__tgCSL = null;
+    if(!save || !c || !c.entry || !(c.entry.sets || []).length) return;   // só registro salvo de verdade
+    try{ mtSessaoIniciar(c.w ? _twk(c.w) : '', c.abriuEm, 'registro'); }catch(e){}
+    try{
+      if(!c.w || c.g == null || c.antes || (state.prefs && state.prefs.treinoAvanco === false)) return;
+      const G = mtTreinoOrdenado(c.w), gi = G.findIndex(x=>x.g === c.g);
+      if(gi < 0 || !_tgGrupoFeito(G[gi])) return;
+      let prox = -1;
+      for(let i = 1; i < G.length; i++){ const j = (gi + i) % G.length; if(!_tgGrupoFeito(G[j])){ prox = j; break; } }
+      const wk = _twk(c.w); window.__blocosAbertos = window.__blocosAbertos || {};
+      G.forEach(x=>{ if(window.__blocosAbertos[wk+'|'+x.g] === undefined) window.__blocosAbertos[wk+'|'+x.g] = false; });   // o que a pessoa abriu continua aberto
+      window.__blocosAbertos[wk+'|'+c.g] = false;
+      if(prox >= 0) window.__blocosAbertos[wk+'|'+G[prox].g] = true;
+      if(state.ui && state.ui.tab === 'sessions') renderSessions();
+      if(prox >= 0){
+        toast(`✅ ${c.g} concluído · seguindo para ${G[prox].g}`);
+        const nome = G[prox].g;
+        requestAnimationFrame(()=>{ try{
+          const bl = [...document.querySelectorAll('#session-detail-slot .block')].find(b=>{ const n = b.querySelector('.block-name'); return n && n.childNodes[0] && String(n.childNodes[0].textContent).trim() === nome; });
+          if(!bl) return; const reduz = !(typeof mtMovimentoOk === 'function' ? mtMovimentoOk() : true);
+          bl.scrollIntoView({ behavior:reduz ? 'auto' : 'smooth', block:'start' });
+          bl.classList.add('tg-prox'); setTimeout(()=>bl.classList.remove('tg-prox'), 1600);
+        }catch(e){} });
+      }
+    }catch(e){ console.log('treino (próximo grupo):', e); }
+  }
+});
+
+// ---------- salvar treino: duração pelo tempo contado (e pergunta se ficou aberto demais) ----------
+const MT_TS_LONGO = 3*3600000;
+mtGancho('finishLiftWorkout', { depois(){
+  try{
+    window.__mtDurEscolha = null;
+    const s = mtSessao(), mi = document.getElementById('modal-inner'); if(!s || !mi || !document.querySelector('#modal-back.on')) return;
+    const bt = [...mi.querySelectorAll('.btn-primary')].pop(); if(!bt || mi.querySelector('.ts-res')) return;
+    const T = mtSessaoTempos(s);
+    let html = `<div class="ts-res"><div class="ts-l"><span>Tempo de treino</span><b>${_tsMin(T.efetivo)}</b></div>`;
+    if(T.pausa >= 60000) html += `<div class="ts-l ts-sub"><span>Sessão completa</span><span>${_tsMin(T.total)} · ${_tsMin(T.pausa)} em pausa</span></div>`;
+    if(T.efetivo > MT_TS_LONGO){
+      let plano = 0; try{ const w = (state.modules.lift.plan.workouts || []).find(x=>_twk(x) === s.wk) || currentSelectedWorkout(state.modules.lift); plano = (w && w.duration) || 0; }catch(e){}
+      window.__mtDurEscolha = null;
+      html += `<div class="ts-longo"><b>O treino ficou aberto por ${_tsMin(T.efetivo)}.</b> Qual tempo salvar?
+        <div class="ts-op" role="radiogroup">
+          <button type="button" class="ts-c on" data-v="medido" onclick="mtTsEscolhe(this)">${_tsMin(T.efetivo)} (contado)</button>
+          ${plano ? `<button type="button" class="ts-c" data-v="plano" onclick="mtTsEscolhe(this)">${plano} min (previsto)</button>` : ''}
+          <label class="ts-c ts-outro">Outro: <input type="number" min="1" max="600" inputmode="numeric" id="ts-min" placeholder="min" oninput="mtTsEscolhe(this)"></label>
+        </div></div>`;
+    }
+    html += `</div>`;
+    bt.insertAdjacentHTML('beforebegin', html);
+  }catch(e){ console.log('treino (tempo):', e); }
+}});
+function mtTsEscolhe(el){
+  document.querySelectorAll('.ts-op .ts-c').forEach(b=>b.classList.remove('on'));
+  if(el.tagName === 'INPUT'){ const v = Math.round(+el.value); el.closest('.ts-c').classList.add('on'); window.__mtDurEscolha = v > 0 ? Math.min(600, v) : null; return; }
+  el.classList.add('on'); window.__mtDurEscolha = el.dataset.v === 'plano' ? 'plano' : null;
+}
+if(typeof window.confirmLiftWorkout === 'function'){
+  const _clwRC20 = window.confirmLiftWorkout;
+  window.confirmLiftWorkout = function(k){
+    const mod = state.modules.lift, n0 = ((mod && mod.history) || []).length;
+    const s = mtSessao(), T = s ? mtSessaoTempos(s) : null, escolha = window.__mtDurEscolha; window.__mtDurEscolha = null;
+    const r = _clwRC20.apply(this, arguments);
+    try{
+      const h = (mod && mod.history) || [];
+      if(h.length > n0 && T){
+        const e = h[h.length - 1];
+        let min = Math.max(1, Math.round(T.efetivo / 60000));
+        if(escolha === 'plano') min = e.plannedDuration || e.duration;
+        else if(typeof escolha === 'number' && escolha > 0) min = escolha;
+        e.duration = min; e.durationTotal = Math.max(min, Math.round(T.total / 60000));
+        if(T.pausa >= 60000) e.pausaMin = Math.round(T.pausa / 60000);
+        e.tempoFonte = (escolha != null) ? 'aluno' : 'cronometro';
+        state.liftSessao = null; saveData();
+      }
+    }catch(e){ console.log('treino (salvar tempo):', e); }
+    return r;
+  };
+}
+
+// ---------- janela "Ordem do treino" ----------
+function mtTreinoOrganizar(wk){
+  const L = state.modules.lift; const w = ((L && L.plan && L.plan.workouts) || []).find(x=>_twk(x) === String(wk)); if(!w) return;
+  const G = mtTreinoOrdenado(w), alca = typeof PI_ALCA === 'string' ? PI_ALCA : '';
+  const linha = (id, nome, sub)=>`<div class="pi-row" data-ordem="${mtEsc(id)}">${alca}<span class="pi-txt"><b>${mtEsc(nome)}</b>${sub ? `<small>${mtEsc(sub)}</small>` : ''}</span></div>`;
+  $('modal-inner').classList.remove('modal-video');
+  $('modal-inner').innerHTML = `<h3>↕ Ordem do treino ${mtEsc(w.k || '')}</h3>
+    <p class="mt-muted" style="margin:0 0 10px;font-size:12.5px;line-height:1.5">Arraste pela alça <b>⠿</b>. Vale só para você e só muda a ordem na tela: o plano, as séries, as cargas e o histórico continuam iguais.</p>
+    <div class="arq-sub">Grupos</div>
+    <div class="card pi-lista" data-grupo="treino" data-tipo="g" data-wk="${mtEsc(wk)}">${G.map(x=>linha(x.g, x.g, `${x.exs.length} ${x.exs.length === 1 ? 'exercício' : 'exercícios'}`)).join('')}</div>
+    ${G.filter(x=>x.exs.length > 1).map(x=>`<div class="arq-sub">${mtEsc(x.g)}</div><div class="card pi-lista" data-grupo="treino" data-tipo="ex" data-g="${mtEsc(x.g)}" data-wk="${mtEsc(wk)}">${x.exs.map(e=>linha(e.id, e.name || e.id, e.sets ? `${e.sets} séries` : '')).join('')}</div>`).join('')}
+    <div class="card pi-lista" style="margin-top:12px"><label class="pi-row"><span class="pi-txt"><b>Abrir o próximo grupo sozinho</b><small>Quando você salva o último exercício de um grupo. Você continua abrindo qualquer grupo quando quiser.</small></span>
+      <input type="checkbox" class="pi-sw" ${(state.prefs && state.prefs.treinoAvanco === false) ? '' : 'checked'} onchange="mtTreinoAvancoPref(this.checked)"></label></div>
+    <button type="button" class="btn btn-ghost btn-block" style="margin-top:12px" onclick="mtTreinoOrdemPadrao('${mtEsc(wk)}')">Voltar à ordem original</button>
+    <button type="button" class="btn btn-primary btn-block" style="margin-top:8px" onclick="closeModal();if(state.ui.tab==='sessions')renderSessions()">Pronto</button>`;
+  $('modal-back').classList.add('on');
+  if(typeof _piArrasto === 'function') document.querySelectorAll('#modal-inner .pi-lista[data-grupo="treino"]').forEach(l=>_piArrasto(l));
+}
+if(typeof window._piSalvaOrdem === 'function'){
+  const _piSalvaRC20 = window._piSalvaOrdem;
+  window._piSalvaOrdem = function(lista){
+    if(!lista || lista.dataset.grupo !== 'treino') return _piSalvaRC20.apply(this, arguments);
+    const wk = lista.dataset.wk, ks = [...lista.querySelectorAll('[data-ordem]')].map(r=>r.dataset.ordem);
+    state.treinoOrdem = state.treinoOrdem || {}; const o = state.treinoOrdem[wk] = state.treinoOrdem[wk] || {};
+    if(lista.dataset.tipo === 'g') o.g = ks; else { o.ex = o.ex || {}; o.ex[lista.dataset.g] = ks; }
+    saveData(); if(state.ui && state.ui.tab === 'sessions') renderSessions();
+  };
+}
+function mtTreinoOrdemPadrao(wk){
+  if(state.treinoOrdem){ delete state.treinoOrdem[wk]; saveData(); }
+  toast('Ordem original do treino'); mtTreinoOrganizar(wk); if(state.ui && state.ui.tab === 'sessions') renderSessions();
+}
+function mtTreinoAvancoPref(v){ state.prefs = state.prefs || {}; state.prefs.treinoAvanco = !!v; saveData(); }
+
+(function(){ if(document.getElementById('rc20-treino-css')) return; const s = document.createElement('style'); s.id = 'rc20-treino-css';
+s.textContent = `
+.trc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:10px 12px;border-radius:14px;background:var(--surface,rgba(255,255,255,.04));border:1px solid var(--border,rgba(255,255,255,.08))}
+.trc-t{display:flex;align-items:center;gap:10px;flex:1 1 150px;min-width:0}
+.trc-t>span:last-child{display:grid;line-height:1.2;min-width:0}
+.trc-t b{font-size:16px;font-variant-numeric:tabular-nums}
+.trc-t small{font-size:11.5px;color:var(--text-dim)}
+.trc-ico{font-size:18px;width:24px;text-align:center}
+.trc-on b{color:var(--primary-2,var(--primary))}
+.trc-pausa b{color:var(--text-dim)}
+.trc-b{min-height:38px;padding:7px 12px;border-radius:999px;border:1px solid var(--border,rgba(255,255,255,.14));background:transparent;color:var(--text);font:700 12.5px/1 Outfit,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.trc-prim{background:var(--primary);border-color:var(--primary);color:var(--on-primary,#fff)}
+.trc-org{margin-left:auto}
+.block.tg-prox>.block-head{box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 60%,transparent) inset;transition:box-shadow .3s}
+.ts-res{margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--surface,rgba(255,255,255,.04));display:grid;gap:4px}
+.ts-l{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+.ts-l b{font-size:15px}
+.ts-sub{font-size:12px;color:var(--text-dim)}
+.ts-longo{margin-top:8px;font-size:13px;line-height:1.45}
+.ts-op{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ts-c{min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--border,rgba(255,255,255,.14));background:transparent;color:var(--text);font:600 12.5px/1.2 Outfit,system-ui,sans-serif;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.ts-c.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary) inset}
+.ts-outro input{width:64px;min-height:28px;border-radius:8px;border:1px solid var(--border,rgba(255,255,255,.2));background:transparent;color:var(--text);padding:2px 6px}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtTreinoGrupos, mtTreinoOrdenado, mtSessao, mtSessaoIniciar, mtSessaoTempos, mtSessaoPausar, mtSessaoContinuar, mtSessaoComecar, mtTreinoOrganizar, mtTreinoOrdemPadrao, mtTreinoAvancoPref, mtTsEscolhe });
+// =====================================================================
+// 993. RC 20 (Etapa 2) — Meta Assistente: voz de cada personalidade, cumprimento por período e iniciativa
+// ---------------------------------------------------------------------
+// Tudo local, sem servidor e sem custo. Nada aqui muda plano, cargas ou histórico: o assistente OBSERVA os
+// registros e OFERECE caminhos; quem decide é o aluno (botões).
+// 1) VOZ: cada personalidade tem frases próprias para os momentos principais (cumprimento, treino de hoje,
+//    treino feito, fechamento e as observações abaixo). O filtro da RC 18 (mtPersonaRedige) continua por cima.
+// 2) CUMPRIMENTO: uma vez por período (manhã 5–12h, tarde 12–18h, noite 18–5h). Abrir de novo no mesmo
+//    período não repete "Bom dia"; num período novo com a conversa retomada, chega um cumprimento curto.
+// 3) INICIATIVA (observações). Só com dado registrado; no máximo uma por abertura; cada uma uma vez:
+//    • falta    — treino do plano de ONTEM sem registro e sem "pular" (não em férias; não se já treinou hoje)
+//    • descanso — ontem foi "pular treino" ou houve relato de cansaço, e hoje tem treino
+//    • parado   — 3 a 5 dias sem nenhum treino (6+ continua com a mensagem de retomada que já existe)
+//    • cargas   — (Premium, como a pergunta "cargas estagnaram?") mesma melhor série em 4 treinos seguidos de
+//                 um exercício, num intervalo de 14+ dias. Não aparece se a recuperação está ruim ou se o
+//                 motor já indicou subir a carga
+//    • semana   — todos os treinos do plano da semana feitos
+//    Aparecem no balão do botão (quando não há aviso mais importante), na abertura do assistente ou no
+//    cumprimento do período. Botões: "Fazer hoje" (só abre o treino), "Hoje não", "Estou bem", "Ainda cansado"
+//    (usa o fluxo de cansaço que já existe e PERGUNTA antes de deixar leve), "Ver evolução" e "Não falar disso".
+// 4) CONTROLE: Personalidade › "Iniciativa do assistente" liga/desliga cada tipo, o cumprimento e tudo de uma
+//    vez (state.prefs.maProativo = { nada, off:{tipo:true} } — vai com a conta, sem regra nova no Firestore).
+// =====================================================================
+const MA_PER_ROTULO = { manha:'Bom dia', tarde:'Boa tarde', noite:'Boa noite' };
+function _maPeriodo(t){ const d = new Date(t == null ? Date.now() : t); const h = d.getHours();
+  const p = h >= 5 && h < 12 ? 'manha' : h >= 12 && h < 18 ? 'tarde' : 'noite';
+  const base = new Date(d); if(h < 5) base.setDate(base.getDate() - 1);   // madrugada é a noite do dia anterior
+  return { p, chave: chaveDia(base) + '|' + p, rotulo: MA_PER_ROTULO[p] }; }
+function _maK(k){ let u = ''; try{ u = (maThreadChave() || '').slice(13); }catch(e){} return 'mt_ma_' + u + '_' + k; }
+function _maProCfg(){ const c = (state.prefs && state.prefs.maProativo) || {}; return { nada: !!c.nada, off: Object.assign({}, c.off || {}) }; }
+function mtMaProLigado(tipo){ const c = _maProCfg(); if(tipo === 'saud') return !c.off.saud; return !c.nada && !c.off[tipo]; }
+function _maNome(){ try{ return mtEsc(maName()); }catch(e){ return 'atleta'; } }
+function _maTreinoTxt(mod, w){ return mod === 'lift' ? 'Treino ' + w.k + ' — ' + w.name : 'treino “' + String(w.name || 'corrida').split('(')[0].trim() + '”'; }
+const _maB = (txt, js, prim)=>`<button class="btn ${prim ? 'btn-primary' : 'btn-ghost'}" style="padding:9px 14px;font-size:13px;margin:3px 6px 3px 0" onclick="${js}">${txt}</button>`;
+
+// ---------- 1. voz de cada personalidade ----------
+const MA_VOZ = {
+  parceiro: {
+    saud:(s,n)=>`${s}, <b>${n}</b>! 👋 Que bom te ver.`,
+    retorno:n=>`De volta, <b>${n}</b>! 😊`,
+    hoje:t=>`💪 Hoje tem <b>${t}</b> no plano. Bora?`,
+    feito:()=>'✅ Treino de hoje feito. Mandou bem!',
+    fecho:()=>'É só perguntar ou tocar numa sugestão abaixo. 💪',
+    falta:(t)=>`Notei que o <b>${t}</b> de ontem não foi registrado. Aconteceu alguma coisa? Sem cobrança: se quiser, dá para fazer hoje.`,
+    descanso:(m)=>`Ontem você deu uma pausa${m}. Como você está hoje?`,
+    parado:(d)=>`Faz <b>${d} dias</b> desde o seu último treino. Tô aqui quando você quiser voltar — um treino leve já conta. 💙`,
+    cargas:(e,c,n)=>`Reparei que no <b>${e}</b> a sua melhor série está em <b>${c}</b> nos últimos ${n} treinos. Isso acontece! Se as séries estão saindo com folga, tenta 1 repetição a mais em cada série no próximo treino, antes de subir a carga.`,
+    semana:(f)=>`🏁 Semana do plano completa: <b>${f} de ${f}</b> treinos. Que semana!`,
+    fazer:t=>`Fechado! Abri o <b>${t}</b> para você. 💪`,
+    hojeNao:nx=>`Tranquilo! O plano segue normal.${nx ? ` Próximo: <b>${nx}</b>.` : ''}`,
+    bem:()=>'Que ótimo! Então bora pro treino de hoje. 💪',
+    desligado:()=>'Combinado, não falo mais disso. Se mudar de ideia, é em <b>Personalidade › Iniciativa do assistente</b>.'
+  },
+  direto: {
+    saud:(s,n)=>`${s}, ${n}. Vamos ao que importa.`,
+    retorno:n=>`${n}, de volta. Direto ao ponto:`,
+    hoje:t=>`Hoje: <b>${t}</b>. Está no plano.`,
+    feito:()=>'Treino de hoje: feito.',
+    fecho:()=>'Pergunte ou escolha uma opção abaixo.',
+    falta:(t)=>`O <b>${t}</b> de ontem não foi registrado. Duas opções: fazer hoje ou seguir o plano e deixar esse para trás.`,
+    descanso:(m)=>`Ontem foi descanso${m}. E hoje?`,
+    parado:(d,nx)=>`${d} dias sem treinar. O que importa agora é o próximo treino${nx ? `: <b>${nx}</b>` : ''}.`,
+    cargas:(e,c,n)=>`<b>${e}</b>: ${c} nos últimos ${n} treinos, sem evolução. No próximo, busque 1 repetição a mais por série. Fechou o topo da faixa com folga, suba a carga.`,
+    semana:(f)=>`Semana do plano: ${f} de ${f}. Completa.`,
+    fazer:t=>`Aberto: <b>${t}</b>.`,
+    hojeNao:nx=>`Entendido.${nx ? ` Próximo do plano: <b>${nx}</b>.` : ''} Não tente compensar tudo de uma vez.`,
+    bem:()=>'Então siga o plano de hoje.',
+    desligado:()=>'Feito. Não toco mais nesse assunto. Para reativar: <b>Personalidade › Iniciativa do assistente</b>.'
+  },
+  calmo: {
+    saud:(s,n)=>`${s}, ${n}. Que bom que você passou por aqui.`,
+    retorno:n=>`Oi de novo, ${n}.`,
+    hoje:t=>`Hoje o plano tem <b>${t}</b>. Faça no seu ritmo.`,
+    feito:()=>'Treino de hoje feito. Agora é recuperar bem.',
+    fecho:()=>'Quando quiser, pergunte ou toque numa sugestão abaixo.',
+    falta:(t)=>`Vi que o <b>${t}</b> de ontem ficou de fora. Tudo bem, imprevistos acontecem. Se fizer sentido, dá para fazer hoje, com calma. Se não, o plano segue normalmente.`,
+    descanso:(m)=>`Ontem foi dia de pausa${m}. Como você se sente hoje?`,
+    parado:(d)=>`Já são ${d} dias desde o último treino. Sem pressa e sem culpa: recomeçar leve é um bom caminho.`,
+    cargas:(e,c,n)=>`No <b>${e}</b>, a sua melhor série está em ${c} nos últimos ${n} treinos. Fases assim são normais. Com sono e alimentação em dia, tente 1 repetição a mais por série antes de pensar em subir a carga.`,
+    semana:(f)=>`Semana do plano completa (${f} de ${f}). Lembre de descansar bem também.`,
+    fazer:t=>`Abri o <b>${t}</b>. Faça no seu ritmo.`,
+    hojeNao:nx=>`Tudo bem. Descansar também faz parte.${nx ? ` O próximo do plano é <b>${nx}</b>.` : ''}`,
+    bem:()=>'Que bom. Então siga com o treino de hoje, no seu ritmo.',
+    desligado:()=>'Certo, não volto a esse assunto. Se quiser reativar, fica em <b>Personalidade › Iniciativa do assistente</b>.'
+  },
+  analitico: {
+    saud:(s,n)=>`${s}, ${n}. Resumo com base nos seus registros:`,
+    retorno:n=>`${n}, atualização:`,
+    hoje:t=>`Hoje no plano: <b>${t}</b>.`,
+    feito:()=>'Treino de hoje: registrado.',
+    fecho:()=>'Pergunte algo específico ou use uma sugestão abaixo.',
+    falta:(t,P)=>`Sem registro do <b>${t}</b> (ontem).${P && P.previstos ? ` Plano da semana: ${P.feitos} de ${P.previstos} feitos até hoje.` : ''} Fazer hoje recupera o volume da semana; seguir o plano mantém os dias de descanso como estão.`,
+    descanso:(m)=>`Ontem: descanso${m}. Como está a disposição hoje?`,
+    parado:(d)=>`${d} dias desde o último registro. Depois de uma pausa assim, vale começar com cargas um pouco abaixo do habitual.`,
+    cargas:(e,c,n,desde)=>`<b>${e}</b>: melhor série ${c} em ${n} treinos seguidos (desde ${desde}), sem progressão de carga nem de repetições. Próximo passo: +1 repetição por série; ao fechar o topo da faixa, subir a carga.`,
+    semana:(f)=>`Semana do plano: ${f}/${f} treinos (100%).`,
+    fazer:t=>`Aberto: <b>${t}</b>.`,
+    hojeNao:nx=>`Registrado: hoje sem o treino perdido.${nx ? ` Próximo do plano: <b>${nx}</b>.` : ''}`,
+    bem:()=>'Ok. Siga o plano de hoje.',
+    desligado:()=>'Desativado. Para reativar: <b>Personalidade › Iniciativa do assistente</b>.'
+  }
+};
+function mtMaVoz(){ let p = 'parceiro'; try{ p = mtPersona(); }catch(e){} return MA_VOZ[p] || MA_VOZ.parceiro; }
+
+// ---------- 2. observações ----------
+function _maHistMod(m){ return ((state.modules[m] || {}).history) || []; }
+function _maTreinouHoje(){ const h0 = mtDia0(); return ['lift','run'].some(m=>_maHistMod(m).some(x=>x.at >= h0)) || (state.atividades||[]).some(x=>(+x.at||0) >= h0); }
+function _maOntem(){ const h0 = mtDia0(); const d = new Date(h0); d.setDate(d.getDate() - 1); return d.getTime(); }
+function _maDayIdxDe(t){ const wd = new Date(t).getDay(); return wd === 0 ? 7 : wd; }
+function _maObsFalta(){
+  if(typeof vacationActive === 'function' && vacationActive()) return null;
+  if(_maTreinouHoje()) return null;
+  const ont = _maOntem(), di = _maDayIdxDe(ont);
+  for(const m of [state.active, state.active === 'lift' ? 'run' : 'lift']){
+    const mod = state.modules[m]; if(!mod || !mod.plan) continue;
+    const w = (mod.plan.workouts || []).find(x=>x.dayIdx === di); if(!w) continue;
+    const ini = (typeof planStartTs === 'function' && planStartTs(mod)) || mod.createdAt || 0;
+    if(ini && mtDia0(ini) > ont) continue;   // o plano começou depois de ontem
+    if((state.skips||[]).some(s=>s.module === m && mtDia0(s.at) === ont && skipEDoTreino(s, w))) continue;
+    if((mod.history||[]).some(h=>h.at >= ont && (h.id === w.k || h.dayIdx === w.dayIdx))) continue;
+    return { tipo:'falta', id:'falta_' + m + '_' + w.k + '_' + ont, mod:m, w, t:_maTreinoTxt(m, w) };
+  }
+  return null;
+}
+function _maTreinoHoje(){ for(const m of [state.active, state.active === 'lift' ? 'run' : 'lift']){ const mod = state.modules[m]; const w = mod && mod.plan ? (mod.plan.workouts||[]).find(x=>x.dayIdx === getDayIdx()) : null; if(w) return { mod:m, w }; } return null; }
+function _maObsDescanso(){
+  if(typeof vacationActive === 'function' && vacationActive()) return null;
+  if(_maTreinouHoje() || !_maTreinoHoje()) return null;
+  const ont = _maOntem(), h0 = mtDia0();
+  const pulou = (state.skips||[]).some(s=>mtDia0(s.at) === ont);
+  const cans = (state.relatosCansaco||[]).some(r=>{ const t = +r.at || +r || 0; return t >= ont && t < h0; });
+  if(!pulou && !cans) return null;
+  return { tipo:'descanso', id:'descanso_' + ont, motivo: cans ? ' (você contou que estava cansado)' : '' };
+}
+function _maObsParado(){
+  if(typeof vacationActive === 'function' && vacationActive()) return null;
+  if(!(state.modules.lift && state.modules.lift.plan) && !(state.modules.run && state.modules.run.plan)) return null;
+  const all = [..._maHistMod('lift'), ..._maHistMod('run')]; if(!all.length) return null;
+  const ult = Math.max(...all.map(x=>+x.at || 0)); const d = Math.floor((mtDia0() - mtDia0(ult)) / 86400000);
+  if(d < 3 || d > 5) return null;
+  return { tipo:'parado', id:'parado_' + mtDia0(ult), d };
+}
+function _maBest(s){ const m = /^\s*([\d.,]+)\s*kg\s*[×x]\s*(\d+)/i.exec(String(s||'')); if(!m) return null; const kg = parseFloat(m[1].replace(',', '.')); return kg > 0 ? { kg, reps:+m[2], txt: m[1].replace('.', ',') + ' kg × ' + m[2] } : null; }
+function mtMaCargasParadas(){
+  const H = _maHistMod('lift').slice().sort((a,b)=>a.at - b.at); const por = {};
+  H.forEach(h=>(h.exercisesDone||[]).forEach(e=>{ const b = _maBest(e.best); if(!b || !e.id) return; (por[e.id] = por[e.id] || { nome:e.name || e.id, l:[] }).l.push({ at:h.at, b }); }));
+  const out = [];
+  Object.entries(por).forEach(([id, o])=>{
+    const ult = o.l.slice(-4); if(ult.length < 4) return;
+    const a = ult[0].b; if(!ult.every(x=>x.b.kg === a.kg && x.b.reps <= a.reps)) return;
+    if(ult[3].at - ult[0].at < 14*86400000) return;
+    if(Date.now() - ult[3].at > 10*86400000) return;   // exercício que saiu do plano não conta
+    out.push({ id, nome:o.nome, best:a.txt, n:ult.length, desde:ult[0].at, ult:ult[3].at });
+  });
+  return out.sort((x,y)=>(y.ult - y.desde) - (x.ult - x.desde));
+}
+function _maObsCargas(){
+  try{ if(typeof mtTem === 'function' && !mtTem('assistente')) return null; }catch(e){ return null; }
+  try{ const M = mtMotor(); if(M.sinais.some(s=>s.id === 'evolucao_cargas' || s.id === 'sono_corrida' || s.id === 'esforco_seguido')) return null; }catch(e){}
+  try{ if(typeof _mtRelatouCansaco === 'function' && _mtRelatouCansaco(3)) return null; }catch(e){}
+  const L = mtMaCargasParadas().filter(x=>{ const v = +mtLS(_maK('cargas_' + x.id)) || 0; return Date.now() - v > 7*86400000; });
+  if(!L.length) return null; const x = L[0];
+  return { tipo:'cargas', id:'cargas_' + x.id + '_' + x.ult, ex:x };
+}
+function _maObsSemana(){
+  let total = 0; ['lift','run'].forEach(m=>{ const mod = state.modules[m]; if(mod && mod.plan) total += (mod.plan.workouts||[]).length; });
+  if(total < 2) return null;
+  let P; try{ P = mtPlanoSemana(); }catch(e){ return null; }
+  if(P.previstos < total || P.feitos < P.previstos) return null;
+  return { tipo:'semana', id:'semana_' + mtSemanaIni(Date.now()), f:P.feitos };
+}
+const MA_OBS_ORDEM = [['falta', _maObsFalta], ['descanso', _maObsDescanso], ['parado', _maObsParado], ['cargas', _maObsCargas], ['semana', _maObsSemana]];
+function _maVisto(id){ return !!mtLS(_maK('obs_' + id)); }
+function _maMarca(o){ if(!o) return; mtLS(_maK('obs_' + o.id), String(Date.now())); if(o.tipo === 'cargas') mtLS(_maK('cargas_' + o.ex.id), String(Date.now())); }
+// próxima observação ainda não mostrada (ou null). todas=true devolve a lista, para testes e diagnóstico.
+function mtMaObservacao(todas){
+  const L = [];
+  for(const [tipo, fn] of MA_OBS_ORDEM){
+    if(!mtMaProLigado(tipo)) continue;
+    let o = null; try{ o = fn(); }catch(e){ console.log('observação ' + tipo + ':', e); }
+    if(o && (todas || !_maVisto(o.id))){ if(!todas) return o; L.push(o); }
+  }
+  return todas ? L : null;
+}
+function _maProxTxt(){ try{ return maNextWorkout(); }catch(e){ return null; } }
+function mtMaObsHTML(o){
+  const V = mtMaVoz(); const off = `mtMaAcao('desliga','${o.tipo}')`;
+  if(o.tipo === 'falta'){ let P = null; try{ P = mtPlanoSemana(); }catch(e){}
+    return V.falta(mtEsc(o.t), P) + '<br><br>' + _maB('Fazer hoje', `mtMaAcao('fazer','${o.mod}','${mtEsc(String(o.w.k))}')`, true) + _maB('Hoje não', `mtMaAcao('hojenao')`) + _maB('Não falar de faltas', off); }
+  if(o.tipo === 'descanso') return V.descanso(o.motivo) + '<br><br>' + _maB('Estou bem', `mtMaAcao('bem')`, true) + _maB('Ainda cansado', `mtMaAcao('cansado')`) + _maB('Não perguntar isso', off);
+  if(o.tipo === 'parado'){ const nx = _maProxTxt(); return V.parado(o.d, nx ? mtEsc(nx) : '') + '<br><br>' + _maB('Ver treino de hoje', `mtMaAcao('treinos')`, true) + _maB('Não avisar disso', off); }
+  if(o.tipo === 'cargas'){ const x = o.ex; return V.cargas(mtEsc(x.nome), x.best, x.n, new Date(x.desde).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })) + '<br><br>' + _maB('Ver evolução', `mtMaAcao('evolucao','${mtEsc(x.id)}')`, true) + _maB('Não avisar de cargas', off); }
+  if(o.tipo === 'semana') return V.semana(o.f);
+  return '';
+}
+function mtMaObsBolha(o){
+  if(o.tipo === 'falta'){ const t = o.t.split(' — ')[0]; return `${t.charAt(0).toUpperCase() + t.slice(1)} de ontem ficou sem registro. Quer encaixar hoje?`; }
+  if(o.tipo === 'descanso') return 'Ontem foi descanso. Como você está hoje?';
+  if(o.tipo === 'parado') return `${o.d} dias sem treinar. Que tal voltar hoje?`;
+  if(o.tipo === 'cargas') return `${o.ex.nome}: mesma carga há ${o.ex.n} treinos. Tenho uma sugestão.`;
+  if(o.tipo === 'semana') return 'Semana do plano completa! 🏁';
+  return '';
+}
+
+// ---------- 3. ações dos botões (sempre escolha do aluno) ----------
+function _maDiz(eu, resp){ try{ if(eu) maThread.push({ who:'user', txt:eu }); renderAssistant(); maReply(resp); }catch(e){ console.log('assistente (ação):', e); } }
+function mtMaAcao(a, x, y){
+  const V = mtMaVoz();
+  if(a === 'fazer'){
+    const mod = state.modules[x]; const w = mod && mod.plan ? (mod.plan.workouts||[]).find(z=>String(z.k) === String(y)) : null; if(!w) return;
+    try{ maThread.push({ who:'user', txt:'Vou fazer hoje' }); maThread.push({ who:'bot', txt:V.fazer(mtEsc(_maTreinoTxt(x, w))) }); }catch(e){}
+    closeAssistant();
+    if(state.active !== x){ state.active = x; saveData(); }
+    goTab('sessions'); selectSession(w.k);
+    return;
+  }
+  if(a === 'hojenao'){ const nx = _maProxTxt(); return _maDiz('Hoje não', V.hojeNao(nx ? mtEsc(nx) : '')); }
+  if(a === 'bem') return _maDiz('Estou bem', V.bem());
+  if(a === 'cansado'){ let r = null; const th = _maTreinoHoje(), ant = state.active;
+    // o fluxo de cansaço olha só a modalidade ativa: se o treino de hoje é da outra, olha a dela
+    try{ if(th && th.mod !== ant) state.active = th.mod; r = maTired(); }catch(e){} finally { state.active = ant; } return _maDiz('Ainda estou cansado', (r && r.msg) || 'Entendi. Descansar hoje também é uma escolha válida.'); }
+  if(a === 'treinos'){ try{ maThread.push({ who:'user', txt:'Ver treino de hoje' }); }catch(e){} closeAssistant(); goTab('sessions'); return; }
+  if(a === 'evolucao'){ closeAssistant(); setTimeout(()=>{ try{ openExProgress(x); }catch(e){} }, 200); return; }
+  if(a === 'desliga'){ mtMaProDefine(x, false); return _maDiz('Não falar mais disso', V.desligado()); }
+}
+function mtMaProDefine(tipo, ligado){
+  state.prefs = state.prefs || {}; const c = _maProCfg();
+  if(tipo === 'tudo') c.nada = !ligado; else if(ligado) delete c.off[tipo]; else c.off[tipo] = true;
+  state.prefs.maProativo = { nada:c.nada, off:c.off }; saveData();
+}
+
+// ---------- 4. abertura, cumprimento e balão ----------
+function _maJaCumprimentou(){ return mtLS(_maK('saud')) === _maPeriodo().chave; }
+function _maMarcaCumprimento(){ mtLS(_maK('saud'), _maPeriodo().chave); }
+function _maSaudLinha(){ const V = mtMaVoz(), n = _maNome(); return _maJaCumprimentou() ? V.retorno(n) : V.saud(_maPeriodo().rotulo, n); }
+if(typeof window.maOpeningSummary === 'function'){
+  const _maAberturaE2 = window.maOpeningSummary;
+  window.maOpeningSummary = function(){
+    const t = _maAberturaE2.apply(this, arguments);
+    try{
+      if(typeof t !== 'string') return t;
+      const V = mtMaVoz(); let L = t.split('<br>');
+      if(/^(Bom dia|Boa tarde|Boa noite), /.test(L[0])) L[0] = _maSaudLinha();
+      L = L.map(l=>{
+        if(l === '✅ Você já treinou hoje — mandou bem!') return V.feito();
+        const m = /^💪 Hoje é dia de treino: <b>(.*)<\/b>\.$/.exec(l); if(m) return V.hoje(m[1]);
+        if(l === 'É só perguntar ou tocar numa sugestão abaixo. 💪') return V.fecho();
+        return l;
+      });
+      const o = mtMaObservacao();
+      if(o){
+        // a observação substitui a cobrança genérica da semana e o "percebi isso" (para não ficar comprido)
+        if(o.tipo === 'falta' || o.tipo === 'parado') L = L.filter(l=>!/^(🟡|🔴) /.test(l));
+        const i = L.findIndex(l=>/^🔎 <b>Percebi isso sobre você:<\/b>$/.test(l)); if(i >= 0) L.splice(i, 2);
+        const fim = L.length - 1; L.splice(fim, 0, mtMaObsHTML(o), ''); _maMarca(o);
+        L = L.join('<br>').replace(/(<br>){3,}/g, '<br><br>').split('<br>');
+      }
+      _maMarcaCumprimento();
+      return L.join('<br>');
+    }catch(e){ console.log('abertura (E2):', e); return t; }
+  };
+}
+// espera a conversa ficar parada (sem "digitando") antes de falar, para não atropelar outra mensagem
+function _maFala(html, tentativas){
+  tentativas = tentativas == null ? 24 : tentativas;
+  const modal = document.querySelector('#modal-back.on'); if(!modal) return;
+  if(tentativas > 0 && (maThread||[]).some(m=>m.typing || m.working)) return setTimeout(()=>_maFala(html, tentativas - 1), 350);
+  try{ maReply(html); }catch(e){}
+}
+mtGancho('openAssistant', {
+  antes(){
+    try{
+      window.__maE2 = null;
+      const n = (typeof maNudgeAtivo !== 'undefined') ? maNudgeAtivo : null;
+      if(n){ if(n._obs){ _maMarca(n._obs); } return; }
+      const ant = maLoadThread(); if(ant && ant.length) window.__maE2 = 'retoma';
+    }catch(e){}
+  },
+  depois(){
+    try{
+      if(window.__maE2 !== 'retoma') return; window.__maE2 = null;
+      const partes = [];
+      if(mtMaProLigado('saud') && !_maJaCumprimentou()){ partes.push(mtMaVoz().saud(_maPeriodo().rotulo, _maNome())); _maMarcaCumprimento(); }
+      const o = mtMaObservacao(); if(o){ partes.push(mtMaObsHTML(o)); _maMarca(o); }
+      if(partes.length) setTimeout(()=>_maFala(partes.join('<br><br>')), 1500);
+    }catch(e){ console.log('assistente (período):', e); }
+  }
+});
+if(typeof window.maNudge === 'function'){
+  const _maNudgeE2 = window.maNudge;
+  window.maNudge = function(){
+    const n = _maNudgeE2.apply(this, arguments);
+    try{
+      if(n && n.tone !== 'curio') return n;
+      if((state.ui && state.ui.nudgeSeen) === new Date().toDateString()) return n;
+      const o = mtMaObservacao(); if(!o) return n;
+      return { text: mtMaObsBolha(o), tone:'curio', dica:{ completa: mtMaObsHTML(o) }, _obs:o };
+    }catch(e){ return n; }
+  };
+}
+
+// ---------- 5. controle do aluno (na tela de personalidade) ----------
+const MA_PRO_ITENS = [
+  ['saud', 'Cumprimentar uma vez por período', 'Bom dia, boa tarde ou boa noite só na primeira conversa de cada período.'],
+  ['falta', 'Treinos que ficaram para trás', 'Quando o treino de ontem não foi registrado.'],
+  ['descanso', 'Perguntar como você está', 'No dia seguinte a um descanso ou a um relato de cansaço.'],
+  ['parado', 'Dias sem treinar', 'Depois de 3 a 5 dias sem nenhum treino.'],
+  ['cargas', 'Cargas paradas', 'Quando a melhor série de um exercício se repete há 4 treinos (Premium).'],
+  ['semana', 'Semana completa', 'Quando todos os treinos do plano da semana forem feitos.']
+];
+function _maProHTML(){
+  const c = _maProCfg();
+  const sw = (k, on, tit, sub, dis)=>`<button type="button" class="ma-ini${on ? ' on' : ''}" role="switch" aria-checked="${on}"${dis ? ' disabled' : ''} onclick="mtMaProAlterna('${k}')"><span><b>${tit}</b><small>${sub}</small></span><i aria-hidden="true"></i></button>`;
+  return `<div id="ma-ini"><h4>Iniciativa do assistente</h4>
+    <p class="integ-mini">O assistente pode puxar assunto com base nos seus registros. Ele só sugere — nunca muda o seu plano sozinho.</p>
+    ${sw('tudo', !c.nada, 'Puxar assunto sozinho', 'Desligado, ele só responde quando você pergunta.')}
+    ${MA_PRO_ITENS.map(([k,t,s])=>sw(k, k === 'saud' ? !c.off.saud : (!c.nada && !c.off[k]), t, s, k !== 'saud' && c.nada)).join('')}</div>`;
+}
+function mtMaProAlterna(k){ const c = _maProCfg(); const on = k === 'tudo' ? !c.nada : !c.off[k]; mtMaProDefine(k, !on); const el = document.getElementById('ma-ini'); if(el) el.outerHTML = _maProHTML(); }
+if(typeof window.mtPersonaTela === 'function'){
+  const _maPersTelaE2 = window.mtPersonaTela;
+  window.mtPersonaTela = function(){
+    const r = _maPersTelaE2.apply(this, arguments);
+    try{ const box = document.querySelector('#ma-persona'); const volta = box && box.querySelector('button.btn-ghost'); if(box && !box.querySelector('#ma-ini')){ const d = document.createElement('div'); d.innerHTML = _maProHTML(); (volta ? volta.before(d.firstElementChild) : box.appendChild(d.firstElementChild)); } }catch(e){ console.log('iniciativa:', e); }
+    return r;
+  };
+}
+try{
+  MA_ANSWERS.iniciativa = ()=>{ const c = _maProCfg(); return `${c.nada ? 'Hoje eu <b>não puxo assunto</b> sozinho: só respondo quando você pergunta.' : 'Hoje eu puxo assunto quando vejo algo nos seus registros (treino que ficou para trás, dias sem treinar, cargas paradas…). Eu só sugiro: quem decide é você.'} Dá para escolher o que eu posso comentar.<br><br>${_maB('Ajustar iniciativa', 'mtPersonaTela()', true)}`; };
+}catch(e){}
+if(typeof maInterpret === 'function'){
+  const _maInterpretE2 = maInterpret;
+  maInterpret = function(txt){
+    const t = mtNorm(txt); const has = (...w)=>w.some(x=>t.includes(x));
+    if(has('pare de me cobrar','para de me cobrar','nao me cobre','pare de puxar assunto','para de puxar assunto','nao puxe assunto','iniciativa do assistente','pare de me avisar','para de me avisar')) return 'iniciativa';
+    return _maInterpretE2(txt);
+  };
+}
+
+(function(){ if(document.getElementById('rc20-e2-css')) return; const s = document.createElement('style'); s.id = 'rc20-e2-css';
+s.textContent = `
+#ma-ini{margin-top:16px;padding-top:12px;border-top:1px solid var(--border)}
+#ma-ini h4{margin:0 0 4px;font-size:15px;color:var(--text-strong)}
+.ma-ini{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:6px 0 0;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font:inherit;min-height:48px}
+.ma-ini span{flex:1;min-width:0}
+.ma-ini b{display:block;font-size:13.5px;color:var(--text-strong)}
+.ma-ini small{display:block;font-size:12px;line-height:1.35;color:var(--text-dim);margin-top:2px}
+.ma-ini i{flex:0 0 auto;width:40px;height:24px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border-strong,var(--border));position:relative;transition:background .2s}
+.ma-ini i::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--text-mute,#999);transition:transform .2s,background .2s}
+.ma-ini.on i{background:var(--primary);border-color:var(--primary)}
+.ma-ini.on i::after{transform:translateX(16px);background:#fff}
+.ma-ini[disabled]{opacity:.5;cursor:default}
+`; document.head.appendChild(s); })();
+Object.assign(window, { MA_VOZ, mtMaVoz, mtMaObservacao, mtMaObsHTML, mtMaObsBolha, mtMaAcao, mtMaProDefine, mtMaProLigado, mtMaProAlterna, mtMaCargasParadas });
+// =====================================================================
+// 994. RC 21 — prontidão do dia, sequência única, início enxuto, quem está sumindo e meta de peso
+// ---------------------------------------------------------------------
+// 1) PRONTIDÃO DO DIA (mtProntidao): regra transparente, só com dado registrado (RC 22: sem sono) — cansaço
+//    relatado (2 dias), avisos de recuperação de hoje do motor, esforço 9–10 nas 2 últimas sessões (4 dias) e
+//    6+ dias seguidos ativos. Resultado: "boa" (siga o plano / pode progredir), "manter cargas" ou "pegue leve",
+//    sempre com o porquê. Aparece no Início (bloco #home-pront, antes do treino de hoje, só em dia de treino ainda
+//    não feito; dá para esconder em Personalizar início), na abertura do assistente e na dica da janela de
+//    registro (prontidão baixa → não sugere subir carga hoje). Nunca muda plano nem carga sozinho.
+// 2) SEQUÊNCIA ÚNICA: calcStreak/calcBestStreak passam a contar dias ativos em QUALQUER modalidade. Antes o
+//    Início dizia "4 dias de sequência" (musculação + corrida) e o Progresso/Histórico "0" (só a modalidade
+//    ativa) para a mesma pessoa no mesmo dia.
+// 3) INÍCIO ENXUTO POR PADRÃO: quem nunca mexeu em Personalizar início deixa de ver "Frase do dia", a lista
+//    "Seus treinos" (repetida na aba Treinos). "Tudo" em Personalizar início traz de volta. (RC 22: os blocos de
+//    Sono e Alimentação saíram do app.)
+//    Quem já personalizou continua exatamente como escolheu.
+// 4) PAINEL — QUEM ESTÁ SUMINDO: alunos com acesso ativo e último treino há 7 a 90 dias, do mais parado para o
+//    menos, com "Copiar e-mails". Usa os dados que o painel já carrega (sem leitura nova no Firestore).
+// 5) META DE PESO COM PRAZO (Perfil › Meu progresso corporal): alvo e data, barra de progresso e se o ritmo das
+//    últimas 4 semanas chega lá. Avisa quando o ritmo exigido passa de 1% do peso por semana. Fica em
+//    state.user.profile.metaPeso = { kg, ate, iniKg, iniEm }.
+// 6) ASSISTENTE: abertura mais curta (saem "Já concluiu N de M treinos" e "Está no MetaTreino há N dias") e
+//    linha de prontidão quando há treino hoje.
+// =====================================================================
+
+// ---------- 2. sequência única ----------
+function _mtHistTodas(){ return [...(((state.modules||{}).lift||{}).history||[]), ...(((state.modules||{}).run||{}).history||[])]; }
+function _mtUneSeModulo(h){
+  try{
+    if(!Array.isArray(h) || !h.length) return h;
+    const L = new Set([...(((state.modules.lift||{}).history)||[]), ...(((state.modules.run||{}).history)||[])]);
+    return h.every(x=>L.has(x)) ? _mtHistTodas() : h;   // só troca quando é histórico de modalidade; outras listas ficam
+  }catch(e){ return h; }
+}
+['calcStreak','calcBestStreak'].forEach(nome=>{
+  const f = window[nome]; if(typeof f !== 'function') return;
+  window[nome] = function(h){ const a = [...arguments]; a[0] = _mtUneSeModulo(h); return f.apply(this, a); };
+});
+
+// ---------- 1. prontidão ----------
+const MT_PRONT = { boa:{ cor:'#3fb27f', rot:'Boa' }, manter:{ cor:'#e0a63a', rot:'Manter cargas' }, leve:{ cor:'#e07a3a', rot:'Pegue leve' } };
+// RC 21: o motor chama a dica de progressão, que chama a prontidão, que chama o motor — sem a trava abaixo isso
+// virava uma recursão sem fim (tela travada). A trava devolve "sem prontidão" para a chamada de dentro, e o
+// resultado fica guardado por 20 s (a mesma tela pede a prontidão uma vez por exercício).
+let _ptDentro = false, _ptCache = null;
+function _ptChave(){ const H = _mtHistTodas(); const u = H.reduce((m,x)=>Math.max(m, +x.at||0), 0);
+  return [mtDia0(), H.length, u, (state.relatosCansaco||[]).length, (state.skips||[]).length, state.active].join('|'); }
+function mtProntidao(){
+  if(_ptDentro) return { nivel:'boa', tem:false, motivos:[], titulo:'', txt:'', dentro:true };
+  let k = ''; try{ k = _ptChave(); }catch(e){}
+  if(_ptCache && _ptCache.k === k && Date.now() - _ptCache.t < 20000) return JSON.parse(JSON.stringify(_ptCache.R));
+  _ptDentro = true;
+  try{ const R = _mtProntidaoCalc(); _ptCache = { k, t:Date.now(), R }; return JSON.parse(JSON.stringify(R)); } finally { _ptDentro = false; }
+}
+function mtProntidaoLimpa(){ _ptCache = null; }
+function _mtProntidaoCalc(){
+  const R = { nivel:'boa', tem:false, motivos:[], titulo:'', txt:'' };
+  try{
+    const th = typeof _maTreinoHoje === 'function' ? _maTreinoHoje() : null;
+    const feito = typeof _maTreinouHoje === 'function' && _maTreinouHoje();
+    R.tem = !!th && !feito && !(typeof vacationActive === 'function' && vacationActive());
+    let leve = 0, manter = 0;
+    try{ if(_mtRelatouCansaco(2)){ leve++; R.motivos.push('você contou que estava cansado nos últimos 2 dias'); } }catch(e){}
+    let M = null; try{ M = mtMotor(); }catch(e){}
+    const at = M ? M.sinais.filter(x=>x.nivel === 'atencao' && x.hoje) : [];
+    if(at.length){ manter++; at.slice(0,2).forEach(x=>R.motivos.push('recuperação: ' + String(x.titulo).toLowerCase())); }   // RC 21: aviso do motor = não subir carga hoje; "pegue leve" fica para cansaço relatado e noites ruins
+    const H = _mtHistTodas().filter(x=>x.at >= Date.now() - 4*86400000 && +x.rpe).sort((a,b)=>b.at - a.at).slice(0,2);
+    if(H.length === 2 && H.every(x=>+x.rpe >= 9)){ manter++; R.motivos.push(`esforço: as 2 últimas sessões foram ${H[1].rpe} e ${H[0].rpe}/10`); }
+    let seq = 0; try{ seq = calcStreak(_mtHistTodas()); }catch(e){}
+    if(seq >= 6){ manter++; R.motivos.push(`${seq} dias seguidos com atividade: um dia mais leve ajuda a recuperar`); }
+    if(!leve && !manter){   // RC 21: o "Por quê" também explica o dia bom
+      if(H.length) R.motivos.push(`esforço das últimas sessões: ${H.map(x=>x.rpe).reverse().join(' e ')}/10, dentro do normal`);
+      R.motivos.push(seq ? `${seq} ${seq === 1 ? 'dia seguido' : 'dias seguidos'} com atividade (o alerta é a partir de 6)` : 'sem sequência longa de dias ativos');
+      R.motivos.push('nenhum aviso de recuperação para hoje');
+    }
+    R.nivel = leve ? 'leve' : manter ? 'manter' : 'boa';
+    const sobe = M && M.sinais.find(x=>x.id === 'evolucao_cargas');
+    if(R.nivel === 'boa' && th && th.mod === 'lift' && sobe){ R.titulo = 'Boa — dia para progredir'; R.txt = 'Nada nos registros pede cautela, e há exercícios prontos para subir carga (a janela de registro mostra quanto).'; }
+    else if(R.nivel === 'boa'){ R.titulo = 'Boa — siga o plano'; R.txt = 'Nada nos registros pede ajuste hoje.'; }
+    else if(R.nivel === 'manter'){ R.titulo = 'Manter cargas'; R.txt = 'Faça o treino normal, sem tentar subir carga hoje.'; }
+    else { R.titulo = 'Pegue leve'; R.txt = 'Treine no esforço mais baixo da faixa ou faça a versão leve. Descansar também é uma escolha válida.'; }
+  }catch(e){ console.log('prontidão:', e); }
+  return R;
+}
+function mtProntidaoHTML(P){
+  const c = MT_PRONT[P.nivel];
+  return `<div class="pt-cab"><i style="background:${c.cor}" aria-hidden="true"></i><span><small>Prontidão de hoje</small><b>${P.titulo}</b></span></div>
+    <p>${P.txt}</p>
+    <details><summary>Por quê</summary><ul>${P.motivos.map(m=>`<li>${mtEsc(m)}</li>`).join('')}</ul><p class="pt-nota">Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p></details>`;
+}
+function mtProntidaoHome(){
+  try{
+    const slot = document.getElementById('today-slot'); if(!slot) return;
+    let el = document.getElementById('home-pront');
+    const P = mtProntidao();
+    if(!P.tem){ if(el) el.remove(); return; }
+    if(!el){ el = document.createElement('div'); el.id = 'home-pront'; el.className = 'card'; }
+    el.dataset.nivel = P.nivel; el.innerHTML = mtProntidaoHTML(P);
+    if(el.nextElementSibling !== slot) slot.before(el);
+  }catch(e){ console.log('prontidão (início):', e); }
+}
+mtGancho('renderHome', { depois(){ mtProntidaoHome(); try{ aplicaInicio(); }catch(e){} } });
+try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'prontidao')) INICIO_BLOCOS.splice(0, 0, { k:'prontidao', nome:'Prontidão de hoje', desc:'boa, manter cargas ou pegar leve — com o porquê', sel:['#home-pront'] }); }catch(e){}
+// dica da janela de registro: com prontidão baixa, não sugere subir carga hoje
+if(typeof window.smartProgressionHint === 'function'){
+  const _hintE3 = window.smartProgressionHint;
+  window.smartProgressionHint = function(exId){
+    const h = _hintE3.apply(this, arguments);
+    try{
+      if(!h || h.cls !== 'card-ok' || _ptDentro) return h;
+      const P = mtProntidao(); if(P.nivel === 'boa') return h;
+      const m = P.motivos[0] || '';
+      return { cls:'card-info', txt:`🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “${MT_PRONT[P.nivel].rot.toLowerCase()}”${m ? ` (${mtEsc(m)})` : ''}. Hoje mantenha a carga da última vez; a subida fica para o próximo treino.` };
+    }catch(e){ return h; }
+  };
+}
+
+// ---------- 6. assistente: abertura mais curta + prontidão ----------
+if(typeof window.maOpeningSummary === 'function'){
+  const _maAberturaE3 = window.maOpeningSummary;
+  window.maOpeningSummary = function(){
+    const t = _maAberturaE3.apply(this, arguments);
+    try{
+      if(typeof t !== 'string') return t;
+      let L = t.split('<br>').filter(l=>!/^📋 Já concluiu <b>/.test(l) && !/^📅 Está no MetaTreino há <b>/.test(l));
+      const P = mtProntidao();
+      // RC 21: com prontidão (dia de treino) o "Percebi isso sobre você" sai — a abertura fica em poucas linhas
+      if(P.tem){ const i = L.findIndex(l=>/^🔎 <b>Percebi isso sobre você:<\/b>$/.test(l)); if(i >= 0) L.splice(i, 2); }
+      if(P.tem){ const i = Math.max(1, L.findIndex(l=>/Hoje/.test(l) && /<b>/.test(l)) + 1); L.splice(i, 0, `🔋 Prontidão: <b>${P.titulo.toLowerCase()}</b>. ${P.txt}`); }
+      return L.join('<br>');
+    }catch(e){ return t; }
+  };
+}
+
+// ---------- 3. início enxuto por padrão ----------
+const MT_INICIO_PADRAO_OCULTOS = ['frase', 'treinos'];
+function mtInicioPadraoOcultos(){ return MT_INICIO_PADRAO_OCULTOS.slice(); }   // RC 22: sono e alimentação saíram do app
+if(typeof window.inicioOcultos === 'function'){
+  const _inicioOcultosE3 = window.inicioOcultos;
+  window.inicioOcultos = function(){
+    try{ if(state && !Array.isArray(state.inicioOcultos) && !state.inicioEnxuto) return mtInicioPadraoOcultos(); }catch(e){}
+    return _inicioOcultosE3.apply(this, arguments);
+  };
+}
+
+// ---------- 4. painel: quem está sumindo ----------
+function mtAdmSumindo(){
+  const out = []; const now = Date.now();
+  try{
+    Object.entries(typeof usuariosCache === 'object' && usuariosCache ? usuariosCache : {}).forEach(([email, u])=>{
+      const a = (typeof allowCache === 'object' && allowCache) ? (allowCache[email] || allowCache[String(email).toLowerCase()]) : null;
+      if(!a || !a.active || (a.expiresAt && a.expiresAt <= now)) return;
+      const E = u.estadoApp || {}; const mods = E.modules || {};
+      const H = [...((mods.lift||{}).history||[]), ...((mods.run||{}).history||[])]; if(!H.length) return;
+      const ult = H.reduce((m,x)=>(+x.at||0) > (+m.at||0) ? x : m, H[0]);
+      const dias = Math.floor((now - (+ult.at||0)) / 86400000);
+      if(dias < 7 || dias > 90) return;
+      const nome = (E.user && ((E.user.profile||{}).nickname || E.user.name)) || u.nome || u.name || email;
+      out.push({ email, nome, dias, ult: ult.name || '' });
+    });
+  }catch(e){ console.log('quem está sumindo:', e); }
+  return out.sort((x,y)=>y.dias - x.dias);
+}
+function mtAdmSumindoCopia(){
+  const t = mtAdmSumindo().map(x=>x.email).join(', ');
+  try{ navigator.clipboard.writeText(t).then(()=>toast('E-mails copiados'), ()=>toast(t)); }catch(e){ toast(t); }
+}
+mtGancho('renderAdminStats', { depois(){
+  try{
+    const ref = document.getElementById('adm-total'); if(!ref) return;
+    const bloco = ref.closest('.card') || ref.parentElement && ref.parentElement.parentElement; if(!bloco) return;
+    let el = document.getElementById('adm-sumindo');
+    if(!el){ el = document.createElement('details'); el.id = 'adm-sumindo'; el.className = 'card'; bloco.after(el); }
+    const L = mtAdmSumindo();
+    el.innerHTML = `<summary><b>Quem está sumindo</b> <span class="adm-sm-n">${L.length}</span><small>acesso ativo e sem treinar há 7 a 90 dias</small></summary>
+      ${L.length ? `<ul>${L.slice(0,30).map(x=>`<li><b>${mtEsc(x.nome)}</b><span>${mtEsc(x.email)}</span><em>parado há ${x.dias} dias${x.ult ? ' · último: ' + mtEsc(String(x.ult).split(' — ')[0]) : ''}</em></li>`).join('')}</ul>
+        <button type="button" class="btn btn-outline btn-block" onclick="mtAdmSumindoCopia()">Copiar e-mails</button>` : '<p class="integ-mini">Ninguém com acesso ativo está parado há 7 dias ou mais.</p>'}`;
+  }catch(e){ console.log('painel (sumindo):', e); }
+}});
+
+// ---------- 5. meta de peso com prazo ----------
+function _mpPesoAtual(){ const w = (state.weights||[]).slice().sort((a,b)=>a.date - b.date); if(w.length) return { kg:+w[w.length-1].weight, at:w[w.length-1].date }; const p = ((state.user||{}).profile||{}).currentWeight; return p ? { kg:+p, at:null } : null; }
+function mtMetaPesoStatus(){
+  const m = (((state.user||{}).profile||{}).metaPeso); if(!m || !(+m.kg) || !(+m.ate)) return null;
+  const at = _mpPesoAtual(); if(!at) return null;
+  const sobe = m.kg > m.iniKg, falta = +(m.kg - at.kg).toFixed(1);
+  const R = { m, atual:at.kg, falta, pct:0, sem:Math.max(0, (m.ate - Date.now()) / (7*86400000)), status:'', aviso:'' };
+  const tot = m.kg - m.iniKg; R.pct = tot ? Math.max(0, Math.min(100, Math.round((at.kg - m.iniKg) / tot * 100))) : 100;
+  if(sobe ? at.kg >= m.kg : at.kg <= m.kg){ R.status = 'Meta atingida'; R.pct = 100; return R; }
+  if(R.sem <= 0){ R.status = 'Prazo encerrado'; return R; }
+  const precisa = falta / R.sem;   // kg por semana
+  if(Math.abs(precisa) > at.kg * 0.01) R.aviso = `O ritmo exigido (${Math.abs(precisa).toFixed(2).replace('.', ',')} kg por semana) passa de 1% do seu peso por semana. Um prazo maior é mais seguro.`;
+  const ws = (state.weights||[]).filter(w=>w.date >= Date.now() - 35*86400000).sort((a,b)=>a.date - b.date);
+  if(ws.length < 2 || ws[ws.length-1].date - ws[0].date < 14*86400000){ R.status = `Faltam ${Math.abs(falta).toFixed(1).replace('.', ',')} kg · registre o peso por algumas semanas para eu ver o ritmo`; return R; }
+  const ritmo = (ws[ws.length-1].weight - ws[0].weight) / ((ws[ws.length-1].date - ws[0].date) / (7*86400000));
+  const ok = Math.sign(ritmo) === Math.sign(precisa) && Math.abs(ritmo) >= Math.abs(precisa) * 0.8;
+  R.status = `${ok ? 'No ritmo' : 'Abaixo do ritmo'} · últimas semanas: ${ritmo >= 0 ? '+' : ''}${ritmo.toFixed(2).replace('.', ',')} kg/sem · precisa de ${precisa >= 0 ? '+' : ''}${precisa.toFixed(2).replace('.', ',')} kg/sem`;
+  return R;
+}
+function mtMetaPesoHTML(){
+  const S = mtMetaPesoStatus(); const m = (((state.user||{}).profile||{}).metaPeso);
+  if(!m) return `<button type="button" class="btn btn-outline btn-block" onclick="mtMetaPesoEditar()">🎯 Definir meta de peso com prazo</button>`;
+  if(!S) return `<div class="mp-card"><b>Meta: ${String(m.kg).replace('.', ',')} kg</b><p class="integ-mini">Registre o peso para acompanhar.</p></div>`;
+  return `<div class="mp-card"><div class="mp-l"><b>Meta: ${String(m.kg).replace('.', ',')} kg até ${new Date(m.ate).toLocaleDateString('pt-BR')}</b><span>${S.pct}%</span></div>
+    <div class="mp-bar"><i style="width:${S.pct}%"></i></div>
+    <p class="mp-st">Agora: ${String(S.atual).replace('.', ',')} kg · ${S.status}</p>${S.aviso ? `<p class="mp-av">⚠️ ${S.aviso}</p>` : ''}
+    <div class="mp-bt"><button type="button" class="btn btn-ghost" onclick="mtMetaPesoEditar()">Editar</button><button type="button" class="btn btn-ghost" onclick="mtMetaPesoRemover()">Remover</button></div></div>`;
+}
+function mtMetaPesoEditar(){
+  const m = (((state.user||{}).profile||{}).metaPeso) || {}; const at = _mpPesoAtual();
+  const min = chaveDia(new Date(Date.now() + 7*86400000));
+  $('modal-inner').innerHTML = `<h3>🎯 Meta de peso</h3>
+    <p class="integ-mini">Peso atual: ${at ? String(at.kg).replace('.', ',') + ' kg' : 'sem registro'}. Um ritmo seguro costuma ficar entre 0,25% e 1% do peso por semana.</p>
+    <label class="mp-lab">Peso desejado (kg)<input id="mp-kg" class="input mono" type="number" inputmode="decimal" step="0.1" min="30" max="300" value="${m.kg || ''}"></label>
+    <label class="mp-lab">Até quando<input id="mp-ate" class="input mono" type="date" min="${min}" value="${m.ate ? chaveDia(new Date(m.ate)) : ''}"></label>
+    <button class="btn btn-primary btn-block" style="margin-top:12px" onclick="mtMetaPesoSalvar()">Salvar meta</button>
+    <button class="btn btn-ghost btn-block" style="margin-top:6px" onclick="closeModal()">Cancelar</button>`;
+  $('modal-back').classList.add('on');
+}
+function mtMetaPesoSalvar(kg, ate){
+  kg = +(kg != null ? kg : String(($('mp-kg')||{}).value||'').replace(',', '.'));
+  const dt = ate != null ? +ate : (($('mp-ate')||{}).value ? new Date(($('mp-ate').value) + 'T12:00:00').getTime() : 0);
+  if(!(kg >= 30 && kg <= 300)){ toast('Informe um peso entre 30 e 300 kg'); return false; }
+  if(!(dt > Date.now() + 6*86400000)){ toast('Escolha uma data a pelo menos 1 semana de hoje'); return false; }
+  const at = _mpPesoAtual(); if(!at){ toast('Registre seu peso primeiro'); return false; }
+  state.user.profile = state.user.profile || {};
+  const ant = state.user.profile.metaPeso;
+  state.user.profile.metaPeso = { kg, ate:dt, iniKg: ant && ant.kg === kg ? ant.iniKg : at.kg, iniEm: ant && ant.kg === kg ? ant.iniEm : Date.now() };
+  saveData(); try{ closeModal(); }catch(e){} try{ if((state.ui||{}).tab === 'profile') renderProfile(); }catch(e){}
+  toast('🎯 Meta salva'); return true;
+}
+function mtMetaPesoRemover(){ try{ delete state.user.profile.metaPeso; saveData(); renderProfile(); toast('Meta removida'); }catch(e){} }
+mtGancho('renderProfile', { depois(){
+  try{
+    const bt = [...document.querySelectorAll('#scr-profile button')].find(b=>/Registrar peso hoje/.test(b.textContent)); if(!bt) return;
+    let el = document.getElementById('meta-peso'); if(!el){ el = document.createElement('div'); el.id = 'meta-peso'; }
+    el.innerHTML = mtMetaPesoHTML(); if(el.previousElementSibling !== bt) bt.after(el);
+  }catch(e){ console.log('meta de peso:', e); }
+}});
+
+(function(){ if(document.getElementById('rc20-e3-css')) return; const s = document.createElement('style'); s.id = 'rc20-e3-css';
+s.textContent = `
+#home-pront{padding:12px 14px;margin:0 0 12px}
+#scr-home .wrap > #home-pront{order:21!important}
+#home-pront .pt-cab{display:flex;align-items:center;gap:10px}
+#home-pront .pt-cab i{flex:0 0 12px;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 4px rgba(255,255,255,.06)}
+#home-pront .pt-cab small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+#home-pront .pt-cab b{display:block;font-size:15px;color:var(--text-strong)}
+#home-pront p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--text-dim)}
+#home-pront details{margin-top:6px}
+#home-pront summary{font-size:12.5px;font-weight:700;color:var(--primary);cursor:pointer;min-height:32px;display:flex;align-items:center}
+#home-pront ul{margin:4px 0 0 18px;padding:0;font-size:12.5px;line-height:1.5;color:var(--text)}
+#home-pront .pt-nota{font-size:11.5px;opacity:.8}
+#adm-sumindo{padding:12px 14px;margin-top:12px}
+#adm-sumindo summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#adm-sumindo summary small{flex-basis:100%;font-size:12px;color:var(--text-dim)}
+#adm-sumindo .adm-sm-n{min-width:22px;padding:1px 7px;border-radius:999px;background:var(--surface-2);font-size:12px;font-weight:800;text-align:center}
+#adm-sumindo ul{list-style:none;margin:10px 0;padding:0}
+#adm-sumindo li{padding:8px 0;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:1px;font-size:13px}
+#adm-sumindo li span{font-size:12px;color:var(--text-dim);word-break:break-all}
+#adm-sumindo li em{font-style:normal;font-size:12px;color:var(--text-mute)}
+#meta-peso{margin-top:10px}
+#meta-peso .mp-card{padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface)}
+#meta-peso .mp-l{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+#meta-peso .mp-l span{font-weight:800;color:var(--primary)}
+#meta-peso .mp-bar{height:8px;border-radius:999px;background:var(--surface-2);margin:8px 0 6px;overflow:hidden}
+#meta-peso .mp-bar i{display:block;height:100%;background:var(--primary);border-radius:inherit}
+#meta-peso .mp-st,#meta-peso .mp-av{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-dim)}
+#meta-peso .mp-av{color:var(--text)}
+#meta-peso .mp-bt{display:flex;gap:6px;margin-top:6px}
+#meta-peso .mp-bt .btn{padding:7px 12px;font-size:12.5px}
+.mp-lab{display:block;margin-top:10px;font-size:12.5px;color:var(--text-dim)}
+.mp-lab input{width:100%;margin-top:4px}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtProntidaoLimpa, mtInicioPadraoOcultos, mtProntidao, mtProntidaoHTML, mtProntidaoHome, mtAdmSumindo, mtAdmSumindoCopia, mtMetaPesoStatus, mtMetaPesoEditar, mtMetaPesoSalvar, mtMetaPesoRemover, MT_INICIO_PADRAO_OCULTOS });
+// =====================================================================
+// 995. RC 21 — menos coisa na tela, registro mais rápido
+// ---------------------------------------------------------------------
+// 1) PROGRESSO ENXUTO POR PADRÃO: quem nunca mexeu em "Personalizar progresso" deixa de ver "Metas" (os mesmos
+//    anéis de semana/mês/sequência do Início) e "Distribuição das atividades" (rosca com 2 fatias). Aplicado uma vez por modalidade (marca rc21 na config);
+//    "Tudo" em Personalizar progresso traz de volta. Nada é apagado.
+// 2) "COPIAR A ÚLTIMA VEZ" NO REGISTRO: com o registro vazio e um registro anterior do exercício, um toque
+//    preenche as séries com as cargas e repetições da última vez (a dica logo acima diz o que mudar hoje).
+//    As séries preenchidas ficam marcadas como "a confirmar": só entram no histórico se você confirmar (✓) ou
+//    editar a série. Salvar ou voltar sem mexer descarta o que foi só preenchido. Isométricos ficam de fora.
+// 3) SUGESTÕES DO ASSISTENTE: eram 37 atalhos numa fila só. Agora aparecem os 9 mais úteis da modalidade ativa
+//    + "O que mais posso perguntar?". Todas as outras perguntas continuam respondidas quando digitadas.
+// =====================================================================
+
+// ---------- 1. progresso enxuto ----------
+function mtPerfPadraoOcultos(){ return ['metas', 'distribuicao']; }
+if(typeof window.perfOcultos === 'function'){
+  const _perfOcultosRC21 = window.perfOcultos;
+  window.perfOcultos = function(){
+    let r = _perfOcultosRC21.apply(this, arguments);
+    try{
+      const c = _pfCfg();
+      if(_pfPremium()){
+        if(!c.rc21){ c.rc21 = 1; if(Array.isArray(c.ocultos) && !c.ocultos.length && !c.ordem) c.ocultos = mtPerfPadraoOcultos(); r = _perfOcultosRC21.apply(this, arguments); }
+      } else if(!c.basico){ r = [...new Set([...(r||[]), ...mtPerfPadraoOcultos()])]; }
+    }catch(e){ console.log('progresso enxuto:', e); }
+    return r;
+  };
+}
+
+// ---------- 2. copiar a última vez ----------
+function _slUltima(exId){
+  const h0 = mtDia0();
+  const L = (state.progress[exId]||[]).filter(p=>p.sets && p.sets.length && mtDia0(p.date) < h0);
+  return L.length ? L[L.length - 1] : null;
+}
+function mtSlCopiaUltima(){
+  try{
+    if(!curLog || curLog.entry.sets.length) return;
+    const u = _slUltima(curLog.exId); if(!u) return;
+    curLog.entry.sets = u.sets.filter(s=>(+s.reps||0) > 0).map(s=>({ peso:+s.peso||0, reps:+s.reps||0, __pre:true }));
+    curLog.feitas = curLog.entry.sets.map(()=>false);
+    renderSetLogModal();
+  }catch(e){ console.log('copiar a última vez:', e); }
+}
+mtGancho('renderSetLogModal', { depois(){
+  try{
+    if(!curLog) return; const mi = $('modal-inner'); if(!mi || mi.querySelector('#sl-copia')) return;
+    const pre = curLog.entry.sets.filter(s=>s.__pre).length;
+    if(pre){
+      const n = document.createElement('p'); n.id = 'sl-copia'; n.className = 'sl-copia-nota';
+      n.textContent = `${pre === 1 ? '1 série preenchida' : pre + ' séries preenchidas'} com a última vez: ajuste o que mudar e confirme cada uma (✓). Série não confirmada não é salva.`;
+      const lista = mi.querySelector('.set-row'); if(lista) lista.before(n);
+      return;
+    }
+    if(curLog.entry.sets.length || exUsaTempo(curLog.exId)) return;
+    const u = _slUltima(curLog.exId); if(!u) return;
+    const ok = u.sets.filter(s=>(+s.reps||0) > 0); if(!ok.length) return;
+    const resumo = ok.map(s=>(+s.peso ? String(s.peso).replace('.', ',') + 'kg×' : '') + s.reps).join(', ');
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'sl-copia'; b.className = 'btn btn-outline btn-block sl-copia';
+    b.innerHTML = `↺ Copiar a última vez <small>${mtEsc(resumo)}</small>`; b.onclick = mtSlCopiaUltima;
+    const dica = mi.querySelector('.card.card-info, .card.card-ok, .card.card-warn');
+    if(dica) dica.after(b);
+  }catch(e){ console.log('registro (copiar):', e); }
+}});
+// confirmar ou editar a série tira a marca de "a confirmar"
+['concluirSerie', 'updateSet'].forEach(nome=>mtGancho(nome, { antes(i){ try{ const s = curLog && curLog.entry.sets[i]; if(s && s.__pre) delete s.__pre; }catch(e){} } }));
+// salvar ou voltar: o que só foi preenchido e não confirmado não vira registro
+mtGancho('closeSetLog', { antes(){ try{ if(curLog && curLog.entry && Array.isArray(curLog.entry.sets)) curLog.entry.sets = curLog.entry.sets.filter(s=>!s.__pre); }catch(e){} } });
+
+// ---------- 3. sugestões do assistente ----------
+const MA_SUGS_LIFT = ['visao','treino_hoje','proximo','cargas','evolucao','analise_semana','recuperacao','trocar_ex','persona'];
+const MA_SUGS_RUN = ['visao','run_hoje','run_avancar','run_meta','run_ritmos','prova','analise_semana','recuperacao','persona'];
+if(typeof window.maSugsHTML === 'function'){
+  const _maSugsRC21 = window.maSugsHTML;
+  window.maSugsHTML = function(){
+    const html = _maSugsRC21.apply(this, arguments);
+    try{
+      if(/maAsk\('_(yes|no)'\)/.test(html)) return html;   // pergunta pendente: só Sim/Não
+      const bts = {}; const re = /<button\b[^>]*maAsk\('([^']+)'\)[^>]*>[\s\S]*?<\/button>/g; let m;
+      while((m = re.exec(html))) bts[m[1]] = m[0];
+      const pref = state.active === 'run' ? MA_SUGS_RUN : MA_SUGS_LIFT;
+      const out = [];
+      if(bts._normal) out.push(bts._normal);
+      pref.forEach(k=>{ if(bts[k]) out.push(bts[k]); });
+      if(bts._comandos) out.push(bts._comandos.replace(/❓ O que mais posso perguntar\?/, '❓ Mais perguntas'));
+      return out.length >= 4 ? out.join('') : html;
+    }catch(e){ return html; }
+  };
+}
+
+(function(){ if(document.getElementById('rc21-simp-css')) return; const s = document.createElement('style'); s.id = 'rc21-simp-css';
+s.textContent = `
+.sl-copia{margin:0 0 12px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px}
+.sl-copia small{font-size:11.5px;font-weight:600;color:var(--text-dim)}
+.sl-copia-nota{margin:0 0 8px;font-size:12px;line-height:1.4;color:var(--text-dim)}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtPerfPadraoOcultos, mtSlCopiaUltima, MA_SUGS_LIFT, MA_SUGS_RUN });
+// =====================================================================
+// 996. RC 22 — sai sono e alimentação; conquistas enxutas
+// ---------------------------------------------------------------------
+// Decisão do dono (04/12/2026, só família testando, sem aluno pagante): o app fica focado em TREINO.
+// 1) ALIMENTAÇÃO (plano alimentar/cardápio, avaliação nutricional, água, lista de compras, PDF do plano
+//    alimentar) e SONO (registro, gráfico, análise, cochilos, pergunta da manhã) saem do app:
+//    • as partes 91–94 (tabela TACO, base de alimentos, avaliação e gerador de cardápio) saíram da montagem;
+//    • o que ainda existe nas partes antigas (fora de fonte/) fica desligado aqui: blocos fora de Início e
+//      Progresso, entradas viram aviso, atalhos e comandos do assistente sobre água/sono/comida saem, recursos
+//      Premium "Plano alimentar" e "PDF do plano alimentar" saem da lista;
+//    • os dados antigos desses módulos (state.sono, agua, nutriLog, nutriAval e o cardápio em state.nutri) são
+//      apagados da conta na próxima gravação (pedido do dono). Fica só state.nutri.familia: é o GRUPO, que o
+//      treino em dupla e o desafio juntos usam. Prontidão e motor já funcionam sem esses dados.
+//    • Perguntas de conhecimento ("quantas horas dormir?", "quanta proteína?") continuam respondidas quando
+//      digitadas: são orientação de treino, não registro.
+// 2) CONQUISTAS: de 101 para 30 que valem alguma coisa (marcos de constância, recordes, distâncias, primeiras
+//    vezes de cada modalidade, treino em dupla). Saem as de curiosidade (hora capicua, sexta 13, Halloween…),
+//    as repetidas (5 PRs, 25 treinos…) e as de sono/alimentação. A CONQUISTA ESPECIAL do Painel (pedido de
+//    casamento: config/specialAward) e as medalhas de desafio/temporada NÃO são mexidas.
+//    Conquista removida some da lista de quem tinha; as que ficam continuam com a data original.
+// =====================================================================
+const MT_RC22_DADOS_FORA = ['sono', 'agua', 'nutriLog', 'nutriAval'];
+// state.nutri guardava também o GRUPO (state.nutri.familia), que o treino em dupla e o desafio juntos usam:
+// do state.nutri fica só a referência do grupo; o resto (cardápio, objetivo, trocas…) sai.
+function mtRc22LimpaDados(){
+  let mudou = false;
+  try{
+    MT_RC22_DADOS_FORA.forEach(k=>{ if(state && k in state){ delete state[k]; mudou = true; } });
+    const n = state && state.nutri;
+    if(n && typeof n === 'object'){ Object.keys(n).forEach(k=>{ if(k !== 'familia'){ delete n[k]; mudou = true; } }); if(!Object.keys(n).length){ delete state.nutri; mudou = true; } }
+  }catch(e){}
+  return mudou;
+}
+mtGancho('saveData', { antes(){ mtRc22LimpaDados(); } });
+
+// ---------- 1. blocos e entradas ----------
+try{
+  ['sono','alimentacao'].forEach(k=>{ const i = INICIO_BLOCOS.findIndex(b=>b.k === k); if(i >= 0) INICIO_BLOCOS.splice(i, 1); });
+  const ip = PERF_BLOCOS.findIndex(b=>b.k === 'sono'); if(ip >= 0) PERF_BLOCOS.splice(ip, 1);
+  const pp = PERF_PADRAO.indexOf('sono'); if(pp >= 0) PERF_PADRAO.splice(pp, 1);
+  delete MT_RECURSOS.alimentacao; delete MT_RECURSOS.pdfAlimentacao;
+}catch(e){ console.log('RC 22 (blocos):', e); }
+const MT_RC22_SAIU = 'Sono e alimentação saíram do MetaTreino: o app agora é focado no treino.';
+['openNutri','openAgua','openSono','sonoRegistrar','sonoRapido','sonoEntrada','aguaAdd','nutriMarcarHome','pdfAlimentacao','pdfListaCompras','nutriListaCompras','nutriPdfCompras']
+  .forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ try{ toast(MT_RC22_SAIU); }catch(e){} return null; }; });
+// o Início chama a pergunta da manhã sobre o sono e o tile de alimentação: viram nada
+['_sonoHomeDesenha','_sonoTile','_nutriTile','_aguaNutriHTML','sonoGrafico','_sonoMini'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ return ''; }; });
+if(typeof window.sonoLigado === 'function') window.sonoLigado = ()=>false;
+(function(){ if(document.getElementById('rc22-fora-css')) return; const s = document.createElement('style'); s.id = 'rc22-fora-css';
+s.textContent = `#home-metrics .met-sono,#sono-manha,#home-metrics .met-nutri,#home-metrics .met[onclick*="openNutri"],#sono-entrada,
+[onclick*="openNutri"],[onclick*="openAgua"],[onclick*="openSono"],[onclick*="aguaAdd"],[onclick*="sonoRegistrar"],[onclick*="sonoRapido"],[onclick*="pdfAlimentacao"]{display:none!important}`;
+document.head.appendChild(s); })();
+
+// ---------- grupo: fica só o que é de treino ----------
+// O "Meu grupo" nasceu para dividir cardápio e ganhou o treino em dupla e o desafio juntos. Ele continua (é de
+// treino), sem as partes de comida: texto de apresentação novo e controles de refeição/compras/PDF escondidos.
+const MT_FAM_COMIDA_ON = /famAlternaRefeicao|famAlternaDia|famAlternaEconomico|famAlternaTrocaPropria|famHora|nutriListaCompras|pdfAlimentacaoCasa|openNutri|famAlternaCompensa/;
+const MT_FAM_COMIDA_TXT = /card[áa]pio|refei[çc]|comida|prato|compras|plano alimentar|restri[çc][õo]es alimentares|alimenta[çc][ãa]o|calorias/i;
+function mtFamSemComida(){
+  try{
+    const mi = $('modal-inner'); if(!mi || !/Meu grupo/.test(mi.textContent)) return;
+    mi.querySelectorAll('[onclick]').forEach(b=>{ if(MT_FAM_COMIDA_ON.test(b.getAttribute('onclick')||'')){ b.style.display = 'none'; const pai = b.parentElement;
+      if(pai && pai !== mi && [...pai.children].every(c=>c.style.display === 'none' || MT_FAM_COMIDA_ON.test(c.getAttribute('onclick')||''))) pai.style.display = 'none'; } });
+    mi.querySelectorAll('details').forEach(d=>{ const sm = d.querySelector('summary'); if(sm && MT_FAM_COMIDA_TXT.test(sm.textContent)) d.style.display = 'none'; });
+    mi.querySelectorAll('ul').forEach(u=>{ const li = [...u.children]; if(li.length && li.every(x=>MT_FAM_COMIDA_TXT.test(x.textContent))) u.style.display = 'none'; else li.forEach(x=>{ if(MT_FAM_COMIDA_TXT.test(x.textContent)) x.style.display = 'none'; }); });
+    mi.querySelectorAll('p,h4,h5,label,small,.fam-sec-t,div').forEach(el=>{
+      if(el.style.display === 'none' || el.querySelector('button,input,[onclick]')) return;
+      const t = el.textContent || ''; if(t.length > 400) return;
+      if(MT_FAM_COMIDA_TXT.test(t)) el.style.display = 'none';
+    });
+    mi.querySelectorAll('button,[onclick]').forEach(b=>{ if(/Sair do grupo/.test(b.textContent)) b.textContent = 'Sair do grupo'; });
+    if(!mi.querySelector('#fam-rc22')){ const h = mi.querySelector('h3,h2'); const p = document.createElement('p'); p.id = 'fam-rc22'; p.className = 'integ-mini';
+      p.textContent = 'Para quem treina junto: treino em dupla (organiza os aparelhos para ninguém disputar), desafio juntos e conquistas de dupla. Até 6 pessoas.';
+      if(h) h.after(p); }
+  }catch(e){ console.log('grupo sem comida:', e); }
+}
+mtGancho('openFamilia', { depois(){ mtFamSemComida(); setTimeout(mtFamSemComida, 60); } });
+if(typeof window.famCriar === 'function'){ const _famCriarRC22 = window.famCriar; window.famCriar = async function(){ return _famCriarRC22.apply(this, arguments); }; }
+if(typeof window.mtPerfilCasaVal === 'function'){ const _pcv = window.mtPerfilCasaVal; window.mtPerfilCasaVal = function(){ const r = _pcv.apply(this, arguments); return typeof r === 'string' ? r.replace(/card[áa]pio e /i, '') : r; }; }
+function _mtCasaVal(){ try{ const v = $('pf-casa-val'); if(v && /card[áa]pio/i.test(v.textContent)) v.textContent = v.textContent.replace(/card[áa]pio e /i, ''); }catch(e){} }
+mtGancho('renderProfile', { depois(){ _mtCasaVal(); setTimeout(_mtCasaVal, 0); setTimeout(_mtCasaVal, 400); } });
+if(typeof window.mtPerfilCasa === 'function') mtGancho('mtPerfilCasa', { depois(){ _mtCasaVal(); } });
+
+// ---------- assistente ----------
+try{
+  const FORA = ['agua','plano_alimentar','comer_treino','sono'];
+  for(let i = MA_SUGGESTIONS.length - 1; i >= 0; i--) if(FORA.includes(MA_SUGGESTIONS[i].key)) MA_SUGGESTIONS.splice(i, 1);
+  if(MA_ANSWERS.plano_alimentar) MA_ANSWERS.plano_alimentar = ()=>MT_RC22_SAIU + ' Para alimentação, o ideal é um nutricionista.';
+}catch(e){}
+if(typeof maTryCommand === 'function'){
+  const _maCmdRC22 = maTryCommand;
+  maTryCommand = function(txt){
+    const t = (typeof mtNorm === 'function' ? mtNorm(txt) : String(txt).toLowerCase());
+    if(/\b(bebi|tomei)\b.*\b(agua|ml|litro|copo)/.test(t) || /\b(registr|anot)\w*\b.*\b(agua|sono|refeic|comida|cafe da manha|almoco|janta)/.test(t) || /\b(dormi|fui dormir)\b.*\b(\d|hora|as )/.test(t))
+      return { done:true, msg: MT_RC22_SAIU + ' Seus treinos, cargas e corridas continuam aqui. 💪' };
+    return _maCmdRC22.apply(this, arguments);
+  };
+}
+
+// ---------- 2. conquistas ----------
+const MT_CONQ_FICAM = ['first_workout','week_goal','comeback','consistent','century','bday_active',
+  'streak_7','streak_30',
+  'lift_10','lift_50','lift_100','first_pr','pr_20',
+  'run_10','run_50','run_km_100','run_5k_run','run_10k_run','run_21k_run','run_42k_run','run_pr_pace',
+  'walk_10','walk_5k','bike_10','bike_50k',
+  'cali_1','cali_barra5','hib_semana','hib_12','dupla_1'];
+let MT_CONQ_SAIRAM = [];
+try{
+  if(Array.isArray(TROPHIES)){
+    MT_CONQ_SAIRAM = TROPHIES.filter(t=>!MT_CONQ_FICAM.includes(t.id)).map(t=>t.id)
+      // as secretas de hábito de sono/alimentação eram acrescentadas pela parte 99 (código removido na RC 22)
+      .concat(['sec_sono_diario','sec_sono_regular','sec_sono_volta','sec_prato_7','sec_agua_5','sec_colorido','sec_treino_sono','sec_duas_frentes','sec_tres_frentes']);
+    for(let i = TROPHIES.length - 1; i >= 0; i--) if(!MT_CONQ_FICAM.includes(TROPHIES[i].id)) TROPHIES.splice(i, 1);
+  }
+}catch(e){ console.log('RC 22 (conquistas):', e); }
+function mtRc22LimpaConquistas(){
+  try{
+    if(!Array.isArray(state.trophies)) return false;
+    const antes = state.trophies.length;
+    state.trophies = state.trophies.filter(id=>!MT_CONQ_SAIRAM.includes(id));
+    if(state.trophyDates) MT_CONQ_SAIRAM.forEach(id=>{ delete state.trophyDates[id]; });
+    return state.trophies.length !== antes;
+  }catch(e){ return false; }
+}
+mtGancho('saveData', { antes(){ mtRc22LimpaConquistas(); } });
+if(typeof window.unlockTrophy === 'function'){
+  const _unlockRC22 = window.unlockTrophy;
+  window.unlockTrophy = function(id){ if(MT_CONQ_SAIRAM.includes(id)) return false; return _unlockRC22.apply(this, arguments); };
+}
+// na abertura: limpa o que já está na conta (uma vez por sessão)
+mtGancho('renderHome', { depois(){ try{ if(window.__rc22Limpo) return; window.__rc22Limpo = true; const a = mtRc22LimpaDados(), b = mtRc22LimpaConquistas(); if(a || b) saveData(); }catch(e){} } });
+
+Object.assign(window, { MT_CONQ_FICAM, mtRc22LimpaDados, mtRc22LimpaConquistas });
+// =====================================================================
+// 997. RC 22 — Minha ficha (treino montado por você) e bi-set
+// ---------------------------------------------------------------------
+// 1) MINHA FICHA: a pessoa monta a própria musculação — treinos (A, B, C…), dia da semana de cada um, exercícios
+//    do catálogo (EX_BANK), séries, repetições (ou tempo) e descanso. Começa do plano atual ou do zero.
+//    Guardado no próprio plano: state.modules.lift.plan.workouts (mesmo formato de sempre) + plan.ficha = true.
+//    Assim TUDO o que já funciona com o plano (registro, recordes, tempo, histórico, PDF, assistente, ordem pessoal,
+//    próximo grupo) funciona igual com a ficha.
+//    Com a ficha ativa, NADA troca os exercícios sozinho: a variação semanal de acessórios, a rotação de bloco,
+//    a correção automática de fichas antigas e o fim da transição de nível ficam parados; dor, modo leve, troca
+//    de equipamento e mudança de dias pelo assistente avisam que a ficha não foi mudada (o resto do plano, como a
+//    corrida, segue normal). Trocar um exercício na tela do treino continua valendo (é escolha sua).
+//    "Voltar ao plano automático" devolve o plano gerado que estava antes (plan.auto). Recriar o plano pelo
+//    "Ajustar plano" também sai da ficha; a última ficha salva fica em state.fichaSalva para usar de novo.
+// 2) BI-SET: marque "bi-set com o próximo" num exercício. No treino, os dois mostram o selo 🔗. No registro do
+//    primeiro, concluir a série NÃO inicia o descanso e aparece "Ir para <segundo> →"; no segundo, o descanso
+//    normal começa e aparece "← Voltar para <primeiro>" enquanto faltarem séries nele. Séries continuam salvas
+//    por exercício, como sempre (recordes e histórico iguais).
+// =====================================================================
+const FC_DIAS = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+const FC_DESCANSOS = ['30s','45s','60s','60-90s','90-120s','2-3min'];
+function mtFichaAtiva(){ try{ const p = state.modules.lift && state.modules.lift.plan; return !!(p && p.ficha); }catch(e){ return false; } }
+
+// ---------- 1. nada muda a ficha sozinho ----------
+['variarLiftExercises','regenLiftExercises','b33CorrigeFichas','evoTransicaoFim','rotacionarBlocoLift'].forEach(n=>{
+  const f = window[n]; if(typeof f !== 'function') return;
+  window[n] = function(){ if(mtFichaAtiva()) return n === 'rotacionarBlocoLift' ? false : undefined; return f.apply(this, arguments); };
+});
+const FC_NOTA = '<br><br>📋 Sua musculação está em <b>Minha ficha</b>: os exercícios dela não mudam sozinhos. Se precisar, ajuste em Treinos › Meu plano › Minha ficha.';
+['maApplyPain','maApplyLight','maApplyTPM','maApplyCramp','maApplyEquip','maBackToNormal'].forEach(n=>{
+  const f = window[n]; if(typeof f !== 'function') return;
+  window[n] = function(){ const r = f.apply(this, arguments); try{ if(mtFichaAtiva() && r && r.msg) r.msg += FC_NOTA; }catch(e){} return r; };
+});
+if(typeof window.maApplySchedule === 'function'){
+  const _maSchedFC = window.maApplySchedule;
+  window.maApplySchedule = function(modName){
+    if(modName === 'lift' && mtFichaAtiva()) return { done:true, msg:'Na <b>Minha ficha</b> quem escolhe o dia de cada treino é você.<br><br><button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeAssistant();mtFichaAbrir()">Abrir Minha ficha</button>' };
+    return _maSchedFC.apply(this, arguments);
+  };
+}
+if(typeof window.evoLiftAplicar === 'function'){
+  const _evoFC = window.evoLiftAplicar;
+  window.evoLiftAplicar = function(para){
+    if(!mtFichaAtiva()) return _evoFC.apply(this, arguments);
+    const mod = state.modules.lift; mod.setup = Object.assign({}, mod.setup, { level:para, levelDesde:Date.now() }); saveData();
+    return `Nível atualizado para <b>${(typeof EVO_NOME_LIFT === 'object' && EVO_NOME_LIFT[para]) || para}</b>. Sua <b>Minha ficha</b> continua igual — ajuste séries e exercícios nela quando quiser.`;
+  };
+}
+// o aviso "Semana nova: troquei os acessórios…" não vale para a ficha
+if(typeof window.toast === 'function'){
+  const _toastFC = window.toast;
+  window.toast = function(msg){ try{ if(mtFichaAtiva() && /troquei os acess/i.test(String(msg))) return; }catch(e){} return _toastFC.apply(this, arguments); };
+}
+
+// ---------- 2. editor ----------
+let _fc = null;   // rascunho: { treinos:[{ nome, dia, ex:[{id,name,sub,part,equip,sets,reps,rest,unit,biset}] }], de }
+const _fcClone = o=>JSON.parse(JSON.stringify(o));
+function _fcDeWorkouts(ws){
+  return (ws||[]).filter(w=>!w.cali).slice().sort((a,b)=>a.dayIdx - b.dayIdx).map(w=>({ nome: String(w.name||'').replace(/^Treino [A-Z] — /, '') || 'Treino', dia: w.dayIdx,
+    ex: (w.exercises||[]).map(e=>({ id:e.id, name:e.name, sub:e.sub||'', part:e.part||'', equip:e.equip||[], sets:+e.sets||3, reps:String(e.reps||'8-12'), rest:String(e.rest||'60-90s'), unit:e.unit||'reps', biset:!!e.biset })) }));
+}
+function mtFichaAbrir(){
+  const mod = state.modules.lift;
+  if(!mod || !mod.plan){ toast('Crie um plano de musculação primeiro (ou escolha a musculação no Perfil).'); return; }
+  if(!_fc){
+    const base = mod.plan.ficha ? mod.plan.workouts : mod.plan.workouts;
+    _fc = { treinos: _fcDeWorkouts(base), de: mod.plan.ficha ? 'ficha' : 'plano' };
+  }
+  _fcTela();
+}
+function _fcExLinha(t, e, i, n){
+  const pre = e.unit === 'tempo' ? e.reps : e.reps + ' reps';
+  return `<div class="fc-ex${e.biset ? ' bi' : ''}">
+    <div class="fc-ex-t"><b>${mtEsc(e.name)}</b><small>${e.sets} × ${mtEsc(pre)} · descanso ${mtEsc(e.rest)}${e.biset && i < n-1 ? ' · 🔗 bi-set com o próximo' : ''}</small></div>
+    <div class="fc-ex-b">
+      <button type="button" aria-label="Subir" onclick="mtFichaMove(${t},${i},-1)" ${i ? '' : 'disabled'}>↑</button>
+      <button type="button" aria-label="Descer" onclick="mtFichaMove(${t},${i},1)" ${i < n-1 ? '' : 'disabled'}>↓</button>
+      <button type="button" aria-label="Editar" onclick="mtFichaEditaEx(${t},${i})">✎</button>
+      <button type="button" aria-label="Remover" onclick="mtFichaRemoveEx(${t},${i})">✕</button>
+    </div></div>`;
+}
+function _fcTela(){
+  const mi = $('modal-inner'); const ativa = mtFichaAtiva();
+  mi.innerHTML = `<div id="fc"><h3>✍️ Minha ficha</h3>
+    <p class="integ-mini">Monte a sua musculação: treinos, dias, exercícios, séries, repetições e descanso. Com a ficha ativa, o app não troca exercícios sozinho. Registro, recordes, tempo e histórico funcionam igual.</p>
+    ${!ativa && state.fichaSalva ? `<button type="button" class="btn btn-ghost btn-block" onclick="mtFichaUsarSalva()">↺ Usar a última ficha que salvei</button>` : ''}
+    ${_fc.treinos.map((t, ti)=>`<div class="fc-tr">
+      <div class="fc-tr-h"><span class="fc-k">${String.fromCharCode(65 + ti)}</span>
+        <input class="input" aria-label="Nome do treino" maxlength="40" value="${mtEsc(t.nome)}" onchange="mtFichaNome(${ti}, this.value)">
+        <select class="input" aria-label="Dia do treino" onchange="mtFichaDia(${ti}, this.value)">${FC_DIAS.map((d, i)=>`<option value="${i+1}"${t.dia === i+1 ? ' selected' : ''}>${d}</option>`).join('')}</select></div>
+      ${t.ex.length ? t.ex.map((e, i)=>_fcExLinha(ti, e, i, t.ex.length)).join('') : '<p class="integ-mini">Nenhum exercício ainda.</p>'}
+      <div class="fc-tr-b"><button type="button" class="btn btn-outline" onclick="mtFichaEscolher(${ti})">+ Exercício</button>
+        <button type="button" class="btn btn-ghost" onclick="mtFichaRemoveTreino(${ti})">Remover treino</button></div></div>`).join('')}
+    ${_fc.treinos.length < 7 ? `<button type="button" class="btn btn-outline btn-block" onclick="mtFichaNovoTreino()">+ Novo treino</button>` : ''}
+    <p id="fc-msg" class="fc-msg" role="alert"></p>
+    <button type="button" class="btn btn-primary btn-block" onclick="mtFichaSalvar()">${ativa ? 'Salvar ficha' : 'Salvar e usar minha ficha'}</button>
+    ${ativa && state.modules.lift.plan.auto ? `<button type="button" class="btn btn-ghost btn-block" onclick="mtFichaSair()">Voltar ao plano automático</button>` : ''}
+    <button type="button" class="btn btn-ghost btn-block" onclick="mtFichaFechar()">Cancelar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+function mtFichaFechar(){ _fc = null; closeModal(); }
+function mtFichaNome(t, v){ if(_fc && _fc.treinos[t]) _fc.treinos[t].nome = String(v||'').trim().slice(0,40) || 'Treino'; }
+function mtFichaDia(t, v){ if(_fc && _fc.treinos[t]) _fc.treinos[t].dia = Math.max(1, Math.min(7, +v||1)); }
+function mtFichaNovoTreino(){ const usados = new Set(_fc.treinos.map(t=>t.dia)); let d = 1; while(usados.has(d) && d < 7) d++; _fc.treinos.push({ nome:'Treino', dia:d, ex:[] }); _fcTela(); }
+function mtFichaRemoveTreino(t){ _fc.treinos.splice(t, 1); _fcTela(); }
+function mtFichaMove(t, i, d){ const L = _fc.treinos[t].ex; const j = i + d; if(j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; _fcTela(); }
+function mtFichaRemoveEx(t, i){ _fc.treinos[t].ex.splice(i, 1); _fcTela(); }
+function mtFichaEditaEx(t, i){
+  const e = _fc.treinos[t].ex[i]; const ult = i === _fc.treinos[t].ex.length - 1;
+  $('modal-inner').innerHTML = `<div id="fc-ed"><h3>${mtEsc(e.name)}</h3>
+    <label class="fc-lab">Séries<input id="fc-sets" class="input mono" type="number" inputmode="numeric" min="1" max="10" value="${e.sets}"></label>
+    <label class="fc-lab">${e.unit === 'tempo' ? 'Tempo por série (ex.: 30-45s)' : 'Repetições (ex.: 8-12 ou 10)'}<input id="fc-reps" class="input mono" value="${mtEsc(e.reps)}"></label>
+    <label class="fc-lab">Descanso<select id="fc-rest" class="input">${FC_DESCANSOS.map(r=>`<option${r === e.rest ? ' selected' : ''}>${r}</option>`).join('')}${FC_DESCANSOS.includes(e.rest) ? '' : `<option selected>${mtEsc(e.rest)}</option>`}</select></label>
+    ${ult ? '<p class="integ-mini">Para fazer bi-set, coloque o outro exercício logo abaixo deste.</p>' : `<label class="fc-bi"><input id="fc-bi" type="checkbox"${e.biset ? ' checked' : ''}> 🔗 Bi-set com o próximo (${mtEsc(_fc.treinos[t].ex[i+1].name)})</label>`}
+    <p id="fc-msg" class="fc-msg" role="alert"></p>
+    <button type="button" class="btn btn-primary btn-block" onclick="mtFichaEditaOk(${t},${i})">OK</button>
+    <button type="button" class="btn btn-ghost btn-block" onclick="_fcTela()">Voltar</button></div>`;
+}
+function mtFichaEditaOk(t, i){
+  const e = _fc.treinos[t].ex[i];
+  const sets = parseInt(($('fc-sets')||{}).value, 10); const reps = String(($('fc-reps')||{}).value||'').trim().replace(/\s/g, '');
+  const ok = e.unit === 'tempo' ? /^\d{1,3}(-\d{1,3})?s$/.test(reps) : /^\d{1,3}(-\d{1,3})?$/.test(reps);
+  if(!(sets >= 1 && sets <= 10)){ $('fc-msg').textContent = 'Séries: de 1 a 10.'; return; }
+  if(!ok){ $('fc-msg').textContent = e.unit === 'tempo' ? 'Tempo como 30s ou 30-45s.' : 'Repetições como 10 ou 8-12.'; return; }
+  const [a, b] = reps.replace('s','').split('-').map(Number); if(b != null && b < a){ $('fc-msg').textContent = 'O primeiro número da faixa precisa ser o menor.'; return; }
+  e.sets = sets; e.reps = reps; e.rest = ($('fc-rest')||{}).value || e.rest; const bi = $('fc-bi'); e.biset = !!(bi && bi.checked);
+  _fcTela();
+}
+// escolher exercício do catálogo
+function mtFichaEscolher(t, busca){
+  busca = busca || '';
+  const q = (typeof mtNorm === 'function' ? mtNorm(busca) : busca.toLowerCase()).trim();
+  const ja = new Set(_fc.treinos[t].ex.map(e=>e.id));
+  const grupos = EX_BANK.map(c=>({ g:c.name, itens:(c.items||[]).filter(x=>!q || (typeof mtNorm === 'function' ? mtNorm(x.name + ' ' + (x.sub||'')) : (x.name + ' ' + (x.sub||'')).toLowerCase()).includes(q)) })).filter(c=>c.itens.length);
+  $('modal-inner').innerHTML = `<div id="fc-esc"><h3>Adicionar exercício</h3>
+    <input id="fc-busca" class="input" placeholder="Buscar (ex.: supino, remada)" value="${mtEsc(busca)}" oninput="clearTimeout(window.__fcT);window.__fcT=setTimeout(()=>{ mtFichaEscolher(${t}, this.value); const i=document.getElementById('fc-busca'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250)">
+    <div class="fc-lista">${grupos.map(c=>`<div class="fc-g"><b>${mtEsc(c.g)}</b>${c.itens.slice(0, q ? 40 : 12).map(x=>{ const id = slug(x.name);
+      return `<button type="button" class="fc-it"${ja.has(id) ? ' disabled' : ''} onclick="mtFichaAdd(${t}, '${mtEsc(id)}')"><span>${mtEsc(x.name)}</span><small>${mtEsc(x.sub||'')}${ja.has(id) ? ' · já está no treino' : ''}</small></button>`; }).join('')}${!q && c.itens.length > 12 ? `<small class="fc-mais">+${c.itens.length - 12} — use a busca</small>` : ''}</div>`).join('') || '<p class="integ-mini">Nada encontrado.</p>'}</div>
+    <button type="button" class="btn btn-ghost btn-block" onclick="_fcTela()">Voltar</button></div>`;
+}
+function mtFichaAdd(t, id){
+  let item = null, grupo = '';
+  for(const c of EX_BANK){ const x = (c.items||[]).find(i=>slug(i.name) === id); if(x){ item = x; grupo = c.name; break; } }
+  if(!item) return;
+  const iso = !!item.iso || (typeof exBankIsIso === 'function' && exBankIsIso(id));
+  const pequeno = ['Core','Panturrilha','Trapézio'].includes(grupo);
+  _fc.treinos[t].ex.push({ id, name:item.name, sub:item.sub||grupo, part:grupo, equip:item.equip||[], sets:3, reps: iso ? '30-45s' : (pequeno ? '12-15' : '8-12'), rest: pequeno || iso ? '45s' : '60-90s', unit: iso ? 'tempo' : 'reps', biset:false });
+  _fcTela();
+}
+function mtFichaUsarSalva(){ if(!state.fichaSalva) return; _fc = { treinos:_fcDeWorkouts(state.fichaSalva), de:'salva' }; _fcTela(); }
+function _fcValida(){
+  if(!_fc.treinos.length) return 'Crie pelo menos um treino.';
+  const vazio = _fc.treinos.findIndex(t=>!t.ex.length); if(vazio >= 0) return `O treino ${String.fromCharCode(65 + vazio)} está sem exercícios.`;
+  const dias = _fc.treinos.map(t=>t.dia); const dup = dias.find((d, i)=>dias.indexOf(d) !== i);
+  if(dup) return `Dois treinos na ${FC_DIAS[dup-1].toLowerCase()}: cada dia tem um treino só.`;
+  return '';
+}
+function mtFichaMonta(treinos){
+  return treinos.slice().sort((a,b)=>a.dia - b.dia).map((t, i)=>{
+    const k = String.fromCharCode(65 + i); const parts = [...new Set(t.ex.map(e=>e.part).filter(Boolean))];
+    const series = t.ex.reduce((s,e)=>s + (+e.sets||0), 0);
+    const exs = t.ex.map((e, j)=>{ const o = { id:e.id, name:e.name, sub:e.sub, sets:+e.sets, reps:e.reps, rest:e.rest, part:e.part, equip:e.equip, unit:e.unit };
+      if(e.biset && j < t.ex.length - 1) o.biset = true; return o; });
+    return { k, name: t.nome || ('Treino ' + k), parts, originalParts: parts.slice(), dayIdx: t.dia, dayName: FC_DIAS[t.dia-1], duration: Math.max(20, Math.round(series * 2.6 + 8)), exercises: exs, ficha:true };
+  });
+}
+function mtFichaSalvar(){
+  const err = _fcValida(); if(err){ const m = $('fc-msg'); if(m) m.textContent = err; return false; }
+  const mod = state.modules.lift; const P = mod.plan;
+  if(!P.ficha) P.auto = { workouts: _fcClone(P.workouts), em: Date.now() };   // o plano gerado de antes, para "Voltar ao plano automático"
+  P.workouts = mtFichaMonta(_fc.treinos); P.ficha = true; P.fichaEm = Date.now();
+  state.fichaSalva = _fcClone(P.workouts);
+  try{ const sel = state.ui.selectedSession; if(sel != null && !P.workouts.some(w=>String(w.k) === String(sel))) delete state.ui.selectedSession; }catch(e){}
+  saveData(); _fc = null; closeModal();
+  toast('📋 Minha ficha salva. É ela que aparece em Treinos.');
+  try{ if(state.active !== 'lift'){ state.active = 'lift'; saveData(); } goTab('sessions'); }catch(e){}
+  return true;
+}
+function mtFichaSair(){
+  const P = state.modules.lift && state.modules.lift.plan; if(!P || !P.ficha) return;
+  if(P.auto && Array.isArray(P.auto.workouts)) P.workouts = P.auto.workouts;
+  delete P.ficha; delete P.auto; delete P.fichaEm;
+  saveData(); _fc = null; closeModal(); toast('Plano automático de volta. Sua ficha fica guardada para usar de novo.'); goTab('sessions');
+}
+// entradas: tela "Meu plano" e assistente
+mtGancho('renderPlan', { depois(){
+  try{
+    if(state.active !== 'lift') return; const det = $('plan-details'); if(!det || document.getElementById('fc-entrada')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'fc-entrada'; b.className = 'btn btn-outline btn-block fc-entrada';
+    b.innerHTML = mtFichaAtiva() ? '📋 Minha ficha <small>ativa · editar</small>' : '✍️ Montar minha ficha <small>o seu treino, do seu jeito</small>';
+    b.onclick = mtFichaAbrir; det.before(b);
+  }catch(e){ console.log('minha ficha (entrada):', e); }
+}});
+try{
+  MA_ANSWERS.minha_ficha = ()=>`${mtFichaAtiva() ? 'Sua musculação está na <b>Minha ficha</b>: eu não troco exercícios nela.' : 'Dá para montar a sua própria ficha: treinos, dias, exercícios, séries, repetições, descanso e bi-set. Com ela ativa, eu não troco exercícios sozinho.'}<br><br><button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeAssistant();mtFichaAbrir()">${mtFichaAtiva() ? 'Editar Minha ficha' : 'Montar minha ficha'}</button>`;
+}catch(e){}
+if(typeof maInterpret === 'function'){
+  const _maInterpretFC = maInterpret;
+  maInterpret = function(txt){ const t = mtNorm(txt); if(/minha ficha|montar (meu|a minha) treino|montar meu proprio treino|ficha do (meu )?professor|bi-?set/.test(t)) return 'minha_ficha'; return _maInterpretFC(txt); };
+}
+
+// ---------- 3. bi-set ----------
+function _biTreino(){ try{ return currentSelectedWorkout(state.modules.lift); }catch(e){ return null; } }
+function mtBiPar(exId){
+  const w = _biTreino(); const L = (w && w.exercises) || []; const i = L.findIndex(e=>e.id === exId); if(i < 0) return null;
+  if(L[i].biset && L[i+1]) return { papel:'primeiro', outro:L[i+1] };
+  if(i > 0 && L[i-1].biset) return { papel:'segundo', outro:L[i-1] };
+  return null;
+}
+if(typeof window.renderExerciseCard === 'function'){
+  const _rexFC = window.renderExerciseCard;
+  window.renderExerciseCard = function(ex){
+    const h = _rexFC.apply(this, arguments);
+    try{ const p = ex && mtBiPar(ex.id); if(!p) return h;
+      return h.replace('<div class="ex-name">', `<div class="ex-name"><span class="bi-badge" title="Bi-set: alterne as séries dos dois, descanso depois do par">🔗 Bi-set ${p.papel === 'primeiro' ? 'com' : 'depois de'} ${mtEsc(p.outro.name)}</span> `); }catch(e){ return h; }
+  };
+}
+// no primeiro do par, concluir a série não inicia o descanso
+if(typeof window.startRestTimer === 'function'){
+  const _restFC = window.startRestTimer;
+  window.startRestTimer = function(){ if(window.__biSemDescanso) return; return _restFC.apply(this, arguments); };
+}
+if(typeof window.concluirSerie === 'function'){
+  const _concFC = window.concluirSerie;
+  window.concluirSerie = function(){
+    let p = null; try{ p = curLog && mtBiPar(curLog.exId); }catch(e){}
+    window.__biSemDescanso = !!(p && p.papel === 'primeiro');
+    try{ return _concFC.apply(this, arguments); } finally { window.__biSemDescanso = false; }
+  };
+}
+function mtBiIr(exId){
+  try{ const w = _biTreino(); const ex = w && w.exercises.find(e=>e.id === exId); if(!ex) return;
+    closeSetLog(true); setTimeout(()=>{ try{ openSetLog(ex.id, ex.name); }catch(e){} }, 80); }catch(e){ console.log('bi-set:', e); }
+}
+mtGancho('renderSetLogModal', { depois(){
+  try{
+    if(!curLog) return; const p = mtBiPar(curLog.exId); if(!p) return;
+    const mi = $('modal-inner'); if(!mi || mi.querySelector('#bi-ir')) return;
+    const feitasAqui = (curLog.entry.sets||[]).filter((_, i)=>(curLog.feitas||[])[i]).length;
+    let mostra = false, txt = '';
+    if(p.papel === 'primeiro'){ mostra = feitasAqui > 0; txt = `Ir para ${p.outro.name} →`; }
+    else {
+      const h0 = mtDia0(); const ent = (state.progress[p.outro.id]||[]).find(x=>!x.sid && mtDia0(x.date) === h0);
+      const feitasOutro = ent ? ent.sets.length : 0; const plan = +p.outro.sets || 0;
+      mostra = feitasAqui > 0 && feitasOutro < plan; txt = `← Voltar para ${p.outro.name} (série ${feitasOutro + 1})`;
+    }
+    const nota = document.createElement('div'); nota.id = 'bi-ir'; nota.className = 'bi-nota';
+    nota.innerHTML = `<span>🔗 Bi-set ${p.papel === 'primeiro' ? 'com' : 'depois de'} <b>${mtEsc(p.outro.name)}</b>${p.papel === 'primeiro' ? ' — sem descanso entre os dois' : ' — descanse depois deste'}</span>${mostra ? `<button type="button" class="btn btn-primary btn-block" onclick="mtBiIr('${mtEsc(p.outro.id)}')">${mtEsc(txt)}</button>` : ''}`;
+    const ref = mi.querySelector('.set-row') || mi.querySelector('.card'); if(ref) ref.before(nota); else mi.appendChild(nota);
+    // no 1º do par o descanso vem depois do 2º: o botão de iniciar descanso some aqui
+    if(p.papel === 'primeiro') mi.querySelectorAll('button[onclick*="startRestFor"]').forEach(x=>{ x.style.display = 'none'; });
+  }catch(e){ console.log('bi-set (registro):', e); }
+}});
+
+(function(){ if(document.getElementById('rc22-ficha-css')) return; const s = document.createElement('style'); s.id = 'rc22-ficha-css';
+s.textContent = `
+.fc-entrada{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:12px;min-height:52px}
+.fc-entrada small{font-size:11.5px;font-weight:600;color:var(--text-dim)}
+#fc .fc-tr{margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface)}
+#fc .fc-tr-h{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+#fc .fc-tr-h .input{min-width:0;padding:9px 10px;font-size:14px}
+#fc .fc-tr-h input{flex:1}
+#fc .fc-tr-h select{flex:0 0 112px}
+#fc .fc-k{flex:0 0 30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--primary);color:var(--on-primary);font-weight:800}
+#fc .fc-ex{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)}
+#fc .fc-ex.bi{box-shadow:inset 3px 0 0 var(--primary);padding-left:8px}
+#fc .fc-ex-t{flex:1;min-width:0}
+#fc .fc-ex-t b{display:block;font-size:13.5px;color:var(--text-strong)}
+#fc .fc-ex-t small{display:block;font-size:12px;color:var(--text-dim);margin-top:2px}
+#fc .fc-ex-b{display:flex;gap:4px}
+#fc .fc-ex-b button{width:34px;height:34px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font:700 14px/1 inherit;cursor:pointer}
+#fc .fc-ex-b button[disabled]{opacity:.35;cursor:default}
+#fc .fc-tr-b{display:flex;gap:8px;margin-top:8px}
+#fc .fc-tr-b .btn{flex:1;padding:9px 10px;font-size:13px}
+#fc > .btn{margin-top:10px}
+.fc-msg{min-height:18px;margin:10px 0 0;font-size:13px;font-weight:700;color:var(--danger,#e05252)}
+.fc-lab{display:block;margin-top:10px;font-size:12.5px;color:var(--text-dim)}
+.fc-lab .input{width:100%;margin-top:4px}
+.fc-bi{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px;color:var(--text)}
+#fc-esc .fc-lista{max-height:56vh;overflow:auto;margin:10px 0}
+#fc-esc .fc-g{margin-bottom:10px}
+#fc-esc .fc-g > b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:6px 0}
+#fc-esc .fc-it{display:block;width:100%;text-align:left;padding:9px 10px;margin:4px 0;border-radius:11px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+#fc-esc .fc-it[disabled]{opacity:.5;cursor:default}
+#fc-esc .fc-it span{display:block;font-size:13.5px;font-weight:700}
+#fc-esc .fc-it small,#fc-esc .fc-mais{display:block;font-size:11.5px;color:var(--text-dim)}
+.bi-badge{display:inline-block;margin:0 0 3px;padding:2px 8px;border-radius:999px;background:rgba(var(--primary-rgb),.14);color:var(--primary);font-size:11px;font-weight:800;vertical-align:middle}
+.bi-nota{margin:0 0 10px;padding:10px;border-radius:12px;background:rgba(var(--primary-rgb),.08);font-size:12.5px;line-height:1.45;color:var(--text)}
+.bi-nota .btn{margin-top:8px}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtFichaAtiva, mtFichaAbrir, mtFichaFechar, mtFichaNome, mtFichaDia, mtFichaNovoTreino, mtFichaRemoveTreino, mtFichaMove, mtFichaRemoveEx,
+  mtFichaEditaEx, mtFichaEditaOk, mtFichaEscolher, mtFichaAdd, mtFichaUsarSalva, mtFichaMonta, mtFichaSalvar, mtFichaSair, mtBiPar, mtBiIr, _fcTela });

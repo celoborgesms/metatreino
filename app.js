@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 19 =====
-const APP_VERSION = '2027-rc.19';
+// ===== MetaTreino 2027 RC 22 =====
+const APP_VERSION = '2027-rc.22';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 

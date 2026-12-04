@@ -1,0 +1,16 @@
+MetaTreino 2027 RC 20 · Etapa 1 — testes executados (Chromium sem tela, Firebase simulado), 04/12/2026
+
+rc20-e1-treino.py ........ 42 ok, 0 falhas   (novo)
+rc19-sazonais.py ......... 44 ok, 0 falhas
+rc19-cupons.py ........... 79 ok, 0 falhas
+rc18-etapa1.py ........... 29 ok, 2 falhas   (ver nota)
+rc18-etapa2.py ........... 26 ok, 0 falhas
+rc18-etapas345.py ........ 91 ok, 0 falhas
+rc3.py ................... 99 ok, 0 falhas
+navegador.py ............. 0 janelas com falha
+
+Nota sobre rc18-etapa1 (importação FIT, "depois da nuvem"): as MESMAS 2 falhas aparecem hoje rodando o teste
+contra a RC 18 entregue e contra a RC 19 entregue (mesmo ambiente). Em 03/12 o mesmo teste passou 37/0 na RC 19.
+Ou seja: o teste depende da data do dia (usa o relógio real e "hoje − 2 dias"), não é efeito da RC 20. Fica como
+pendência investigar o teste (e confirmar no celular que a atividade FIT importada continua abrindo depois de
+sincronizar com outro aparelho).

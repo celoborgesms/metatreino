@@ -2,6 +2,39 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 00000. 2027 RC 22, em aparelho real
+1. Nenhuma tela mostra sono, água ou alimentação (Início, Progresso, Perfil, assistente).
+2. Treinos › Meu plano › "Montar minha ficha": criar/editar treinos, exercícios (busca), séries, repetições, descanso; um treino com dois exercícios em bi-set; salvar.
+3. Registrar o bi-set: no 1º a série não inicia descanso e aparece "Ir para…"; no 2º o descanso começa e aparece "← Voltar para…".
+4. Esperar a virada da semana: a ficha continua igual. "Voltar ao plano automático" e "Usar a última ficha que salvei".
+5. Perfil › Meu grupo: só treino em dupla; treino em dupla e desafio juntos funcionam.
+6. Conquistas: 30; a conquista especial do pedido de casamento aparece normalmente.
+
+## 00000. 2027 RC 21, em aparelho real
+1. Início num dia de treino: cartão "Prontidão de hoje" logo abaixo do treino; "Por quê" abre os motivos. Depois de salvar o treino, o cartão some.
+2. Registrar um exercício que você já fez antes: "↺ Copiar a última vez" → as séries aparecem; confirmar uma (✓), salvar e conferir no histórico que só ela entrou. Abrir outro, copiar e tocar "Voltar": nada salvo.
+3. Personalizar início › "Tudo": Sono e Alimentação voltam. Personalizar progresso › "Tudo": Metas, Distribuição e Sono voltam.
+4. Perfil › "Definir meta de peso com prazo": barra, ritmo e aviso de prazo curto.
+5. Painel do administrador › "Quem está sumindo" e "Copiar e-mails".
+6. Abrir a aba Treinos com vários exercícios: abre sem travar.
+
+## 00000. 2027 RC 20 · Etapa 2 (Meta Assistente), em aparelho real
+1. Num dia depois de um treino do plano que você NÃO registrou: o botão do assistente mostra "… de ontem ficou sem registro". Tocar: abre direto na observação com "Fazer hoje", "Hoje não" e "Não falar de faltas".
+2. "Fazer hoje": fecha o assistente e abre esse treino na aba Treinos. Nada muda no plano.
+3. Abrir o assistente de manhã, fechar e abrir de novo: só um "Bom dia". À tarde, abrir de novo: chega um "Boa tarde" curto.
+4. Trocar a personalidade (Parceiro, Direto, Calmo, Analítico) e começar uma conversa nova (botão redondo ao lado de "Fechar"): o cumprimento e as frases mudam de verdade.
+5. Personalidade › "Iniciativa do assistente": desligar "Puxar assunto sozinho" — o assistente para de puxar assunto; religar. Conferir em outro aparelho da mesma conta que a escolha foi junto.
+6. Pular um treino ("Não vou treinar hoje") e no dia seguinte abrir o assistente: "Como você está hoje?". "Ainda cansado" pergunta antes de deixar os treinos leves.
+
+## 00000. 2027 RC 20 · Etapa 1, em aparelho real
+1. Abrir o treino de hoje: barra "⏱ Tempo de treino — começa ao registrar o primeiro exercício" e "Organizar".
+2. Registrar os exercícios de um grupo: no último, o grupo fecha como concluído, o próximo abre e a tela rola até ele.
+3. Abrir de volta o grupo concluído e outro qualquer fora da ordem: tudo abre e fecha normal.
+4. "Organizar": arrastar um grupo e um exercício com o dedo pela alça ⠿; a tela segue a nova ordem. "Voltar à ordem original".
+5. Tempo: Pausar, sair do app, bloquear o celular 2 min, voltar e Continuar. Fechar o app de vez e abrir: o tempo continua de onde estava.
+6. "Salvar treino": conferir "Tempo de treino" e "Sessão completa … em pausa"; no histórico, a duração bate.
+7. Recriar o plano e usar "Estou com dor": a animação de montagem não volta ao primeiro desenho e termina no M.
+
 ## 00000. 2027 RC 19, em aparelho real
 **Antes:** publique o bloco de `firestore.rules.cupons-rc19` (acrescentado às regras atuais). Se puder, rode antes `testes/rc19-regras-cupons.emulador.test.js` no emulador.
 1. **Metamorfose:** recriar o plano de musculação e o de corrida. Em cada etapa o traço chega na forma e os detalhes aparecem (anilha "20 KG", halter, ficha com caixinhas marcadas, kettlebell "16 KG", barra; pino com bandeira, tênis com cadarço e sola, pista com raias, cronômetro com ponteiro girando). Sem coração. Termina no M. Conferir num Android intermediário se fica fluido e se os traços finos aparecem nítidos.

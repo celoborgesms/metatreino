@@ -1,3 +1,49 @@
+# MetaTreino 2027 RC 22 — app focado em treino
+
+Não precisa publicar o `firestore.rules`. **Apague as partes 91–94 de `fonte/app-plus` e a pasta `fonte/dados/`** (o `app-plus.js` do ZIP já vem montado sem elas). Detalhes em `RELATORIO-RC22.md`.
+
+1. **Sono e alimentação saíram:** cardápio, avaliação nutricional, água, lista de compras, PDF do cardápio e todo o registro de sono. Os dados antigos são apagados da conta. O **Meu grupo** continua, só com treino em dupla e desafio juntos.
+2. **Conquistas:** 30 que valem alguma coisa (eram 101). A conquista especial do Painel e as medalhas de desafio continuam.
+3. **Minha ficha:** monte a sua musculação (treinos, dias, exercícios, séries, repetições e descanso). Com ela ativa, o app não troca exercícios sozinho. Dá para voltar ao plano automático quando quiser.
+4. **Bi-set:** marque dois exercícios em sequência. O primeiro não inicia descanso e leva ao segundo; o descanso vem depois do par.
+5. App ~170 KB menor.
+
+---
+
+# MetaTreino 2027 RC 21 — revisão geral: menos coisa na tela, prontidão do dia e registro mais rápido
+
+Não precisa publicar o `firestore.rules` (não mudou). Partes 994 e 995 em `fonte/app-plus`; o `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC21.md`. Organização do GitHub em `GITHUB-ORGANIZACAO.md`.
+
+1. **Prontidão do dia no Início:** "Boa", "Manter cargas" ou "Pegue leve", com o porquê (esforço dos últimos treinos, dias seguidos, cansaço que você contou e, se você registra, o sono). Com prontidão baixa, a dica do registro não manda subir carga naquele dia.
+2. **Copiar a última vez:** no registro de séries, um toque preenche como na última vez. O que não for confirmado (✓) ou editado não é salvo.
+3. **Início e Progresso mais limpos:** quem não usa Sono e Alimentação deixa de ver esses blocos. Também saem a frase do dia, a lista de treinos repetida, as metas repetidas e a rosca de distribuição. Nada foi apagado: "Tudo" em Personalizar traz de volta. Quem já personalizou fica como escolheu.
+4. **Sequência igual em todo o app** (conta todas as modalidades).
+5. **Meta Assistente:** 9 atalhos da modalidade em vez de 37, abertura mais curta, e o treino de hoje não aparece mais como "falta" antes de o dia acabar.
+6. **Meta de peso com prazo** no Perfil, com barra, ritmo e aviso de prazo agressivo.
+7. **Painel:** "Quem está sumindo" (acesso ativo, parado de 7 a 90 dias), com "Copiar e-mails".
+
+---
+
+# MetaTreino 2027 RC 20 · Etapa 2 — Meta Assistente com voz própria e iniciativa (sem nada pago)
+
+Não precisa publicar o `firestore.rules` (não mudou). Parte nova 993 em `fonte/app-plus`; o `app-plus.js` já vem montado. Versão interna `2027-rc.20.2` (para os celulares baixarem a atualização). Detalhes em `RELATORIO-RC20-E2.md`.
+
+1. **Cada personalidade fala do seu jeito:** Parceiro, Direto, Calmo e Analítico têm frases próprias para o cumprimento, o treino de hoje, o treino feito e as observações. Antes a diferença era só tirar emoji e exclamação.
+2. **Cumprimento uma vez por período:** "Bom dia", "Boa tarde" ou "Boa noite" só na primeira conversa de cada período. Abrir de novo no mesmo período não repete; num período novo chega um cumprimento curto.
+3. **O assistente puxa assunto (com base nos seus registros):** treino de ontem sem registro ("Fazer hoje" / "Hoje não"), como você está depois de um descanso, 3 a 5 dias sem treinar, carga parada há 4 treinos (Premium) e semana completa. Aparece no balão do botão ou ao abrir o assistente, uma vez cada. Ele só sugere: nunca muda plano, carga ou histórico sozinho. "Fazer hoje" só abre o treino.
+4. **Você controla:** Personalidade › "Iniciativa do assistente" liga e desliga cada tipo, o cumprimento e tudo de uma vez. Cada observação também tem "Não falar disso". Escrever "pare de me cobrar" leva ao ajuste.
+
+---
+
+# MetaTreino 2027 RC 20 · Etapa 1 — treino mais automático, ordem pessoal e tempo com pausa
+
+1. **Próximo grupo sozinho:** ao salvar o último exercício de um grupo, ele fecha como concluído e o próximo grupo abre (com aviso). Você continua abrindo qualquer grupo, voltando a um concluído e treinando na ordem que quiser. Dá para desligar em "Organizar".
+2. **Organizar o treino:** botão "↕ Organizar" no topo do treino — arraste os grupos e os exercícios de cada grupo pela alça ⠿. Vale só para você e só muda a ordem na tela (plano, cargas e histórico continuam iguais). "Voltar à ordem original" a qualquer hora.
+3. **Tempo de treino:** começa quando você abre o registro do primeiro exercício (ou em "Começar agora", para contar o aquecimento), conta direto durante séries e descansos e tem **Pausar/Continuar** opcional. Sair do app ou bloquear o celular não perde nada. No "Salvar treino" aparece o tempo de treino e, se houve pausa, a sessão completa. Treino esquecido aberto por mais de 3 h: o app pergunta qual tempo salvar.
+4. **Correção:** a animação de montagem às vezes voltava ao primeiro desenho e terminava sem o M (nas montagens de recriar plano, dor e troca de equipamento). Agora nunca volta ao começo e termina sempre no M.
+
+---
+
 # MetaTreino 2027 RC 19 — objetos da montagem com detalhes, Natal e Ano Novo, cupons promocionais
 
 **Publicar também as regras:** acrescente às suas regras do Firestore o bloco de `firestore.rules.cupons-rc19` (não apague nada; troque o e-mail de exemplo). Sem ele, os cupons promocionais não funcionam (o resto do app funciona normal). Partes novas 990 e 991 em `fonte/app-plus`; o `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC19.md`.

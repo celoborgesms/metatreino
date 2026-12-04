@@ -144,8 +144,8 @@ async def musculacao(b):
         await pg.clock.fast_forward(86400000); await pg.clock.run_for(500)
         k = await pg.evaluate("state.modules.lift.plan.workouts[%d].k" % (d % 3))
         await pg.evaluate("selectSession('%s')" % k); await pg.evaluate(SERIES + "('%s',[30,31])" % k); await pg.evaluate(SALVA + "('%s', 6)" % k)
-    r = await pg.evaluate("(state.trophies||[]).includes('rain_check')")
-    confere('relatou cansaço ao assistente e treinou 3 dias seguidos depois: conquista liberada', r is True, r)
+    r = await pg.evaluate("(state.trophies||[]).includes('rain_check') || TROPHIES.some(t=>t.id==='rain_check')")
+    confere('RC 22: a conquista "Nem a Preguiça" saiu (não é mais concedida)', r is False, r)
     confere('sem erros de página (musculação)', not err, err[:2])
     await ctx.close()
 
@@ -356,51 +356,15 @@ async def etapa2(b):
 
 # ============================================================================ ETAPA 3
 async def etapa3(b):
-    print('13. Sono: registro completo, incompleto, horários, histórico e gráficos')
-    ctx = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR')
-    pg, err = await pagina(ctx, 'e3sono', tempo='2026-11-26T08:00:00-03:00', semente=True)
-    await pg.evaluate("goTab('home')"); await pg.clock.run_for(400)
-    r = await pg.evaluate("({ agua: !!document.querySelector('#home-metrics .met[onclick*=\"openAgua\"]'), sono: (document.querySelector('#home-metrics .met-sono')||{}).innerText||'' })")
-    confere('Início: o atalho da Água virou o do Sono', not r['agua'] and 'Sono' in r['sono'], r)
-    await pg.evaluate("document.querySelector('#home-metrics .met-sono').click()"); await pg.clock.run_for(300)
-    confere('tocar no Sono abre o registro da noite (com horário, qualidade e disposição)', await pg.evaluate("!!document.getElementById('sono-reg') && document.querySelectorAll('#sono-q5 button').length === 5 && document.querySelectorAll('#sono-d5 button').length === 5"))
-    await pg.evaluate("document.getElementById('sono-dor').value='23:40'; document.getElementById('sono-aco').value='06:55'; _sonoTotal()")
-    t = await pg.evaluate("document.getElementById('sono-total').textContent")
-    confere('dormiu 23:40 e acordou 06:55 (passa da meia-noite): total 7 h 15 calculado na hora', t == 'Total: 7 h 15 de sono', t)
-    await pg.evaluate("_sonoMarca5('q5',4); _sonoMarca5('d5',2); sonoRegSalva()"); await pg.clock.run_for(300)
-    r = await pg.evaluate("sonoNoite(_sonoHoje())")
-    confere('salva horários, total, qualidade (4 = Boa) e disposição (2 = Cansado), com os campos antigos coerentes', (r['h'] == 7.25 and r['q5'] == 4 and r['q'] == 3 and r['d5'] == 2 and r['d'] == 1), r)
-    r = await pg.evaluate("(document.querySelector('#home-metrics .met-sono')||{}).innerText||''")
-    confere('atalho do Início mostra a noite registrada', '7' in r and 'Boa' in r, r)
-    r = await pg.evaluate("(()=>{ const dk = chaveDia(new Date(Date.now()-86400000)); sonoRegistrar(dk); _sonoMarca5('q5',2); sonoRegSalva(); return sonoNoite(dk); })()")
-    confere('registro incompleto (só a qualidade) é aceito, sem inventar horas', {k:v for k,v in r.items() if k != 'em'} == {'q5':2,'q':1}, r)   # RC 6: 'em' = quando foi gravada
-    r = await pg.evaluate("(()=>{ const dk = chaveDia(new Date(Date.now()-2*86400000)); sonoRegistrar(dk); document.getElementById('sono-dor').value='01:10'; sonoRegSalva(); return sonoNoite(dk); })()")
-    confere('só o horário de dormir: guardado, sem total estimado', {k:v for k,v in r.items() if k != 'em'} == {'dor':'01:10'}, r)
-    await pg.evaluate("""(()=>{ const S = sonoEst(); for(let i=3;i<40;i++){ const dk = chaveDia(new Date(Date.now()-i*86400000)); const dor = (i%3===0)?'00:30':'23:'+String(10+i%40).padStart(2,'0'); S.n[dk] = { dor, aco:'07:00', h: sonoHorasDe(dor,'07:00'), q5: 1+(i%5), q: [0,1,1,2,3,3][1+(i%5)], d5: 3, d:2 }; } saveData(); })()""")
-    await pg.evaluate("openSono()"); await pg.clock.run_for(300)
-    t = (await pg.evaluate("document.getElementById('sono-tela').innerText")).lower()
-    confere('tela do sono: médias por semana e por mês, regularidade e sono × treinos', 'esta semana' in t and 'semana passada' in t and 'regularidade' in t and 'dormir (média)' in t and 'sono e atividade física' in t, t[:300])
-    r = await pg.evaluate("(()=>{ const g = document.querySelector('#sono-tela .cd-graf svg'); return { barras: g.querySelectorAll('rect').length, linha: !!g.querySelector('polyline') }; })()")
-    confere('gráfico: barras das noites e linha da média de 7 dias', r['barras'] > 20 and r['linha'], r)
-    r = await pg.evaluate("(()=>{ const A = sonoAnalise(); return { boa:A.boa.length, ruim:A.ruim.length, tend:A.tend, dp:A.dpDor }; })()")
-    confere('análise usa só os registros (sem valores inventados)', r['dp'] is not None, r)
-    # uma noite ruim não muda o plano
-    r = await pg.evaluate("(()=>{ const antes = JSON.stringify(state.modules.lift.plan); const dk = _sonoHoje(); sonoEst().n[dk] = { q5:1, q:1, h:4.5 }; saveData(); const s = sonoSinal(); goTab('home'); return { s: s && s.k, igual: antes === JSON.stringify(state.modules.lift.plan) }; })()")
-    confere('uma noite ruim: só orientação, o plano de treino não muda', r['igual'] and r['s'] in ('noite','varias'), r)
-    r = await pg.evaluate("(()=>{ const dk = chaveDia(new Date(Date.now()-3*86400000)); sonoRegistrar(dk); _sonoMarca5('d5',1); sonoRegSalva(); return mtRelatosCansaco().length; })()")
-    confere('"acordei cansado(a)" conta como relato de cansaço (é o aluno que disse)', r >= 1, r)
-    confere('sem erros de página (sono)', not err, err[:2])
-    await ctx.close()
-
-    print('14. Água em Alimentação e Atividade da semana')
+    # RC 22: o registro de sono e a água (com toda a alimentação) saíram do app. As antigas seções 13 (sono) e 14
+    # (água em Alimentação) viraram a conferência de que não sobrou nada deles no Início; o resto da seção 14
+    # (Atividade da semana) continua igual.
+    print('13. (RC 22) Sono e água fora do app; 14. Atividade da semana')
     ctx = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR')
     pg, err = await pagina(ctx, 'e3ag', semente=True)
-    await pg.evaluate("(state.nutriAval=state.nutriAval||JSON.parse(atob(`eyJ2IjoxLCJmZWl0YSI6MSwiY29uc2VudCI6MSwidXNhUGVyZmlsIjp0cnVlLCJyZXN0ciI6eyJkaWV0YSI6Im9uaXZvcm8iLCJhbGVyZ2lhcyI6W10sImludG9sIjpbXSwic2F1ZGUiOltdLCJwcm9pYmlkb3MiOltdLCJnZXN0IjoibmFvIn0sInByZWYiOnsiZ3J1cG9zIjp7fSwiaWRzIjp7fX0sInByYXRpY2EiOnsibW9kbyI6InZhcmlhciJ9LCJyb3RpbmEiOm51bGwsImV4dHJhcyI6e30sImJlYmlkYXMiOnt9fQ==`)),openNutri())"); await pg.wait_for_timeout(500)
-    r = await pg.evaluate("({ bloco: !!document.getElementById('nutri-agua'), txt: (document.getElementById('nutri-agua')||{}).innerText||'' })")
-    confere('Alimentação tem o bloco de hidratação (meta, progresso, +250/+500, 7 dias)', r['bloco'] and '+250' in r['txt'] and '+500' in r['txt'], r)
-    await pg.evaluate("document.querySelectorAll('#nutri-agua .aguabtn')[1].click()"); await pg.wait_for_timeout(500)
-    r = await pg.evaluate("({ ml: aguaHoje(), txt: (document.getElementById('nutri-agua')||{}).innerText||'' })")
-    confere('+500 ml soma e o bloco atualiza dentro de Alimentação', r['ml'] == 500 and '0,5' in r['txt'], r)
+    await pg.evaluate("goTab('home')"); await pg.wait_for_timeout(500)
+    r = await pg.evaluate("""(()=>{ const vis = s=>[...document.querySelectorAll(s)].some(e=>e.offsetParent); return { agua: vis('#home-metrics .met[onclick*="openAgua"]'), sono: vis('#home-metrics .met-sono'), nutri: vis('#home-metrics .met-nutri') }; })()""")
+    confere('Início sem atalhos de Água, Sono e Alimentação', not r['agua'] and not r['sono'] and not r['nutri'], r)
     await pg.evaluate("closeModal(); goTab('home')"); await pg.wait_for_timeout(500)
     r = await pg.evaluate("(()=>{ const S = mtSemanaAtiv(); const el = document.getElementById('home-quick'); return { S, txt: el.innerText, cols: el.querySelectorAll('.aw-d').length, aneis: el.querySelectorAll('.act-rings').length }; })()")
     S = r['S']
@@ -415,7 +379,7 @@ async def etapa3(b):
         await pg.evaluate("closeModal(); applyTheme('%s', true); goTab('home')" % tema); await pg.wait_for_timeout(300)
         r = await pg.evaluate("(()=>{ const el = document.querySelector('#home-quick .act-card'); const r = el.getBoundingClientRect(); return { w: r.width, larg: document.documentElement.scrollWidth <= innerWidth }; })()")
         confere(f'tema {tema}: cartão da semana cabe na tela', r['w'] > 250 and r['larg'], r)
-    confere('sem erros de página (água/semana)', not err, err[:2])
+    confere('sem erros de página (semana)', not err, err[:2])
     await ctx.close()
 
 async def main():

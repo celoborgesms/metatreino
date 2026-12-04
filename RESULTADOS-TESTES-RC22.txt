@@ -1,0 +1,543 @@
+MetaTreino 2027 RC 22 — resultados dos testes (04/12/2026, Chrome com Firebase simulado; não é teste em celular)
+
+===== rc22
+  ✅ Início e Progresso sem blocos de sono/alimentação
+  ✅ Premium sem "Plano alimentar" e "PDF do plano alimentar"
+  ✅ assistente sem atalhos de água/sono/comida
+  ✅ nenhuma tela principal fala de sono, água ou alimentação
+  ✅ entradas antigas (cardápio, água, sono) só avisam que saíram
+  ✅ "bebi 500 ml de água": explica que saiu, não registra
+  ✅ pergunta de conhecimento continua ("quanta proteína por dia")
+  ✅ dados antigos apagados da conta; do state.nutri fica só o grupo (treino em dupla)
+  ✅ Perfil › Meu grupo: "treino em dupla", sem cardápio
+  ✅ tela do grupo fala de treino junto e não de comida
+  ✅ 30 conquistas (eram 101)
+  ✅ saem as de curiosidade e as de sono/alimentação
+  ✅ ficam marcos que valem (primeiro treino, sequência 30, Centurião, maratona…)
+  ✅ conquista removida sai da conta; as que ficam e as de desafio/temporada continuam
+  ✅ conquista removida não volta a ser ganha
+  ✅ conquista especial do Painel (pedido de casamento) intacta
+  ✅ entrada "Montar minha ficha" em Meu plano
+  ✅ começa a partir do plano atual
+  ✅ treino sem exercício não salva (com aviso)
+  ✅ dois treinos no mesmo dia não salva
+  ✅ faixa invertida de repetições é recusada
+  ✅ salva: ficha ativa, treinos por dia (A, B, C, D), plano anterior guardado
+  ✅ exercício com séries, faixa e bi-set como escolhido
+  ✅ nada troca os exercícios sozinho (variação semanal, bloco, correção, regenerar)
+  ✅ "estou com dor": avisa que a ficha não muda
+  ✅ mudar dias pelo assistente: na ficha quem escolhe é você
+  ✅ subir de nível: atualiza o nível sem trocar a ficha
+  ✅ o aviso "troquei os acessórios" não aparece com ficha
+  ✅ assistente: "montar minha ficha" leva à ficha
+  ✅ os dois exercícios do par mostram o selo de bi-set
+  ✅ 1º do par: concluir a série NÃO inicia o descanso e mostra "Ir para …"
+  ✅ "Ir para" salva o 1º e abre o 2º
+  ✅ 2º do par: descanso começa e aparece "← Voltar para …" (faltam séries no 1º)
+  ✅ volta exatamente ao plano gerado de antes; a ficha fica guardada
+  ✅ "Usar a última ficha que salvei" aparece
+  ✅ reaplica a ficha salva
+  ✅ histórico e recordes intactos com a ficha (o registro do bi-set está lá)
+  ✅ sem erros de página
+RESULTADO: 38 ok, 0 falha(s)
+
+===== rc21-revisao
+  ✅ plano da semana: o treino de HOJE não conta como falta antes de feito
+  ✅ Direto: não repete a cobrança da semana logo depois da observação de falta
+  ✅ dia de treino ainda não feito: prontidão aparece
+  ✅ "Por quê" explica também o dia bom
+  ✅ a prontidão não fala de sono (RC 22: saiu do app)
+  ✅ no Início, logo depois do treino de hoje
+  ✅ cansaço relatado: "pegue leve", com o motivo
+  ✅ duas sessões seguidas no limite (9 e 10): "manter cargas"
+  ✅ dica da janela de registro: com prontidão "manter", não manda subir carga hoje
+  ✅ com prontidão boa, a mesma dica continua mandando subir (nada mudou para quem está bem)
+  ✅ treino de hoje feito: prontidão sai do Início
+  ✅ aviso de recuperação do motor: "manter cargas" (não "pegue leve")
+  ✅ a sequência é a mesma no Início e no Progresso (todas as modalidades)
+  ✅ quem nunca personalizou: a frase e a lista repetida ficam ocultas (RC 22: sono e alimentação saíram do app)
+  ✅ quem já personalizou fica exatamente como escolheu
+  ✅ Progresso: Metas (repetida do Início) e Distribuição ocultas por padrão
+  ✅ Progresso personalizado depois continua como a pessoa escolheu
+  ✅ blocos ocultos por padrão continuam na lista de Personalizar
+  ✅ registro vazio com registro anterior: botão "Copiar a última vez" com o resumo
+  ✅ preenche as séries como "a confirmar", com aviso
+  ✅ salvar sem confirmar nada: nada vira registro
+  ✅ confirmar 1 série: só ela é salva, sem marca interna
+  ✅ com séries de hoje já registradas, o botão não aparece
+  ✅ musculação: até 10 atalhos, os principais primeiro e "Mais perguntas" no fim
+  ✅ corrida: atalhos da corrida
+  ✅ pergunta digitada fora dos atalhos continua respondida
+  ✅ pergunta pendente: só Sim e Não
+  ✅ abertura mais curta: sem "Já concluiu" e "Está no MetaTreino há", com a prontidão
+  ✅ lista só acesso ativo parado de 7 a 90 dias, do mais parado ao menos
+  ✅ valida peso e prazo (mínimo 1 semana)
+  ✅ status com ritmo das últimas semanas e progresso
+  ✅ prazo agressivo (> 1% do peso por semana): avisa
+  ✅ no Perfil, abaixo de "Registrar peso hoje"
+  ✅ sem recursão motor ↔ dica ↔ prontidão: Treinos abre rápido (79 ms)
+  ✅ plano igual ao início (nada aqui muda o plano)
+  ✅ sem erros de página
+RESULTADO: 36 ok, 0 falha(s)
+
+===== rc20-e2-assistente
+  ✅ detecta o Treino B de ontem
+  ✅ abertura cumprimenta com a voz do parceiro (padrão)
+  ✅ abertura traz a observação com "Fazer hoje", "Hoje não" e "Não falar de faltas"
+  ✅ a cobrança genérica da semana (🟡/🔴) não aparece junto
+  ✅ a observação não se repete: marcada como mostrada
+  ✅ "Hoje não": responde e segue o plano
+  ✅ "Fazer hoje": fecha o assistente e abre o Treino B na aba Treinos
+  ✅ nada de plano ou histórico mudou com as observações
+  ✅ treino de ontem marcado como pulado: não é falta
+  ✅ em férias: nenhuma falta
+  ✅ já treinou hoje: não puxa a falta de ontem
+  ✅ direto: "Vamos ao que importa", sem 👋 e com as duas opções
+  ✅ calmo: "Que bom que você passou por aqui" e "imprevistos acontecem"
+  ✅ analítico: "Resumo com base nos seus registros" e números do plano da semana
+  ✅ as quatro aberturas são diferentes entre si
+  ✅ a mesma observação tem texto próprio em cada personalidade
+  ✅ reabrir no mesmo período: não cumprimenta de novo
+  ✅ período novo com a conversa retomada: chega "Boa noite" curto
+  ✅ conversa nova no mesmo período: "De volta", sem repetir "Boa noite"
+  ✅ cumprimento desligado: conversa retomada sem "Bom dia"
+  ✅ balão mostra a observação em texto curto
+  ✅ tocar no balão abre direto na observação com os botões
+  ✅ depois do balão a mesma observação não volta
+  ✅ descanso ontem e treino hoje: pergunta como está
+  ✅ "Ainda cansado": usa o fluxo de cansaço e PERGUNTA antes de deixar leve
+  ✅ responder "Não" mantém os treinos como estão
+  ✅ 4 dias sem treino: observação "parado" com o número de dias
+  ✅ cargas: detecta o exercício com a mesma melhor série em 4 treinos (14+ dias)
+  ✅ cargas: observação com sugestão de +1 repetição e "Ver evolução"
+  ✅ cargas: com o motor indicando subir carga, não comenta
+  ✅ cargas: plano Básico não recebe (recurso Premium, como a pergunta de cargas)
+  ✅ semana completa: comemora
+  ✅ "Não falar de faltas": a falta some, o resto continua
+  ✅ tela de personalidade traz "Iniciativa do assistente" com 7 chaves ligadas
+  ✅ "Puxar assunto sozinho" desligado: nenhuma observação e as chaves dependentes ficam inativas
+  ✅ desligado: balão também não puxa assunto
+  ✅ religar volta a observar
+  ✅ a preferência vai com a conta (state.prefs)
+  ✅ "pare de me cobrar" leva ao ajuste de iniciativa
+  ✅ plano e histórico iguais ao início
+  ✅ sem erros de página
+RESULTADO: 41 ok, 0 falha(s)
+
+===== rc20-e1-treino
+  ✅ grupos na tela na mesma ordem e regra de agrupamento
+  ✅ barra de tempo: "começa ao registrar o primeiro exercício" e "↕ Organizar"
+  ✅ sem sessão de tempo antes de registrar
+  ✅ abrir o registro e cancelar não inicia o tempo
+  ✅ salvar sem nenhuma série não conta (nem tempo nem exercício)
+  ✅ primeiro registro salvo: tempo começa no momento em que o registro foi aberto
+  ✅ Peito: 1 de 2 — continua aberto
+  ✅ Peito completo: fecha e abre Dorsais
+  ✅ aviso "concluído · seguindo para …"
+  ✅ nenhum registro duplicado pela automação
+  ✅ abrir de volta um grupo concluído: abre normal
+  ✅ mexer num grupo que já estava concluído não pula de grupo
+  ✅ fazer Tríceps fora da ordem: ao concluir, abre o próximo pendente (Dorsais) e respeita o que estava aberto
+  ✅ janela "Ordem do treino" com grupos e alças ⠿
+  ✅ arrastar muda a ordem dos grupos e salva
+  ✅ a tela segue a nova ordem
+  ✅ arrastar exercícios dentro do grupo (ficam no mesmo grupo)
+  ✅ o plano do aluno não mudou (só a apresentação)
+  ✅ ordem salva na conta (state.treinoOrdem)
+  ✅ exercício substituído fica no lugar do antigo
+  ✅ "Voltar à ordem original"
+  ✅ opção "Abrir o próximo grupo sozinho" salva (desligada)
+  ✅ pausado: tempo parado e pausa contando
+  ✅ voltar à tela do treino: barra mostra "pausado"
+  ✅ fechar e abrir o app: a sessão volta igual (pausada, mesmo início)
+  ✅ registrar com o tempo pausado retoma a contagem
+  ✅ "Salvar treino": mostra tempo de treino e sessão completa com a pausa
+  ✅ histórico: duração = tempo contado sem as pausas; total e pausa guardados
+  ✅ sessão encerrada depois de salvar
+  ✅ tocar "Salvar treino" de novo não duplica
+  ✅ sem erro de página
+  ✅ "Começar agora": tempo começa no toque (ex.: aquecimento)
+  ✅ o primeiro registro não muda o início já marcado
+  ✅ mais de 3 h aberto: pergunta qual tempo salvar (não decide sozinho)
+  ✅ escolheu "previsto": salva a duração prevista do treino
+  ✅ sessão de ontem não aparece hoje
+  ✅ sem erro de página
+  ✅ plano normal (musculação): ['anilha', 'halter', 'ficha', 'kettlebell', 'barra', 'm'] — sem voltar ao primeiro objeto, termina no M
+  ✅ plano normal (corrida): ['pino', 'tenis', 'pista', 'cronometro', 'm'] — sem voltar ao primeiro objeto, termina no M
+  ✅ etapas sem objeto próprio e sem a de "pronto" (6): ['anilha', 'halter', 'barra', 'kettlebell', 'ficha', 'kettlebell'] — sem voltar ao primeiro objeto, termina no M
+  ✅ corrida com etapas repetidas: ['pino', 'tenis', 'pista', 'cronometro', 'pista'] — sem voltar ao primeiro objeto, termina no M
+  ✅ sem erro de página
+RC20 Etapa 1: 42 ok, 0 falhas
+
+===== rc19-sazonais
+  ✅ 27/11: continua no tema dele (Natal ainda não é automático)
+  ✅ aviso no Início uns dias antes: "Em 1º de dezembro…" com "Aplicar agora" e "Manter meu tema"
+  ✅ o mesmo aviso chega pelo Meta Assistente
+  ✅ 1º/12: tema Natal aplicado sozinho (escolha manual dele guardada para a volta)
+  ✅ 1º/12: a abertura já é a de Natal (aplicada antes da abertura)
+  ✅ aviso some depois que o tema entrou
+  ✅ 27/12: passa sozinho ao tema Ano Novo
+  ✅ 3/1: volta ao tema dele (Ardósia)
+  ✅ sem erro de página
+  ✅ 2/12: Natal aplicado
+  ✅ aluno trocou para Areia: vale na hora
+  ✅ dia seguinte: continua Areia (não volta ao Natal) e abertura normal
+  ✅ 27/12: também não muda para o Ano Novo
+  ✅ próximo ano (1º/12/2027): a regra recomeça e o Natal entra sozinho
+  ✅ sem erro de página
+  ✅ "Aplicar agora" (28/11): Natal na hora
+  ✅ "Manter meu tema": em 1º/12 continua no tema dele
+  ✅ …e em 27/12 também (vale para o ciclo)
+  ✅ 23/12: aviso do Ano Novo
+  ✅ "Manter meu tema" no Ano Novo: em 27/12 volta ao tema dele em vez do Ano Novo
+  ✅ conta nova em dezembro: tema Natal
+  ✅ 01/12: natal — "Tempo de Natal"
+  ✅ 24/12: natal — "Tempo de Natal"
+  ✅ 25/12: natal — "Feliz Natal!"
+  ✅ 26/12: abertura normal
+  ✅ 27/12: anonovo — "Um novo ciclo se aproxima"
+  ✅ 31/12: anonovo — "Um novo ciclo"
+  ✅ 01/01: anonovo — "Feliz Ano Novo!"
+  ✅ 02/01: anonovo — "Feliz Ano Novo!"
+  ✅ 03/01: abertura normal
+  ✅ 20/11: abertura normal
+  ✅ outro tema escolhido: abertura normal, sem Natal
+  ✅ tema Natal: abertura ainda na tela aos ~3,3 s (tempo de ler)
+  ✅ e sai até ~5,3 s
+  ✅ reduzir movimento: a mesma cena parada (lapinha visível), com a mensagem
+  ✅ meia-noite do dia 25 com o app aberto: a cena passa com "Feliz Natal!"
+  ✅ sem erro de página
+  ✅ card da semana: opções "Distâncias (km)" e "Tempos de treino"
+  ✅ desligadas: nenhuma distância nem tempo no card; dados originais intactos
+  ✅ escolhas lembradas no aparelho
+  ✅ sem erro de página
+  ✅ Início 3x no aniversário: sem erro
+  ✅ Metamorfose igual à aprovada
+  ✅ montagem termina
+RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+
+===== rc19-cupons
+  ✅ conta com admins/{email} ativo é administrador
+  ✅ Painel mostra "Cupons promocionais" ao lado dos cupons antigos
+  ✅ cria NATAL2026 (30 dias, até 2 pessoas, sem encerramento) com contador 0 e status ativo
+  ✅ recusa criar "N@" dias=30 limite=—: "Código: de 3 a 20 letras (A–Z) e números, sem espaço."
+  ✅ recusa criar "X" dias=30 limite=—: "Código: de 3 a 20 letras (A–Z) e números, sem espaço."
+  ✅ recusa criar "BOM2027" dias=0 limite=—: "Dias de Premium: número inteiro de 1 a 365."
+  ✅ recusa criar "BOM2027" dias=30 limite=0: "Limite de pessoas: número inteiro de 1 a 100.000 (ou deixe v"
+  ✅ recusa criar "NATAL2026" dias=30 limite=—: "Já existe um cupom com esse código."
+  ✅ não deixa criar código igual a um cupom individual antigo
+  ✅ recusa encerramento antes do início
+  ✅ cria PROMOCAO50 com encerramento 31/01/2027 23:59 (data local)
+  ✅ lista mostra código, status, validade, utilizações, restantes e data de criação
+  ✅ PROMOCAO50 sem limite mostra "sem limite de pessoas"
+  ✅ aluno comum não é administrador e não abre o gerenciador
+  ✅ tela "Tenho um cupom" aceita códigos de até 20 caracteres
+  ✅ usa NATAL2026 (digitado "natal-2026") → +30 dias somados ao prazo que a conta já tinha
+  ✅ registro do uso: e-mail, uid, dias, prazo e data
+  ✅ contador do cupom 0 → 1
+  ✅ não mexe nos campos dos cupons antigos (cupom / cupomEm): o intervalo de 30 dias deles não muda
+  ✅ app vê o Premium na hora
+  ✅ mesmo e-mail de novo: "Você já usou este cupom." e contador não muda
+  ✅ outro código promocional soma ao prazo que a pessoa já tem (+5 dias)
+  ✅ VENCIDO1: "Este cupom encerrou em 03/12/2026."
+  ✅ FUTURO1: "Este cupom ainda não começou. Vale a partir de 09/12/20"
+  ✅ CANCEL1: "Este cupom não está disponível."
+  ✅ NAOEXISTE9: "Cupom não encontrado. Confira as letras e números."
+  ✅ UMSO1 (limite 1): primeira pessoa consegue
+  ✅ recusado: dar mais dias do que o cupom (365 dias) usando um cupom válido
+  ✅ recusado: usar de novo o mesmo cupom apagando o registro antes
+  ✅ recusado: alterar o próprio registro de uso
+  ✅ recusado: só aumentar o contador (sem registro)
+  ✅ recusado: Premium sem usar cupom (só a conta)
+  ✅ recusado: usar o cupom para OUTRA conta
+  ✅ recusado: aluno criar um cupom
+  ✅ recusado: aluno reativar cupom cancelado
+  ✅ recusado: aluno zerar o contador
+  ✅ recusado: aluno apagar um cupom
+  ✅ recusado: usar cupom vencido gravando direto
+  ✅ recusado: passar do limite gravando direto (UMSO1 já tem 1 de 1)
+  ✅ nada mudou na "nuvem" depois das tentativas recusadas
+  ✅ aluno não consegue listar todos os cupons
+  ✅ aluno não consegue ver a lista de e-mails que usaram
+  ✅ aluno não consegue ler o registro de outra pessoa
+  ✅ aluno consegue ler o PRÓPRIO registro e um cupom pelo código
+  ✅ a gravação correta (mesmos dias do cupom, próprio e-mail) é aceita
+  ✅ dois toques seguidos em "Usar cupom": um uso só
+  ✅ mesma conta em dois aparelhos ao mesmo tempo: a transação refaz e só um uso vale
+  ✅ limite 1 já atingido: gravação concorrente com contador velho é recusada
+  ✅ sem erro de página no aluno
+  ✅ e-mail não verificado: pede para confirmar
+  ✅ e-mail não verificado gravando direto: recusado pelo servidor
+  ✅ conta criada pelo treinador: não usa cupom
+  ✅ Premium sem prazo: não precisa de cupom
+  ✅ conta com Premium vencido: prazo conta a partir de agora (+15 dias)
+  ✅ sem erro de página (conta vencida)
+  ✅ código de 8 caracteres sem cupom promocional segue o fluxo antigo: +10 dias, cupom marcado como usado
+  ✅ sem erro de página no fluxo antigo
+  ✅ NATAL2026 agora mostra 1 de 2 · restam 1
+  ✅ VENCIDO1 aparece como "Encerrado", FUTURO1 como "Agendado", UMSO1 como "Esgotado"
+  ✅ abrir o cupom mostra os e-mails que usaram e a data
+  ✅ cancelar: status cancelado, contador e registros preservados
+  ✅ cancelar não tira o Premium de quem já usou
+  ✅ reativar volta para ativo
+  ✅ limite abaixo de quem já usou é recusado
+  ✅ …e o servidor também recusa limite menor que o contador
+  ✅ editar encerramento (31/12) e limite (50)
+  ✅ nem o administrador muda os dias de um cupom já criado (não altera benefícios)
+  ✅ nem o administrador mexe no contador
+  ✅ excluir pede confirmação e explica que fica arquivado
+  ✅ cupom usado é arquivado (exclusão lógica), com contador e registros
+  ✅ excluir não tira o Premium de quem já usou
+  ✅ arquivado sai da lista principal e fica em "Excluídos com histórico"
+  ✅ arquivado não volta a valer (servidor recusa)
+  ✅ cupom com usos não pode ser apagado de verdade (servidor recusa)
+  ✅ registro de uso não pode ser apagado nem pelo administrador
+  ✅ código de cupom arquivado não pode ser recriado (o histórico fica com ele)
+  ✅ cupom sem nenhum uso é apagado
+  ✅ tela antiga "Cupons de Premium" continua abrindo
+  ✅ sem erro de página no administrador
+RC19 cupons: 79 ok, 0 falhas
+
+===== rc18-etapa1
+  ✅ atividade com GPS importada (série, parciais)
+  ✅ na nuvem as linhas viram { a:[...] } (limite do Firestore) — é a origem do erro
+  ✅ mesmo dia: detalhe completo
+  ✅ cópia da nuvem passou a valer no aparelho (cenário do dia seguinte)
+  ✅ depois da nuvem: detalhe sem "Não foi possível montar", com parciais, gráfico e mapa
+  ✅ registro recuperado no próprio estado (linhas voltam a ser listas, nada perdido)
+  ✅ fechar e reabrir: detalhe completo
+  ✅ outro aparelho (só a nuvem): detalhe completo e percurso pela conta, sem o arquivo original
+  ✅ sem erros de página (outro aparelho)
+  ✅ sem GPS: detalhe abre (sem mapa, sem erro)
+  ✅ campos opcionais ausentes / objetos / linhas nulas: nenhum erro
+  ✅ sem erros de página (FIT)
+  ✅ cenário: treino de segunda já concluído e exercício em comum com o de quinta
+  ✅ voltou no treino de quinta (em andamento), não no de segunda
+  ✅ cronômetro de descanso e séries preservados
+  ✅ sem a marca da sessão: treino do dia com séries abertas
+  ✅ sem erros de página (sessão)
+  ✅ "Sua semana passada" → Central com a semana passada (não a atual, não o desenho antigo)
+  ✅ semana atual vazia: aviso, sem desenho antigo
+  ✅ "Compartilhar minha semana" (Progresso) também não usa o desenho antigo
+  ✅ semana atual pela Central (openWeekSummary(); [..…): período e lista por dia, formatos e preferências
+  ✅ semana atual pela Central (shareWeekSummary()…): período e lista por dia, formatos e preferências
+  ✅ sem erros de página (semana)
+  ✅ 320px, fonte ×1.0: botões inteiros, sem texto vazando, sem passar da tela
+  ✅ 360px, fonte ×1.15: botões inteiros, sem texto vazando, sem passar da tela
+  ✅ 393px, fonte ×1.0: botões inteiros, sem texto vazando, sem passar da tela
+  ✅ 393px, fonte ×1.3: botões inteiros, sem texto vazando, sem passar da tela
+  ✅ 412px, fonte ×1.15: botões inteiros, sem texto vazando, sem passar da tela
+  ✅ 11:11 desenhado em segmentos (não depende de fonte nem de CSS)
+  ✅ glifos com texto: alinhamento, largura e cor dentro do próprio SVG
+  ✅ 11:11 na imagem do card: centrado (desvio < 6 px em 480)
+  ✅ sem erros de página (conquistas)
+  ✅ dia só de corrida com bíceps em recuperação: nada de "aumentar a carga" no bíceps
+  ✅ pernas em recuperação + corrida hoje: orientação ligada à corrida (sem carga)
+  ✅ dia de musculação com Pernas no treino e em recuperação: orientação de carga
+  ✅ descanso geral: fala de descanso, sem orientar carga
+  ✅ sem erros de página (assistente)
+RC 18 · Etapa 1: 37 ok, 0 falha(s)
+
+===== rc18-etapa2
+  ✅ tela mostra "Cargas no card" com os 4 modos e o aviso de que só a imagem muda
+  ✅ modo "sem": nenhum peso na imagem, dados originais do card intactos
+  ✅ modo "divisao": nenhum peso na imagem, dados originais do card intactos
+  ✅ modo "nomes": nenhum peso na imagem, dados originais do card intactos
+  ✅ escolha lembrada no aparelho
+  ✅ registros, histórico e recordes não mudam
+  ✅ corrida: opção "Mostrar ritmo (pace)"
+  ✅ pace desligado: sem ritmo nem velocidade, sem espaço vazio (números sobem)
+  ✅ registro da corrida mantém o pace
+  ✅ sem erros de página
+  ✅ estilo "Mapa" disponível no card de corrida, com o percurso do arquivo
+  ✅ story: proporção preservada e percurso verdadeiro desenhado (sem legenda de ilustração)
+  ✅ feed: proporção preservada e percurso verdadeiro desenhado (sem legenda de ilustração)
+  ✅ quadrado: proporção preservada e percurso verdadeiro desenhado (sem legenda de ilustração)
+  ✅ sem GPS: mapa ilustrativo, sem trajeto, com a legenda e o aviso na tela
+  ✅ musculação não oferece Mapa; usa Escuro sem apagar a preferência
+  ✅ sem erros de página
+  ✅ 2026-12-03 (Natal): estilos de temporada = natal; o habitual continua escolhido
+  ✅ Natal com foto própria: desenha (moldura) sem mudar o formato
+  ✅ sem erros de página (Natal)
+  ✅ 2026-12-29 (Ano Novo): estilos de temporada = anonovo; o habitual continua escolhido
+  ✅ Ano Novo com foto própria: desenha (moldura) sem mudar o formato
+  ✅ sem erros de página (Ano Novo)
+  ✅ 2027-02-10 (fora): estilos de temporada = None; o habitual continua escolhido
+  ✅ fora da temporada: preferência "Natal" guardada vira Escuro só na tela (não é apagada)
+  ✅ sem erros de página (fora)
+RC 18 · Etapa 2: 26 ok, 0 falha(s)
+
+===== rc18-etapas345
+  ✅ abertura aparece com a montanha, a bandeira e o M
+  ✅ animação não é cortada: inteira enquanto não passa de 2,5 s
+  ✅ toque durante a animação não interrompe
+  ✅ app pronto: sai com transição logo depois da animação (sem espera extra, ~3,2 s no total)
+  ✅ trocar de aba não repete a abertura
+  ✅ recarregar na mesma sessão não repete
+  ✅ app ainda carregando: a cena final fica até o carregamento real terminar
+  ✅ carregou: sai em seguida
+  ✅ carregamento que não termina: a abertura sai sozinha no limite (9 s), sem ficar presa
+  ✅ sem abertura com reduzir movimento
+  ✅ sem abertura com descanso em andamento
+  ✅ bandeira do Início com o mesmo M
+  ✅ musculação: tela própria por cima, tela base invisível (mas rodando)
+  ✅ musculação: sem montanha, bandeira, boneco ou cenário
+  ✅ musculação: uma etapa por vez (um título, um texto real), sem lista empilhada
+  ✅ musculação: o título muda conforme as etapas reais (6)
+  ✅ musculação: o traço se transforma (formas diferentes ao longo das etapas)
+  ✅ musculação: indicador = etapas reais, sem porcentagem
+  ✅ musculação: final — vira o M e a assinatura METATREINO com o resumo real
+  ✅ musculação: o fim ainda não foi entregue enquanto a assinatura aparece
+  ✅ musculação: termina, entrega o fim uma única vez, some e não mexe no plano
+  ✅ corrida: tela própria por cima, tela base invisível (mas rodando)
+  ✅ corrida: sem montanha, bandeira, boneco ou cenário
+  ✅ corrida: uma etapa por vez (um título, um texto real), sem lista empilhada
+  ✅ corrida: o título muda conforme as etapas reais (5)
+  ✅ corrida: o traço se transforma (formas diferentes ao longo das etapas)
+  ✅ corrida: indicador = etapas reais, sem porcentagem
+  ✅ corrida: final — vira o M e a assinatura METATREINO com o resumo real
+  ✅ corrida: o fim ainda não foi entregue enquanto a assinatura aparece
+  ✅ corrida: termina, entrega o fim uma única vez, some e não mexe no plano
+  ✅ duas montagens seguidas: a segunda continua na tela
+  ✅ e termina normalmente (2 fins, nada aberto)
+  ✅ limite de segurança: fim entregue e tela fechada mesmo em caso extremo
+  ✅ etapas genéricas: troca o texto e fecha no fim
+  ✅ nunca infinito: depois do prazo, mensagem e botão Fechar
+  ✅ sem erros de página (etapas)
+  ✅ terça: só corrida → run
+  ✅ quarta: só musculação → lift
+  ✅ domingo: nenhuma (fica a escolha do aluno) → preferência (corrida)
+  ✅ musculação e corrida no mesmo dia → musculação primeiro
+  ✅ troca manual no dia é respeitada (não é sobrescrita)
+  ✅ opção "Abrir na modalidade do dia" no Perfil
+  ✅ desligada: abre na última escolha
+  ✅ aniversário: cartão novo, nome em destaque, compacto e sem emoji
+  ✅ frase do dia mais alta por padrão (acima do treino de hoje)
+  ✅ quem já organizou o Início mantém a própria ordem
+  ✅ sem erros de página (aniversário/frase)
+  ✅ PDF com erro (gerador não carregou): a tela de etapas mostra o erro e deixa fechar
+  ✅ PDF gerado: etapas reais, "Relatório pronto" e a tela fecha sozinha
+  ✅ sem erros de página (PDF)
+  ✅ as quatro personalidades produzem textos diferentes
+  ✅ segurança preservada em todas (dor → profissional)
+  ✅ números preservados em todas (60 → 65 kg)
+  ✅ analítico: sem frase motivacional, com a base de dados real
+  ✅ direto: sem emoji decorativo; com aviso de segurança não cobra
+  ✅ direto sem alerta: cobra com os números do plano da semana
+  ✅ parceiro (padrão): igual ao jeito de sempre
+  ✅ escolha na tela do assistente, salva na conta e aplicada às respostas
+  ✅ sem erros de página (personalidades)
+  ✅ RC 22: sem sono no app, o motor não gera mais "sono ruim + corrida forte"
+  ✅ abertura do assistente: musculação descansa, mas não é "dia de descanso" (tem corrida)
+  ✅ progressão com recuperação ruim: segura a carga (não recomenda subir)
+  ✅ visão geral (RC 22): musculação, corrida e recuperação, sem sono e alimentação
+  ✅ sem erros de página (integração)
+  ✅ frases revisadas: sem culpa/preguiça, sem repetição
+  ✅ dias seguidos alternam motivação, reflexão e constância
+  ✅ dois halteres → peso de UM halter (fator 2 só informativo)
+  ✅ um halter, barra, máquina e peso do corpo com o conceito certo
+  ✅ registro de séries diz "KG POR HALTER" e explica (10 kg em cada mão → 10)
+  ✅ volume não dobra halter: continua carga registrada × repetições
+  ✅ nenhuma conquista de sono/água/refeição na lista
+  ✅ sem erros de página (etapa 5)
+RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+
+===== rc3
+  ✅ conta A: tema Oceano e conversa guardada com a chave da conta
+  ✅ sair: página recarregada na tela de entrada, aparelho no tema padrão e marcas pessoais limpas
+  ✅ conta B no mesmo aparelho: tema padrão, sem a conversa da A, sem marcas da A
+  ✅ A volta: tema da conta A (Oceano) restaurado pela conta, não o Rubi de B
+  ✅ sem erros de página (contas)
+  ✅ Firebase avisa o mesmo login de novo: não refaz a entrada nem mostra a tela de login
+  ✅ versão nova: nunca recarrega com o app na tela; em segundo plano só fora de série/descanso
+  ✅ sem erros de página (login)
+  ✅ 1º registro (21, 27, 27 kg) é a REFERÊNCIA de 27 kg, não recorde
+  ✅ nenhuma conquista de recorde no primeiro treino (Primeiro PR / 5 PRs)
+  ✅ cartão do treino concluído mostra o ESFORÇO (8/10), não "Cansado"
+  ✅ treino já feito na semana: explica como fazer um treino adicional
+  ✅ com séries registradas hoje aparece "Salvar treino adicional"
+  ✅ treino adicional salvo como atividade real (histórico e total), marcado como adicional
+  ✅ adicional não conta como sessão do plano em dobro (vira "extra" na adesão)
+  ✅ 22 kg depois de referência 27 kg: não é recorde
+  ✅ quarta (dia do B, feito na terça): Início mostra "treino da semana feito", não treino pendente
+  ✅ dois dias depois: segunda e quarta não aparecem como "faltou" (–)
+  ✅ treino A continua "concluído" dois dias depois
+  ✅ 28 kg depois da referência 27 kg: recorde de verdade (1 quebra)
+  ✅ "Primeiro PR" só agora, com um recorde real
+  ✅ 3+ dias seguidos com esforço 8, sem relatar cansaço: sem "Nem a Preguiça"
+  ✅ RC 22: a conquista "Nem a Preguiça" saiu (não é mais concedida)
+  ✅ sem erros de página (musculação)
+  ✅ correção: recordes viram referência e "Primeiro PR", "5 PRs" e "Nem a Preguiça" saem; o resto fica
+  ✅ cópia antiga de outro aparelho não devolve as conquistas corrigidas
+  ✅ sem erros de página (correção)
+  ✅ conta nova: sem atalho "Minhas cargas estagnaram?" nem "Plano de retomada"
+  ✅ depois do treino: análise e recuperação (não "se notar queda de força hoje")
+  ✅ Início sem "Ver minhas cargas" enquanto não há 3 sessões para analisar
+  ✅ sem erros de página (assistente)
+  ✅ dia sem treino no plano: não há "Não vou treinar hoje" (o treino mostrado é de outro dia)
+  ✅ pulo guarda o dia real do descanso e o treino
+  ✅ quinta: quarta aparece como descanso escolhido (não "faltou")
+  ✅ o treino de sexta não fica marcado como pulado
+  ✅ sem erros de página (descanso)
+  ✅ lista de equipamentos da dupla = a mesma do cadastro (mesmos nomes, sem repetição)
+  ✅ marcar Smith = 0 na dupla tira o Smith do plano (uma resposta só)
+  ✅ voltar para 1 devolve o Smith ao plano
+  ✅ troca "só neste treino" (equipamento ocupado) não muda o plano publicado para a outra pessoa
+  ✅ mesmo aparelho na mesma fase do treino = pendência; em fases distantes = sem pendência
+  ✅ verificação de dupla desligada: nenhuma pendência de disputa
+  ✅ conquista em dupla aparece no aparelho que não registrou nada (sincroniza pelo grupo)
+  ✅ sem erros de página (dupla)
+  ✅ volume: só carga registrada × repetições (21/27/27 × 15 = 1.125 kg), sem inventar nem dobrar
+  ✅ peso do corpo não entra; carga extra entra separada (10 kg × 10)
+  ✅ exercício por tempo fora do volume; série sem repetições ignorada; séries e exercícios contados à parte
+  ✅ card de musculação: número principal = séries concluídas, sem "toneladas levantadas"
+  ✅ card da semana: período da semana (sem data única) e cada atividade com o seu dia
+  ✅ card da semana desenha nos formatos (story/quadrado) sem erro
+  ✅ duração no mesmo formato em todo lugar ("52 min", "3 h 03 min", "36 min 20 s")
+  ✅ histórico usa o mesmo formato de duração
+  ✅ sem erros de página (volume/cards)
+  ✅ PDF tem "Séries registradas" com 21 kg × 15, 27 kg × 15, 27 kg × 15 (cada série com a sua carga)
+  ✅ tabela de evolução diz que é a maior carga da sessão (não "Primeira/Última" série)
+  ✅ sem erros de página (PDF)
+  ✅ Treinos sem o botão de registrar no topo; musculação sem "Importar do relógio"
+  ✅ histórico da musculação sem atalho de importar do relógio
+  ✅ com plano de corrida: registrar fica no treino (embaixo) e a tela tem "Importar do relógio"
+  ✅ com plano de corrida: o Início não repete o botão de registrar
+  ✅ sem plano de corrida: Início tem "Registrar atividade" avulsa, com importação do relógio
+  ✅ sem erros de página (registro)
+  ✅ série de exercício por tempo tem o botão ▶ de cronometrar
+  ✅ contando: mostra o tempo e a série ainda não está concluída
+  ✅ pausado: o tempo para e o painel diz que ainda não foi registrado
+  ✅ concluir grava o tempo REAL contado (40 s) e só então marca a série
+  ✅ descartar não grava nem conclui a série
+  ✅ contagem aberta fica guardada para detectar interrupção
+  ✅ fechar o registro no meio da contagem = interrompida (nada concluído)
+  ✅ peso do corpo: botão "+ Usei carga extra" visível
+  ✅ carga extra abre o campo de kg com a explicação (peso do corpo não entra na conta)
+  ✅ "Ocultar": o botão some e a escolha fica na conta (state.prefs)
+  ✅ Perfil › Treino tem a opção para mostrar de novo
+  ✅ sem erros de página (cronômetro/carga extra)
+  ✅ 360px: filtros sem corte, cartões lado a lado com medalha, nome e altura alinhados, sem rolagem lateral
+  ✅ 412px: filtros sem corte, cartões lado a lado com medalha, nome e altura alinhados, sem rolagem lateral
+  ✅ Início sem atalhos de Água, Sono e Alimentação
+  ✅ Atividade da semana (RC 5): anéis de volta, sem repetir os 7 dias do quadro Semana
+  ✅ placar = treinos do PLANO (extras à parte), igual à regra do resto do app
+  ✅ treino adicional não infla o placar do plano (entra como extra)
+  ✅ detalhes: dia a dia (feito, faltou, descanso) e explicação das contas
+  ✅ tema claro: cartão da semana cabe na tela
+  ✅ tema amoled: cartão da semana cabe na tela
+  ✅ tema areia: cartão da semana cabe na tela
+  ✅ sem erros de página (semana)
+RC 3: 85 ok, 0 falha(s)
+
+===== navegador
+ERROS DE CONSOLE/PÁGINA: 3
+   [celular-360] console.error: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED
+   [celular-390] console.error: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED
+   [computador] console.error: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED
+PÁGINA MAIS LARGA QUE A TELA: 0
+JANELAS QUE FALHARAM AO ABRIR: 0
+IDS REPETIDOS NO DOM: nenhum
+TEXTO COM POUCO CONTRASTE (WCAG AA): 0
+
+Obs.: os 3 erros de console do teste de navegador são a tentativa de carregar recursos externos (rede bloqueada no ambiente de teste).

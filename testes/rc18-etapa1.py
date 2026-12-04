@@ -70,12 +70,14 @@ async def fit(b):
     await pg.wait_for_timeout(2500)
     veio = await pg.evaluate("state.marcaTeste === 1")
     confere('cópia da nuvem passou a valer no aparelho (cenário do dia seguinte)', veio)
+    idx = await pg.evaluate("(id)=>state.modules.run.history.findIndex(x=>x.imp && x.imp.id===id)", r['id'])   # RC 20: o histórico vem ordenado por data (outra atividade depois desta muda a posição)
     a = await pg.evaluate(ABRE, idx)
     confere('depois da nuvem: detalhe sem "Não foi possível montar", com parciais, gráfico e mapa', not a['erro'] and a['parciais'] and a['grafico'] and a['mapa'], a)
     estr = await pg.evaluate(f"(()=>{{ const I = state.modules.run.history[{idx}].imp; return {{ p: Array.isArray(I.parciais[0]), s: Array.isArray(I.serie[0]), n: I.parciais.length }}; }})()")
     confere('registro recuperado no próprio estado (linhas voltam a ser listas, nada perdido)', estr['p'] and estr['s'] and estr['n'] > 0, estr)
     # fechar e reabrir
     await pg.reload(); await pg.wait_for_timeout(3000); await pg.evaluate("try{closeModal()}catch(e){}")
+    idx = await pg.evaluate("(id)=>state.modules.run.history.findIndex(x=>x.imp && x.imp.id===id)", r['id'])   # RC 20: o histórico vem ordenado por data (outra atividade depois desta muda a posição)
     a = await pg.evaluate(ABRE, idx)
     confere('fechar e reabrir: detalhe completo', not a['erro'] and a['parciais'] and a['mapa'], a)
     # outro aparelho (sem cache local e sem o IndexedDB do percurso): estado vem só da nuvem
@@ -84,6 +86,7 @@ async def fit(b):
     pg2 = await ctx2.new_page(); err2 = []; pg2.on('pageerror', lambda e: err2.append(str(e)))
     await pg2.add_init_script(USER % ('fit1', 'fit1') + " if(!localStorage.getItem('__mockFS')) localStorage.setItem('__mockFS', %s);" % json.dumps(nuvemFS))
     await pg2.goto(URL); await pg2.wait_for_timeout(3500); await pg2.evaluate("try{closeModal()}catch(e){}")
+    idx = await pg2.evaluate("(id)=>state.modules.run.history.findIndex(x=>x.imp && x.imp.id===id)", r['id'])   # RC 20: o histórico vem ordenado por data (outra atividade depois desta muda a posição)
     a = await pg2.evaluate(ABRE, idx)
     confere('outro aparelho (só a nuvem): detalhe completo e percurso pela conta, sem o arquivo original', not a['erro'] and a['parciais'] and a['mapa'] and not a['soAqui'], a)
     confere('sem erros de página (outro aparelho)', not [e for e in err2 if not any(i in e for i in IGNORA)], err2)
