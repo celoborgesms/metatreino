@@ -208,7 +208,7 @@ function mtsDeSemanaPeriodo(ini){
   const lista = H.map(x=>{ const t = new Date(x.at); const dia = `${DN[t.getDay()]} ${t.getDate()}`;
     const nome = x._t === 'musculacao' ? (String(_mtsSemEmoji(x.name)||'Musculação').replace(/^Treino (\w+) — .*$/, 'Musculação · Treino $1') + (x.adicional ? ' (adicional)' : '')) : ({ corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' }[x._t] || 'Atividade');
     const det = [x.distance ? `${mtFmtKm(x.distance)} km` : '', x.duration ? fmtDur(x.duration, true) : ''].filter(Boolean).join(' · ');
-    return { dia, txt: nome + (det ? ' · ' + det : '') }; });
+    return { dia, txt: nome + (det ? ' · ' + det : ''), _nome:nome, _km: x.distance ? `${mtFmtKm(x.distance)} km` : '', _tempo: x.duration ? fmtDur(x.duration, true) : '' }; });   // _nome/_km/_tempo: privacidade (RC 19)
   const atual = ini === mtSemanaIni(Date.now());
   return { tipo:'semana', titulo: atual ? 'Esta semana' : 'Semana passada', data:null, periodo:`Semana de ${fmt(ini)} a ${fmt(fim - DIA_MS)}`,
     hero:{ v:String(H.length), u: H.length === 1 ? 'atividade' : 'atividades' }, nums:nums.slice(0,3), lista, texto:'Minha semana no MetaTreino', _semIni:ini };

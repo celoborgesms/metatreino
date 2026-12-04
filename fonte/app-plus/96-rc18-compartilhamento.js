@@ -35,6 +35,7 @@ mtGancho('mtsAbrir', { antes(d){
     mtsEstilosDisponiveis(d).forEach(k=>{ MTS_ESTILOS[k] = MTS_ESPECIAIS[k]; });
     MTS.cargas = _mtsPref('cargas', 'tudo'); if(!MTS_CARGAS[MTS.cargas]) MTS.cargas = 'tudo';
     MTS.pace = _mtsPref('pace', '1') !== '0';
+    MTS.semKm = _mtsPref('semkm', '1') !== '0'; MTS.semTempo = _mtsPref('semtempo', '1') !== '0';   // RC 19: card da semana
   }catch(e){ console.log('central (estilos):', e); }
 }});
 // estilo guardado que não vale para este card (fora da temporada, ou "Mapa" num treino de musculação): usa o
@@ -60,6 +61,12 @@ mtGancho('mtsAbrir', { depois(d){
     } else if(d.tipo === 'corrida' || d.tipo === 'caminhada'){
       html = `<label class="mts-nome"><input type="checkbox" ${MTS.pace?'checked':''} onchange="mtsPace(this.checked)"> Mostrar ritmo (pace)</label>
         <div class="mts-nota">Desligado, o card não mostra ritmo nem velocidade. O registro continua completo.</div>`;
+    } else if(d.tipo === 'semana'){
+      // RC 19: o card da semana mostra contagem, distância e tempo (nunca mostrou cargas nem ritmo)
+      html = `<div class="mts-sec">O que mostrar</div>
+        <label class="mts-nome"><input type="checkbox" ${MTS.semKm?'checked':''} onchange="mtsSemana('km', this.checked)"> Distâncias (km)</label>
+        <label class="mts-nome"><input type="checkbox" ${MTS.semTempo?'checked':''} onchange="mtsSemana('tempo', this.checked)"> Tempos de treino</label>
+        <div class="mts-nota">Desligados, o card mostra só quantos treinos e quais foram. Cargas e ritmo nunca aparecem no card da semana. Seus registros continuam completos.</div>`;
     }
     if(MTS.estilo === 'mapa' && !(d.rota && d.rota.length > 1)) html += `<div class="mts-nota">Sem GPS nesta atividade: o fundo é um mapa ilustrativo, sem percurso.</div>`;
     if(!html) return;
@@ -68,6 +75,7 @@ mtGancho('mtsAbrir', { depois(d){
 }});
 function mtsCargas(k){ if(!MTS_CARGAS[k]) return; MTS.cargas = k; _mtsSalvaPref('cargas', k); mtsAbrir(MTS.d, MTS.classico); }
 function mtsPace(on){ MTS.pace = !!on; _mtsSalvaPref('pace', on ? '1' : '0'); mtsDesenhaPrev(); }
+function mtsSemana(k, on){ if(k === 'km'){ MTS.semKm = !!on; _mtsSalvaPref('semkm', on ? '1' : '0'); } else { MTS.semTempo = !!on; _mtsSalvaPref('semtempo', on ? '1' : '0'); } mtsDesenhaPrev(); }
 
 // dados que a privacidade precisa (exercícios e divisão; todos os números da corrida antes do corte em 3)
 if(typeof window.mtsDeHistorico === 'function'){
@@ -95,7 +103,7 @@ if(typeof window.mtsDeHistorico === 'function'){
   };
 }
 // cópia dos dados do card com as escolhas de privacidade aplicadas (o original nunca muda)
-function mtsAplicaPrivacidade(d, o){
+function mtsAplicaPrivacidade(d, o){   // RC 19: também o card da semana (distâncias e tempos)
   if(!d) return d;
   const c = Object.assign({}, d);
   if(d.tipo === 'musculacao' && o && o.cargas && o.cargas !== 'tudo'){
@@ -115,6 +123,12 @@ function mtsAplicaPrivacidade(d, o){
     c.nums = (d._comKm ? todos : todos.slice(1)).slice(0, 3);
     if(c.hero && /\//.test(String(c.hero.u||''))) c.hero = null;
     c.titulo = String(d.titulo||'').replace(/\s*[@·-]?\s*\d{1,2}:\d{2}\s*(min)?\s*\/\s*km/gi, '').trim() || d.titulo;
+  }
+  if(d.tipo === 'semana' && o && (o.semKm === false || o.semTempo === false)){   // RC 19
+    c.nums = (d.nums||[]).filter(n=>!(o.semKm === false && /dist/i.test(n.l)) && !(o.semTempo === false && /tempo/i.test(n.l)));
+    c.lista = (d.lista||[]).map(it=>{ if(!it || it._nome == null) return it;
+      const det = [o.semKm === false ? '' : it._km, o.semTempo === false ? '' : it._tempo].filter(Boolean).join(' · ');
+      return Object.assign({}, it, { txt: it._nome + (det ? ' · ' + det : '') }); });
   }
   return c;
 }
@@ -254,4 +268,4 @@ s.textContent = `#mts-priv-op{margin-top:2px}
 #mts-priv-op .mts-nota,.mts-nota{font-size:12px;line-height:1.4;color:var(--text-mute);margin:6px 2px 0}
 #mts-priv-op .mts-chips{margin-top:2px}`;
 document.head.appendChild(s); })();
-Object.assign(window, { MTS_CARGAS, mtsCargas, mtsPace, mtsAplicaPrivacidade, mtsEstilosDisponiveis });
+Object.assign(window, { MTS_CARGAS, mtsCargas, mtsPace, mtsSemana, mtsAplicaPrivacidade, mtsEstilosDisponiveis });
