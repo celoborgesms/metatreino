@@ -41,9 +41,9 @@ async def etapa3(b):
     print('3.1 Abertura')
     ctx = await b.new_context(viewport={'width':393,'height':873}, locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg = await ctx.new_page(); err = []; pg.on('pageerror', lambda e: err.append(str(e)))
-    # RC 19: em 1º/12–5/1 a abertura ganha Natal/Ano Novo e segura ~1 s a mais (testado em rc19-sazonais.py);
-    # aqui se mede a abertura normal, com as datas especiais desligadas
-    await pg.add_init_script(USER % ('ab1','ab1') + "localStorage.setItem('mt_saz_off','1');"); await pg.goto(URL, wait_until='commit'); await pg.wait_for_selector('#mt-abertura', state='attached', timeout=8000); await pg.wait_for_timeout(250)   # tempos contados a partir do surgimento da abertura
+    # RC 19: com o tema Natal/Ano Novo a abertura ganha a cena da temporada e segura ~1 s a mais (rc19-sazonais.py);
+    # aqui se mede a abertura normal: aparelho no tema Brasa, que recusou o tema da temporada neste ciclo
+    await pg.add_init_script(USER % ('ab1','ab1') + "localStorage.setItem('metatreino_theme','zepp'); (()=>{ const d = new Date(), c = d.getMonth() >= 10 ? d.getFullYear() : d.getFullYear() - 1; localStorage.setItem('mt_saz_tema', JSON.stringify({ c, recusa:true, aplicado:{}, aviso:{} })); })();"); await pg.goto(URL, wait_until='commit'); await pg.wait_for_selector('#mt-abertura', state='attached', timeout=8000); await pg.wait_for_timeout(250)   # tempos contados a partir do surgimento da abertura
     r = await pg.evaluate("({ on: !!document.getElementById('mt-abertura'), m: !!document.querySelector('#mt-abertura .ab-m'), band: !!document.querySelector('#mt-abertura .ab-band') })")
     confere('abertura aparece com a montanha, a bandeira e o M', r['on'] and r['m'] and r['band'], r)
     await pg.wait_for_timeout(1500)
