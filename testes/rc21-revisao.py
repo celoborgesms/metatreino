@@ -73,7 +73,7 @@ async def main():
 
         print('4. Início e Progresso enxutos')
         io = await pg.evaluate("inicioOcultos()")
-        confere('quem nunca personalizou: a frase e a lista repetida ficam ocultas (RC 22: sono e alimentação saíram do app)', set(io) == {'frase','treinos'}, io)
+        confere('quem nunca personalizou: a frase e a lista repetida ficam ocultas (RC 26: e o cartão do peso, que foi para "Seu progresso")', set(io) == {'frase','treinos','peso'}, io)
         await pg.evaluate("state.agua = {}; state.inicioOcultos = ['peso']; 1")
         confere('quem já personalizou fica exatamente como escolheu', await pg.evaluate("JSON.stringify(inicioOcultos())") == '["peso"]')
         await pg.evaluate("delete state.inicioOcultos; 1")

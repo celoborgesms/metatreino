@@ -11,7 +11,7 @@ def confere(n, c, d=''):
     if c: ok += 1; print('  ✅', n)
     else: fal += 1; print('  ❌', n, str(d)[:900])
 USER = "window.__MOCK_USER = {uid:'%s', displayName:'Aluno', email:'%s@example.com', emailVerified:true};"
-TEMAS = ['esmeralda','zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal','anonovo']
+TEMAS = ['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal','anonovo']
 async def pagina(ctx, uid, quando='2026-12-05T10:00:00-03:00', init='', espera=5000):
     pg = await ctx.new_page(); err = []; pg.on('pageerror', lambda e: err.append(str(e)))
     await pg.clock.install(time=quando); await pg.add_init_script(USER % (uid, uid) + init)
@@ -26,28 +26,10 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         ctx = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR', timezone_id='America/Sao_Paulo', service_workers='block')
 
-        print('1. Tema MetaTreino')
-        # aparelho novo, fora da temporada: abre no tema-assinatura
-        pg, err = await pagina(ctx, 'r25a', quando='2027-02-10T10:00:00-03:00')
-        confere('aparelho sem tema guardado (fora do Natal) abre no MetaTreino', await pg.evaluate("document.documentElement.dataset.theme") == 'esmeralda')
-        confere('MetaTreino está nos temas grátis, nos noturnos e é o primeiro da escolha', await pg.evaluate("TEMAS_GRATIS[0]==='esmeralda' && TEMAS_NOTURNOS.includes('esmeralda') && TEMA_ORDEM_CAD[0]==='esmeralda' && THEMES.esmeralda.nome==='MetaTreino'"))
-        cores = await pg.evaluate("(()=>{ const c = getComputedStyle(document.documentElement); return { bg:c.getPropertyValue('--bg').trim(), pri:c.getPropertyValue('--primary').trim(), txt:c.getPropertyValue('--text').trim() }; })()")
-        confere('paleta: fundo verde profundo e destaque dourado', cores['bg'] == '#06120d' and cores['pri'] == '#cfa95e', cores)
-        await pg.close()
-        # quem já escolheu um tema continua nele
-        ctx2 = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR', timezone_id='America/Sao_Paulo', service_workers='block')   # aparelho limpo
-        pg, err = await pagina(ctx2, 'r25b', quando='2027-02-10T10:00:00-03:00', init="localStorage.setItem('metatreino_theme','ardosia');")
-        confere('quem já tinha tema (Ardósia) continua no seu tema', await pg.evaluate("document.documentElement.dataset.theme") == 'ardosia', await pg.evaluate("[document.documentElement.dataset.theme, localStorage.getItem('metatreino_theme'), JSON.stringify(state.prefs||{})]"))
-        await pg.close()
-        # natal na temporada continua igual
-        pg, err = await pagina(ctx, 'r25c', quando='2026-12-05T10:00:00-03:00')
-        confere('em dezembro, aparelho novo continua abrindo no Natal (temporada intacta)', await pg.evaluate("document.documentElement.dataset.theme") == 'natal')
-        confere('fora do Natal o padrão de volta é o MetaTreino', await pg.evaluate("temaForaNatal()") == 'esmeralda')
-        await pg.close()
-
+        print('1. Tema MetaTreino: retirado na RC 25.1 (ver testes/rc251.py)')
         pg, err = await pagina(ctx, 'r25')
         await pg.evaluate("mtSemente({semanas:10})"); await pg.clock.run_for(1500)
-        await pg.evaluate("try{closeAwards()}catch(e){}; try{closeModal()}catch(e){}; applyTheme('esmeralda', true); goTab('home'); 1"); await pg.clock.run_for(500)
+        await pg.evaluate("try{closeAwards()}catch(e){}; try{closeModal()}catch(e){}; applyTheme('zepp', true); goTab('home'); 1"); await pg.clock.run_for(500)
 
         print('2. Início: SEMANA em um cartão só')
         t = await pg.evaluate("document.getElementById('home-quick').innerText")
@@ -61,16 +43,16 @@ async def main():
         n2 = await pg.evaluate("""(()=>{ const h0 = mtDia0(); state.modules.run.history.push({ at:h0 + 3600e3, name:'Rodagem', distance:5, duration:30 }); state.modules.lift.history.push({ at:h0 + 7200e3, name:'Treino extra' });
           const W = mtSemanaIntegrada(); mtSemanaCartao(); return W.dias.find(d=>d.hoje).itens.length; })()""")
         confere('dois treinos no mesmo dia (musculação + corrida): os dois aparecem no dia', n2 >= 2, n2)
-        confere('tocar no dia abre o detalhe do dia', await pg.evaluate("(()=>{ let ok = 0; const o = window.openDayDetail; window.openDayDetail = ()=>{ ok = 1; }; document.querySelector('#home-quick .si-dia.hoje').click(); window.openDayDetail = o; return ok; })()") == 1)
+        confere('tocar num dia de UMA atividade abre o detalhe do dia', await pg.evaluate("(()=>{ let ok = 0; const o = window.openDayDetail; window.openDayDetail = ()=>{ ok = 1; }; const d = [...document.querySelectorAll('#home-quick .si-dia')].find(x=>x.querySelector('.si-m:not(.si-multi):not(.livre)')); d.click(); window.openDayDetail = o; return ok; })()") == 1)
         confere('dias com rótulo acessível (leitor de tela)', await pg.evaluate("[...document.querySelectorAll('#home-quick .si-dia')].every(b=>/^(Seg|Ter|Qua|Qui|Sex|Sáb|Dom): /.test(b.getAttribute('aria-label')))"))
         confere('personalizar: "Semana" aparece uma vez só e "Evolução e meta" entrou', await pg.evaluate("INICIO_BLOCOS.filter(b=>b.nome==='Semana').length===1 && !INICIO_BLOCOS.some(b=>b.k==='semana') && INICIO_BLOCOS.some(b=>b.k==='evolucao')"))
 
         print('3. Início: evolução e meta, ordem')
         e = await pg.evaluate("(document.getElementById('home-evo')||{}).innerText || ''")
-        confere('cartão compacto "Sua evolução" com o exercício que mais evoluiu', 'SUA EVOLUÇÃO' in e.upper() and '%' in e, e)
+        confere('cartão compacto (RC 26: "Seu progresso") com o exercício que mais evoluiu', 'MAIS EVOLUIU' in e.upper() and '%' in e, e)
         await pg.evaluate("state.user.profile.metaPeso = { kg:76, ate: Date.now() + 90*864e5, iniKg:81, iniEm: Date.now() - 30*864e5 }; renderHome(); 1"); await pg.clock.run_for(300)
         e = await pg.evaluate("(document.getElementById('home-evo')||{}).innerText || ''")
-        confere('com meta de peso: aparece a meta e a porcentagem', 'Meta de peso' in e and '76 kg' in e, e)
+        confere('com meta de peso: aparece a meta e a porcentagem', 'META' in e.upper() and '76 KG' in e.upper() and '%' in e, e)
         o = await pg.evaluate("(()=>{ const g = id=>+getComputedStyle(document.getElementById(id)).order; return { hoje:g('today-slot'), semana:g('home-quick'), evo:g('home-evo'), smart:g('home-smart') }; })()")
         confere('ordem padrão: treino de hoje → semana → evolução → sugestão', o['hoje'] < o['semana'] < o['evo'] < o['smart'], o)
         await pg.evaluate("state.inicioOrdem = ['peso','atividade','prontidao']; renderHome(); 1"); await pg.clock.run_for(300)
@@ -116,8 +98,8 @@ async def main():
             c = await pg.evaluate("(()=>{ const q = document.querySelector('#home-quick'); const h = q.querySelector('.si-cab h3'); const r = q.querySelector('.si-res'); let bg = getComputedStyle(q).backgroundColor; const al = (bg.match(/rgba\\([^)]*,\\s*([\\d.]+)\\)/) || [])[1]; if(bg === 'transparent' || (al !== undefined && +al < .5)) { const t = document.createElement('i'); t.style.color = 'var(--bg)'; document.body.appendChild(t); bg = getComputedStyle(t).color; t.remove(); } return [getComputedStyle(h).color, getComputedStyle(r).color, bg]; })()")
             k1 = await pg.evaluate(CONTRASTE, [c[0], c[2]]); k2 = await pg.evaluate(CONTRASTE, [c[1], c[2]])
             if k1 < 4.5 or k2 < 4.5: ruins.append((tema, round(k1,1), round(k2,1), c))
-        confere('contraste do cartão SEMANA ≥ 4,5:1 em todos os 14 temas', not ruins, ruins)
-        await pg.evaluate("applyTheme('esmeralda', true); 1")
+        confere('contraste do cartão SEMANA ≥ 4,5:1 em todos os 13 temas', not ruins, ruins)
+        await pg.evaluate("applyTheme('zepp', true); 1")
         for w in (320, 360):
             await pg.set_viewport_size({'width':w, 'height':740})
             for aba in ('home','sessions','perf','challenges','profile'):

@@ -131,7 +131,7 @@ async def main():
         confere('assistente: "estou evoluindo?" leva à Sua evolução', await pg.evaluate("maInterpret('estou evoluindo?') === 'evolucao_forca' && /Ver Sua evolução/.test(MA_ANSWERS.evolucao_forca())"))
 
         print('3. Início: cartão do Peso sem espaço vazio')
-        await pg.evaluate("(()=>{ const d = 864e5, n = Date.now(); state.weights = [30, 20, 10, 3].map((x,i)=>({ date:n - x*d, weight:[84, 83.2, 82.5, 82][i] })); delete state.user.profile.metaPeso; goTab('home'); renderHome(); return 1; })()"); await pg.clock.run_for(400)
+        await pg.evaluate("(()=>{ const d = 864e5, n = Date.now(); state.weights = [30, 20, 10, 3].map((x,i)=>({ date:n - x*d, weight:[84, 83.2, 82.5, 82][i] })); delete state.user.profile.metaPeso; state.inicioOcultos = []; state.prefs.rc26Peso = Date.now(); goTab('home'); renderHome(); return 1; })()");   # RC 26: o cartão do peso saiu do padrão; aqui ele é religado em Personalizar início await pg.clock.run_for(400)
         r = await pg.evaluate("(()=>{ const m = document.querySelector('#home-metrics .met[onclick*=\"add-weight\"]'); const c = m && m.querySelector('.mp-curva'); return { cls: m && m.classList.contains('met-peso2'), curva: !!c, larg: c ? Math.round(c.getBoundingClientRect().width) : 0, cols: m ? getComputedStyle(m).gridTemplateColumns : '' }; })()")
         confere('Peso usa a largura: curva das últimas pesagens à direita', r['cls'] and r['curva'] and r['larg'] > 100 and len(r['cols'].split()) == 2, r)
         await pg.evaluate("mtMetaPesoSalvar(78, Date.now() + 70*864e5); renderHome(); 1"); await pg.clock.run_for(300)

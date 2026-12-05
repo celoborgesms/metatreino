@@ -129,12 +129,13 @@ async def main():
         # foi escolhido em outro aparelho e só chega da nuvem depois do login — o caso relatado
         c2 = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR', timezone_id='America/Sao_Paulo', service_workers='block')
         pg, err = await pagina(c2, 'r24n', '2026-12-10T10:00:00-03:00', espera=700, init="try{ if(!sessionStorage.getItem('r24i')){ localStorage.setItem('metatreino_theme','ardosia'); localStorage.setItem('mt_saz_tema', JSON.stringify({ c:2026, recusa:false, semAno:false, ativo:true, aplicado:{ natal:true }, aviso:{} })); sessionStorage.setItem('r24i','1'); } }catch(e){}")
-        r = await pg.evaluate("(()=>{ const a = document.getElementById('mt-abertura'); return { abriu: typeof MT_TEMA_AO_ABRIR !== 'undefined' ? MT_TEMA_AO_ABRIR : null, saz: !!(a && a.classList.contains('saz-temp')), tema: document.documentElement.getAttribute('data-theme') }; })()")
-        confere('abriu em outro tema (Ardósia): a abertura NÃO sai de Natal, mesmo com a troca automática do tema', r['abriu'] == 'ardosia' and r['tema'] == 'natal' and r['saz'] is False, r)   # o tema trocou sozinho para Natal (o cenário do problema), mas a abertura não
+        r = await pg.evaluate("(()=>{ const a = document.getElementById('mt-abertura'); return { saz: !!(a && a.classList.contains('saz-temp')), tema: document.documentElement.getAttribute('data-theme') }; })()")
+        # RC 25.1: a abertura começa neutra e só ganha a cena quando o tema FINAL (resolvido pela conta) é o Natal
+        confere('RC 25.1: a cena de Natal na abertura acompanha o tema final (nunca Natal em outro tema)', r['saz'] == (r['tema'] == 'natal'), r)
         await pg.close()
         pg, err = await pagina(c2, 'r24n', '2026-12-11T10:00:00-03:00', espera=700, init="try{ localStorage.setItem('metatreino_theme','natal'); }catch(e){}")
-        r = await pg.evaluate("(()=>{ const a = document.getElementById('mt-abertura'); return { abriu: MT_TEMA_AO_ABRIR, saz: !!(a && a.classList.contains('saz-temp')) }; })()")
-        confere('abriu no tema de Natal: a abertura de Natal aparece', r['abriu'] == 'natal' and r['saz'] is True, r)
+        r = await pg.evaluate("(()=>{ const a = document.getElementById('mt-abertura'); return { tema: document.documentElement.getAttribute('data-theme'), saz: !!(a && a.classList.contains('saz-temp')) }; })()")
+        confere('no tema de Natal: a abertura de Natal aparece', r['tema'] == 'natal' and r['saz'] is True, r)
         await pg.close(); await c2.close()
         await b.close()
     print(f'\nRESULTADO: {ok} ok, {fal} falha(s)')
