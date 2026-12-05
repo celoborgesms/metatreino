@@ -1,4 +1,4 @@
-MetaTreino 2027 RC 22 — resultados dos testes (04/12/2026, Chrome com Firebase simulado; não é teste em celular)
+MetaTreino 2027 RC 22.1 — resultados dos testes (04/12/2026, Chrome com Firebase simulado; não é teste em celular)
 
 ===== rc22
   ✅ Início e Progresso sem blocos de sono/alimentação
@@ -11,6 +11,10 @@ MetaTreino 2027 RC 22 — resultados dos testes (04/12/2026, Chrome com Firebase
   ✅ dados antigos apagados da conta; do state.nutri fica só o grupo (treino em dupla)
   ✅ Perfil › Meu grupo: "treino em dupla", sem cardápio
   ✅ tela do grupo fala de treino junto e não de comida
+  ✅ tabela de planos: sem "Plano alimentar", com "Minha ficha"
+  ✅ Personalizar início sem citar alimentação/água
+  ✅ "Começar do zero" não fala mais do grupo da Alimentação
+  ✅ "O que mais posso perguntar?" sem exemplos de comida
   ✅ 30 conquistas (eram 101)
   ✅ saem as de curiosidade e as de sono/alimentação
   ✅ ficam marcos que valem (primeiro treino, sequência 30, Centurião, maratona…)
@@ -39,7 +43,7 @@ MetaTreino 2027 RC 22 — resultados dos testes (04/12/2026, Chrome com Firebase
   ✅ reaplica a ficha salva
   ✅ histórico e recordes intactos com a ficha (o registro do bi-set está lá)
   ✅ sem erros de página
-RESULTADO: 38 ok, 0 falha(s)
+RESULTADO: 42 ok, 0 falha(s)
 
 ===== rc21-revisao
   ✅ plano da semana: o treino de HOJE não conta como falta antes de feito
@@ -75,7 +79,7 @@ RESULTADO: 38 ok, 0 falha(s)
   ✅ status com ritmo das últimas semanas e progresso
   ✅ prazo agressivo (> 1% do peso por semana): avisa
   ✅ no Perfil, abaixo de "Registrar peso hoje"
-  ✅ sem recursão motor ↔ dica ↔ prontidão: Treinos abre rápido (79 ms)
+  ✅ sem recursão motor ↔ dica ↔ prontidão: Treinos abre rápido (62 ms)
   ✅ plano igual ao início (nada aqui muda o plano)
   ✅ sem erros de página
 RESULTADO: 36 ok, 0 falha(s)
@@ -540,4 +544,4 @@ JANELAS QUE FALHARAM AO ABRIR: 0
 IDS REPETIDOS NO DOM: nenhum
 TEXTO COM POUCO CONTRASTE (WCAG AA): 0
 
-Obs.: os 3 erros de console do teste de navegador são a tentativa de carregar recursos externos (rede bloqueada no ambiente de teste).
+Obs.: os erros de console do teste de navegador são a tentativa de carregar recursos externos (rede bloqueada no ambiente de teste).

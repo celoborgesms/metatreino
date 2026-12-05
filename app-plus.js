@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 22 — app-plus.js
+// MetaTreino 2027 RC 25 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.22' };
+const MTP = { versao: '2027-rc.25' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -26806,7 +26806,7 @@ const MA_PERSONAS = {
   parceiro: { nome:'Parceiro e motivador', desc:'Próximo e amigável. Incentiva a continuidade e reconhece as pequenas evoluções.', ex:'Mais uma semana registrada — é assim que o hábito se firma. Tô acompanhando com você.' },
   direto: { nome:'Direto e exigente', desc:'Firme e objetivo. Cobra o plano com os seus números, sem elogio à toa e sem humilhar.', ex:'Plano da semana: 2 de 3 treinos feitos. Falta 1. Próximo: amanhã.' },
   calmo: { nome:'Calmo e equilibrado', desc:'Tom tranquilo. Prioriza orientação e recuperação e lembra que dias difíceis acontecem.', ex:'Se hoje não for um bom dia, tudo bem. O que conta é o conjunto das semanas.' },
-  analitico: { nome:'Analítico e técnico', desc:'Explica o porquê com os seus dados. Sem frases motivacionais desnecessárias.', ex:'Base: 3 de 3 treinos do plano · sono médio 7 h 05 (5 noites registradas).' }
+  analitico: { nome:'Analítico e técnico', desc:'Explica o porquê com os seus dados. Sem frases motivacionais desnecessárias.', ex:'Base: 3 de 3 treinos do plano nesta semana · supino de 40 para 45 kg em 4 semanas.' }
 };
 function mtPersona(){ const p = state && state.prefs && state.prefs.maPersona; return MA_PERSONAS[p] ? p : 'parceiro'; }
 const MT_SEGURANCA = /profissional|m[ée]dic|\bdor\b|dores|les[ãa]o|procure|diagn[óo]stic|n[ãa]o substitui|pare\b|interromp|emerg|peito|tontura|falta de ar|nutricionista|pediatra|gesta|amament|desmai|sangr/i;
@@ -27271,8 +27271,13 @@ if(typeof window.mtAvisoImportante === 'function'){
 }
 mtGancho('bootAfterAuth', { depois(){ mtTemaTempConfere(); } });
 mtGancho('renderHome', { depois(){ _ttCartao(); } });
+// RC 24: o tema que o aparelho tinha ao abrir, ANTES da troca automática abaixo. A abertura de Natal/Ano Novo
+// só aparece se o app já abriu nesse tema (ou no outro tema da temporada, na passagem Natal → Ano Novo). Antes, num aparelho sem a escolha "manter meu tema" guardada (ela
+// chega da nuvem só depois do login), a troca automática acontecia aqui, a abertura saía de Natal e logo depois
+// o login devolvia o tema escolhido — por isso aparecia "às vezes" em outros temas.
+const MT_TEMA_AO_ABRIR = document.documentElement.getAttribute('data-theme');
 // abertura do app (antes do login): o aparelho já sai no tema da temporada
-try{ (function(){ const se = temporadaAtual(), cfg = _ttCfg(); if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se]) && document.documentElement.getAttribute('data-theme') !== se){ _ttGuardaAntes(); applyTheme(se); } })(); }catch(e){}
+try{ (function(){ const se = temporadaAtual(), cfg = _ttCfg(); if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se]) && document.documentElement.getAttribute('data-theme') !== se){ window.__ttPrimeiraVez = !cfg.aplicado[se]; _ttGuardaAntes(); applyTheme(se); } })(); }catch(e){}
 // passou a meia-noite com o app aberto (1º/12, 27/12, 3/1): confere de novo
 if(!window.__mtTTInt) window.__mtTTInt = setInterval(()=>{ try{ if(state && state.user) mtTemaTempConfere(); }catch(e){} }, 60000);
 
@@ -27324,7 +27329,11 @@ function _mtSazDecora(raiz, o){
 }
 (function(){
   try{
-    const o = mtSazonalAtual(); if(!_mtSazNoTema(o)) return;
+    // passagem Natal → Ano Novo (o aparelho já estava num tema da temporada) também mostra a abertura nova
+    // ou é o 1º dia em que o tema da temporada entra sozinho neste aparelho (a troca prevista: 1º/12 e 27/12).
+    // Não vale a reaplicação por uma configuração antiga do aparelho (o "manter meu tema" pode ter sido escolhido
+    // em outro aparelho e só chega da nuvem depois do login) — era esse o caso do Natal em outros temas.
+    const o = mtSazonalAtual(); if(!_mtSazNoTema(o) || !(MT_TEMA_AO_ABRIR === o.id || ['natal','anonovo'].includes(MT_TEMA_AO_ABRIR) || window.__ttPrimeiraVez)) return;
     const ab = document.getElementById('mt-abertura');
     if(ab && !ab.classList.contains('ab-sai')){
       if(!_mtSazDecora(ab, o)) return;
@@ -28846,10 +28855,11 @@ try{
   delete MT_RECURSOS.alimentacao; delete MT_RECURSOS.pdfAlimentacao;
 }catch(e){ console.log('RC 22 (blocos):', e); }
 const MT_RC22_SAIU = 'Sono e alimentação saíram do MetaTreino: o app agora é focado no treino.';
-['openNutri','openAgua','openSono','sonoRegistrar','sonoRapido','sonoEntrada','aguaAdd','nutriMarcarHome','pdfAlimentacao','pdfListaCompras','nutriListaCompras','nutriPdfCompras']
+['openNutri','openAgua','openSono','sonoRegistrar','sonoRapido','aguaAdd','nutriMarcarHome','pdfAlimentacao','pdfListaCompras','nutriListaCompras','nutriPdfCompras']
   .forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ try{ toast(MT_RC22_SAIU); }catch(e){} return null; }; });
 // o Início chama a pergunta da manhã sobre o sono e o tile de alimentação: viram nada
-['_sonoHomeDesenha','_sonoTile','_nutriTile','_aguaNutriHTML','sonoGrafico','_sonoMini'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ return ''; }; });
+// funções que só desenham: viram nada (sem aviso)
+['_sonoHomeDesenha','_sonoTile','_nutriTile','_aguaNutriHTML','sonoGrafico','_sonoMini','sonoEntrada'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ return ''; }; });
 if(typeof window.sonoLigado === 'function') window.sonoLigado = ()=>false;
 (function(){ if(document.getElementById('rc22-fora-css')) return; const s = document.createElement('style'); s.id = 'rc22-fora-css';
 s.textContent = `#home-metrics .met-sono,#sono-manha,#home-metrics .met-nutri,#home-metrics .met[onclick*="openNutri"],#sono-entrada,
@@ -28885,6 +28895,40 @@ if(typeof window.mtPerfilCasaVal === 'function'){ const _pcv = window.mtPerfilCa
 function _mtCasaVal(){ try{ const v = $('pf-casa-val'); if(v && /card[áa]pio/i.test(v.textContent)) v.textContent = v.textContent.replace(/card[áa]pio e /i, ''); }catch(e){} }
 mtGancho('renderProfile', { depois(){ _mtCasaVal(); setTimeout(_mtCasaVal, 0); setTimeout(_mtCasaVal, 400); } });
 if(typeof window.mtPerfilCasa === 'function') mtGancho('mtPerfilCasa', { depois(){ _mtCasaVal(); } });
+
+// ---------- restos de texto (RC 22.1) ----------
+// Frases de telas antigas (partes 01–90 e app.js) que ainda citavam alimentação, água ou sono como recurso do app.
+// Troca só o texto, no lugar onde ele aparece (janelas, telas e confirmações); conselhos de recuperação
+// ("durma bem", "hidrate-se") continuam, porque são orientação de treino e não um recurso.
+const MT_RC22_TEXTOS = [
+  [' e o seu grupo da Alimentação da casa', ' e o seu grupo'],
+  ['plano alimentar, personalização do Início', 'personalização do Início'],
+  ['peso, alimentação, água e conquistas', 'peso e conquistas'],
+  ['Corrida e cardápio não mudam.', 'A corrida não muda.'],
+  ['Nada de cargas, distâncias, peso ou alimentação.', 'Nada de cargas, distâncias ou peso.'],
+  ['sem sinais de excesso de esforço, de sono curto ou de aumento brusco de volume', 'sem sinais de excesso de esforço ou de aumento brusco de volume'],
+  ['preferências, metas, conquistas, água, notas', 'preferências, metas, conquistas, notas']
+];
+function mtRc22Texto(t){ let r = String(t); MT_RC22_TEXTOS.forEach(([a, b])=>{ if(r.includes(a)) r = r.split(a).join(b); }); return r; }
+function _mtRc22Varre(raiz){
+  try{ const w = document.createTreeWalker(raiz || document.body, NodeFilter.SHOW_TEXT); let n;
+    while((n = w.nextNode())){ const v = n.nodeValue; if(v && /alimenta|card[áa]pio|[áa]gua|sono curto/i.test(v)){ const x = mtRc22Texto(v); if(x !== v) n.nodeValue = x; } } }catch(e){}
+}
+try{ new MutationObserver(ms=>{ for(const m of ms){ if(m.type === 'characterData') _mtRc22Varre(m.target.parentNode || document.body); else m.addedNodes.forEach(nd=>{ if(nd.nodeType === 1) _mtRc22Varre(nd); else if(nd.nodeType === 3 && nd.parentNode) _mtRc22Varre(nd.parentNode); }); } })
+  .observe(document.documentElement, { childList:true, subtree:true, characterData:true }); }catch(e){}
+['appConfirm','confirm','alert'].forEach(n=>{ const f = window[n]; if(typeof f !== 'function') return; window[n] = function(t){ const a = [...arguments]; if(typeof a[0] === 'string') a[0] = mtRc22Texto(a[0]); return f.apply(this, a); }; });
+// tabela de planos: sai a linha do plano alimentar, entra a Minha ficha
+mtGancho('openPlanos', { depois(){
+  try{ const mi = $('modal-inner'); if(!mi) return;
+    mi.querySelectorAll('tr').forEach(tr=>{ if(/aliment|card[áa]pio/i.test(tr.textContent)) tr.remove(); });
+    if(!mi.querySelector('#pl-ficha')){ const ref = [...mi.querySelectorAll('tr')].find(tr=>/Troca inteligente/i.test(tr.textContent));
+      if(ref){ const tr = document.createElement('tr'); tr.id = 'pl-ficha'; tr.innerHTML = '<td>Minha ficha (monte o seu treino) e bi-set</td><td class="sim">✓</td><td class="sim">✓</td>'; ref.after(tr); } }
+  }catch(e){ console.log('planos (RC 22):', e); }
+}});
+['openReceitas','openReceita','rcRegistrar','rcFav'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ try{ toast(MT_RC22_SAIU); }catch(e){} return null; }; });
+// exemplos do "O que mais posso perguntar?": saem os de comida
+['_comandos'].forEach(k=>{ ['MA_SOCIAL','MA_ANSWERS'].forEach(o=>{ try{ const O = window[o] || (o === 'MA_SOCIAL' ? MA_SOCIAL : MA_ANSWERS); const f = O && O[k]; if(typeof f !== 'function') return;
+  O[k] = function(){ const r = f.apply(this, arguments); return typeof r === 'string' ? r.replace(/<br>• "não almocei ainda"/, '').replace(/ • "não almocei ainda"/, '').replace(/ • "o que comer antes do treino\?"/, '').replace(/• "o que comer antes do treino\?"/, '') : r; }; }catch(e){} }); });
 
 // ---------- assistente ----------
 try{
@@ -28935,7 +28979,7 @@ if(typeof window.unlockTrophy === 'function'){
 // na abertura: limpa o que já está na conta (uma vez por sessão)
 mtGancho('renderHome', { depois(){ try{ if(window.__rc22Limpo) return; window.__rc22Limpo = true; const a = mtRc22LimpaDados(), b = mtRc22LimpaConquistas(); if(a || b) saveData(); }catch(e){} } });
 
-Object.assign(window, { MT_CONQ_FICAM, mtRc22LimpaDados, mtRc22LimpaConquistas });
+Object.assign(window, { MT_CONQ_FICAM, mtRc22LimpaDados, mtRc22LimpaConquistas, mtRc22Texto });
 // =====================================================================
 // 997. RC 22 — Minha ficha (treino montado por você) e bi-set
 // ---------------------------------------------------------------------
@@ -29228,3 +29272,904 @@ s.textContent = `
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtFichaAtiva, mtFichaAbrir, mtFichaFechar, mtFichaNome, mtFichaDia, mtFichaNovoTreino, mtFichaRemoveTreino, mtFichaMove, mtFichaRemoveEx,
   mtFichaEditaEx, mtFichaEditaOk, mtFichaEscolher, mtFichaAdd, mtFichaUsarSalva, mtFichaMonta, mtFichaSalvar, mtFichaSair, mtBiPar, mtBiIr, _fcTela });
+// =====================================================================
+// 998. RC 23 — Ficha assistida (Premium): o app PROPÕE, mostra o antes e o depois, e só aplica com o toque
+// ---------------------------------------------------------------------
+// Vale para quem usa Minha ficha (plan.ficha). Nada muda sozinho: cada sugestão tem "Aplicar", "Agora não"
+// (volta em 7 dias) e "Não sugerir isso". Toda mudança aplicada fica no histórico da ficha (plan.fichaLog, até
+// 20) com "Desfazer a última mudança".
+// Sugestões (só com dado registrado):
+//   • trocar   — exercício da ficha com a mesma melhor série em 4 treinos seguidos (14+ dias; mesma regra de
+//                "cargas paradas"): propõe uma variação do mesmo grupo e da mesma região (catálogo), mantendo
+//                séries, repetições, descanso e bi-set. Não sugere com recuperação ruim (o problema é descanso).
+//   • recuperar— 6+ semanas EFETIVAS de treino (RC 24: semanas paradas não contam; pausa de 10+ dias zera) sem semana de recuperação: propõe 7 dias com 1 série a menos em cada
+//                exercício (mínimo 1). Volta sozinha no fim; dá para encerrar antes. Não mexe na ficha salva.
+//   • renovar  — ficha igual há 8+ semanas EFETIVAS de treino (RC 24): propõe trocar o ÚLTIMO exercício de cada treino (o acessório) por
+//                uma variação. Os principais ficam.
+//   • equilibrio— a ficha tem Peito mas não Costas (ou o contrário), ou não tem Pernas: aponta o que falta e
+//                abre a ficha (não escolhe por você).
+// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Meta Assistente (observação
+// "ficha", que respeita a Iniciativa do assistente). No Básico, o cartão mostra QUANTAS sugestões existem e
+// o que é o recurso (sem aplicar).
+// =====================================================================
+MT_RECURSOS.fichaAssistida = { nome:'Ficha assistida (sugestões com antes e depois)', desc:'O app acompanha a sua ficha e propõe trocas, semana de recuperação e renovação — você aprova cada uma.' };
+const FA_DIA = 86400000;
+function _faP(){ return (state.modules.lift && state.modules.lift.plan) || null; }
+function _faCfg(){ const P = _faP(); if(!P) return { adiadas:{}, nunca:{} }; P.fichaAssist = P.fichaAssist || { adiadas:{}, nunca:{} }; P.fichaAssist.adiadas = P.fichaAssist.adiadas || {}; P.fichaAssist.nunca = P.fichaAssist.nunca || {}; return P.fichaAssist; }
+function _faBancoAcha(id){ for(const c of EX_BANK){ const x = (c.items||[]).find(i=>slug(i.name) === id); if(x) return { item:x, grupo:c.name }; } return null; }
+function _faEquipUser(){ try{ const e = state.modules.lift.setup && state.modules.lift.setup.equip; return Array.isArray(e) ? e : (e ? [e] : []); }catch(e){ return []; } }
+// variação: mesmo grupo, mesma região (primeira palavra do "sub"), equipamento compatível, fora do treino
+function mtFaVariacao(ex, treino, evitar){
+  const grupo = ex.part || (_faBancoAcha(ex.id) || {}).grupo; const c = EX_BANK.find(g=>g.name === grupo); if(!c) return null;
+  const usados = new Set([...(treino.exercises||[]).map(e=>e.id), ...(evitar||[])]);
+  const reg = String(ex.sub||'').split(/[ (/]/)[0].toLowerCase();
+  const eqU = _faEquipUser(); const eqEx = ex.equip || [];
+  const iso = ex.unit === 'tempo'; const mov = String(ex.name||'').split(' ')[0].toLowerCase();
+  const cands = (c.items||[]).map(i=>({ i, id:slug(i.name) })).filter(o=>!usados.has(o.id) && !!o.i.iso === iso)
+    .map(o=>{ let s = 0; const sub = String(o.i.sub||'').toLowerCase();
+      if(reg && sub.startsWith(reg)) s += 3; if(mov && o.i.name.split(' ')[0].toLowerCase() === mov) s += 4;   /* mesmo movimento (Rosca → Rosca Martelo) */ if((o.i.equip||[]).some(q=>eqEx.includes(q))) s += 2; if(eqU.length && (o.i.equip||[]).some(q=>eqU.includes(q))) s += 1;
+      return Object.assign(o, { s }); })
+    .filter(o=>!eqEx.length || (o.i.equip||[]).some(q=>eqEx.includes(q)) || (eqU.length && (o.i.equip||[]).some(q=>eqU.includes(q))))
+    .sort((a,b)=>b.s - a.s || a.i.name.localeCompare(b.i.name));
+  const o = cands[0]; if(!o) return null;
+  return Object.assign({}, ex, { id:o.id, name:o.i.name, sub:o.i.sub || grupo, equip:o.i.equip || eqEx });
+}
+function _faSemanasDesde(t){ return t ? Math.floor((Date.now() - t) / (7*FA_DIA)) : 0; }
+// RC 24: semanas EFETIVAS de treino — semanas (seg–dom) com pelo menos 1 sessão de musculação desde t. Semanas
+// paradas não contam. Para a recuperação, uma pausa de 10+ dias sem musculação já funciona como descanso: a
+// contagem recomeça depois dela (pausa = recuperação; não se propõe outra logo na volta).
+function _faHistLift(){ return (((state.modules.lift||{}).history)||[]).filter(h=>h && +h.at).slice().sort((a,b)=>a.at - b.at); }
+function mtFaSemanasEfetivas(t, pausaZera){
+  let ini = t || 0; const H = _faHistLift().filter(h=>h.at >= ini);
+  if(pausaZera){ let ant = ini; H.forEach(h=>{ if(h.at - ant >= 10*FA_DIA) ini = h.at; ant = h.at; }); if(Date.now() - ant >= 10*FA_DIA) return { n:0, desde:Date.now(), parado:true }; }
+  const sem = new Set(H.filter(h=>h.at >= ini).map(h=>mtSemanaIni(h.at)));
+  return { n: sem.size, desde: ini, parado:false };
+}
+function _faUltimo(tipo){ const P = _faP(); const L = (P && P.fichaLog) || []; for(let i = L.length - 1; i >= 0; i--) if(L[i].tipo === tipo) return L[i].em; return 0; }
+function _faRecRuim(){ try{ const R = mtProntidao(); return R.tem && R.nivel !== 'boa'; }catch(e){ return false; } }
+// ---------- sugestões ----------
+function mtFichaSugestoes(){
+  const P = _faP(); if(!P || !P.ficha) return [];
+  const cfg = _faCfg(); const out = [];
+  const W = (P.workouts||[]).filter(w=>!w.cali);
+  // trocar (exercício parado)
+  if(!_faRecRuim()){
+    let paradas = []; try{ paradas = mtMaCargasParadas(); }catch(e){}
+    paradas.forEach(x=>{
+      const w = W.find(w=>w.exercises.some(e=>e.id === x.id)); if(!w) return;
+      const ex = w.exercises.find(e=>e.id === x.id); const novo = mtFaVariacao(ex, w); if(!novo) return;
+      out.push({ id:'trocar_' + x.id, tipo:'trocar', w:w.k, exId:x.id, novo,
+        titulo:`Trocar ${ex.name}`, porque:`A sua melhor série está em ${x.best} há ${x.n} treinos (desde ${new Date(x.desde).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}). Uma variação do mesmo movimento costuma destravar a evolução.`,
+        antes:[`${w.k}: ${ex.name} — ${ex.sets} × ${ex.reps}`], depois:[`${w.k}: ${novo.name} — ${novo.sets} × ${novo.reps}`] });
+    });
+  }
+  const desde = Math.max(P.fichaEm || 0, _faUltimo('recuperar'));
+  const ER = mtFaSemanasEfetivas(desde, true);
+  // semana de recuperação: 6 semanas EFETIVAS de treino desde a ficha/última recuperação, sem pausa de 10+ dias no meio
+  if(!(P.fichaAjuste && P.fichaAjuste.ate > Date.now()) && ER.n >= 6){
+    out.push({ id:'recuperar_' + mtSemanaIni(Date.now()), tipo:'recuperar',
+      titulo:'Semana de recuperação', porque:`Foram ${ER.n} semanas com treino desde ${new Date(ER.desde).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}, sem uma semana mais leve nem pausa. Reduzir o volume por 7 dias ajuda o corpo a absorver o treino e voltar mais forte.`,
+      antes:W.slice(0,3).map(w=>`${w.k}: ${w.exercises.reduce((s,e)=>s + (+e.sets||0), 0)} séries`), depois:W.slice(0,3).map(w=>`${w.k}: ${w.exercises.reduce((s,e)=>s + Math.max(1, (+e.sets||0) - 1), 0)} séries (7 dias, depois volta)`) });
+  }
+  // renovar acessórios
+  const desdeR = Math.max(P.fichaEm || 0, _faUltimo('renovar'), _faUltimo('trocar'));
+  const EN = mtFaSemanasEfetivas(desdeR, false);   // pausas não zeram, só não contam
+  if(EN.n >= 8){
+    const trocas = []; const evitar = [];
+    W.forEach(w=>{ const L = w.exercises; if(L.length < 3) return; const i = L.length - 1; if(L[i-1] && L[i-1].biset) return;
+      const novo = mtFaVariacao(L[i], w, evitar); if(novo){ evitar.push(novo.id); trocas.push({ w:w.k, exId:L[i].id, novo, nomeAntes:L[i].name }); } });
+    if(trocas.length) out.push({ id:'renovar_' + mtSemanaIni(Date.now()), tipo:'renovar', trocas,
+      titulo:'Renovar os acessórios', porque:`A ficha está igual há ${EN.n} semanas de treino (semanas paradas não contam). Trocar só o último exercício de cada treino traz estímulo novo sem perder os principais.`,
+      antes:trocas.map(t=>`${t.w}: ${t.nomeAntes}`), depois:trocas.map(t=>`${t.w}: ${t.novo.name}`) });
+  }
+  // equilíbrio
+  const series = {}; W.forEach(w=>w.exercises.forEach(e=>{ series[e.part] = (series[e.part]||0) + (+e.sets||0); }));
+  const falta = [];
+  if(series['Peito'] && !series['Costas']) falta.push('Costas');
+  if(series['Costas'] && !series['Peito']) falta.push('Peito');
+  if(!series['Pernas'] && !series['Glúteos']) falta.push('Pernas');
+  if(falta.length) out.push({ id:'equilibrio_' + falta.join('_'), tipo:'equilibrio', falta,
+    titulo:`Sua ficha não tem ${falta.join(' nem ')}`, porque: falta.includes('Pernas') ? 'Treinar só a parte de cima deixa o corpo desproporcional e perde o maior ganho de força e gasto calórico, que vem das pernas.' : 'Peito e costas trabalham juntos: treinar um sem o outro puxa os ombros para a frente com o tempo.',
+    antes:[], depois:[] });
+  const agora = Date.now();
+  return out.filter(s=>!cfg.nunca[s.tipo] && !(cfg.adiadas[s.id] > agora));
+}
+// ---------- aplicar / adiar / desfazer ----------
+function _faLog(tipo, desc){ const P = _faP(); P.fichaLog = P.fichaLog || []; P.fichaLog.push({ em:Date.now(), tipo, desc, antes:JSON.parse(JSON.stringify(P.workouts)), ajuste: P.fichaAjuste ? JSON.parse(JSON.stringify(P.fichaAjuste)) : null }); if(P.fichaLog.length > 20) P.fichaLog.splice(0, P.fichaLog.length - 20); }
+function _faTroca(w, exId, novo){ const L = w.exercises; const i = L.findIndex(e=>e.id === exId); if(i < 0) return false; const bi = L[i].biset; L[i] = Object.assign({}, novo); if(bi) L[i].biset = true; else delete L[i].biset; return true; }
+function mtFichaAplicar(id){
+  if(!mtTem('fichaAssistida')) return mtPremiumAviso('fichaAssistida');
+  const s = mtFichaSugestoes().find(x=>x.id === id); const P = _faP(); if(!s || !P) return false;
+  if(s.tipo === 'equilibrio'){ try{ closeAssistant(); }catch(e){} try{ closeModal(); }catch(e){} mtFichaAbrir(); return true; }
+  _faLog(s.tipo, s.titulo);
+  if(s.tipo === 'trocar'){ const w = P.workouts.find(w=>w.k === s.w); if(!w || !_faTroca(w, s.exId, s.novo)) return false; }
+  else if(s.tipo === 'renovar'){ s.trocas.forEach(t=>{ const w = P.workouts.find(w=>w.k === t.w); if(w) _faTroca(w, t.exId, t.novo); }); }
+  else if(s.tipo === 'recuperar'){ P.fichaAjuste = { tipo:'recuperar', de:Date.now(), ate:Date.now() + 7*FA_DIA }; }
+  P.workouts.forEach(w=>{ w.parts = [...new Set(w.exercises.map(e=>e.part).filter(Boolean))]; });
+  state.fichaSalva = JSON.parse(JSON.stringify(P.workouts));
+  saveData();
+  toast(s.tipo === 'recuperar' ? '🌿 Semana de recuperação até ' + new Date(P.fichaAjuste.ate).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) + '.' : '✅ Ficha atualizada. Dá para desfazer em Minha ficha.');
+  _faRedesenha(); _faTelaMontagem(s); return true;
+}
+// a mesma tela de montagem do plano (Metamorfose) mostra o que mudou — a mudança já está salva antes dela
+function _faTelaMontagem(s){
+  try{
+    if(typeof runBuildingScreen !== 'function' || window.__faSemTela) return;
+    const passo = s.tipo === 'recuperar' ? { emo:'📊', txt:'1 série a menos em cada exercício por 7 dias' }
+      : s.tipo === 'renovar' ? { emo:'🏋️', txt:`Trocando ${s.trocas.length} ${s.trocas.length === 1 ? 'acessório' : 'acessórios'}` }
+      : { emo:'🏋️', txt:`${s.depois[0] || 'Trocando o exercício'}` };
+    runBuildingScreen('lift', [{ emo:'🧩', txt:'Conferindo seus últimos registros' }, passo, { emo:'✅', txt:'Sua ficha está atualizada' }], ()=>{ try{ _faRedesenha(); }catch(e){} });
+  }catch(e){ console.log('ficha assistida (tela):', e); }
+}
+function mtFichaAdiar(id){ _faCfg().adiadas[id] = Date.now() + 7*FA_DIA; saveData(); _faRedesenha(); }
+function mtFichaNunca(tipo){ _faCfg().nunca[tipo] = true; saveData(); toast('Combinado: não sugiro mais isso. Dá para reativar em Minha ficha.'); _faRedesenha(); }
+function mtFichaDesfazer(){
+  const P = _faP(); const L = (P && P.fichaLog) || []; const u = L.pop(); if(!u) return false;
+  P.workouts = u.antes; if(u.ajuste) P.fichaAjuste = u.ajuste; else delete P.fichaAjuste;
+  state.fichaSalva = JSON.parse(JSON.stringify(P.workouts)); saveData(); toast('↩️ Desfeito: ' + u.desc + '.'); _faRedesenha(); return true;
+}
+function mtFichaReativa(){ const c = _faCfg(); c.nunca = {}; c.adiadas = {}; saveData(); _faRedesenha(); }
+function mtFichaEncerraRecuperacao(){ const P = _faP(); if(P && P.fichaAjuste){ delete P.fichaAjuste; saveData(); toast('Semana de recuperação encerrada.'); _faRedesenha(); } }
+function _faRedesenha(){ try{ if(document.getElementById('fa-card')) { document.getElementById('fa-card').remove(); renderPlan(); } }catch(e){} try{ if(document.querySelector('#fc')) _fcTela(); }catch(e){} try{ if(state.ui && state.ui.tab === 'sessions') renderSessions(); }catch(e){} }
+// ---------- semana de recuperação: 1 série a menos (só a exibição/plano do dia; a ficha salva não muda) ----------
+if(typeof window.seriesPlanejadas === 'function'){
+  const _spFA = window.seriesPlanejadas;
+  window.seriesPlanejadas = function(exId){
+    const n = _spFA.apply(this, arguments);
+    try{ const P = _faP(); if(P && P.ficha && P.fichaAjuste && P.fichaAjuste.ate > Date.now() && typeof n === 'number') return Math.max(1, n - 1); }catch(e){}
+    return n;
+  };
+}
+if(typeof window.renderExerciseCard === 'function'){
+  const _rexFA = window.renderExerciseCard;
+  window.renderExerciseCard = function(ex){
+    try{ const P = _faP(); if(ex && P && P.ficha && P.fichaAjuste && P.fichaAjuste.ate > Date.now()){ const a = [...arguments]; a[0] = Object.assign({}, ex, { sets: Math.max(1, (+ex.sets||1) - 1) }); return _rexFA.apply(this, a); } }catch(e){}
+    return _rexFA.apply(this, arguments);
+  };
+}
+mtGancho('renderSessions', { depois(){
+  try{
+    const P = _faP(); if(!P || !P.ficha || state.active !== 'lift') return;
+    const a = P.fichaAjuste; const host = $('sessions-list') || document.querySelector('#scr-sessions .wrap'); if(!host) return;
+    const old = document.getElementById('fa-rec'); if(old) old.remove();
+    if(!(a && a.ate > Date.now())){ if(a){ delete P.fichaAjuste; saveData(); } return; }
+    const d = document.createElement('div'); d.id = 'fa-rec'; d.className = 'card fa-rec';
+    d.innerHTML = `<b>🌿 Semana de recuperação</b><span>1 série a menos em cada exercício até ${new Date(a.ate).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}. Depois a ficha volta ao normal sozinha.</span><button type="button" class="btn btn-ghost" onclick="mtFichaEncerraRecuperacao()">Encerrar agora</button>`;
+    host.prepend(d);
+  }catch(e){ console.log('recuperação (ficha):', e); }
+}});
+// ---------- cartão em Meu plano ----------
+function _faSugHTML(s, premium){
+  const lista = (t, L)=>L.length ? `<div class="fa-col"><small>${t}</small>${L.map(x=>`<span>${mtEsc(x)}</span>`).join('')}</div>` : '';
+  return `<div class="fa-sug"><b>${mtEsc(s.titulo)}</b><p>${mtEsc(s.porque)}</p>
+    ${premium && (s.antes.length || s.depois.length) ? `<div class="fa-ad">${lista('Antes', s.antes)}${lista('Depois', s.depois)}</div>` : ''}
+    ${premium ? `<div class="fa-b"><button type="button" class="btn btn-primary" onclick="mtFichaAplicar('${s.id}')">${s.tipo === 'equilibrio' ? 'Abrir Minha ficha' : 'Aplicar'}</button><button type="button" class="btn btn-ghost" onclick="mtFichaAdiar('${s.id}')">Agora não</button><button type="button" class="btn btn-ghost" onclick="mtFichaNunca('${s.tipo}')">Não sugerir isso</button></div>` : ''}</div>`;
+}
+function mtFichaCartaoHTML(){
+  const P = _faP(); if(!P || !P.ficha) return '';
+  const S = mtFichaSugestoes(); const prem = mtTem('fichaAssistida');
+  const log = (P.fichaLog||[]); const desf = log.length ? `<button type="button" class="btn btn-ghost btn-block" onclick="mtFichaDesfazer()">↩️ Desfazer a última mudança (${mtEsc(log[log.length-1].desc)})</button>` : '';
+  if(!S.length) return desf ? `<div id="fa-card" class="card fa-card">${desf}</div>` : '';
+  if(!prem) return `<div id="fa-card" class="card fa-card"><b class="fa-t">💡 ${S.length === 1 ? '1 sugestão pronta' : S.length + ' sugestões prontas'} para a sua ficha</b>
+    <p class="fa-p">Na <b>Ficha assistida</b> o app acompanha seus registros e propõe trocas, semana de recuperação e renovação — mostrando o antes e o depois. Você aprova cada uma.</p>
+    ${S.slice(0,1).map(s=>_faSugHTML(s, false)).join('')}
+    <button type="button" class="btn btn-primary btn-block" onclick="mtPremiumAviso('fichaAssistida')">Ver no Premium</button></div>`;
+  return `<div id="fa-card" class="card fa-card"><b class="fa-t">💡 Sugestões para a sua ficha</b>${S.map(s=>_faSugHTML(s, true)).join('')}${desf}</div>`;
+}
+mtGancho('renderPlan', { depois(){
+  try{ if(state.active !== 'lift') return; const ent = document.getElementById('fc-entrada'); if(!ent || document.getElementById('fa-card')) return;
+    const h = mtFichaCartaoHTML(); if(!h) return; const d = document.createElement('div'); d.innerHTML = h; ent.after(d.firstElementChild); }catch(e){ console.log('ficha assistida (cartão):', e); }
+}});
+// no editor: desfazer e reativar sugestões
+if(typeof window._fcTela === 'function'){
+  const _fcTelaFA = window._fcTela;
+  window._fcTela = function(){ const r = _fcTelaFA.apply(this, arguments);
+    try{ const P = _faP(); const box = document.getElementById('fc'); if(!box || !P || !P.ficha) return r;
+      const extra = document.createElement('div'); extra.className = 'fa-ed';
+      const log = P.fichaLog || []; const c = _faCfg();
+      extra.innerHTML = (log.length ? `<button type="button" class="btn btn-ghost btn-block" onclick="mtFichaDesfazer()">↩️ Desfazer a última mudança (${mtEsc(log[log.length-1].desc)})</button>` : '')
+        + (Object.keys(c.nunca).length ? `<button type="button" class="btn btn-ghost btn-block" onclick="mtFichaReativa()">Voltar a receber todas as sugestões</button>` : '');
+      if(extra.innerHTML){ const msg = box.querySelector('#fc-msg'); (msg || box.lastElementChild).before(extra); }
+    }catch(e){} return r; };
+  window.__fcTelaOrig = _fcTelaFA;
+}
+// ---------- Meta Assistente: observação "ficha" (Premium), respeitando a Iniciativa ----------
+try{
+  MA_OBS_ORDEM.splice(1, 0, ['ficha', ()=>{ if(!mtTem('fichaAssistida')) return null; const s = mtFichaSugestoes()[0]; return s ? { tipo:'ficha', id:'ficha_' + s.id, s } : null; }]);
+  MA_PRO_ITENS.splice(2, 0, ['ficha', 'Sugestões para a Minha ficha', 'Trocas, semana de recuperação e renovação, sempre com o antes e o depois (Premium).']);
+  const _obsHtmlFA = window.mtMaObsHTML;
+  window.mtMaObsHTML = function(o){ if(o && o.tipo === 'ficha') return _faSugHTML(o.s, true).replace('class="fa-sug"', 'class="fa-sug fa-ma"'); return _obsHtmlFA.apply(this, arguments); };
+  const _obsBolhaFA = window.mtMaObsBolha;
+  window.mtMaObsBolha = function(o){ if(o && o.tipo === 'ficha') return '💡 Tenho uma sugestão para a sua ficha.'; return _obsBolhaFA.apply(this, arguments); };
+}catch(e){ console.log('ficha assistida (assistente):', e); }
+
+(function(){ if(document.getElementById('rc23-fa-css')) return; const s = document.createElement('style'); s.id = 'rc23-fa-css';
+s.textContent = `
+.fa-card{padding:14px;margin:0 0 12px}
+.fa-card .fa-t{display:block;font-size:15px;color:var(--text-strong);margin-bottom:6px}
+.fa-card .fa-p{font-size:12.5px;line-height:1.45;color:var(--text-dim);margin:0 0 8px}
+.fa-sug{padding:10px 0;border-top:1px solid var(--border)}
+.fa-sug:first-of-type{border-top:0}
+.fa-sug > b{display:block;font-size:14px;color:var(--text-strong)}
+.fa-sug > p{margin:4px 0 8px;font-size:12.5px;line-height:1.45;color:var(--text-dim)}
+.fa-ad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.fa-col{padding:8px;border-radius:10px;background:var(--surface-2);font-size:12px;line-height:1.4;color:var(--text)}
+.fa-col small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin-bottom:3px}
+.fa-col span{display:block}
+.fa-col:last-child{box-shadow:inset 0 0 0 1px rgba(var(--primary-rgb),.45)}
+.fa-b{display:flex;flex-wrap:wrap;gap:6px}
+.fa-b .btn{padding:8px 12px;font-size:12.5px}
+.fa-ma{border-top:0;padding:0}
+.fa-rec{display:flex;flex-direction:column;gap:6px;padding:12px 14px;margin:0 0 12px;font-size:12.5px;line-height:1.45;color:var(--text-dim)}
+.fa-rec b{font-size:14px;color:var(--text-strong)}
+.fa-rec .btn{align-self:flex-start;padding:7px 12px;font-size:12.5px}
+.fa-ed{margin-top:10px}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtFaSemanasEfetivas, mtFichaSugestoes, mtFichaAplicar, mtFichaAdiar, mtFichaNunca, mtFichaDesfazer, mtFichaReativa, mtFichaEncerraRecuperacao, mtFichaCartaoHTML, mtFaVariacao });
+// =====================================================================
+// 999. RC 23 (revisado na RC 24: histórico completo, força estimada mais confiável, equilíbrio por semana treinada) — "Sua evolução" (Premium completo; Básico vê o destaque) e tabela de planos atualizada
+// ---------------------------------------------------------------------
+// A pergunta que faz alguém continuar treinando: "estou evoluindo?". Esta tela responde com os SEUS números:
+//   • Força por exercício: a melhor série da 1ª sessão × a melhor das 2 últimas sessões, convertidas em força
+//     estimada (1RM, fórmula de Epley: kg × (1 + reps/30)) para comparar séries com repetições diferentes.
+//     Mostra kg×reps reais, o ganho em % e o tempo. Precisa de 2+ sessões em 14+ dias.
+//   • Mês: treinos, volume levantado (kg × reps) e recordes, comparados com o mês anterior.
+//   • Equilíbrio muscular: séries por grupo por semana (média de 4 semanas) com a faixa de referência de
+//     10–20 séries semanais por grupo grande (literatura de hipertrofia; é referência, não regra).
+// Entrada: cartão no topo do Progresso (musculação). Básico: vê o exercício que MAIS evoluiu e o resumo
+// do mês; o resto é Premium (mtTem('evolucao')). Nada é gravado: tudo é calculado do histórico.
+// =====================================================================
+MT_RECURSOS.evolucao = { nome:'Sua evolução completa (força por exercício e equilíbrio muscular)', desc:'Quanto cada exercício evoluiu desde o começo, o mês comparado ao anterior e o equilíbrio entre os grupos musculares.' };
+const EV_GRANDES = ['Peito','Costas','Pernas','Ombro','Glúteos'];
+// ---------- RC 24: força estimada mais confiável e com o histórico completo ----------
+// • Fórmula de Epley só para séries de 1 a 12 repetições (acima disso ela superestima); séries com mais
+//   repetições entram só como "maior carga registrada", não na força estimada.
+// • Começo = a melhor das 2 primeiras sessões (uma sessão ruim no 1º dia não infla o ganho); agora = a melhor
+//   das 3 últimas. Precisa de 3+ sessões em 21+ dias para aparecer.
+// • Confiança: "boa" com 6+ sessões em 6+ semanas; senão "poucos registros" e o % aparece arredondado (≈, de
+//   5 em 5). Pausa de 4+ semanas entre sessões é informada. Ganho grande nas primeiras semanas de musculação
+//   recebe a nota de adaptação ao movimento.
+// • Fonte: arquivo anual (Firestore, carregado só quando a pessoa pede) + os últimos 90 dias do aparelho, sem
+//   duplicar (arqDados). Sem o arquivo carregado, a tela diz que considerou só o período disponível.
+function mt1rm(kg, reps){ kg = +kg||0; reps = +reps||0; if(kg <= 0 || reps <= 0 || reps > 12) return 0; return reps === 1 ? kg : kg * (1 + reps/30); }
+function _evMelhor(sessao){ let m = null; (sessao.sets||[]).forEach(s=>{ const v = mt1rm(s.peso, s.reps); if(v > 0 && (!m || v > m.v)) m = { v, kg:+s.peso, reps:+s.reps }; }); return m; }
+function _evMaiorCarga(S){ let m = null; S.forEach(p=>(p.sets||[]).forEach(s=>{ const kg = +s.peso||0; if(kg > 0 && (!m || kg > m.kg || (kg === m.kg && +s.reps > m.reps))) m = { kg, reps:+s.reps||0, date:p.date }; })); return m; }
+function _evNome(id){ try{ const W = (state.modules.lift.plan.workouts||[]); for(const w of W){ const e = w.exercises.find(e=>e.id === id); if(e) return e.name; } }catch(e){}
+  for(const c of EX_BANK){ const x = (c.items||[]).find(i=>slug(i.name) === id); if(x) return x.name; } try{ if(typeof nomeDoEx === 'function') return nomeDoEx(id); }catch(e){} return id; }
+function _evGrupo(id){ try{ for(const w of state.modules.lift.plan.workouts||[]){ const e = w.exercises.find(e=>e.id === id); if(e && e.part) return e.part; } }catch(e){}
+  for(const c of EX_BANK){ if((c.items||[]).some(i=>slug(i.name) === id)) return c.name; } return ''; }
+let _evFonteCache = null;
+function mtEvFonte(){
+  let temArq = false, carregado = false; try{ temArq = arqTemArquivo(); carregado = _arqCarregado(); }catch(e){}
+  const chave = [state && state._savedAt, carregado && _arqMem && _arqMem.em, Object.keys(state.progress||{}).length].join('|');
+  if(_evFonteCache && _evFonteCache.k === chave) return _evFonteCache.v;
+  let prog = state.progress || {};
+  if(carregado){ try{ prog = arqDados().prog || prog; }catch(e){} }
+  const v = { prog, temArq, carregado, completo: !temArq || carregado };
+  _evFonteCache = { k:chave, v }; return v;
+}
+const EV_DIA = 86400000;
+function mtEvolucaoExercicios(){
+  const F = mtEvFonte(); const out = [];
+  let iniMusc = Infinity; Object.values(F.prog).forEach(L=>(L||[]).forEach(p=>{ if(p && p.sets && p.sets.length && +p.date < iniMusc) iniMusc = +p.date; }));
+  Object.entries(F.prog).forEach(([id, L])=>{
+    try{ if(typeof exUsaTempo === 'function' && exUsaTempo(id)) return; }catch(e){}
+    const S = (L||[]).filter(p=>p && p.sets && p.sets.length).slice().sort((a,b)=>a.date - b.date);
+    if(S.length < 3) return;
+    const dias = Math.round((S[S.length-1].date - S[0].date) / EV_DIA); if(dias < 21) return;
+    const est = S.map(p=>({ p, m:_evMelhor(p) })).filter(x=>x.m);
+    if(est.length < 3) return;   // quase tudo com 13+ repetições: sem força estimada confiável
+    const ini = est.slice(0, est.length >= 4 ? 2 : 1).map(x=>x.m).sort((a,b)=>b.v - a.v)[0];
+    const fim = est.slice(-3).map(x=>x.m).sort((a,b)=>b.v - a.v)[0];
+    const bruto = (fim.v / ini.v - 1) * 100;
+    const conf = (S.length >= 6 && dias >= 42) ? 'boa' : 'baixa';
+    const pct = conf === 'boa' ? Math.round(bruto) : Math.round(bruto / 5) * 5;
+    let pausa = 0; for(let i = 1; i < S.length; i++) pausa = Math.max(pausa, S[i].date - S[i-1].date);
+    const inicioMusc = S[0].date - iniMusc < 42*EV_DIA && bruto > 30;
+    out.push({ id, nome:_evNome(id), grupo:_evGrupo(id), ini, fim, pct, conf, dias, sessoes:S.length, de:S[0].date, ate:S[S.length-1].date,
+      pausaSem: pausa >= 28*EV_DIA ? Math.round(pausa / (7*EV_DIA)) : 0, adaptacao: inicioMusc, maior:_evMaiorCarga(S) });
+  });
+  return out.sort((a,b)=>(b.conf === 'boa') - (a.conf === 'boa') || b.pct - a.pct);
+}
+function _evMesStats(ano, mes){
+  const ini = new Date(ano, mes, 1).getTime(), fim = new Date(ano, mes + 1, 1).getTime();
+  const PG = mtEvFonte().prog;
+  let vol = 0; Object.values(PG).forEach(L=>(L||[]).forEach(p=>{ if(p && p.date >= ini && p.date < fim) (p.sets||[]).forEach(s=>{ vol += (+s.peso||0) * (+s.reps||0); }); }));
+  const H = (state.modules.lift && state.modules.lift.history) || [];
+  const treinos = H.filter(h=>h.at >= ini && h.at < fim).length;
+  // recordes: sessões do mês cuja melhor série (força estimada) passou de tudo o que veio antes no exercício
+  let recs = 0;
+  Object.values(PG).forEach(L=>{ let max = 0, teve = false; (L||[]).filter(p=>p && p.sets && p.sets.length).slice().sort((a,b)=>a.date - b.date).forEach(p=>{ const m = _evMelhor(p); if(!m) return; if(teve && m.v > max + 0.01 && p.date >= ini && p.date < fim) recs++; if(m.v > max) max = m.v; teve = true; }); });
+  return { vol:Math.round(vol), treinos, recs };
+}
+function mtEvolucaoMes(){ const d = new Date(); const a = _evMesStats(d.getFullYear(), d.getMonth()); const p = new Date(d.getFullYear(), d.getMonth() - 1, 1); const b = _evMesStats(p.getFullYear(), p.getMonth()); return { atual:a, anterior:b }; }
+// RC 24: divide pelo número de SEMANAS COM TREINO de musculação nas últimas 4 (não por 4 fixo): quem começou há
+// pouco ou ficou parado não aparece "abaixo da faixa" por causa das semanas sem registro. Com menos de 2 semanas
+// com treino, não classifica (devolve .poucas = true).
+function mtEquilibrio(){
+  const agora = Date.now(), ini = agora - 28*EV_DIA; const g = {}; const sem = new Set();
+  Object.entries(state.progress||{}).forEach(([id, L])=>(L||[]).forEach(p=>{ if(p && p.date >= ini && p.sets && p.sets.length){ sem.add(Math.floor((agora - p.date) / (7*EV_DIA))); const k = _evGrupo(id) || 'Outros'; g[k] = (g[k]||0) + p.sets.length; } }));
+  const n = sem.size; const L = Object.entries(g).filter(([k])=>k !== 'Outros').map(([grupo, t])=>({ grupo, porSemana: n ? Math.round(t / n * 10) / 10 : 0 })).sort((a,b)=>b.porSemana - a.porSemana);
+  L.semanas = n; L.poucas = n < 2; return L;
+}
+const _evKg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
+const _evMil = n=>n >= 1000 ? String(Math.round(n / 100) / 10).replace('.', ',') + ' t' : n + ' kg';
+const _evData = t=>new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'2-digit' });
+function _evPct(x){ const v = x.pct; return (x.conf === 'boa' ? '' : '≈ ') + (v > 0 ? '+' : '') + v + '%'; }
+function _evLinha(x){ const pos = x.pct > 0;
+  const notas = [x.conf === 'boa' ? '' : 'poucos registros', x.pausaSem ? `pausa de ${x.pausaSem} semanas no meio` : '', x.adaptacao ? 'começo: parte do ganho é aprendizado do movimento' : ''].filter(Boolean);
+  return `<div class="ev-ex"><div><b>${mtEsc(x.nome)}</b><small>${_evKg(x.ini.kg)} kg × ${x.ini.reps} → ${_evKg(x.fim.kg)} kg × ${x.fim.reps} · ${x.sessoes} sessões em ${x.dias} dias${x.maior ? ` · maior carga ${_evKg(x.maior.kg)} kg × ${x.maior.reps}` : ''}</small>${notas.length ? `<small class="ev-nota">${notas.join(' · ')}</small>` : ''}</div><span class="ev-pct ${pos ? 'up' : x.pct < 0 ? 'down' : ''}${x.conf === 'boa' ? '' : ' aprox'}">${_evPct(x)}</span></div>`; }
+function _evFonteNota(L){
+  const F = mtEvFonte(); const de = L.length ? Math.min(...L.map(x=>x.de)) : 0;
+  if(F.temArq && !F.carregado) return `<div class="ev-fonte">Considerando os últimos 90 dias${de ? ` (desde ${_evData(de)})` : ''}. O que é mais antigo está no seu arquivo anual. <button type="button" class="btn btn-outline btn-block" onclick="mtEvCarregarArquivo()">Incluir o histórico completo</button></div>`;
+  return de ? `<p class="integ-mini">Período considerado: ${_evData(de)} até hoje${F.temArq ? ', com o arquivo anual' : ''}.</p>` : '';
+}
+function mtEvCarregarArquivo(){
+  try{ toast('📚 Buscando seu arquivo…'); arqCarregar().then(()=>{ _evFonteCache = null; mtEvolucaoAbrir(); }).catch(()=>toast('📶 Sem conexão — tente de novo com internet')); }catch(e){}
+}
+function _evComp(a, b, fmt){ if(!b) return ''; const d = a - b; if(!d) return '<small class="ev-cmp">igual ao mês passado</small>'; return `<small class="ev-cmp ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${fmt(Math.abs(d))} vs. mês passado</small>`; }
+function mtEvolucaoAbrir(){
+  const prem = mtTem('evolucao'); const L = mtEvolucaoExercicios(); const M = mtEvolucaoMes(); const E = mtEquilibrio();
+  const mes = new Date().toLocaleDateString('pt-BR', { month:'long' });
+  const top = L.slice(0, prem ? 30 : 1);
+  const maxE = Math.max(20, ...E.map(e=>e.porSemana));
+  $('modal-inner').innerHTML = `<div id="ev"><h3>📈 Sua evolução</h3>
+    <p class="integ-mini">Calculado só com os seus registros. <b>Força estimada</b> (fórmula de Epley, séries de até 12 repetições) permite comparar 24 kg × 8 com 26 kg × 10 — é uma estimativa, não a carga máxima testada. A carga real mais alta aparece em cada exercício. Começo = melhor das 2 primeiras sessões; agora = melhor das 3 últimas.</p>
+    ${_evFonteNota(L)}
+    <h4>Força por exercício</h4>
+    ${L.length ? top.map(_evLinha).join('') : '<p class="integ-mini">Ainda não há 3 sessões em 3 semanas de um mesmo exercício. Continue registrando as séries: a comparação aparece aqui.</p>'}
+    ${!prem && L.length > 1 ? `<div class="ev-lock"><b>+${L.length - 1} exercícios</b> com a evolução de cada um no Premium.</div>` : ''}
+    <h4>${mes.charAt(0).toUpperCase() + mes.slice(1)} até agora</h4>
+    <div class="ev-mes"><div><b>${M.atual.treinos}</b><span>${M.atual.treinos === 1 ? 'treino' : 'treinos'}</span>${_evComp(M.atual.treinos, M.anterior.treinos, n=>n + (n === 1 ? ' treino' : ' treinos'))}</div>
+      <div><b>${_evMil(M.atual.vol)}</b><span>levantados</span>${prem ? _evComp(M.atual.vol, M.anterior.vol, _evMil) : ''}</div>
+      <div><b>${M.atual.recs}</b><span>${M.atual.recs === 1 ? 'recorde' : 'recordes'}</span></div></div>
+    <h4>Equilíbrio muscular <small>séries por semana treinada (últimas 4 semanas)</small></h4>
+    ${prem ? (E.length && E.poucas ? `<p class="integ-mini">Só ${E.semanas === 1 ? '1 semana' : 'semanas'} com treino nas últimas 4: ainda não dá para dizer se algum grupo está abaixo do ideal. A média aparece com 2 semanas treinadas.</p>` : E.length ? E.map(e=>{ const grande = EV_GRANDES.includes(e.grupo); const baixo = grande && e.porSemana < 10; return `<div class="ev-eq"><span>${mtEsc(e.grupo)}</span><i><em style="width:${Math.min(100, e.porSemana / maxE * 100)}%" class="${baixo ? 'baixo' : ''}"></em>${grande ? `<u style="left:${10 / maxE * 100}%;width:${10 / maxE * 100}%"></u>` : ''}</i><b>${_evKg(e.porSemana)}</b></div>`; }).join('')
+      + `<p class="integ-mini">Média de ${E.semanas} ${E.semanas === 1 ? 'semana' : 'semanas'} com treino (semanas paradas não entram na conta). A faixa marcada é a referência de 10–20 séries por semana para grupos grandes (hipertrofia). É referência, não regra: iniciante evolui com menos.</p>` : '<p class="integ-mini">Sem séries registradas nas últimas 4 semanas.</p>')
+      : `<div class="ev-lock">Veja quantas séries cada grupo muscular recebe por semana e quais estão abaixo do ideal — no Premium.</div>`}
+    ${prem ? '' : `<button type="button" class="btn btn-primary btn-block" onclick="mtPremiumAviso('evolucao')">Ver tudo no Premium</button>`}
+    <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+// cartão no topo do Progresso (musculação)
+mtGancho('renderPerf', { depois(){
+  try{
+    const old = document.getElementById('ev-card'); if(old) old.remove();
+    if(state.active !== 'lift') return; const wrap = document.querySelector('#scr-perf .wrap'); if(!wrap) return;
+    const L = mtEvolucaoExercicios(); const b = L[0];
+    const d = document.createElement('button'); d.type = 'button'; d.id = 'ev-card'; d.className = 'card ev-card'; d.onclick = mtEvolucaoAbrir;
+    d.innerHTML = b && b.pct > 0 ? `<span class="ev-c-t">📈 Sua evolução</span><span class="ev-c-d"><b>${mtEsc(b.nome)}</b> ${_evPct(b)} de força estimada em ${b.dias} dias${b.conf === 'boa' ? '' : ' (poucos registros)'}</span><span class="ev-c-m">Ver todos os exercícios ›</span>`
+      : `<span class="ev-c-t">📈 Sua evolução</span><span class="ev-c-d">Registre as séries por 3 semanas para ver quanto cada exercício evoluiu.</span><span class="ev-c-m">Abrir ›</span>`;
+    const ref = wrap.querySelector('.card') || wrap.firstElementChild; if(ref) ref.before(d); else wrap.prepend(d);
+  }catch(e){ console.log('sua evolução (cartão):', e); }
+}});
+// tabela de planos: o que o Premium traz agora
+mtGancho('openPlanos', { depois(){
+  try{ const mi = $('modal-inner'); if(!mi || mi.querySelector('#pl-rc23')) return;
+    const ref = [...mi.querySelectorAll('tr')].find(tr=>/Biblioteca completa/i.test(tr.textContent)); if(!ref) return;
+    const linhas = [['Ficha assistida: trocas, semana de recuperação e renovação com antes e depois', '—', '✓'],
+      ['Sua evolução: força por exercício, mês a mês e equilíbrio muscular', 'destaque', 'completa']];
+    linhas.reverse().forEach(([a, b, c], i)=>{ const tr = document.createElement('tr'); if(!i) tr.id = 'pl-rc23'; tr.innerHTML = `<td>${a}</td><td class="${b === '—' ? 'nao' : ''}">${b}</td><td class="sim">${c}</td>`; ref.before(tr); });
+  }catch(e){ console.log('planos (RC 23):', e); }
+}});
+try{ MA_ANSWERS.evolucao_forca = ()=>{ const L = mtEvolucaoExercicios(); const b = L[0]; return (b ? `O exercício que mais evoluiu foi <b>${mtEsc(b.nome)}</b>: ${_evPct(b)} de força estimada em ${b.dias} dias (${b.sessoes} sessões)${b.conf === 'boa' ? '' : ' — ainda são poucos registros, então é uma estimativa aproximada'}.${mtEvFonte().completo ? '' : ' Considerei os últimos 90 dias; o histórico completo pode ser incluído na tela.'}` : 'Ainda não há 3 sessões em 3 semanas de um mesmo exercício para comparar.') + `<br><br><button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeAssistant();mtEvolucaoAbrir()">Ver Sua evolução</button>`; }; }catch(e){}
+if(typeof maInterpret === 'function'){ const _maIntEV = maInterpret; maInterpret = function(txt){ const t = mtNorm(txt); if(/(quanto|o quanto) (eu )?evolui|estou evoluindo|to evoluindo|fiquei mais forte/.test(t)) return 'evolucao_forca'; return _maIntEV(txt); }; }
+
+// ---------- Início: o cartão do Peso ocupava a linha inteira com um espaço vazio (RC 22 tirou os vizinhos) ----------
+// Agora ele usa a largura: à direita, a curva das últimas pesagens e, se houver, a meta de peso com prazo.
+function mtPesoCurvaSVG(){
+  const W = (state.weights||[]).filter(w=>+w.weight > 0).slice().sort((a,b)=>a.date - b.date).slice(-10);
+  if(W.length < 2) return '';
+  const v = W.map(w=>+w.weight), mn = Math.min(...v), mx = Math.max(...v), r = (mx - mn) || 1;
+  const X = i=>4 + i * 112 / (W.length - 1), Y = x=>6 + (1 - (x - mn) / r) * 34;
+  const d = W.map((w,i)=>`${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(+w.weight).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 120 46" class="mp-curva" aria-hidden="true"><path d="${d} L${X(W.length-1).toFixed(1)},46 L4,46 Z" class="mp-area"/><path d="${d}" class="mp-linha"/><circle cx="${X(W.length-1).toFixed(1)}" cy="${Y(v[v.length-1]).toFixed(1)}" r="3" class="mp-ponto"/></svg>`;
+}
+function mtPesoCartao(){
+  try{
+    const m = document.querySelector('#home-metrics .met[onclick*="add-weight"]'); if(!m) return;
+    m.querySelectorAll('.mp-dir').forEach(e=>e.remove());
+    const curva = mtPesoCurvaSVG(); let meta = '';
+    try{ const S = typeof mtMetaPesoStatus === 'function' ? mtMetaPesoStatus() : null; if(S) meta = `<span class="mp-meta">Meta ${String(S.m.kg).replace('.', ',')} kg · ${S.pct}%</span><span class="mp-bar"><i style="width:${S.pct}%"></i></span>`; }catch(e){}
+    const n = (state.weights||[]).filter(w=>+w.weight > 0).length;
+    const d = document.createElement('div'); d.className = 'mp-dir';
+    d.innerHTML = curva ? curva + (meta || `<span class="mp-meta">${Math.min(n, 10)} últimas pesagens</span>`) : `<span class="mp-meta">Registre outra pesagem para ver a curva</span>${meta}`;
+    m.classList.add('met-peso2'); m.appendChild(d);
+  }catch(e){ console.log('peso (início):', e); }
+}
+// o cartão é atualizado por caminhos diferentes (Início, troca de aba, nova pesagem): reaplica quando ele muda
+mtGancho('renderHome', { depois(){ mtPesoCartao(); } });
+mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(mtPesoCartao, 0); } });
+(function(){ let fila = 0; const liga = ()=>{ const hm = document.getElementById('home-metrics'); if(!hm) return setTimeout(liga, 1000);
+  new MutationObserver(()=>{ const m = hm.querySelector('.met[onclick*="add-weight"]'); if(m && m.querySelector('.mp-dir')) return; clearTimeout(fila); fila = setTimeout(mtPesoCartao, 30); }).observe(hm, { childList:true, subtree:true, characterData:true }); };
+  liga(); })();
+
+(function(){ if(document.getElementById('rc23-ev-css')) return; const s = document.createElement('style'); s.id = 'rc23-ev-css';
+s.textContent = `
+.ev-card{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;padding:14px;margin:0 0 12px;border:1px solid var(--border);cursor:pointer;font:inherit;color:var(--text)}
+.ev-c-t{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--primary)}
+.ev-c-d{font-size:14px;line-height:1.4;color:var(--text)}
+.ev-c-d b{color:var(--text-strong)}
+.ev-c-m{font-size:12.5px;font-weight:700;color:var(--text-dim)}
+#ev h4{margin:16px 0 6px;font-size:14px;color:var(--text-strong)}
+#ev h4 small{font-weight:600;color:var(--text-mute);font-size:11.5px}
+.ev-ex{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border)}
+.ev-ex > div{flex:1;min-width:0}
+.ev-ex b{display:block;font-size:13.5px;color:var(--text-strong)}
+.ev-ex small{display:block;font-size:12px;color:var(--text-dim)}
+.ev-pct{font:800 15px/1 var(--mono,monospace);color:var(--text-dim)}
+.ev-pct.up,.ev-cmp.up{color:var(--success,#3fb37f)}
+.ev-pct.down,.ev-cmp.down{color:var(--danger,#e05252)}
+.ev-lock{margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(var(--primary-rgb),.08);font-size:12.5px;line-height:1.45;color:var(--text)}
+.ev-mes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ev-mes > div{padding:10px;border-radius:12px;background:var(--surface-2);text-align:center}
+.ev-mes b{display:block;font:800 18px/1.1 var(--mono,monospace);color:var(--text-strong)}
+.ev-mes span{display:block;font-size:11.5px;color:var(--text-dim)}
+.ev-cmp{display:block;font-size:10.5px;margin-top:3px;color:var(--text-mute)}
+.ev-eq{display:grid;grid-template-columns:84px 1fr 34px;align-items:center;gap:8px;margin:5px 0;font-size:12.5px}
+.ev-eq > span{color:var(--text)}
+.ev-eq > b{text-align:right;font-family:var(--mono,monospace);color:var(--text-strong)}
+.ev-eq i{position:relative;height:10px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.ev-eq em{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--primary)}
+.ev-eq em.baixo{background:var(--warning,#e0a030)}
+.ev-eq u{position:absolute;top:0;bottom:0;border-left:1px dashed var(--text-mute);border-right:1px dashed var(--text-mute)}
+.ev-ex .ev-nota{display:block;font-size:11px;color:var(--warn,#d9a441);margin-top:2px}
+.ev-pct.aprox{opacity:.85}
+.ev-fonte{margin:10px 0;padding:10px;border-radius:12px;background:var(--surface-2);font-size:12.5px;line-height:1.45;color:var(--text-dim)}
+.ev-fonte .btn{margin-top:8px}
+#home-metrics .met.met-peso2{display:grid;grid-template-columns:minmax(0,1fr) 46%;column-gap:12px;align-items:center}
+#home-metrics .met-peso2 > :not(.mp-dir){grid-column:1}
+#home-metrics .met-peso2 > .mp-dir{grid-column:2;grid-row:1 / span 3;display:flex;flex-direction:column;gap:4px;min-width:0}
+.mp-curva{width:100%;height:52px;display:block}
+.mp-area{fill:rgba(var(--primary-rgb),.14)}
+.mp-linha{fill:none;stroke:var(--primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mp-ponto{fill:var(--primary);stroke:var(--surface);stroke-width:1.5}
+.mp-meta{font-size:11.5px;font-weight:700;color:var(--text-dim);text-align:right}
+.mp-bar{display:block;height:5px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.mp-bar i{display:block;height:100%;background:var(--primary);border-radius:999px}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtEvFonte, mtEvCarregarArquivo, mtPesoCartao, mtPesoCurvaSVG, mt1rm, mtEvolucaoExercicios, mtEvolucaoMes, mtEquilibrio, mtEvolucaoAbrir });
+// =====================================================================
+// 9991. RC 24 — o esforço informado ao salvar o treino passa a pesar quando se REPETE
+// ---------------------------------------------------------------------
+// Auditoria (RC 24): o "Qual foi o esforço do treino?" (1 a 10, ao salvar a musculação) é gravado na própria
+// sessão (history[].rpe, vai para a nuvem e para o arquivo anual) e já era usado:
+//   • na dica de carga de cada exercício (smartProgressionHint): esforço ≤ 7 libera subir; 2 sessões do exercício
+//     no limite (9+) COM repetições caindo → −10%;
+//   • na prontidão do dia (2 últimas sessões 9+ → manter), no motor de recuperação (esforço seguido) e no
+//     assistente (grupo que mais pesa, padrões de recuperação).
+// Faltava: o mesmo TREINO no limite várias vezes, com as repetições ainda dentro da faixa. Nesse caso a dica do
+// exercício ainda podia dizer "suba a carga". Agora:
+//   • treino no limite = das 3 últimas sessões daquele treino (A, B…) com esforço informado, 2+ com 9 ou 10 e a
+//     mais recente 8+. Uma resposta isolada NÃO conta.
+//   • a dica "suba a carga" dos exercícios desse treino vira "mantenha a carga hoje", com os números;
+//   • o Meta Assistente comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
+// Nada muda no plano nem na ficha.
+// =====================================================================
+function _lmHist(){ return ((((state.modules||{}).lift)||{}).history||[]).filter(h=>h && +h.at).slice().sort((a,b)=>a.at - b.at); }
+function mtTreinoNoLimite(k){
+  const S = _lmHist().filter(h=>String(h.id) === String(k) && +h.rpe >= 1 && +h.rpe <= 10).slice(-3);
+  if(S.length < 2) return null;
+  const altos = S.filter(h=>+h.rpe >= 9).length; const ult = +S[S.length-1].rpe;
+  if(altos < 2 || ult < 8) return null;
+  if(Date.now() - S[S.length-1].at > 21*86400000) return null;   // antigo: já não diz nada sobre hoje
+  return { k:String(k), nome:S[S.length-1].name || ('Treino ' + k), rpes:S.map(h=>+h.rpe), ultimo:S[S.length-1].at };
+}
+// em qual treino o exercício foi feito por último
+function _lmTreinoDoEx(exId){ const H = _lmHist(); for(let i = H.length - 1; i >= 0; i--){ if((H[i].exercisesDone||[]).some(e=>e.id === exId)) return H[i].id; } return null; }
+function mtTreinosNoLimite(){
+  const P = state.modules.lift && state.modules.lift.plan; if(!P) return [];
+  return (P.workouts||[]).map(w=>mtTreinoNoLimite(w.k)).filter(Boolean);
+}
+if(typeof window.smartProgressionHint === 'function'){
+  const _hintRC24 = window.smartProgressionHint;
+  window.smartProgressionHint = function(exId){
+    const h = _hintRC24.apply(this, arguments);
+    try{
+      if(!h || h.cls !== 'card-ok') return h;
+      const k = _lmTreinoDoEx(exId); const L = k != null ? mtTreinoNoLimite(k) : null; if(!L) return h;
+      return { cls:'card-info', limite:true, txt:`🧭 Hoje mantenha a carga. As últimas sessões do ${mtEsc(L.nome.split(' — ')[0])} foram no limite (esforço ${L.rpes.join(', ')}/10). Subir agora tende a piorar a execução; quando o esforço do treino voltar a 8 ou menos, o app volta a sugerir aumento.` };
+    }catch(e){ return h; }
+  };
+}
+// ---------- Meta Assistente ----------
+try{
+  if(typeof MA_OBS_ORDEM !== 'undefined' && !MA_OBS_ORDEM.some(x=>x[0] === 'limite')){
+    const i = MA_OBS_ORDEM.findIndex(x=>x[0] === 'parado');
+    MA_OBS_ORDEM.splice(i >= 0 ? i : MA_OBS_ORDEM.length, 0, ['limite', ()=>{ const L = mtTreinosNoLimite()[0]; if(!L) return null; return { tipo:'limite', id:'limite_' + L.k + '_' + mtSemanaIni(Date.now()), L }; }]);
+  }
+  if(typeof MA_PRO_ITENS !== 'undefined' && !MA_PRO_ITENS.some(x=>x[0] === 'limite')) MA_PRO_ITENS.splice(3, 0, ['limite', 'Treino pesado demais', 'Quando o mesmo treino fica no limite (esforço 9–10) várias vezes.']);
+}catch(e){ console.log('esforço repetido (assistente):', e); }
+const LM_VOZ = {
+  parceiro: L=>`Reparei que o <b>${L.n}</b> tem ficado no limite: esforço ${L.r} nas últimas vezes. Não é motivo para parar — mas vale <b>segurar a carga</b> por enquanto e caprichar na execução. Quando ele voltar a ficar em 8 ou menos, a gente volta a subir. 💪`,
+  direto: L=>`<b>${L.n}</b>: esforço ${L.r} nas últimas sessões. Segure as cargas até o esforço voltar a 8 ou menos.`,
+  calmo: L=>`O <b>${L.n}</b> tem pedido muito de você (esforço ${L.r}). Tudo bem: mantenha as cargas por enquanto e deixe o corpo se acostumar.`,
+  analitico: L=>`<b>${L.n}</b>: esforço informado ${L.r} nas 3 últimas sessões (2+ em 9–10). Recomendação: manter a carga; a dica de aumento volta quando o esforço da sessão for ≤ 8.`
+};
+if(typeof window.mtMaObsHTML === 'function'){
+  const _obsRC24 = window.mtMaObsHTML;
+  window.mtMaObsHTML = function(o){
+    if(o && o.tipo === 'limite'){ let p = 'parceiro'; try{ p = mtPersona(); }catch(e){} const f = LM_VOZ[p] || LM_VOZ.parceiro;
+      return f({ n:mtEsc(o.L.nome.split(' — ')[0]), r:o.L.rpes.join(', ') }) + '<br><br>' + _maB('Ver o treino', `mtMaAcao('fazer','lift','${mtEsc(o.L.k)}')`, true) + _maB('Não avisar disso', `mtMaAcao('desliga','limite')`); }
+    return _obsRC24.apply(this, arguments);
+  };
+}
+if(typeof window.mtMaObsBolha === 'function'){
+  const _bolRC24 = window.mtMaObsBolha;
+  window.mtMaObsBolha = function(o){ if(o && o.tipo === 'limite') return `${o.L.nome.split(' — ')[0]} no limite nas últimas vezes. Uma dica rápida.`; return _bolRC24.apply(this, arguments); };
+}
+Object.assign(window, { mtTreinoNoLimite, mtTreinosNoLimite });
+// =====================================================================
+// 9992. RC 25 — nova identidade visual e Início organizado
+// ---------------------------------------------------------------------
+// 1) TEMA "MetaTreino" (chave esmeralda): verde profundo, esmeralda e dourado — o tema-assinatura. Variáveis no
+//    index.html (pinta sem piscar); aqui ele entra na lista de temas (grátis), no topo da escolha e vira o padrão
+//    de aparelho SEM tema guardado (quem já escolheu um tema continua nele). Natal/Ano Novo não mudam.
+// 2) CAMADA VISUAL COMUM (todos os temas, só variáveis do tema): cartões com o mesmo raio e borda, títulos de
+//    seção, números tabulares, segmentos e barras iguais. Nada de cor fixa: cada tema mantém a sua paleta.
+// 3) INÍCIO, nesta ordem: treino de hoje (o mesmo cartão, mais destacado) → prontidão → SEMANA (um cartão só:
+//    os 7 dias com o que estava previsto e o que foi feito de cada modalidade + "4 de 5 treinos") → evolução e
+//    meta (resumo compacto) → os outros cartões (peso, sugestão, desafio, fase…), que continuam em
+//    "Personalizar início". Os anéis concêntricos (com o texto que estourava) e a grade "Semana" repetiam a
+//    mesma informação: viraram o cartão SEMANA. Quem tinha escondido os dois continua sem; quem mudou a ordem
+//    do Início mantém a ordem (a SEMANA ocupa o lugar da "Atividade da semana").
+// 4) PROGRESSO em três perguntas (quando a ordem não foi personalizada): "Estou ficando mais forte?",
+//    "Estou melhorando na corrida?" e "Estou sendo constante?". Os mesmos blocos de antes, agrupados.
+// =====================================================================
+
+// ---------- 1. tema MetaTreino ----------
+try{
+  THEMES.esmeralda = { nome:'MetaTreino', sub:'Assinatura · verde profundo, esmeralda e dourado', bar:'#06120d', prev:{ bg:'#06120d', a:'#cfa95e', b:'#4fc08d', c:'#163024' } };
+  if(!TEMAS_GRATIS.includes('esmeralda')) TEMAS_GRATIS.unshift('esmeralda');
+  if(typeof TEMAS_NOTURNOS !== 'undefined' && !TEMAS_NOTURNOS.includes('esmeralda')) TEMAS_NOTURNOS.unshift('esmeralda');
+  if(typeof TEMA_ORDEM_CAD !== 'undefined' && !TEMA_ORDEM_CAD.includes('esmeralda')) TEMA_ORDEM_CAD.unshift('esmeralda');
+  if(typeof MT_RECURSOS !== 'undefined' && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam MetaTreino (verde e dourado), Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º/11 a 26/12) e Ano Novo (27/12 a 2/1).';
+  // o app.js aplicou o tema antes desta parte existir: se o aparelho guardou "esmeralda", reaplica
+  const guardado = localStorage.getItem('metatreino_theme');
+  if(guardado === 'esmeralda' && document.documentElement.getAttribute('data-theme') !== 'esmeralda' && !temaSazonal(document.documentElement.getAttribute('data-theme'))) applyTheme('esmeralda', true);
+}catch(e){ console.log('tema MetaTreino:', e); }
+// o padrão do app (sem escolha guardada) passa a ser o MetaTreino; um nome de tema desconhecido também cai nele
+if(typeof window.normalizaTema === 'function'){
+  const _ntRC25 = window.normalizaTema;
+  window.normalizaTema = function(t){ if(t === 'esmeralda') return t; if(t === 'dark' || t === 'light' || THEMES[t]) return _ntRC25.apply(this, arguments); return 'esmeralda'; };
+}
+if(typeof window.temaPadraoApp === 'function') window.temaPadraoApp = function(){ return (typeof temporadaAtual === 'function' && temporadaAtual()) || 'esmeralda'; };
+if(typeof window.temaGratisDe === 'function'){ const _tgRC25 = window.temaGratisDe; window.temaGratisDe = function(t){ const r = _tgRC25.apply(this, arguments); return r === 'zepp' ? 'esmeralda' : r; }; }
+// o app.js aplica o tema antes desta parte existir e, sem conhecer "esmeralda", grava "zepp" no aparelho.
+// Aqui desfaz SÓ isso: se antes de o app rodar o aparelho não tinha tema (ou tinha o MetaTreino), volta para ele.
+try{
+  const ini = window.__mtTemaInicial, agora = localStorage.getItem('metatreino_theme');
+  if((ini === null || ini === undefined || ini === 'esmeralda') && (agora === 'zepp' || (agora === null && document.documentElement.getAttribute('data-theme') === 'zepp'))){
+    if(ini === 'esmeralda') localStorage.setItem('metatreino_theme', 'esmeralda'); else if(agora !== null) localStorage.removeItem('metatreino_theme');
+    const sz = document.documentElement.getAttribute('data-theme');
+    if(!temaSazonal(sz)) applyTheme(ini === 'esmeralda' ? 'esmeralda' : temaPadraoApp(), true);
+  }
+}catch(e){ console.log('tema MetaTreino (início):', e); }
+// o carrossel de temas do cadastro pode ter sido montado antes do MetaTreino existir: remonta com ele.
+// Um carrossel que já saiu da tela não aplica mais tema (o "parou de rolar" dele ainda podia chegar depois).
+if(typeof window._tcAplica === 'function'){ const _tcaRC25 = window._tcAplica; window._tcAplica = function(tc){ if(tc && tc.isConnected === false) return; return _tcaRC25.apply(this, arguments); }; }
+try{ if(document.querySelector('#wz-temas .tc') && typeof wzRenderTemas === 'function') wzRenderTemas(); }catch(e){}
+try{ if(state && state.user && typeof mtTemaPadraoConfere === 'function') mtTemaPadraoConfere(); }catch(e){}
+if(typeof window.temaForaNatal === 'function'){
+  const _tfnRC25 = window.temaForaNatal;
+  window.temaForaNatal = function(){ let t = null; try{ t = (state && state.prefs && state.prefs.temaForaNatal) || localStorage.getItem(NATAL_FORA_KEY); }catch(e){} return t ? _tfnRC25.apply(this, arguments) : 'esmeralda'; };
+}
+
+// ---------- 3. Início ----------
+const SI_DIA = 86400000, SI_NOMES = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+function _siMods(){ return ['lift','run'].filter(m=>state.modules && state.modules[m] && state.modules[m].plan); }
+// a semana integrada: por dia, o que estava previsto e o que foi feito em cada modalidade
+function mtSemanaIntegrada(){
+  const ini = mtSemanaIni(Date.now()), h0 = mtDia0(), mods = _siMods();
+  const dias = []; const tot = { lift:{ p:0, f:0 }, run:{ p:0, f:0, km:0, min:0 } };
+  for(let d = 0; d < 7; d++){
+    const t0 = ini + d*SI_DIA, t1 = t0 + SI_DIA; const itens = [];
+    mods.forEach(m=>{
+      const mod = state.modules[m];
+      const prev = (mod.plan.workouts||[]).find(w=>w.dayIdx === d + 1 && !w.cali);
+      const feitos = (mod.history||[]).filter(h=>h && h.at >= t0 && h.at < t1);
+      const pulou = (state.skips||[]).some(s=>s.module === m && s.at >= t0 && s.at < t1);
+      if(prev) tot[m].p++;
+      feitos.forEach(h=>{ tot[m].f++; if(m === 'run'){ tot.run.km += +h.distance || 0; tot.run.min += +h.duration || 0; } });
+      if(feitos.length) feitos.forEach(h=>itens.push({ m, st:'feito', nome:h.name || (prev && prev.name) || '' }));
+      else if(prev) itens.push({ m, st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '' });
+    });
+    dias.push({ d:d + 1, t0, hoje: t0 === h0, futuro: t0 > h0, itens });
+  }
+  let S = null; try{ S = mtSemanaAtiv(); }catch(e){}
+  const plan = S ? S.plan : tot.lift.p + tot.run.p, feitos = S ? S.feitos : tot.lift.f + tot.run.f;
+  return { dias, tot, plan, feitos, ferias: typeof vacationActive === 'function' && vacationActive() };
+}
+const _siIco = m=>_icoHtml(m === 'run' ? 'run' : 'dumbbell');
+function mtSemanaCartaoHTML(){
+  const W = mtSemanaIntegrada(); const pct = W.plan ? Math.min(100, Math.round(W.feitos / W.plan * 100)) : 0;
+  const ST = { feito:'feito', previsto:'previsto', hoje:'hoje', faltou:'não feito', pulou:'pulado' };
+  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${i.m === 'run' ? 'corrida' : 'musculação'} ${ST[i.st]}`).join(', ') : 'descanso';
+    return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}" onclick="openDayDetail(${x.t0})" aria-label="${SI_NOMES[x.d-1]}: ${lab}">
+      <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${x.itens.length ? x.itens.slice(0,2).map(i=>`<i class="si-m ${i.m} ${i.st}">${_siIco(i.m)}</i>`).join('') : '<i class="si-m livre">–</i>'}</span></button>`; };
+  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift')} Musculação <b>${W.tot.lift.f}</b>${W.tot.lift.p ? ' de ' + W.tot.lift.p : ''}</span>`);
+  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida <b>${W.tot.run.f}</b>${W.tot.run.p ? ' de ' + W.tot.run.p : ''}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
+  const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';
+  return `<div class="si-cab"><h3>Semana</h3><span class="si-res">${resumo}</span></div>
+    <div class="si-dias">${W.dias.map(dia).join('')}</div>
+    ${W.plan ? `<div class="si-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso da semana"><i style="width:${pct}%"></i></div>` : ''}
+    ${L.length ? `<div class="si-legs">${L.join('')}</div>` : ''}`;
+}
+function mtSemanaCartao(){
+  try{ const el = $('home-quick'); if(!el) return; el.classList.add('si-card'); el.style.cursor = 'default'; el.innerHTML = mtSemanaCartaoHTML(); }catch(e){ console.log('semana (início):', e); }
+}
+if(typeof window.renderQuickStats === 'function'){
+  const _rqsRC25 = window.renderQuickStats;
+  window.renderQuickStats = function(){ const r = _rqsRC25.apply(this, arguments); mtSemanaCartao(); return r; };
+}
+// personalização: a "Semana" (grade) some da lista — o cartão SEMANA ocupa o lugar da "Atividade da semana"
+try{
+  const ia = INICIO_BLOCOS.find(b=>b.k === 'atividade'); if(ia){ ia.nome = 'Semana'; ia.desc = 'Os 7 dias com musculação e corrida, e o progresso da semana'; }
+  const is = INICIO_BLOCOS.findIndex(b=>b.k === 'semana'); if(is >= 0) INICIO_BLOCOS.splice(is, 1);
+  if(!INICIO_BLOCOS.some(b=>b.k === 'evolucao')){ const ip = INICIO_BLOCOS.findIndex(b=>b.k === 'peso');
+    INICIO_BLOCOS.splice(ip >= 0 ? ip : INICIO_BLOCOS.length, 0, { k:'evolucao', nome:'Evolução e meta', desc:'O exercício que mais evoluiu e a sua meta, se houver', sel:['#home-evo'] }); }
+}catch(e){ console.log('início (blocos):', e); }
+if(typeof window.inicioOcultos === 'function'){
+  const _ocRC25 = window.inicioOcultos;
+  window.inicioOcultos = function(){
+    const r = (_ocRC25.apply(this, arguments) || []).slice();
+    try{
+      // antes eram dois blocos: se a pessoa deixou um deles visível, a SEMANA aparece
+      const sv = Array.isArray(state.inicioOcultos) && !state.inicioOcultos.includes('semana');
+      if(r.includes('atividade') && sv && state.inicioOcultos && !state.inicioOcultos.includes('__rc25')) r.splice(r.indexOf('atividade'), 1);
+    }catch(e){}
+    return r.filter(k=>k !== 'semana');
+  };
+}
+// evolução e meta (compacto)
+function mtInicioEvoHTML(){
+  let b = null; try{ b = mtEvolucaoExercicios().find(x=>x.pct > 0); }catch(e){}
+  let S = null; try{ S = mtMetaPesoStatus(); }catch(e){}
+  if(!b && !S) return '';
+  const pct = x=>(typeof _evPct === 'function' ? _evPct(x) : '+' + x.pct + '%');
+  return `<button type="button" class="he-btn" onclick="mtEvolucaoAbrir()"><span class="he-ico">${_icoHtml('chart')}</span><span class="he-t"><small>Sua evolução</small>${b ? `<b>${mtEsc(b.nome)} <em>${pct(b)}</em></b><span>força estimada em ${b.dias} dias${b.conf === 'boa' ? '' : ' · poucos registros'}</span>` : '<b>Registre as séries</b><span>a evolução aparece com 3 semanas de registros</span>'}</span><span class="he-v">›</span></button>
+    ${S ? `<div class="he-meta"><span>${_icoHtml('target')} Meta de peso: <b>${String(S.m.kg).replace('.', ',')} kg</b></span><span class="he-bar"><i style="width:${S.pct}%"></i></span><span class="he-pc">${S.pct}%</span></div>` : ''}`;
+}
+function mtInicioEvo(){
+  try{
+    const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
+    let el = $('home-evo'); const h = mtInicioEvoHTML();
+    if(!h){ if(el) el.remove(); return; }
+    if(!el){ el = document.createElement('div'); el.id = 'home-evo'; el.className = 'card he-card'; const q = $('home-quick'); (q && q.parentNode === wrap) ? q.after(el) : wrap.appendChild(el); }
+    el.innerHTML = h;
+  }catch(e){ console.log('início (evolução):', e); }
+}
+mtGancho('renderHome', { depois(){ mtSemanaCartao(); mtInicioEvo(); mtInicioOrdemRC25(); } });
+mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(()=>{ mtSemanaCartao(); mtInicioEvo(); }, 0); } });
+// ordem padrão (só para quem nunca reordenou o Início): a sugestão inteligente desce para depois da semana
+function mtInicioOrdemRC25(){
+  try{ let st = document.getElementById('rc25-ordem-css'); if(!st){ st = document.createElement('style'); st.id = 'rc25-ordem-css'; document.head.appendChild(st); }
+    st.textContent = (Array.isArray(state.inicioOrdem) && state.inicioOrdem.length) ? '' : '#scr-home .wrap > #home-smart{order:36!important} #scr-home .wrap > #home-evo{order:33!important}'; }catch(e){}
+}
+
+// ---------- 4. Progresso em três perguntas ----------
+const PF_SECOES = [
+  { id:'forca', t:'Estou ficando mais forte?', ks:['#ev-card','#mm-entrada','#perf-evo','#card-records','#perf-cali'], o:6 },
+  { id:'corrida', t:'Estou melhorando na corrida?', ks:['#perf-run-card','#cd-entrada'], o:30 },
+  { id:'const', t:'Estou sendo constante?', ks:['#perf-resumo','[data-pb="calendario"]','[data-pb="constancia"]','[data-pb="metas"]','[data-pb="distribuicao"]'], o:50 }
+];
+function mtProgressoSecoes(){
+  try{
+    const wrap = document.querySelector('#scr-perf .wrap'); if(!wrap) return;
+    let personal = false; try{ personal = !!_pfCfg().ordem; }catch(e){}
+    let st = document.getElementById('rc25-pf-css'); if(!st){ st = document.createElement('style'); st.id = 'rc25-pf-css'; document.head.appendChild(st); }
+    wrap.querySelectorAll('.pf-sec').forEach(e=>e.remove());
+    if(personal){ st.textContent = ''; return; }
+    const R = [];
+    PF_SECOES.forEach(S=>{
+      const vis = S.ks.map(s=>wrap.querySelector(':scope > ' + s)).filter(e=>e && getComputedStyle(e).display !== 'none');
+      S.ks.forEach((s, i)=>R.push(`#scr-perf .wrap > ${s}{order:${S.o + 1 + i}!important}`));
+      if(!vis.length) return;
+      const h = document.createElement('h2'); h.className = 'pf-sec'; h.dataset.sec = S.id; h.textContent = S.t; h.style.order = S.o; wrap.appendChild(h);
+    });
+    st.textContent = R.join('\n');
+  }catch(e){ console.log('progresso (seções):', e); }
+}
+if(typeof window.perfAplica === 'function') mtGancho('perfAplica', { depois(){ setTimeout(mtProgressoSecoes, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(mtProgressoSecoes, 30); } });
+
+// ---------- 2. camada visual comum ----------
+(function(){ if(document.getElementById('rc25-visual-css')) return; const s = document.createElement('style'); s.id = 'rc25-visual-css';
+s.textContent = `
+/* números alinhados em todo lugar que mostra medida */
+.si-res,.he-t b,.stat,.stat-mini,.met-v,.ev-pct,.pt-nivel,.today .t-dur{font-variant-numeric:tabular-nums}
+/* títulos de seção (Progresso, Desafios, Perfil) */
+.pf-sec{margin:22px 2px 10px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--primary)}
+.pf-sec:first-of-type{margin-top:14px}
+#scr-challenges .chal-sec > h2,#scr-challenges .chal-sec > h3,#scr-profile .section-lbl{letter-spacing:.06em;text-transform:uppercase;font-size:12.5px;font-weight:800;color:var(--primary)}
+/* Início: treino de hoje como peça principal */
+#scr-home .today{border-radius:22px}
+#scr-home .today h2,#scr-home .today .t-name{letter-spacing:-.01em}
+#scr-home .mod-toggle{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:4px;gap:4px}
+#scr-home .mod-toggle .seg{border-radius:10px;min-height:40px}
+/* SEMANA (cartão único) */
+#scr-home .week{display:none!important}
+#home-quick.si-card{display:block;padding:14px 14px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--border)}
+.si-cab{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.si-cab h3{margin:0;font-size:16px;color:var(--text-strong)}
+.si-res{font-size:13px;color:var(--text-dim)} .si-res b{color:var(--text-strong);font-size:15px}
+.si-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.si-dia{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0 7px;border-radius:12px;border:1px solid transparent;background:transparent;color:var(--text-dim);font:inherit;cursor:pointer;min-width:0}
+.si-dia.hoje{border-color:var(--line-primary);background:var(--tint-primary)}
+.si-n{font-size:11px;font-weight:700;letter-spacing:.02em}
+.si-dia.hoje .si-n{color:var(--primary)}
+.si-it{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center}
+.si-m{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:12px;line-height:1;color:var(--text-mute);border:1.5px solid var(--border-strong,var(--border))}
+.si-m .ico,.si-m svg{width:14px;height:14px}
+.si-m.feito.lift{background:var(--lift);border-color:var(--lift);color:var(--on-primary)}
+.si-m.feito.run{background:var(--run);border-color:var(--run);color:#0b1a12}
+${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-m.feito.run`).join(',')}{color:#fff}
+.si-m.previsto.lift,.si-m.hoje.lift{border-color:var(--lift);color:var(--lift)}
+.si-m.previsto.run,.si-m.hoje.run{border-color:var(--run);color:var(--run)}
+.si-m.hoje{box-shadow:0 0 0 3px var(--tint-primary)}
+.si-m.faltou,.si-m.pulou{opacity:.45;border-style:dashed}
+.si-m.livre{border-color:transparent;color:var(--text-mute)}
+.si-barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:12px 2px 0}
+.si-barra i{display:block;height:100%;border-radius:999px;background:var(--grad-primary,var(--primary))}
+.si-legs{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font-size:12.5px;color:var(--text-dim)}
+.si-leg{display:inline-flex;align-items:center;gap:5px} .si-leg b{color:var(--text-strong)}
+.si-leg .ico,.si-leg svg{width:14px;height:14px}
+.si-leg.lift .ico{color:var(--lift)} .si-leg.run .ico{color:var(--run)}
+/* evolução e meta (compacto) */
+#home-evo{order:33;padding:4px 6px;border-radius:18px}
+#home-evo .he-btn{display:flex;align-items:center;gap:12px;width:100%;padding:10px 8px;background:transparent;border:0;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+#home-evo .he-ico{flex:0 0 38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--tint-primary);color:var(--primary)}
+#home-evo .he-ico svg{width:20px;height:20px}
+#home-evo .he-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#home-evo .he-t small{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+#home-evo .he-t b{font-size:15px;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home-evo .he-t b em{font-style:normal;color:var(--accent)}
+#home-evo .he-t span{font-size:12px;color:var(--text-dim)}
+#home-evo .he-v{color:var(--text-mute);font-size:20px}
+#home-evo .he-meta{display:flex;align-items:center;gap:10px;padding:8px 8px 10px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-dim)}
+#home-evo .he-meta > span:first-child{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#home-evo .he-meta .ico,#home-evo .he-meta svg{width:14px;height:14px;color:var(--primary)}
+#home-evo .he-bar{flex:1;height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+#home-evo .he-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+#home-evo .he-pc{font-weight:800;color:var(--text-strong);font-variant-numeric:tabular-nums}
+#pf-mod.mod-current{flex-wrap:wrap;row-gap:10px} #pf-mod.mod-current > div[style*="flex:1"]{min-width:0} #pf-mod.mod-current .btn{white-space:nowrap;flex:0 0 auto;margin-left:auto}
+@media (max-width:360px){ .si-m{width:21px;height:21px} .si-n{font-size:10.5px} .si-dias{gap:2px} }
+`; document.head.appendChild(s); })();
+Object.assign(window, { mtSemanaIntegrada, mtSemanaCartaoHTML, mtSemanaCartao, mtInicioEvo, mtInicioEvoHTML, mtProgressoSecoes, mtInicioOrdemRC25 });
+// =====================================================================
+// 9993. RC 25 — nova coleção de avatares (ilustração vetorial com volume)
+// ---------------------------------------------------------------------
+// 24 avatares desenhados em SVG (nada de imagem baixada; leve, nítido em qualquer tela e em qualquer tema, porque
+// cada um tem o próprio fundo). Variedade: masculino, feminino e neutro; 6 tons de pele; 13 cortes e penteados
+// (inclusive crespo, black power, tranças, careca e lenço); barba cheia e por fazer; óculos, fone, faixa e boné;
+// camiseta, regata e jaqueta. Luz vinda da esquerda (rosto e roupa com degradê), olhos com íris e brilho.
+// Regras: ninguém perde a escolha — os 18 avatares antigos continuam valendo e aparecem em "Clássicos" na
+// mesma tela; a foto continua como antes; a escolha fica em profile.avatar (vai para a nuvem como já ia).
+// =====================================================================
+const AVN_PELE = [['#f7dcc8','#e3b89d'],['#eec4a4','#d6a07c'],['#dba57f','#bf855f'],['#bd8159','#9b6340'],['#8f5c3d','#72452b'],['#603b27','#47291a']];
+const AVN_CAB = { preto:'#1f1a17', castanho:'#4a2f22', ruivo:'#a24b25', loiro:'#d5ad68', grisalho:'#a9a6a2', mel:'#7a5230' };
+const AVN_FUNDO = { verde:['#2f7d5b','#163f2e'], ouro:['#d8b46e','#8f6a2c'], azul:['#4d7fb3','#22415f'], vinho:['#a0475a','#55212d'], areia:['#e2cfae','#a88f68'], grafite:['#5d6670','#2b3036'], lilas:['#8f78c0','#463469'], coral:['#e48a6c','#8e4130'] };
+// id, g (m/f/n), p (pele), h (cabelo), c (cor), b (barba: cheia/curta), a (acessório), r (roupa), rc (cor da roupa), f (fundo)
+const AVATARES_NOVOS = [
+  { id:'v01', g:'m', p:1, h:'curto',    c:'castanho', b:'curta', r:'cam', rc:'#2f6f52', f:'ouro' },
+  { id:'v02', g:'f', p:0, h:'rabo',     c:'loiro',    a:'faixa', r:'reg', rc:'#c9566b', f:'verde' },
+  { id:'v03', g:'m', p:4, h:'raspado',  c:'preto',    b:'cheia', r:'jaq', rc:'#26313b', f:'ouro' },
+  { id:'v04', g:'f', p:5, h:'afro',     c:'preto',    r:'cam', rc:'#d8b46e', f:'verde' },
+  { id:'v05', g:'m', p:2, h:'topete',   c:'preto',    r:'cam', rc:'#3a5d8f', f:'areia' },
+  { id:'v06', g:'f', p:2, h:'longo',    c:'castanho', r:'jaq', rc:'#2f6f52', f:'coral' },
+  { id:'v07', g:'m', p:0, h:'careca',   c:'castanho', b:'cheia', a:'oculos', r:'cam', rc:'#1e2a24', f:'azul' },
+  { id:'v08', g:'f', p:3, h:'trancas',  c:'preto',    a:'fone', r:'reg', rc:'#2b3a55', f:'ouro' },
+  { id:'v09', g:'n', p:1, h:'chanel',   c:'ruivo',    a:'oculos', r:'cam', rc:'#3d4a43', f:'verde' },
+  { id:'v10', g:'m', p:5, h:'crespo',   c:'preto',    b:'curta', a:'fone', r:'reg', rc:'#c9a45c', f:'grafite' },
+  { id:'v11', g:'f', p:1, h:'coque',    c:'mel',      r:'reg', rc:'#2f6f52', f:'lilas' },
+  { id:'v12', g:'m', p:3, h:'bone',     c:'preto',    b:'curta', a:'bone', r:'cam', rc:'#b8473c', f:'verde' },
+  { id:'v13', g:'f', p:4, h:'lenco',    c:'#2f6f52',  r:'jaq', rc:'#1f2d27', f:'areia' },
+  { id:'v14', g:'m', p:2, h:'cacheado', c:'castanho', r:'cam', rc:'#4f6fa0', f:'coral' },
+  { id:'v15', g:'f', p:0, h:'chanel',   c:'preto',    r:'jaq', rc:'#8f3b4f', f:'azul' },
+  { id:'v16', g:'m', p:1, h:'curto',    c:'grisalho', b:'cheia', r:'jaq', rc:'#2a3440', f:'ouro' },
+  { id:'v17', g:'f', p:2, h:'cacheado', c:'preto',    a:'faixa', r:'reg', rc:'#2f6f52', f:'vinho' },
+  { id:'v18', g:'n', p:3, h:'raspado',  c:'mel',      a:'fone', r:'jaq', rc:'#3b4651', f:'verde' },
+  { id:'v19', g:'f', p:4, h:'rabo',     c:'preto',    r:'cam', rc:'#c9a45c', f:'grafite' },
+  { id:'v20', g:'m', p:0, h:'topete',   c:'ruivo',    b:'curta', r:'reg', rc:'#2f4f7a', f:'areia' },
+  { id:'v21', g:'f', p:5, h:'coque',    c:'preto',    a:'oculos', r:'jaq', rc:'#2f6f52', f:'ouro' },
+  { id:'v22', g:'m', p:4, h:'curto',    c:'preto',    r:'cam', rc:'#e0e4e1', f:'vinho' },
+  { id:'v23', g:'f', p:1, h:'longo',    c:'loiro',    a:'fone', r:'cam', rc:'#26313b', f:'verde' },
+  { id:'v24', g:'n', p:2, h:'careca',   c:'preto',    a:'oculos', r:'jaq', rc:'#5a4636', f:'lilas' }
+];
+const AVN_POR_ID = {}; AVATARES_NOVOS.forEach(a=>AVN_POR_ID[a.id] = a);
+const AVN_NOME_CAB = { curto:'cabelo curto', topete:'topete', raspado:'cabelo raspado', careca:'careca', afro:'black power', crespo:'cabelo crespo curto', cacheado:'cabelo cacheado', longo:'cabelo longo', rabo:'rabo de cavalo', coque:'coque', trancas:'tranças', chanel:'cabelo chanel', lenco:'lenço', bone:'boné' };
+const AVN_NOME_ACE = { oculos:'óculos', fone:'fone de ouvido', faixa:'faixa', bone:'boné' };
+function mtAvatarNovoRotulo(a){
+  const g = a.g === 'f' ? 'Mulher' : a.g === 'm' ? 'Homem' : 'Pessoa';
+  return [g, AVN_NOME_CAB[a.h], a.b === 'cheia' ? 'barba' : a.b === 'curta' ? 'barba por fazer' : '', a.a && a.a !== a.h ? AVN_NOME_ACE[a.a] : ''].filter(Boolean).join(', ');
+}
+let _avnSeq = 0;
+function _escurece(hex, f){ const n = parseInt(hex.slice(1), 16); const c = s=>Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f))); return '#' + [16, 8, 0].map(s=>c(s).toString(16).padStart(2, '0')).join(''); }
+function mtAvatarNovoSvg(id){
+  const a = AVN_POR_ID[id]; if(!a) return '';
+  const u = 'avn' + (++_avnSeq) + id; const [pele, sombra] = AVN_PELE[a.p] || AVN_PELE[0];
+  const cab = AVN_CAB[a.c] || a.c, cabL = _escurece(cab, 1.35), cabD = _escurece(cab, .72);
+  const [f1, f2] = AVN_FUNDO[a.f] || AVN_FUNDO.verde; const rc = a.rc, rcD = _escurece(rc, .7);
+  const defs = `<defs>
+    <radialGradient id="${u}b" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${f1}"/><stop offset="1" stop-color="${f2}"/></radialGradient>
+    <radialGradient id="${u}r" cx=".38" cy=".36" r=".72"><stop offset=".55" stop-color="${pele}"/><stop offset="1" stop-color="${sombra}"/></radialGradient>
+    <linearGradient id="${u}c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${_escurece(rc, 1.12)}"/><stop offset="1" stop-color="${rcD}"/></linearGradient>
+    <linearGradient id="${u}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cabL}"/><stop offset=".55" stop-color="${cab}"/><stop offset="1" stop-color="${cabD}"/></linearGradient>
+    <clipPath id="${u}k"><circle cx="32" cy="32" r="32"/></clipPath></defs>`;
+  const H = `url(#${u}h)`;
+  let atras = '', frente = '', topo = '';
+  switch(a.h){
+    case 'curto': frente = `<path d="M21.3 27C20.5 16 26 13 32 13c7 0 11.6 3.8 10.7 14-.9-4.5-2.7-7-5.7-7.8-4 1.8-10 1.8-13.5 1.3-1.2 1.5-1.9 4-2.2 6.5z" fill="${H}"/>`; break;
+    case 'topete': frente = `<path d="M21.3 26.5C20.5 15.5 26 11.5 33 11.5c7 0 11 4.5 9.7 15-1.2-4.5-3.2-6.5-6.7-7.2-5 1-10 .7-13 .2-1 2-1.5 4.5-1.7 7z" fill="${H}"/><path d="M24 16.5c3-6.5 13-7.5 17-2-4-1.4-10-1-17 2z" fill="${cabL}" opacity=".75"/>`; break;
+    case 'raspado': frente = `<path d="M21.4 26C21 17 26 13.8 32 13.8S43 17 42.6 26c-2.6-4.5-6.1-6.4-10.6-6.4S24 21.5 21.4 26z" fill="${cab}" opacity=".82"/>`; break;
+    case 'careca': topo = `<ellipse cx="27.5" cy="18.5" rx="4" ry="2" fill="#fff" opacity=".22" transform="rotate(-20 27.5 18.5)"/>`; break;
+    case 'afro': atras = `<circle cx="32" cy="22" r="16" fill="${H}"/><circle cx="18.5" cy="27" r="5" fill="${cab}"/><circle cx="45.5" cy="27" r="5" fill="${cabD}"/>`;
+      frente = `<path d="M21.5 25.5c.5-6 4.5-8 10.5-8s10 2 10.5 8c-2.5-4-6.5-5-10.5-5s-8 1-10.5 5z" fill="${cab}"/>`; break;
+    case 'crespo': frente = `<path d="M20.8 26.5c-.8-9.5 4.2-14.3 11.2-14.3s12 4.8 11.2 14.3c-1.5-4.2-4-6.4-6.4-6.9-3.2 1.1-6.4 1.1-9.6 0-2.4.5-4.9 2.7-6.4 6.9z" fill="${H}"/><path d="M22 18c2-4 6-5.8 10-5.8s8 1.8 10 5.8" stroke="${cabL}" stroke-width=".8" stroke-dasharray=".1 1.6" stroke-linecap="round" fill="none" opacity=".7"/>`; break;
+    case 'cacheado': atras = [[19.5,22,5],[22,15.5,5],[28,11.5,5.2],[35,11,5.2],[41.5,14.5,5],[44.5,21,5],[19,29,4.4],[45,28.5,4.4],[19.8,35,3.8],[44.4,35,3.8]].map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${i%2 ? cab : H}"/>`).join('');
+      frente = [[24,19.5,3.4],[29,17.5,3.4],[35,17.5,3.4],[40,19.5,3.4]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${H}"/>`).join(''); break;
+    case 'longo': atras = `<path d="M19.5 27c0-12 5.5-15.5 12.5-15.5S44.5 15 44.5 27l.6 19c-3 2-6 1.5-7.1.5V30H26v16.5c-1 1-4 1.5-7.1-.5z" fill="${H}"/>`;
+      frente = `<path d="M21.3 27c-.3-10 4.7-14.5 11.2-14.5S43.3 17 42.7 27c-1.7-6-5.7-8.5-11.7-8.8-3 2.3-6.5 5.3-9.7 8.8z" fill="${H}"/>`; break;
+    case 'rabo': atras = `<path d="M40.5 17.5c8 0 9.5 12.5 5 23.5-1-7.5-2.3-14.5-5.5-18.5z" fill="${H}"/>`;
+      frente = `<path d="M21.3 26.5C21 16.5 26 13 32 13s11 3.5 10.7 13.5c-2.2-6-6.2-7.9-10.7-7.9s-8.5 1.9-10.7 7.9z" fill="${H}"/><circle cx="41.8" cy="18.6" r="1.6" fill="${rc}"/>`; break;
+    case 'coque': atras = `<circle cx="32" cy="10" r="5.8" fill="${H}"/>`;
+      frente = `<path d="M21.3 26.5C21 16.5 26 13 32 13s11 3.5 10.7 13.5c-2.2-6-6.2-7.9-10.7-7.9s-8.5 1.9-10.7 7.9z" fill="${H}"/><path d="M27.5 13.6h9" stroke="${rc}" stroke-width="1.6" stroke-linecap="round"/>`; break;
+    case 'trancas': atras = `<path d="M19.8 27c0-12 5.2-15.5 12.2-15.5S44.2 15 44.2 27v20.5H39V30H25v17.5h-5.2z" fill="${H}"/><path d="M21.2 31v15M23.4 31v15M40.6 31v15M42.8 31v15" stroke="${cabL}" stroke-width=".7" stroke-dasharray="1.2 1.2" opacity=".6"/>`;
+      frente = `<path d="M21.3 26.5C21 17 26 12.8 32 12.8s11 4.2 10.7 13.7c-2.2-5.6-5.9-8-10.7-8s-8.5 2.4-10.7 8z" fill="${H}"/>`; break;
+    case 'chanel': atras = `<path d="M19.5 27c0-12 5.5-15.5 12.5-15.5S44.5 15 44.5 27v11c-2.5 1.5-4.5 1-5.5 0v-8H25v8c-1 1-3 1.5-5.5 0z" fill="${H}"/>`;
+      frente = `<path d="M21.3 25.5C21 16.3 26 12.6 32 12.6s11 3.7 10.7 12.9c-2.7-2-6.7-2.5-10.7-2.5s-8 .5-10.7 2.5z" fill="${H}"/>`; break;
+    case 'lenco': atras = `<path d="M17.5 30c0-14 6.5-19.5 14.5-19.5S46.5 16 46.5 30v14c0 4-4.5 7-14.5 7s-14.5-3-14.5-7z" fill="${H}"/>`;
+      topo = `<path d="M21.2 24.5c3-6.5 7-8.6 10.8-8.6s7.8 2.1 10.8 8.6" stroke="${cabD}" stroke-width="1.1" fill="none" opacity=".6"/>`; break;
+    case 'bone': frente = `<path d="M21.3 27c-.4-3 .1-5 1-6.5h19.4c.9 1.5 1.4 3.5 1 6.5-1-2.6-2.4-4-4-4.5H25.3c-1.6.5-3 1.9-4 4.5z" fill="${cab}"/>`; break;
+  }
+  // acessórios por cima (boné, faixa, fone, óculos)
+  let ace = '';
+  if(a.a === 'bone') ace = `<path d="M20.6 23.5c0-8.5 5.2-11.8 11.4-11.8s11.4 3.3 11.4 11.8z" fill="${rc}"/><path d="M20.6 23.5c0-8.5 5.2-11.8 11.4-11.8" stroke="#fff" stroke-opacity=".18" stroke-width="1.2" fill="none"/><path d="M19.3 23.6Q32 29.5 44.7 23.6q-12.7 1.9-25.4 0z" fill="${rcD}"/><circle cx="32" cy="12" r="1" fill="${rcD}"/>`;
+  if(a.a === 'faixa') ace = `<path d="M21.1 22.8c3.8-3 18-3 21.8 0l-.2 2.6c-3.6-2.7-17.8-2.7-21.4 0z" fill="${rc === '#e0e4e1' ? '#c9a45c' : '#f1f1ee'}"/><path d="M21.1 22.8c3.8-3 18-3 21.8 0" stroke="${rc}" stroke-width=".9" fill="none"/>`;
+  if(a.a === 'fone') ace = `<path d="M20.3 28C19.8 14 44.2 14 43.7 28" stroke="#1c1f22" stroke-width="2.2" fill="none"/><rect x="17.9" y="24.8" width="4.8" height="8.6" rx="2.2" fill="#1c1f22"/><rect x="41.3" y="24.8" width="4.8" height="8.6" rx="2.2" fill="#1c1f22"/><rect x="18.7" y="26" width="1.3" height="6" rx=".6" fill="#c9a45c"/>`;
+  if(a.a === 'oculos') ace = `<g fill="#fff" fill-opacity=".14" stroke="#16181a" stroke-width="1.05"><rect x="24.2" y="26.6" width="6.4" height="4.6" rx="1.8"/><rect x="33.4" y="26.6" width="6.4" height="4.6" rx="1.8"/></g><path d="M30.6 28.2q1.4-.9 2.8 0M24.2 28h-2.6M39.8 28h2.6" stroke="#16181a" stroke-width="1" fill="none"/>`;
+  // corpo: camiseta, regata ou jaqueta
+  let corpo = `<path d="M8 64c0-12.5 10-19 24-19s24 6.5 24 19z" fill="url(#${u}c)"/>`;
+  if(a.r === 'cam') corpo += `<path d="M26.3 45.4q5.7 5.4 11.4 0" fill="${sombra}"/><path d="M26.3 45.4q5.7 5.4 11.4 0" stroke="${rcD}" stroke-width="1.2" fill="none"/>`;
+  if(a.r === 'reg') corpo = `<path d="M8 64c0-12.5 10-19 24-19s24 6.5 24 19z" fill="${sombra}"/><path d="M15.5 64c1-8 4.5-13.5 9-16.5 2.5 4 4.5 5.5 7.5 5.5s5-1.5 7.5-5.5c4.5 3 8 8.5 9 16.5z" fill="url(#${u}c)"/>`;
+  if(a.r === 'jaq') corpo += `<path d="M27 45.3l5 6.2 5-6.2" fill="${_escurece(rc, 1.35)}"/><path d="M32 51.5V64" stroke="#fff" stroke-opacity=".35" stroke-width=".9"/><path d="M27 45.3l5 6.2 5-6.2" stroke="${rcD}" stroke-width="1.1" fill="none"/><path d="M14 56l3 8M50 56l-3 8" stroke="${rcD}" stroke-width="1" opacity=".7"/>`;
+  const pescoco = `<path d="M27.6 35.5h8.8V45c-2.4 2.4-6.4 2.4-8.8 0z" fill="${sombra}"/><path d="M27.6 38.5c2.6 1.8 6.2 1.8 8.8 0" stroke="${_escurece(sombra, .85)}" stroke-width="1" fill="none" opacity=".55"/>`;
+  const orelhas = a.h === 'lenco' ? '' : `<ellipse cx="21.3" cy="29" rx="2.1" ry="3.1" fill="${sombra}"/><ellipse cx="42.7" cy="29" rx="2.1" ry="3.1" fill="${sombra}"/>`;
+  const rosto = a.h === 'lenco' ? `<ellipse cx="32" cy="28.6" rx="9.6" ry="11.2" fill="url(#${u}r)"/>` : `<ellipse cx="32" cy="27.8" rx="10.7" ry="12.6" fill="url(#${u}r)"/>`;
+  const barba = a.b === 'cheia' ? `<path d="M21.5 28.5c.3 9.5 4.5 15 10.5 15s10.2-5.5 10.5-15c-1 2.5-2 4.5-3.5 5.5-2 2.6-4.5 3-7 3s-5-.4-7-3c-1.5-1-2.5-3-3.5-5.5z" fill="${H}"/><path d="M28 34.6c2-1.3 6-1.3 8 0-2 .6-6 .6-8 0z" fill="${cab}"/>`
+    : a.b === 'curta' ? `<path d="M21.6 29c.4 9 4.6 14 10.4 14s10-5 10.4-14c-1.4 3-3 5.3-5 6.4-1.6 1-3.4 1.3-5.4 1.3s-3.8-.3-5.4-1.3c-2-1.1-3.6-3.4-5-6.4z" fill="${cab}" opacity=".32"/>` : '';
+  const sob = a.h === 'careca' || a.h === 'bone' && !a.a ? .9 : 1;
+  const olho = x=>`<ellipse cx="${x}" cy="29" rx="1.75" ry="1.2" fill="#fff" opacity=".92"/><circle cx="${x + .1}" cy="29.05" r="1" fill="#3a2a20"/><circle cx="${x + .45}" cy="28.6" r=".32" fill="#fff"/>`;
+  const sobr = `<path d="M25.6 25.9q2-1.3 4.2-.4M38.4 25.9q-2-1.3-4.2-.4" stroke="${a.h === 'careca' ? _escurece(sombra, .7) : cabD}" stroke-width="${a.g === 'f' ? .95 : 1.25}" stroke-linecap="round" fill="none" opacity="${sob}"/>`;
+  const nariz = `<path d="M32.4 29.8c-.5 1.8-1.4 3.2-1.6 3.9.6.5 1.6.5 2.4.2" stroke="${_escurece(sombra, .85)}" stroke-width=".95" stroke-linecap="round" fill="none"/>`;
+  const boca = `<path d="M28.9 35.4q3.1 2.3 6.2 0" stroke="${a.g === 'f' ? '#a9584f' : '#7b4136'}" stroke-width="${a.g === 'f' ? 1.35 : 1.1}" stroke-linecap="round" fill="none"/>`;
+  const bochecha = a.g === 'm' || a.p >= 3 ? '' : `<circle cx="25.8" cy="33" r="2" fill="#e88" opacity=".13"/><circle cx="38.2" cy="33" r="2" fill="#e88" opacity=".13"/>`;
+  return `<svg class="mt-av mt-av2" viewBox="0 0 64 64" role="img" aria-label="Avatar: ${mtAvatarNovoRotulo(a)}" xmlns="http://www.w3.org/2000/svg">${defs}<g clip-path="url(#${u}k)">`
+    + `<circle cx="32" cy="32" r="32" fill="url(#${u}b)"/><circle cx="32" cy="32" r="31.4" fill="none" stroke="#fff" stroke-opacity=".10"/>`
+    + atras + corpo + pescoco + orelhas + rosto + topo + bochecha + barba + frente + sobr + olho(27.6) + olho(36.4) + nariz + boca + ace + '</g></svg>';
+}
+// registra: os novos aparecem primeiro; os antigos continuam válidos (Clássicos)
+try{
+  const antigos = AVATARES.map(a=>a.id);
+  AVATARES_NOVOS.slice().reverse().forEach(a=>{ if(!AV_POR_ID[a.id]){ AVATARES.unshift(a); AV_POR_ID[a.id] = a; } });
+  window.MT_AV_CLASSICOS = antigos;
+}catch(e){ console.log('avatares RC25:', e); }
+if(typeof window.mtAvatarSvg === 'function'){
+  const _avSvgRC25 = window.mtAvatarSvg;
+  window.mtAvatarSvg = function(id){ return AVN_POR_ID[id] ? mtAvatarNovoSvg(id) : _avSvgRC25.apply(this, arguments); };
+}
+// a tela de escolha: títulos "Coleção MetaTreino" e "Clássicos"; quem usa um clássico continua vendo-o marcado
+mtGancho('mtImagemPerfil', { depois(){
+  try{
+    const g = document.querySelector('#modal-inner .ip-grade'); if(!g || g.dataset.rc25) return; g.dataset.rc25 = '1';
+    const t = (txt)=>{ const p = document.createElement('p'); p.className = 'ip-grp'; p.textContent = txt; return p; };
+    g.prepend(t('Coleção MetaTreino'));
+    const prim = g.querySelector(`[data-av="${(window.MT_AV_CLASSICOS || [])[0]}"]`); if(prim) prim.before(t('Clássicos'));
+  }catch(e){}
+} });
+(function(){ if(document.getElementById('rc25-av-css')) return; const s = document.createElement('style'); s.id = 'rc25-av-css';
+s.textContent = `.ip-grade .ip-grp{grid-column:1/-1;margin:6px 2px 0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+.ip-grade .ip-grp:first-child{margin-top:0}
+.mt-av2{display:block;width:100%;height:100%;border-radius:50%}`;
+document.head.appendChild(s); })();
+Object.assign(window, { AVATARES_NOVOS, mtAvatarNovoSvg, mtAvatarNovoRotulo });

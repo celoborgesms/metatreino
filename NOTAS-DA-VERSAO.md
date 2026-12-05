@@ -1,3 +1,40 @@
+# MetaTreino 2027 RC 25 — nova identidade visual
+
+Não precisa publicar o `firestore.rules`. Nada foi apagado nem migrado. Partes novas `9992-rc25-visual.js` e `9993-rc25-avatares.js`; o `index.html` ganhou as cores do tema novo. O `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC25.md`.
+
+1. **Tema MetaTreino** (verde profundo, esmeralda e dourado), grátis, primeiro da lista e padrão de quem nunca escolheu tema. Quem já escolheu um tema continua nele; Natal e Ano Novo não mudaram.
+2. **Início mais limpo:** treino de hoje em destaque → prontidão → **Semana** em um cartão só (7 dias, musculação e corrida, "X de Y treinos", km da semana) → **Sua evolução e meta** compacto → os outros cartões. Os anéis e a grade repetida saíram.
+3. **Progresso em três perguntas:** mais forte? melhorando na corrida? constante? (os mesmos blocos, agrupados).
+4. **24 avatares novos** em ilustração vetorial com volume (vários tons de pele, cabelos, barba, óculos, fone, faixa, boné). Os antigos continuam em "Clássicos".
+5. **Telas pequenas:** o cartão do módulo no Perfil não corta mais o botão "→ Corrida" em celulares de 320 px.
+
+---
+
+# MetaTreino 2027 RC 24 — confiabilidade e correções
+
+Não precisa publicar o `firestore.rules`. Nada foi apagado nem migrado. Parte nova `9991-rc24-esforco-repetido.js`; o `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC24.md`; análise das próximas etapas em `ANALISE-RC23-ROTEIRO-RC24-29.md`.
+
+1. **Sua evolução com o histórico completo** (o arquivo anual entra quando você toca em "Incluir o histórico completo"), dizendo sempre o período considerado.
+2. **Força estimada mais honesta:** precisa de 3+ sessões em 3+ semanas; com poucos registros mostra "≈" e avisa; séries de 13+ repetições não inflam a estimativa; a maior carga real aparece à parte.
+3. **Equilíbrio muscular** pela média das semanas em que você treinou (semana parada não derruba a média).
+4. **Ficha assistida** conta semanas de treino de verdade: semana parada não conta e pausa de 10+ dias já vale como descanso.
+5. **Esforço do treino que se repete:** se o mesmo treino ficou no limite (9–10) nas últimas vezes, o app pede para manter a carga e o assistente comenta.
+6. **Abertura de Natal só no tema de Natal** (corrigido o caso em que ela aparecia em outros temas).
+
+---
+
+# MetaTreino 2027 RC 23 — Ficha assistida e Sua evolução
+
+Não precisa publicar o `firestore.rules`. Partes novas 998 e 999 em `fonte/app-plus`; o `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC23.md`.
+
+1. **Ficha assistida (Premium):** o app propõe trocar exercício parado, fazer uma semana de recuperação, renovar os acessórios ou corrigir o equilíbrio da ficha — com o porquê, o antes e o depois. Só muda ao tocar em "Aplicar"; dá para desfazer.
+2. **Sua evolução:** quanto cada exercício evoluiu desde o começo (força estimada), o mês comparado ao anterior e o equilíbrio entre os grupos musculares. Básico vê o destaque; Premium vê tudo.
+3. **Planos:** a tabela mostra os dois recursos novos.
+4. **Início:** o cartão do Peso não fica mais com metade vazia — mostra a curva das últimas pesagens e, se houver, a meta de peso.
+5. **Correção:** o aviso "Sono e alimentação saíram…" não aparece mais sozinho ao abrir o Progresso.
+
+---
+
 # MetaTreino 2027 RC 22 — app focado em treino
 
 Não precisa publicar o `firestore.rules`. **Apague as partes 91–94 de `fonte/app-plus` e a pasta `fonte/dados/`** (o `app-plus.js` do ZIP já vem montado sem elas). Detalhes em `RELATORIO-RC22.md`.

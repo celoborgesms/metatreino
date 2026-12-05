@@ -1,6 +1,6 @@
 # MetaTreino 2027 RC 22 — app focado em treino: sai sono e alimentação, conquistas enxutas, Minha ficha e bi-set
 
-Versão `2027-rc.22`.
+Versão `2027-rc.22.1` (exibida como RC 22).
 - **Firestore:** nenhuma regra nova.
 - **Custo:** zero.
 - **O app ficou ~170 KB menor:** `app-plus.js` foi de 2,52 MB para 2,35 MB.
@@ -178,3 +178,25 @@ Sem a alimentação, o Premium hoje tem:
   - IA quando existir.
 
 Antes de decidir, vale ver o que a família mais usa.
+
+## Correção 22.1 — restos de texto
+Depois da primeira entrega, varri o app inteiro de duas formas:
+- li todas as funções e textos carregados;
+- abri todas as janelas e telas.
+
+Procurei por alimentação, cardápio, água, sono e refeição. O que ainda aparecia:
+- **Tabela de planos (Perfil › ver planos):** saiu a linha "Plano alimentar personalizado (com PDF)". Entrou "Minha ficha (monte o seu treino) e bi-set ✓ ✓".
+- **Personalizar início:** "peso, alimentação, água e conquistas" virou "peso e conquistas".
+- **Começar do zero:** não fala mais do "grupo da Alimentação da casa".
+- **Fim do Premium:** não diz mais que guarda o "plano alimentar".
+- **Treino em dupla:** "Corrida e cardápio não mudam" virou "A corrida não muda".
+- **Desafio juntos:** a frase "nada de… alimentação" ficou só com cargas, distâncias e peso.
+- **Recuperação no assistente:** saiu a menção a "sono curto".
+- **Seus dados:** a lista de dados da conta não cita mais água.
+- **Exemplo da personalidade Analítico:** sem sono médio.
+- **"O que mais posso perguntar?":** saíram os exemplos "não almocei ainda" e "o que comer antes do treino?".
+- **Receitas** (que só abriam pelo cardápio) ficaram desligadas.
+
+**O que ficou de propósito:** conselhos de recuperação como "durma bem", "hidrate-se" e "proteína ajuda". São orientação de treino, não recurso do app. Dizer ao assistente "dormi só 4 horas" também continua valendo para ele ajustar a conversa.
+
+Teste: `testes/rc22.py` agora tem 42 checagens, incluindo essas.

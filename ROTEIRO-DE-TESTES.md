@@ -2,6 +2,32 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 00000. 2027 RC 25, em aparelho real
+1. Perfil › Aparência: o tema **MetaTreino** (verde e dourado) é o primeiro. Escolher, fechar o app de vez e abrir: continua nele. Voltar para o seu tema de antes: continua no escolhido.
+2. Em dezembro, com o tema de Natal: nada mudou (abertura e cores de Natal). Em outro tema: a abertura de Natal não aparece.
+3. Início: o cartão **Semana** mostra os 7 dias com ícone de musculação e de corrida; feito = cheio, previsto = contorno, hoje destacado. Num dia com musculação **e** corrida aparecem os dois. Tocar no dia abre o detalhe. "X de Y treinos" bate com o que você fez. Não há mais os anéis nem a grade repetida.
+4. Início › Personalizar: "Semana" aparece uma vez; "Evolução e meta" pode ser escondida e movida; quem já tinha mudado a ordem continua com a sua ordem.
+5. Progresso: as três perguntas ("Estou ficando mais forte?", "…na corrida?", "…constante?") com os blocos certos embaixo. Com a ordem personalizada, as perguntas não aparecem.
+6. Perfil › Alterar imagem › Avatar: "Coleção MetaTreino" (24 novos) e "Clássicos" (os de antes). Quem usava um avatar antigo continua com ele. Escolher um novo e abrir em outro aparelho: o mesmo avatar aparece. A foto continua funcionando.
+7. Celular pequeno (ou zoom/fonte grande do sistema): Início, Treinos, Progresso, Desafios e Perfil sem nada cortado nem rolagem para o lado (inclusive o botão "→ Corrida" no Perfil).
+8. Trocar entre 3 ou 4 temas (um claro, como Areia ou Claro): textos legíveis no cartão Semana e no "Sua evolução".
+
+## 00000. 2027 RC 24, em aparelho real
+1. Progresso › Sua evolução: aparece o período considerado; com treinos de mais de 90 dias, "Incluir o histórico completo" faz o período começar antes. Exercício com poucos registros mostra "≈" e "poucos registros"; a maior carga real aparece em cada exercício.
+2. Equilíbrio muscular depois de uma semana parada: os grupos não ficam "abaixo da faixa" só por causa dela.
+3. Salvar o mesmo treino duas vezes com esforço 9 ou 10: na próxima, a dica de carga diz "mantenha a carga hoje" e o assistente comenta (dá para desligar em Personalidade › Iniciativa).
+4. Com um tema que não é o de Natal: fechar o app de vez e abrir várias vezes (e, se tiver, abrir também em outro aparelho/navegador). A abertura não deve sair de Natal.
+5. Com o tema de Natal: a abertura de Natal continua aparecendo.
+
+## 00000. 2027 RC 23, em aparelho real
+1. Com a Minha ficha ativa: Treinos › Meu plano › cartão "Sugestões para a sua ficha" (quando houver). Aplicar uma; conferir em Treinos; "Desfazer a última mudança".
+2. Semana de recuperação aplicada: aviso em Treinos, séries com 1 a menos; "Encerrar agora".
+3. Progresso › "Sua evolução": lista de exercícios, mês e equilíbrio. Em conta Básica: só o destaque e o bloqueio.
+4. Abrir todas as abas: nenhum aviso de "Sono e alimentação saíram" aparece sozinho.
+
+- Início › cartão do Peso: curva das últimas pesagens à direita; com meta de peso, a meta e a barra. Registrar uma pesagem nova e ver a curva atualizar.
+- Aplicar uma sugestão da ficha: aparece a tela de montagem (Metamorfose) e fecha sozinha.
+
 ## 00000. 2027 RC 22, em aparelho real
 1. Nenhuma tela mostra sono, água ou alimentação (Início, Progresso, Perfil, assistente).
 2. Treinos › Meu plano › "Montar minha ficha": criar/editar treinos, exercícios (busca), séries, repetições, descanso; um treino com dois exercícios em bi-set; salvar.
