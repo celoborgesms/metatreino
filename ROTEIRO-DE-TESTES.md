@@ -2,6 +2,49 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 00000. 2027 RC 27, em aparelho real — checklist dos 7 dias de uso
+Use o app normalmente. Marque o que conferiu; anote o dia e a tela do que estranhar.
+1. [ ] **Abrir o app** 2 vezes por dia (manhã e noite), fechando de vez entre uma e outra: abre no seu tema, sem a abertura de Natal (se não estiver no tema Natal), sem travar.
+2. [ ] **Registrar** cada treino de musculação e corrida **com o esforço (1 a 10)** — é o que alimenta as sugestões. Conferir que aparece no Histórico e na Semana do Início.
+3. [ ] **Ajuste sugerido** (Início, abaixo da prontidão): quando aparecer, ler "Programado", "Sugestão" e "Por quê". Testar uma vez cada botão: **Aplicar** (o treino de hoje muda: 1 série a menos ou corrida leve; o cartão mostra "Desfazer"), **Desfazer**, **Agora não** (some no dia) e **Mais tarde** (volta em ~3 h). Ele só aparece quando os seus registros pedem — não estranhe se não aparecer em dias normais.
+4. [ ] **Carga da semana** (Início › prontidão › "Carga da semana ›"): os 7 dias batem com o que você fez? O "esforço típico" faz sentido?
+5. [ ] **Dois treinos no mesmo dia** (musculação + corrida): círculo diagonal na Semana; a lista do dia abre cada um.
+6. [ ] **Metas** (Progresso › Suas metas): criar uma de força ou corrida; ver se "hoje" bate com o que você sente; conferir no Início ("Seu progresso").
+7. [ ] **Outro aparelho / navegador** com a mesma conta: treinos, metas, tema e ajuste aplicado aparecem iguais.
+8. [ ] **Sem internet** (modo avião): abrir o app, registrar um treino, voltar a internet e conferir que subiu (aparece no outro aparelho).
+9. [ ] **Trocar de tema** 2 vezes e reabrir: fica o último escolhido.
+10. [ ] **Desafios**: o número da aba some depois de ver o que estava em "Novidades" e não volta sozinho.
+11. [ ] **Perfil › Meu progresso corporal**: números com vírgula ("80,0 kg").
+12. [ ] **Assistente**: perguntar "visão geral" e "estou evoluindo?"; ver se as respostas batem com os seus registros.
+13. [ ] **Painel (conta administradora)**: abrir lista de contas, cupons e eventos — sem erro.
+14. [ ] Anotar qualquer tela cortada, botão que não faz nada, texto repetido ou informação errada (com print).
+
+## 00000. 2027 RC 26, em aparelho real
+1. **Meta de força.** Progresso › "Suas metas" › + Nova meta › Força: escolha um exercício que você já registrou. Confira se a "força estimada hoje" faz sentido para você (é o peso de 1 repetição calculado pelas suas séries). Crie com um alvo ~10% acima e um prazo. A meta aparece em Progresso e no Início ("Seu progresso").
+2. **Meta de corrida.** + Nova meta › Corrida › 5 km (ou 10 km): confira o "tempo equivalente hoje" e crie com um alvo um pouco melhor. Digite o tempo como 25:00 (ou 1:55:00 na meia).
+3. **Alvos que não fazem sentido** (menor que o de hoje, ou muito acima): o app explica e não cria.
+4. **Previsão.** Numa meta com 4+ semanas de registros, abra a meta: aparece "No ritmo atual, por volta de …" e a confiança. Numa conta Básica, a previsão aparece bloqueada (o resto funciona).
+5. **Alcançar a meta.** Registre uma série que passe do alvo (ou corra abaixo do tempo): aparece "Meta alcançada" e ela vai para "Concluídas".
+6. **Início.** O cartão "Seu progresso" mostra a meta principal (barra), o exercício que mais evoluiu e o peso. O cartão separado do peso (gráfico) não aparece mais — se quiser de volta: Personalizar início › Peso. Depois de religado, ele não some de novo.
+7. **Semana.** Num dia com musculação e corrida: um círculo cortado na diagonal (halter de um lado, corredor do outro). Num dia com duas corridas: o ícone de corrida com um "2" pequeno no canto. Toque e veja a lista do dia.
+8. **Aniversário.** No desenho do topo, brilhos em volta do cume (sem bandeirinha).
+9. Repita 1, 6 e 7 num tema claro e no Ardósia.
+
+## 00000. 2027 RC 25.1, em aparelho real
+Antes de começar, feche o app de vez (tire da lista de apps abertos) entre um passo e outro quando o passo disser "reabrir".
+1. **Abertura no seu tema (o problema principal).** Em dezembro, em Perfil › Aparência, escolha Ardósia (ou outro que não seja Natal). Reabra o app 5 vezes ao longo do dia: a abertura deve ser **neutra** (montanha cinza com a bandeira M), nunca a de Natal, e o app deve terminar no Ardósia.
+2. **Outro aparelho.** Entre na mesma conta num 2º celular (ou no navegador do computador): abertura neutra, termina no Ardósia. Saia da conta e entre de novo: mesma coisa.
+3. **Quem fica no Natal.** Numa conta que nunca trocou de tema em dezembro: a abertura começa neutra e, logo em seguida, ganha a estrela, a lapinha e "Tempo de Natal"; o app termina no tema Natal.
+4. **Tema claro.** Escolha Areia ou Claro e reabra: abertura neutra CLARA (fundo claro), sem Natal.
+5. **"Reduzir movimento"** ligado no celular (Acessibilidade): sem animação; com o tema Natal, a cena aparece parada uma vez.
+6. **Escolher tema pelo carrossel** (Aparência), deslizando devagar até parar: o tema escolhido continua no dia seguinte (antes, às vezes voltava para o Natal).
+7. **Quem estava no tema "MetaTreino"** (RC 25): abre no Zepp e não há mais "MetaTreino" na lista.
+8. **Aniversário.** Ponha a sua data de nascimento como hoje (Perfil › dados): no Início aparece o cartão novo (vela, brilhos, nome em destaque) com uma animação curta só na 1ª vez; feche e reabra: sem repetir a animação. No ✕ o cartão some até amanhã. No desenho do topo, uma bandeirinha no lugar dos balões.
+9. **Semana com duas atividades.** Registre musculação e corrida no mesmo dia: na Semana aparece um círculo com "2"; tocando nele aparecem duas linhas (Musculação / Corrida, com nome, "Feito" e min/km). Tocar em cada linha abre aquela atividade. Dias com uma só atividade continuam com o ícone de sempre. Teste também 3 atividades no dia.
+10. **Número da aba Desafios.** Se aparecer um número: entre na aba — o que estava pendente aparece em "Novidades" no topo; tocando em cada item o número diminui. Sem nada pendente, o número some e **não volta** ao fechar o app, ao trocar de aparelho nem ao sair e entrar na conta.
+11. **Telas pequenas / fonte grande:** Início (Semana com 2 atividades), Progresso (os números "26 h" não quebram linha) e Desafios sem nada cortado.
+12. Passe por 4 temas (um claro, Ardósia, Natal e Rubi): a Semana, os botões e os gráficos legíveis; corrida e musculação com cores bem diferentes no Ardósia e no Natal.
+
 ## 00000. 2027 RC 25, em aparelho real
 1. Perfil › Aparência: o tema **MetaTreino** (verde e dourado) é o primeiro. Escolher, fechar o app de vez e abrir: continua nele. Voltar para o seu tema de antes: continua no escolhido.
 2. Em dezembro, com o tema de Natal: nada mudou (abertura e cores de Natal). Em outro tema: a abertura de Natal não aparece.

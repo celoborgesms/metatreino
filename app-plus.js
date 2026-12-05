@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 25 — app-plus.js
+// MetaTreino 2027 RC 27 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.25' };
+const MTP = { versao: '2027-rc.27' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -27177,11 +27177,15 @@ function _ttCfg(){
   try{ conta = state && state.prefs && state.prefs.temaTemp; }catch(e){}
   try{ ap = JSON.parse(localStorage.getItem(MT_TT_LS) || 'null'); }catch(e){}
   const ok = x=>x && x.c === c;
+  // RC 26: as duas cópias valem; a mais NOVA ganha (antes a da conta sempre ganhava: escolher outro tema e fechar o
+  // app antes de a nuvem gravar fazia a conta "desfazer" a escolha e a abertura voltava a ser de Natal)
+  if(ok(conta) && ok(ap) && (+ap.em || 0) > (+conta.em || 0)) return Object.assign(_ttVazio(c), ap, { aplicado:Object.assign({}, ap.aplicado), aviso:Object.assign({}, ap.aviso) });
   if(ok(conta)) return Object.assign(_ttVazio(c), conta, { aplicado:Object.assign({}, conta.aplicado), aviso:Object.assign({}, conta.aviso) });
   if(ok(ap)) return Object.assign(_ttVazio(c), ap, { aplicado:Object.assign({}, ap.aplicado), aviso:Object.assign({}, ap.aviso) });
   return _ttVazio(c);
 }
 function _ttSalva(cfg, nuvem){
+  cfg.em = Date.now();
   try{ localStorage.setItem(MT_TT_LS, JSON.stringify(cfg)); }catch(e){}
   try{ if(state && state.user){ state.prefs = state.prefs || {}; state.prefs.temaTemp = cfg; if(nuvem !== false) saveData(); } }catch(e){}
 }
@@ -27210,13 +27214,18 @@ function mtTemaTempConfere(nuvem){
   }catch(e){ console.log('tema da temporada:', e); }
 }
 // troca MANUAL de tema durante o ciclo (1º/11 a 2/1) = escolha da pessoa para esta temporada
+let _mtUltGesto = 0;
+['pointerup','touchend','keydown','click'].forEach(ev=>{ try{ window.addEventListener(ev, e=>{ if(e.isTrusted) _mtUltGesto = Date.now(); }, true); }catch(e){} });
+function mtGestoRecente(){ return Date.now() - _mtUltGesto < 8000; }
 if(typeof window.setTheme === 'function'){
   const _setThemeTT = window.setTheme;
   window.setTheme = function(t){
     try{
       const cfg = _ttCfg(), novo = normalizaTema(t);
-      // só conta como escolha da pessoa um toque de verdade (o app também chama setTheme sozinho, ex.: ao abrir)
-      const toque = (navigator.userActivation && typeof navigator.userActivation.isActive === 'boolean') ? navigator.userActivation.isActive : !!(window.event && window.event.isTrusted);
+      // só conta como escolha da pessoa um toque de verdade (o app também chama setTheme sozinho, ex.: ao abrir).
+      // RC 25.1: além da ativação do navegador, vale um toque/tecla nos últimos 8 s — o carrossel de temas aplica
+      // quando para de rolar, às vezes depois que a ativação do navegador já expirou (aí a escolha "não pegava").
+      const toque = mtGestoRecente() || ((navigator.userActivation && typeof navigator.userActivation.isActive === 'boolean') ? navigator.userActivation.isActive : !!(window.event && window.event.isTrusted));
       if(cfg && toque){
         if(temaSazonal(novo)){ if(temporadaAtual() === novo){ cfg.recusa = false; cfg.semAno = false; cfg.ativo = true; cfg.aplicado[novo] = true; } }
         else { cfg.recusa = true; cfg.ativo = false; }
@@ -27271,13 +27280,10 @@ if(typeof window.mtAvisoImportante === 'function'){
 }
 mtGancho('bootAfterAuth', { depois(){ mtTemaTempConfere(); } });
 mtGancho('renderHome', { depois(){ _ttCartao(); } });
-// RC 24: o tema que o aparelho tinha ao abrir, ANTES da troca automática abaixo. A abertura de Natal/Ano Novo
-// só aparece se o app já abriu nesse tema (ou no outro tema da temporada, na passagem Natal → Ano Novo). Antes, num aparelho sem a escolha "manter meu tema" guardada (ela
-// chega da nuvem só depois do login), a troca automática acontecia aqui, a abertura saía de Natal e logo depois
-// o login devolvia o tema escolhido — por isso aparecia "às vezes" em outros temas.
-const MT_TEMA_AO_ABRIR = document.documentElement.getAttribute('data-theme');
-// abertura do app (antes do login): o aparelho já sai no tema da temporada
-try{ (function(){ const se = temporadaAtual(), cfg = _ttCfg(); if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se]) && document.documentElement.getAttribute('data-theme') !== se){ window.__ttPrimeiraVez = !cfg.aplicado[se]; _ttGuardaAntes(); applyTheme(se); } })(); }catch(e){}
+// RC 25.1: NADA de tema da temporada antes de a conta responder. A aplicação antecipada (RC 19) usava a
+// configuração guardada NESTE aparelho — que podia não existir (aparelho novo, depois de sair da conta) ou estar
+// velha (a pessoa escolheu outro tema em outro aparelho) — e aí a abertura saía de Natal em outro tema. Agora a
+// abertura começa neutra e a parte 9994 resolve o tema com a conta (mtTemaResolve) e só então decide a cena.
 // passou a meia-noite com o app aberto (1º/12, 27/12, 3/1): confere de novo
 if(!window.__mtTTInt) window.__mtTTInt = setInterval(()=>{ try{ if(state && state.user) mtTemaTempConfere(); }catch(e){} }, 60000);
 
@@ -27327,36 +27333,38 @@ function _mtSazDecora(raiz, o){
   const T = _mtSazTextos(o); raiz.setAttribute('aria-label', `${T.tit} ${T.msg}`); raiz.setAttribute('role', 'img');
   return true;
 }
-(function(){
+// RC 25.1: chamada pela parte 9994 DEPOIS de o tema estar resolvido com a conta. Só decora se o tema final
+// for o da temporada. Devolve 'abertura' | 'parada' | '' (nada).
+function mtSazAberturaDecide(){
   try{
-    // passagem Natal → Ano Novo (o aparelho já estava num tema da temporada) também mostra a abertura nova
-    // ou é o 1º dia em que o tema da temporada entra sozinho neste aparelho (a troca prevista: 1º/12 e 27/12).
-    // Não vale a reaplicação por uma configuração antiga do aparelho (o "manter meu tema" pode ter sido escolhido
-    // em outro aparelho e só chega da nuvem depois do login) — era esse o caso do Natal em outros temas.
-    const o = mtSazonalAtual(); if(!_mtSazNoTema(o) || !(MT_TEMA_AO_ABRIR === o.id || ['natal','anonovo'].includes(MT_TEMA_AO_ABRIR) || window.__ttPrimeiraVez)) return;
+    const o = mtSazonalAtual(); if(!_mtSazNoTema(o)) return '';
     const ab = document.getElementById('mt-abertura');
     if(ab && !ab.classList.contains('ab-sai')){
-      if(!_mtSazDecora(ab, o)) return;
+      if(!_mtSazDecora(ab, o)) return '';
+      ab.classList.remove('ab-neutra', 'ab-neutra-clara');
       try{ sessionStorage.setItem('mt_saz_fase', _mtSazFaseKey(o)); }catch(e){}
-      const ini = Date.now() - Math.max(0, performance.now() - (+ab.dataset.ini || performance.now()));
-      window.__mtSazAte = ini + MT_SAZ_SEGURA;
+      // segura até ~3,8 s desde o início da abertura, e pelo menos 2,6 s depois de a cena entrar (o tempo das animações dela)
+      const iniAb = Date.now() - Math.max(0, performance.now() - (+ab.dataset.ini || performance.now()));
+      window.__mtSazAte = Math.max(iniAb + MT_SAZ_SEGURA, Date.now() + 2600);
       if(typeof _mtAppPronto === 'function' && !_mtAppPronto.__saz){
         const orig = _mtAppPronto;
         window._mtAppPronto = function(){ if(window.__mtSazAte && Date.now() < window.__mtSazAte) return false; return orig.apply(this, arguments); };
         window._mtAppPronto.__saz = true;
       }
-      return;
+      return 'abertura';
     }
     // "reduzir movimento": a abertura animada não aparece (parte 97); a mesma cena parada, uma vez por sessão
     const reduz = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let ja = false; try{ ja = sessionStorage.getItem('mt_abertura') === '1'; }catch(e){}
+    let ja = ''; try{ ja = sessionStorage.getItem('mt_saz_fase') || ''; }catch(e){}
     let descanso = null; try{ descanso = JSON.parse(localStorage.getItem('mt_descanso') || 'null'); }catch(e){}
-    if(reduz && !ja && !ab && !(descanso && descanso.fim && descanso.fim > Date.now())){
-      try{ sessionStorage.setItem('mt_abertura', '1'); sessionStorage.setItem('mt_saz_fase', _mtSazFaseKey(o)); }catch(e){}
+    if(reduz && ja !== _mtSazFaseKey(o) && !ab && !(descanso && descanso.fim && descanso.fim > Date.now())){
+      try{ sessionStorage.setItem('mt_saz_fase', _mtSazFaseKey(o)); }catch(e){}
       mtSazonalMostra(o, { estatico:true, duracao:3000 });
+      return 'parada';
     }
   }catch(e){ console.log('datas especiais (abertura):', e); }
-})();
+  return '';
+}
 // a mesma cena fora da abertura (virada com o app aberto; testes)
 function mtSazonalMostra(o, op){
   op = op || {}; o = o || mtSazonalAtual() || { id:'natal', fase:'preparo', ano:new Date().getFullYear() };
@@ -27477,7 +27485,7 @@ ${em('.szt-clarao', 'opacity:0;animation:sztClarao 2.4s 1s ease-in-out infinite'
 @media (prefers-reduced-motion:reduce){#mt-saz-ov *,#mt-abertura .szt *{animation:none!important}#mt-abertura .szt-estrela,#mt-abertura .szt-feixe,#mt-abertura .szt-arvore,#mt-abertura .szt-presepio{opacity:1}}
 `; document.head.appendChild(s); })();
 try{ if(!MT_LOCAL_PESSOAL_PREFIXOS.includes('mt_saz_')) MT_LOCAL_PESSOAL_PREFIXOS.push('mt_saz_'); }catch(e){}
-Object.assign(window, { mtSazonalAtual, mtSazonalMostra, mtSazonalVirada, mtTemaTempConfere, mtTemaAvisoAtual, mtTemaAvisoResponde, MT_SAZ_MSG });
+Object.assign(window, { mtSazAberturaDecide, mtGestoRecente, mtSazonalAtual, mtSazonalMostra, mtSazonalVirada, mtTemaTempConfere, mtTemaAvisoAtual, mtTemaAvisoResponde, MT_SAZ_MSG });
 // =====================================================================
 // 991. RC 19 — Cupons promocionais (código personalizado, várias pessoas)
 // ---------------------------------------------------------------------
@@ -28130,7 +28138,7 @@ const MA_VOZ = {
     fecho:()=>'É só perguntar ou tocar numa sugestão abaixo. 💪',
     falta:(t)=>`Notei que o <b>${t}</b> de ontem não foi registrado. Aconteceu alguma coisa? Sem cobrança: se quiser, dá para fazer hoje.`,
     descanso:(m)=>`Ontem você deu uma pausa${m}. Como você está hoje?`,
-    parado:(d)=>`Faz <b>${d} dias</b> desde o seu último treino. Tô aqui quando você quiser voltar — um treino leve já conta. 💙`,
+    parado:(d)=>`Faz <b>${d} dias</b> desde o último treino registrado. Tô aqui quando você quiser voltar — um treino leve já conta. 💙`,
     cargas:(e,c,n)=>`Reparei que no <b>${e}</b> a sua melhor série está em <b>${c}</b> nos últimos ${n} treinos. Isso acontece! Se as séries estão saindo com folga, tenta 1 repetição a mais em cada série no próximo treino, antes de subir a carga.`,
     semana:(f)=>`🏁 Semana do plano completa: <b>${f} de ${f}</b> treinos. Que semana!`,
     fazer:t=>`Fechado! Abri o <b>${t}</b> para você. 💪`,
@@ -28146,7 +28154,7 @@ const MA_VOZ = {
     fecho:()=>'Pergunte ou escolha uma opção abaixo.',
     falta:(t)=>`O <b>${t}</b> de ontem não foi registrado. Duas opções: fazer hoje ou seguir o plano e deixar esse para trás.`,
     descanso:(m)=>`Ontem foi descanso${m}. E hoje?`,
-    parado:(d,nx)=>`${d} dias sem treinar. O que importa agora é o próximo treino${nx ? `: <b>${nx}</b>` : ''}.`,
+    parado:(d,nx)=>`${d} dias sem treino registrado. O que importa agora é o próximo treino${nx ? `: <b>${nx}</b>` : ''}.`,
     cargas:(e,c,n)=>`<b>${e}</b>: ${c} nos últimos ${n} treinos, sem evolução. No próximo, busque 1 repetição a mais por série. Fechou o topo da faixa com folga, suba a carga.`,
     semana:(f)=>`Semana do plano: ${f} de ${f}. Completa.`,
     fazer:t=>`Aberto: <b>${t}</b>.`,
@@ -28162,7 +28170,7 @@ const MA_VOZ = {
     fecho:()=>'Quando quiser, pergunte ou toque numa sugestão abaixo.',
     falta:(t)=>`Vi que o <b>${t}</b> de ontem ficou de fora. Tudo bem, imprevistos acontecem. Se fizer sentido, dá para fazer hoje, com calma. Se não, o plano segue normalmente.`,
     descanso:(m)=>`Ontem foi dia de pausa${m}. Como você se sente hoje?`,
-    parado:(d)=>`Já são ${d} dias desde o último treino. Sem pressa e sem culpa: recomeçar leve é um bom caminho.`,
+    parado:(d)=>`Já são ${d} dias desde o último treino registrado. Sem pressa e sem culpa: recomeçar leve é um bom caminho.`,
     cargas:(e,c,n)=>`No <b>${e}</b>, a sua melhor série está em ${c} nos últimos ${n} treinos. Fases assim são normais. Com sono e alimentação em dia, tente 1 repetição a mais por série antes de pensar em subir a carga.`,
     semana:(f)=>`Semana do plano completa (${f} de ${f}). Lembre de descansar bem também.`,
     fazer:t=>`Abri o <b>${t}</b>. Faça no seu ritmo.`,
@@ -28283,7 +28291,7 @@ function mtMaObsHTML(o){
 function mtMaObsBolha(o){
   if(o.tipo === 'falta'){ const t = o.t.split(' — ')[0]; return `${t.charAt(0).toUpperCase() + t.slice(1)} de ontem ficou sem registro. Quer encaixar hoje?`; }
   if(o.tipo === 'descanso') return 'Ontem foi descanso. Como você está hoje?';
-  if(o.tipo === 'parado') return `${o.d} dias sem treinar. Que tal voltar hoje?`;
+  if(o.tipo === 'parado') return `${o.d} dias sem treino registrado. Treinou e não registrou? Dá para lançar.`;
   if(o.tipo === 'cargas') return `${o.ex.nome}: mesma carga há ${o.ex.n} treinos. Tenho uma sugestão.`;
   if(o.tipo === 'semana') return 'Semana do plano completa! 🏁';
   return '';
@@ -28391,7 +28399,7 @@ const MA_PRO_ITENS = [
   ['saud', 'Cumprimentar uma vez por período', 'Bom dia, boa tarde ou boa noite só na primeira conversa de cada período.'],
   ['falta', 'Treinos que ficaram para trás', 'Quando o treino de ontem não foi registrado.'],
   ['descanso', 'Perguntar como você está', 'No dia seguinte a um descanso ou a um relato de cansaço.'],
-  ['parado', 'Dias sem treinar', 'Depois de 3 a 5 dias sem nenhum treino.'],
+  ['parado', 'Dias sem registro', 'Depois de 3 a 5 dias sem nenhum treino registrado.'],
   ['cargas', 'Cargas paradas', 'Quando a melhor série de um exercício se repete há 4 treinos (Premium).'],
   ['semana', 'Semana completa', 'Quando todos os treinos do plano da semana forem feitos.']
 ];
@@ -29802,9 +29810,8 @@ Object.assign(window, { mtTreinoNoLimite, mtTreinosNoLimite });
 // =====================================================================
 // 9992. RC 25 — nova identidade visual e Início organizado
 // ---------------------------------------------------------------------
-// 1) TEMA "MetaTreino" (chave esmeralda): verde profundo, esmeralda e dourado — o tema-assinatura. Variáveis no
-//    index.html (pinta sem piscar); aqui ele entra na lista de temas (grátis), no topo da escolha e vira o padrão
-//    de aparelho SEM tema guardado (quem já escolheu um tema continua nele). Natal/Ano Novo não mudam.
+// 1) (RC 25.1) O tema "MetaTreino" (esmeralda) criado na RC 25 foi retirado: era quase igual ao Natal. Quem o
+//    escolheu vai para o Zepp (parte 9994). Os demais temas foram refinados no index.html.
 // 2) CAMADA VISUAL COMUM (todos os temas, só variáveis do tema): cartões com o mesmo raio e borda, títulos de
 //    seção, números tabulares, segmentos e barras iguais. Nada de cor fixa: cada tema mantém a sua paleta.
 // 3) INÍCIO, nesta ordem: treino de hoje (o mesmo cartão, mais destacado) → prontidão → SEMANA (um cartão só:
@@ -29817,43 +29824,9 @@ Object.assign(window, { mtTreinoNoLimite, mtTreinosNoLimite });
 //    "Estou melhorando na corrida?" e "Estou sendo constante?". Os mesmos blocos de antes, agrupados.
 // =====================================================================
 
-// ---------- 1. tema MetaTreino ----------
-try{
-  THEMES.esmeralda = { nome:'MetaTreino', sub:'Assinatura · verde profundo, esmeralda e dourado', bar:'#06120d', prev:{ bg:'#06120d', a:'#cfa95e', b:'#4fc08d', c:'#163024' } };
-  if(!TEMAS_GRATIS.includes('esmeralda')) TEMAS_GRATIS.unshift('esmeralda');
-  if(typeof TEMAS_NOTURNOS !== 'undefined' && !TEMAS_NOTURNOS.includes('esmeralda')) TEMAS_NOTURNOS.unshift('esmeralda');
-  if(typeof TEMA_ORDEM_CAD !== 'undefined' && !TEMA_ORDEM_CAD.includes('esmeralda')) TEMA_ORDEM_CAD.unshift('esmeralda');
-  if(typeof MT_RECURSOS !== 'undefined' && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam MetaTreino (verde e dourado), Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º/11 a 26/12) e Ano Novo (27/12 a 2/1).';
-  // o app.js aplicou o tema antes desta parte existir: se o aparelho guardou "esmeralda", reaplica
-  const guardado = localStorage.getItem('metatreino_theme');
-  if(guardado === 'esmeralda' && document.documentElement.getAttribute('data-theme') !== 'esmeralda' && !temaSazonal(document.documentElement.getAttribute('data-theme'))) applyTheme('esmeralda', true);
-}catch(e){ console.log('tema MetaTreino:', e); }
-// o padrão do app (sem escolha guardada) passa a ser o MetaTreino; um nome de tema desconhecido também cai nele
-if(typeof window.normalizaTema === 'function'){
-  const _ntRC25 = window.normalizaTema;
-  window.normalizaTema = function(t){ if(t === 'esmeralda') return t; if(t === 'dark' || t === 'light' || THEMES[t]) return _ntRC25.apply(this, arguments); return 'esmeralda'; };
-}
-if(typeof window.temaPadraoApp === 'function') window.temaPadraoApp = function(){ return (typeof temporadaAtual === 'function' && temporadaAtual()) || 'esmeralda'; };
-if(typeof window.temaGratisDe === 'function'){ const _tgRC25 = window.temaGratisDe; window.temaGratisDe = function(t){ const r = _tgRC25.apply(this, arguments); return r === 'zepp' ? 'esmeralda' : r; }; }
-// o app.js aplica o tema antes desta parte existir e, sem conhecer "esmeralda", grava "zepp" no aparelho.
-// Aqui desfaz SÓ isso: se antes de o app rodar o aparelho não tinha tema (ou tinha o MetaTreino), volta para ele.
-try{
-  const ini = window.__mtTemaInicial, agora = localStorage.getItem('metatreino_theme');
-  if((ini === null || ini === undefined || ini === 'esmeralda') && (agora === 'zepp' || (agora === null && document.documentElement.getAttribute('data-theme') === 'zepp'))){
-    if(ini === 'esmeralda') localStorage.setItem('metatreino_theme', 'esmeralda'); else if(agora !== null) localStorage.removeItem('metatreino_theme');
-    const sz = document.documentElement.getAttribute('data-theme');
-    if(!temaSazonal(sz)) applyTheme(ini === 'esmeralda' ? 'esmeralda' : temaPadraoApp(), true);
-  }
-}catch(e){ console.log('tema MetaTreino (início):', e); }
-// o carrossel de temas do cadastro pode ter sido montado antes do MetaTreino existir: remonta com ele.
-// Um carrossel que já saiu da tela não aplica mais tema (o "parou de rolar" dele ainda podia chegar depois).
-if(typeof window._tcAplica === 'function'){ const _tcaRC25 = window._tcAplica; window._tcAplica = function(tc){ if(tc && tc.isConnected === false) return; return _tcaRC25.apply(this, arguments); }; }
-try{ if(document.querySelector('#wz-temas .tc') && typeof wzRenderTemas === 'function') wzRenderTemas(); }catch(e){}
-try{ if(state && state.user && typeof mtTemaPadraoConfere === 'function') mtTemaPadraoConfere(); }catch(e){}
-if(typeof window.temaForaNatal === 'function'){
-  const _tfnRC25 = window.temaForaNatal;
-  window.temaForaNatal = function(){ let t = null; try{ t = (state && state.prefs && state.prefs.temaForaNatal) || localStorage.getItem(NATAL_FORA_KEY); }catch(e){} return t ? _tfnRC25.apply(this, arguments) : 'esmeralda'; };
-}
+// ---------- 1. (RC 25.1) o tema "MetaTreino" saiu: era quase igual ao Natal. Fica só a proteção do carrossel ----------
+// Um carrossel de temas que já saiu da tela não aplica mais tema (o "parou de rolar" dele ainda podia chegar depois).
+if(typeof window._tcAplica === 'function'){ const _tcaRC25 = window._tcAplica; window._tcAplica = function(tc){ if(tc && tc.isConnected === false) return; if(typeof mtGestoRecente === 'function' && !mtGestoRecente()) return; return _tcaRC25.apply(this, arguments); };   /* RC 25.1: só depois de um toque (a rolagem inicial do carrossel, feita pelo app, não é escolha) */ }
 
 // ---------- 3. Início ----------
 const SI_DIA = 86400000, SI_NOMES = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
@@ -29871,8 +29844,8 @@ function mtSemanaIntegrada(){
       const pulou = (state.skips||[]).some(s=>s.module === m && s.at >= t0 && s.at < t1);
       if(prev) tot[m].p++;
       feitos.forEach(h=>{ tot[m].f++; if(m === 'run'){ tot.run.km += +h.distance || 0; tot.run.min += +h.duration || 0; } });
-      if(feitos.length) feitos.forEach(h=>itens.push({ m, st:'feito', nome:h.name || (prev && prev.name) || '' }));
-      else if(prev) itens.push({ m, st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '' });
+      if(feitos.length) feitos.forEach(h=>itens.push({ m, st:'feito', nome:h.name || (prev && prev.name) || '', at:h.at, id:h.id || null, km:+h.distance || 0, min:+h.duration || 0 }));
+      else if(prev) itens.push({ m, st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '', min:+prev.duration || 0 });
     });
     dias.push({ d:d + 1, t0, hoje: t0 === h0, futuro: t0 > h0, itens });
   }
@@ -29881,19 +29854,81 @@ function mtSemanaIntegrada(){
   return { dias, tot, plan, feitos, ferias: typeof vacationActive === 'function' && vacationActive() };
 }
 const _siIco = m=>_icoHtml(m === 'run' ? 'run' : 'dumbbell');
+const SI_ST = { feito:'feito', previsto:'previsto', hoje:'hoje', faltou:'não feito', pulou:'pulado' };
+const SI_ST_TX = { feito:'Feito', previsto:'Previsto', hoje:'Hoje', faltou:'Não feito', pulou:'Pulado' };
+const SI_DIA_LONGO = ['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
+let _siSel = null;   // dia com 2+ atividades aberto na lista (t0); null = o padrão
+// RC 25.1: dia com UMA atividade = o ícone de sempre. Dia com DUAS OU MAIS = um marcador único com o número
+// (anel nas cores das modalidades; cheio quando tudo foi feito, meio cheio quando parte) e, embaixo da grade,
+// uma linha por atividade (modalidade, nome, situação e km/min), cada uma abre a própria atividade.
+function _siMarcador(x){
+  if(!x.itens.length) return '<i class="si-m livre">–</i>';
+  const ms = [...new Set(x.itens.map(i=>i.m))];
+  const extra = x.itens.length > ms.length ? `<b class="si-cont" aria-hidden="true">${x.itens.length}</b>` : '';
+  if(ms.length === 1){
+    // uma modalidade (uma ou mais vezes no dia): o ícone de sempre; se repetiu, um número pequeno no canto
+    const its = x.itens, st = its.every(i=>i.st === 'feito') ? 'feito' : its.some(i=>i.st === 'feito') ? 'feito' : its[0].st;
+    return `<i class="si-m ${ms[0]} ${st}${extra ? ' com-cont' : ''}">${_siIco(ms[0])}${extra}</i>`;
+  }
+  // RC 26: musculação + corrida no mesmo dia = um círculo cortado na diagonal: metade do halter (na cor da
+  // musculação) encontrando metade do corredor (na cor da corrida). Cada metade mostra a situação da sua modalidade.
+  const st = m=>{ const a = x.itens.filter(i=>i.m === m); return a.some(i=>i.st === 'feito') ? 'feito' : a[0].st; };
+  const u = 'sd' + x.t0, ico = k=>(typeof ICO_SVG !== 'undefined' && ICO_SVG[k]) || '';
+  return `<i class="si-m si-duo L-${st('lift')} R-${st('run')}${extra ? ' com-cont' : ''}"><svg viewBox="0 0 28 28" aria-hidden="true">
+    <defs><clipPath id="${u}a"><path d="M0 0H28L0 28Z"/></clipPath><clipPath id="${u}b"><path d="M28 0V28H0Z"/></clipPath><clipPath id="${u}c"><circle cx="14" cy="14" r="14"/></clipPath></defs>
+    <g clip-path="url(#${u}c)"><path class="sd-fl" d="M0 0H28L0 28Z"/><path class="sd-fr" d="M28 0V28H0Z"/>
+    <g clip-path="url(#${u}a)" class="sd-il"><g transform="translate(2.4 2.6) scale(.63)">${ico('dumbbell')}</g></g>
+    <g clip-path="url(#${u}b)" class="sd-ir"><g transform="translate(10.6 10.2) scale(.63)">${ico('run')}</g></g>
+    <path class="sd-corte" d="M28 0L0 28"/></g></svg>${extra}</i>`;
+}
+function _siPadraoSel(W){
+  const multi = W.dias.filter(x=>x.itens.length > 1); if(!multi.length) return null;
+  const h = multi.find(x=>x.hoje); if(h) return h.t0;
+  const passados = multi.filter(x=>!x.futuro); return (passados.length ? passados[passados.length - 1] : multi[0]).t0;
+}
+function _siLinhas(x){
+  if(!x || x.itens.length < 2) return '';
+  const det = i=>i.m === 'run' ? (i.km ? `${i.km.toFixed(1).replace('.', ',')} km` : i.min ? `${Math.round(i.min)} min` : '') : (i.min ? `${Math.round(i.min)} min` : '');
+  return `<div class="si-lista" role="group" aria-label="${SI_DIA_LONGO[x.d-1]}: ${x.itens.length} atividades">
+    <div class="si-lista-t">${x.hoje ? 'Hoje · ' : ''}${SI_DIA_LONGO[x.d-1]}</div>
+    ${x.itens.map((i, k)=>`<button type="button" class="si-linha ${i.m} ${i.st}" onclick="mtSiAbrir(${x.t0},${k})">
+      <i class="si-m ${i.m} ${i.st}">${_siIco(i.m)}</i>
+      <span class="si-l-t"><b>${i.m === 'run' ? 'Corrida' : 'Musculação'}</b><small>${mtEsc(i.nome || '')}</small></span>
+      <span class="si-l-s"><em class="si-st ${i.st}">${SI_ST_TX[i.st]}</em>${det(i) ? `<small>${det(i)}</small>` : ''}</span><span class="si-l-v" aria-hidden="true">›</span></button>`).join('')}
+  </div>`;
+}
 function mtSemanaCartaoHTML(){
   const W = mtSemanaIntegrada(); const pct = W.plan ? Math.min(100, Math.round(W.feitos / W.plan * 100)) : 0;
-  const ST = { feito:'feito', previsto:'previsto', hoje:'hoje', faltou:'não feito', pulou:'pulado' };
-  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${i.m === 'run' ? 'corrida' : 'musculação'} ${ST[i.st]}`).join(', ') : 'descanso';
-    return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}" onclick="openDayDetail(${x.t0})" aria-label="${SI_NOMES[x.d-1]}: ${lab}">
-      <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${x.itens.length ? x.itens.slice(0,2).map(i=>`<i class="si-m ${i.m} ${i.st}">${_siIco(i.m)}</i>`).join('') : '<i class="si-m livre">–</i>'}</span></button>`; };
-  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift')} Musculação <b>${W.tot.lift.f}</b>${W.tot.lift.p ? ' de ' + W.tot.lift.p : ''}</span>`);
-  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida <b>${W.tot.run.f}</b>${W.tot.run.p ? ' de ' + W.tot.run.p : ''}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
+  let sel = _siSel != null && W.dias.some(x=>x.t0 === _siSel && x.itens.length > 1) ? _siSel : _siPadraoSel(W);
+  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${i.m === 'run' ? 'corrida' : 'musculação'} ${SI_ST[i.st]}`).join(', ') : 'descanso';
+    const multi = x.itens.length > 1;
+    return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}${multi && x.t0 === sel ? ' sel' : ''}" onclick="${multi ? `mtSiDia(${x.t0})` : `openDayDetail(${x.t0})`}" aria-label="${SI_NOMES[x.d-1]}: ${lab}"${multi ? ` aria-expanded="${x.t0 === sel}"` : ''}>
+      <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${_siMarcador(x)}</span></button>`; };
+  // feitos além do previsto aparecem como "extra" (antes: "4 de 2")
+  const cont = T=>T.p ? `<b>${Math.min(T.f, T.p)}</b> de ${T.p}${T.f > T.p ? ` + ${T.f - T.p} ${T.f - T.p === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
+  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift')} Musculação ${cont(W.tot.lift)}</span>`);
+  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
   const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';
   return `<div class="si-cab"><h3>Semana</h3><span class="si-res">${resumo}</span></div>
     <div class="si-dias">${W.dias.map(dia).join('')}</div>
+    ${_siLinhas(W.dias.find(x=>x.t0 === sel))}
     ${W.plan ? `<div class="si-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso da semana"><i style="width:${pct}%"></i></div>` : ''}
     ${L.length ? `<div class="si-legs">${L.join('')}</div>` : ''}`;
+}
+function mtSiDia(t0){ _siSel = t0; mtSemanaCartao(); }
+// abre a atividade: feita → o registro dela (na modalidade dela); prevista para hoje → a aba Treinos; outra → o dia
+function mtSiAbrir(t0, k){
+  try{
+    const x = mtSemanaIntegrada().dias.find(d=>d.t0 === t0); const i = x && x.itens[k]; if(!i) return;
+    if(i.st === 'feito'){
+      const h = (state.modules[i.m].history || []); let idx = i.id ? h.findIndex(e=>e && e.id === i.id) : -1; if(idx < 0) idx = h.findIndex(e=>e && e.at === i.at);
+      if(idx < 0) return openDayDetail(t0);
+      if(state.active !== i.m && typeof switchModule === 'function') switchModule(i.m);
+      return openHistoryEntry(idx);
+    }
+    if(i.st === 'hoje'){ if(state.active !== i.m && typeof switchModule === 'function') switchModule(i.m); return goTab('sessions'); }
+    openDayDetail(t0);
+  }catch(e){ console.log('semana (abrir):', e); try{ openDayDetail(t0); }catch(_){} }
 }
 function mtSemanaCartao(){
   try{ const el = $('home-quick'); if(!el) return; el.classList.add('si-card'); el.style.cursor = 'default'; el.innerHTML = mtSemanaCartaoHTML(); }catch(e){ console.log('semana (início):', e); }
@@ -29998,17 +30033,53 @@ s.textContent = `
 .si-dia.hoje{border-color:var(--line-primary);background:var(--tint-primary)}
 .si-n{font-size:11px;font-weight:700;letter-spacing:.02em}
 .si-dia.hoje .si-n{color:var(--primary)}
-.si-it{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center}
+.si-it{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:30px;justify-content:center}
 .si-m{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:12px;line-height:1;color:var(--text-mute);border:1.5px solid var(--border-strong,var(--border))}
 .si-m .ico,.si-m svg{width:14px;height:14px}
+.si-m .ico{color:inherit!important}
 .si-m.feito.lift{background:var(--lift);border-color:var(--lift);color:var(--on-primary)}
 .si-m.feito.run{background:var(--run);border-color:var(--run);color:#0b1a12}
-${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-m.feito.run`).join(',')}{color:#fff}
+${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-m.feito.run,[data-theme="${t}"] .si-m.si-multi.tudo.run`).join(',')}{color:#fff!important}
+${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-duo.R-feito .sd-ir path,[data-theme="${t}"] .si-duo.R-feito .sd-ir circle`).join(',')}{stroke:#fff!important}
 .si-m.previsto.lift,.si-m.hoje.lift{border-color:var(--lift);color:var(--lift)}
 .si-m.previsto.run,.si-m.hoje.run{border-color:var(--run);color:var(--run)}
 .si-m.hoje{box-shadow:0 0 0 3px var(--tint-primary)}
 .si-m.faltou,.si-m.pulou{opacity:.45;border-style:dashed}
 .si-m.livre{border-color:transparent;color:var(--text-mute)}
+.si-m.si-duo{position:relative;border:0;padding:0;background:none;overflow:visible}
+.si-m.si-duo svg{width:100%!important;height:100%!important;display:block}
+.si-duo .sd-fl{fill:color-mix(in srgb,var(--lift) 22%,var(--surface))} .si-duo .sd-fr{fill:color-mix(in srgb,var(--run) 22%,var(--surface))}
+.si-duo.L-feito .sd-fl{fill:var(--lift)} .si-duo.R-feito .sd-fr{fill:var(--run)}
+.si-duo .sd-il path,.si-duo .sd-il circle{fill:none;stroke:var(--lift);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.si-duo .sd-ir path{fill:none;stroke:var(--run);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round} .si-duo .sd-ir circle{fill:none;stroke:var(--run);stroke-width:2.2}
+.si-duo.L-feito .sd-il path,.si-duo.L-feito .sd-il circle{stroke:var(--on-primary)}
+.si-duo.R-feito .sd-ir path,.si-duo.R-feito .sd-ir circle{stroke:#0b1a12}
+.si-duo .sd-corte{stroke:var(--surface);stroke-width:1.6}
+.si-duo.L-faltou .sd-fl,.si-duo.L-pulou .sd-fl,.si-duo.R-faltou .sd-fr,.si-duo.R-pulou .sd-fr{opacity:.45}
+.si-m.com-cont{position:relative}
+.si-cont{position:absolute;top:-5px;right:-7px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--text-strong);color:var(--bg);font:800 10px/15px Outfit,system-ui,sans-serif;text-align:center;font-style:normal}
+.si-m.si-multi{font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-strong);border:2px solid var(--border-strong,var(--border))}
+.si-m.si-multi.mix{border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(var(--lift) 0 50%,var(--run) 0 100%) border-box}
+.si-m.si-multi.lift{border-color:var(--lift)} .si-m.si-multi.run{border-color:var(--run)}
+.si-m.si-multi.tudo.mix{background:linear-gradient(90deg,var(--lift) 50%,var(--run) 50%);color:var(--on-primary)}
+.si-m.si-multi.tudo.lift{background:var(--lift);color:var(--on-primary)} .si-m.si-multi.tudo.run{background:var(--run);color:#0b1a12}
+.si-m.si-multi.parte.mix{background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(var(--lift) 0 50%,var(--run) 0 100%) border-box;box-shadow:inset 0 -11px 0 color-mix(in srgb,var(--text) 22%,transparent)}
+.si-dia.sel{border-color:var(--border-strong,var(--border));background:color-mix(in srgb,var(--text) 6%,transparent)}
+.si-dia.hoje.sel{border-color:var(--line-primary);background:var(--tint-primary)}
+.si-lista{margin:10px 0 0;border-top:1px solid var(--border);padding-top:8px;display:grid;gap:2px}
+.si-lista-t{font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute);margin:0 2px 4px}
+.si-linha{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 4px;border:0;border-radius:12px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.si-linha:active{background:color-mix(in srgb,var(--text) 7%,transparent)}
+.si-linha .si-m{flex:0 0 28px;width:28px;height:28px}
+.si-l-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.si-l-t b{font-size:14px;color:var(--text-strong)} .si-l-t small{font-size:12.5px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si-l-s{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto}
+.si-l-s small{font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.si-st{font-style:normal;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text-dim)}
+.si-st.feito{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--text-strong)}
+.si-st.hoje{background:var(--tint-primary);color:var(--primary)}
+.si-st.faltou,.si-st.pulou{color:var(--text-mute)}
+.si-l-v{color:var(--text-mute);font-size:18px}
 .si-barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:12px 2px 0}
 .si-barra i{display:block;height:100%;border-radius:999px;background:var(--grad-primary,var(--primary))}
 .si-legs{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font-size:12.5px;color:var(--text-dim)}
@@ -30035,7 +30106,7 @@ ${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t
 #pf-mod.mod-current{flex-wrap:wrap;row-gap:10px} #pf-mod.mod-current > div[style*="flex:1"]{min-width:0} #pf-mod.mod-current .btn{white-space:nowrap;flex:0 0 auto;margin-left:auto}
 @media (max-width:360px){ .si-m{width:21px;height:21px} .si-n{font-size:10.5px} .si-dias{gap:2px} }
 `; document.head.appendChild(s); })();
-Object.assign(window, { mtSemanaIntegrada, mtSemanaCartaoHTML, mtSemanaCartao, mtInicioEvo, mtInicioEvoHTML, mtProgressoSecoes, mtInicioOrdemRC25 });
+Object.assign(window, { mtSiDia, mtSiAbrir, mtSemanaIntegrada, mtSemanaCartaoHTML, mtSemanaCartao, mtInicioEvo, mtInicioEvoHTML, mtProgressoSecoes, mtInicioOrdemRC25 });
 // =====================================================================
 // 9993. RC 25 — nova coleção de avatares (ilustração vetorial com volume)
 // ---------------------------------------------------------------------
@@ -30173,3 +30244,891 @@ s.textContent = `.ip-grade .ip-grp{grid-column:1/-1;margin:6px 2px 0;font-size:1
 .mt-av2{display:block;width:100%;height:100%;border-radius:50%}`;
 document.head.appendChild(s); })();
 Object.assign(window, { AVATARES_NOVOS, mtAvatarNovoSvg, mtAvatarNovoRotulo });
+// =====================================================================
+// 9994. RC 25.1 — revisão corretiva: temas, abertura, aniversário, semana, Desafios e acabamento
+// ---------------------------------------------------------------------
+// 1) TEMA "MetaTreino" (esmeralda) RETIRADO: quase igual ao Natal (fundo verde-escuro + dourado). Quem estava nele
+//    (no aparelho ou na conta) vai para o Zepp, que era o padrão antes da RC 25. Nada fica apontando para ele.
+// 2) TEMA CERTO, SEMPRE PELA CONTA (mtTemaResolve): depois que a conta responde, calcula o tema que deve valer
+//    (temporada só se a regra da temporada da CONTA mandar; senão a escolha da pessoa; senão o padrão) e aplica.
+//    Guarda em mt_tema_conf o que a conta confirmou (o index.html só abre direto no Natal com essa confirmação).
+// 3) ABERTURA NEUTRA: a montanha com a bandeira M em cores neutras (escura ou clara, conforme o tema do aparelho),
+//    sem cor de tema nem de temporada. A cena de Natal/Ano Novo só entra DEPOIS do passo 2, e só se o tema final for
+//    o da temporada (mtSazAberturaDecide, parte 990). Sem conta (tela de entrar), fica neutra.
+// =====================================================================
+
+// ---------- 1. tema MetaTreino retirado ----------
+const MT_TEMA_SAIU = { esmeralda:'zepp' };
+function mtTemaMigra(){
+  let mudou = false;
+  try{
+    ['metatreino_theme', 'metatreino_tema_fora_natal', 'mt_tema_conf'].forEach(k=>{ const v = localStorage.getItem(k); if(v && MT_TEMA_SAIU[v]) localStorage.setItem(k, MT_TEMA_SAIU[v]); });
+    const P = state && state.prefs;
+    if(P) ['tema', 'temaForaNatal', 'temaPremium'].forEach(k=>{ if(P[k] && MT_TEMA_SAIU[P[k]]){ P[k] = MT_TEMA_SAIU[P[k]]; mudou = true; } });
+    if(document.documentElement.getAttribute('data-theme') === 'esmeralda') applyTheme('zepp');
+  }catch(e){}
+  if(mudou && state && state.user) try{ saveData(); }catch(e){}
+  return mudou;
+}
+try{ delete THEMES.esmeralda; [typeof TEMAS_GRATIS !== 'undefined' && TEMAS_GRATIS, typeof TEMAS_NOTURNOS !== 'undefined' && TEMAS_NOTURNOS, typeof TEMA_ORDEM_CAD !== 'undefined' && TEMA_ORDEM_CAD].forEach(L=>{ if(Array.isArray(L)){ const i = L.indexOf('esmeralda'); if(i >= 0) L.splice(i, 1); } }); }catch(e){}
+mtTemaMigra();
+
+// ---------- 2. tema resolvido com a conta ----------
+// RC 26: a escolha feita NESTE aparelho também tem data (mt_tema_escolha). Se for mais nova que a da conta (a nuvem
+// ainda não recebeu — app fechado logo depois de escolher, ou sem internet), vale a do aparelho e ela sobe para a conta.
+function _mtEscolhaLocal(){ try{ const e = JSON.parse(localStorage.getItem('mt_tema_escolha') || 'null'); const u = typeof uidDados === 'function' ? uidDados() : null; return e && e.t && THEMES[e.t] && (!u || !e.uid || e.uid === u) ? e : null; }catch(e){ return null; } }
+if(typeof window.setTheme === 'function'){
+  const _stRC26 = window.setTheme;
+  window.setTheme = function(t){
+    try{
+      const gesto = (typeof mtGestoRecente === 'function' && mtGestoRecente()) || (navigator.userActivation && navigator.userActivation.isActive);
+      if(gesto && THEMES[normalizaTema(t)]){ const em = Date.now(); localStorage.setItem('mt_tema_escolha', JSON.stringify({ t:normalizaTema(t), em, uid:(typeof uidDados === 'function' ? uidDados() : null) })); if(state && state.prefs) state.prefs.temaEm = em; }
+    }catch(e){}
+    return _stRC26.apply(this, arguments);
+  };
+}
+function mtTemaEsperado(){
+  try{
+    const se = temporadaAtual(), cfg = _ttCfg();
+    // a regra da temporada (parte 990), lida da CONTA: entra sozinha no dia previsto, a não ser que a pessoa recuse
+    if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se])) return se;
+    let t = mtTemaManual();
+    const L = _mtEscolhaLocal();
+    if(L && (+L.em || 0) > (+((state.prefs || {}).temaEm) || 0) && L.t !== t){ t = L.t; try{ state.prefs.tema = L.t; state.prefs.temaEm = L.em; saveData(); }catch(e){} }
+    if(t && MT_TEMA_SAIU[t]) t = MT_TEMA_SAIU[t];
+    if(t && temaSazonal(t) && !temaVisivel(t)) t = temaForaNatal();
+    if(t && typeof temaLiberado === 'function' && !temaLiberado(t)) t = temaGratisDe(t);
+    if(t && THEMES[t]) return t;
+    const p = temaPadraoApp();
+    if(temaSazonal(p) && cfg && cfg.recusa){ const f = temaForaNatal(); return THEMES[f] && !temaSazonal(f) ? f : 'zepp'; }
+    return THEMES[p] ? p : 'zepp';
+  }catch(e){ return null; }
+}
+let _mtTemaResolvido = false;
+function mtTemaResolve(){
+  try{
+    if(!state || !state.user) return null;
+    mtTemaMigra();
+    const alvo = mtTemaEsperado(); if(!alvo) return null;
+    if(document.documentElement.getAttribute('data-theme') !== alvo) applyTheme(alvo);
+    try{ localStorage.setItem('mt_tema_conf', alvo); }catch(e){}
+    _mtTemaResolvido = true;
+    window.__mtSazAbertura = (typeof mtSazAberturaDecide === 'function') ? mtSazAberturaDecide() : '';
+    return alvo;
+  }catch(e){ console.log('tema (conta):', e); return null; }
+}
+mtGancho('bootAfterAuth', { depois(){ mtTemaResolve(); } });
+// o login pode terminar antes de esta parte carregar (os ganchos de bootAfterAuth não rodam): confere agora e logo depois
+try{ if(window.__mtOk && state && state.user) mtTemaResolve(); }catch(e){}
+setTimeout(()=>{ try{ if(!_mtTemaResolvido && state && state.user) mtTemaResolve(); }catch(e){} }, 1200);
+// sair da conta: a confirmação era desta conta
+mtGancho('doLogout', { antes(){ try{ localStorage.removeItem('mt_tema_conf'); localStorage.removeItem('mt_tema_escolha'); }catch(e){} } });
+
+// ---------- 3. abertura neutra ----------
+(function(){
+  try{
+    const ab = document.getElementById('mt-abertura'); if(!ab) return;
+    ab.classList.add(document.documentElement.classList.contains('tema-claro') ? 'ab-neutra-clara' : 'ab-neutra');
+  }catch(e){}
+})();
+
+(function(){ if(document.getElementById('rc251-css')) return; const s = document.createElement('style'); s.id = 'rc251-css';
+s.textContent = `
+/* abertura neutra: as mesmas formas, sem cor de tema */
+#mt-abertura{transition:opacity .6s ease,background-color .5s ease}
+#mt-abertura.ab-neutra{--bg:#0e1116;--text:#eceef2;--text-strong:#fff;--text-dim:#9aa0aa;--primary:#eceef2;--primary-2:#fff;background:#0e1116}
+#mt-abertura.ab-neutra-clara{--bg:#f4f5f8;--text:#1a1d23;--text-strong:#0b0d10;--text-dim:#5b616b;--primary:#1a1d23;--primary-2:#000;background:#f4f5f8}
+`; document.head.appendChild(s); })();
+
+// ---------- 4. aniversário ----------
+// Cartão mais sóbrio, nas cores do tema: vela fina com chama, três brilhos e a mensagem (mesmas frases da parte 97).
+// A apresentação animada acontece UMA vez no dia do aniversário (na conta: state.prefs.bday = {ano, visto, fechado});
+// depois o cartão fica parado e pode ser fechado no ✕ (some até o fim do dia). No desenho do Início, os balões
+// viraram brilhos em volta do cume (RC 26).
+// RC 26: no lugar da bandeirinha (parecia festa junina e uma ponta ficava solta no ar), brilhos discretos em volta
+// do cume e da bandeira — a comemoração fica no ponto mais alto do desenho, sem objeto pendurado.
+try{ if(typeof CENA === 'object') CENA.baloes = `<g class="c-acf bd-cume" style="opacity:.9"><path d="M321 5.4L322.01 7.99L324.6 9L322.01 10.01L321 12.6L319.99 10.01L317.4 9L319.99 7.99Z"/><path d="M361 22.2L361.78 24.22L363.8 25L361.78 25.78L361 27.8L360.22 25.78L358.2 25L360.22 24.22Z"/><path d="M309 22.8L309.62 24.38L311.2 25L309.62 25.62L309 27.2L308.38 25.62L306.8 25L308.38 24.38Z"/><path d="M368 5L368.56 6.44L370 7L368.56 7.56L368 9L367.44 7.56L366 7L367.44 6.44Z"/><path d="M344 31.4L344.45 32.55L345.6 33L344.45 33.45L344 34.6L343.55 33.45L342.4 33L343.55 32.55Z"/></g>`; }catch(e){}
+const BDAY3_ARTE = `<svg viewBox="0 0 48 48" class="bd3-arte" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="24" cy="24" r="22" class="bd3-anel"/>
+  <rect x="20.5" y="21" width="7" height="16" rx="1.6" class="bd3-vela"/>
+  <path d="M20.5 26.5l7-2.6M20.5 32l7-2.6" class="bd3-faixa"/>
+  <path d="M24 21v-3" class="bd3-pavio"/>
+  <path d="M24 17.6c-2-1.6-2-3.8 0-6.4 2 2.6 2 4.8 0 6.4z" class="bd3-chama"/>
+  <path d="M12 14l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z" class="bd3-b b1"/><path d="M36.5 11l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z" class="bd3-b b2"/><path d="M37 31l.6 1.3 1.3.6-1.3.6-.6 1.3-.6-1.3-1.3-.6 1.3-.6z" class="bd3-b b3"/>
+</svg>`;
+function _bdCfg(){ const a = new Date().getFullYear(); const c = (state.prefs && state.prefs.bday) || {}; return c.ano === a ? c : { ano:a }; }
+function _bdSalva(c){ try{ state.prefs = state.prefs || {}; state.prefs.bday = c; saveData(); }catch(e){} }
+function mtAniversarioFechar(){ const c = _bdCfg(); c.fechado = true; c.visto = true; _bdSalva(c); const k = $('card-birthday'); if(k) k.classList.add('bd3-fechado'); }
+window.mtAniversarioDesenha = function(){
+  try{
+    const card = $('card-birthday'); if(!card) return;
+    if(card.classList.contains('hidden')){ card.classList.remove('bd3-fechado'); return; }
+    const c = _bdCfg();
+    if(c.fechado){ card.classList.add('bd3-fechado'); return; }
+    card.classList.remove('bd3-fechado');
+    const prof = state.user && state.user.profile;
+    const nome = String((prof && prof.nickname) || (state.user && state.user.name) || '').trim().split(/\s+/)[0] || 'atleta';
+    const total = mtHist().length, i = new Date().getFullYear() % 5;
+    const n = `${total} ${total === 1 ? 'treino registrado' : 'treinos registrados'}`;
+    const msg = total > 0 ? BDAY2_COM[i](n) : BDAY2_SEM[i]();
+    const txt = msg.charAt(0).toUpperCase() + msg.slice(1), chave = nome + '|' + txt;
+    if(card.dataset.bd3 === chave && $('bday-title')){ const m = $('bday-msg'); if(m && m.textContent !== txt) m.textContent = txt; return; }
+    const anima = !c.visto;
+    card.dataset.bd3 = chave; card.className = 'card bd3-card' + (anima ? ' bd3-anim' : ''); card.removeAttribute('style'); delete card.dataset.bd2;
+    card.innerHTML = `${BDAY3_ARTE}<div class="bd3-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><span id="bday-title" hidden></span><p id="bday-msg">${mtEsc(txt)}</p></div>
+      <button type="button" class="bd3-x" aria-label="Fechar o cartão de aniversário" onclick="event.stopPropagation();mtAniversarioFechar()">✕</button>`;
+    if(anima){ c.visto = true; _bdSalva(c); }
+  }catch(e){ console.log('aniversário (RC 25.1):', e); }
+};
+(function(){ if(document.getElementById('rc251-bday-css')) return; const s = document.createElement('style'); s.id = 'rc251-bday-css';
+s.textContent = `
+#card-birthday.bd3-card{position:relative;display:flex;align-items:center;gap:14px;padding:16px 44px 16px 16px;border-radius:20px;overflow:hidden;
+  background:radial-gradient(120% 140% at 100% 0%,var(--tint-primary,rgba(255,255,255,.06)) 0%,transparent 60%),var(--surface);border:1px solid var(--line-primary,var(--border));box-shadow:none}
+#card-birthday.bd3-fechado{display:none!important}
+.bd3-arte{flex:0 0 52px;width:52px;height:52px}
+.bd3-anel{stroke:var(--line-primary,var(--border));stroke-width:1.2}
+.bd3-vela{fill:var(--surface-2,var(--surface));stroke:var(--primary);stroke-width:1.4}
+.bd3-faixa{stroke:var(--primary);stroke-width:1.1;opacity:.55}
+.bd3-pavio{stroke:var(--text-dim);stroke-width:1.2}
+.bd3-chama{fill:var(--primary-2,var(--primary));stroke:none;transform-box:fill-box;transform-origin:50% 100%}
+.bd3-b{fill:var(--primary);stroke:none;opacity:.7;transform-box:fill-box;transform-origin:center}
+.bd3-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.bd3-tx small{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-mute)}
+.bd3-tx b{font:800 19px/1.2 Outfit,system-ui,sans-serif;color:var(--text-strong);letter-spacing:-.01em}
+.bd3-tx b span{color:var(--primary)}
+.bd3-tx p{margin:2px 0 0;font-size:13.5px;line-height:1.45;color:var(--text-dim)}
+.bd3-x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--text-mute);font-size:14px;cursor:pointer}
+/* a apresentação (uma vez no dia): entra, a chama acende e os brilhos piscam duas vezes — ~1,6 s */
+.bd3-anim{animation:bd3Entra .5s ease-out both}
+.bd3-anim .bd3-chama{animation:bd3Chama 1.2s .35s ease-out both}
+.bd3-anim .bd3-b{animation:bd3Brilho .7s ease-in-out 2 both} .bd3-anim .b2{animation-delay:.2s} .bd3-anim .b3{animation-delay:.4s}
+.bd3-anim .bd3-tx b span{animation:bd3Nome .8s .3s ease-out both}
+@keyframes bd3Entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes bd3Chama{0%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
+@keyframes bd3Brilho{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes bd3Nome{from{opacity:.2}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bd3-anim,.bd3-anim *{animation:none!important}}
+.bd-cume path{transform-box:fill-box;transform-origin:center;animation:bd3Brilho 1.4s ease-in-out 2 both}
+.bd-cume path:nth-child(2){animation-delay:.25s}.bd-cume path:nth-child(3){animation-delay:.5s}.bd-cume path:nth-child(4){animation-delay:.75s}.bd-cume path:nth-child(5){animation-delay:1s}
+@media (prefers-reduced-motion:reduce){.bd-cume path{animation:none!important}}
+`; document.head.appendChild(s); })();
+
+// ---------- 5. aba Desafios: o número só conta o que está de fato pendente ----------
+// Auditoria (RC 25.1). O número da aba = conquistas novas (state.conqPend, da conta) + resumos de desafio mensal
+// encerrado não vistos (state.desafiosEncerrados[].visto, da conta) + "desafio do mês novo" (mtEventoNovo).
+// Problemas achados: (a) o "desafio novo" era marcado como visto só NO APARELHO (localStorage mt_chal_visto, que
+// ainda é apagado ao sair da conta) → voltava em outro aparelho e depois de sair/entrar; (b) a bolinha antiga
+// (#tab-dot-chal) ainda era ligada pelo cartão do Início (parte 01) — dois indicadores calculados por regras
+// diferentes; (c) conquistas que saíram do app (RC 22) ou sem conquista correspondente podiam ficar na fila sem
+// aparecer em lugar nenhum; (d) os itens pendentes não apareciam na própria aba (só dentro de "Conquistas").
+// Correções: visto do desafio na CONTA (state.prefs.chalVistos, com o do aparelho como reserva); entrar na aba
+// marca o desafio atual como visto; bolinha antiga desligada; fila limpa só do que não existe mais (nada que
+// possa ser mostrado é apagado); faixa "Novidades" no topo da aba com cada item pendente (tocar abre e marca).
+const CHAL_VISTOS_MAX = 24;
+function _chalVistos(){ const v = state && state.prefs && state.prefs.chalVistos; return Array.isArray(v) ? v : []; }
+window.mtEventoNovo = function(){
+  try{
+    const e = eventoPrincipal(); if(!e) return null;
+    if(_chalVistos().includes(e.key)) return null;
+    if(mtLS('mt_chal_visto') === e.key){ mtChalMarcaVisto(e.key, false); return null; }   // visto antes desta versão (só no aparelho)
+    return e;
+  }catch(err){ return null; }
+};
+function mtChalMarcaVisto(key, salvar){
+  try{
+    if(!key || !state) return false;
+    const v = _chalVistos(); if(v.includes(key)) return false;
+    state.prefs = state.prefs || {}; state.prefs.chalVistos = v.concat(key).slice(-CHAL_VISTOS_MAX);
+    try{ mtLS('mt_chal_visto', key); }catch(e){}
+    if(salvar !== false && state.user) saveData();
+    return true;
+  }catch(e){ return false; }
+}
+function mtConqPendLimpa(){
+  try{
+    if(!state || !Array.isArray(state.conqPend)) return 0;
+    const sairam = (typeof MT_CONQ_SAIRAM !== 'undefined' && MT_CONQ_SAIRAM) ? MT_CONQ_SAIRAM : [];
+    const saiu = id=>(Array.isArray(sairam) ? sairam.includes(id) : !!sairam[id]);
+    const antes = state.conqPend.length;
+    state.conqPend = state.conqPend.filter(p=>p && p.k && !(p.tid && (!TROPHIES.some(t=>t.id === p.tid) || saiu(p.tid))) && !(p.kind === 'trofeu' && !p.tid));
+    return antes - state.conqPend.length;
+  }catch(e){ return 0; }
+}
+function mtDesafiosNovidades(){
+  try{
+    const root = $('chal-root'); if(!root) return;
+    let box = $('chal-novidades');
+    const P = cqPendentes(), itens = P.itens.slice().reverse(), meses = P.meses;
+    if(!itens.length && !meses.length){ if(box) box.remove(); return; }
+    if(!box){ box = document.createElement('section'); box.id = 'chal-novidades'; box.className = 'card chal-nov'; root.prepend(box); }
+    const n = itens.length + meses.length;
+    const nome = p=>{ const t = p.tid ? TROPHIES.find(x=>x.id === p.tid) : null; return (t && t.name) || p.nome || 'Conquista'; };
+    const tipo = p=>({ trofeu:'Conquista', secreto:'Segredo revelado', medalha:'Medalha do mês', marco:'Marco', evento:'Desafio concluído' }[p.kind] || 'Novidade');
+    box.innerHTML = `<div class="chal-nov-t"><b>Novidades</b><span>${n}</span></div>
+      ${meses.map(d=>`<button type="button" class="chal-nov-l" onclick="openTrophies()"><span class="chal-nov-k">Desafio do mês encerrado</span><span class="chal-nov-n">${mtEsc((d.tema && d.tema.nome) || 'Resumo do mês')}</span><i aria-hidden="true">›</i></button>`).join('')}
+      ${itens.slice(0, 5).map(p=>`<button type="button" class="chal-nov-l" onclick="cqVerNova('${mtEsc(p.k).replace(/'/g, "\\'")}')"><span class="chal-nov-k">${tipo(p)}</span><span class="chal-nov-n">${mtEsc(nome(p))}</span><i aria-hidden="true">›</i></button>`).join('')}
+      ${itens.length > 5 ? `<button type="button" class="chal-nov-l mais" onclick="openTrophies()"><span class="chal-nov-n">Ver todas as ${itens.length} conquistas novas</span><i aria-hidden="true">›</i></button>` : ''}`;
+  }catch(e){ console.log('desafios (novidades):', e); }
+}
+function mtDesafiosEntrou(){
+  try{ const e = eventoPrincipal(); if(e) mtChalMarcaVisto(e.key); }catch(e){}
+  try{ if(mtConqPendLimpa()) saveData(); }catch(e){}
+  try{ mtDesafiosNovidades(); cqIndicadores(); }catch(e){}
+}
+mtGancho('goTab', { depois(t){ if(t === 'challenges') setTimeout(mtDesafiosEntrou, 0); } });
+mtGancho('renderChallenges', { depois(){ try{ if(document.getElementById('scr-challenges') && document.getElementById('scr-challenges').classList.contains('active')) mtDesafiosEntrou(); else mtDesafiosNovidades(); }catch(e){} } });
+mtGancho('bootAfterAuth', { depois(){ try{ if(mtConqPendLimpa()) saveData(); cqIndicadores(); }catch(e){} } });
+mtGancho('cqMarcaVista', { depois(){ try{ mtDesafiosNovidades(); }catch(e){} } });
+(function(){ if(document.getElementById('rc251-chal-css')) return; const s = document.createElement('style'); s.id = 'rc251-chal-css';
+s.textContent = `#tab-dot-chal{display:none!important}
+.chal-nov{padding:12px 12px 6px;border:1px solid var(--line-primary,var(--border));margin-bottom:14px}
+.chal-nov-t{display:flex;align-items:center;gap:8px;margin:0 4px 6px}
+.chal-nov-t b{font-size:15px;color:var(--text-strong)}
+.chal-nov-t span{min-width:22px;height:22px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;background:var(--danger,#e5484d);color:#fff;font-size:12px;font-weight:800}
+.chal-nov-l{display:grid;grid-template-columns:1fr auto;grid-template-areas:"k v" "n v";align-items:center;width:100%;min-height:48px;padding:8px 6px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.chal-nov-l:first-of-type{border-top:0}
+.chal-nov-k{grid-area:k;font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--primary)}
+.chal-nov-n{grid-area:n;font-size:14.5px;font-weight:700;color:var(--text-strong)}
+.chal-nov-l.mais .chal-nov-n{grid-row:1 / span 2;color:var(--primary)}
+.chal-nov-l i{grid-area:v;font-style:normal;color:var(--text-mute);font-size:18px}`;
+document.head.appendChild(s); })();
+
+// ---------- 6. acabamento visual (revisão geral) ----------
+// • Números: a fonte de código (JetBrains Mono) nos valores dos cartões destoava do resto do app (Outfit) e
+//   fazia "26 h 00 min" quebrar linha; agora a mesma fonte do app, com algarismos de largura fixa (alinham igual).
+// • Evolução (Progresso): as 6 opções de gráfico ocupavam 4 linhas; agora uma linha que rola para o lado.
+// • Desafios: o subtítulo "Missões" no mesmo estilo dos outros títulos de seção.
+// • Fim das telas: espaço para o botão do assistente não cobrir a última linha.
+(function(){ if(document.getElementById('rc251-vis-css')) return; const s = document.createElement('style'); s.id = 'rc251-vis-css';
+s.textContent = `
+.mono,.chip.mono,.stat-val,.stat-mini-val,.rec-val,.qs-v,.ev-mv,.ex-meta{font-family:Outfit,system-ui,-apple-system,sans-serif!important;font-variant-numeric:tabular-nums;letter-spacing:0}
+.stat-val{font-weight:800}
+#perf-resumo .stat-val,#perf-resumo .stat-mini-val{white-space:nowrap;font-size:clamp(14px,4.2vw,22px)}
+#perf-evo .evo-chips{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px;mask-image:linear-gradient(90deg,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}
+#perf-evo .evo-chips::-webkit-scrollbar{display:none}
+#perf-evo .evo-chips .nxchip{flex:0 0 auto;white-space:nowrap}
+#scr-challenges .chal-sub{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 2px 8px}
+.screen.active .wrap::after{content:"";display:block;order:9999;height:56px}
+`; document.head.appendChild(s); })();
+
+Object.assign(window, { mtTemaMigra, mtChalMarcaVisto, mtConqPendLimpa, mtDesafiosNovidades, mtAniversarioFechar, mtTemaEsperado, mtTemaResolve, MT_TEMA_SAIU });
+// =====================================================================
+// 9995. RC 26 — Metas de desempenho (força e corrida) e "Seu progresso" no Início
+// ---------------------------------------------------------------------
+// METAS: o aluno escolhe
+//   • FORÇA — um exercício e a força estimada que quer alcançar (1RM estimado pela fórmula de Epley, a mesma da
+//     "Sua evolução", só com séries de 1 a 12 repetições). Mostra o ponto de partida, o valor de hoje (a melhor
+//     das 3 últimas sessões) e a carga de trabalho equivalente (ex.: "≈ 70 kg × 8").
+//   • CORRIDA — uma distância (5, 10, 21,1 ou 42,2 km) e o tempo-alvo. O tempo de hoje é o melhor tempo
+//     EQUIVALENTE das corridas recentes (fórmula de Riegel, expoente 1,06; só corridas de 40% a 150% da distância
+//     e de 3 km ou mais) — assim um treino de 7 km já diz algo sobre os 10 km. O recorde real aparece junto.
+//   • PESO — a meta de peso que já existia (RC 21) aparece na mesma lista; continua sendo editada no Perfil.
+// PREVISÃO (Premium, recurso "metasPrevisao"): reta pelos pontos (uma medida por semana, a melhor) desde que haja
+//   4 pontos ou mais em 3 semanas ou mais. Diz a data provável no ritmo atual, se fica dentro do prazo e a
+//   confiança (boa: 6+ pontos e a reta explica bem os pontos; senão, baixa). Sem tendência de melhora, diz isso.
+//   No Básico: a meta, o progresso e o gráfico; a previsão aparece bloqueada.
+// Dados: state.metasDesempenho = [{ id, tipo:'forca'|'corrida', ex, nome, km, alvo, ini:{v, em}, prazo, criadaEm,
+//   concluidaEm }] — poucos itens, no documento principal (sem lista dentro de lista). Até 8 metas ativas.
+// INÍCIO: o cartão "Sua evolução e meta" virou "Seu progresso": a meta principal (com barra), o exercício que mais
+// evoluiu e o peso (valor + variação). O cartão separado do peso (gráfico solto, que repetia o do Perfil) sai do
+// padrão do Início — uma vez, para todos; quem quiser volta com ele em "Personalizar início".
+// =====================================================================
+MT_RECURSOS.metasPrevisao = { nome:'Previsão das metas (quando você deve chegar lá)', desc:'No ritmo dos seus registros, a data provável de alcançar cada meta de força e de corrida, e se cabe no prazo.' };
+const MD_DIA = 86400000, MD_MAX = 8;
+const MD_DIST = [{ km:5, nome:'5 km' }, { km:10, nome:'10 km' }, { km:21.0975, nome:'Meia maratona' }, { km:42.195, nome:'Maratona' }];
+function mdLista(){ return Array.isArray(state.metasDesempenho) ? state.metasDesempenho : (state.metasDesempenho = []); }
+const mdAtivas = ()=>mdLista().filter(m=>!m.concluidaEm);
+const _mdKg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
+function mdTempo(min){ if(!(min > 0)) return '—'; const s = Math.round(min * 60), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(ss).padStart(2, '0'); }
+function mdLeTempo(t){ const p = String(t || '').trim().split(':').map(x=>+x); if(p.some(x=>isNaN(x)) || p.length < 2 || p.length > 3) return 0; const [h, m, s] = p.length === 3 ? p : [0, p[0], p[1]]; if(s >= 60 || (p.length === 3 && m >= 60)) return 0; return h * 60 + m + s / 60; }
+const _mdData = t=>new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' }).replace('.', '');
+const _mdMes = t=>new Date(t).toLocaleDateString('pt-BR', { month:'long', year:'numeric' });
+const _mdDistNome = km=>{ const d = MD_DIST.find(x=>Math.abs(x.km - km) < 0.01); return d ? d.nome : String(km).replace('.', ',') + ' km'; };
+
+// ---------- séries (um ponto por sessão; para a previsão, o melhor de cada semana) ----------
+function mdSerieForca(ex){
+  try{
+    const L = (mtEvFonte().prog[ex] || []).filter(p=>p && p.sets && p.sets.length).slice().sort((a,b)=>a.date - b.date);
+    return L.map(p=>{ const m = _evMelhor(p); return m ? { t:+p.date, v:Math.round(m.v * 10) / 10, kg:m.kg, reps:m.reps } : null; }).filter(Boolean);
+  }catch(e){ return []; }
+}
+function mdSerieCorrida(km){
+  try{
+    const H = (state.modules.run && state.modules.run.history) || [];
+    return H.filter(r=>_ehCorrida(r) && +r.distance >= Math.max(3, km * 0.4) && +r.distance <= km * 1.5 && +r.duration > 0 && !(r.imp && r.imp.valido === false))
+      .map(r=>({ t:+r.at, v:Math.round(+r.duration * Math.pow(km / +r.distance, 1.06) * 100) / 100, km:+r.distance, min:+r.duration }))
+      .sort((a,b)=>a.t - b.t);
+  }catch(e){ return []; }
+}
+function mdSerie(m){ return m.tipo === 'forca' ? mdSerieForca(m.ex) : mdSerieCorrida(m.km); }
+const mdMelhor = (m, a, b)=>m.tipo === 'forca' ? Math.max(a, b) : Math.min(a, b);
+// valor de hoje: a melhor das 3 últimas medidas (o mesmo critério da "Sua evolução")
+function mdAtual(m, S){ S = S || mdSerie(m); if(!S.length) return null; return S.slice(-3).reduce((x, p)=>x == null ? p.v : mdMelhor(m, x, p.v), null); }
+function mdProgresso(m, atual){
+  if(atual == null || !m.ini || m.ini.v == null) return 0;
+  const tot = m.alvo - m.ini.v, feito = atual - m.ini.v;
+  if(!tot) return 100;
+  return Math.max(0, Math.min(100, Math.round(feito / tot * 100)));
+}
+const mdAlcancou = (m, atual)=>atual != null && (m.tipo === 'forca' ? atual >= m.alvo : atual <= m.alvo);
+// previsão: reta pelos melhores valores de cada semana desde a criação da meta (ou das últimas 8 semanas, se a meta é nova)
+function mdPrevisao(m, S){
+  S = S || mdSerie(m);
+  const desde = Math.min(m.criadaEm || Date.now(), Date.now() - 56*MD_DIA);
+  const sem = {}; S.filter(p=>p.t >= desde).forEach(p=>{ const k = Math.floor(p.t / (7*MD_DIA)); if(!sem[k] || mdMelhor(m, p.v, sem[k].v) === p.v && p.v !== sem[k].v) sem[k] = p; });
+  const P = Object.values(sem).sort((a,b)=>a.t - b.t);
+  if(P.length < 4 || P[P.length-1].t - P[0].t < 21*MD_DIA) return { ok:false, pontos:P.length, motivo:`A previsão precisa de 4 semanas com registro em 3 semanas ou mais (agora: ${P.length}).` };
+  const n = P.length, xs = P.map(p=>(p.t - P[0].t) / MD_DIA), ys = P.map(p=>p.v);
+  const mx = xs.reduce((a,b)=>a + b, 0) / n, my = ys.reduce((a,b)=>a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0; xs.forEach((x, i)=>{ sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; syy += (ys[i] - my) ** 2; });
+  const a = sxx ? sxy / sxx : 0, b = my - a * mx, r2 = (sxx && syy) ? (sxy * sxy) / (sxx * syy) : 0;
+  const melhora = m.tipo === 'forca' ? a > 0.0005 : a < -0.0005;
+  const conf = n >= 6 && r2 >= 0.5 ? 'boa' : 'baixa';
+  if(!melhora) return { ok:true, pontos:n, a, b, t0:P[0].t, r2, conf, semTendencia:true };
+  const dias = (m.alvo - b) / a; const quando = P[0].t + dias * MD_DIA;
+  const longe = quando - Date.now() > 540*MD_DIA;
+  return { ok:true, pontos:n, a, b, t0:P[0].t, r2, conf, quando:Math.max(quando, Date.now()), longe, noPrazo: m.prazo ? quando <= m.prazo : null };
+}
+// texto da previsão
+function mdPrevisaoTxt(m, PV){
+  if(!PV) return '';
+  if(!PV.ok) return PV.motivo;
+  if(PV.semTendencia) return 'No ritmo das últimas semanas, ainda não há tendência de melhora. Normal em fases de manutenção ou depois de pausas.';
+  if(PV.longe) return 'No ritmo atual, levaria mais de um ano e meio. Vale rever o alvo ou dividir em etapas.';
+  let t = `No ritmo atual, por volta de <b>${_mdMes(PV.quando)}</b>`;
+  if(PV.noPrazo === true) t += ' — dentro do prazo';
+  else if(PV.noPrazo === false) t += ` — depois do prazo (${_mdData(m.prazo)})`;
+  return t + `. Confiança ${PV.conf === 'boa' ? 'boa' : 'baixa (poucos registros ou bastante variação)'}.`;
+}
+
+// ---------- estado de cada meta (com a meta de peso da RC 21 junto) ----------
+function mdItens(){
+  const out = mdAtivas().map(m=>{ const S = mdSerie(m), at = mdAtual(m, S); return { m, S, atual:at, pct:mdProgresso(m, at) }; });
+  try{ const P = mtMetaPesoStatus(); if(P) out.push({ peso:true, P, pct:P.pct }); }catch(e){}
+  return out;
+}
+// a meta "principal" (Início): a de prazo mais próximo; sem prazo, a mais adiantada
+function mdPrincipal(){
+  const L = mdItens(); if(!L.length) return null;
+  return L.slice().sort((x, y)=>{ const px = x.peso ? x.P.m.ate : x.m.prazo, py = y.peso ? y.P.m.ate : y.m.prazo; if(px && py) return px - py; if(px) return -1; if(py) return 1; return y.pct - x.pct; })[0];
+}
+// meta alcançada: marca, avisa uma vez e vai para "Concluídas"
+function mdConfere(){
+  let mudou = false;
+  mdAtivas().forEach(m=>{ const at = mdAtual(m); if(mdAlcancou(m, at)){ m.concluidaEm = Date.now(); m.final = at; mudou = true; try{ toast(`🎯 Meta alcançada: ${m.tipo === 'forca' ? `${m.nome} — ${_mdKg(m.alvo)} kg` : `${_mdDistNome(m.km)} em ${mdTempo(m.alvo)}`}`); }catch(e){} } });
+  if(mudou){ const L = mdLista(), conc = L.filter(m=>m.concluidaEm); if(conc.length > 20) state.metasDesempenho = L.filter(m=>!m.concluidaEm).concat(conc.slice(-20)); try{ saveData(); }catch(e){} }
+  return mudou;
+}
+
+// ---------- desenho ----------
+function _mdTitulo(m){ return m.tipo === 'forca' ? mtEsc(m.nome || 'Exercício') : _mdDistNome(m.km); }
+function _mdValor(m, v){ return v == null ? '—' : m.tipo === 'forca' ? _mdKg(v) + ' kg' : mdTempo(v); }
+function _mdLinha(it){
+  if(it.peso){ const P = it.P; return `<button type="button" class="md-l" onclick="goTab('profile')"><span class="md-ico peso">${_icoHtml('target')}</span>
+    <span class="md-t"><b>Peso</b><small>${_mdKg(P.atual)} → ${_mdKg(P.m.kg)} kg${P.status === 'Meta atingida' ? ' · atingida' : P.m.ate ? ` · até ${_mdData(P.m.ate)}` : ''}</small><span class="md-bar"><i style="width:${P.pct}%"></i></span></span><span class="md-p">${P.pct}%</span></button>`; }
+  const m = it.m;
+  return `<button type="button" class="md-l" onclick="mdVer('${m.id}')"><span class="md-ico ${m.tipo}">${_icoHtml(m.tipo === 'forca' ? 'dumbbell' : 'run')}</span>
+    <span class="md-t"><b>${_mdTitulo(m)}</b><small>${_mdValor(m, it.atual)} → <strong>${_mdValor(m, m.alvo)}</strong>${m.prazo ? ` · até ${_mdData(m.prazo)}` : ''}</small><span class="md-bar"><i style="width:${it.pct}%"></i></span></span><span class="md-p">${it.pct}%</span></button>`;
+}
+function mdCartaoHTML(){
+  const L = mdItens(), conc = mdLista().filter(m=>m.concluidaEm).length;
+  return `<div class="md-cab"><h3>Suas metas</h3>${mdAtivas().length < MD_MAX ? `<button type="button" class="md-nova" onclick="mdNova()">+ Nova meta</button>` : ''}</div>
+    ${L.length ? L.map(_mdLinha).join('') : `<p class="md-vazio">Escolha um alvo de força (ex.: supino) ou de corrida (ex.: 5 km em 25 min). O app acompanha pelos seus registros${mtTem('metasPrevisao') ? ' e diz quando você deve chegar lá' : ''}.</p>`}
+    ${conc ? `<button type="button" class="md-conc" onclick="mdConcluidas()">Concluídas (${conc}) ›</button>` : ''}`;
+}
+function mdCartao(){
+  try{
+    const wrap = document.querySelector('#scr-perf .wrap'); if(!wrap) return;
+    mdConfere();
+    let el = $('mt-metas'); if(!el){ el = document.createElement('section'); el.id = 'mt-metas'; el.className = 'card md-card'; wrap.prepend(el); }
+    el.innerHTML = mdCartaoHTML();
+  }catch(e){ console.log('metas (cartão):', e); }
+}
+mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(mdCartao, 20); } });
+if(typeof window.renderPerf === 'function') mtGancho('renderPerf', { depois(){ setTimeout(mdCartao, 0); } });
+
+// gráfico pequeno: pontos, linha do alvo e (Premium) a reta da tendência
+function mdGraficoSVG(m, S, PV){
+  const pts = S.filter(p=>p.t >= Date.now() - 120*MD_DIA); if(pts.length < 2) return '';
+  const W = 300, H = 120, pad = 10;
+  const t0 = pts[0].t, t1 = Math.max(pts[pts.length-1].t, PV && PV.quando && !PV.longe ? Math.min(PV.quando, Date.now() + 120*MD_DIA) : 0, m.prazo || 0) || pts[pts.length-1].t;
+  const vs = pts.map(p=>p.v).concat([m.alvo]); let lo = Math.min(...vs), hi = Math.max(...vs); const d = (hi - lo) || 1; lo -= d * 0.12; hi += d * 0.12;
+  const X = t=>pad + (t - t0) / Math.max(1, t1 - t0) * (W - 2*pad), Y = v=>m.tipo === 'forca' ? H - pad - (v - lo) / (hi - lo) * (H - 2*pad) : pad + (v - lo) / (hi - lo) * (H - 2*pad);
+  const linha = pts.map((p, i)=>`${i ? 'L' : 'M'}${X(p.t).toFixed(1)} ${Y(p.v).toFixed(1)}`).join('');
+  let tend = '';
+  if(PV && PV.ok && !PV.semTendencia && mtTem('metasPrevisao')){ const ya = PV.b + PV.a * ((t0 - PV.t0) / MD_DIA), yb = PV.b + PV.a * ((t1 - PV.t0) / MD_DIA); tend = `<path class="md-g-tend" d="M${X(t0).toFixed(1)} ${Y(ya).toFixed(1)}L${X(t1).toFixed(1)} ${Y(yb).toFixed(1)}"/>`; }
+  return `<svg class="md-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico da meta: ${pts.length} registros nos últimos 4 meses">
+    <path class="md-g-alvo" d="M${pad} ${Y(m.alvo).toFixed(1)}H${W - pad}"/><text class="md-g-tx" x="${W - pad}" y="${(Y(m.alvo) - 4).toFixed(1)}" text-anchor="end">meta ${_mdValor(m, m.alvo)}</text>
+    ${tend}<path class="md-g-lin" d="${linha}"/>${pts.map(p=>`<circle class="md-g-pt" cx="${X(p.t).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.6"/>`).join('')}
+    ${m.prazo && m.prazo <= t1 ? `<path class="md-g-prazo" d="M${X(m.prazo).toFixed(1)} ${pad}V${H - pad}"/>` : ''}</svg>`;
+}
+function mdVer(id){
+  const m = mdLista().find(x=>x.id === id); if(!m) return;
+  const S = mdSerie(m), at = mdAtual(m, S), pct = mdProgresso(m, at), PV = mdPrevisao(m, S), prem = mtTem('metasPrevisao');
+  const ult = S[S.length-1];
+  let hoje = '';
+  if(m.tipo === 'forca' && ult) hoje = `Na última sessão, a melhor série: ${_mdKg(ult.kg)} kg × ${ult.reps}. Para ${_mdKg(m.alvo)} kg estimados, por exemplo: ${_mdKg(m.alvo / (1 + 8/30))} kg × 8 ou ${_mdKg(m.alvo / (1 + 5/30))} kg × 5.`;
+  if(m.tipo === 'corrida'){ let rec = null; try{ rec = rRecordesDe((state.modules.run.history||[]))[({5:'5', 10:'10', 21.0975:'21', 42.195:'42'})[m.km]]; }catch(e){} hoje = `Tempo equivalente pelas corridas recentes${ult ? ` (a última: ${String(ult.km).replace('.', ',')} km em ${mdTempo(ult.min)})` : ''}.${rec ? ` Recorde real nessa distância: ${mdTempo(rec.min)}.` : ''}`; }
+  $('modal-inner').innerHTML = `<div class="md-ver">
+    <div class="md-ver-top"><span class="md-ico ${m.tipo}">${_icoHtml(m.tipo === 'forca' ? 'dumbbell' : 'run')}</span><div><small>${m.tipo === 'forca' ? 'Meta de força (estimada)' : 'Meta de corrida'}</small><h3>${_mdTitulo(m)}: ${_mdValor(m, m.alvo)}</h3></div></div>
+    <div class="md-ver-nums"><div><small>Início</small><b>${_mdValor(m, m.ini && m.ini.v)}</b></div><div><small>Hoje</small><b>${_mdValor(m, at)}</b></div><div><small>Meta</small><b>${_mdValor(m, m.alvo)}</b></div></div>
+    <div class="md-bar grande"><i style="width:${pct}%"></i></div><p class="md-ver-p">${pct}% do caminho${m.prazo ? ` · prazo ${_mdData(m.prazo)}` : ' · sem prazo'}</p>
+    ${mdGraficoSVG(m, S, PV)}
+    <p class="md-ver-tx">${hoje || 'Ainda sem registros que sirvam para esta meta.'}</p>
+    <div class="md-prev ${prem ? '' : 'bloq'}"><b>${_icoHtml('chart')} Previsão</b><p>${prem ? mdPrevisaoTxt(m, PV) : 'No Premium: a data provável de alcançar esta meta no ritmo dos seus registros e se cabe no prazo.'}</p></div>
+    <div class="md-ver-bts"><button type="button" class="btn btn-ghost" onclick="mdNova('${m.tipo}','${m.id}')">Editar</button><button type="button" class="btn btn-ghost md-x" onclick="mdExcluir('${m.id}')">Excluir</button></div>
+    <button type="button" class="btn btn-primary btn-block" onclick="closeModal()">Fechar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+function mdConcluidas(){
+  const L = mdLista().filter(m=>m.concluidaEm).slice().reverse();
+  $('modal-inner').innerHTML = `<h3>Metas concluídas</h3>${L.map(m=>`<div class="md-l done"><span class="md-ico ${m.tipo}">${_icoHtml('check')}</span><span class="md-t"><b>${_mdTitulo(m)}: ${_mdValor(m, m.alvo)}</b><small>alcançada em ${_mdData(m.concluidaEm)}${m.ini && m.ini.em ? ` · começou em ${_mdData(m.ini.em)}` : ''}</small></span></div>`).join('') || '<p class="md-vazio">Nenhuma ainda.</p>'}
+    <button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button>`;
+  $('modal-back').classList.add('on');
+}
+function mdExcluir(id){
+  const m = mdLista().find(x=>x.id === id); if(!m) return;
+  if(!confirm(`Excluir a meta "${m.tipo === 'forca' ? m.nome : _mdDistNome(m.km)}"? Os seus registros de treino não mudam.`)) return;
+  state.metasDesempenho = mdLista().filter(x=>x.id !== id); saveData(); closeModal(); mdCartao(); try{ mtInicioEvo(); }catch(e){}
+}
+
+// ---------- criar / editar ----------
+let _md = null;
+function _mdExercicios(){
+  const prog = (()=>{ try{ return mtEvFonte().prog; }catch(e){ return {}; } })(); const vistos = new Set(); const out = [];
+  try{ (state.modules.lift.plan.workouts||[]).forEach(w=>(w.exercises||[]).forEach(e=>{ if(vistos.has(e.id)) return; try{ if(typeof exUsaTempo === 'function' && exUsaTempo(e.id)) return; }catch(_){} vistos.add(e.id); out.push({ id:e.id, nome:e.name }); })); }catch(e){}
+  Object.keys(prog).forEach(id=>{ if(vistos.has(id)) return; try{ if(typeof exUsaTempo === 'function' && exUsaTempo(id)) return; }catch(_){} vistos.add(id); out.push({ id, nome:_evNome(id) || id }); });
+  return out.map(x=>{ const S = mdSerieForca(x.id); return Object.assign(x, { n:S.length, atual:mdAtual({ tipo:'forca' }, S) }); }).sort((a,b)=>b.n - a.n || a.nome.localeCompare(b.nome));
+}
+function mdNova(tipo, id){
+  const ed = id ? mdLista().find(x=>x.id === id) : null;
+  if(!ed && mdAtivas().length >= MD_MAX) return toast(`Até ${MD_MAX} metas ao mesmo tempo. Conclua ou exclua uma antes.`);
+  _md = ed ? { id:ed.id, tipo:ed.tipo, ex:ed.ex, km:ed.km, alvo:ed.alvo, prazo:ed.prazo || null } : { tipo:tipo || 'forca', ex:null, km:5, alvo:null, prazo:null };
+  _mdTela();
+}
+function _mdSugestao(){
+  if(_md.tipo === 'forca'){ const e = _mdExercicios().find(x=>x.id === _md.ex); return e && e.atual ? Math.round(e.atual * 1.07 / 2.5) * 2.5 : null; }
+  const at = mdAtual({ tipo:'corrida' }, mdSerieCorrida(_md.km)); return at ? Math.floor(at * 0.96 * 60 / 15) * 15 / 60 : null;
+}
+function _mdTela(){
+  const t = _md.tipo, novo = !_md.id;
+  let corpo = '';
+  if(t === 'forca'){
+    const L = _mdExercicios(); if(!_md.ex && L.length) _md.ex = L[0].id;
+    const e = L.find(x=>x.id === _md.ex);
+    corpo = `<label class="md-lb">Exercício</label><select class="input" onchange="_md.ex=this.value;_md.alvo=null;_mdTela()" aria-label="Exercício">${L.map(x=>`<option value="${mtEsc(x.id)}" ${x.id === _md.ex ? 'selected' : ''}>${mtEsc(x.nome)}${x.atual ? ` — hoje ≈ ${_mdKg(x.atual)} kg` : ' — sem registros ainda'}</option>`).join('')}</select>
+      <p class="md-dica">${e && e.atual ? `Força estimada hoje: <b>${_mdKg(e.atual)} kg</b> (a melhor das 3 últimas sessões). É o peso que você levantaria 1 vez — não precisa testar: o app calcula pelas suas séries de 1 a 12 repetições.` : 'Sem séries registradas neste exercício: a meta começa a contar a partir do primeiro registro.'}</p>
+      <label class="md-lb">Força estimada a alcançar (kg)</label><input class="input" type="number" inputmode="decimal" step="0.5" min="1" id="md-alvo" value="${_md.alvo || _mdSugestao() || ''}" aria-label="Força estimada a alcançar em kg">`;
+  } else {
+    const at = mdAtual({ tipo:'corrida' }, mdSerieCorrida(_md.km));
+    corpo = `<label class="md-lb">Distância</label><div class="md-chips">${MD_DIST.map(d=>`<button type="button" class="filter-chip ${Math.abs(d.km - _md.km) < 0.01 ? 'on' : ''}" onclick="_md.km=${d.km};_md.alvo=null;_mdTela()">${d.nome}</button>`).join('')}</div>
+      <p class="md-dica">${at ? `Tempo equivalente hoje: <b>${mdTempo(at)}</b> (pelas suas corridas recentes de distância parecida).` : 'Sem corridas recentes de distância parecida: a meta começa a contar a partir delas.'}</p>
+      <label class="md-lb">Tempo-alvo (${_md.km >= 21 ? 'h:mm:ss' : 'mm:ss'})</label><input class="input" type="text" inputmode="numeric" data-teclado="1" id="md-alvo" placeholder="${_md.km >= 21 ? '1:55:00' : '25:00'}" value="${_md.alvo ? mdTempo(_md.alvo) : (_mdSugestao() ? mdTempo(_mdSugestao()) : '')}" aria-label="Tempo-alvo">`;
+  }
+  $('modal-inner').innerHTML = `<div class="md-form"><h3>${novo ? 'Nova meta' : 'Editar meta'}</h3>
+    ${novo ? `<div class="mod-toggle md-tipo" role="group" aria-label="Tipo de meta"><button type="button" class="seg ${t === 'forca' ? 'on' : ''}" onclick="_md.tipo='forca';_md.alvo=null;_mdTela()">${_icoHtml('dumbbell')} Força</button><button type="button" class="seg ${t === 'corrida' ? 'on' : ''}" onclick="_md.tipo='corrida';_md.alvo=null;_mdTela()">${_icoHtml('run')} Corrida</button><button type="button" class="seg" onclick="closeModal();mtMetaPesoEditar()">${_icoHtml('target')} Peso</button></div>` : ''}
+    ${corpo}
+    <label class="md-lb">Prazo (opcional)</label><input class="input" type="date" id="md-prazo" value="${_md.prazo ? new Date(_md.prazo).toISOString().slice(0,10) : ''}" min="${new Date(Date.now() + MD_DIA).toISOString().slice(0,10)}" aria-label="Prazo">
+    <p class="md-erro" id="md-erro" role="alert"></p>
+    <button type="button" class="btn btn-primary btn-block" onclick="mdSalvar()">${novo ? 'Criar meta' : 'Salvar'}</button>
+    <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+function mdSalvar(){
+  const erro = t=>{ const e = $('md-erro'); if(e) e.textContent = t; return false; };
+  const v = ($('md-alvo') || {}).value, pz = ($('md-prazo') || {}).value;
+  const alvo = _md.tipo === 'forca' ? +String(v).replace(',', '.') : mdLeTempo(v);
+  if(!(alvo > 0)) return erro(_md.tipo === 'forca' ? 'Informe a força a alcançar, em kg.' : 'Informe o tempo no formato ' + (_md.km >= 21 ? 'h:mm:ss (ex.: 1:55:00).' : 'mm:ss (ex.: 25:00).'));
+  if(_md.tipo === 'forca' && !_md.ex) return erro('Escolha o exercício.');
+  const S = _md.tipo === 'forca' ? mdSerieForca(_md.ex) : mdSerieCorrida(_md.km), at = mdAtual({ tipo:_md.tipo }, S);
+  if(at != null && (_md.tipo === 'forca' ? alvo <= at : alvo >= at)) return erro(`Você já está em ${_md.tipo === 'forca' ? _mdKg(at) + ' kg' : mdTempo(at)}. Escolha um alvo ${_md.tipo === 'forca' ? 'maior' : 'menor'} que isso.`);
+  if(at != null && (_md.tipo === 'forca' ? alvo > at * 1.6 : alvo < at * 0.7)) return erro('Esse alvo é muito distante do seu nível atual. Que tal uma etapa intermediária? (Você pode criar outra meta depois.)');
+  const prazo = pz ? new Date(pz + 'T12:00:00').getTime() : null;
+  if(prazo && prazo <= Date.now()) return erro('O prazo precisa ser uma data futura.');
+  const L = mdLista();
+  if(_md.id){ const m = L.find(x=>x.id === _md.id); if(m){ m.alvo = alvo; m.prazo = prazo; if(m.tipo === 'forca') m.ex = _md.ex; else m.km = _md.km; if(m.tipo === 'forca') m.nome = _evNome(m.ex) || m.nome; } }
+  else L.push({ id:'md' + Date.now().toString(36), tipo:_md.tipo, ex:_md.tipo === 'forca' ? _md.ex : null, nome:_md.tipo === 'forca' ? (_evNome(_md.ex) || '') : null, km:_md.tipo === 'corrida' ? _md.km : null,
+    alvo, ini:{ v:at, em:Date.now() }, prazo, criadaEm:Date.now(), concluidaEm:null });
+  // meta criada sem registros: o ponto de partida é o 1º registro que aparecer
+  L.forEach(m=>{ if(!m.concluidaEm && m.ini && m.ini.v == null){ const S2 = mdSerie(m); if(S2.length) m.ini = { v:S2[0].v, em:S2[0].t }; } });
+  saveData(); closeModal(); toast(_md.id ? 'Meta atualizada.' : 'Meta criada. Ela aparece em Progresso e no Início.'); mdCartao(); try{ mtInicioEvo(); }catch(e){}
+}
+
+// ---------- Início: "Seu progresso" (no lugar de "Sua evolução e meta") ----------
+function _mdPesoLinha(){
+  try{
+    const W = (state.weights || []).slice().sort((a,b)=>a.date - b.date); if(!W.length) return '';
+    const u = W[W.length-1], p = W[0], d = +(u.weight - p.weight).toFixed(1);
+    return `<button type="button" class="sp-l" onclick="goTab('profile')"><span class="sp-ico">${_icoHtml('scale')}</span><span class="sp-t"><small>Peso</small><b>${_mdKg(u.weight)} kg</b></span><span class="sp-v">${W.length > 1 ? `${d > 0 ? '+' : d < 0 ? '−' : ''}${_mdKg(Math.abs(d))} kg desde o início` : 'registre de novo para ver a variação'}</span></button>`;
+  }catch(e){ return ''; }
+}
+window.mtInicioEvoHTML = function(){
+  let b = null; try{ b = mtEvolucaoExercicios().find(x=>x.pct > 0); }catch(e){}
+  const meta = mdPrincipal(), peso = _mdPesoLinha();
+  if(!b && !meta && !peso) return '';
+  const pct = x=>(typeof _evPct === 'function' ? _evPct(x) : '+' + x.pct + '%');
+  const metaL = meta ? (meta.peso
+    ? `<button type="button" class="sp-l" onclick="goTab('profile')"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta · ${_mdKg(meta.P.m.kg)} kg</small><b>Peso</b><span class="md-bar"><i style="width:${meta.pct}%"></i></span></span><span class="sp-v">${meta.pct}%</span></button>`
+    : `<button type="button" class="sp-l" onclick="mdVer('${meta.m.id}')"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta · ${_mdValor(meta.m, meta.m.alvo)}${mdItens().length > 1 ? ` · 1 de ${mdItens().length}` : ''}</small><b>${_mdTitulo(meta.m)}</b><span class="md-bar"><i style="width:${meta.pct}%"></i></span></span><span class="sp-v">${meta.pct}%</span></button>`)
+    : `<button type="button" class="sp-l sp-cta" onclick="mdNova()"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta</small><b>Definir uma meta</b><span class="sp-sub">força, corrida ou peso</span></span><span class="sp-v">›</span></button>`;
+  const evoL = b ? `<button type="button" class="sp-l" onclick="mtEvolucaoAbrir()"><span class="sp-ico">${_icoHtml('chart')}</span><span class="sp-t"><small>Mais evoluiu</small><b>${mtEsc(b.nome)}</b></span><span class="sp-v up">${pct(b)}<small>em ${b.dias} dias</small></span></button>` : '';
+  return `<div class="sp-cab"><h3>Seu progresso</h3></div>${metaL}${evoL}${peso}`;
+};
+try{ const ib = INICIO_BLOCOS.find(b=>b.k === 'evolucao'); if(ib){ ib.nome = 'Seu progresso'; ib.desc = 'Meta principal, o exercício que mais evoluiu e o peso'; } }catch(e){}
+// o cartão separado do peso sai do padrão do Início uma vez (o peso agora está em "Seu progresso" e o gráfico no Perfil)
+function mdInicioPesoUmaVez(){
+  try{
+    if(!state || !state.user) return; state.prefs = state.prefs || {};
+    if(state.prefs.rc26Peso) return; state.prefs.rc26Peso = Date.now();
+    if(Array.isArray(state.inicioOcultos) && !state.inicioOcultos.includes('peso')) state.inicioOcultos.push('peso');
+    saveData();
+  }catch(e){}
+}
+if(typeof window.mtInicioPadraoOcultos === 'function'){ const _ipoRC26 = window.mtInicioPadraoOcultos; window.mtInicioPadraoOcultos = function(){ const r = (_ipoRC26.apply(this, arguments) || []).slice(); if(!r.includes('peso')) r.push('peso'); return r; }; }
+mtGancho('bootAfterAuth', { depois(){ mdInicioPesoUmaVez(); try{ mdConfere(); }catch(e){} } });
+try{ if(window.__mtOk && state && state.user) mdInicioPesoUmaVez(); }catch(e){}
+
+// resíduo achado na auditoria da RC 26: o texto das Integrações ainda citava "calorias do dia" (era da alimentação)
+mtGancho('openIntegracoes', { depois(){ try{ document.querySelectorAll('#modal-inner .integ-p').forEach(p=>{ if(/calorias do dia/.test(p.innerHTML)) p.innerHTML = p.innerHTML.replace('nos recordes, nas calorias do dia e nas análises', 'nos recordes e nas análises'); }); }catch(e){} } });
+
+(function(){ if(document.getElementById('rc26-css')) return; const s = document.createElement('style'); s.id = 'rc26-css';
+s.textContent = `
+#scr-perf .wrap > #mt-metas{order:2!important}
+.md-card{padding:14px 14px 8px}
+.md-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 6px}
+.md-cab h3{margin:0;font-size:16px;color:var(--text-strong)}
+.md-nova{border:1px solid var(--line-primary,var(--border));background:var(--tint-primary);color:var(--primary);font:700 13px/1 Outfit,system-ui,sans-serif;padding:9px 12px;border-radius:999px;cursor:pointer;min-height:36px}
+.md-vazio{margin:4px 2px 8px;font-size:13.5px;line-height:1.45;color:var(--text-dim)}
+.md-l{display:flex;align-items:center;gap:12px;width:100%;padding:10px 4px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.md-cab + .md-l{border-top:0}
+.md-ico{flex:0 0 36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--tint-primary);color:var(--primary)}
+.md-ico.forca{background:color-mix(in srgb,var(--lift) 16%,transparent);color:var(--lift)} .md-ico.corrida{background:color-mix(in srgb,var(--run) 16%,transparent);color:var(--run)}
+.md-ico svg{width:19px;height:19px} .md-ico .ico{color:inherit!important}
+.md-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.md-t b{font-size:14.5px;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-t small{font-size:12.5px;color:var(--text-dim);font-variant-numeric:tabular-nums} .md-t small strong{color:var(--text-strong);font-weight:800}
+.md-bar{display:block;height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:3px}
+.md-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.md-bar.grande{height:9px;margin:12px 0 6px}
+.md-p{font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-strong);min-width:40px;text-align:right}
+.md-conc{display:block;width:100%;margin:2px 0 0;padding:10px 4px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--primary);font:700 13px/1 Outfit,system-ui,sans-serif;text-align:left;cursor:pointer}
+.md-l.done{cursor:default} .md-l.done .md-ico{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+/* tela da meta */
+.md-ver-top{display:flex;align-items:center;gap:12px;margin-bottom:12px} .md-ver-top small{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)} .md-ver-top h3{margin:2px 0 0;font-size:19px}
+.md-ver-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.md-ver-nums div{background:var(--surface-2);border-radius:12px;padding:10px;text-align:center} .md-ver-nums small{display:block;font-size:11.5px;color:var(--text-mute)} .md-ver-nums b{font-size:17px;font-variant-numeric:tabular-nums;color:var(--text-strong)}
+.md-ver-p{margin:0 0 8px;font-size:12.5px;color:var(--text-dim)}
+.md-graf{width:100%;height:auto;display:block;margin:6px 0 4px}
+.md-g-alvo{stroke:var(--accent);stroke-width:1.2;stroke-dasharray:4 4;fill:none} .md-g-tx{fill:var(--accent);font:700 10px Outfit,system-ui,sans-serif}
+.md-g-lin{stroke:var(--primary);stroke-width:2;fill:none;stroke-linejoin:round;stroke-linecap:round} .md-g-pt{fill:var(--primary)}
+.md-g-tend{stroke:var(--text-mute);stroke-width:1.2;stroke-dasharray:2 4;fill:none} .md-g-prazo{stroke:var(--border-strong,var(--border));stroke-width:1;stroke-dasharray:3 3}
+.md-ver-tx{font-size:13px;line-height:1.5;color:var(--text-dim);margin:8px 0}
+.md-prev{border:1px solid var(--border);border-radius:14px;padding:12px;margin:8px 0 12px}
+.md-prev b{display:flex;align-items:center;gap:6px;font-size:13.5px} .md-prev b svg{width:16px;height:16px} .md-prev p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:var(--text)}
+.md-prev.bloq p{color:var(--text-dim)} .md-prev.bloq b::after{content:"Premium";margin-left:auto;font-size:11px;font-weight:800;color:var(--primary);background:var(--tint-primary);padding:2px 8px;border-radius:999px}
+.md-ver-bts{display:flex;gap:8px;margin-bottom:8px} .md-ver-bts .btn{flex:1}
+.md-x{color:var(--danger)!important}
+/* formulário */
+.md-form .md-lb{display:block;font-size:12.5px;font-weight:800;color:var(--text-dim);margin:14px 0 6px}
+.md-form .md-tipo{margin:4px 0 2px} .md-form .md-tipo .seg{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;padding:9px 4px}
+.md-form .md-tipo .seg svg{width:16px;height:16px}
+.md-dica{margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--text-dim)}
+.md-chips{display:flex;flex-wrap:wrap;gap:6px}
+.md-erro{min-height:18px;margin:10px 0 6px;font-size:13px;color:var(--danger)}
+/* Início: Seu progresso */
+#home-evo.he-card{padding:12px 12px 6px}
+#home-evo .sp-cab h3{margin:0 4px 4px;font-size:16px;color:var(--text-strong)}
+#home-evo .sp-l{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 4px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+#home-evo .sp-cab + .sp-l{border-top:0}
+#home-evo .sp-ico{flex:0 0 34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--tint-primary);color:var(--primary)} #home-evo .sp-ico svg{width:18px;height:18px} #home-evo .sp-ico .ico{color:inherit!important}
+#home-evo .sp-ico.meta{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+#home-evo .sp-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#home-evo .sp-t small{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+#home-evo .sp-t b{font-size:14.5px;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home-evo .sp-v{flex:0 0 auto;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-strong);font-size:13.5px;display:flex;flex-direction:column;align-items:flex-end;max-width:46%}
+#home-evo .sp-v small{font-size:11.5px;font-weight:600;color:var(--text-dim)} #home-evo .sp-v.up{color:var(--accent)}
+#home-evo .sp-l .sp-v:not(.up){font-weight:600;font-size:12.5px;color:var(--text-dim)}
+#home-evo .sp-cta b{color:var(--primary)} #home-evo .sp-sub{font-size:12px;color:var(--text-dim)}
+`; document.head.appendChild(s); })();
+Object.assign(window, { mdLista, mdItens, mdPrincipal, mdSerieForca, mdSerieCorrida, mdAtual, mdProgresso, mdPrevisao, mdPrevisaoTxt, mdConfere, mdCartao, mdVer, mdNova, mdSalvar, mdExcluir, mdConcluidas, mdTempo, mdLeTempo, mdInicioPesoUmaVez });
+// =====================================================================
+// 9996. RC 27 — Carga combinada (musculação + corrida): análise e ajustes com o aluno no controle
+// ---------------------------------------------------------------------
+// NÃO é um sistema novo de regras: a análise vem do MOTOR que já existe (partes 86 e 98 — mtMotor), que lê os
+// registros das duas modalidades (grupos musculares, esforço informado 1–10 ou estimado com aviso, minutos, km,
+// extras fora do plano, carga dos últimos 7 dias × as 3 semanas anteriores, volume de corrida) e o plano de hoje e
+// de amanhã. Esta parte transforma os avisos do motor em AJUSTES que o aluno decide:
+//   • pernas_corrida (corrida forte hoje com as pernas carregadas)     → corrida de hoje em versão leve
+//   • corrida_pernas (pernas hoje depois de cardio forte)              → pernas com 1 série a menos, sem subir carga
+//   • pernas_amanha (pernas hoje e corrida de qualidade amanhã)        → pernas sem subir carga, longe da falha
+//   • esforco_seguido (3 dos últimos 4 dias com esforço ≥ 8 registrado) → sessão de hoje mais leve
+//   • carga_pico / corrida_volume (semana bem acima do normal)         → corrida forte de hoje em versão leve
+// Cada ajuste mostra: o que está programado, o que é sugerido, o porquê (os registros que geraram o aviso) e
+// Aplicar / Agora não / Mais tarde. Aplicado, pode ser desfeito. Nada muda sozinho: o plano e a ficha NÃO são
+// reescritos — o ajuste vale só para aquele dia (séries a menos e "mantenha a carga" na musculação; aviso com a
+// versão leve na corrida) e a sessão registrada guarda que foi feita com ajuste (ajusteCarga).
+// Aviso estimado (sem esforço registrado) com poucos dados (< 3 atividades em 14 dias): não vira proposta.
+// RECUSAS: "Agora não" ou "Desfazer" esconde o ajuste no dia; o mesmo tipo recusado 2 vezes em 14 dias não volta
+// como cartão por 14 dias (continua visível na análise). Dados: state.cargaComb = { ajustes:[…], decisoes:[…] }.
+// ANÁLISE DA SEMANA (ccAnalise): 7 dias com esforço de cada atividade, carga × o seu normal, km de corrida × o seu
+// normal, próximos 3 dias do plano, conflitos fixos da programação (pernas no dia anterior a corrida de qualidade)
+// e o seu esforço típico — só números que existem nos registros.
+// =====================================================================
+const CC_DIA = 86400000;
+function _cc(){ if(!state.cargaComb || typeof state.cargaComb !== 'object') state.cargaComb = { ajustes:[], decisoes:[] };
+  const c = state.cargaComb; if(!Array.isArray(c.ajustes)) c.ajustes = []; if(!Array.isArray(c.decisoes)) c.decisoes = []; return c; }
+const _ccPerna = ex=>ex && MT_GRUPO_PERNA.test(String(ex.part || '') + ' ' + String(ex.sub || ''));
+const _ccForte = w=>!!w && MOT_CORRIDA_FORTE.test(String(w.name || '') + ' ' + String((w.motor || {}).tipo || ''));
+const _ccMin = w=>Math.round(+w.duration || 0);
+function _ccSeries(w, filtro){ let n = 0, menos = 0; (w.exercises || []).forEach(ex=>{ if(filtro && !filtro(ex)) return; const s = +ex.sets || 0; n += s; if(s >= 3) menos++; }); return { n, menos }; }
+// o que cada tipo de ajuste propõe (texto do "programado" e do "sugerido")
+const CC_TIPOS = {
+  run_leve: { mod:'run', curto:'Corrida leve hoje',
+    de: w=>`${mtEsc(w.name)}${_ccMin(w) ? ` · ${_ccMin(w)} min` : ''}`,
+    para: w=>{ const m = Math.max(20, Math.round(_ccMin(w) * 0.75 / 5) * 5 || 30); return `Corrida leve de ${m} min em ritmo de conversa (esforço até 5/10), sem trechos fortes`; } },
+  lift_pernas_leve: { mod:'lift', curto:'Pernas mais leves hoje',
+    de: w=>{ const S = _ccSeries(w, _ccPerna); return `${mtEsc(w.name)} · pernas: ${S.n} séries`; },
+    para: w=>{ const S = _ccSeries(w, _ccPerna); return `Mesmo treino; nos exercícios de perna, 1 série a menos (${S.n - S.menos} séries) e sem subir carga`; } },
+  lift_pernas_manter: { mod:'lift', curto:'Pernas sem subir carga hoje',
+    de: w=>`${mtEsc(w.name)} · com tentativa de subir carga quando o registro indicar`,
+    para: ()=>'Mesmo treino; nas pernas, mantenha as cargas de hoje e pare 1–2 repetições antes da falha' },
+  lift_leve: { mod:'lift', curto:'Musculação mais leve hoje',
+    de: w=>{ const S = _ccSeries(w); return `${mtEsc(w.name)} · ${S.n} séries`; },
+    para: w=>{ const S = _ccSeries(w); return `Mesmo treino com 1 série a menos nos exercícios de 3+ séries (${S.n - S.menos} séries) e sem subir carga`; } }
+};
+// ---------- propostas do dia (a partir do motor) ----------
+function ccPropostas(){
+  const out = [];
+  try{
+    if(!state || !state.user || (typeof vacationActive === 'function' && vacationActive())) return out;
+    const M = mtMotor(), H = _motHoje(), dia = mtDia0();
+    const runP = H.run && !H.run.feito ? H.run.w : null, liftP = H.lift && !H.lift.feito ? H.lift.w : null;
+    const liftPernas = liftP && (liftP.exercises || []).some(_ccPerna);
+    const sin = id=>M.sinais.find(s=>s.id === id);
+    const add = (tipo, s, w)=>{ if(!s || !w || out.some(p=>p.mod === CC_TIPOS[tipo].mod)) return;
+      if(s.estimado && M.dados && M.dados.pouco) return;   // sem registro suficiente: não propõe como se fosse real
+      out.push({ id:`cc_${tipo}_${dia}`, tipo, mod:CC_TIPOS[tipo].mod, sinal:s.id, dia, k:w.k, titulo:s.titulo, texto:s.texto, motivos:(s.motivos || []).slice(0, 4), estimado:!!s.estimado,
+        de:CC_TIPOS[tipo].de(w), para:CC_TIPOS[tipo].para(w) }); };
+    add('run_leve', sin('pernas_corrida'), runP);
+    if(liftPernas) add('lift_pernas_leve', sin('corrida_pernas'), liftP);
+    if(liftPernas) add('lift_pernas_manter', sin('pernas_amanha'), liftP);
+    const es = sin('esforco_seguido'); if(es){ add('lift_leve', es, liftP); add('run_leve', es, runP); }
+    const pico = sin('carga_pico') || sin('corrida_volume'); if(pico && _ccForte(runP)) add('run_leve', pico, runP);
+  }catch(e){ console.log('carga combinada:', e); }
+  return out;
+}
+// ---------- decisões ----------
+const ccAjuste = id=>_cc().ajustes.find(a=>a.id === id);
+function ccAjusteHoje(mod){ const d = mtDia0(); return _cc().ajustes.find(a=>a.dia === d && a.mod === mod) || null; }
+function _ccSilenciado(sinal){ const lim = Date.now() - 14*CC_DIA; return _cc().decisoes.filter(d=>d.sinal === sinal && d.em >= lim && (d.acao === 'ignorou' || d.acao === 'desfez')).length >= 2; }
+function ccVisivel(p){
+  if(ccAjuste(p.id)) return 'aplicado';
+  const D = _cc().decisoes.filter(d=>d.id === p.id);
+  if(D.some(d=>d.acao === 'ignorou' || d.acao === 'desfez')) return '';
+  if(D.some(d=>d.acao === 'adiou' && d.ate > Date.now())) return '';
+  if(_ccSilenciado(p.sinal)) return 'silenciado';
+  return 'proposta';
+}
+function _ccLog(o){ const c = _cc(); c.decisoes.push(Object.assign({ em:Date.now() }, o)); if(c.decisoes.length > 60) c.decisoes = c.decisoes.slice(-60); }
+function ccDecide(id, acao){
+  try{
+    const p = ccPropostas().find(x=>x.id === id); const c = _cc();
+    if(acao === 'aplicar' && p){ if(!ccAjuste(id)) c.ajustes.push({ id, dia:p.dia, tipo:p.tipo, mod:p.mod, k:p.k, sinal:p.sinal, de:p.de, para:p.para, em:Date.now() }); _ccLog({ id, sinal:p.sinal, tipo:p.tipo, acao:'aplicou' }); toast('Ajuste aplicado para hoje. Dá para desfazer no mesmo cartão.'); }
+    else if(acao === 'ignorar' && p){ _ccLog({ id, sinal:p.sinal, tipo:p.tipo, acao:'ignorou' }); toast('Combinado: o treino segue como está.'); }
+    else if(acao === 'adiar' && p){ _ccLog({ id, sinal:p.sinal, tipo:p.tipo, acao:'adiou', ate:Date.now() + 3*3600000 }); toast('Volto a mostrar daqui a 3 horas.'); }
+    else if(acao === 'desfazer'){ const a = ccAjuste(id); if(a){ c.ajustes = c.ajustes.filter(x=>x.id !== id); _ccLog({ id, sinal:a.sinal, tipo:a.tipo, acao:'desfez' }); toast('Ajuste desfeito: o treino volta ao programado.'); } }
+    // ajustes de dias passados não servem mais (a sessão registrada guarda o ajusteCarga)
+    const d0 = mtDia0() - 7*CC_DIA; c.ajustes = c.ajustes.filter(a=>a.dia >= d0);
+    saveData();
+  }catch(e){ console.log('carga combinada (decisão):', e); }
+  ccRedesenha();
+}
+function ccRedesenha(){ try{ ccHome(); }catch(e){} try{ if(document.getElementById('scr-sessions') && document.getElementById('scr-sessions').classList.contains('active')) renderSessions(); }catch(e){} try{ const mb = document.getElementById('modal-back'); if(document.getElementById('cc-analise') && mb && mb.classList.contains('on')) ccAnalise(); }catch(e){} }
+
+// ---------- efeitos do ajuste aplicado (só hoje, só no treino de hoje) ----------
+function _ccExHoje(exId){
+  const a = ccAjusteHoje('lift'); if(!a || !/^lift_/.test(a.tipo)) return null;
+  const w = ((state.modules.lift.plan || {}).workouts || []).find(x=>String(x.k) === String(a.k)); if(!w) return null;
+  const ex = (w.exercises || []).find(e=>e.id === exId); if(!ex) return null;
+  if(a.tipo !== 'lift_leve' && !_ccPerna(ex)) return null;
+  return { a, ex };
+}
+if(typeof window.seriesPlanejadas === 'function'){
+  const _spCC = window.seriesPlanejadas;
+  window.seriesPlanejadas = function(exId){ const n = _spCC.apply(this, arguments);
+    try{ const X = _ccExHoje(exId); if(X && X.a.tipo !== 'lift_pernas_manter' && typeof n === 'number' && n >= 3) return n - 1; }catch(e){} return n; };
+}
+if(typeof window.renderExerciseCard === 'function'){
+  const _rexCC = window.renderExerciseCard;
+  window.renderExerciseCard = function(ex){
+    try{ const X = ex && _ccExHoje(ex.id); if(X && X.a.tipo !== 'lift_pernas_manter' && (+ex.sets || 0) >= 3){ const a = [...arguments]; a[0] = Object.assign({}, ex, { sets:+ex.sets - 1 }); return _rexCC.apply(this, a); } }catch(e){}
+    return _rexCC.apply(this, arguments);
+  };
+}
+if(typeof window.smartProgressionHint === 'function'){
+  const _hintCC = window.smartProgressionHint;
+  window.smartProgressionHint = function(exId){
+    const h = _hintCC.apply(this, arguments);
+    try{ const X = _ccExHoje(exId); if(X && h && h.cls === 'card-ok') return { cls:'card-info', ajuste:true, txt:'🧭 Ajuste de hoje (você aplicou): mantenha a carga desta vez. A dica de subir volta no próximo treino.' }; }catch(e){}
+    return h;
+  };
+}
+// a sessão registrada guarda que foi feita com ajuste (histórico e análises futuras sabem diferenciar)
+function _ccMarcaFeito(mod){ try{ const a = ccAjusteHoje(mod); if(!a) return; const e = entriesHoje(state.modules[mod]).sort((x,y)=>y.at - x.at)[0]; if(e && !e.ajusteCarga){ e.ajusteCarga = a.tipo; saveData(); } }catch(e){} }
+mtGancho('confirmLiftWorkout', { depois(){ setTimeout(()=>_ccMarcaFeito('lift'), 0); } });
+mtGancho('saveRunLog', { depois(){ setTimeout(()=>_ccMarcaFeito('run'), 0); } });
+
+// ---------- cartão (Início) e aviso (Treinos) ----------
+function ccCartaoHTML(p, estado, compacto){
+  const T = CC_TIPOS[p.tipo];
+  if(estado === 'aplicado') return `<div class="cc-cab"><span class="cc-tag ok">${_icoHtml('check')} Ajuste aplicado · hoje</span></div>
+    <p class="cc-ap"><b>Hoje:</b> ${p.para}.</p><p class="cc-ap-de">Programado era: ${p.de}.</p>
+    <div class="cc-bts"><button type="button" class="btn btn-ghost" onclick="ccDecide('${p.id}','desfazer')">Desfazer</button>${compacto ? '' : `<button type="button" class="cc-link" onclick="ccAnalise()">Análise da semana ›</button>`}</div>`;
+  return `<div class="cc-cab"><span class="cc-tag">${_icoHtml(p.mod === 'run' ? 'run' : 'dumbbell')} Ajuste sugerido · hoje</span></div>
+    <b class="cc-tit">${mtEsc(p.titulo)}</b>
+    <dl class="cc-dl"><dt>Programado</dt><dd>${p.de}</dd><dt>Sugestão</dt><dd>${p.para}</dd></dl>
+    <details class="cc-pq"><summary>Por quê</summary><ul>${p.motivos.map(m=>`<li>${mtEsc(m)}</li>`).join('')}</ul>${p.estimado ? '<p class="cc-nota">Parte disso é estimada: há atividades sem esforço registrado.</p>' : ''}<p class="cc-nota">Pelos seus registros. É uma sugestão, não avaliação médica.</p></details>
+    <div class="cc-bts"><button type="button" class="btn btn-primary" onclick="ccDecide('${p.id}','aplicar')">Aplicar</button><button type="button" class="btn btn-ghost" onclick="ccDecide('${p.id}','ignorar')">Agora não</button><button type="button" class="btn btn-ghost" onclick="ccDecide('${p.id}','adiar')">Mais tarde</button></div>
+    ${compacto ? '' : `<button type="button" class="cc-link" onclick="ccAnalise()">Análise da semana ›</button>`}`;
+}
+// aplicado ontem/anteontem não aparece mais; o de hoje aparece até o fim do dia
+function _ccDoDia(){
+  const L = ccPropostas().map(p=>({ p, e:ccVisivel(p) })).filter(x=>x.e === 'proposta' || x.e === 'aplicado');
+  // aplicado continua visível mesmo que o aviso do motor tenha mudado no meio do dia
+  _cc().ajustes.filter(a=>a.dia === mtDia0() && !L.some(x=>x.p.id === a.id)).forEach(a=>L.push({ p:{ id:a.id, tipo:a.tipo, mod:a.mod, de:a.de, para:a.para, titulo:'', motivos:[] }, e:'aplicado' }));
+  return L;
+}
+function ccHome(){
+  try{
+    const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
+    let el = document.getElementById('cc-card'); const L = _ccDoDia();
+    if(!L.length){ if(el) el.remove(); return; }
+    if(!el){ el = document.createElement('section'); el.id = 'cc-card'; el.className = 'card cc-card'; const pr = document.getElementById('home-pront'); (pr && pr.parentNode === wrap) ? pr.after(el) : wrap.prepend(el); }
+    el.dataset.estado = L[0].e;
+    el.innerHTML = ccCartaoHTML(L[0].p, L[0].e) + (L.length > 1 ? `<div class="cc-mais">${L.slice(1).map(x=>ccCartaoHTML(x.p, x.e, true)).join('<hr class="cc-hr">')}</div>` : '');
+  }catch(e){ console.log('carga combinada (início):', e); }
+}
+mtGancho('renderHome', { depois(){ ccHome(); } });
+mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(ccHome, 0); } });
+mtGancho('renderSessions', { depois(){
+  try{
+    document.querySelectorAll('#cc-treinos').forEach(e=>e.remove());
+    const wrap = document.querySelector('#scr-sessions .wrap'); if(!wrap) return;
+    const x = _ccDoDia().find(y=>y.p.mod === state.active); if(!x) return;
+    const el = document.createElement('section'); el.id = 'cc-treinos'; el.className = 'card cc-card'; el.dataset.estado = x.e; el.innerHTML = ccCartaoHTML(x.p, x.e, true);
+    // logo depois dos dias da semana (antes do treino em si), nunca acima do cabeçalho
+    const ref = document.getElementById('sessions-chips');
+    if(ref && ref.parentNode === wrap) ref.after(el); else { const sl = document.getElementById('session-detail-slot'); if(sl && sl.parentNode === wrap) sl.before(el); else wrap.appendChild(el); }
+  }catch(e){ console.log('carga combinada (treinos):', e); }
+} });
+try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'ajuste')){ const i = INICIO_BLOCOS.findIndex(b=>b.k === 'prontidao'); INICIO_BLOCOS.splice(i >= 0 ? i + 1 : 0, 0, { k:'ajuste', nome:'Ajuste sugerido (musculação + corrida)', desc:'quando os registros pedem um dia mais leve — você decide', sel:['#cc-card'] }); } }catch(e){}
+// entrada da análise pela prontidão
+if(typeof window.mtProntidaoHTML === 'function'){
+  const _ptHtmlCC = window.mtProntidaoHTML;
+  window.mtProntidaoHTML = function(){ return _ptHtmlCC.apply(this, arguments) + `<button type="button" class="cc-link pt-cc" onclick="ccAnalise()">Carga da semana ›</button>`; };
+}
+
+// ---------- análise da semana ----------
+function ccTipico(){
+  const lim = Date.now() - 28*CC_DIA, out = {};
+  [['musculacao','Musculação'], ['corrida','Corrida']].forEach(([t, nome])=>{
+    const v = mtHist().filter(x=>x._t === t && x.at >= lim && +x.rpe >= 1 && +x.rpe <= 10).map(x=>+x.rpe).sort((a,b)=>a - b);
+    if(v.length >= 3) out[t] = { nome, n:v.length, med:v[Math.floor(v.length / 2)] };
+  });
+  return out;
+}
+function ccConflitosPlano(){
+  const out = [];
+  try{
+    const L = ((state.modules.lift && state.modules.lift.plan) || {}).workouts || [], R = ((state.modules.run && state.modules.run.plan) || {}).workouts || [];
+    const DN = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+    L.filter(w=>(w.exercises || []).some(_ccPerna)).forEach(w=>{
+      R.filter(_ccForte).forEach(r=>{
+        const mesmo = r.dayIdx === w.dayIdx, seguinte = r.dayIdx === (w.dayIdx % 7) + 1;
+        if(mesmo || seguinte) out.push({ txt:`${mtEsc(String(w.name).split(' — ')[0])} (pernas) na ${DN[w.dayIdx]} e ${mtEsc(r.name)} ${mesmo ? 'no mesmo dia' : `na ${DN[r.dayIdx]}`}` });
+      });
+    });
+  }catch(e){}
+  return out;
+}
+function ccAnalise(){
+  let M = null; try{ M = mtMotor(); }catch(e){}
+  const agora = Date.now(), h0 = mtDia0();
+  const dias = [];
+  for(let i = 6; i >= 0; i--){
+    const d = h0 - i*CC_DIA, A = mtHist().filter(x=>x.at >= d && x.at < d + CC_DIA);
+    dias.push({ d, A:A.map(x=>{ const o = _motAtv(x, M && M.kmMedio); return { nome:x.name || (x._t === 'musculacao' ? 'Musculação' : 'Atividade'), t:x._t, min:o.min, km:o.km, rpe:o.rpe, fato:o.rpeFato, pernas:o.pernas && x._t === 'musculacao', aj:x.ajusteCarga }; }) });
+  }
+  const wd = ['dom','seg','ter','qua','qui','sex','sáb'];
+  const lin = o=>`<li><span class="ca-n">${mtEsc(o.nome)}</span><span class="ca-m">${o.km ? String(Math.round(o.km * 10) / 10).replace('.', ',') + ' km · ' : ''}${o.min ? Math.round(o.min) + ' min · ' : ''}esforço ${o.rpe}/10${o.fato ? '' : ' <i>(estimado)</i>'}${o.pernas ? ' · pernas' : ''}${o.aj ? ' · com ajuste' : ''}</span></li>`;
+  const C = M && M.carga, K = M && M.corrida, TP = ccTipico(), CF = ccConflitosPlano();
+  const prox = [];
+  try{ for(let i = 0; i < 3; i++){ const di = ((getDayIdx() - 1 + i) % 7) + 1; const it = []; ['lift','run'].forEach(m=>{ const w = (((state.modules[m] || {}).plan || {}).workouts || []).find(x=>x.dayIdx === di); if(w) it.push(`${m === 'run' ? 'Corrida' : 'Musculação'}: ${mtEsc(w.name)}${m === 'run' && _ccForte(w) ? ' <b>(qualidade)</b>' : ''}${m === 'lift' && (w.exercises || []).some(_ccPerna) ? ' <b>(pernas)</b>' : ''}`); }); prox.push({ i, it }); } }catch(e){}
+  const sinais = M ? M.sinais.filter(s=>s.nivel !== 'positivo') : [];
+  const P = ccPropostas().map(p=>({ p, e:ccVisivel(p) }));
+  $('modal-inner').innerHTML = `<div id="cc-analise" class="ca">
+    <h3>Carga da semana</h3><p class="ca-sub">Musculação e corrida juntas, pelos seus registros.</p>
+    ${P.length ? `<section class="ca-sec">${P.map(x=>x.e === 'silenciado' ? `<p class="ca-sil">${mtEsc(x.p.titulo)} — você preferiu não ajustar nas últimas vezes; não mostro como cartão por 14 dias.</p>` : x.e ? `<div class="cc-card ca-cc" data-estado="${x.e}">${ccCartaoHTML(x.p, x.e, true)}</div>` : '').join('')}</section>` : ''}
+    <section class="ca-sec"><h4>Últimos 7 dias</h4><ol class="ca-dias">${dias.map(D=>`<li${D.d === h0 ? ' class="hoje"' : ''}><b>${D.d === h0 ? 'hoje' : wd[new Date(D.d).getDay()]}</b>${D.A.length ? `<ul>${D.A.map(lin).join('')}</ul>` : `<span class="ca-desc">${D.d === h0 ? 'nada registrado ainda' : 'sem registro'}</span>`}</li>`).join('')}</ol></section>
+    <section class="ca-sec"><h4>Comparado com o seu normal</h4>
+      ${C && C.ok ? `<p>Carga dos últimos 7 dias (minutos × esforço): <b>${Math.round(C.semana)}</b> · média das 3 semanas anteriores: <b>${Math.round(C.media3)}</b> → <b>${Math.round(C.razao * 100)}%</b> do normal${C.razao >= 1.5 ? ' — bem acima' : C.razao >= 1.2 ? ' — um pouco acima' : C.razao <= 0.6 ? ' — abaixo (semana mais leve)' : ''}.${C.estimada ? ' <i>Algumas atividades sem esforço registrado entraram com valor típico.</i>' : ''}</p>` : '<p>Ainda não há 4 semanas de registros para comparar com o seu normal.</p>'}
+      ${K && K.km3 ? `<p>Corrida: <b>${mtFmtKm(K.km7)} km</b> nos últimos 7 dias · média das 3 semanas anteriores: <b>${mtFmtKm(K.km3)} km</b>.</p>` : ''}
+      ${Object.keys(TP).length ? `<p>Seu esforço típico (últimas 4 semanas): ${Object.values(TP).map(t=>`${t.nome.toLowerCase()} ${t.med}/10 (${t.n} registros)`).join(' · ')}.</p>` : '<p>Esforço típico: registre o esforço ao salvar os treinos (1 a 10) para o app comparar com o seu normal.</p>'}</section>
+    ${sinais.length ? `<section class="ca-sec"><h4>Pontos de atenção</h4><ul class="ca-sin">${sinais.map(s=>`<li><b>${mtEsc(s.titulo)}</b><span>${mtEsc(s.texto)}</span></li>`).join('')}</ul></section>` : '<section class="ca-sec"><h4>Pontos de atenção</h4><p>Nada nos registros pede ajuste agora.</p></section>'}
+    <section class="ca-sec"><h4>Próximos dias no plano</h4><ul class="ca-prox">${prox.map(x=>`<li><b>${x.i === 0 ? 'Hoje' : x.i === 1 ? 'Amanhã' : 'Depois'}</b><span>${x.it.length ? x.it.join('<br>') : 'descanso'}</span></li>`).join('')}</ul>
+      ${CF.length ? `<p class="ca-cf">Toda semana: ${CF.map(c=>c.txt).join('; ')}. Se as corridas de qualidade estiverem pesando, vale trocar um dos dias em <b>Perfil › Ajustar plano</b> — o app não troca dias sozinho.</p>` : ''}</section>
+    <p class="ca-nota">O que entra na conta: os grupos musculares de cada treino, o esforço que você informa ao salvar (quando falta, um valor típico, sempre marcado como estimado), minutos e km das corridas, atividades extras e o plano de hoje e dos próximos dias. Não é avaliação médica.</p>
+    <button type="button" class="btn btn-primary btn-block" onclick="closeModal()">Fechar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+
+// ---------- acabamento (revisão geral RC 27) ----------
+// Perfil › Meu progresso corporal mostrava "80.0kg", "↓ 1.0kg" e "IMC 26.1" (ponto e sem espaço), enquanto o
+// histórico de peso e o resto do app usam "80,0 kg". Só o texto do cartão é ajustado; os valores salvos não mudam.
+function mtFmtBRNo(raiz){
+  try{ if(!raiz) return; const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n;
+    while((n = w.nextNode())){ const v = n.nodeValue; if(!v || !/\d\.\d|\dkg/.test(v)) continue;
+      const x = v.replace(/\b(\d{1,3})\.(\d{1,2})\b/g, '$1,$2').replace(/(\d)kg\b/g, '$1 kg'); if(x !== v) n.nodeValue = x; } }catch(e){}
+}
+mtGancho('renderProfile', { depois(){
+  const c = document.getElementById('pf-body-card'); if(!c) return; mtFmtBRNo(c);
+  // os números do cartão são escritos de novo depois (animação de contagem): acompanha só este cartão
+  if(!c.__fmtBR){ c.__fmtBR = true; let ag = 0; try{ new MutationObserver(()=>{ clearTimeout(ag); ag = setTimeout(()=>mtFmtBRNo(c), 30); }).observe(c, { childList:true, subtree:true, characterData:true }); }catch(e){} }
+} });
+
+(function(){ if(document.getElementById('rc27-css')) return; const s = document.createElement('style'); s.id = 'rc27-css';
+s.textContent = `
+#scr-home .wrap > #cc-card{order:22!important}
+.cc-card{padding:14px 14px 12px;border:1px solid var(--line-warn,var(--border));background:linear-gradient(180deg,var(--tint-warn,transparent),transparent 70%),var(--surface)}
+.cc-card[data-estado="aplicado"]{border-color:var(--line-primary,var(--border));background:var(--surface)}
+.cc-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cc-tag{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+.cc-tag svg{width:15px;height:15px} .cc-tag .ico{color:inherit!important} .cc-tag.ok{color:var(--accent)}
+.cc-tit{display:block;font-size:16px;line-height:1.3;color:var(--text-strong);margin-bottom:8px}
+.cc-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:0 0 8px;font-size:13.5px;line-height:1.45}
+.cc-dl dt{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text-mute);padding-top:2px}
+.cc-dl dd{margin:0;color:var(--text)} .cc-dl dd:nth-of-type(2){color:var(--text-strong);font-weight:600}
+.cc-pq{margin:2px 0 10px;font-size:13px} .cc-pq summary{cursor:pointer;color:var(--primary);font-weight:700;min-height:32px;display:flex;align-items:center}
+.cc-pq ul{margin:4px 0 6px;padding-left:18px;color:var(--text-dim);line-height:1.5} .cc-nota{margin:4px 0 0;font-size:12px;color:var(--text-mute)}
+.cc-bts{display:flex;flex-wrap:wrap;gap:8px} .cc-bts .btn{flex:1 1 90px;min-height:42px;padding:8px 10px;font-size:13.5px}
+.cc-link{display:inline-flex;align-items:center;min-height:36px;margin-top:6px;padding:0;border:0;background:transparent;color:var(--primary);font:700 13px/1 Outfit,system-ui,sans-serif;cursor:pointer}
+.pt-cc{margin-top:2px}
+.cc-ap{margin:0 0 4px;font-size:14px;line-height:1.45;color:var(--text)} .cc-ap-de{margin:0 0 10px;font-size:12.5px;color:var(--text-dim)}
+.cc-mais{margin-top:10px} .cc-hr{border:0;border-top:1px solid var(--border);margin:12px 0}
+#cc-treinos{margin-bottom:12px}
+/* análise */
+.ca h3{margin:0} .ca-sub{margin:2px 0 12px;font-size:13px;color:var(--text-dim)}
+.ca-sec{margin:0 0 14px} .ca-sec h4{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+.ca-sec p{margin:0 0 6px;font-size:13.5px;line-height:1.5;color:var(--text)}
+.ca-dias{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ca-dias > li{display:grid;grid-template-columns:42px 1fr;gap:8px;padding:6px 8px;border-radius:10px;background:var(--surface-2);font-size:13px}
+.ca-dias > li.hoje{outline:1px solid var(--line-primary,var(--border))}
+.ca-dias > li > b{font-size:12px;text-transform:uppercase;color:var(--text-dim);padding-top:1px}
+.ca-dias ul{list-style:none;margin:0;padding:0;display:grid;gap:2px} .ca-n{display:block;font-weight:700;color:var(--text-strong)} .ca-m{display:block;font-size:12px;color:var(--text-dim)}
+.ca-desc{color:var(--text-mute)}
+.ca-sin{list-style:none;margin:0;padding:0;display:grid;gap:8px} .ca-sin li{display:grid;gap:2px;font-size:13px} .ca-sin span{color:var(--text-dim);line-height:1.45}
+.ca-prox{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px} .ca-prox li{display:grid;grid-template-columns:64px 1fr;gap:8px;font-size:13px} .ca-prox b{color:var(--text-dim)}
+.ca-cf{font-size:13px;color:var(--text-dim)!important} .ca-sil{font-size:13px;color:var(--text-dim)}
+.ca-cc{margin-bottom:10px} .ca-nota{font-size:12px;color:var(--text-mute);line-height:1.5;margin:4px 0 12px}
+`; document.head.appendChild(s); })();
+Object.assign(window, { ccPropostas, ccDecide, ccVisivel, ccAjusteHoje, ccHome, ccAnalise, ccTipico, ccConflitosPlano, CC_TIPOS });

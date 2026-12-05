@@ -17,24 +17,25 @@
     try{ var pp = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',month:'numeric',day:'numeric'}).formatToParts(new Date());
       for(var i=0;i<pp.length;i++){ if(pp[i].type==='month') mm = +pp[i].value; if(pp[i].type==='day') dd = +pp[i].value; } }catch(e){ var dn = new Date(); mm = dn.getMonth()+1; dd = dn.getDate(); }
     var temporada = (mm===11 || (mm===12 && dd<=26)) ? 'natal' : ((mm===12 && dd>=27) || (mm===1 && dd<=2)) ? 'anonovo' : '';
-    // RC 13: aparelho sem tema guardado abre no tema padrão do app — na temporada, o tema dela
-    var t = temporada || 'esmeralda';   // RC 25: aparelho sem tema abre no tema-assinatura (MetaTreino)
+    // RC 25.1: o tema provisório (até a conta confirmar) NUNCA é o da temporada, a não ser que a conta já tenha
+    // confirmado neste aparelho que a pessoa está nele (mt_tema_conf, gravado pela parte 9994). A abertura é neutra.
+    var t = 'zepp';
     try{ t = localStorage.getItem('metatreino_theme') || t; }catch(e){}
-    try{ window.__mtTemaInicial = localStorage.getItem('metatreino_theme'); }catch(e){ window.__mtTemaInicial = null; }   // RC 25: o que o aparelho tinha ANTES do app rodar
     if(t==='dark') t = 'zepp'; if(t==='light') t = 'claro';
-    if(['esmeralda','zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal','anonovo'].indexOf(t)<0) t = 'esmeralda';
+    if(['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia','natal','anonovo'].indexOf(t)<0) t = 'zepp';
     // tema de temporada: na temporada, o tema dela; fora, o tema de antes, sem apagar a escolha
+    var conf = null; try{ conf = localStorage.getItem('mt_tema_conf'); }catch(e){}
     if(t==='natal' || t==='anonovo'){
-      if(temporada) t = temporada;
-      else { var fb = 'esmeralda'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'esmeralda'; }catch(e){}
-        t = ['esmeralda','zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia'].indexOf(fb) < 0 ? 'esmeralda' : fb; }
+      if(temporada && conf === temporada) t = temporada;
+      else { var fb = 'zepp'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'zepp'; }catch(e){}
+        t = ['zepp','aurora','classico','oceano','claro','amoled','rubi','areia','ametista','coral','ardosia'].indexOf(fb) < 0 ? 'zepp' : fb; }
     }
     document.documentElement.setAttribute('data-theme', t);
     if(t==='claro' || t==='areia' || t==='coral') document.documentElement.classList.add('tema-claro');
     try{ if(localStorage.getItem('metatreino_estilo') !== 'colorido') document.documentElement.classList.add('sobrio'); }catch(e){ document.documentElement.classList.add('sobrio'); }
     try{ var pk = localStorage.getItem('metatreino_pack'); if(pk==='fina') document.documentElement.classList.add('ico-fina'); if(pk==='duo') document.documentElement.classList.add('ico-duo'); }catch(e){}
     try{ if(localStorage.getItem('metatreino_sessao')) document.documentElement.classList.add('restaurando'); }catch(e){}
-    var cores = {esmeralda:'#06120d', amoled:'#000000', zepp:'#000000', aurora:'#070a1a', classico:'#050914', oceano:'#04111b', claro:'#f5f6fb', rubi:'#0c0d10', areia:'#f6f1e8', ametista:'#100b17', coral:'#fff8f4', ardosia:'#1c242d', natal:'#0b1712', anonovo:'#0a0e1c'};
+    var cores = {amoled:'#000000', zepp:'#000000', aurora:'#070a1a', classico:'#050914', oceano:'#04111b', claro:'#f5f6fb', rubi:'#0f0d0f', areia:'#f6f1e8', ametista:'#100b17', coral:'#fff8f4', ardosia:'#1c242d', natal:'#0b1712', anonovo:'#0a0e1c'};
     var m = document.querySelector('meta[name="theme-color"]');
     if(m) m.setAttribute('content', cores[t]);
   })();
@@ -2554,38 +2555,6 @@ html.nr-aberta body{overflow:hidden}
   --grad-primary:linear-gradient(135deg,#9bb8d6,#6687a8);
   --card-bg:linear-gradient(var(--surface),var(--surface)),var(--bg);
 }
-/* RC 25: MetaTreino (tema-assinatura) — verde profundo, esmeralda e dourado. Fundo sólido, cartões em verde
-   um pouco mais claro, dourado só nos destaques; contraste de texto conferido (WCAG AA). */
-[data-theme="esmeralda"]{
-  --bg:#06120d; --bg-2:#0a1a13;
-  --surface:#0f2219; --surface-2:#163024;
-  --border:rgba(214,190,128,0.11); --border-strong:rgba(214,190,128,0.22);
-  --primary:#cfa95e; --primary-2:#e6cb92; --primary-dark:#a9843f; --primary-rgb:207,169,94; --primary-glow:rgba(207,169,94,0.24);
-  --accent:#4fc08d; --accent-2:#8adbb3; --accent-rgb:79,192,141;
-  --prep:#8fbad8; --prep-soft:#c0d9ea; --prep-rgb:143,186,216;
-  --danger:#e8705f; --danger-soft:#f2a69b; --info:#86c0e0; --info-soft:#bcdcee; --pink:#e6a3b5; --teal:#4fc08d;
-  --text:#eef2ec; --text-strong:#ffffff; --text-dim:#b7c3b9; --text-mute:#93a296;
-  --run:#4fc08d; --lift:#cfa95e;
-  --on-primary:#16110a; --toast-bg:#11271c; --scrim:rgba(2,8,5,.82);
-  --shadow-sm:0 1px 2px rgba(0,0,0,.45); --shadow-md:0 14px 34px rgba(0,0,0,.55);
-  --glow:0 0 0 1px rgba(207,169,94,.07), 0 10px 30px rgba(0,0,0,.35);
-  --tint-primary:rgba(207,169,94,.10); --line-primary:rgba(207,169,94,.34);
-  --tint-accent:rgba(79,192,141,.10);  --line-warn:rgba(226,176,92,.38); --tint-warn:rgba(226,176,92,.09);
-  --tint-info:rgba(134,192,224,.08); --line-info:rgba(134,192,224,.30);
-  --tint-danger:rgba(232,112,95,.10); --line-danger:rgba(232,112,95,.34);
-  --tint-prep:rgba(143,186,216,.09);  --line-prep:rgba(143,186,216,.32);
-  --bg-grad-1:rgba(79,192,141,.06); --bg-grad-2:rgba(207,169,94,.05); --bg-grad-3:rgba(143,186,216,.02);
-  --bar-bg:rgba(8,22,15,0.96);
-  --grad-primary:linear-gradient(135deg,#e2c283,#a9843f);
-  --card-bg:linear-gradient(var(--surface),var(--surface)),var(--bg);
-}
-[data-theme="esmeralda"] body{background:radial-gradient(120% 60% at 50% -10%,#0e2a1d 0%,#06120d 55%) fixed,#06120d}
-[data-theme="esmeralda"] .card,[data-theme="esmeralda"] .week,[data-theme="esmeralda"] .plan-card,[data-theme="esmeralda"] .list-item,
-[data-theme="esmeralda"] .stat,[data-theme="esmeralda"] .stat-mini,[data-theme="esmeralda"] .list-row,[data-theme="esmeralda"] .hist-card,[data-theme="esmeralda"] .rest-card{backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
-[data-theme="esmeralda"] .today{background:linear-gradient(165deg,rgba(79,192,141,.16) 0%,var(--surface) 58%);border:1px solid rgba(207,169,94,.20);box-shadow:none}
-[data-theme="esmeralda"] .btn-primary{background:var(--grad-primary)!important;color:var(--on-primary)!important;box-shadow:none}
-[data-theme="esmeralda"] .tab.active{background:var(--primary);box-shadow:none}
-[data-theme="esmeralda"] .seg.on{background:var(--primary);box-shadow:none}
 [data-theme="natal"]{
   --bg:#0b1712; --bg-2:#10211a;
   --surface:rgba(22,44,33,.88); --surface-2:rgba(30,58,44,.92);
@@ -3027,6 +2996,17 @@ html[data-theme="natal"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180de
 .tc-sug{position:absolute;left:10px;bottom:-8px;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--accent);color:var(--on-primary)}
 #wz-temas .tc{padding-bottom:84px}
 @media (prefers-reduced-motion:reduce){.tc-slide,.tc-ponto{transition:none}}
+</style>
+<style id="rc251-temas">
+/* RC 25.1 — refinamento dos temas (auditoria de contraste e de distinção entre musculação e corrida).
+   Cada tema mantém a sua identidade; só os pontos que falhavam foram ajustados. */
+/* rubi: sem mudança — nos elementos reais (teste navegador.py) o texto dos botões já passava */
+[data-theme="coral"]{ --primary:#c43d22; --primary-2:#a8331b; --primary-dark:#8c2a16; --primary-rgb:196,61,34; --primary-glow:rgba(196,61,34,.20); --lift:#c43d22; --text-mute:#5f687b; }   /* destaque e cinza legíveis no branco */
+[data-theme="ametista"]{ --text-mute:#9a8fb3; }                                /* texto de apoio: 4,2 → 5,4:1 */
+[data-theme="ardosia"]{ --run:#e0a872; }                                       /* corrida em argila: não se confunde mais com a musculação (azul) */
+[data-theme="natal"]{ --run:#93c5e8; }                                         /* corrida azul-gelo: separada do dourado e do verde */
+[data-theme="anonovo"]{ --run:#a9b8ff; }                                       /* corrida lavanda: separada do dourado */
+html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-color:var(--border-strong,var(--border))}
 </style>
 </head>
 <body>
@@ -3947,7 +3927,7 @@ html[data-theme="natal"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180de
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 25</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 27</span>
     </div>
   </div>
 </div>
@@ -4045,8 +4025,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.25"></script>
-<script src="./app-plus.js?v=2027-rc.25"></script>
+<script src="./app.js?v=2027-rc.27"></script>
+<script src="./app-plus.js?v=2027-rc.27"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga

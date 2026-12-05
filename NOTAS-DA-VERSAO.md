@@ -1,3 +1,41 @@
+# MetaTreino 2027 RC 27 — carga combinada e estabilização (fechamento temporário)
+
+Não precisa publicar o `firestore.rules` (nada mudou). Parte nova `9996-rc27-carga-combinada.js`; parte 993 com textos ajustados. Detalhes em `RELATORIO-RC27.md`.
+
+1. **Ajuste sugerido (musculação + corrida):** quando os registros mostram pernas pesadas antes de corrida forte, cardio forte antes de pernas, vários dias seguidos de esforço alto ou semana bem acima do normal, o Início mostra o que está programado, a sugestão e o porquê — Aplicar / Agora não / Mais tarde, com Desfazer. Nada muda sozinho; recusar 2 vezes o mesmo tipo em 14 dias faz o app parar de insistir.
+2. **Carga da semana:** análise dos 7 dias (esforço de cada atividade, carga e km comparados ao seu normal, próximos dias do plano e conflitos fixos da programação).
+3. **Revisão:** 1.296 botões/ações conferidos em ~60 telas (todos chamam funções existentes); assistente fala em "dias sem treino registrado" (não presume abandono); números do Perfil com vírgula.
+
+---
+
+# MetaTreino 2027 RC 26 — metas de desempenho
+
+Não precisa publicar o `firestore.rules` (as metas ficam no documento principal, em `metasDesempenho`). Parte nova `9995-rc26-metas.js`; partes 9992 e 9994 ajustadas. Detalhes em `RELATORIO-RC26.md`.
+
+1. **Metas de força e de corrida** em Progresso ("Suas metas") e no Início: força estimada num exercício (Epley, 1–12 repetições) ou tempo numa distância (5 km, 10 km, meia, maratona — tempo equivalente pelas corridas recentes). A meta de peso entra na mesma lista. Concluídas ficam guardadas.
+2. **Previsão (Premium):** a data provável no ritmo atual, se cabe no prazo e a confiança (só com 4+ semanas de registro em 3+ semanas).
+3. **Início:** "Seu progresso" (meta principal + o que mais evoluiu + peso) no lugar de "Sua evolução e meta"; o cartão separado do peso sai do padrão (dá para religar).
+4. **Semana:** musculação + corrida no mesmo dia = círculo cortado na diagonal (meio halter, meio corredor). Mesma modalidade repetida = número pequeno no canto.
+5. **Aniversário:** brilhos em volta do cume no lugar da bandeirinha.
+6. **Resíduo:** o texto das Integrações não cita mais "calorias do dia".
+7. **Tema:** escolher um tema e fechar o app logo em seguida não volta mais para o Natal (entre aparelho e conta, vale a escolha mais nova).
+
+---
+
+# MetaTreino 2027 RC 25.1 — revisão corretiva
+
+Não precisa publicar o `firestore.rules`. Parte nova `9994-rc251-acabamento.js`; partes 990 e 9992 corrigidas na fonte; `index.html` (temas e script do topo). Detalhes em `RELATORIO-RC25.1.md`.
+
+1. **Tema "MetaTreino" retirado** (era quase igual ao Natal). Quem estava nele vai para o Zepp. Os 13 temas foram auditados: Coral e Ametista com textos mais legíveis; corrida com cor própria no Ardósia (argila), Natal (azul-gelo) e Ano Novo (lavanda).
+2. **Abertura neutra e Natal só no tema Natal:** a abertura começa neutra (clara ou escura), o tema é confirmado pela conta e só então, se o tema for o da temporada, entra a cena de Natal/Ano Novo.
+3. **Tema que "não pegava":** escolha pelo carrossel conta mesmo quando aplicada uns segundos depois do toque; o carrossel do cadastro não escolhe tema sozinho; a configuração antiga do aparelho não aplica mais o Natal antes da conta responder.
+4. **Aniversário novo:** cartão elegante nas cores do tema, animação curta uma vez no dia, ✕ para fechar; bandeirinha no lugar dos balões.
+5. **Semana:** dia com 2+ atividades vira um marcador com o número e uma lista compacta (uma linha por atividade, cada uma abre a sua). "4 de 2" virou "2 de 2 + 2 extras".
+6. **Aba Desafios:** o número só conta o que está pendente; "visto" na conta; faixa "Novidades" na aba; bolinha antiga desligada.
+7. **Acabamento:** números na fonte do app (sem a fonte de código), opções do gráfico de Evolução numa linha, espaço no fim das telas para o botão do assistente.
+
+---
+
 # MetaTreino 2027 RC 25 — nova identidade visual
 
 Não precisa publicar o `firestore.rules`. Nada foi apagado nem migrado. Partes novas `9992-rc25-visual.js` e `9993-rc25-avatares.js`; o `index.html` ganhou as cores do tema novo. O `app-plus.js` já vem montado. Detalhes em `RELATORIO-RC25.md`.
