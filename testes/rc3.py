@@ -366,9 +366,9 @@ async def etapa3(b):
     r = await pg.evaluate("""(()=>{ const vis = s=>[...document.querySelectorAll(s)].some(e=>e.offsetParent); return { agua: vis('#home-metrics .met[onclick*="openAgua"]'), sono: vis('#home-metrics .met-sono'), nutri: vis('#home-metrics .met-nutri') }; })()""")
     confere('Início sem atalhos de Água, Sono e Alimentação', not r['agua'] and not r['sono'] and not r['nutri'], r)
     await pg.evaluate("closeModal(); goTab('home')"); await pg.wait_for_timeout(500)
-    r = await pg.evaluate("(()=>{ const S = mtSemanaAtiv(); const el = document.getElementById('home-quick'); return { S, txt: el.innerText, cols: el.querySelectorAll('.aw-d').length, aneis: el.querySelectorAll('.act-rings').length }; })()")
+    r = await pg.evaluate("(()=>{ const S = mtSemanaAtiv(); const el = document.getElementById('home-quick'); return { S, txt: el.innerText, cols: el.querySelectorAll('.aw-d').length, aneis: el.querySelectorAll('.act-rings').length, dias: el.querySelectorAll('.si-dia').length }; })()")
     S = r['S']
-    confere('Atividade da semana (RC 5): anéis de volta, sem repetir os 7 dias do quadro Semana', r['cols'] == 0 and r['aneis'] == 1, r['txt'][:200])
+    confere('Semana (RC 25): um cartão só com os 7 dias, sem anéis e sem a grade repetida', r['cols'] == 0 and r['aneis'] == 0 and r['dias'] == 7, r['txt'][:200])
     confere('placar = treinos do PLANO (extras à parte), igual à regra do resto do app', S['feitos'] <= S['plan'] and f"{S['feitos']} de {S['plan']} treinos" in r['txt'], S)
     r = await pg.evaluate("(()=>{ const h = state.modules.lift.history; const ini = mtSemanaIni(Date.now()); const antes = mtSemanaAtiv(); h.push({ id:'X', name:'Treino A (adicional)', at: Date.now()-3600000, duration:30, module:'lift', adicional:true, exercisesDone:[] }); const depois = mtSemanaAtiv(); h.pop(); return { a: antes.feitos, d: depois.feitos, ex: depois.extras - antes.extras }; })()")
     confere('treino adicional não infla o placar do plano (entra como extra)', r['a'] == r['d'] and r['ex'] == 1, r)
@@ -377,7 +377,7 @@ async def etapa3(b):
     confere('detalhes: dia a dia (feito, faltou, descanso) e explicação das contas', 'Segunda' in t and 'Domingo' in t and 'Semanas na meta' in t, t[:200])
     for tema in ['claro','amoled','areia']:
         await pg.evaluate("closeModal(); applyTheme('%s', true); goTab('home')" % tema); await pg.wait_for_timeout(300)
-        r = await pg.evaluate("(()=>{ const el = document.querySelector('#home-quick .act-card'); const r = el.getBoundingClientRect(); return { w: r.width, larg: document.documentElement.scrollWidth <= innerWidth }; })()")
+        r = await pg.evaluate("(()=>{ const el = document.querySelector('#home-quick.si-card'); const r = el.getBoundingClientRect(); return { w: r.width, larg: document.documentElement.scrollWidth <= innerWidth }; })()")
         confere(f'tema {tema}: cartão da semana cabe na tela', r['w'] > 250 and r['larg'], r)
     confere('sem erros de página (semana)', not err, err[:2])
     await ctx.close()
