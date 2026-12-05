@@ -32,11 +32,15 @@ function _ttCfg(){
   try{ conta = state && state.prefs && state.prefs.temaTemp; }catch(e){}
   try{ ap = JSON.parse(localStorage.getItem(MT_TT_LS) || 'null'); }catch(e){}
   const ok = x=>x && x.c === c;
+  // RC 26: as duas cópias valem; a mais NOVA ganha (antes a da conta sempre ganhava: escolher outro tema e fechar o
+  // app antes de a nuvem gravar fazia a conta "desfazer" a escolha e a abertura voltava a ser de Natal)
+  if(ok(conta) && ok(ap) && (+ap.em || 0) > (+conta.em || 0)) return Object.assign(_ttVazio(c), ap, { aplicado:Object.assign({}, ap.aplicado), aviso:Object.assign({}, ap.aviso) });
   if(ok(conta)) return Object.assign(_ttVazio(c), conta, { aplicado:Object.assign({}, conta.aplicado), aviso:Object.assign({}, conta.aviso) });
   if(ok(ap)) return Object.assign(_ttVazio(c), ap, { aplicado:Object.assign({}, ap.aplicado), aviso:Object.assign({}, ap.aviso) });
   return _ttVazio(c);
 }
 function _ttSalva(cfg, nuvem){
+  cfg.em = Date.now();
   try{ localStorage.setItem(MT_TT_LS, JSON.stringify(cfg)); }catch(e){}
   try{ if(state && state.user){ state.prefs = state.prefs || {}; state.prefs.temaTemp = cfg; if(nuvem !== false) saveData(); } }catch(e){}
 }
@@ -65,13 +69,18 @@ function mtTemaTempConfere(nuvem){
   }catch(e){ console.log('tema da temporada:', e); }
 }
 // troca MANUAL de tema durante o ciclo (1º/11 a 2/1) = escolha da pessoa para esta temporada
+let _mtUltGesto = 0;
+['pointerup','touchend','keydown','click'].forEach(ev=>{ try{ window.addEventListener(ev, e=>{ if(e.isTrusted) _mtUltGesto = Date.now(); }, true); }catch(e){} });
+function mtGestoRecente(){ return Date.now() - _mtUltGesto < 8000; }
 if(typeof window.setTheme === 'function'){
   const _setThemeTT = window.setTheme;
   window.setTheme = function(t){
     try{
       const cfg = _ttCfg(), novo = normalizaTema(t);
-      // só conta como escolha da pessoa um toque de verdade (o app também chama setTheme sozinho, ex.: ao abrir)
-      const toque = (navigator.userActivation && typeof navigator.userActivation.isActive === 'boolean') ? navigator.userActivation.isActive : !!(window.event && window.event.isTrusted);
+      // só conta como escolha da pessoa um toque de verdade (o app também chama setTheme sozinho, ex.: ao abrir).
+      // RC 25.1: além da ativação do navegador, vale um toque/tecla nos últimos 8 s — o carrossel de temas aplica
+      // quando para de rolar, às vezes depois que a ativação do navegador já expirou (aí a escolha "não pegava").
+      const toque = mtGestoRecente() || ((navigator.userActivation && typeof navigator.userActivation.isActive === 'boolean') ? navigator.userActivation.isActive : !!(window.event && window.event.isTrusted));
       if(cfg && toque){
         if(temaSazonal(novo)){ if(temporadaAtual() === novo){ cfg.recusa = false; cfg.semAno = false; cfg.ativo = true; cfg.aplicado[novo] = true; } }
         else { cfg.recusa = true; cfg.ativo = false; }
@@ -126,13 +135,10 @@ if(typeof window.mtAvisoImportante === 'function'){
 }
 mtGancho('bootAfterAuth', { depois(){ mtTemaTempConfere(); } });
 mtGancho('renderHome', { depois(){ _ttCartao(); } });
-// RC 24: o tema que o aparelho tinha ao abrir, ANTES da troca automática abaixo. A abertura de Natal/Ano Novo
-// só aparece se o app já abriu nesse tema (ou no outro tema da temporada, na passagem Natal → Ano Novo). Antes, num aparelho sem a escolha "manter meu tema" guardada (ela
-// chega da nuvem só depois do login), a troca automática acontecia aqui, a abertura saía de Natal e logo depois
-// o login devolvia o tema escolhido — por isso aparecia "às vezes" em outros temas.
-const MT_TEMA_AO_ABRIR = document.documentElement.getAttribute('data-theme');
-// abertura do app (antes do login): o aparelho já sai no tema da temporada
-try{ (function(){ const se = temporadaAtual(), cfg = _ttCfg(); if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se]) && document.documentElement.getAttribute('data-theme') !== se){ window.__ttPrimeiraVez = !cfg.aplicado[se]; _ttGuardaAntes(); applyTheme(se); } })(); }catch(e){}
+// RC 25.1: NADA de tema da temporada antes de a conta responder. A aplicação antecipada (RC 19) usava a
+// configuração guardada NESTE aparelho — que podia não existir (aparelho novo, depois de sair da conta) ou estar
+// velha (a pessoa escolheu outro tema em outro aparelho) — e aí a abertura saía de Natal em outro tema. Agora a
+// abertura começa neutra e a parte 9994 resolve o tema com a conta (mtTemaResolve) e só então decide a cena.
 // passou a meia-noite com o app aberto (1º/12, 27/12, 3/1): confere de novo
 if(!window.__mtTTInt) window.__mtTTInt = setInterval(()=>{ try{ if(state && state.user) mtTemaTempConfere(); }catch(e){} }, 60000);
 
@@ -182,36 +188,38 @@ function _mtSazDecora(raiz, o){
   const T = _mtSazTextos(o); raiz.setAttribute('aria-label', `${T.tit} ${T.msg}`); raiz.setAttribute('role', 'img');
   return true;
 }
-(function(){
+// RC 25.1: chamada pela parte 9994 DEPOIS de o tema estar resolvido com a conta. Só decora se o tema final
+// for o da temporada. Devolve 'abertura' | 'parada' | '' (nada).
+function mtSazAberturaDecide(){
   try{
-    // passagem Natal → Ano Novo (o aparelho já estava num tema da temporada) também mostra a abertura nova
-    // ou é o 1º dia em que o tema da temporada entra sozinho neste aparelho (a troca prevista: 1º/12 e 27/12).
-    // Não vale a reaplicação por uma configuração antiga do aparelho (o "manter meu tema" pode ter sido escolhido
-    // em outro aparelho e só chega da nuvem depois do login) — era esse o caso do Natal em outros temas.
-    const o = mtSazonalAtual(); if(!_mtSazNoTema(o) || !(MT_TEMA_AO_ABRIR === o.id || ['natal','anonovo'].includes(MT_TEMA_AO_ABRIR) || window.__ttPrimeiraVez)) return;
+    const o = mtSazonalAtual(); if(!_mtSazNoTema(o)) return '';
     const ab = document.getElementById('mt-abertura');
     if(ab && !ab.classList.contains('ab-sai')){
-      if(!_mtSazDecora(ab, o)) return;
+      if(!_mtSazDecora(ab, o)) return '';
+      ab.classList.remove('ab-neutra', 'ab-neutra-clara');
       try{ sessionStorage.setItem('mt_saz_fase', _mtSazFaseKey(o)); }catch(e){}
-      const ini = Date.now() - Math.max(0, performance.now() - (+ab.dataset.ini || performance.now()));
-      window.__mtSazAte = ini + MT_SAZ_SEGURA;
+      // segura até ~3,8 s desde o início da abertura, e pelo menos 2,6 s depois de a cena entrar (o tempo das animações dela)
+      const iniAb = Date.now() - Math.max(0, performance.now() - (+ab.dataset.ini || performance.now()));
+      window.__mtSazAte = Math.max(iniAb + MT_SAZ_SEGURA, Date.now() + 2600);
       if(typeof _mtAppPronto === 'function' && !_mtAppPronto.__saz){
         const orig = _mtAppPronto;
         window._mtAppPronto = function(){ if(window.__mtSazAte && Date.now() < window.__mtSazAte) return false; return orig.apply(this, arguments); };
         window._mtAppPronto.__saz = true;
       }
-      return;
+      return 'abertura';
     }
     // "reduzir movimento": a abertura animada não aparece (parte 97); a mesma cena parada, uma vez por sessão
     const reduz = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let ja = false; try{ ja = sessionStorage.getItem('mt_abertura') === '1'; }catch(e){}
+    let ja = ''; try{ ja = sessionStorage.getItem('mt_saz_fase') || ''; }catch(e){}
     let descanso = null; try{ descanso = JSON.parse(localStorage.getItem('mt_descanso') || 'null'); }catch(e){}
-    if(reduz && !ja && !ab && !(descanso && descanso.fim && descanso.fim > Date.now())){
-      try{ sessionStorage.setItem('mt_abertura', '1'); sessionStorage.setItem('mt_saz_fase', _mtSazFaseKey(o)); }catch(e){}
+    if(reduz && ja !== _mtSazFaseKey(o) && !ab && !(descanso && descanso.fim && descanso.fim > Date.now())){
+      try{ sessionStorage.setItem('mt_saz_fase', _mtSazFaseKey(o)); }catch(e){}
       mtSazonalMostra(o, { estatico:true, duracao:3000 });
+      return 'parada';
     }
   }catch(e){ console.log('datas especiais (abertura):', e); }
-})();
+  return '';
+}
 // a mesma cena fora da abertura (virada com o app aberto; testes)
 function mtSazonalMostra(o, op){
   op = op || {}; o = o || mtSazonalAtual() || { id:'natal', fase:'preparo', ano:new Date().getFullYear() };
@@ -332,4 +340,4 @@ ${em('.szt-clarao', 'opacity:0;animation:sztClarao 2.4s 1s ease-in-out infinite'
 @media (prefers-reduced-motion:reduce){#mt-saz-ov *,#mt-abertura .szt *{animation:none!important}#mt-abertura .szt-estrela,#mt-abertura .szt-feixe,#mt-abertura .szt-arvore,#mt-abertura .szt-presepio{opacity:1}}
 `; document.head.appendChild(s); })();
 try{ if(!MT_LOCAL_PESSOAL_PREFIXOS.includes('mt_saz_')) MT_LOCAL_PESSOAL_PREFIXOS.push('mt_saz_'); }catch(e){}
-Object.assign(window, { mtSazonalAtual, mtSazonalMostra, mtSazonalVirada, mtTemaTempConfere, mtTemaAvisoAtual, mtTemaAvisoResponde, MT_SAZ_MSG });
+Object.assign(window, { mtSazAberturaDecide, mtGestoRecente, mtSazonalAtual, mtSazonalMostra, mtSazonalVirada, mtTemaTempConfere, mtTemaAvisoAtual, mtTemaAvisoResponde, MT_SAZ_MSG });

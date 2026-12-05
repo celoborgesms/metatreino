@@ -43,7 +43,7 @@ const MA_VOZ = {
     fecho:()=>'É só perguntar ou tocar numa sugestão abaixo. 💪',
     falta:(t)=>`Notei que o <b>${t}</b> de ontem não foi registrado. Aconteceu alguma coisa? Sem cobrança: se quiser, dá para fazer hoje.`,
     descanso:(m)=>`Ontem você deu uma pausa${m}. Como você está hoje?`,
-    parado:(d)=>`Faz <b>${d} dias</b> desde o seu último treino. Tô aqui quando você quiser voltar — um treino leve já conta. 💙`,
+    parado:(d)=>`Faz <b>${d} dias</b> desde o último treino registrado. Tô aqui quando você quiser voltar — um treino leve já conta. 💙`,
     cargas:(e,c,n)=>`Reparei que no <b>${e}</b> a sua melhor série está em <b>${c}</b> nos últimos ${n} treinos. Isso acontece! Se as séries estão saindo com folga, tenta 1 repetição a mais em cada série no próximo treino, antes de subir a carga.`,
     semana:(f)=>`🏁 Semana do plano completa: <b>${f} de ${f}</b> treinos. Que semana!`,
     fazer:t=>`Fechado! Abri o <b>${t}</b> para você. 💪`,
@@ -59,7 +59,7 @@ const MA_VOZ = {
     fecho:()=>'Pergunte ou escolha uma opção abaixo.',
     falta:(t)=>`O <b>${t}</b> de ontem não foi registrado. Duas opções: fazer hoje ou seguir o plano e deixar esse para trás.`,
     descanso:(m)=>`Ontem foi descanso${m}. E hoje?`,
-    parado:(d,nx)=>`${d} dias sem treinar. O que importa agora é o próximo treino${nx ? `: <b>${nx}</b>` : ''}.`,
+    parado:(d,nx)=>`${d} dias sem treino registrado. O que importa agora é o próximo treino${nx ? `: <b>${nx}</b>` : ''}.`,
     cargas:(e,c,n)=>`<b>${e}</b>: ${c} nos últimos ${n} treinos, sem evolução. No próximo, busque 1 repetição a mais por série. Fechou o topo da faixa com folga, suba a carga.`,
     semana:(f)=>`Semana do plano: ${f} de ${f}. Completa.`,
     fazer:t=>`Aberto: <b>${t}</b>.`,
@@ -75,7 +75,7 @@ const MA_VOZ = {
     fecho:()=>'Quando quiser, pergunte ou toque numa sugestão abaixo.',
     falta:(t)=>`Vi que o <b>${t}</b> de ontem ficou de fora. Tudo bem, imprevistos acontecem. Se fizer sentido, dá para fazer hoje, com calma. Se não, o plano segue normalmente.`,
     descanso:(m)=>`Ontem foi dia de pausa${m}. Como você se sente hoje?`,
-    parado:(d)=>`Já são ${d} dias desde o último treino. Sem pressa e sem culpa: recomeçar leve é um bom caminho.`,
+    parado:(d)=>`Já são ${d} dias desde o último treino registrado. Sem pressa e sem culpa: recomeçar leve é um bom caminho.`,
     cargas:(e,c,n)=>`No <b>${e}</b>, a sua melhor série está em ${c} nos últimos ${n} treinos. Fases assim são normais. Com sono e alimentação em dia, tente 1 repetição a mais por série antes de pensar em subir a carga.`,
     semana:(f)=>`Semana do plano completa (${f} de ${f}). Lembre de descansar bem também.`,
     fazer:t=>`Abri o <b>${t}</b>. Faça no seu ritmo.`,
@@ -196,7 +196,7 @@ function mtMaObsHTML(o){
 function mtMaObsBolha(o){
   if(o.tipo === 'falta'){ const t = o.t.split(' — ')[0]; return `${t.charAt(0).toUpperCase() + t.slice(1)} de ontem ficou sem registro. Quer encaixar hoje?`; }
   if(o.tipo === 'descanso') return 'Ontem foi descanso. Como você está hoje?';
-  if(o.tipo === 'parado') return `${o.d} dias sem treinar. Que tal voltar hoje?`;
+  if(o.tipo === 'parado') return `${o.d} dias sem treino registrado. Treinou e não registrou? Dá para lançar.`;
   if(o.tipo === 'cargas') return `${o.ex.nome}: mesma carga há ${o.ex.n} treinos. Tenho uma sugestão.`;
   if(o.tipo === 'semana') return 'Semana do plano completa! 🏁';
   return '';
@@ -304,7 +304,7 @@ const MA_PRO_ITENS = [
   ['saud', 'Cumprimentar uma vez por período', 'Bom dia, boa tarde ou boa noite só na primeira conversa de cada período.'],
   ['falta', 'Treinos que ficaram para trás', 'Quando o treino de ontem não foi registrado.'],
   ['descanso', 'Perguntar como você está', 'No dia seguinte a um descanso ou a um relato de cansaço.'],
-  ['parado', 'Dias sem treinar', 'Depois de 3 a 5 dias sem nenhum treino.'],
+  ['parado', 'Dias sem registro', 'Depois de 3 a 5 dias sem nenhum treino registrado.'],
   ['cargas', 'Cargas paradas', 'Quando a melhor série de um exercício se repete há 4 treinos (Premium).'],
   ['semana', 'Semana completa', 'Quando todos os treinos do plano da semana forem feitos.']
 ];

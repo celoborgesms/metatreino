@@ -1,9 +1,8 @@
 // =====================================================================
 // 9992. RC 25 — nova identidade visual e Início organizado
 // ---------------------------------------------------------------------
-// 1) TEMA "MetaTreino" (chave esmeralda): verde profundo, esmeralda e dourado — o tema-assinatura. Variáveis no
-//    index.html (pinta sem piscar); aqui ele entra na lista de temas (grátis), no topo da escolha e vira o padrão
-//    de aparelho SEM tema guardado (quem já escolheu um tema continua nele). Natal/Ano Novo não mudam.
+// 1) (RC 25.1) O tema "MetaTreino" (esmeralda) criado na RC 25 foi retirado: era quase igual ao Natal. Quem o
+//    escolheu vai para o Zepp (parte 9994). Os demais temas foram refinados no index.html.
 // 2) CAMADA VISUAL COMUM (todos os temas, só variáveis do tema): cartões com o mesmo raio e borda, títulos de
 //    seção, números tabulares, segmentos e barras iguais. Nada de cor fixa: cada tema mantém a sua paleta.
 // 3) INÍCIO, nesta ordem: treino de hoje (o mesmo cartão, mais destacado) → prontidão → SEMANA (um cartão só:
@@ -16,43 +15,9 @@
 //    "Estou melhorando na corrida?" e "Estou sendo constante?". Os mesmos blocos de antes, agrupados.
 // =====================================================================
 
-// ---------- 1. tema MetaTreino ----------
-try{
-  THEMES.esmeralda = { nome:'MetaTreino', sub:'Assinatura · verde profundo, esmeralda e dourado', bar:'#06120d', prev:{ bg:'#06120d', a:'#cfa95e', b:'#4fc08d', c:'#163024' } };
-  if(!TEMAS_GRATIS.includes('esmeralda')) TEMAS_GRATIS.unshift('esmeralda');
-  if(typeof TEMAS_NOTURNOS !== 'undefined' && !TEMAS_NOTURNOS.includes('esmeralda')) TEMAS_NOTURNOS.unshift('esmeralda');
-  if(typeof TEMA_ORDEM_CAD !== 'undefined' && !TEMA_ORDEM_CAD.includes('esmeralda')) TEMA_ORDEM_CAD.unshift('esmeralda');
-  if(typeof MT_RECURSOS !== 'undefined' && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam MetaTreino (verde e dourado), Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º/11 a 26/12) e Ano Novo (27/12 a 2/1).';
-  // o app.js aplicou o tema antes desta parte existir: se o aparelho guardou "esmeralda", reaplica
-  const guardado = localStorage.getItem('metatreino_theme');
-  if(guardado === 'esmeralda' && document.documentElement.getAttribute('data-theme') !== 'esmeralda' && !temaSazonal(document.documentElement.getAttribute('data-theme'))) applyTheme('esmeralda', true);
-}catch(e){ console.log('tema MetaTreino:', e); }
-// o padrão do app (sem escolha guardada) passa a ser o MetaTreino; um nome de tema desconhecido também cai nele
-if(typeof window.normalizaTema === 'function'){
-  const _ntRC25 = window.normalizaTema;
-  window.normalizaTema = function(t){ if(t === 'esmeralda') return t; if(t === 'dark' || t === 'light' || THEMES[t]) return _ntRC25.apply(this, arguments); return 'esmeralda'; };
-}
-if(typeof window.temaPadraoApp === 'function') window.temaPadraoApp = function(){ return (typeof temporadaAtual === 'function' && temporadaAtual()) || 'esmeralda'; };
-if(typeof window.temaGratisDe === 'function'){ const _tgRC25 = window.temaGratisDe; window.temaGratisDe = function(t){ const r = _tgRC25.apply(this, arguments); return r === 'zepp' ? 'esmeralda' : r; }; }
-// o app.js aplica o tema antes desta parte existir e, sem conhecer "esmeralda", grava "zepp" no aparelho.
-// Aqui desfaz SÓ isso: se antes de o app rodar o aparelho não tinha tema (ou tinha o MetaTreino), volta para ele.
-try{
-  const ini = window.__mtTemaInicial, agora = localStorage.getItem('metatreino_theme');
-  if((ini === null || ini === undefined || ini === 'esmeralda') && (agora === 'zepp' || (agora === null && document.documentElement.getAttribute('data-theme') === 'zepp'))){
-    if(ini === 'esmeralda') localStorage.setItem('metatreino_theme', 'esmeralda'); else if(agora !== null) localStorage.removeItem('metatreino_theme');
-    const sz = document.documentElement.getAttribute('data-theme');
-    if(!temaSazonal(sz)) applyTheme(ini === 'esmeralda' ? 'esmeralda' : temaPadraoApp(), true);
-  }
-}catch(e){ console.log('tema MetaTreino (início):', e); }
-// o carrossel de temas do cadastro pode ter sido montado antes do MetaTreino existir: remonta com ele.
-// Um carrossel que já saiu da tela não aplica mais tema (o "parou de rolar" dele ainda podia chegar depois).
-if(typeof window._tcAplica === 'function'){ const _tcaRC25 = window._tcAplica; window._tcAplica = function(tc){ if(tc && tc.isConnected === false) return; return _tcaRC25.apply(this, arguments); }; }
-try{ if(document.querySelector('#wz-temas .tc') && typeof wzRenderTemas === 'function') wzRenderTemas(); }catch(e){}
-try{ if(state && state.user && typeof mtTemaPadraoConfere === 'function') mtTemaPadraoConfere(); }catch(e){}
-if(typeof window.temaForaNatal === 'function'){
-  const _tfnRC25 = window.temaForaNatal;
-  window.temaForaNatal = function(){ let t = null; try{ t = (state && state.prefs && state.prefs.temaForaNatal) || localStorage.getItem(NATAL_FORA_KEY); }catch(e){} return t ? _tfnRC25.apply(this, arguments) : 'esmeralda'; };
-}
+// ---------- 1. (RC 25.1) o tema "MetaTreino" saiu: era quase igual ao Natal. Fica só a proteção do carrossel ----------
+// Um carrossel de temas que já saiu da tela não aplica mais tema (o "parou de rolar" dele ainda podia chegar depois).
+if(typeof window._tcAplica === 'function'){ const _tcaRC25 = window._tcAplica; window._tcAplica = function(tc){ if(tc && tc.isConnected === false) return; if(typeof mtGestoRecente === 'function' && !mtGestoRecente()) return; return _tcaRC25.apply(this, arguments); };   /* RC 25.1: só depois de um toque (a rolagem inicial do carrossel, feita pelo app, não é escolha) */ }
 
 // ---------- 3. Início ----------
 const SI_DIA = 86400000, SI_NOMES = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
@@ -70,8 +35,8 @@ function mtSemanaIntegrada(){
       const pulou = (state.skips||[]).some(s=>s.module === m && s.at >= t0 && s.at < t1);
       if(prev) tot[m].p++;
       feitos.forEach(h=>{ tot[m].f++; if(m === 'run'){ tot.run.km += +h.distance || 0; tot.run.min += +h.duration || 0; } });
-      if(feitos.length) feitos.forEach(h=>itens.push({ m, st:'feito', nome:h.name || (prev && prev.name) || '' }));
-      else if(prev) itens.push({ m, st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '' });
+      if(feitos.length) feitos.forEach(h=>itens.push({ m, st:'feito', nome:h.name || (prev && prev.name) || '', at:h.at, id:h.id || null, km:+h.distance || 0, min:+h.duration || 0 }));
+      else if(prev) itens.push({ m, st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '', min:+prev.duration || 0 });
     });
     dias.push({ d:d + 1, t0, hoje: t0 === h0, futuro: t0 > h0, itens });
   }
@@ -80,19 +45,81 @@ function mtSemanaIntegrada(){
   return { dias, tot, plan, feitos, ferias: typeof vacationActive === 'function' && vacationActive() };
 }
 const _siIco = m=>_icoHtml(m === 'run' ? 'run' : 'dumbbell');
+const SI_ST = { feito:'feito', previsto:'previsto', hoje:'hoje', faltou:'não feito', pulou:'pulado' };
+const SI_ST_TX = { feito:'Feito', previsto:'Previsto', hoje:'Hoje', faltou:'Não feito', pulou:'Pulado' };
+const SI_DIA_LONGO = ['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
+let _siSel = null;   // dia com 2+ atividades aberto na lista (t0); null = o padrão
+// RC 25.1: dia com UMA atividade = o ícone de sempre. Dia com DUAS OU MAIS = um marcador único com o número
+// (anel nas cores das modalidades; cheio quando tudo foi feito, meio cheio quando parte) e, embaixo da grade,
+// uma linha por atividade (modalidade, nome, situação e km/min), cada uma abre a própria atividade.
+function _siMarcador(x){
+  if(!x.itens.length) return '<i class="si-m livre">–</i>';
+  const ms = [...new Set(x.itens.map(i=>i.m))];
+  const extra = x.itens.length > ms.length ? `<b class="si-cont" aria-hidden="true">${x.itens.length}</b>` : '';
+  if(ms.length === 1){
+    // uma modalidade (uma ou mais vezes no dia): o ícone de sempre; se repetiu, um número pequeno no canto
+    const its = x.itens, st = its.every(i=>i.st === 'feito') ? 'feito' : its.some(i=>i.st === 'feito') ? 'feito' : its[0].st;
+    return `<i class="si-m ${ms[0]} ${st}${extra ? ' com-cont' : ''}">${_siIco(ms[0])}${extra}</i>`;
+  }
+  // RC 26: musculação + corrida no mesmo dia = um círculo cortado na diagonal: metade do halter (na cor da
+  // musculação) encontrando metade do corredor (na cor da corrida). Cada metade mostra a situação da sua modalidade.
+  const st = m=>{ const a = x.itens.filter(i=>i.m === m); return a.some(i=>i.st === 'feito') ? 'feito' : a[0].st; };
+  const u = 'sd' + x.t0, ico = k=>(typeof ICO_SVG !== 'undefined' && ICO_SVG[k]) || '';
+  return `<i class="si-m si-duo L-${st('lift')} R-${st('run')}${extra ? ' com-cont' : ''}"><svg viewBox="0 0 28 28" aria-hidden="true">
+    <defs><clipPath id="${u}a"><path d="M0 0H28L0 28Z"/></clipPath><clipPath id="${u}b"><path d="M28 0V28H0Z"/></clipPath><clipPath id="${u}c"><circle cx="14" cy="14" r="14"/></clipPath></defs>
+    <g clip-path="url(#${u}c)"><path class="sd-fl" d="M0 0H28L0 28Z"/><path class="sd-fr" d="M28 0V28H0Z"/>
+    <g clip-path="url(#${u}a)" class="sd-il"><g transform="translate(2.4 2.6) scale(.63)">${ico('dumbbell')}</g></g>
+    <g clip-path="url(#${u}b)" class="sd-ir"><g transform="translate(10.6 10.2) scale(.63)">${ico('run')}</g></g>
+    <path class="sd-corte" d="M28 0L0 28"/></g></svg>${extra}</i>`;
+}
+function _siPadraoSel(W){
+  const multi = W.dias.filter(x=>x.itens.length > 1); if(!multi.length) return null;
+  const h = multi.find(x=>x.hoje); if(h) return h.t0;
+  const passados = multi.filter(x=>!x.futuro); return (passados.length ? passados[passados.length - 1] : multi[0]).t0;
+}
+function _siLinhas(x){
+  if(!x || x.itens.length < 2) return '';
+  const det = i=>i.m === 'run' ? (i.km ? `${i.km.toFixed(1).replace('.', ',')} km` : i.min ? `${Math.round(i.min)} min` : '') : (i.min ? `${Math.round(i.min)} min` : '');
+  return `<div class="si-lista" role="group" aria-label="${SI_DIA_LONGO[x.d-1]}: ${x.itens.length} atividades">
+    <div class="si-lista-t">${x.hoje ? 'Hoje · ' : ''}${SI_DIA_LONGO[x.d-1]}</div>
+    ${x.itens.map((i, k)=>`<button type="button" class="si-linha ${i.m} ${i.st}" onclick="mtSiAbrir(${x.t0},${k})">
+      <i class="si-m ${i.m} ${i.st}">${_siIco(i.m)}</i>
+      <span class="si-l-t"><b>${i.m === 'run' ? 'Corrida' : 'Musculação'}</b><small>${mtEsc(i.nome || '')}</small></span>
+      <span class="si-l-s"><em class="si-st ${i.st}">${SI_ST_TX[i.st]}</em>${det(i) ? `<small>${det(i)}</small>` : ''}</span><span class="si-l-v" aria-hidden="true">›</span></button>`).join('')}
+  </div>`;
+}
 function mtSemanaCartaoHTML(){
   const W = mtSemanaIntegrada(); const pct = W.plan ? Math.min(100, Math.round(W.feitos / W.plan * 100)) : 0;
-  const ST = { feito:'feito', previsto:'previsto', hoje:'hoje', faltou:'não feito', pulou:'pulado' };
-  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${i.m === 'run' ? 'corrida' : 'musculação'} ${ST[i.st]}`).join(', ') : 'descanso';
-    return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}" onclick="openDayDetail(${x.t0})" aria-label="${SI_NOMES[x.d-1]}: ${lab}">
-      <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${x.itens.length ? x.itens.slice(0,2).map(i=>`<i class="si-m ${i.m} ${i.st}">${_siIco(i.m)}</i>`).join('') : '<i class="si-m livre">–</i>'}</span></button>`; };
-  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift')} Musculação <b>${W.tot.lift.f}</b>${W.tot.lift.p ? ' de ' + W.tot.lift.p : ''}</span>`);
-  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida <b>${W.tot.run.f}</b>${W.tot.run.p ? ' de ' + W.tot.run.p : ''}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
+  let sel = _siSel != null && W.dias.some(x=>x.t0 === _siSel && x.itens.length > 1) ? _siSel : _siPadraoSel(W);
+  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${i.m === 'run' ? 'corrida' : 'musculação'} ${SI_ST[i.st]}`).join(', ') : 'descanso';
+    const multi = x.itens.length > 1;
+    return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}${multi && x.t0 === sel ? ' sel' : ''}" onclick="${multi ? `mtSiDia(${x.t0})` : `openDayDetail(${x.t0})`}" aria-label="${SI_NOMES[x.d-1]}: ${lab}"${multi ? ` aria-expanded="${x.t0 === sel}"` : ''}>
+      <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${_siMarcador(x)}</span></button>`; };
+  // feitos além do previsto aparecem como "extra" (antes: "4 de 2")
+  const cont = T=>T.p ? `<b>${Math.min(T.f, T.p)}</b> de ${T.p}${T.f > T.p ? ` + ${T.f - T.p} ${T.f - T.p === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
+  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift')} Musculação ${cont(W.tot.lift)}</span>`);
+  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
   const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';
   return `<div class="si-cab"><h3>Semana</h3><span class="si-res">${resumo}</span></div>
     <div class="si-dias">${W.dias.map(dia).join('')}</div>
+    ${_siLinhas(W.dias.find(x=>x.t0 === sel))}
     ${W.plan ? `<div class="si-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso da semana"><i style="width:${pct}%"></i></div>` : ''}
     ${L.length ? `<div class="si-legs">${L.join('')}</div>` : ''}`;
+}
+function mtSiDia(t0){ _siSel = t0; mtSemanaCartao(); }
+// abre a atividade: feita → o registro dela (na modalidade dela); prevista para hoje → a aba Treinos; outra → o dia
+function mtSiAbrir(t0, k){
+  try{
+    const x = mtSemanaIntegrada().dias.find(d=>d.t0 === t0); const i = x && x.itens[k]; if(!i) return;
+    if(i.st === 'feito'){
+      const h = (state.modules[i.m].history || []); let idx = i.id ? h.findIndex(e=>e && e.id === i.id) : -1; if(idx < 0) idx = h.findIndex(e=>e && e.at === i.at);
+      if(idx < 0) return openDayDetail(t0);
+      if(state.active !== i.m && typeof switchModule === 'function') switchModule(i.m);
+      return openHistoryEntry(idx);
+    }
+    if(i.st === 'hoje'){ if(state.active !== i.m && typeof switchModule === 'function') switchModule(i.m); return goTab('sessions'); }
+    openDayDetail(t0);
+  }catch(e){ console.log('semana (abrir):', e); try{ openDayDetail(t0); }catch(_){} }
 }
 function mtSemanaCartao(){
   try{ const el = $('home-quick'); if(!el) return; el.classList.add('si-card'); el.style.cursor = 'default'; el.innerHTML = mtSemanaCartaoHTML(); }catch(e){ console.log('semana (início):', e); }
@@ -197,17 +224,53 @@ s.textContent = `
 .si-dia.hoje{border-color:var(--line-primary);background:var(--tint-primary)}
 .si-n{font-size:11px;font-weight:700;letter-spacing:.02em}
 .si-dia.hoje .si-n{color:var(--primary)}
-.si-it{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center}
+.si-it{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:30px;justify-content:center}
 .si-m{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:12px;line-height:1;color:var(--text-mute);border:1.5px solid var(--border-strong,var(--border))}
 .si-m .ico,.si-m svg{width:14px;height:14px}
+.si-m .ico{color:inherit!important}
 .si-m.feito.lift{background:var(--lift);border-color:var(--lift);color:var(--on-primary)}
 .si-m.feito.run{background:var(--run);border-color:var(--run);color:#0b1a12}
-${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-m.feito.run`).join(',')}{color:#fff}
+${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-m.feito.run,[data-theme="${t}"] .si-m.si-multi.tudo.run`).join(',')}{color:#fff!important}
+${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t=>`[data-theme="${t}"] .si-duo.R-feito .sd-ir path,[data-theme="${t}"] .si-duo.R-feito .sd-ir circle`).join(',')}{stroke:#fff!important}
 .si-m.previsto.lift,.si-m.hoje.lift{border-color:var(--lift);color:var(--lift)}
 .si-m.previsto.run,.si-m.hoje.run{border-color:var(--run);color:var(--run)}
 .si-m.hoje{box-shadow:0 0 0 3px var(--tint-primary)}
 .si-m.faltou,.si-m.pulou{opacity:.45;border-style:dashed}
 .si-m.livre{border-color:transparent;color:var(--text-mute)}
+.si-m.si-duo{position:relative;border:0;padding:0;background:none;overflow:visible}
+.si-m.si-duo svg{width:100%!important;height:100%!important;display:block}
+.si-duo .sd-fl{fill:color-mix(in srgb,var(--lift) 22%,var(--surface))} .si-duo .sd-fr{fill:color-mix(in srgb,var(--run) 22%,var(--surface))}
+.si-duo.L-feito .sd-fl{fill:var(--lift)} .si-duo.R-feito .sd-fr{fill:var(--run)}
+.si-duo .sd-il path,.si-duo .sd-il circle{fill:none;stroke:var(--lift);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.si-duo .sd-ir path{fill:none;stroke:var(--run);stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round} .si-duo .sd-ir circle{fill:none;stroke:var(--run);stroke-width:2.2}
+.si-duo.L-feito .sd-il path,.si-duo.L-feito .sd-il circle{stroke:var(--on-primary)}
+.si-duo.R-feito .sd-ir path,.si-duo.R-feito .sd-ir circle{stroke:#0b1a12}
+.si-duo .sd-corte{stroke:var(--surface);stroke-width:1.6}
+.si-duo.L-faltou .sd-fl,.si-duo.L-pulou .sd-fl,.si-duo.R-faltou .sd-fr,.si-duo.R-pulou .sd-fr{opacity:.45}
+.si-m.com-cont{position:relative}
+.si-cont{position:absolute;top:-5px;right:-7px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--text-strong);color:var(--bg);font:800 10px/15px Outfit,system-ui,sans-serif;text-align:center;font-style:normal}
+.si-m.si-multi{font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-strong);border:2px solid var(--border-strong,var(--border))}
+.si-m.si-multi.mix{border-color:transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(var(--lift) 0 50%,var(--run) 0 100%) border-box}
+.si-m.si-multi.lift{border-color:var(--lift)} .si-m.si-multi.run{border-color:var(--run)}
+.si-m.si-multi.tudo.mix{background:linear-gradient(90deg,var(--lift) 50%,var(--run) 50%);color:var(--on-primary)}
+.si-m.si-multi.tudo.lift{background:var(--lift);color:var(--on-primary)} .si-m.si-multi.tudo.run{background:var(--run);color:#0b1a12}
+.si-m.si-multi.parte.mix{background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(var(--lift) 0 50%,var(--run) 0 100%) border-box;box-shadow:inset 0 -11px 0 color-mix(in srgb,var(--text) 22%,transparent)}
+.si-dia.sel{border-color:var(--border-strong,var(--border));background:color-mix(in srgb,var(--text) 6%,transparent)}
+.si-dia.hoje.sel{border-color:var(--line-primary);background:var(--tint-primary)}
+.si-lista{margin:10px 0 0;border-top:1px solid var(--border);padding-top:8px;display:grid;gap:2px}
+.si-lista-t{font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute);margin:0 2px 4px}
+.si-linha{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 4px;border:0;border-radius:12px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.si-linha:active{background:color-mix(in srgb,var(--text) 7%,transparent)}
+.si-linha .si-m{flex:0 0 28px;width:28px;height:28px}
+.si-l-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.si-l-t b{font-size:14px;color:var(--text-strong)} .si-l-t small{font-size:12.5px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.si-l-s{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto}
+.si-l-s small{font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.si-st{font-style:normal;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text-dim)}
+.si-st.feito{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--text-strong)}
+.si-st.hoje{background:var(--tint-primary);color:var(--primary)}
+.si-st.faltou,.si-st.pulou{color:var(--text-mute)}
+.si-l-v{color:var(--text-mute);font-size:18px}
 .si-barra{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:12px 2px 0}
 .si-barra i{display:block;height:100%;border-radius:999px;background:var(--grad-primary,var(--primary))}
 .si-legs{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 2px 0;font-size:12.5px;color:var(--text-dim)}
@@ -234,4 +297,4 @@ ${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t
 #pf-mod.mod-current{flex-wrap:wrap;row-gap:10px} #pf-mod.mod-current > div[style*="flex:1"]{min-width:0} #pf-mod.mod-current .btn{white-space:nowrap;flex:0 0 auto;margin-left:auto}
 @media (max-width:360px){ .si-m{width:21px;height:21px} .si-n{font-size:10.5px} .si-dias{gap:2px} }
 `; document.head.appendChild(s); })();
-Object.assign(window, { mtSemanaIntegrada, mtSemanaCartaoHTML, mtSemanaCartao, mtInicioEvo, mtInicioEvoHTML, mtProgressoSecoes, mtInicioOrdemRC25 });
+Object.assign(window, { mtSiDia, mtSiAbrir, mtSemanaIntegrada, mtSemanaCartaoHTML, mtSemanaCartao, mtInicioEvo, mtInicioEvoHTML, mtProgressoSecoes, mtInicioOrdemRC25 });
