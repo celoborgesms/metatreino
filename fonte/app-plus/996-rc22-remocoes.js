@@ -41,10 +41,11 @@ try{
   delete MT_RECURSOS.alimentacao; delete MT_RECURSOS.pdfAlimentacao;
 }catch(e){ console.log('RC 22 (blocos):', e); }
 const MT_RC22_SAIU = 'Sono e alimentação saíram do MetaTreino: o app agora é focado no treino.';
-['openNutri','openAgua','openSono','sonoRegistrar','sonoRapido','sonoEntrada','aguaAdd','nutriMarcarHome','pdfAlimentacao','pdfListaCompras','nutriListaCompras','nutriPdfCompras']
+['openNutri','openAgua','openSono','sonoRegistrar','sonoRapido','aguaAdd','nutriMarcarHome','pdfAlimentacao','pdfListaCompras','nutriListaCompras','nutriPdfCompras']
   .forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ try{ toast(MT_RC22_SAIU); }catch(e){} return null; }; });
 // o Início chama a pergunta da manhã sobre o sono e o tile de alimentação: viram nada
-['_sonoHomeDesenha','_sonoTile','_nutriTile','_aguaNutriHTML','sonoGrafico','_sonoMini'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ return ''; }; });
+// funções que só desenham: viram nada (sem aviso)
+['_sonoHomeDesenha','_sonoTile','_nutriTile','_aguaNutriHTML','sonoGrafico','_sonoMini','sonoEntrada'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ return ''; }; });
 if(typeof window.sonoLigado === 'function') window.sonoLigado = ()=>false;
 (function(){ if(document.getElementById('rc22-fora-css')) return; const s = document.createElement('style'); s.id = 'rc22-fora-css';
 s.textContent = `#home-metrics .met-sono,#sono-manha,#home-metrics .met-nutri,#home-metrics .met[onclick*="openNutri"],#sono-entrada,
@@ -80,6 +81,40 @@ if(typeof window.mtPerfilCasaVal === 'function'){ const _pcv = window.mtPerfilCa
 function _mtCasaVal(){ try{ const v = $('pf-casa-val'); if(v && /card[áa]pio/i.test(v.textContent)) v.textContent = v.textContent.replace(/card[áa]pio e /i, ''); }catch(e){} }
 mtGancho('renderProfile', { depois(){ _mtCasaVal(); setTimeout(_mtCasaVal, 0); setTimeout(_mtCasaVal, 400); } });
 if(typeof window.mtPerfilCasa === 'function') mtGancho('mtPerfilCasa', { depois(){ _mtCasaVal(); } });
+
+// ---------- restos de texto (RC 22.1) ----------
+// Frases de telas antigas (partes 01–90 e app.js) que ainda citavam alimentação, água ou sono como recurso do app.
+// Troca só o texto, no lugar onde ele aparece (janelas, telas e confirmações); conselhos de recuperação
+// ("durma bem", "hidrate-se") continuam, porque são orientação de treino e não um recurso.
+const MT_RC22_TEXTOS = [
+  [' e o seu grupo da Alimentação da casa', ' e o seu grupo'],
+  ['plano alimentar, personalização do Início', 'personalização do Início'],
+  ['peso, alimentação, água e conquistas', 'peso e conquistas'],
+  ['Corrida e cardápio não mudam.', 'A corrida não muda.'],
+  ['Nada de cargas, distâncias, peso ou alimentação.', 'Nada de cargas, distâncias ou peso.'],
+  ['sem sinais de excesso de esforço, de sono curto ou de aumento brusco de volume', 'sem sinais de excesso de esforço ou de aumento brusco de volume'],
+  ['preferências, metas, conquistas, água, notas', 'preferências, metas, conquistas, notas']
+];
+function mtRc22Texto(t){ let r = String(t); MT_RC22_TEXTOS.forEach(([a, b])=>{ if(r.includes(a)) r = r.split(a).join(b); }); return r; }
+function _mtRc22Varre(raiz){
+  try{ const w = document.createTreeWalker(raiz || document.body, NodeFilter.SHOW_TEXT); let n;
+    while((n = w.nextNode())){ const v = n.nodeValue; if(v && /alimenta|card[áa]pio|[áa]gua|sono curto/i.test(v)){ const x = mtRc22Texto(v); if(x !== v) n.nodeValue = x; } } }catch(e){}
+}
+try{ new MutationObserver(ms=>{ for(const m of ms){ if(m.type === 'characterData') _mtRc22Varre(m.target.parentNode || document.body); else m.addedNodes.forEach(nd=>{ if(nd.nodeType === 1) _mtRc22Varre(nd); else if(nd.nodeType === 3 && nd.parentNode) _mtRc22Varre(nd.parentNode); }); } })
+  .observe(document.documentElement, { childList:true, subtree:true, characterData:true }); }catch(e){}
+['appConfirm','confirm','alert'].forEach(n=>{ const f = window[n]; if(typeof f !== 'function') return; window[n] = function(t){ const a = [...arguments]; if(typeof a[0] === 'string') a[0] = mtRc22Texto(a[0]); return f.apply(this, a); }; });
+// tabela de planos: sai a linha do plano alimentar, entra a Minha ficha
+mtGancho('openPlanos', { depois(){
+  try{ const mi = $('modal-inner'); if(!mi) return;
+    mi.querySelectorAll('tr').forEach(tr=>{ if(/aliment|card[áa]pio/i.test(tr.textContent)) tr.remove(); });
+    if(!mi.querySelector('#pl-ficha')){ const ref = [...mi.querySelectorAll('tr')].find(tr=>/Troca inteligente/i.test(tr.textContent));
+      if(ref){ const tr = document.createElement('tr'); tr.id = 'pl-ficha'; tr.innerHTML = '<td>Minha ficha (monte o seu treino) e bi-set</td><td class="sim">✓</td><td class="sim">✓</td>'; ref.after(tr); } }
+  }catch(e){ console.log('planos (RC 22):', e); }
+}});
+['openReceitas','openReceita','rcRegistrar','rcFav'].forEach(n=>{ if(typeof window[n] === 'function') window[n] = function(){ try{ toast(MT_RC22_SAIU); }catch(e){} return null; }; });
+// exemplos do "O que mais posso perguntar?": saem os de comida
+['_comandos'].forEach(k=>{ ['MA_SOCIAL','MA_ANSWERS'].forEach(o=>{ try{ const O = window[o] || (o === 'MA_SOCIAL' ? MA_SOCIAL : MA_ANSWERS); const f = O && O[k]; if(typeof f !== 'function') return;
+  O[k] = function(){ const r = f.apply(this, arguments); return typeof r === 'string' ? r.replace(/<br>• "não almocei ainda"/, '').replace(/ • "não almocei ainda"/, '').replace(/ • "o que comer antes do treino\?"/, '').replace(/• "o que comer antes do treino\?"/, '') : r; }; }catch(e){} }); });
 
 // ---------- assistente ----------
 try{
@@ -130,4 +165,4 @@ if(typeof window.unlockTrophy === 'function'){
 // na abertura: limpa o que já está na conta (uma vez por sessão)
 mtGancho('renderHome', { depois(){ try{ if(window.__rc22Limpo) return; window.__rc22Limpo = true; const a = mtRc22LimpaDados(), b = mtRc22LimpaConquistas(); if(a || b) saveData(); }catch(e){} } });
 
-Object.assign(window, { MT_CONQ_FICAM, mtRc22LimpaDados, mtRc22LimpaConquistas });
+Object.assign(window, { MT_CONQ_FICAM, mtRc22LimpaDados, mtRc22LimpaConquistas, mtRc22Texto });

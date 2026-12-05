@@ -126,8 +126,13 @@ if(typeof window.mtAvisoImportante === 'function'){
 }
 mtGancho('bootAfterAuth', { depois(){ mtTemaTempConfere(); } });
 mtGancho('renderHome', { depois(){ _ttCartao(); } });
+// RC 24: o tema que o aparelho tinha ao abrir, ANTES da troca automática abaixo. A abertura de Natal/Ano Novo
+// só aparece se o app já abriu nesse tema (ou no outro tema da temporada, na passagem Natal → Ano Novo). Antes, num aparelho sem a escolha "manter meu tema" guardada (ela
+// chega da nuvem só depois do login), a troca automática acontecia aqui, a abertura saía de Natal e logo depois
+// o login devolvia o tema escolhido — por isso aparecia "às vezes" em outros temas.
+const MT_TEMA_AO_ABRIR = document.documentElement.getAttribute('data-theme');
 // abertura do app (antes do login): o aparelho já sai no tema da temporada
-try{ (function(){ const se = temporadaAtual(), cfg = _ttCfg(); if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se]) && document.documentElement.getAttribute('data-theme') !== se){ _ttGuardaAntes(); applyTheme(se); } })(); }catch(e){}
+try{ (function(){ const se = temporadaAtual(), cfg = _ttCfg(); if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se]) && document.documentElement.getAttribute('data-theme') !== se){ window.__ttPrimeiraVez = !cfg.aplicado[se]; _ttGuardaAntes(); applyTheme(se); } })(); }catch(e){}
 // passou a meia-noite com o app aberto (1º/12, 27/12, 3/1): confere de novo
 if(!window.__mtTTInt) window.__mtTTInt = setInterval(()=>{ try{ if(state && state.user) mtTemaTempConfere(); }catch(e){} }, 60000);
 
@@ -179,7 +184,11 @@ function _mtSazDecora(raiz, o){
 }
 (function(){
   try{
-    const o = mtSazonalAtual(); if(!_mtSazNoTema(o)) return;
+    // passagem Natal → Ano Novo (o aparelho já estava num tema da temporada) também mostra a abertura nova
+    // ou é o 1º dia em que o tema da temporada entra sozinho neste aparelho (a troca prevista: 1º/12 e 27/12).
+    // Não vale a reaplicação por uma configuração antiga do aparelho (o "manter meu tema" pode ter sido escolhido
+    // em outro aparelho e só chega da nuvem depois do login) — era esse o caso do Natal em outros temas.
+    const o = mtSazonalAtual(); if(!_mtSazNoTema(o) || !(MT_TEMA_AO_ABRIR === o.id || ['natal','anonovo'].includes(MT_TEMA_AO_ABRIR) || window.__ttPrimeiraVez)) return;
     const ab = document.getElementById('mt-abertura');
     if(ab && !ab.classList.contains('ab-sai')){
       if(!_mtSazDecora(ab, o)) return;

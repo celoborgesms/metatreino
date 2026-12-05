@@ -30,7 +30,7 @@ const MA_PERSONAS = {
   parceiro: { nome:'Parceiro e motivador', desc:'Próximo e amigável. Incentiva a continuidade e reconhece as pequenas evoluções.', ex:'Mais uma semana registrada — é assim que o hábito se firma. Tô acompanhando com você.' },
   direto: { nome:'Direto e exigente', desc:'Firme e objetivo. Cobra o plano com os seus números, sem elogio à toa e sem humilhar.', ex:'Plano da semana: 2 de 3 treinos feitos. Falta 1. Próximo: amanhã.' },
   calmo: { nome:'Calmo e equilibrado', desc:'Tom tranquilo. Prioriza orientação e recuperação e lembra que dias difíceis acontecem.', ex:'Se hoje não for um bom dia, tudo bem. O que conta é o conjunto das semanas.' },
-  analitico: { nome:'Analítico e técnico', desc:'Explica o porquê com os seus dados. Sem frases motivacionais desnecessárias.', ex:'Base: 3 de 3 treinos do plano · sono médio 7 h 05 (5 noites registradas).' }
+  analitico: { nome:'Analítico e técnico', desc:'Explica o porquê com os seus dados. Sem frases motivacionais desnecessárias.', ex:'Base: 3 de 3 treinos do plano nesta semana · supino de 40 para 45 kg em 4 semanas.' }
 };
 function mtPersona(){ const p = state && state.prefs && state.prefs.maPersona; return MA_PERSONAS[p] ? p : 'parceiro'; }
 const MT_SEGURANCA = /profissional|m[ée]dic|\bdor\b|dores|les[ãa]o|procure|diagn[óo]stic|n[ãa]o substitui|pare\b|interromp|emerg|peito|tontura|falta de ar|nutricionista|pediatra|gesta|amament|desmai|sangr/i;
