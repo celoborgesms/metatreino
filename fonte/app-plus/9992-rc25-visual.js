@@ -30,13 +30,16 @@ function mtSemanaIntegrada(){
     const t0 = ini + d*SI_DIA, t1 = t0 + SI_DIA; const itens = [];
     mods.forEach(m=>{
       const mod = state.modules[m];
-      const prev = (mod.plan.workouts||[]).find(w=>w.dayIdx === d + 1 && !w.cali);
+      // RC 27.1: as sessões de calistenia (plano de calistenia ou dias de calistenia do híbrido) são treinos do plano
+      // como os outros — antes ficavam de fora (o dia aparecia vazio e a contagem não as somava)
+      const prev = (mod.plan.workouts||[]).find(w=>w.dayIdx === d + 1);
       const feitos = (mod.history||[]).filter(h=>h && h.at >= t0 && h.at < t1);
       const pulou = (state.skips||[]).some(s=>s.module === m && s.at >= t0 && s.at < t1);
       if(prev) tot[m].p++;
       feitos.forEach(h=>{ tot[m].f++; if(m === 'run'){ tot.run.km += +h.distance || 0; tot.run.min += +h.duration || 0; } });
-      if(feitos.length) feitos.forEach(h=>itens.push({ m, st:'feito', nome:h.name || (prev && prev.name) || '', at:h.at, id:h.id || null, km:+h.distance || 0, min:+h.duration || 0 }));
-      else if(prev) itens.push({ m, st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '', min:+prev.duration || 0 });
+      const ehCali = h=>m === 'lift' && !!((h && h.cali) || (h && h.id && (mod.plan.workouts||[]).some(w=>w.k === h.id && w.cali)) || (!h && prev && prev.cali));
+      if(feitos.length) feitos.forEach(h=>itens.push({ m, cali:ehCali(h), st:'feito', nome:h.name || (prev && prev.name) || '', at:h.at, id:h.id || null, km:+h.distance || 0, min:+h.duration || 0 }));
+      else if(prev) itens.push({ m, cali:ehCali(null), st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '', min:+prev.duration || 0 });
     });
     dias.push({ d:d + 1, t0, hoje: t0 === h0, futuro: t0 > h0, itens });
   }
@@ -44,7 +47,13 @@ function mtSemanaIntegrada(){
   const plan = S ? S.plan : tot.lift.p + tot.run.p, feitos = S ? S.feitos : tot.lift.f + tot.run.f;
   return { dias, tot, plan, feitos, ferias: typeof vacationActive === 'function' && vacationActive() };
 }
-const _siIco = m=>_icoHtml(m === 'run' ? 'run' : 'dumbbell');
+// RC 27.1: calistenia tem o próprio desenho (pessoa na barra fixa), no mesmo traço dos outros ícones
+try{ if(typeof ICO_SVG !== 'undefined' && !ICO_SVG.cali) ICO_SVG.cali = '<path d="M3.5 3.5h17"/><path d="M8.6 3.5l1.6 5.2M15.4 3.5l-1.6 5.2"/><circle cx="12" cy="7.2" r="1.7"/><path d="M10.2 8.7l1.8 1.2 1.8-1.2M12 9.9v5.3M12 15.2l-2.2 5.3M12 15.2l2.2 5.3"/>'; }catch(e){}
+const _siIco = (m, cali)=>_icoHtml(m === 'run' ? 'run' : cali ? 'cali' : 'dumbbell');
+const _siCali = it=>it.m === 'lift' && it.cali;
+const _siNomeMod = it=>it.m === 'run' ? 'Corrida' : it.cali ? 'Calistenia' : 'Musculação';
+// nome da modalidade de força na legenda: o do plano (Musculação, Calistenia ou Híbrido)
+const _siNomeLift = ()=>{ try{ return ({ calistenia:'Calistenia', hibrido:'Híbrido' })[modalidadeAtual()] || 'Musculação'; }catch(e){ return 'Musculação'; } };
 const SI_ST = { feito:'feito', previsto:'previsto', hoje:'hoje', faltou:'não feito', pulou:'pulado' };
 const SI_ST_TX = { feito:'Feito', previsto:'Previsto', hoje:'Hoje', faltou:'Não feito', pulou:'Pulado' };
 const SI_DIA_LONGO = ['Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado','Domingo'];
@@ -59,7 +68,7 @@ function _siMarcador(x){
   if(ms.length === 1){
     // uma modalidade (uma ou mais vezes no dia): o ícone de sempre; se repetiu, um número pequeno no canto
     const its = x.itens, st = its.every(i=>i.st === 'feito') ? 'feito' : its.some(i=>i.st === 'feito') ? 'feito' : its[0].st;
-    return `<i class="si-m ${ms[0]} ${st}${extra ? ' com-cont' : ''}">${_siIco(ms[0])}${extra}</i>`;
+    return `<i class="si-m ${ms[0]} ${st}${extra ? ' com-cont' : ''}">${_siIco(ms[0], its.every(_siCali))}${extra}</i>`;
   }
   // RC 26: musculação + corrida no mesmo dia = um círculo cortado na diagonal: metade do halter (na cor da
   // musculação) encontrando metade do corredor (na cor da corrida). Cada metade mostra a situação da sua modalidade.
@@ -68,7 +77,7 @@ function _siMarcador(x){
   return `<i class="si-m si-duo L-${st('lift')} R-${st('run')}${extra ? ' com-cont' : ''}"><svg viewBox="0 0 28 28" aria-hidden="true">
     <defs><clipPath id="${u}a"><path d="M0 0H28L0 28Z"/></clipPath><clipPath id="${u}b"><path d="M28 0V28H0Z"/></clipPath><clipPath id="${u}c"><circle cx="14" cy="14" r="14"/></clipPath></defs>
     <g clip-path="url(#${u}c)"><path class="sd-fl" d="M0 0H28L0 28Z"/><path class="sd-fr" d="M28 0V28H0Z"/>
-    <g clip-path="url(#${u}a)" class="sd-il"><g transform="translate(2.4 2.6) scale(.63)">${ico('dumbbell')}</g></g>
+    <g clip-path="url(#${u}a)" class="sd-il"><g transform="translate(2.4 2.6) scale(.63)">${ico(x.itens.filter(i=>i.m === 'lift').every(_siCali) ? 'cali' : 'dumbbell')}</g></g>
     <g clip-path="url(#${u}b)" class="sd-ir"><g transform="translate(10.6 10.2) scale(.63)">${ico('run')}</g></g>
     <path class="sd-corte" d="M28 0L0 28"/></g></svg>${extra}</i>`;
 }
@@ -83,21 +92,21 @@ function _siLinhas(x){
   return `<div class="si-lista" role="group" aria-label="${SI_DIA_LONGO[x.d-1]}: ${x.itens.length} atividades">
     <div class="si-lista-t">${x.hoje ? 'Hoje · ' : ''}${SI_DIA_LONGO[x.d-1]}</div>
     ${x.itens.map((i, k)=>`<button type="button" class="si-linha ${i.m} ${i.st}" onclick="mtSiAbrir(${x.t0},${k})">
-      <i class="si-m ${i.m} ${i.st}">${_siIco(i.m)}</i>
-      <span class="si-l-t"><b>${i.m === 'run' ? 'Corrida' : 'Musculação'}</b><small>${mtEsc(i.nome || '')}</small></span>
+      <i class="si-m ${i.m} ${i.st}">${_siIco(i.m, i.cali)}</i>
+      <span class="si-l-t"><b>${_siNomeMod(i)}</b><small>${mtEsc(i.nome || '')}</small></span>
       <span class="si-l-s"><em class="si-st ${i.st}">${SI_ST_TX[i.st]}</em>${det(i) ? `<small>${det(i)}</small>` : ''}</span><span class="si-l-v" aria-hidden="true">›</span></button>`).join('')}
   </div>`;
 }
 function mtSemanaCartaoHTML(){
   const W = mtSemanaIntegrada(); const pct = W.plan ? Math.min(100, Math.round(W.feitos / W.plan * 100)) : 0;
   let sel = _siSel != null && W.dias.some(x=>x.t0 === _siSel && x.itens.length > 1) ? _siSel : _siPadraoSel(W);
-  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${i.m === 'run' ? 'corrida' : 'musculação'} ${SI_ST[i.st]}`).join(', ') : 'descanso';
+  const dia = x=>{ const lab = x.itens.length ? x.itens.map(i=>`${_siNomeMod(i).toLowerCase()} ${SI_ST[i.st]}`).join(', ') : 'descanso';
     const multi = x.itens.length > 1;
     return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}${multi && x.t0 === sel ? ' sel' : ''}" onclick="${multi ? `mtSiDia(${x.t0})` : `openDayDetail(${x.t0})`}" aria-label="${SI_NOMES[x.d-1]}: ${lab}"${multi ? ` aria-expanded="${x.t0 === sel}"` : ''}>
       <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${_siMarcador(x)}</span></button>`; };
   // feitos além do previsto aparecem como "extra" (antes: "4 de 2")
   const cont = T=>T.p ? `<b>${Math.min(T.f, T.p)}</b> de ${T.p}${T.f > T.p ? ` + ${T.f - T.p} ${T.f - T.p === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
-  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift')} Musculação ${cont(W.tot.lift)}</span>`);
+  const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift', _siNomeLift() === 'Calistenia')} ${_siNomeLift()} ${cont(W.tot.lift)}</span>`);
   if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
   const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';
   return `<div class="si-cab"><h3>Semana</h3><span class="si-res">${resumo}</span></div>
