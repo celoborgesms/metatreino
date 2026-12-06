@@ -158,7 +158,19 @@
     return Object.assign({ providerData:[{ providerId:'google.com', email:u.email }], isAnonymous:false, metadata:{ creationTime: new Date(Date.now()-30*864e5).toUTCString(), lastSignInTime: new Date().toUTCString() } }, u, {
       getIdToken: async ()=> 'token-' + u.uid,
       getIdTokenResult: async ()=>({ claims:{ email_verified: window.__MOCK_TOKEN_VERIFICADO !== false && u.emailVerified !== false, email:u.email }, token:'token-'+u.uid }),
-      reload: async ()=>{}, delete: async ()=>{}, linkWithCredential: async ()=>({ user: authInst.currentUser }), linkWithPopup: async ()=>({ user: authInst.currentUser }),
+      reload: async ()=>{},
+      // RC 27 (complemento): exclusão do login de verdade no simulado — o uid excluído não entra mais
+      // (a não ser que o teste crie a conta de novo com __MOCK_RECRIA). Falhas simuláveis:
+      // __MOCK_AUTH_DELETE_ERRO = 'auth/requires-recent-login' | 'auth/network-request-failed'; __MOCK_REAUTH_ERRO = código.
+      delete: async ()=>{
+        window.__mockLog.push({ op:'auth.delete', uid:u.uid });
+        if(window.__MOCK_AUTH_DELETE_ERRO){ const c = window.__MOCK_AUTH_DELETE_ERRO; if(window.__MOCK_AUTH_DELETE_UMA) window.__MOCK_AUTH_DELETE_ERRO = null; throw Object.assign(new Error(c), { code:c }); }
+        try{ const L = JSON.parse(localStorage.getItem('__mockAuthExcluidos') || '[]'); L.push(u.uid); localStorage.setItem('__mockAuthExcluidos', JSON.stringify(L)); }catch(e){}
+        authInst.currentUser = null; authOuvintes.forEach(cb=>setTimeout(()=>cb(null), 0));
+      },
+      reauthenticateWithPopup: async ()=>{ window.__mockLog.push({ op:'auth.reauth', tipo:'popup' }); if(window.__MOCK_REAUTH_ERRO) throw Object.assign(new Error(window.__MOCK_REAUTH_ERRO), { code:window.__MOCK_REAUTH_ERRO }); return { user: authInst.currentUser }; },
+      reauthenticateWithCredential: async ()=>{ window.__mockLog.push({ op:'auth.reauth', tipo:'senha' }); if(window.__MOCK_REAUTH_ERRO) throw Object.assign(new Error(window.__MOCK_REAUTH_ERRO), { code:window.__MOCK_REAUTH_ERRO }); return { user: authInst.currentUser }; },
+      linkWithCredential: async ()=>({ user: authInst.currentUser }), linkWithPopup: async ()=>({ user: authInst.currentUser }),
       sendEmailVerification: async ()=>{}, updateProfile: async ()=>{}
     });
   }
@@ -189,7 +201,10 @@
   // usuário de teste: o padrão é uma conta comum já logada
   setTimeout(()=>{}, 0);
   const u = window.__MOCK_LOGGED_OUT ? null : (window.__MOCK_USER || { uid:'aluno1', displayName:'Aluno Teste', email:'aluno1@example.com', emailVerified:true });
-  authInst.currentUser = mkUser(u);
+  let _excluido = false;
+  try{ _excluido = !!u && JSON.parse(localStorage.getItem('__mockAuthExcluidos') || '[]').includes(u.uid); }catch(e){}
+  if(_excluido && window.__MOCK_RECRIA){ try{ localStorage.setItem('__mockAuthExcluidos', JSON.stringify(JSON.parse(localStorage.getItem('__mockAuthExcluidos')||'[]').filter(x=>x!==u.uid))); }catch(e){} _excluido = false; }
+  authInst.currentUser = _excluido ? null : mkUser(u);
   if(u && window.__MOCK_DOCS) Object.keys(window.__MOCK_DOCS).forEach(k=>{ FS[k] = window.__MOCK_DOCS[k]; });
   // acesso liberado (o app confere usuariosAutorizados)
   if(u && !window.__MOCK_SEM_DOC && !window.__MOCK_NEGA_AUTORIZACAO && !FS['usuariosAutorizados/' + u.email]) FS['usuariosAutorizados/' + u.email] = { plano:'premium', active:true, premiumAte: Date.now() + 365*864e5 };
