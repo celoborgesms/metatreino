@@ -157,8 +157,8 @@ async def etapa3(b):
     ctx = await b.new_context(viewport={'width':393,'height':873}, device_scale_factor=2, locale='pt-BR', timezone_id='America/Sao_Paulo')
     pg, err = await pagina(ctx, 'bd1', '2026-12-03T09:00:00-03:00')
     await pg.evaluate("state.user.profile.birth = '1996-12-03'; state.user.profile.nickname = 'Marina Souza'; saveData(); goTab('profile'); goTab('home')"); await pg.clock.run_for(800)
-    r = await pg.evaluate("(()=>{ const c = document.getElementById('card-birthday'); if(!c) return null; const r = c.getBoundingClientRect(); return { vis: !c.classList.contains('hidden'), bd2: c.classList.contains('bd3-card'), nome: (c.querySelector('.bd3-tx b span')||{}).textContent, h: Math.round(r.height), emoji: /[\\u{1F300}-\\u{1FAFF}]/u.test(c.textContent) }; })()")
-    confere('aniversário (RC 25.1): cartão novo, nome em destaque, compacto e sem emoji', r and r['vis'] and r['bd2'] and r['nome'] == 'Marina' and r['h'] <= 140 and not r['emoji'], r)
+    r = await pg.evaluate("(()=>{ const c = document.getElementById('card-birthday'); if(!c) return null; const r = c.getBoundingClientRect(); return { vis: !c.classList.contains('hidden'), bd2: c.classList.contains('bd3-card'), nome: (c.querySelector('.bd4-nome')||{}).textContent, h: Math.round(r.height), emoji: /[\\u{1F300}-\\u{1FAFF}]/u.test(c.textContent) }; })()")
+    confere('aniversário (RC 27): destaque + cartão, nome em destaque, sem emoji', r and r['vis'] and r['bd2'] and r['nome'] == 'Marina' and r['h'] <= 330 and not r['emoji'], r)
     if FOTOS:
         await pg.evaluate("document.getElementById('card-birthday').scrollIntoView({block:'center'})"); await pg.clock.run_for(300); await pg.screenshot(path=os.path.join(FOTOS, 'e3-aniversario.png'))
     r = await pg.evaluate("(()=>{ const q = document.querySelector('#scr-home .wrap > .quote'); const t = document.getElementById('today-slot'); return { ordem: getComputedStyle(q).order, acimaDoTreino: q.getBoundingClientRect().top < (t ? t.getBoundingClientRect().top : 1e9), txt: q.textContent }; })()")

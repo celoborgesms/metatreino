@@ -128,7 +128,7 @@ async def main():
         aniv = "(()=>{ const d = new Date(); state.user.profile.birth = '1996-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); state.user.profile.nickname = 'Marcelo'; goTab('sessions'); goTab('home'); return 1; })()"
         await pg.evaluate(aniv); await pg.clock.run_for(600)
         c = await pg.evaluate("(()=>{ const k = document.getElementById('card-birthday'); return { cls:k.className, txt:k.innerText, bal: /ellipse/.test(CENA.baloes) }; })()")
-        confere('cartão novo (bd3) com nome e mensagem; balões trocados por bandeirinha', 'bd3-card' in c['cls'] and 'Marcelo' in c['txt'] and not c['bal'], c)
+        confere('cartão (bd3) com nome e mensagem; sem balões', 'bd3-card' in c['cls'] and 'Marcelo' in c['txt'] and not c['bal'], c)
         confere('1ª vez no dia: com a apresentação animada', 'bd3-anim' in c['cls'], c['cls'])
         await pg.evaluate("document.getElementById('card-birthday').dataset.bd3 = ''; goTab('sessions'); goTab('home'); 1"); await pg.clock.run_for(400)
         confere('depois: sem repetir a animação (marcado na conta)', await pg.evaluate("!document.getElementById('card-birthday').classList.contains('bd3-anim') && state.prefs.bday.visto === true"))

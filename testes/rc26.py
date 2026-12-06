@@ -124,7 +124,7 @@ async def main():
 
         print('7. Aniversário e resíduos')
         bal = await pg.evaluate("CENA.baloes")
-        confere('desenho do aniversário: brilhos no cume (sem balões e sem bandeirinha)', 'bd-cume' in bal and 'ellipse' not in bal and 'Q299' not in bal, bal[:120])
+        confere('desenho do aniversário (RC 27): nada pendurado no topo — sem balões, bandeirinhas ou brilhos', bal == '', bal[:120])
         await pg.evaluate("openIntegracoes(); 1"); await pg.clock.run_for(300)
         confere('Integrações: sem "calorias do dia" (era da alimentação)', 'calorias do dia' not in await pg.evaluate("document.getElementById('modal-inner').innerText"))
         await pg.evaluate("closeModal(); 1")
