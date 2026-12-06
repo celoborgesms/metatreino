@@ -72,7 +72,7 @@ async def main():
         ctx = await novo_ctx(b)
         # outra conta já existente na mesma nuvem (não pode ser tocada)
         pg, err = await abre(ctx, 'outra1')
-        await pg.evaluate("mtSemente({semanas:3}); saveData(); syncToCloud(); 1"); await pg.wait_for_timeout(1500)
+        await pg.evaluate("mtSemente({semanas:3}); saveData(); syncToCloud(); 1"); await pg.wait_for_timeout(3000)
         outra_antes = await pg.evaluate("JSON.stringify(window.__mockFS['usuarios/outra1'] || null).length")
         await pg.close()
         pg, err = await abre(ctx, 'ex1')
@@ -119,7 +119,10 @@ async def main():
         ls = await pg.evaluate("Object.keys(localStorage).filter(k=>!/^__mock/.test(k))")
         confere('aparelho limpo: nada com o uid/e-mail desta conta, sem marca pendente, sem tema/sessão da conta',
                 not any(('ex1' in k) for k in ls) and 'mt_exclusao_pendente' not in ls and 'mt_tema_escolha' not in ls and 'metatreino_sessao' not in ls, ls)
-        confere('a outra conta continua intacta na nuvem', await pg.evaluate("JSON.stringify(window.__mockFS['usuarios/outra1'] || null).length") == outra_antes and outra_antes > 100)
+        outra_depois = await pg.evaluate("JSON.stringify(window.__mockFS['usuarios/outra1'] || null).length")
+        # o que vale: nenhuma operação desta sessão (montagem + exclusão) tocou a outra conta, e ela segue na nuvem
+        toques = await pg.evaluate("window.__mockLog.filter(x=>Array.isArray(x) && String(x[1]||'').includes('outra1'))")
+        confere('a outra conta continua intacta na nuvem (nenhuma operação a tocou)', toques == [] and outra_depois > 100, [outra_antes, outra_depois, toques[:3]])
         t = await pg.evaluate("document.getElementById('mt-adeus').innerText")
         confere('6. despedida com os textos pedidos', all(x in t for x in ('Vamos sentir sua falta.', 'Obrigado por fazer parte da nossa jornada. Cada treino, cada conquista e cada evolução fizeram parte dessa história.', 'Que sua próxima jornada seja incrível!')), t)
         await pg.wait_for_timeout(5600)

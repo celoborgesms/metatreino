@@ -142,7 +142,9 @@ async def main():
                 confere(f'{dd}: {cena} — "{tit}"', cond, r)
             if err: confere(f'{dd}: sem erro', False, err)
             await pg.close()
-        pg, err = await abre(ctx, 'ab0', '2026-12-10T10:00:00')
+        # RC 28.1: o toque no tema acontece com o app já aberto (como pelo Perfil). Antes o teste tocava 0,7 s depois de
+        # carregar, por cima da abertura — algo que a pessoa não consegue fazer pela tela — e ficou intermitente.
+        pg, err = await abre(ctx, 'ab0', '2026-12-10T10:00:00'); await pronto(pg)
         await toca_tema(pg, 'ardosia'); await pg.close()
         pg, err = await abre(ctx, 'ab0', '2026-12-10T10:00:00'); r = await pg.evaluate(AB)
         confere('outro tema escolhido: abertura normal, sem Natal', r and 'saz-temp' not in r['cls'], r)
