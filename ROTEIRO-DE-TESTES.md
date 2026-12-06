@@ -2,6 +2,17 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 0000000. 2027 RC 28.1 — evolução visual (no celular)
+- V1. [ ] Rodapé do Perfil mostra **2027 RC 28.1**.
+- V2. [ ] Pinça e toque duplo não dão zoom; tocar num campo não aumenta a tela; no mapa de uma corrida com GPS a pinça funciona.
+- V3. [ ] Progresso › Evolução: arrastar os filtros e escolher "Isometria"; rótulos dos indicadores sem corte.
+- V4. [ ] Meu plano (corrida/caminhada) e Perfil sem "undefined".
+- V5. [ ] Início em dia de descanso: cartão compacto; peso aparece uma vez só.
+- V6. [ ] Treinos: 2 etiquetas no treino do dia; no estilo emoji, títulos e botões com ícone de traço; topo com a modalidade certa.
+- V7. [ ] Biblioteca: "Peito · Academia" no subtítulo, sem pílula.
+- V8. [ ] Duas ações seguidas: só o último aviso aparece, dentro da tela; "Começar do zero" com ícone de alerta em traço.
+- V9. [ ] Seu tema, um claro e Ardósia ou Natal: textos discretos legíveis.
+
 ## 000000. 2027 RC 27.1 — exclusão de conta (Firebase real, com uma CONTA DE TESTE) e aniversário
 Use uma conta criada só para isto (nunca a sua nem a de um aluno). Antes, use o app com ela: crie o plano, registre 2 treinos, crie 1 meta, troque o tema.
 - E1. [ ] Perfil › Excluir conta: a janela diz tudo o que será apagado. **Continuar com a exclusão** → aparece a pesquisa. Nada é apagado ainda (no Console do Firebase, `usuarios/{uid}` continua lá).

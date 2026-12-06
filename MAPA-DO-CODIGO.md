@@ -334,6 +334,8 @@ Embrulhar a função inteira (`window.f = function(){...}`) só quando for preci
 
 **Excluir conta (RC 27.1, parte 9997):** `doDeleteAccount` → pesquisa → confirmação (reautentica ANTES) → `_exRoda`/`_exApaga` (espera cada exclusão) → `_exConfere` (lê do servidor) → `_exLogin` (Auth por último) → `_exAparelho` → `mtExDespedida`. Marca local `mt_exclusao_pendente` = exclusão interrompida (o `loadData` não usa a cópia local e oferece concluir). `window.__mtExcluindo`/`__mtExRetomar`/`__mtContaApagada` bloqueiam `syncToCloud`. Não volte a disparar exclusões sem `await` nem a fazer `signOut` antes delas.
 
+**Camada visual (RC 28, parte 9999 `9999-rc28-visual.js`):** última parte carregada; estilos padronizados (tokens `--r28-*`, botões, chips, texto mínimo, alvos de toque, cartões neutros, ajustes por tema) + pequenos ajustes de exibição por `mtGancho` (`renderPlan`/`renderProfile` limpam linhas sem valor; `renderSessionDetail` troca os 3 blocos por etiquetas `.r28-chip`; `renderHome`/`aplicaInicio` evitam peso duplicado; `appConfirm` troca o ⚠️ por ícone; `goTab` amplia links pequenos e mostra a dica do gráfico uma vez). No estilo emoji, um observador converte só os elementos de ESTRUTURA (`R28_ESTRUTURA`) para ícones de traço com `sobrioProcessa`; mensagens (`R28_MENSAGEM`) ficam com emoji. Zoom: meta viewport no `index.html` + bloqueio de pinça (exceto `.leaflet-container`). Componente novo deve usar `.btn`/`.nxchip`/`.r28-chip` e não `style="font-size:…"` abaixo de 11 px.
+
 O dono do app (administrador principal) é reconhecido pelo e-mail definido em `ADMIN_EMAIL` (app.js) e nas regras.
 
 ## Compartilhamento (Beta 26)

@@ -1,0 +1,96 @@
+MetaTreino 2027 RC 28.1 (evolução visual, Etapa B completa) — resultados dos testes (2026-12-06)
+Ambiente: Chrome (Playwright) com Firebase simulado. Nenhum teste em aparelho físico.
+
+rc28-visual: RESULTADO: 48 ok, 0 falha(s)
+rc271-semana-calistenia: RESULTADO: 11 ok, 0 falha(s)
+rc27-exclusao: RESULTADO: 40 ok, 0 falha(s)
+rc27-aniversario: RESULTADO: 17 ok, 0 falha(s)
+rc27: RC27: 41 ok, 0 falha(s)
+rc26: RC26: 38 ok, 0 falha(s)
+rc251: RC25.1: 54 ok, 0 falha(s)
+rc25: RC25: 39 ok, 0 falha(s)
+rc24: RESULTADO: 32 ok, 0 falha(s)
+rc23: RESULTADO: 38 ok, 0 falha(s)
+rc22: RESULTADO: 43 ok, 0 falha(s)
+rc21-revisao: RESULTADO: 36 ok, 0 falha(s)
+rc20-e2-assistente: RESULTADO: 41 ok, 0 falha(s)
+rc20-e1-treino: RC20 Etapa 1: 42 ok, 0 falhas
+rc19-sazonais: RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+rc19-cupons: RC19 cupons: 79 ok, 0 falhas
+rc18-etapa1: RC 18 · Etapa 1: 37 ok, 0 falha(s)
+rc18-etapa2: RC 18 · Etapa 2: 26 ok, 0 falha(s)
+rc18-etapas345: RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+rc3: RC 3: 85 ok, 0 falha(s)
+navegador: PÁGINA MAIS LARGA QUE A TELA: 0;JANELAS QUE FALHARAM AO ABRIR: 0;IDS REPETIDOS NO DOM: nenhum;TEXTO COM POUCO CONTRASTE (WCAG AA): 0;
+TOTAL: 863 verificações, 0 falhas (+ varredura do navegador sem problemas)
+
+== Auditoria antes (RC 27.2) × depois (RC 28.1), 13 temas × 19 telas + 320/360/412 px ==
+textos < 11 px (clássico, 19 telas): 325 -> 45 (os 45 são números dentro de gráficos/medalhas em SVG; 0 em textos de interface)
+textos com contraste abaixo do mínimo (13 temas): 68 -> 2 (marca ✓ do tema selecionado no Rubi, 3,59; símbolo, mínimo 3)
+erros de JavaScript: 0 -> 0 · telas com rolagem lateral: 0 -> 0
+
+== Desempenho (testes/desempenho.py) ==
+abertura pronta: RC 27.2 308–555 ms · RC 28.1 424 ms (variação entre rodadas); nós no DOM depois de 150 trocas de aba: 3630 nos dois
+
+== rc19-sazonais: 1 teste ajustado ==
+o caso 'outro tema escolhido' tocava no tema 0,7 s depois de abrir, por cima da abertura (impossível pela tela). Com a RC 28.1 falhou 2 em 6; RC 27.2 passou 4 em 4. Passou a tocar com o app aberto: 5 em 5 (e a regressão final).
+
+== Detalhe: rc28-visual ==
+B1 · críticos
+  ✅ C1 filtros da Evolução: uma linha que rola e chega ao último filtro
+  ✅ o último filtro pode ser escolhido
+  ✅ C2 nenhuma linha "undefined" no plano de corrida (Meu plano e Perfil)
+  ✅ C3 zoom bloqueado: meta viewport (Android), gesto de pinça do iPhone, toque duplo
+  ✅ C3 todos os campos com 16 px (sem zoom automático do iPhone ao tocar)
+  ✅ o mapa do percurso continua com zoom próprio
+B2 · componentes compartilhados
+  ✅ nenhum texto abaixo de 11 px nas 7 abas (fora dos números dos gráficos)
+  ✅ Conquistas: nenhum texto abaixo de 11 px
+  ✅ estrela de favoritos: área de toque ≥ 40 px (desenho igual) · filtros com 36 px
+  ✅ botão secundário com contorno neutro (acento só na ação principal)
+  ✅ estado desativado e altura padrão dos botões
+  ✅ clássico: cartões neutros (sem o verde de fundo)
+B2 · ícones de estrutura no estilo emoji
+  ✅ estilo emoji: botões, títulos e etiquetas de Treinos sem emoji (ícones de traço)
+  ✅ mensagens continuam com emoji (aviso)
+  ✅ trocar para o estilo minimalista continua funcionando
+B3 · Início e Treinos
+  ✅ descanso compacto: ≤ 240 px, treinos para antecipar numa linha
+  ✅ antecipar treino continua abrindo a sessão
+  ✅ peso aparece uma vez só: no "Seu progresso" quando o bloco Peso está oculto, e só no bloco quando ele aparece
+  ✅ treino do dia: 2 etiquetas ("min" e "exercícios"), sem o bloco "Dia" repetido
+  ✅ corrida: etiquetas de tempo e distância; topo diz "Sessões · Corrida"
+  ✅ sem erros de página
+B4 · Progresso, Histórico, Desafios, Biblioteca
+  ✅ Biblioteca: equipamento vira complemento discreto (sem pílula repetida), ainda informado
+  ✅ Progresso: a dica "Toque no gráfico" aparece uma vez só
+  ✅ rótulos dos indicadores sem corte
+  ✅ Histórico: indicadores sem emoji solto (ícone de traço)
+B5 · Perfil, Assistente, modais e avisos
+  ✅ um aviso por vez (o mais recente), afastado do botão do assistente
+  ✅ aviso longo quebra linha e entra sem sair da tela
+  ✅ confirmação: ícone de traço no lugar do ⚠️ (estilo emoji)
+  ✅ botão "Continuar com a exclusão" sólido e legível
+  ✅ sugestões do assistente: borda esmaecida mostra que a linha rola
+B6 · temas
+  ✅ ardosia: texto discreto sobre cartão com contraste ≥ 4,5
+  ✅ natal: texto discreto sobre cartão com contraste ≥ 4,5
+  ✅ anonovo: texto discreto sobre cartão com contraste ≥ 4,5
+Todos os temas e larguras: sem erros, sem nada para fora da tela
+  ✅ tema zepp: 7 abas sem rolagem lateral e sem erros
+  ✅ tema classico: 7 abas sem rolagem lateral e sem erros
+  ✅ tema amoled: 7 abas sem rolagem lateral e sem erros
+  ✅ tema aurora: 7 abas sem rolagem lateral e sem erros
+  ✅ tema oceano: 7 abas sem rolagem lateral e sem erros
+  ✅ tema rubi: 7 abas sem rolagem lateral e sem erros
+  ✅ tema ametista: 7 abas sem rolagem lateral e sem erros
+  ✅ tema ardosia: 7 abas sem rolagem lateral e sem erros
+  ✅ tema natal: 7 abas sem rolagem lateral e sem erros
+  ✅ tema anonovo: 7 abas sem rolagem lateral e sem erros
+  ✅ tema claro: 7 abas sem rolagem lateral e sem erros
+  ✅ tema areia: 7 abas sem rolagem lateral e sem erros
+  ✅ tema coral: 7 abas sem rolagem lateral e sem erros
+  ✅ 320 px: 7 abas sem rolagem lateral e sem erros
+  ✅ 412 px: 7 abas sem rolagem lateral e sem erros
+
+RESULTADO: 48 ok, 0 falha(s)

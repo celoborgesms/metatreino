@@ -1,0 +1,43 @@
+MetaTreino 2027 RC 27.2 — resultados dos testes (2026-12-06)
+Ambiente: Chrome (Playwright) com Firebase simulado. Nenhum teste em aparelho físico nem no Firebase real.
+
+rc271-semana-calistenia: RESULTADO: 11 ok, 0 falha(s)
+rc27-exclusao: RESULTADO: 40 ok, 0 falha(s)
+rc27-aniversario: RESULTADO: 17 ok, 0 falha(s)
+rc27: RC27: 41 ok, 0 falha(s)
+rc26: RC26: 38 ok, 0 falha(s)
+rc251: RC25.1: 54 ok, 0 falha(s)
+rc25: RC25: 39 ok, 0 falha(s)
+rc24: RESULTADO: 32 ok, 0 falha(s)
+rc23: RESULTADO: 38 ok, 0 falha(s)
+rc22: RESULTADO: 43 ok, 0 falha(s)
+rc21-revisao: RESULTADO: 36 ok, 0 falha(s)
+rc20-e2-assistente: RESULTADO: 41 ok, 0 falha(s)
+rc20-e1-treino: RC20 Etapa 1: 42 ok, 0 falhas
+rc19-sazonais: RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+rc19-cupons: RC19 cupons: 79 ok, 0 falhas
+rc18-etapa1: RC 18 · Etapa 1: 37 ok, 0 falha(s)
+rc18-etapa2: RC 18 · Etapa 2: 26 ok, 0 falha(s)
+rc18-etapas345: RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+rc3: RC 3: 85 ok, 0 falha(s)
+navegador: PÁGINA MAIS LARGA QUE A TELA: 0;JANELAS QUE FALHARAM AO ABRIR: 0;IDS REPETIDOS NO DOM: nenhum;TEXTO COM POUCO CONTRASTE (WCAG AA): 0;
+
+Observação: na 1ª rodada, rc27-exclusao teve 1 falha intermitente na conferência da 'outra conta' (o teste media o tamanho do documento dela antes do último envio terminar). A conferência passou a olhar se alguma operação tocou a outra conta: 3 rodadas seguidas, 40/40.
+
+== Detalhe: semana (calistenia/híbrido) ==
+musculacao ['dumbbell', 'run', 'dumbbell', '-', 'dumbbell', 'run', 'duo:halter'] ['Musculação 1 de 4', 'Corrida 0 de 3'] 1 de 7 treinos
+  ✅ musculação: halter seg/qua/sex, corredor ter/sáb, domingo cortado (halter + corredor)
+  ✅ Musculação: a legenda conta os 4 treinos de força ("Musculação 1 de 4") e a corrida 0 de 3
+  ✅ Musculação: total da semana "1 de 7 treinos"
+hibrido ['cali', 'run', 'dumbbell', '-', 'dumbbell', 'run', 'duo:cali'] ['Híbrido 1 de 4', 'Corrida 0 de 3'] 1 de 7 treinos
+  ✅ híbrido: seg e dom com o desenho da calistenia, qua/sex com o halter, corrida ter/sáb
+  ✅ Híbrido: a legenda conta os 4 treinos de força ("Híbrido 1 de 4") e a corrida 0 de 3
+  ✅ Híbrido: total da semana "1 de 7 treinos"
+calistenia ['cali', 'run', 'cali', '-', 'cali', 'run', 'duo:cali'] ['Calistenia 1 de 4', 'Corrida 0 de 3'] 1 de 7 treinos
+  ✅ calistenia: todos os dias de força com o desenho da calistenia (dom cortado com a corrida)
+  ✅ Calistenia: a legenda conta os 4 treinos de força ("Calistenia 1 de 4") e a corrida 0 de 3
+  ✅ Calistenia: total da semana "1 de 7 treinos"
+  ✅ lista do dia com duas atividades diz "Calistenia" (não "Musculação")
+  ✅ sem erros de página
+
+RESULTADO: 11 ok, 0 falha(s)

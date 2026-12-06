@@ -1,3 +1,24 @@
+# MetaTreino 2027 RC 28.1 — Evolução visual completa (Etapa B, lotes B1–B6)
+
+Parte nova `9999-rc28-visual.js` + 4 linhas do `index.html`. Detalhes em `RELATORIO-RC28-FINAL.md` (lotes B1–B3 também em `RELATORIO-RC28-B1-B3.md`). Regras do Firestore: nada muda.
+
+1. **Críticos:** filtros da Evolução voltaram a rolar; nada de "undefined" no plano de corrida; zoom bloqueado (Android e iPhone) e campos com 16 px.
+2. **Componentes:** texto mínimo legível, botões e chips padronizados com estados, alvos de toque maiores, cartões neutros (o acento fica para ação e progresso), ícones de traço na estrutura também no estilo emoji.
+3. **Início e Treinos:** descanso compacto, peso uma vez só, treino do dia com 2 etiquetas em vez de 3 blocos, topo de Treinos com a modalidade certa.
+4. **Progresso, Histórico, Desafios, Biblioteca:** rótulos sem corte, dica do gráfico uma vez, conquistas enxutas, equipamento discreto na Biblioteca.
+5. **Avisos e confirmações:** um aviso por vez, sem sair da tela; ícone de alerta em traço; botão de exclusão legível.
+6. **Temas:** contraste corrigido no Ardósia, Natal, Ano Novo, Rubi e Aurora.
+
+---
+
+# MetaTreino 2027 RC 27.2 — Semana com calistenia e híbrido
+
+Parte 9992 ajustada. Detalhes em `RELATORIO-RC27.2.md`. Regras do Firestore: nada muda.
+
+1. **Semana do Início:** nos planos Híbrido e Calistenia, os dias de calistenia agora aparecem com o próprio desenho (pessoa na barra fixa) — antes ficavam com "–" — e a legenda conta todas as sessões de força com o nome do plano ("Híbrido 0 de 4", "Calistenia 0 de 4").
+
+---
+
 # MetaTreino 2027 RC 27.1 — complemento: exclusão de conta de verdade e aniversário
 
 Partes novas `9997-rc27-exclusao-conta.js` e `9998-rc27-aniversario.js`. Detalhes e evidências em `RELATORIO-RC27.1.md`.
