@@ -330,6 +330,9 @@ Embrulhar a função inteira (`window.f = function(){...}`) só quando for preci
 | `videosExercicios`, `exerciciosCustom`, `caliExercicios`, `caliModelos` | Vídeos e exercícios cadastrados pelos admins. `videosExercicios.creditos` = só o que o admin liberou do parceiro (ficha/Biblioteca) | todos leem; admins gravam |
 | `familias/{código}` | Beta 49: grupo da casa — `membros`, `dono` (administrador), `nomes`, `perfis` (cada um só a própria chave: restrições, total de compras), `config` e `cardapio` (só o administrador). Sem peso, idade, altura ou e-mail | membros leem; ver regras |
 | `perguntasNaoRespondidas`, `relatos`, `videosReportados` | Mensagens e relatos dos alunos | aluno cria; admins leem |
+| `feedbackSaida/{auto}` | RC 27.1: pesquisa de saída, anônima (`motivo`, `comentario`, `mes`, `versao`) | aluno logado cria (regra em `firestore.rules.exclusao-rc27`, opcional); ninguém lê pelo app |
+
+**Excluir conta (RC 27.1, parte 9997):** `doDeleteAccount` → pesquisa → confirmação (reautentica ANTES) → `_exRoda`/`_exApaga` (espera cada exclusão) → `_exConfere` (lê do servidor) → `_exLogin` (Auth por último) → `_exAparelho` → `mtExDespedida`. Marca local `mt_exclusao_pendente` = exclusão interrompida (o `loadData` não usa a cópia local e oferece concluir). `window.__mtExcluindo`/`__mtExRetomar`/`__mtContaApagada` bloqueiam `syncToCloud`. Não volte a disparar exclusões sem `await` nem a fazer `signOut` antes delas.
 
 O dono do app (administrador principal) é reconhecido pelo e-mail definido em `ADMIN_EMAIL` (app.js) e nas regras.
 

@@ -2,6 +2,19 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 000000. 2027 RC 27.1 — exclusão de conta (Firebase real, com uma CONTA DE TESTE) e aniversário
+Use uma conta criada só para isto (nunca a sua nem a de um aluno). Antes, use o app com ela: crie o plano, registre 2 treinos, crie 1 meta, troque o tema.
+- E1. [ ] Perfil › Excluir conta: a janela diz tudo o que será apagado. **Continuar com a exclusão** → aparece a pesquisa. Nada é apagado ainda (no Console do Firebase, `usuarios/{uid}` continua lá).
+- E2. [ ] Escolha um motivo e escreva um comentário → **Continuar** → **Última confirmação**. Sem digitar EXCLUIR, recusa.
+- E3. [ ] Digite EXCLUIR → **Excluir minha conta para sempre**. O Google (ou a senha) pede confirmação. A lista de etapas vai marcando ✓ e só depois aparece **Vamos sentir sua falta.**
+- E4. [ ] No Console: `usuarios/{uid}` (e as subcoleções `arquivo`, `backups`), `contas/{email}` e a participação em desafios **não existem mais**. Em Authentication, o login **sumiu**.
+- E5. [ ] **Voltar para o login** → tela de login, sem nada da conta. Entre de novo com o mesmo Google/e-mail: a conta começa **do zero** (cadastro), sem plano, treinos, metas nem tema antigo.
+- E6. [ ] Outra conta no mesmo aparelho continua normal.
+- E7. [ ] Falha: repita com outra conta de teste, mas **ligue o modo avião** logo depois de confirmar. O app tem de dizer que não conseguiu (e que o login NÃO foi removido), **sem** a despedida. Volte a internet, reabra o app: ele oferece **Concluir a exclusão**.
+- E8. [ ] (Só se publicar `firestore.rules.exclusao-rc27`) Console › `feedbackSaida`: há 1 documento com motivo, comentário, mês e versão, sem e-mail, uid ou nome.
+- E9. [ ] Se o app mostrar "Seus dados principais já foram apagados, mas estes itens não saíram", anote quais: é sinal de que suas regras não permitem apagar aquele item (me mande o print).
+- A1. [ ] Aniversário: Perfil › data de nascimento = hoje. Início: destaque com bolo em traço, nome, "Hoje o dia é seu!" e a mensagem; animação curta na 1ª vez; sem bandeirinhas no topo. Reabra: aparece parado. ✕ fecha até amanhã. Confira num tema claro e num escuro.
+
 ## 00000. 2027 RC 27, em aparelho real — checklist dos 7 dias de uso
 Use o app normalmente. Marque o que conferiu; anote o dia e a tela do que estranhar.
 1. [ ] **Abrir o app** 2 vezes por dia (manhã e noite), fechando de vez entre uma e outra: abre no seu tema, sem a abertura de Natal (se não estiver no tema Natal), sem travar.

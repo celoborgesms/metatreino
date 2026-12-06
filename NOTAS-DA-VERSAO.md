@@ -1,3 +1,13 @@
+# MetaTreino 2027 RC 27.1 — complemento: exclusão de conta de verdade e aniversário
+
+Partes novas `9997-rc27-exclusao-conta.js` e `9998-rc27-aniversario.js`. Detalhes e evidências em `RELATORIO-RC27.1.md`.
+Regras do Firestore: **nada obrigatório**. Opcional: `firestore.rules.exclusao-rc27` (só para guardar a pesquisa de saída).
+
+1. **Excluir conta agora exclui de verdade:** confirmação clara → pesquisa opcional e anônima → confirmação definitiva (identidade confirmada antes de apagar) → apaga e espera cada exclusão → confere no servidor → só então remove o login → limpa o aparelho → despedida → login. Falhou alguma etapa? O app diz qual e não mostra "excluída". Interrompida? Oferece concluir ao reabrir, sem devolver dados.
+2. **Aniversário:** sem bandeirinhas/brilhos pendurados; destaque com luz suave, pontos de luz, bolo em traço com o M, nome, "Hoje o dia é seu!" e mensagem; animação curta 1 vez no dia; cartão mantido abaixo.
+
+---
+
 # MetaTreino 2027 RC 27 — carga combinada e estabilização (fechamento temporário)
 
 Não precisa publicar o `firestore.rules` (nada mudou). Parte nova `9996-rc27-carga-combinada.js`; parte 993 com textos ajustados. Detalhes em `RELATORIO-RC27.md`.
