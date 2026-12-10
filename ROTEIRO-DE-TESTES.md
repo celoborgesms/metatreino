@@ -2,6 +2,19 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 000000000. 2027 RC 29.1 — inteligência, metas e Evolução (no celular)
+Faça no Android, com o app instalado (PWA), na sua conta e numa conta da família com histórico.
+- I1. [ ] Rodapé do Perfil mostra **2027 RC 29.1**.
+- I2. [ ] Perfil: logo abaixo da foto, o cartão de Evolução (nível, título, XP, atributos — sem corrida, só Força e Disciplina). Os números fazem sentido para o histórico da conta?
+- I3. [ ] Tocar no cartão: tela Evolução abre e rola até o fim; "Como ganhar XP" abre e "Voltar" volta; Troféus e Medalhas abrem as telas de sempre.
+- I4. [ ] Registrar um treino de verdade e finalizar: aparece "+XP · Força +…" uma vez. Editar o mesmo treino depois NÃO mostra outro aviso nem aumenta o XP.
+- I5. [ ] Assistente: "posso aumentar a carga?" — a lista bate com o que a janela de registro de cada exercício diz? (subir / segurar / parado).
+- I6. [ ] Assistente: "como estou indo?" mostra a linha "Evolução da musculação" (e "Ritmo da corrida" se você corre).
+- I7. [ ] Num dia com corrida no plano e sem musculação: "estou cansado" NÃO diz que hoje é descanso; oferece o modo leve e só muda se você confirmar.
+- I8. [ ] Meta de peso (Perfil): com 4+ pesagens em 3 semanas aparece "Previsão: entre … e …", a confiança e a diferença para o prazo. Com poucas pesagens, explica o que falta.
+- I9. [ ] Na próxima semana de deload do ciclo (cartão do treino diz semana leve): a janela de registro e a prontidão não mandam subir carga.
+- I10. [ ] Trocar a personalidade do assistente (as 4): a decisão de "posso aumentar a carga?" é a mesma, só o jeito de falar muda.
+
 ## 00000000. 2027 RC 29 — treino, Início, mapa, conquistas e temas (no celular)
 Faça no Android, com o app instalado (PWA). Se puder, repita com uma música tocando (Spotify ou outro).
 - T1. [ ] Rodapé do Perfil mostra **2027 RC 29**.

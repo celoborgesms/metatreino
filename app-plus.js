@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 29 — app-plus.js
+// MetaTreino 2027 RC 29.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.29' };
+const MTP = { versao: '2027-rc.29.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -33007,3 +33007,712 @@ let _rc29TemaDe = null;
 })();
 try{ mtTemaMigra(); }catch(e){}
 Object.assign(window, { RC29_TEMAS_SAIRAM });
+// ============================================================================================
+// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Meta Assistente.
+// Auditoria com 13 alunos simulados (testes/rc291-auditoria.py) mostrou, no código real da RC 29:
+//  P1. "Posso aumentar a carga?" respondia sempre a mesma regra de livro, sem olhar os registros — inclusive para
+//      quem estava exausto, estagnado, em retomada ou com prontidão baixa (contradizia a janela de registro).
+//  P2. Semana de DELOAD do ciclo (a cada 4ª semana): o cartão do treino dizia "reduza ~40%", mas a dica do
+//      registro dizia "suba para 44,5 kg" e a prontidão dizia "Boa — dia para progredir".
+//  P3. Esforço 9–10 repetido: bastava a última sessão ter esforço 8 para a dica voltar a mandar subir, mesmo com
+//      9 e 10 nas duas anteriores. A prontidão só olhava as 2 últimas atividades de QUALQUER modalidade (uma
+//      corrida leve no meio "apagava" duas musculações no limite).
+//  P4. "Estou cansado" dizia "hoje já é seu dia de descanso" olhando só a modalidade ativa — com uma corrida
+//      intervalada no plano de hoje.
+//  P5. Pausa curta (7 dias) era tratada como retomada longa: 70% das cargas e uma série a menos. A força cai pouco
+//      em 1–2 semanas; agora o percentual depende do tamanho da pausa (90% / 80% / regra de antes a partir de 3 sem.).
+//  P6. "Como estou indo?" não falava de evolução: só treinos, km e recuperação.
+//  P7. Prontidão sem dizer quando há poucos registros.
+// Tudo continua sendo regra explícita sobre os registros (não há IA externa nem aprendizado automático): o
+// "aprender" é a dica olhar o esforço registrado das últimas sessões do MESMO exercício.
+// Nada muda no plano sozinho: toda mudança continua pedindo confirmação.
+// ============================================================================================
+const RC291_DIA = 86400000;
+function _rc291Deload(){ try{ const c = cicloAtual(); return !!(c && c.nome === 'Deload'); }catch(e){ return false; } }
+// esforço registrado (fato) da sessão em que o exercício foi feito
+function _rc291RpeSessao(exId, t){
+  try{
+    const d = mtDia0(t); const H = (state.modules.lift && state.modules.lift.history) || [];
+    const s = H.filter(x=>mtDia0(x.at) === d && (!(x.exercisesDone||[]).length || (x.exercisesDone||[]).some(e=>e.id === exId))).slice(-1)[0];
+    const r = s && +s.rpe; return r >= 1 && r <= 10 ? r : null;
+  }catch(e){ return null; }
+}
+function rc291EsforcoEx(exId){
+  const L = _pgSessoes(exId).slice(-3);
+  const rpes = L.map(p=>_rc291RpeSessao(exId, p.date)).filter(v=>v != null);
+  return { rpes, altos: rpes.filter(v=>v >= 9).length, n: L.length };
+}
+const _rc291Kg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
+
+// ---------- P2 + P3: a última palavra da dica do registro ----------
+(function(){
+  const _h = window.smartProgressionHint; if(typeof _h !== 'function') return;
+  window.smartProgressionHint = function(exId){
+    const h = _h.apply(this, arguments);
+    try{
+      if(!h || h.cls !== 'card-ok' || ehCali(exId)) return h;
+      const L = _pgSessoes(exId); const ult = L[L.length-1]; const kg = ult ? _pgTopo(ult).kg : 0;
+      if(_rc291Deload()){
+        return { cls:'card-info', deload:true, txt:`😌 Semana leve do seu ciclo (deload): hoje não suba. ${kg ? `Use ${_rc291Kg(kg)}kg ou um pouco menos` : 'Faça as repetições de sempre'} e, se quiser, uma série a menos. Você está pronto para subir — a subida fica para a próxima semana.` };
+      }
+      const E = rc291EsforcoEx(exId);
+      if(E.altos >= 2){
+        return { cls:'card-info', esforco:true, txt:`⚖️ Você fechou a faixa, mas o esforço ficou em 9–10 em ${E.altos} das ${E.rpes.length} últimas sessões deste exercício (${E.rpes.join(', ')}/10). Hoje mantenha ${kg ? _rc291Kg(kg) + 'kg' : 'o mesmo'} e suba quando fechar a faixa com esforço 8 ou menos.` };
+      }
+    }catch(e){}
+    return h;
+  };
+})();
+
+// ---------- P2 + P3 + P7: prontidão ----------
+(function(){
+  const _p = window.mtProntidao; if(typeof _p !== 'function') return;
+  window.mtProntidao = function(){
+    const R = _p.apply(this, arguments);
+    try{
+      if(R.dentro) return R;
+      const rank = { boa:0, manter:1, leve:2 };
+      const sobe = (nv, motivo)=>{ if(rank[nv] > rank[R.nivel]) R.nivel = nv; R.motivos.unshift(motivo); R.mudou = true; };
+      // musculação: as 2 últimas sessões (em 10 dias) com esforço registrado 9–10
+      const L = (((state.modules.lift||{}).history)||[]).filter(x=>x.at >= Date.now() - 10*RC291_DIA && +x.rpe).sort((a,b)=>b.at - a.at).slice(0,2);
+      if(L.length === 2 && L.every(x=>+x.rpe >= 9) && !R.motivos.some(m=>/^esforço: as 2 últimas/.test(m))) sobe('manter', `esforço: as 2 últimas musculações foram ${L[1].rpe} e ${L[0].rpe}/10`);
+      const th = typeof _maTreinoHoje === 'function' ? _maTreinoHoje() : null;
+      if(_rc291Deload() && th && th.mod === 'lift') sobe('manter', 'semana leve do ciclo (deload) — a cada 4 semanas o plano alivia para consolidar');
+      if(R.mudou){
+        R.motivos = R.motivos.filter(m=>!/dentro do normal|o alerta é a partir|nenhum aviso de recuperação/.test(m));
+        if(R.nivel === 'manter'){ R.titulo = _rc291Deload() && th && th.mod === 'lift' ? 'Manter cargas — semana leve' : 'Manter cargas'; R.txt = 'Faça o treino normal, sem tentar subir carga hoje.'; }
+      }
+      let M = null; try{ M = mtMotor(); }catch(e){}
+      if(M && M.dados && M.dados.pouco) R.motivos.push('poucos registros nos últimos 14 dias: a leitura fica mais precisa com 2–3 semanas de treinos');
+    }catch(e){ console.log('prontidão (rc29.1):', e); }
+    return R;
+  };
+})();
+
+// ---------- P5: retomada proporcional ao tamanho da pausa ----------
+(function(){
+  const _e = window.estadoTreino; if(typeof _e !== 'function') return;
+  window.estadoTreino = function(){
+    const E = _e.apply(this, arguments);
+    try{
+      if(!E || E.tipo !== 'retomada' || !(E.pausa < 21)) return E;
+      // 7–13 dias: ~90% e séries normais; 14–20 dias: ~80% e, na 1ª semana, uma série a menos
+      const base = E.pausa < 14 ? 90 : 80;
+      return Object.assign({}, E, { pctBase: base, pct: E.semana === 1 ? base : Math.min(95, base + 10), menosSeries: E.pausa >= 14 && E.semana === 1, rc291:true });
+    }catch(e){ return E; }
+  };
+})();
+
+(function(){
+  const _t = window.textoRetomada; if(typeof _t !== 'function') return;
+  window.textoRetomada = function(est){
+    if(!est || !est.rc291) return _t.apply(this, arguments);
+    if(est.pausa < 14) return `Pausa curta (${est.pausa} dias): ${est.semana === 1 ? 'nesta semana' : 'nesta 2ª semana'} use cerca de <b>${est.pct}%</b> das cargas de antes, com o número normal de séries, e não suba a carga ainda. Em 1–2 semanas a força quase não cai — o cuidado é com a articulação e o fôlego.`;
+    return _t.apply(this, arguments);
+  };
+})();
+
+// ---------- P4: cansaço olha o plano de hoje das duas modalidades ----------
+(function(){
+  const _t = window.maTired; if(typeof _t !== 'function') return;
+  window.maTired = function(){
+    const ativo = state.active; let r;
+    try{
+      const di = getDayIdx(); const tem = m=>{ const mod = state.modules[m]; return !!(mod && mod.plan && (mod.plan.workouts||[]).some(w=>w.dayIdx === di)); };
+      const outra = ativo === 'lift' ? 'run' : 'lift';
+      if(!tem(ativo) && tem(outra)) state.active = outra;   // só para a checagem de "dia de descanso"
+      r = _t.apply(this, arguments);
+    } finally { state.active = ativo; }
+    return r;
+  };
+})();
+
+// ---------- P1: "posso aumentar a carga?" com os registros ----------
+const _RC291_SIT = { subir:'pronto para subir', manter:'manter', aliviar:'segurar hoje', rever:'parado há semanas', novo:'primeira vez' };
+function _rc291Curto(h){ return String((h && h.txt) || '').replace(/<button[\s\S]*?<\/button>/g, '').replace(/<[^>]+>/g, '').replace(/^\s*\S+\s/, '').trim(); }
+function rc291RespostaCarga(){
+  try{
+    if(!state.modules.lift || !state.modules.lift.plan) return `Sem plano de musculação ainda, então não tenho cargas suas para avaliar. A regra que eu uso: quando você fecha <b>todas as séries no topo da faixa</b> com boa técnica (2 sessões seguidas, ou 1 com esforço até 7/10), a carga sobe um degrau pequeno.`;
+    const E = estadoTreino();
+    if(E.tipo === 'retomada') return `🔁 <b>Agora não.</b> Você está em retomada (pausa de ${E.pausa} dias): ${E.semana === 1 ? 'nesta semana' : 'nesta 2ª semana'} a regra é cerca de <b>${E.pct}%</b> das cargas de antes${E.menosSeries ? ' e uma série a menos' : ''}, sem subir. Depois disso a progressão volta com base no que você fizer agora.`;
+    const R = mtProgResumo(); const P = mtProntidao();
+    const comDados = R.lista.filter(x=>x.k !== 'novo');
+    if(!comDados.length) return `Ainda não tenho uma sessão anterior de nenhum exercício do seu plano para comparar. Faça os treinos desta semana registrando carga e repetições: a partir da 2ª vez de cada exercício eu digo se é hora de subir, manter ou segurar — exercício por exercício.`;
+    const grupo = k=>R.lista.filter(x=>x.k === k);
+    const nome = x=>mtEsc(x.name || nomeDoEx(x.id));
+    const L = [];
+    const hojeNao = P.nivel !== 'boa' && P.tem;
+    if(_rc291Deload()) L.push(`😌 <b>Esta é a semana leve do seu ciclo (deload).</b> Nesta semana ninguém sobe carga: mantenha ou reduza e, se quiser, tire uma série. A subida volta na próxima semana.`);
+    else if(hojeNao) L.push(`🔋 <b>Hoje não é dia de subir carga</b> — prontidão “${MT_PRONT[P.nivel].rot.toLowerCase()}”${P.motivos[0] ? ` (${mtEsc(P.motivos[0])})` : ''}. O que está pronto fica para o próximo treino.`);
+    const sub = grupo('subir');
+    if(sub.length) L.push(`📈 <b>Prontos para subir (${sub.length}):</b><br>` + sub.slice(0, 4).map(x=>`• ${nome(x)} — última: ${mtEsc(x.ult.txt)}. ${mtEsc(_rc291Curto(x.h))}`).join('<br>') + (sub.length > 4 ? `<br>• e mais ${sub.length - 4}` : ''));
+    const seg = grupo('aliviar');
+    if(seg.length){
+      const motivo = x=>{ const t = String((x.h && x.h.txt) || ''); return /exaust/i.test(t) ? 'o último treino terminou em exaustão' : /esforço ficou em 9–10/.test(t) ? 'esforço 9–10 repetido' : /deload|semana leve/i.test(t) ? 'semana leve' : /prontidão/.test(t) ? 'prontidão de hoje' : /limite|−10%/.test(t) ? 'duas sessões no limite' : 'cautela'; };
+      const porM = {}; seg.forEach(x=>{ (porM[motivo(x)] = porM[motivo(x)] || []).push(x); });
+      L.push(`⚖️ <b>Segurar hoje (${seg.length}):</b> mantenha a carga da última vez (ou um pouco menos) e capriche na execução.<br>` + Object.keys(porM).map(m=>`• ${m}: ` + porM[m].slice(0, 4).map(x=>`${nome(x)} (${mtEsc(x.ult.txt)})`).join(', ') + (porM[m].length > 4 ? ` e mais ${porM[m].length - 4}` : '')).join('<br>'));
+    }
+    const rev = grupo('rever');
+    if(rev.length) L.push(`🔁 <b>Parados há semanas (${rev.length}):</b> ` + rev.slice(0, 3).map(nome).join(', ') + `. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro).`);
+    const man = grupo('manter');
+    if(man.length) L.push(`🎯 <b>Manter e buscar +1 repetição (${man.length}):</b> ` + man.slice(0, 5).map(nome).join(', ') + (man.length > 5 ? '…' : '') + '.');
+    L.push(`<span style="font-size:12px;opacity:.85">Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro.</span>`);
+    L.push(`<button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeModal(); setTimeout(openProgressaoCargas, 150)">Ver exercício por exercício</button>`);
+    return L.join('<br><br>');
+  }catch(e){ console.log('carga (assistente):', e); return null; }
+}
+(function(){
+  const _orig = MA_ANSWERS.aumentar_carga;
+  MA_ANSWERS.aumentar_carga = function(){ const r = rc291RespostaCarga(); return r || (_orig ? _orig.apply(this, arguments) : ''); };
+})();
+
+// ---------- P6: visão geral com evolução ----------
+(function(){
+  const _v = window.mtVisaoGeralHTML; if(typeof _v !== 'function') return;
+  const nova = function(){
+    let t = _v.apply(this, arguments);
+    try{
+      const L = [];
+      if(state.modules.lift && state.modules.lift.plan){
+        const R = mtProgResumo(); const n = R.lista.filter(x=>x.k !== 'novo').length;
+        if(n){
+          const p = [];
+          if(R.subir) p.push(`${R.subir} pronto${R.subir > 1 ? 's' : ''} para subir carga`);
+          if(R.manter) p.push(`${R.manter} em progressão de repetições`);
+          if(R.aliviar) p.push(`${R.aliviar} para segurar hoje`);
+          if(R.rever) p.push(`${R.rever} parado${R.rever > 1 ? 's' : ''} há 3+ semanas (${R.lista.filter(x=>x.k === 'rever').slice(0, 2).map(x=>mtEsc(x.name || nomeDoEx(x.id))).join(', ')})`);
+          L.push(`<b>Evolução da musculação</b> · ${p.join('; ') || 'sem mudança'} <span style="font-size:11.5px;opacity:.75">(${n} exercício${n > 1 ? 's' : ''} com histórico)</span>`);
+        }
+      }
+      try{ const C = mtMotorCorrida(); if(C.ritmo) L.push(`<b>Ritmo da corrida</b> · ${C.ritmo.melhorou ? `melhorou ${C.ritmo.seg} s/km` : C.ritmo.piorou ? `ficou ${-C.ritmo.seg} s/km mais lento` : 'estável'} nas corridas de ${C.ritmo.faixa} <span style="font-size:11.5px;opacity:.75">(últimas ${C.ritmo.nU} × ${C.ritmo.nA} anteriores)</span>`); }catch(e){}
+      if(L.length) t = t.replace(/<br><br><span style="font-size:12px;opacity:\.8">Só uso/, '<br>' + L.join('<br>') + '<br><br><span style="font-size:12px;opacity:.8">Só uso');
+    }catch(e){}
+    return t;
+  };
+  window.mtVisaoGeralHTML = nova;
+  try{ MA_ANSWERS.visao = nova; }catch(e){}
+})();
+
+// números de corrida no padrão brasileiro nas respostas sobre corrida (antes "6.2km" e "62km")
+function rc291NumBR(t){ return typeof t === 'string' ? t.replace(/(\d)\.(\d+)(\s?)km\b/g, '$1,$2 km').replace(/(\d)km\b/g, '$1 km') : t; }
+(function(){
+  ['corrida', '_correndobem'].forEach(k=>{
+    [typeof MA_ANSWERS !== 'undefined' ? MA_ANSWERS : null, typeof MA_SOCIAL !== 'undefined' ? MA_SOCIAL : null].forEach(O=>{
+      if(O && typeof O[k] === 'function'){ const f = O[k]; O[k] = function(){ return rc291NumBR(f.apply(this, arguments)); }; }
+    });
+  });
+})();
+
+Object.assign(window, { rc291RespostaCarga, rc291EsforcoEx });
+// ============================================================================================
+// RC 29.1 — Previsão das metas.
+// Meta de peso: antes o ritmo era a reta entre a 1ª e a última pesagem dos últimos 35 dias — uma pesagem fora da
+// curva (depois de um churrasco, por exemplo) mudava a previsão inteira. Agora:
+//  • tendência por Theil–Sen (mediana das inclinações entre pares de pesagens com 3+ dias de distância) nas
+//    últimas 8 semanas: uma pesagem isolada não move a mediana;
+//  • "peso de tendência" de hoje (a reta robusta no dia de hoje), em vez da última pesagem crua;
+//  • faixa de datas (inclinações do 25º ao 75º percentil) e nível de confiança (poucos dados × muita variação);
+//  • diferença entre a data prevista e a data desejada — sem nunca sugerir acelerar: se não dá no prazo, o texto
+//    sugere rever a data;
+//  • aviso de segurança quando o ritmo OBSERVADO passa de 1% do peso por semana (além do aviso antigo do ritmo
+//    EXIGIDO pelo prazo).
+// Metas de desempenho (RC 26): a regressão semanal continua; ganha a faixa de datas (± erro da inclinação).
+// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Meta Assistente. Nenhum dado novo é gravado.
+// ============================================================================================
+const MP_DIA = 86400000, MP_SEM = 7 * MP_DIA;
+function _mpQuantil(arr, q){ const a = arr.slice().sort((x,y)=>x - y); if(!a.length) return 0; const p = (a.length - 1) * q, i = Math.floor(p), f = p - i; return a[i] + ((a[i+1] != null ? a[i+1] : a[i]) - a[i]) * f; }
+const _mpKg = (v, d)=>(Math.round(v * Math.pow(10, d == null ? 1 : d)) / Math.pow(10, d == null ? 1 : d)).toFixed(d == null ? 1 : d).replace('.', ',');
+// tendência robusta do peso: { n, dias, kgSem, kgSemLo, kgSemHi, nivel, conf, ruido }
+function mtPesoTendencia(agora){
+  agora = agora || Date.now();
+  const W = (state.weights||[]).filter(w=>+w.weight > 0 && +w.date > 0 && w.date <= agora && w.date >= agora - 56*MP_DIA).map(w=>({ t:+w.date, y:+w.weight })).sort((a,b)=>a.t - b.t);
+  // várias pesagens no mesmo dia: vale a mediana do dia
+  const porDia = {}; W.forEach(p=>{ const k = Math.floor(p.t / MP_DIA); (porDia[k] = porDia[k] || []).push(p); });
+  const P = Object.values(porDia).map(L=>({ t: L[0].t, y: _mpQuantil(L.map(p=>p.y), 0.5) })).sort((a,b)=>a.t - b.t);
+  const out = { n: P.length, dias: P.length ? Math.round((P[P.length-1].t - P[0].t) / MP_DIA) : 0 };
+  if(P.length < 3 || out.dias < 14) return Object.assign(out, { ok:false });
+  const sl = [];
+  for(let i = 0; i < P.length; i++) for(let j = i + 1; j < P.length; j++){ const dt = (P[j].t - P[i].t) / MP_SEM; if(dt >= 3/7) sl.push((P[j].y - P[i].y) / dt); }
+  if(sl.length < 3) return Object.assign(out, { ok:false });
+  const kgSem = _mpQuantil(sl, 0.5);
+  const inter = _mpQuantil(P.map(p=>p.y - kgSem * (p.t - agora) / MP_SEM), 0.5);   // nível hoje
+  const res = P.map(p=>Math.abs(p.y - (inter + kgSem * (p.t - agora) / MP_SEM)));
+  const ruido = _mpQuantil(res, 0.5) * 1.4826;   // desvio robusto (MAD)
+  const lo = _mpQuantil(sl, 0.25), hi = _mpQuantil(sl, 0.75);
+  // confiança: quantidade e duração dos registros + quanto a variação do dia a dia "esconde" a tendência
+  const sinal = Math.abs(kgSem) * out.dias / 7;
+  let conf = 'baixa';
+  if(P.length >= 6 && out.dias >= 28 && sinal >= 2 * ruido) conf = 'boa';
+  else if(P.length >= 4 && out.dias >= 21 && sinal >= ruido) conf = 'media';
+  return Object.assign(out, { ok:true, kgSem, kgSemLo:lo, kgSemHi:hi, nivel:inter, conf, ruido });
+}
+// previsão para um peso desejado: { estavel, chega, dataMeio, dataCedo, dataTarde, semMeio, foraFaixa }
+function mtPesoPrevisao(T, alvo, agora){
+  agora = agora || Date.now();
+  if(!T || !T.ok) return null;
+  const falta = alvo - T.nivel; const sentido = Math.sign(falta);
+  if(Math.abs(falta) < 0.3) return { chega:true, jaPerto:true };
+  if(Math.abs(T.kgSem) < 0.05 || Math.sign(T.kgSem) !== sentido) return { estavel: Math.abs(T.kgSem) < 0.05, contra: Math.sign(T.kgSem) !== sentido && Math.abs(T.kgSem) >= 0.05 };
+  const sem = v=>(v && Math.sign(v) === sentido && Math.abs(v) >= 0.02) ? falta / v : null;
+  const sM = sem(T.kgSem); const rap = sentido > 0 ? T.kgSemHi : T.kgSemLo; const len = sentido > 0 ? T.kgSemLo : T.kgSemHi;
+  const sC = sem(rap) != null ? Math.min(sem(rap), sM) : sM, sT = sem(len);
+  const d = s=>s == null ? null : agora + s * MP_SEM;
+  return { chega:true, semMeio:sM, dataMeio:d(sM), dataCedo:d(sC), dataTarde: sT != null ? d(Math.max(sT, sM)) : null, longe: sM > 78 };
+}
+const _mpMes = t=>new Date(t).toLocaleDateString('pt-BR', { day:'numeric', month:'short' }).replace('.', '');
+const _mpMesAno = t=>{ const d = new Date(t); return d.toLocaleDateString('pt-BR', { month:'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }).replace('.', ''); };
+
+(function(){
+  const _st = window.mtMetaPesoStatus; if(typeof _st !== 'function') return;
+  window.mtMetaPesoStatus = function(){
+    const R = _st.apply(this, arguments); if(!R) return R;
+    try{
+      const m = R.m; const T = mtPesoTendencia(); R.tend = T;
+      if(R.status === 'Meta atingida' || R.status === 'Prazo encerrado') return R;
+      const fmt = v=>(v >= 0 ? '+' : '−') + _mpKg(Math.abs(v), 2);
+      const precisa = R.sem > 0 ? R.falta / R.sem : 0;
+      if(!T.ok){
+        R.status = `Faltam ${_mpKg(Math.abs(R.falta))} kg · para prever, registre o peso 1–2× por semana durante 3 semanas (agora: ${T.n} pesage${T.n === 1 ? 'm' : 'ns'} em ${T.dias} dias)`;
+        R.prev = { ok:false };
+        return R;
+      }
+      const PV = mtPesoPrevisao(T, m.kg);
+      R.prev = Object.assign({ ok:true, conf:T.conf, kgSem:T.kgSem, nivel:T.nivel }, PV || {});
+      const ritmo = `ritmo ${fmt(T.kgSem)} kg/sem`;
+      if(PV && PV.jaPerto){ R.status = `Pela tendência você já está a menos de 0,3 kg da meta · ${ritmo}`; }
+      else if(!PV || !PV.chega){
+        R.status = PV && PV.contra ? `Nas últimas semanas o peso foi no sentido contrário da meta (${ritmo})` : `Peso estável nas últimas semanas (${ritmo}) — nesse ritmo a meta não chega`;
+      } else if(PV.longe){ R.status = `No ritmo atual (${fmt(T.kgSem)} kg/sem) levaria mais de 1 ano e meio`; }
+      else {
+        const faixa = PV.dataTarde && Math.abs(PV.dataTarde - PV.dataCedo) > 10*MP_DIA ? `entre ${_mpMes(PV.dataCedo)} e ${_mpMes(PV.dataTarde)}` : `por volta de ${_mpMes(PV.dataMeio)}`;
+        const dif = Math.round((PV.dataMeio - m.ate) / MP_SEM);
+        const prazo = dif <= 0 ? (dif < -1 ? `${-dif} semanas antes do prazo` : 'dentro do prazo') : `${dif === 1 ? '1 semana' : dif + ' semanas'} depois do prazo`;
+        R.status = `Previsão: ${faixa} · ${prazo} · ${ritmo}`;
+        R.prev.difSem = dif;
+        if(dif > 1) R.prev.dica = 'Se o prazo puder mudar, ajustar a data é mais seguro do que apertar o ritmo.';
+      }
+      R.prev.confTxt = { boa:'confiança boa', media:'confiança média', baixa:'confiança baixa (poucas pesagens ou muita variação)' }[T.conf];
+      // segurança: ritmo observado acima de 1% do peso por semana (perda ou ganho)
+      if(Math.abs(T.kgSem) > T.nivel * 0.01){
+        R.prev.alerta = T.kgSem < 0
+          ? `Você está perdendo ${_mpKg(-T.kgSem, 2)} kg por semana, acima de 1% do seu peso. Não tente acelerar: um ritmo assim por várias semanas pede acompanhamento de um nutricionista ou médico.`
+          : `Você está ganhando ${_mpKg(T.kgSem, 2)} kg por semana, acima de 1% do seu peso. Vale conversar com um nutricionista ou médico sobre esse ritmo.`;
+      }
+      R.precisa = precisa;
+    }catch(e){ console.log('meta de peso (previsão):', e); }
+    return R;
+  };
+})();
+(function(){
+  const _h = window.mtMetaPesoHTML; if(typeof _h !== 'function') return;
+  window.mtMetaPesoHTML = function(){
+    let t = _h.apply(this, arguments);
+    try{
+      const S = mtMetaPesoStatus(); if(!S || !S.prev || !S.prev.ok) return t;
+      const extra = [S.prev.confTxt ? `<span class="mp-conf mp-conf-${S.tend.conf}">${S.prev.confTxt}</span>` : '', S.prev.dica ? `<span>${S.prev.dica}</span>` : ''].filter(Boolean).join(' · ');
+      if(extra) t = t.replace(/(<p class="mp-st">[\s\S]*?<\/p>)/, `$1<p class="mp-st2">${extra}</p>`);
+      if(S.prev.alerta) t = t.replace(/(<div class="mp-bt">)/, `<p class="mp-av mp-av-ritmo">⚠️ ${S.prev.alerta}</p>$1`);
+      // "Agora" mostra a pesagem e, se a tendência diferir, o peso de tendência
+      if(S.tend && S.tend.ok && Math.abs(S.tend.nivel - S.atual) >= 0.4) t = t.replace(/Agora: ([\d,]+) kg/, `Agora: $1 kg (tendência ${_mpKg(S.tend.nivel)} kg)`);
+    }catch(e){}
+    return t;
+  };
+})();
+
+// ---------- metas de desempenho: faixa de datas ----------
+(function(){
+  const _p = window.mdPrevisao; if(typeof _p !== 'function') return;
+  window.mdPrevisao = function(m, S){
+    const PV = _p.apply(this, arguments);
+    try{
+      if(!PV || !PV.ok || PV.semTendencia || !PV.quando) return PV;
+      S = S || mdSerie(m);
+      const desde = Math.min(m.criadaEm || Date.now(), Date.now() - 56*MP_DIA);
+      const sem = {}; S.filter(p=>p.t >= desde).forEach(p=>{ const k = Math.floor(p.t / MP_SEM); if(!sem[k] || mdMelhor(m, p.v, sem[k].v) === p.v && p.v !== sem[k].v) sem[k] = p; });
+      const P = Object.values(sem).sort((a,b)=>a.t - b.t); const n = P.length; if(n < 4) return PV;
+      const xs = P.map(p=>(p.t - P[0].t) / MP_DIA), ys = P.map(p=>p.v);
+      const mx = xs.reduce((a,b)=>a + b, 0) / n; const sxx = xs.reduce((s,x)=>s + (x - mx) ** 2, 0);
+      const res = xs.map((x,i)=>ys[i] - (PV.b + PV.a * x)); const s2 = res.reduce((s,r)=>s + r*r, 0) / Math.max(1, n - 2);
+      const se = sxx ? Math.sqrt(s2 / sxx) : 0;
+      const quando = a=>P[0].t + ((m.alvo - PV.b) / a) * MP_DIA;
+      const melhora = a=>m.tipo === 'forca' ? a > 0.0005 : a < -0.0005;
+      const aR = PV.a + (m.tipo === 'forca' ? se : -se), aL = PV.a - (m.tipo === 'forca' ? se : -se);
+      PV.cedo = Math.max(Date.now(), quando(aR));
+      PV.tarde = melhora(aL) ? Math.max(PV.quando, quando(aL)) : null;   // null = pode nem chegar no ritmo mais lento
+    }catch(e){}
+    return PV;
+  };
+  const _t = window.mdPrevisaoTxt; if(typeof _t !== 'function') return;
+  window.mdPrevisaoTxt = function(m, PV){
+    const t = _t.apply(this, arguments);
+    try{
+      if(!PV || !PV.ok || PV.semTendencia || PV.longe || !PV.cedo) return t;
+      const faixa = PV.tarde && PV.tarde - PV.cedo > 20*MP_DIA ? `entre <b>${_mpMesAno(PV.cedo)}</b> e <b>${PV.tarde - Date.now() > 540*MP_DIA ? 'mais de 1 ano e meio' : _mpMesAno(PV.tarde)}</b>` : null;
+      if(!faixa && PV.tarde) return t;
+      return t.replace(/por volta de <b>[^<]+<\/b>/, `por volta de <b>${_mdMes(PV.quando)}</b> (${faixa || 'no ritmo mais lento das últimas semanas, talvez não chegue'})`);
+    }catch(e){ return t; }
+  };
+})();
+
+// ---------- Meta Assistente: "minha meta" inclui peso e desempenho ----------
+function rc291MetasTexto(){
+  const L = [];
+  try{
+    const S = mtMetaPesoStatus();
+    if(S){
+      let t = `⚖️ <b>Meta de peso:</b> ${_mpKg(S.atual)} → ${_mpKg(S.m.kg)} kg até ${new Date(S.m.ate).toLocaleDateString('pt-BR')} (${S.pct}%). ${mtEsc(S.status)}.`;
+      if(S.prev && S.prev.confTxt) t += ` <span style="opacity:.8">(${S.prev.confTxt})</span>`;
+      if(S.prev && S.prev.dica) t += ` ${S.prev.dica}`;
+      if(S.prev && S.prev.alerta) t += `<br>⚠️ ${S.prev.alerta}`;
+      if(S.aviso) t += `<br>⚠️ ${S.aviso}`;
+      L.push(t);
+    }
+  }catch(e){}
+  try{
+    (typeof mdAtivas === 'function' ? mdAtivas() : []).slice(0, 3).forEach(m=>{
+      const at = mdAtual(m); const PV = mdPrevisao(m);
+      L.push(`🎯 <b>${_mdTitulo(m)}:</b> ${_mdValor(m, at)} → ${_mdValor(m, m.alvo)}. ${mdPrevisaoTxt(m, PV)}`);
+    });
+  }catch(e){}
+  return L;
+}
+(function(){
+  const _m = MA_ANSWERS.meta;
+  MA_ANSWERS.meta = function(){
+    const base = typeof _m === 'function' ? _m.apply(this, arguments) : '';
+    const L = rc291MetasTexto();
+    return L.length ? `${base}<br><br>${L.join('<br><br>')}` : base;
+  };
+  if(typeof maInterpret === 'function'){
+    const _i = maInterpret;
+    maInterpret = function(txt){
+      const t = mtNorm(txt); const has = (...w)=>w.some(x=>t.includes(x));
+      if(has('meta de peso','peso desejado','quando vou chegar','quando chego','previsao da meta','previsao do peso','vou bater a meta','vou atingir')) return 'meta';
+      return _i(txt);
+    };
+  }
+})();
+(function(){ if(document.getElementById('rc291-metas-css')) return; const s = document.createElement('style'); s.id = 'rc291-metas-css';
+s.textContent = `.mp-card .mp-st2{margin:2px 0 0;font-size:12px;color:var(--text-dim);line-height:1.4}
+.mp-card .mp-conf{font-weight:600}.mp-card .mp-conf-boa{color:#3fb27f}.mp-card .mp-conf-media{color:#e0a63a}
+.mp-card .mp-av-ritmo{margin-top:6px}`;
+document.head.appendChild(s); })();
+Object.assign(window, { mtPesoTendencia, mtPesoPrevisao, rc291MetasTexto });
+// ============================================================================================
+// RC 29.1 — EVOLUÇÃO: XP, nível e 4 atributos (Força, Resistência, Ritmo, Disciplina).
+// Princípio: tudo é CALCULADO a partir do histórico que já existe (treinos, séries, corridas, conquistas e
+// medalhas). Não há saldo de XP gravado em lugar nenhum. Consequências:
+//  • editar, salvar de novo ou abrir o app não dá XP (o resultado do cálculo é o mesmo);
+//  • um registro duplicado (mesmo dia, mesma modalidade, mesmo conteúdo) conta uma vez só;
+//  • não existe perda de XP por ficar parado — o histórico não muda; só apagar um registro tira o XP dele;
+//  • quem já usa o app recebe na hora o XP do que já fez;
+//  • zero leitura ou gravação extra no Firebase (o "último XP visto", para o aviso de +XP, fica só no aparelho).
+// Atributos (cada um com o seu nível):
+//  FORÇA       séries de musculação (até 6 por exercício e 40 pontos por dia: volume não vira farra) + recorde
+//              pessoal (1RM estimado; em exercício com o peso do corpo, entra o peso do perfil na conta).
+//  RESISTÊNCIA corrida, caminhada e bike: minutos e km, com peso diferente por modalidade.
+//  RITMO       só melhora do ritmo em relação ao PRÓPRIO histórico, por modalidade e faixa de distância.
+//              Correr rápido não dá ponto; correr mais rápido que você mesmo costuma correr, dá.
+//  DISCIPLINA  dias ativos na semana (o máximo é com 5 dias: treinar todo dia não vale mais), semana completa
+//              com 3+ dias e plano da semana cumprido.
+// ============================================================================================
+const EVO_DIA = 86400000;
+const EVO_ATR = {
+  forca:      { nome:'Força',       cor:'#e0703a', div:40, desc:'Séries de musculação e recordes de carga' },
+  resistencia:{ nome:'Resistência', cor:'#3a9be0', div:40, desc:'Minutos e km de corrida, caminhada e bike' },
+  ritmo:      { nome:'Ritmo',       cor:'#a06ee0', div:15, desc:'Ficar mais rápido que você mesmo' },
+  disciplina: { nome:'Disciplina',  cor:'#3fb27f', div:40, desc:'Dias ativos e plano da semana cumprido' }
+};
+const EVO_ICO = {
+  forca:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  resistencia:'<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>',
+  ritmo:'<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M10 2h4"/>',
+  disciplina:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 15l2.2 2.2 4.8-4.8"/>',
+  xp:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'
+};
+const _evoSvg = (k, cls)=>`<svg class="${cls||'evo-ic'}" viewBox="0 0 24 24" aria-hidden="true">${EVO_ICO[k]}</svg>`;
+// nível geral: do nível n para n+1 são 200 + 50·(n−1) XP
+function evoXpAte(n){ n = Math.max(1, n); return 200*(n-1) + 25*(n-1)*(n-2); }
+function evoNivelDe(xp){ let n = 1; while(evoXpAte(n+1) <= xp && n < 200) n++; return n; }
+const EVO_NOMES = [[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
+function evoNomeNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
+function evoAtrNivel(k, pts){ const d = EVO_ATR[k].div; const L = 1 + Math.floor(Math.sqrt(Math.max(0, pts) / d)); const ini = d*(L-1)*(L-1), fim = d*L*L; return { nivel:L, pct: Math.round((pts - ini) / (fim - ini) * 100), falta: Math.ceil(fim - pts) }; }
+const EVO_XP = { treino:40, treinoMinMax:20, pr:20, prDiaMax:2, prIntervalo:6, semana3:30, trofeu:{ comum:40, rara:80, especial:120 }, mes:{ bronze:40, prata:60, ouro:90 }, selo:150, evento:120,
+  marcosTreinos:[[10,100],[25,150],[50,200],[100,300],[200,400],[300,500],[500,750],[1000,1000]], marcosKm:[[50,100],[100,150],[250,250],[500,400],[1000,600]] };
+const EVO_CARDIO = {
+  corrida:   { min:1.0, km:2.0, faixas:[0,5,8,12,999], pace:[2.5,15] },
+  caminhada: { min:0.5, km:1.0, faixas:[0,4,8,999],    pace:[6,20] },
+  bike:      { min:0.6, km:0.4, faixas:[0,15,30,999],  pace:[1,6] }
+};
+const _evoDia = t=>{ const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+function _evoSemana(t){ const d = new Date(_evoDia(t)); const wd = d.getDay() === 0 ? 7 : d.getDay(); d.setDate(d.getDate() - (wd - 1)); return d.getTime(); }
+function _evoPesoEm(t){
+  const W = (state.weights||[]).filter(w=>+w.weight > 0).sort((a,b)=>a.date - b.date);
+  let p = null; for(const w of W){ if(w.date <= t + EVO_DIA) p = +w.weight; else break; }
+  return p || (W[0] && +W[0].weight) || +(((state.user||{}).profile||{}).currentWeight) || 70;
+}
+function _evoChave(){
+  // assinatura barata do conteúdo (não só do tamanho): qualquer registro mudado muda a chave
+  let h = 0; const mix = v=>{ h = (h * 31 + (Math.round(+v || 0) % 1000003)) % 2147483647; };
+  [((state.modules.lift||{}).history)||[], ((state.modules.run||{}).history)||[]].forEach(L=>{ mix(L.length); L.forEach(x=>{ mix((+x.at||0) / 1000); mix((+x.duration||0) * 10); mix((+x.distance||0) * 100); mix(String(x.activity||x.name||'').length); mix((x.exercisesDone||[]).length); }); });
+  Object.keys(state.progress||{}).forEach(k=>{ mix(k.length); (state.progress[k]||[]).forEach(p=>{ mix((+p.date||0) / 1000); (p.sets||[]).forEach(t=>{ mix((+t.peso||0) * 10); mix(+t.reps||0); mix(+t.seg||0); }); }); });
+  (state.weights||[]).forEach(w=>{ mix((+w.date||0) / 1000); mix((+w.weight||0) * 10); });
+  return [h, (state.trophies||[]).length, (state.medals||[]).length, ((state.monthly||{}).done||[]).length, _evoDia(Date.now())].join('|');
+}
+let _evoCache = null;
+// ---------------- cálculo principal (função pura sobre o estado) ----------------
+function mtEvolucao(){
+  const k = _evoChave(); if(_evoCache && _evoCache.k === k) return _evoCache.R;
+  const agora = Date.now(); const ev = [];   // {at, tipo, txt, xp, a:{forca,...}}
+  const add = (at, tipo, txt, xp, a)=>ev.push({ at, tipo, txt, xp: xp||0, a: a||{} });
+  // ---- sessões válidas (sem futuro, sem duplicata, com limite por dia) ----
+  const hist = mtHist().filter(x=>x.at <= agora + 60000);
+  const vistos = new Set(); const porDia = {}; const sess = [];
+  hist.forEach(x=>{
+    const ehL = x._t === 'musculacao'; const dur = +x.duration || 0;
+    if(ehL){ const n = (x.exercisesDone||[]).length; if(!n && dur < 10) return; }
+    else { const c = EVO_CARDIO[x._t]; if(!c || dur < 5 || dur > 600) return; if(+x.distance > 0){ const p = dur / +x.distance; if(p < c.pace[0] * 0.6 || p > c.pace[1] * 2) return; } }
+    const sig = ehL ? `L|${_evoDia(x.at)}|${x.name||''}|${(x.exercisesDone||[]).map(e=>e.id).join(',')}` : `C|${_evoDia(x.at)}|${x._t}|${(+x.distance||0).toFixed(2)}|${Math.round(dur)}`;
+    if(vistos.has(sig)) return; vistos.add(sig);
+    const d = _evoDia(x.at); const c = porDia[d] = porDia[d] || { L:0, C:0 };
+    if(ehL ? c.L >= 2 : c.C >= 2) return; if(c.L + c.C >= 3) return;
+    ehL ? c.L++ : c.C++; sess.push(x);
+  });
+  // ---- XP por treino + resistência ----
+  let nTreinos = 0, kmCorrida = 0; const marcosT = EVO_XP.marcosTreinos.slice(), marcosK = EVO_XP.marcosKm.slice();
+  sess.forEach(x=>{
+    const dur = +x.duration || 0; const xpT = EVO_XP.treino + Math.min(EVO_XP.treinoMinMax, Math.floor(dur / 3));
+    const a = {};
+    if(x._t !== 'musculacao'){
+      const c = EVO_CARDIO[x._t]; const km = Math.max(0, Math.min(+x.distance || 0, x._t === 'bike' ? 250 : 60));
+      a.resistencia = Math.min(80, Math.round(dur * c.min + km * c.km));
+      if(x._t === 'corrida') kmCorrida += km;
+    }
+    const nome = x._t === 'musculacao' ? 'Musculação · ' + String(x.name || 'treino').split(' — ').pop() : x._t === 'corrida' ? `Corrida ${mtFmtKm(x.distance||0)} km` : x._t === 'caminhada' ? `Caminhada ${mtFmtKm(x.distance||0)} km` : `Bike ${mtFmtKm(x.distance||0)} km`;
+    add(x.at, 'treino', nome, xpT, a);
+    nTreinos++;
+    while(marcosT.length && nTreinos >= marcosT[0][0]){ const [n, xp] = marcosT.shift(); add(x.at + 1, 'marco', `${n} treinos registrados`, xp); }
+    while(marcosK.length && kmCorrida >= marcosK[0][0]){ const [n, xp] = marcosK.shift(); add(x.at + 1, 'marco', `${n} km de corrida no total`, xp); }
+  });
+  // ---- FORÇA: séries (com teto) e recordes ----
+  const diasF = {}; const prDia = {};
+  Object.keys(state.progress||{}).forEach(exId=>{
+    const L = (state.progress[exId]||[]).filter(p=>p && p.date && p.date <= agora + 60000 && (p.sets||[]).length).sort((a,b)=>a.date - b.date);
+    const porD = {}; L.forEach(p=>{ const d = _evoDia(p.date); if(!porD[d] || p.sets.length > porD[d].sets.length) porD[d] = p; });
+    const tempo = typeof exExigeTempo === 'function' && exExigeTempo(exId);
+    const corpo = typeof exCargaOpcional === 'function' && exCargaOpcional(exId);
+    let melhor = 0, nSes = 0, ultPR = -Infinity;
+    Object.keys(porD).map(Number).sort((a,b)=>a - b).forEach(d=>{
+      const p = porD[d]; const sets = p.sets.filter(s=>(+s.reps||0) > 0 || (+s.seg||0) > 0);
+      if(!sets.length) return;
+      const f = diasF[d] = diasF[d] || { pts:0, at:p.date };
+      f.pts += Math.min(6, sets.length) * 2;
+      // valor do dia: 1RM estimado (Epley) — com o peso do corpo nos exercícios de peso corporal; isometria: tempo
+      let v = 0;
+      sets.forEach(s=>{
+        const kg = Math.min(500, +s.peso || 0), reps = Math.min(50, +s.reps || 0);
+        const val = tempo ? Math.min(600, +s.seg || +s.reps || 0) : (kg + (corpo || !kg ? _evoPesoEm(p.date) : 0)) * (1 + reps / 30);
+        if(val > v) v = val;
+      });
+      nSes++;
+      // recorde: 1RM estimado 2% acima do melhor anterior (isometria: 5% de tempo); no máximo 1 por exercício a
+      // cada 6 dias e 2 por dia — quem progride ganha, quem registra cargas "de brincadeira" não acumula
+      if(nSes > 1 && v > melhor * (tempo ? 1.05 : 1.02) && v - melhor >= (tempo ? 2 : 0.5) && d - ultPR >= EVO_XP.prIntervalo * EVO_DIA){
+        prDia[d] = (prDia[d] || 0) + 1;
+        if(prDia[d] <= EVO_XP.prDiaMax){ ultPR = d; add(p.date + 2, 'pr', `Recorde de força: ${typeof nomeDoEx === 'function' ? nomeDoEx(exId) : exId}`, EVO_XP.pr, { forca:15 }); }
+      }
+      if(v > melhor) melhor = v;
+    });
+  });
+  Object.keys(diasF).forEach(d=>{ const f = diasF[d]; add(f.at, 'forca', 'Séries de musculação', 0, { forca: Math.min(40, f.pts) }); });
+  // ---- RITMO: melhora contra o próprio histórico (modalidade + faixa de distância) ----
+  const grupos = {};
+  sess.filter(x=>x._t !== 'musculacao' && +x.distance >= 1 && +x.duration > 0).forEach(x=>{
+    const c = EVO_CARDIO[x._t]; const km = +x.distance; const pace = (+x.duration) / km;
+    if(pace < c.pace[0] || pace > c.pace[1]) return;
+    let fx = 0; while(fx < c.faixas.length - 2 && km >= c.faixas[fx+1]) fx++;
+    (grupos[x._t + fx] = grupos[x._t + fx] || []).push({ at:x.at, pace, t:x._t });
+  });
+  Object.values(grupos).forEach(G=>{
+    G.forEach((x, i)=>{
+      const ant = G.slice(0, i).filter(y=>y.at >= x.at - 180*EVO_DIA); if(ant.length < 3) return;
+      const ref = ant.slice(-5).map(y=>y.pace).sort((a,b)=>a - b); const med = ref[Math.floor(ref.length / 2)];
+      const ganho = (med - x.pace) / med; let pts = 0;
+      if(ganho >= 0.07) pts = 22; else if(ganho >= 0.04) pts = 15; else if(ganho >= 0.02) pts = 8;
+      const best = Math.min(...ant.map(y=>y.pace)); if(x.pace < best) pts += 10;
+      if(pts) add(x.at + 3, 'ritmo', `Ritmo melhor que o seu habitual (${x.t})`, 0, { ritmo: Math.min(30, pts) });
+    });
+  });
+  // ---- DISCIPLINA: semana a semana ----
+  const sem = {}; sess.forEach(x=>{ const w = _evoSemana(x.at); (sem[w] = sem[w] || new Set()).add(_evoDia(x.at)); });
+  let previstos = 0; try{ ['lift','run'].forEach(m=>{ const p = state.modules[m] && state.modules[m].plan; if(p) previstos += (p.workouts||[]).length; }); }catch(e){}
+  previstos = Math.min(6, previstos);
+  const TAB = [0, 10, 25, 45, 55, 60, 60, 60];
+  Object.keys(sem).map(Number).sort((a,b)=>a - b).forEach(w=>{
+    const dias = sem[w].size; const fim = Math.min(agora, w + 7*EVO_DIA - 1);
+    let pts = TAB[Math.min(7, dias)]; const nS = sess.filter(x=>_evoSemana(x.at) === w).length;
+    if(previstos >= 2 && nS >= previstos) pts += 15;
+    add(Math.max(...[...sem[w]]) + 4, 'disciplina', `${dias} dia${dias > 1 ? 's' : ''} ativo${dias > 1 ? 's' : ''} na semana`, 0, { disciplina: pts });
+    if(dias >= 3) add(Math.max(...[...sem[w]]) + 5, 'semana', 'Semana completa (3+ dias ativos)', EVO_XP.semana3);
+    void fim;
+  });
+  // ---- conquistas, níveis do mês, selos e desafios temáticos ----
+  const t0 = sess.length ? sess[0].at : agora;
+  try{
+    const T = (typeof TROPHIES !== 'undefined' ? TROPHIES : []); const datas = state.trophyDates || {};
+    (state.trophies||[]).forEach(id=>{ const t = T.find(x=>x.id === id); if(!t) return; let nv = 'comum'; try{ nv = medalNivel(t) || 'comum'; }catch(e){}
+      add(Math.min(agora, +datas[id] || t0), 'trofeu', `Troféu: ${t.name}`, EVO_XP.trofeu[nv] || 40); });
+  }catch(e){}
+  try{
+    const M = (state.medals||[]).slice(); const mesAt = (state.monthly && state.monthly.key) || '';
+    ((state.monthly||{}).done||[]).forEach(id=>{ if(!M.some(m=>m.id === id && m.month === mesAt)) M.push({ id, month:mesAt, at: ((state.monthly||{}).doneAt||{})[id] || null }); });
+    const vistosM = new Set();
+    M.forEach(m=>{
+      const ch = m.id + '@' + (m.month||''); if(vistosM.has(ch)) return; vistosM.add(ch);
+      const at = +m.at || (m.month ? new Date(m.month + '-28T12:00:00').getTime() : t0);
+      const id = String(m.id);
+      if(id.startsWith('selo:')) add(at, 'medalha', `Selo do mês ${id.slice(5)}`, EVO_XP.selo);
+      else if(id.startsWith('ev:')) add(at, 'medalha', 'Desafio temático concluído', EVO_XP.evento);
+      else { const mm = id.match(/_(bronze|prata|ouro)$/); let nome = id; try{ const d = desafioPorId(id); if(d) nome = d.nome; }catch(e){}
+        add(at, 'medalha', `Nível do mês: ${nome}`, mm ? EVO_XP.mes[mm[1]] : 40); }
+    });
+  }catch(e){}
+  // ---- totais e linha do tempo dos níveis ----
+  ev.sort((a,b)=>a.at - b.at);
+  let xp = 0; const atr = { forca:0, resistencia:0, ritmo:0, disciplina:0 }; const niveisEm = []; let nv = 1;
+  ev.forEach(e=>{ xp += e.xp; Object.keys(e.a).forEach(k=>{ atr[k] += e.a[k]; }); const n2 = evoNivelDe(xp); while(nv < n2){ nv++; niveisEm.push({ n:nv, at:e.at }); } });
+  const nivel = evoNivelDe(xp); const ini = evoXpAte(nivel), fim = evoXpAte(nivel + 1);
+  const R = { xp, nivel, nome: evoNomeNivel(nivel), xpNoNivel: xp - ini, xpDoNivel: fim - ini, falta: fim - xp, pct: Math.round((xp - ini) / (fim - ini) * 100),
+    atr: Object.fromEntries(Object.keys(atr).map(k=>[k, Object.assign({ pts: Math.round(atr[k]) }, evoAtrNivel(k, atr[k]))])),
+    eventos: ev, niveisEm, treinos: nTreinos };
+  _evoCache = { k, R };
+  return R;
+}
+// atributos que fazem sentido para o aluno (quem não tem corrida não vê Ritmo/Resistência zerados como "falha")
+function evoAtrDoAluno(){
+  const R = mtEvolucao(); const tem = k=>R.atr[k].pts > 0;
+  const lift = !!state.modules.lift || tem('forca'); const run = !!state.modules.run || tem('resistencia');
+  return Object.keys(EVO_ATR).filter(k=>k === 'disciplina' || (k === 'forca' ? lift : run));
+}
+// ---------------- interface ----------------
+function evoBarra(pct, cor){ return `<span class="evo-bar"><i style="width:${Math.max(0, Math.min(100, pct))}%${cor ? `;background:${cor}` : ''}"></i></span>`; }
+function evoCartaoPerfil(){
+  const R = mtEvolucao(); const ks = evoAtrDoAluno();
+  return `<button type="button" class="card evo-card" onclick="openEvolucao()" aria-label="Abrir Evolução: nível ${R.nivel}">
+    <span class="evo-top"><span class="evo-badge">${R.nivel}</span><span class="evo-t"><small>Nível ${R.nivel}</small><b>${R.nome}</b></span><span class="evo-xp">${R.xp.toLocaleString('pt-BR')} XP</span></span>
+    ${evoBarra(R.pct)}<span class="evo-falta">Faltam ${R.falta.toLocaleString('pt-BR')} XP para o nível ${R.nivel + 1}</span>
+    <span class="evo-mini">${ks.map(k=>`<span style="--c:${EVO_ATR[k].cor}">${_evoSvg(k)}<em>${EVO_ATR[k].nome}</em><b>${R.atr[k].nivel}</b></span>`).join('')}</span></button>`;
+}
+function _evoQuando(t){ const d = Math.round((_evoDia(Date.now()) - _evoDia(t)) / EVO_DIA); return d <= 0 ? 'Hoje' : d === 1 ? 'Ontem' : d < 7 ? `Há ${d} dias` : new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'short' }).replace('.', ''); }
+function openEvolucao(){
+  const R = mtEvolucao(); const ks = evoAtrDoAluno();
+  const maxN = Math.max(...ks.map(k=>R.atr[k].nivel));
+  const forte = ks.slice().sort((a,b)=>R.atr[b].pts / EVO_ATR[b].div - R.atr[a].pts / EVO_ATR[a].div)[0];
+  const fraco = ks.slice().sort((a,b)=>R.atr[a].pts / EVO_ATR[a].div - R.atr[b].pts / EVO_ATR[b].div)[0];
+  // histórico: por dia, últimos 30 dias com XP ou pontos
+  const porDia = {}; R.eventos.filter(e=>e.xp || Object.keys(e.a).length).forEach(e=>{ const d = _evoDia(e.at); const g = porDia[d] = porDia[d] || { xp:0, a:{}, itens:[] }; g.xp += e.xp; Object.keys(e.a).forEach(k=>{ g.a[k] = (g.a[k]||0) + e.a[k]; }); if(e.tipo !== 'forca' && e.tipo !== 'disciplina' && e.tipo !== 'ritmo') g.itens.push(e); });
+  Object.values(porDia).forEach(g=>{ const ord = { treino:0, marco:1, trofeu:2, medalha:3, pr:4, semana:5 }; g.itens = g.itens.sort((a,b)=>(a.tipo in ord ? ord[a.tipo] : 9) - (b.tipo in ord ? ord[b.tipo] : 9)).map(e=>e.txt); });
+  const dias = Object.keys(porDia).map(Number).sort((a,b)=>b - a).slice(0, 12);
+  const hist = dias.map(d=>{ const g = porDia[d]; const at = Object.keys(g.a).filter(k=>g.a[k] > 0).map(k=>`${EVO_ATR[k].nome} +${Math.round(g.a[k])}`).join(' · ');
+    return `<li><span class="evo-hd">${_evoQuando(d)}</span><span class="evo-hi"><b>${g.itens.length ? mtEsc(g.itens[0]) : 'Pontos de atributo'}${g.itens.length > 1 ? ` <em class="evo-mais">+${g.itens.length - 1}</em>` : ''}</b>${at ? `<small>${at}</small>` : ''}</span><span class="evo-hx">${g.xp ? '+' + g.xp + ' XP' : ''}</span></li>`; }).join('');
+  const niveis = R.niveisEm.slice(-4).reverse().map(x=>`<li><span class="evo-hd">${_evoQuando(x.at)}</span><span class="evo-hi"><b>Nível ${x.n} — ${evoNomeNivel(x.n)}</b></span></li>`).join('');
+  const nTrof = (state.trophies||[]).length; const nMed = (state.medals||[]).length + (((state.monthly||{}).done)||[]).length;
+  $('modal-inner').innerHTML = `<div class="evo-modal">
+    <div class="evo-head"><span class="evo-badge evo-badge-g">${R.nivel}</span><div><small>Nível ${R.nivel}</small><h3>${R.nome}</h3><span class="evo-xp">${R.xp.toLocaleString('pt-BR')} XP no total</span></div></div>
+    ${evoBarra(R.pct)}<p class="evo-falta">${R.xpNoNivel.toLocaleString('pt-BR')} / ${R.xpDoNivel.toLocaleString('pt-BR')} XP · faltam ${R.falta.toLocaleString('pt-BR')} para o nível ${R.nivel + 1}${(()=>{ const f = EVO_NOMES.slice().reverse().find(([a])=>a > R.nivel); return f ? `<br>Próximo título: <b>${f[1]}</b> no nível ${f[0]}` : ''; })()}</p>
+    <button type="button" class="btn btn-ghost evo-como" onclick="openEvoComo()">${_evoSvg('xp')} Como ganhar XP</button>
+    <h4 class="evo-sec">Equilíbrio de atributos</h4>
+    <div class="evo-atrs">${ks.map(k=>{ const A = R.atr[k]; return `<div class="evo-atr" style="--c:${EVO_ATR[k].cor}"><span class="evo-atr-ic">${_evoSvg(k)}</span><span class="evo-atr-t"><b>${EVO_ATR[k].nome}</b><small>${EVO_ATR[k].desc}</small>${evoBarra(A.pct, EVO_ATR[k].cor)}<small class="evo-atr-p">${A.pts.toLocaleString('pt-BR')} pts · faltam ${A.falta.toLocaleString('pt-BR')} para o nível ${A.nivel + 1}</small></span><span class="evo-atr-n">${A.nivel}<small>nível</small></span><span class="evo-eq"><i style="width:${Math.round(A.nivel / maxN * 100)}%"></i></span></div>`; }).join('')}</div>
+    ${ks.length > 1 && forte !== fraco && R.treinos >= 4 ? `<p class="evo-dica">Seu ponto mais forte hoje é <b>${EVO_ATR[forte].nome}</b>. ${fraco === 'ritmo' ? '<b>Ritmo</b> cresce quando você fica mais rápido que o seu habitual — não precisa forçar: acontece com a constância.' : fraco === 'disciplina' ? '<b>Disciplina</b> cresce com 3 a 5 dias ativos por semana — mais que isso não dá mais pontos.' : `<b>${EVO_ATR[fraco].nome}</b> é o que mais tem espaço para crescer.`}</p>` : ''}
+    <div class="evo-links"><button type="button" class="btn btn-outline" onclick="closeModal(); setTimeout(openTrophies, 120)">🏆 Troféus <b>${nTrof}</b></button><button type="button" class="btn btn-outline" onclick="closeModal(); setTimeout(openMedals, 120)">🥇 Medalhas <b>${nMed}</b></button></div>
+    <h4 class="evo-sec">Histórico de XP</h4>
+    ${hist ? `<ul class="evo-hist">${hist}</ul>` : '<p class="integ-mini">Registre um treino para começar a ganhar XP.</p>'}
+    ${niveis ? `<h4 class="evo-sec">Níveis alcançados</h4><ul class="evo-hist">${niveis}</ul>` : ''}
+    <button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+function openEvoComo(){
+  const ks = evoAtrDoAluno();
+  const L = { forca:'Cada série registrada (até 6 por exercício, até 40 pontos por dia) e cada recorde pessoal de carga.',
+    resistencia:'Minutos e km de corrida, caminhada e bike — cada modalidade com o seu peso.',
+    ritmo:'Ficar mais rápido que o seu próprio habitual na mesma modalidade e distância. Velocidade alta sozinha não conta.',
+    disciplina:'Dias ativos na semana (até 5) e semana com o plano cumprido. Treinar todo dia não vale mais pontos.' };
+  $('modal-inner').innerHTML = `<div class="evo-modal"><h3 style="margin-top:0">Como ganhar XP</h3>
+    <ul class="evo-como-l">
+      <li>${_evoSvg('xp')}<span><b>Treino registrado</b><small>${EVO_XP.treino} XP + até ${EVO_XP.treinoMinMax} pela duração</small></span></li>
+      <li>${_evoSvg('forca')}<span><b>Recorde de força</b><small>${EVO_XP.pr} XP quando a carga estimada passa 2% do seu melhor (até ${EVO_XP.prDiaMax} por dia)</small></span></li>
+      <li>${_evoSvg('disciplina')}<span><b>Semana com 3+ dias ativos</b><small>${EVO_XP.semana3} XP</small></span></li>
+      <li>🏆<span><b>Troféus</b><small>comum ${EVO_XP.trofeu.comum} · rara ${EVO_XP.trofeu.rara} · especial ${EVO_XP.trofeu.especial} XP</small></span></li>
+      <li>🥇<span><b>Níveis do mês</b><small>bronze ${EVO_XP.mes.bronze} · prata ${EVO_XP.mes.prata} · ouro ${EVO_XP.mes.ouro} · selo ${EVO_XP.selo} XP</small></span></li>
+      <li>🎯<span><b>Marcos</b><small>10, 25, 50, 100… treinos e 50, 100, 250… km de corrida</small></span></li>
+    </ul>
+    <h4 class="evo-sec">Atributos</h4>
+    <ul class="evo-como-l">${ks.map(k=>`<li style="--c:${EVO_ATR[k].cor}">${_evoSvg(k)}<span><b>${EVO_ATR[k].nome}</b><small>${L[k]}</small></span></li>`).join('')}</ul>
+    <p class="integ-mini">O XP é calculado a partir dos seus registros: editar ou salvar de novo não soma, registro duplicado conta uma vez, e ficar parado nunca tira XP. Apagar um treino tira o XP daquele treino.</p>
+    <button type="button" class="btn btn-primary btn-block" onclick="openEvolucao()">Voltar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+mtGancho('renderProfile', { depois(){
+  try{
+    const head = document.querySelector('#scr-profile .profile-head'); if(!head) return;
+    let el = document.getElementById('evo-perfil'); if(!el){ el = document.createElement('div'); el.id = 'evo-perfil'; }
+    el.innerHTML = evoCartaoPerfil(); if(head.nextElementSibling !== el) head.after(el);
+  }catch(e){ console.log('evolução (perfil):', e); }
+}});
+// ---------------- aviso de +XP depois de um treino (só no aparelho; nada vai para o Firebase) ----------------
+function _evoChaveLocal(){ return 'mt_evo_visto_' + String((state.user && (state.user.uid || state.user.id)) || 'local'); }
+let _evoT = null;
+function evoConfereGanho(){
+  try{
+    if(!state || !state.modules || !(state.user && (state.user.uid || state.user.email || state.user.name))) return null;
+    const R = mtEvolucao(); const ch = _evoChaveLocal();
+    const n = mtHist().length; let v = null; try{ v = JSON.parse(localStorage.getItem(ch) || 'null'); }catch(e){}
+    const agora = { xp:R.xp, nivel:R.nivel, n, a:Object.fromEntries(Object.keys(R.atr).map(k=>[k, R.atr[k].pts])) };
+    try{ localStorage.setItem(ch, JSON.stringify(agora)); }catch(e){}
+    if(!v || R.xp <= v.xp || n <= v.n) return null;   // 1ª vez no aparelho, sem treino novo, ou só edição: silêncio
+    const ult = mtHist().slice(-1)[0]; if(!ult || Date.now() - ult.at > 6*3600000) return null;
+    const d = R.xp - v.xp; const at = Object.keys(EVO_ATR).filter(k=>agora.a[k] - (v.a[k]||0) >= 1).map(k=>`${EVO_ATR[k].nome} +${Math.round(agora.a[k] - (v.a[k]||0))}`);
+    const msg = R.nivel > v.nivel ? `⭐ Nível ${R.nivel} — ${R.nome}! +${d} XP` : `+${d} XP${at.length ? ' · ' + at.join(' · ') : ''}`;
+    try{ toast(msg, R.nivel > v.nivel ? 4500 : 3200); }catch(e){}
+    return { d, at, nivel:R.nivel, subiu: R.nivel > v.nivel, msg };
+  }catch(e){ return null; }
+}
+mtGancho('saveData', { depois(){ clearTimeout(_evoT); _evoT = setTimeout(evoConfereGanho, 900); } });
+(function(){ if(document.getElementById('rc291-evo-css')) return; const s = document.createElement('style'); s.id = 'rc291-evo-css';
+s.textContent = `
+#evo-perfil{margin:0 0 12px}
+.evo-card{display:block;width:100%;text-align:left;padding:14px 16px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
+.evo-top{display:flex;align-items:center;gap:12px}
+.evo-badge{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:18px;color:var(--on-primary);background:linear-gradient(135deg,var(--primary),var(--primary-2));font-variant-numeric:tabular-nums}
+.evo-badge-g{width:56px;height:56px;font-size:24px;border-radius:16px}
+.evo-t{flex:1;min-width:0;display:flex;flex-direction:column}.evo-t small,.evo-head small{color:var(--text-dim);font-size:12px}.evo-t b{font-size:17px}
+.evo-xp{font-size:12.5px;font-weight:700;color:var(--primary);white-space:nowrap}
+.evo-bar{display:block;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:10px 0 4px}
+.evo-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--primary),var(--primary-2))}
+.evo-falta{display:block;font-size:12px;color:var(--text-dim);margin:0}
+.evo-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:6px;margin-top:12px}
+.evo-mini>span{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:10px;background:var(--surface-2)}
+.evo-mini em{font-style:normal;font-size:11px;color:var(--text-dim)}.evo-mini b{font-size:15px}
+.evo-ic{flex:0 0 18px;width:18px;height:18px;fill:none;stroke:var(--c,var(--primary));stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.evo-modal h3{margin:0;font-size:21px}.evo-head{display:flex;gap:14px;align-items:center}.evo-head>div{display:flex;flex-direction:column}
+.evo-como{margin-top:8px;padding:8px 12px;font-size:13px;display:inline-flex;align-items:center;gap:6px}.evo-como .evo-ic{--c:var(--primary)}
+.evo-sec{margin:18px 0 8px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
+.evo-atrs{display:flex;flex-direction:column;gap:8px}
+.evo-atr{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface-2)}
+.evo-atr-ic .evo-ic{width:20px;height:20px;flex-basis:20px}
+.evo-atr-ic{width:34px;height:34px;flex:0 0 34px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent)}
+.evo-atr-t{display:flex;flex-direction:column;min-width:0}.evo-atr-t small{font-size:11.5px;color:var(--text-dim)}.evo-atr-t .evo-bar{margin:6px 0 3px;height:6px}
+.evo-atr-n{font-size:20px;font-weight:800;text-align:center;line-height:1}.evo-atr-n small{display:block;font-size:10px;font-weight:600;color:var(--text-dim)}
+.evo-eq{display:none}
+.evo-dica{font-size:13px;color:var(--text-dim);margin:10px 0 0;line-height:1.45}
+.evo-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.evo-links .btn{padding:10px;font-size:13.5px}
+.evo-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.evo-hist li{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.evo-hist li:last-child{border-bottom:0}
+.evo-hd{font-size:12px;color:var(--text-dim)}.evo-hi{display:flex;flex-direction:column;min-width:0}.evo-hi b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis}.evo-hi small{font-size:11.5px;color:var(--text-dim)}
+.evo-mais{font-style:normal;font-weight:700;color:var(--text-dim);font-size:12px}
+.evo-hx{font-size:13px;font-weight:700;color:var(--primary);white-space:nowrap}
+.evo-como-l{list-style:none;margin:0;padding:0}.evo-como-l li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border)}
+.evo-como-l li>span{display:flex;flex-direction:column}.evo-como-l small{font-size:12.5px;color:var(--text-dim);line-height:1.4}.evo-como-l .evo-ic{margin-top:2px}`;
+document.head.appendChild(s); })();
+Object.assign(window, { mtEvolucao, evoNivelDe, evoXpAte, evoNomeNivel, evoAtrNivel, openEvolucao, openEvoComo, evoConfereGanho, evoCartaoPerfil, EVO_XP, EVO_ATR });

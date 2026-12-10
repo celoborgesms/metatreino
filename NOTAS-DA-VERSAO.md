@@ -1,3 +1,17 @@
+# MetaTreino 2027 RC 29.1 — inteligência coerente, previsão de metas e Evolução (XP, nível e atributos)
+
+Partes novas `99996-rc291-inteligencia.js`, `99997-rc291-metas.js` e `99998-rc291-evolucao.js`. `app.js`, `index.html` e `service-worker.js`: só a versão. Detalhes em `RELATORIO-RC291.md`. Regras do Firestore: nada muda. Nenhum dado novo é gravado no Firebase.
+
+1. **"Posso aumentar a carga?"** agora responde com os seus registros: quem está pronto para subir (com a carga sugerida), quem segura hoje e por quê, quem está parado há semanas, e um botão para ver exercício por exercício. Antes era sempre o mesmo texto de regra geral.
+2. **Coerência:** na semana leve (deload) do ciclo, a dica do registro e a prontidão não mandam mais subir carga. Duas musculações seguidas com esforço 9–10 seguram a carga (uma corrida leve no meio não "apaga" mais o cansaço). Fechar a faixa com esforço 9–10 em 2 das 3 últimas sessões do exercício não sobe a carga.
+3. **Pausa curta:** 7–13 dias parado → cerca de 90% das cargas e séries normais; 14–20 dias → 80% e uma série a menos na 1ª semana. A partir de 3 semanas, a regra de antes.
+4. **"Estou cansado"** olha o plano de hoje das duas modalidades (não diz mais "hoje é descanso" com corrida marcada). Nada muda no plano sem você confirmar.
+5. **"Como estou indo?"** ganhou a evolução das cargas e o ritmo da corrida. Números de corrida com vírgula.
+6. **Meta de peso:** a previsão usa a tendência das últimas 8 semanas (uma pesagem fora da curva não muda o resultado), mostra uma faixa de datas, a confiança, a diferença para o prazo e um alerta se a perda passar de 1% do peso por semana — sem nunca sugerir acelerar. Metas de força e de corrida ganham faixa de datas.
+7. **Evolução (novo, no topo do Perfil):** nível com título (Novato → Lenda), barra de XP, 4 atributos — Força, Resistência, Ritmo e Disciplina — com nível próprio, histórico de XP, níveis alcançados e "Como ganhar XP". Depois de um treino aparece "+XP · Força +…". O XP é calculado a partir do histórico: quem já treinava recebe o XP do que já fez; editar, salvar de novo ou abrir o app não soma; duplicata conta uma vez; ficar parado nunca tira XP.
+
+---
+
 # MetaTreino 2027 RC 29 — treino com som, Início com a semana no topo, mapa anatômico, conquistas e temas
 
 Partes novas `99991` a `99995` (treino, Início, mapa, conquistas, temas) + fonte remontada (`fonte/montar.py` e `01-94-legado-extraido-rc28.1.js`). `app.js`, `index.html` e `service-worker.js`: só a versão. Detalhes em `RELATORIO-RC29.md`. Regras do Firestore: nada muda.
