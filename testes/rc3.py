@@ -1,4 +1,5 @@
 # RC 17: o plano alimentar só abre depois da avaliação nutricional; os testes antigos marcam uma avaliação "feita" (modo variar, sem rotina) antes de abrir o plano, para continuar medindo o comportamento de antes.
+# RC 29: o tema Oceano foi unificado ao Clássico; este teste passou a usar a Ardósia (mesma verificação).
 # 2027 RC 3 — testes automatizados (Firebase simulado, navegador Chromium sem tela).
 # Etapa 1: contas no mesmo aparelho, login estável, treino adicional, treino feito em outro dia, recordes,
 #          esforço × cansaço, mensagens do assistente, descanso, equipamentos e dupla.
@@ -45,10 +46,10 @@ async def contas(b):
     print('1. Duas contas no mesmo aparelho (tema, conversa, dados) e saída limpa')
     ctx = await b.new_context(viewport={'width':390,'height':844}, locale='pt-BR')
     pg, err = await pagina(ctx, 'contaA', 'Ana', semente=True)
-    await pg.evaluate("setTheme('oceano'); openAssistant()"); await pg.wait_for_timeout(1500)
+    await pg.evaluate("setTheme('ardosia'); openAssistant()"); await pg.wait_for_timeout(1500)
     await pg.evaluate("maAskText ? null : null; maThread.push({who:'me', txt:'SEGREDO-DA-ANA'}); maSaveThread(); localStorage.setItem('mt_smart_fechado','x'); localStorage.setItem('mt_share_nome','1'); closeModal()")
     r = await pg.evaluate("({ tema: currentTheme(), thread: Object.keys(localStorage).filter(k=>k.startsWith('mt_ma_thread')) })")
-    confere('conta A: tema Oceano e conversa guardada com a chave da conta', r['tema'] == 'oceano' and r['thread'] == ['mt_ma_thread_contaA'], r)
+    confere('conta A: tema Ardósia e conversa guardada com a chave da conta', r['tema'] == 'ardosia' and r['thread'] == ['mt_ma_thread_contaA'], r)
     await pg.add_init_script("if(sessionStorage.getItem('teste_saiu')) window.__MOCK_LOGGED_OUT = true;")
     await pg.evaluate("sessionStorage.setItem('teste_saiu','1'); doLogout()"); await pg.wait_for_timeout(3500)
     r = await pg.evaluate("({ padrao: (typeof temaPadraoApp==='function' ? temaPadraoApp() : 'zepp'), tela: document.querySelector('.screen.active') && document.querySelector('.screen.active').id, tema: document.documentElement.getAttribute('data-theme'), salvo: localStorage.getItem('metatreino_theme'), pess: ['mt_smart_fechado','mt_share_nome','mt_ma_thread_contaA'].filter(k=>localStorage.getItem(k)!==null) })")
@@ -61,7 +62,7 @@ async def contas(b):
     await pg.evaluate("doLogout()"); await pg.wait_for_timeout(3500); await pg.close()
     pg, err3 = await pagina(ctx, 'contaA', 'Ana')
     r = await pg.evaluate("({ tema: currentTheme(), email: state.user.email })")
-    confere('A volta: tema da conta A (Oceano) restaurado pela conta, não o Rubi de B', r['tema'] == 'oceano' and r['email'] == 'contaa@example.com', r)
+    confere('A volta: tema da conta A (Ardósia) restaurado pela conta, não o Rubi de B', r['tema'] == 'ardosia' and r['email'] == 'contaa@example.com', r)
     confere('sem erros de página (contas)', not (err + err2 + err3), (err + err2 + err3)[:3])
     await ctx.close()
 
@@ -309,6 +310,8 @@ async def etapa2(b):
     iso = await pg.evaluate("(()=>{ for(const c of EX_BANK) for(const e of c.items) if(e.iso) return [slug(e.name), e.name]; })()")
     await pg.evaluate("openSetLog('%s', '%s'); addSet()" % (iso[0], iso[1])); await pg.clock.run_for(200)
     confere('série de exercício por tempo tem o botão ▶ de cronometrar', await pg.evaluate("!!document.querySelector('#modal-inner .set-cron')"))
+    # RC 29: a preparação de 5 s tem teste próprio (testes/rc29.py); aqui o cronômetro é conferido como antes, sem ela
+    await pg.evaluate("localStorage.setItem('mt_cron_preparo', '0')")
     await pg.evaluate("mtCronIniciar(0)"); await pg.clock.run_for(32300)
     r = await pg.evaluate("({ seg: document.getElementById('cron-seg').textContent, feita: curLog.feitas[0] })")
     confere('contando: mostra o tempo e a série ainda não está concluída', r['seg'] == '32s' and r['feita'] is False, r)

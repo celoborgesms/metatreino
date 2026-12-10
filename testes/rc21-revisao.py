@@ -45,7 +45,8 @@ async def main():
         confere('a prontidão não fala de sono (RC 22: saiu do app)', not any('sono' in m for m in P['motivos']), P['motivos'])
         await pg.evaluate("renderHome(); 1"); await pg.clock.run_for(300)
         o = await pg.evaluate("(()=>{ const ord = id=>+getComputedStyle(document.getElementById(id)).order; return { p: ord('home-pront'), t: ord('today-slot'), q: ord('home-quick'), vis: getComputedStyle(document.getElementById('home-pront')).display !== 'none' }; })()")
-        confere('no Início, logo depois do treino de hoje', o['vis'] and o['t'] < o['p'] < o['q'], o)
+        # RC 29: a Semana (home-quick) subiu para o cabeçalho, antes do treino de hoje; a prontidão continua logo depois do treino
+        confere('no Início, logo depois do treino de hoje', o['vis'] and o['t'] < o['p'] and (o['q'] > o['p'] or o['q'] < o['t']), o)
         await pg.evaluate("state.relatosCansaco = [Date.now() - 3600e3]; 1")
         P = await pg.evaluate("mtProntidao()")
         confere('cansaço relatado: "pegue leve", com o motivo', P['nivel'] == 'leve' and any('cansado' in m for m in P['motivos']), P)

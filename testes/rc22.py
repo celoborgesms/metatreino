@@ -59,8 +59,9 @@ async def main():
 
         print('2. Conquistas')
         r = await pg.evaluate("({ n: TROPHIES.length, ids: TROPHIES.map(t=>t.id) })")
-        confere('30 conquistas (eram 101)', r['n'] == 30, r['n'])
-        confere('saem as de curiosidade e as de sono/alimentação', not any(k in r['ids'] for k in ('capicua','friday13','halloween','sec_sono_diario','sec_agua_5','sec_prato_7')), r['ids'])
+        # RC 29: o catálogo foi revisado (30 da RC 22 + 21 que voltaram; ver RELATORIO-RC29.md)
+        confere('catálogo enxuto: 30 da RC 22 + as que voltaram na RC 29 (eram 101)', r['n'] == 30 + len(await pg.evaluate('RC29_VOLTAM')), r['n'])
+        confere('saem as de curiosidade e as de sono/alimentação', not any(k in r['ids'] for k in ('capicua','halloween','sec_sono_diario','sec_agua_5','sec_prato_7','weight_down_1','turbo')), r['ids'])
         confere('ficam marcos que valem (primeiro treino, sequência 30, Centurião, maratona…)', all(k in r['ids'] for k in ('first_workout','streak_30','lift_100','run_42k_run','century')))
         await pg.evaluate("state.trophies = ['first_workout','capicua','mes_2026_11','sec_agua_5']; state.trophyDates = { capicua:1, first_workout:2 }; saveData(); 1")
         r = await pg.evaluate("({ t: state.trophies, d: state.trophyDates })")
