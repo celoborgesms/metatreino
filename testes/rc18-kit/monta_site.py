@@ -5,12 +5,12 @@ src, dst = sys.argv[1], sys.argv[2]
 if os.path.exists(dst): shutil.rmtree(dst)
 shutil.copytree(src, dst, ignore=shutil.ignore_patterns('testes', 'fonte', '*.md'))
 kit = os.path.dirname(os.path.abspath(__file__))
-for f in ('mock-firebase.js', 'semente.js'):
+for f in ('mock-firebase.js', 'semente.js', 'cenarios.js'):
     if os.path.exists(os.path.join(kit, f)): shutil.copy(os.path.join(kit, f), dst)
 p = os.path.join(dst, 'index.html'); s = open(p, encoding='utf-8').read()
 s = re.sub(r'<script src="https://www\.gstatic\.com/firebasejs/[^"]+"></script>\n?', '', s)
 s = s.replace('<title>', '<script src="./mock-firebase.js"></script>\n<title>', 1)
-s = s.replace('</body>', '<script src="./semente.js"></script>\n</body>', 1)
+s = s.replace('</body>', '<script src="./semente.js"></script>\n<script src="./cenarios.js"></script>\n</body>', 1)
 s = re.sub(r'(<script src="\./app\.js\?v=[^"]+"></script>)', r'\1\n<script>window.__orig={}; for(const k of Object.getOwnPropertyNames(window)){ try{ if(typeof window[k]==="function") __orig[k]=window[k]; }catch(e){} }</script>', s)
 open(p, 'w', encoding='utf-8').write(s)
 # arquivos que o ZIP incremental não traz: placeholders para o service worker instalar sem erro
