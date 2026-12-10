@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 28.1 — app-plus.js
+// MetaTreino 2027 RC 29 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.28.1' };
+const MTP = { versao: '2027-rc.29' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -32196,3 +32196,814 @@ html:not(.tema-claro) .screen .card{box-shadow:inset 0 1px 0 rgba(255,255,255,.0
 `;
   document.head.appendChild(st);
 })();
+// ============================================================================================
+// RC 29 · Etapa B — experiência durante o treino (aprovada pelo Marcelo em 10/12).
+//  1. Contagem final do descanso: um bip curto por segundo nos últimos 10 s (3-2-1 um tom acima).
+//     Os bipes são AGENDADOS NO RELÓGIO DO ÁUDIO junto com o som do fim, na mesma lista (restSomAgendado.nodes).
+//     Por isso: o redesenho da tela não toca nada (sem repetição); pausar, encerrar, pular e desligar o som
+//     cancelam tudo pelo restCancelaSom de sempre; ±15 s e continuar reagendam pelo restAgendaSom de sempre.
+//     O fim do descanso (som escolhido, vibração, aviso) não muda. Som desligado = nenhum bipe.
+//  2. Preparação dos exercícios por tempo: 5 s antes do cronômetro oficial ("Prepare-se" → "Já!").
+//     O tempo oficial começa no fim da preparação: ela nunca entra no tempo registrado. Sair do registro
+//     (fechar, outra janela por cima, app em segundo plano) PAUSA a preparação guardando o que falta;
+//     ao voltar ao exercício: Retomar ou Cancelar. Só para exercícios medidos em tempo (exUsaTempo).
+//  3. Correções: toque repetido no cronômetro da série zerava a contagem; contagem continuava escondida
+//     quando outra janela cobria o registro; o botão de vibração do descanso abria a tela de som por cima
+//     do registro; "Reiniciar descanso" aparecia junto com o descanso rodando; descanso ficava abaixo da dobra.
+//  4. Cartão de descanso do Início: botão "Registrar corrida…" caía na 1ª coluna da grade e espremia o título.
+// Nada muda em progressão, cargas, recomendações, periodização ou histórico.
+// ============================================================================================
+
+// ---------- preferências (no aparelho, como as outras do som) ----------
+function rc29ContagemLigada(){ try{ return localStorage.getItem('mt_descanso_contagem') !== '0'; }catch(e){ return true; } }
+function rc29ContagemVibrar(){ try{ return localStorage.getItem('mt_contagem_vibrar') === '1'; }catch(e){ return false; } }
+function rc29PrepLigada(){ try{ return localStorage.getItem('mt_cron_preparo') !== '0'; }catch(e){ return true; } }
+const RC29_CONTAGEM_S = 10, RC29_PREP_MS = 5000;
+
+// ---------- sons curtos (senoide, ataque suave; nada de onda quadrada) ----------
+function rc29Tique(c, t, agudo){
+  const o = c.createOscillator(), g = c.createGain();
+  let vol = 1; try{ vol = somCfg().vol; }catch(e){}
+  o.type = 'sine'; o.frequency.value = agudo ? 1320 : 990;
+  const pico = Math.min(0.5, 0.26 * vol);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(pico, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.09);
+  return o;
+}
+function rc29Ja(c, t){   // "Já!" e alvo atingido: dois tons curtos, ascendentes
+  let vol = 1; try{ vol = somCfg().vol; }catch(e){}
+  return [[1175, 0], [1568, 0.09]].map(([f, d])=>{
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f;
+    const t0 = t + d, pico = Math.min(0.55, 0.3 * vol);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(pico, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.18); return o;
+  });
+}
+function rc29Para(nodes){ (nodes || []).forEach(o=>{ try{ o.stop(0); }catch(e){} try{ o.disconnect(); }catch(e){} }); }
+function rc29Audio(){ try{ return (restAudioCtx && restAudioCtx.state === 'running') ? restAudioCtx : null; }catch(e){ return null; } }
+
+// ---------- 1. contagem final do descanso ----------
+function rc29AgendaContagem(){
+  if(!rc29ContagemLigada() || restMuted || restPausaRestante != null || !restTimerInt) return 0;
+  const c = rc29Audio(); if(!c) return 0;
+  const seg = (restFimEm - Date.now()) / 1000; if(seg <= 0.3) return 0;
+  if(!restSomAgendado) restSomAgendado = { nodes:[], fim:restFimEm };
+  let n = 0;
+  for(let k = RC29_CONTAGEM_S; k >= 1; k--){
+    const dt = seg - k; if(dt < 0.05) continue;
+    restSomAgendado.nodes.push(rc29Tique(c, c.currentTime + dt, k <= 3)); n++;
+  }
+  return n;
+}
+(function(){
+  const _ag = window.restAgendaSom; if(typeof _ag !== 'function') return;
+  window.restAgendaSom = function(){ const r = _ag.apply(this, arguments); try{ rc29AgendaContagem(); }catch(e){ console.log('contagem final:', e); } return r; };
+})();
+// vibração opcional no 3-2-1 (o navegador não agenda vibração: só com o app aberto)
+let _rc29UltVib = null;
+(function(){
+  const _d = window.restDesenha; if(typeof _d !== 'function') return;
+  window.restDesenha = function(){
+    const r = _d.apply(this, arguments);
+    try{
+      if(restTimerInt && restPausaRestante == null && rc29ContagemVibrar() && (typeof mtVibOferecer !== 'function' || mtVibOferecer())){
+        const left = restRestante();
+        if(left >= 1 && left <= 3 && left !== _rc29UltVib){ _rc29UltVib = left; try{ navigator.vibrate && navigator.vibrate(35); }catch(e){} }
+        else if(left > 3) _rc29UltVib = null;
+      }
+    }catch(e){}
+    return r;
+  };
+})();
+// descanso retomado depois de reabrir o app: o áudio só destrava num toque. O primeiro toque reagenda.
+document.addEventListener('pointerdown', ()=>{
+  try{ if(restTimerInt && !restMuted && !rc29Audio()){ unlockRestAudio(); setTimeout(()=>{ try{ restAgendaSom(); }catch(e){} }, 80); } }catch(e){}
+}, { capture:true, passive:true });
+
+// botão de vibração do cronômetro: só alterna (antes abria a tela "Som do cronômetro" por cima do registro)
+window.rtVibrar = function(){
+  try{
+    const on = !restVibrarLigado();
+    localStorage.setItem('mt_descanso_vibrar', on ? '1' : '0');
+    if(on) try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
+    toast(on ? 'Vibração do descanso ligada' : 'Vibração do descanso desligada');
+  }catch(e){}
+  restDesenha();
+};
+
+// configurações na tela "Som do cronômetro"
+function rc29SetContagem(on){ try{ localStorage.setItem('mt_descanso_contagem', on ? '1' : '0'); }catch(e){}
+  if(on){ unlockRestAudio(); setTimeout(()=>{ const c = rc29Audio(); if(c){ const t = c.currentTime + 0.05; [0, 1, 2].forEach(k=>rc29Tique(c, t + k, k === 2)); } }, 60); }
+  try{ if(restTimerInt) restAgendaSom(); }catch(e){} openSomFim(); }
+function rc29SetContagemVibrar(on){ try{ localStorage.setItem('mt_contagem_vibrar', on ? '1' : '0'); }catch(e){} if(on) try{ navigator.vibrate && navigator.vibrate([35, 300, 35, 300, 35]); }catch(e){} openSomFim(); }
+function rc29SetPrep(on){ try{ localStorage.setItem('mt_cron_preparo', on ? '1' : '0'); }catch(e){} openSomFim(); }
+mtGancho('openSomFim', { depois(){
+  try{
+    const mi = $('modal-inner'); if(!mi || mi.querySelector('#rc29-som')) return;
+    const fechar = [...mi.querySelectorAll('button')].reverse().find(b=>/closeModal/.test(b.getAttribute('onclick') || ''));
+    const seg = (a, b, onA, onB, selA)=>`<div class="mod-toggle" style="margin:6px 0 0"><button class="seg ${selA ? 'on' : ''}" style="font-size:12px;padding:10px 4px" onclick="${onA}">${a}</button><button class="seg ${selA ? '' : 'on'}" style="font-size:12px;padding:10px 4px" onclick="${onB}">${b}</button></div>`;
+    const vib = typeof mtVibOferecer !== 'function' || mtVibOferecer();
+    const h = `<div id="rc29-som">
+      <div class="section-lbl" style="margin:14px 0 0">Contagem final (últimos ${RC29_CONTAGEM_S} s)</div>
+      ${seg('Bipes ligados', 'Sem bipes', 'rc29SetContagem(true)', 'rc29SetContagem(false)', rc29ContagemLigada())}
+      ${vib ? seg('Vibrar no 3-2-1', 'Sem vibrar', 'rc29SetContagemVibrar(true)', 'rc29SetContagemVibrar(false)', rc29ContagemVibrar()) : ''}
+      <div class="section-lbl" style="margin:14px 0 0">Exercícios por tempo (prancha, isometria)</div>
+      ${seg('Preparar 5 s antes', 'Começar na hora', 'rc29SetPrep(true)', 'rc29SetPrep(false)', rc29PrepLigada())}
+      <p style="color:var(--text-mute);font-size:12px;line-height:1.5;margin-top:8px">Os bipes seguem o botão "Tocar som / Sem som". Com o app fechado ou em segundo plano o navegador pode não tocar.</p>
+    </div>`;
+    if(fechar) fechar.insertAdjacentHTML('beforebegin', h); else mi.insertAdjacentHTML('beforeend', h);
+  }catch(e){ console.log('som (rc29):', e); }
+}});
+
+// ---------- 2. preparação + 3. cronômetro dos exercícios por tempo ----------
+let MT_PREP = { exId:null, i:-1, fim:0, resta:null, nodes:[], t:null };
+let _rc29CronNodes = [];
+function rc29PrepAtiva(){ return !!MT_PREP.exId; }
+function rc29PrepSons(){
+  rc29Para(MT_PREP.nodes); MT_PREP.nodes = [];
+  if(!rc29PrepAtiva() || MT_PREP.resta != null || restMuted) return;
+  const c = rc29Audio(); if(!c) return;
+  const seg = (MT_PREP.fim - Date.now()) / 1000;
+  for(let k = 5; k >= 1; k--){ const dt = seg - k; if(dt > -0.2) MT_PREP.nodes.push(rc29Tique(c, c.currentTime + Math.max(0.01, dt), k <= 3)); }
+  if(seg > 0.03) MT_PREP.nodes.push(...rc29Ja(c, c.currentTime + seg));
+}
+function rc29CronSons(){
+  rc29Para(_rc29CronNodes); _rc29CronNodes = [];
+  try{
+    if(!MT_CRON.exId || !MT_CRON.rodando || !MT_CRON.alvo || restMuted) return;
+    const c = rc29Audio(); if(!c) return;
+    const feito = (MT_CRON.acum + Date.now() - MT_CRON.ini) / 1000;
+    for(let k = 3; k >= 1; k--){ const dt = MT_CRON.alvo - k - feito; if(dt > 0.05) _rc29CronNodes.push(rc29Tique(c, c.currentTime + dt, false)); }
+    const dt = MT_CRON.alvo - feito; if(dt > 0.05) _rc29CronNodes.push(...rc29Ja(c, c.currentTime + dt));
+  }catch(e){}
+}
+function _rc29PrepNaTela(){
+  return !!(curLog && curLog.exId === MT_PREP.exId && document.visibilityState === 'visible'
+    && document.querySelector('#modal-back.on #modal-inner .rc29-prep'));
+}
+function rc29PrepTick(){
+  if(!rc29PrepAtiva() || MT_PREP.resta != null) return;
+  if(!_rc29PrepNaTela()){ rc29PrepPausar(true); return; }
+  const ms = MT_PREP.fim - Date.now();
+  if(ms <= 0){ rc29PrepFim(); return; }
+  const n = document.getElementById('rc29-prep-n'); const txt = String(Math.ceil(ms / 1000));
+  if(n && n.textContent !== txt) n.textContent = txt;
+  const bar = document.getElementById('rc29-prep-bar'); if(bar) bar.style.width = Math.max(0, Math.min(100, 100 - ms / RC29_PREP_MS * 100)) + '%';
+}
+function rc29PrepIniciar(i){
+  rc29PrepCancelar(true);
+  MT_PREP = { exId:curLog.exId, i, fim:Date.now() + RC29_PREP_MS, resta:null, nodes:[], t:null };
+  try{ unlockRestAudio(); }catch(e){}
+  setTimeout(rc29PrepSons, 60);
+  try{ telaLigadaPedir('preparo'); }catch(e){}
+  MT_PREP.t = setInterval(rc29PrepTick, 100);
+  renderSetLogModal();
+}
+function rc29PrepPausar(auto){
+  if(!rc29PrepAtiva() || MT_PREP.resta != null) return;
+  MT_PREP.resta = Math.max(0, MT_PREP.fim - Date.now());
+  clearInterval(MT_PREP.t); MT_PREP.t = null; rc29Para(MT_PREP.nodes); MT_PREP.nodes = [];
+  try{ telaLigadaSoltar('preparo'); }catch(e){}
+  if(auto) toast(`Preparação pausada (faltam ${Math.max(1, Math.ceil(MT_PREP.resta / 1000))} s). Volte ao exercício para retomar.`);
+  if(curLog && curLog.exId === MT_PREP.exId && document.querySelector('#modal-back.on #modal-inner .rc29-prep')) renderSetLogModal();
+}
+function rc29PrepRetomar(){
+  if(!rc29PrepAtiva() || MT_PREP.resta == null || !curLog || curLog.exId !== MT_PREP.exId) return;
+  MT_PREP.fim = Date.now() + Math.max(300, MT_PREP.resta); MT_PREP.resta = null;
+  try{ unlockRestAudio(); }catch(e){}
+  setTimeout(rc29PrepSons, 60);
+  try{ telaLigadaPedir('preparo'); }catch(e){}
+  clearInterval(MT_PREP.t); MT_PREP.t = setInterval(rc29PrepTick, 100);
+  renderSetLogModal();
+}
+function rc29PrepCancelar(silencio){
+  const ativa = rc29PrepAtiva();
+  clearInterval(MT_PREP.t); rc29Para(MT_PREP.nodes);
+  MT_PREP = { exId:null, i:-1, fim:0, resta:null, nodes:[], t:null };
+  try{ telaLigadaSoltar('preparo'); }catch(e){}
+  if(ativa && !silencio){ toast('Preparação cancelada — nada foi registrado.'); if(curLog) renderSetLogModal(); }
+}
+function rc29PrepJa(){   // "Começar já": pula o resto da preparação
+  if(!rc29PrepAtiva() || !curLog || curLog.exId !== MT_PREP.exId) return;
+  rc29Para(MT_PREP.nodes); MT_PREP.nodes = [];
+  if(!restMuted){ try{ unlockRestAudio(); }catch(e){} const c = rc29Audio(); if(c) rc29Ja(c, c.currentTime + 0.02); }
+  MT_PREP.fim = Date.now(); MT_PREP.resta = null;
+  rc29PrepFim();
+}
+const _rc29CronIni = window.mtCronIniciar;
+function rc29PrepFim(){
+  const i = MT_PREP.i, fim = MT_PREP.fim, ex = MT_PREP.exId;
+  clearInterval(MT_PREP.t);
+  MT_PREP = { exId:null, i:-1, fim:0, resta:null, nodes:[], t:null };   // o "Já!" já agendado toca até o fim
+  try{ telaLigadaSoltar('preparo'); }catch(e){}
+  if(!curLog || curLog.exId !== ex) return;
+  _rc29CronIni(i);
+  // o tempo oficial começa exatamente no "Já!", nunca no toque
+  if(MT_CRON.exId === ex && MT_CRON.i === i){ MT_CRON.ini = Math.min(Date.now(), fim); MT_CRON.acum = 0; try{ _cronTick(); }catch(e){} }
+  rc29CronSons();
+}
+if(typeof _rc29CronIni === 'function'){
+  window.mtCronIniciar = function(i){
+    if(!curLog) return;
+    if(MT_CRON.exId === curLog.exId && MT_CRON.i === i) return;                 // já contando esta série: o toque repetido não zera
+    if(MT_PREP.exId === curLog.exId && MT_PREP.i === i){ if(MT_PREP.resta != null) rc29PrepRetomar(); return; }   // já preparando
+    if(MT_CRON.exId) mtCronDescartar(true);                                     // outra série em contagem: mesma regra de antes
+    if(!rc29PrepLigada()){ rc29PrepCancelar(true); const r = _rc29CronIni.apply(this, arguments); rc29CronSons(); return r; }
+    rc29PrepIniciar(i);
+  };
+}
+mtGancho('mtCronPausar', { depois(){ rc29Para(_rc29CronNodes); _rc29CronNodes = []; } });
+mtGancho('mtCronRetomar', { depois(){ try{ telaLigadaPedir('cronometro'); }catch(e){} rc29CronSons(); } });
+mtGancho('_cronFim', { depois(){ rc29Para(_rc29CronNodes); _rc29CronNodes = []; } });
+// fechar o registro durante a preparação: pausa (a contagem oficial continua com a regra de antes)
+mtGancho('closeSetLog', { antes(){ if(rc29PrepAtiva() && MT_PREP.resta == null){ MT_PREP.resta = Math.max(0, MT_PREP.fim - Date.now()); clearInterval(MT_PREP.t); MT_PREP.t = null; rc29Para(MT_PREP.nodes); MT_PREP.nodes = []; try{ telaLigadaSoltar('preparo'); }catch(e){} toast(`Preparação pausada (faltam ${Math.max(1, Math.ceil(MT_PREP.resta / 1000))} s). Volte ao exercício para retomar.`); } } });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState !== 'visible' && rc29PrepAtiva() && MT_PREP.resta == null) rc29PrepPausar(false); });
+// contagem oficial sem tela (outra janela cobriu o registro): pausa guardando o tempo, em vez de seguir escondida
+setInterval(()=>{
+  try{
+    if(document.visibilityState !== 'visible' || !MT_CRON.exId || !MT_CRON.rodando) return;
+    if(document.getElementById('cron-seg')) return;
+    MT_CRON.acum += Date.now() - MT_CRON.ini; MT_CRON.rodando = false;
+    rc29Para(_rc29CronNodes); _rc29CronNodes = [];
+    try{ telaLigadaSoltar('cronometro'); }catch(e){}
+    toast(`Contagem da série pausada em ${fmtTempo(_cronSeg())}. Volte ao exercício para retomar ou concluir.`, 4500);
+  }catch(e){}
+}, 400);
+
+// painel da preparação, série atual destacada, descanso no topo
+mtGancho('renderSetLogModal', { depois(){
+  try{
+    const mi = $('modal-inner'); if(!mi || !curLog) return;
+    // descanso no topo do registro, fixo ao rolar (antes ficava abaixo da dobra)
+    const dock = document.getElementById('rt-dock'), tit = mi.querySelector('h3');
+    if(dock && tit){ const p = tit.nextElementSibling && tit.nextElementSibling.tagName === 'P' ? tit.nextElementSibling : tit; if(p.nextElementSibling !== dock) p.after(dock); dock.classList.add('rc29-topo'); }
+    // "Reiniciar descanso" não aparece junto com o descanso rodando (o CSS esconde enquanto houver descanso)
+    mi.querySelectorAll('button').forEach(b=>{ if(/startRestFor\(/.test(b.getAttribute('onclick') || '')) b.classList.add('rc29-reiniciar'); });
+    // a próxima série a fazer ganha destaque
+    const linhas = [...mi.querySelectorAll('.set-row')].filter(r=>r.querySelector('.set-ok'));
+    const prox = linhas.find(r=>!r.classList.contains('feita')); if(prox) prox.classList.add('rc29-prox');
+    // preparação do exercício por tempo
+    if(!rc29PrepAtiva() || MT_PREP.exId !== curLog.exId) return;
+    const dica = mi.querySelector('.cron-dica'); if(dica) dica.remove();
+    const btn = linhas[MT_PREP.i] && linhas[MT_PREP.i].querySelector('.set-cron'); if(btn) btn.classList.add('on');
+    const pausada = MT_PREP.resta != null;
+    const falta = Math.max(1, Math.ceil((pausada ? MT_PREP.resta : MT_PREP.fim - Date.now()) / 1000));
+    const pct = Math.max(0, Math.min(100, 100 - (pausada ? MT_PREP.resta : MT_PREP.fim - Date.now()) / RC29_PREP_MS * 100));
+    const painel = `<div class="cron-ex rc29-prep${pausada ? ' pausada' : ''}" role="timer" aria-live="polite">
+      <div class="cron-top"><span>${pausada ? 'Preparação pausada' : 'Prepare-se'}</span><span>Série ${MT_PREP.i + 1}</span></div>
+      <div class="rc29-prep-n mono" id="rc29-prep-n" aria-label="Segundos para começar">${falta}</div>
+      <div class="cron-trilho"><i id="rc29-prep-bar" style="width:${pct}%"></i></div><p class="rc29-prep-tx">${pausada ? 'Toque em Retomar quando estiver em posição.' : 'O tempo da série só começa no “Já!”.'}</p>
+      <div class="cron-bts">${pausada
+        ? `<button type="button" class="btn btn-ghost" onclick="rc29PrepCancelar()">Cancelar</button><button type="button" class="btn btn-primary" onclick="rc29PrepRetomar()">Retomar</button>`
+        : `<button type="button" class="btn btn-ghost" onclick="rc29PrepCancelar()">Cancelar</button><button type="button" class="btn btn-primary" onclick="rc29PrepJa()">Começar já</button>`}</div>
+    </div>`;
+    const ref = linhas[0] ? linhas[0].parentNode : null;
+    if(ref) ref.insertAdjacentHTML('afterend', painel);
+  }catch(e){ console.log('registro (rc29):', e); }
+}});
+
+(function(){ if(document.getElementById('rc29-treino-css')) return; const s = document.createElement('style'); s.id = 'rc29-treino-css';
+s.textContent = `
+/* descanso no topo do registro de séries: compacto e fixo ao rolar */
+#rt-dock.rc29-topo{position:sticky;top:0;z-index:6;margin:10px -6px 6px;padding-top:2px;background:var(--t-modal,var(--bg-2))}
+#rt-dock.rc29-topo .rt2.doca{margin:0}
+#rt-dock.rc29-topo .rt2.doca .rt2-topo{margin-bottom:4px}
+#rt-dock.rc29-topo .rt2.doca .rt2-corpo{flex-direction:row;gap:12px;align-items:center}
+#rt-dock.rc29-topo .rt2.doca .rt2-anel{width:92px;height:92px}
+#rt-dock.rc29-topo .rt2.doca .rt-tempo{font-size:27px}
+#rt-dock.rc29-topo .rt2.doca .rt-sub{font-size:11px;margin-top:2px}
+#rt-dock.rc29-topo .rt2.doca .rt2-prox{text-align:left}
+#rt-dock.rc29-topo .rt2.doca .rt2-botoes{grid-template-columns:1fr 1fr}
+#rt-dock.rc29-topo .rt2.doca .rt2-linha{justify-content:flex-start}
+@media (max-width:360px){ #rt-dock.rc29-topo .rt2.doca .rt2-anel{width:78px;height:78px} #rt-dock.rc29-topo .rt2.doca .rt-tempo{font-size:23px} }
+body:has(#rest-timer-banner) #modal-inner .rc29-reiniciar{display:none}
+/* próxima série: destaque discreto e ✓ na cor principal */
+#modal-inner .set-row.rc29-prox{background:var(--tint-primary);box-shadow:inset 0 0 0 1.5px var(--line-primary);border-radius:14px;border-bottom-color:transparent;padding-left:4px;padding-right:4px}
+#modal-inner .set-row.rc29-prox .set-ok{background:var(--primary);border-color:var(--primary);color:var(--on-primary);height:42px}
+#modal-inner .set-row.feita .set-in{opacity:.72}
+#modal-inner .set-row .set-in{font-size:18px;font-weight:700}
+/* preparação */
+.rc29-prep{border-color:var(--line-prep,var(--line-primary));background:var(--tint-prep,var(--tint-primary))}
+.rc29-prep .cron-trilho i{background:var(--prep,var(--primary))}
+.rc29-prep-n{font-size:64px;font-weight:900;text-align:center;line-height:1;margin:6px 0 8px;color:var(--text-strong,var(--text))}
+.rc29-prep.pausada .rc29-prep-n{color:var(--text-dim)}
+.rc29-prep-tx{margin:-4px 0 10px;font-size:12.5px;color:var(--text-dim);text-align:center}
+/* Início: cartão de descanso — todo filho que não é ícone/título/subtítulo ocupa a linha inteira */
+html .rest-card > :not(.rest-emoji):not(.rest-title):not(.rest-sub){grid-column:1/-1}
+`; document.head.appendChild(s); })();
+
+Object.assign(window, { rc29ContagemLigada, rc29PrepLigada, rc29AgendaContagem, rc29SetContagem, rc29SetContagemVibrar, rc29SetPrep,
+  rc29PrepCancelar, rc29PrepRetomar, rc29PrepJa, rc29PrepPausar, MT_PREP_get: ()=>MT_PREP });
+// ============================================================================================
+// RC 29 · Etapa C — Início: a semana entra no cabeçalho, sem trocar a identidade visual.
+// A cena (montanha, clima, bandeira com o M, datas especiais) e a saudação continuam as mesmas.
+//  • O cartão "Semana" (mesmos dados, mesmos marcadores, mesmos toques — parte 9992) sobe para logo depois
+//    da saudação e vira uma faixa integrada ao fundo do cabeçalho, com o número de cada dia. Só na ordem
+//    padrão do Início: quem reordenou os blocos continua com a Semana onde a colocou (com os números).
+//    Quem ocultou a Semana continua sem ela (o bloco "atividade" da personalização, seletor #home-quick).
+//  • A frase da saudação perde o "(toque em … no seletor abaixo)": o cartão do dia já tem "Ver …".
+//  • No modo computador nada muda de lugar.
+// ============================================================================================
+function rc29InicioPadrao(){ try{ return !(Array.isArray(state.inicioOrdem) && state.inicioOrdem.length); }catch(e){ return true; } }
+function rc29SemanaNumeros(){
+  try{
+    const el = $('home-quick'); if(!el) return;
+    const ini = mtSemanaIni(Date.now());
+    el.querySelectorAll('.si-dias .si-dia').forEach((b, k)=>{
+      if(b.querySelector('.si-d')) return;
+      const d = new Date(ini + k*DIA_MS + 3*3600000).getDate();   // +3 h: imune à troca de horário de verão
+      const n = b.querySelector('.si-n'); const s = document.createElement('span'); s.className = 'si-d'; s.textContent = d; s.setAttribute('aria-hidden', 'true');
+      if(n) n.after(s); else b.prepend(s);
+    });
+    el.classList.toggle('rc29-faixa', rc29InicioPadrao());
+  }catch(e){ console.log('semana (rc29):', e); }
+}
+(function(){
+  const _sc = window.mtSemanaCartao; if(typeof _sc !== 'function') return;
+  window.mtSemanaCartao = function(){ const r = _sc.apply(this, arguments); rc29SemanaNumeros(); return r; };
+})();
+function rc29Saudacao(){
+  try{
+    const g = $('home-goal'); if(!g) return;
+    const t = g.innerHTML, n = t.replace(/\s*\(toque em [^)]*seletor abaixo\)/i, '');
+    if(n !== t) g.innerHTML = n;
+  }catch(e){}
+}
+mtGancho('renderHome', { depois(){ rc29SemanaNumeros(); rc29Saudacao(); } });
+mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(()=>{ rc29SemanaNumeros(); rc29Saudacao(); }, 0); } });
+
+(function(){ if(document.getElementById('rc29-inicio-css')) return; const s = document.createElement('style'); s.id = 'rc29-inicio-css';
+s.textContent = `
+.si-card .si-d{display:block;font-size:17px;font-weight:800;line-height:1.05;color:var(--text-strong,var(--text));font-variant-numeric:tabular-nums;margin-top:-2px}
+.si-card .si-dia.fut .si-d{color:var(--text-dim)}
+.si-card .si-dia{gap:5px}
+/* faixa no cabeçalho (ordem padrão, celular) */
+html:not(.mt-desk) #scr-home .wrap > #home-quick.si-card.rc29-faixa{order:11!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:2px 0 4px!important;margin:-4px 0 2px!important;border-radius:0!important}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-cab{margin:0 4px 6px}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-cab h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);font-weight:700}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-dias{gap:3px}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-dia{padding:8px 0 9px;border-radius:16px}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-dia.hoje{background:var(--tint-primary);border-color:var(--line-primary);box-shadow:0 0 0 1px var(--line-primary),0 6px 22px -10px rgba(var(--primary-rgb),.55)}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-dia.hoje .si-d{color:var(--primary-2,var(--primary))}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-lista{margin-top:8px}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-barra{height:4px;margin:10px 6px 0}
+html:not(.mt-desk) #home-quick.rc29-faixa .si-legs{margin:8px 6px 0}
+html.tema-claro:not(.mt-desk) #home-quick.rc29-faixa .si-dia.hoje .si-d{color:var(--primary-dark,var(--primary))}
+@media (max-width:360px){ .si-card .si-d{font-size:15px} }
+`; document.head.appendChild(s); })();
+
+Object.assign(window, { rc29SemanaNumeros, rc29InicioPadrao });
+// ============================================================================================
+// RC 29 · Etapa D — mapa corporal: representação anatômica e leitura por intensidade.
+// Continua o mesmo atlas em SVG (parte 53): mesmas 17 chaves de músculo, mesmo viewBox, mesmo toque, mesma
+// ficha, mesmo PDF. O que muda:
+//  • Desenho: peitoral em leque até a inserção no úmero, deltoide em capuz com as três cabeças marcadas,
+//    bíceps fusiforme, oblíquo externo numa peça só (antes 3 blocos), quadríceps com vasto lateral, reto
+//    femoral e vasto medial ("gota") bem separados, sartório cruzando a coxa (estrutura, sem toque).
+//    Linhas de fibra finas por cima de cada músculo (trapézio, dorsal, glúteos, panturrilha…) e volume:
+//    luz de cima/centro e sombra nas bordas. Silhueta num tom neutro mais claro, menos "manequim".
+//  • Cor = intensidade: uma escala só (vermelho-músculo em 3 níveis) no lugar de uma cor por músculo.
+//    Últimos 7 dias: 1–5, 6–11 e 12+ séries (secundário conta meia, como antes). Treino de hoje e exercício:
+//    principal forte, secundário médio, estabilizador tracejado (como antes).
+//  • Modo novo "Recuperação": pela última vez em que cada músculo foi PRINCIPAL nos registros (e a corrida
+//    para as pernas, pela mesma regra da parte 58 — MM_PERNAS_CORRIDA). Recente (< 48 h), recuperando
+//    (< 72 h, ou < 96 h depois de 10+ séries), descansado. É estimativa, não diagnóstico, e o texto diz isso.
+// Nenhum músculo é marcado sem registro: o mapeamento dos exercícios (mmMusculosDe) não muda.
+// ============================================================================================
+const RC29_MM_INT = ['#7a3a33', '#b5513f', '#e8684c'];                  // escuro: 1–5 · 6–11 · 12+
+const RC29_MM_INT_CLARO = ['#f2b8a8', '#e57f63', '#c9452c'];
+const RC29_MM_REC = { recente:'#e8684c', recuperando:'#e2a43a', descansado:'#4fae84' };
+function _rc29MmEscala(){ return _mmTemaClaro() ? RC29_MM_INT_CLARO : RC29_MM_INT; }
+
+// ---------- 1. desenho ----------
+(function(){
+  try{
+    const troca = (lista, m, novo)=>{ const i = lista.findIndex(p=>p.m === m); if(i >= 0) lista[i] = Object.assign({}, lista[i], novo); };
+    // peitoral maior em leque, inserindo sob o deltoide (o desenho feminino "pf" continua o mesmo)
+    troca(MM_FRENTE, 'peito', { p:[[98.8,80],[90,78.5],[80,80],[71,84],[64,91.5],[61.5,99],[63.5,107],[67.5,116],[74.5,124.5],[84,129.5],[93,130.5],[98.8,128]] });
+    // deltoide: capuz arredondado do ombro
+    troca(MM_FRENTE, 'deltoide', { p:[[68.5,80.5],[60,81.5],[53,85.5],[48.5,93],[46,104],[47,115],[50.5,121.5],[55,114],[59,104.5],[63.5,95.5],[69,87.5]] });
+    // bíceps: ventre fusiforme
+    troca(MM_FRENTE, 'biceps', { p:[[60,113],[55,116],[50,124],[46.5,135],[44.5,147],[44.8,157],[47.5,163.5],[52,160],[56,150.5],[59,138],[61,125]] });
+    // oblíquo externo: uma peça das costelas à crista ilíaca
+    for(let i = MM_FRENTE.length - 1; i >= 0; i--) if(MM_FRENTE[i].m === 'obliquos') MM_FRENTE.splice(i, 1);
+    const iAbd = MM_FRENTE.map(p=>p.m).lastIndexOf('abdomen');
+    MM_FRENTE.splice(iAbd + 1, 0, { m:'obliquos', g:'tronco', p:[[87.8,131],[80.5,130],[76,137.5],[72.5,149],[69.5,162],[67,176],[65.5,190],[69.5,199.5],[78.5,206],[88,211],[88.6,193],[88.2,170],[88,150]] });
+    // quadríceps: vasto lateral, reto femoral e vasto medial (gota), na ordem em que estavam
+    const qs = MM_FRENTE.map((p, i)=>p.m === 'quadriceps' ? i : -1).filter(i=>i >= 0);
+    const Q = [
+      [[69,211],[64.5,225],[62.5,245],[63,267],[66,288],[70.5,302],[76,309.5],[78,296],[76.5,272],[75.5,248],[76,228],[73.5,214]],
+      [[80,206],[77,221],[76.5,243],[78,265],[81,285],[85,297.5],[88.5,288],[89.5,264],[88.5,240],[86,220],[83,208]],
+      [[92,262],[89.3,276],[88.2,292],[90,304.5],[95.5,310],[98.2,298],[98.6,282],[96.6,268]]
+    ];
+    qs.forEach((i, k)=>{ if(Q[k]) MM_FRENTE[i] = Object.assign({}, MM_FRENTE[i], { p:Q[k] }); });
+    // sartório: faixa estreita cruzando a coxa (estrutura, sem toque), desenhada antes das peças da coxa
+    if(qs.length && !MM_FRENTE.some(p=>p.sart)) MM_FRENTE.splice(qs[0], 0, { m:null, g:'perna', sart:1, p:[[70,203],[77.5,206.5],[85.5,220],[91.5,238],[96,256],[97.5,263],[94,262],[89,246],[83,230],[75.5,214]] });
+    // costas: infraespinal/redondo sobre a escápula; grande dorsal em "V"
+    troca(MM_COSTAS, 'costas', { p:[[72.5,91],[66.5,98.5],[65,109.5],[69,119],[78.5,120.5],[85.5,112.5],[86.5,100.5],[80.5,92.5]] });
+    troca(MM_COSTAS, 'dorsal', { p:[[64.5,121],[64.2,135],[66.5,152],[68.5,168],[72,180.5],[80,189],[93.5,197],[95.2,180],[93,156],[89,134],[83.5,122.5],[73,121.5]] });
+    // peças um pouco maiores: encostam umas nas outras e a costura entre elas fica fina (antes sobrava o fundo escuro)
+    Object.assign(MM_INFLA, { perna:[1.13,1.04], tronco:[1.09,1.04], braco:[1.14,1.03] });
+    Object.keys(_mmCache).forEach(k=>{ delete _mmCache[k]; });
+  }catch(e){ console.log('mapa (desenho rc29):', e); }
+})();
+// proporção atlética: ombros e tórax mais largos, cintura igual, coxas e panturrilhas um pouco mais cheias,
+// braços mais encorpados e afastados acompanhando o ombro. Vale para silhueta, peças e fibras (tudo passa por
+// _mmWarp), para os três desenhos (masculino, feminino e neutro). Cabeça e pescoço não mudam.
+const RC29_PROP = [[0,1],[64,1],[82,1.1],[132,1.1],[165,1],[200,1],[232,1.045],[290,1.045],[318,1],[336,1.06],[372,1.06],[396,1],[440,1]];
+function rc29Prop(y){ const P = RC29_PROP; for(let i = 1; i < P.length; i++){ if(y <= P[i][0]){ const [y0, f0] = P[i-1], [y1, f1] = P[i]; const u = (y - y0)/(y1 - y0); const s = u*u*(3 - 2*u); return f0 + (f1 - f0)*s; } } return 1; }
+(function(){
+  const _w = window._mmWarp; if(typeof _w !== 'function') return;
+  window._mmWarp = function(pts, t, g){
+    const r = _w.apply(this, arguments);
+    if(g === 'braco' || g === 'mao'){
+      const dx0 = (100 - 63)*(1 - _mmFator(88, t)), SH = (100 - 63)*(rc29Prop(88) - 1);
+      return r.map(([x,y])=>{ const e = 53.5 - (y - 90)*0.17 + dx0; return [e - SH + (x - e)*1.12, y]; });
+    }
+    return r.map(([x,y])=>[100 + (x - 100)*rc29Prop(y), y]);
+  };
+})();
+// fibras (metade direita; o lado esquerdo é espelhado) e o grupo de deformação de cada uma
+const RC29_FIB_FRENTE = [
+  ['tronco', [[96.5,86],[71,92.5]]], ['tronco', [[96.5,94],[68.5,97]]], ['tronco', [[96.5,102],[67,101]]], ['tronco', [[96.5,110],[67.5,105]]], ['tronco', [[95,118],[69,109]]], ['tronco', [[91,126],[71,113]]],
+  ['braco', [[63.5,86.5],[55,114]]], ['braco', [[57.5,84],[49.5,104]]],
+  ['braco', [[58,119],[51.5,138],[47.5,158]]],
+  ['braco', [[44,168],[33,216]]],
+  ['tronco', [[75,143],[87,153]]], ['tronco', [[71.5,157],[87,167]]], ['tronco', [[69,171],[87,181]]], ['tronco', [[67.5,185],[86,196]]],
+  ['perna', [[83,213],[83.5,252],[85.5,292]]], ['perna', [[70,224],[67.5,262],[71.5,298]]], ['perna', [[95.5,222],[93.5,250]]],
+  ['perna', [[76,334],[78.5,390]]], ['perna', [[89,334],[90.5,372]]]
+];
+const RC29_FIB_COSTAS = [
+  ['tronco', [[100,72],[77,80]]], ['tronco', [[100,90],[73,86.5]]], ['tronco', [[100,110],[79,96]]], ['tronco', [[100,130],[87,112]]],
+  ['tronco', [[70,105],[85,104]]], ['tronco', [[69,114],[83,113]]],
+  ['tronco', [[92,190],[68.5,127]]], ['tronco', [[94,172],[67,141]]], ['tronco', [[87,192],[70,160]]],
+  ['braco', [[57,121],[51.5,160]]], ['braco', [[53,96],[61,106]]],
+  ['perna', [[97,212],[72,236]]], ['perna', [[97.5,229],[78,245]]],
+  ['perna', [[72,250],[71,296]]], ['perna', [[90,256],[89,302]]],
+  ['perna', [[78,330],[78.5,366]]], ['perna', [[90.5,330],[90.5,368]]]
+];
+const _rc29MmCache = {}; let _rc29MmN = 0;
+(function(){
+  const _c = window.mmCorpoSVG; if(typeof _c !== 'function') return;
+  window.mmCorpoSVG = function(vista, sexo){
+    const k = vista + (sexo || 'n'); if(_rc29MmCache[k]) return _rc29MmCache[k].replace(/rc29mm§/g, 'rc29mm' + (++_rc29MmN) + '_');
+    let s = _c.apply(this, arguments);
+    try{
+      const t = _mmT(sexo), costas = vista === 'costas';
+      const linha = pts=>{ const a = pts.map(([x,y])=>`${x.toFixed(1)} ${y.toFixed(1)}`); return 'M' + a.join('L'); };
+      let fib = '';
+      (costas ? RC29_FIB_COSTAS : RC29_FIB_FRENTE).forEach(([g, pts])=>{ const w = _mmWarp(pts, t, g); fib += linha(w) + linha(_mmEsp(w)); });
+      const id = 'rc29mm§' + k;
+      const luz = `<defs><linearGradient id="${id}h" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></linearGradient>
+        <radialGradient id="${id}r" cx=".42" cy=".34" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></radialGradient>
+        <linearGradient id="${id}v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient></defs>`;
+      // volume de cada músculo: o mesmo contorno por cima, com luz no alto e sombra nas bordas (gradiente que se
+      // ajusta à caixa de cada peça). Funciona com qualquer cor de preenchimento e não recebe toque.
+      let vol = '';
+      s.replace(/<path class="mm-(?:m|est|ext)"(?: data-m="\w+")? d="([^"]+)"\/>/g, (_, d)=>{ vol += `<path class="mm-vol" d="${d}" fill="url(#${id}r)"/>`; return _; });
+      const extra = vol + `<path class="mm-fib" d="${fib}"/><rect class="mm-luz" x="12" y="2" width="176" height="434" fill="url(#${id}h)"/><rect class="mm-luz" x="12" y="2" width="176" height="434" fill="url(#${id}v)"/>`;
+      // dentro do grupo recortado pela silhueta, depois das peças (as fibras e a luz não recebem toque)
+      const i = s.lastIndexOf('</g>');
+      if(i > 0) s = s.slice(0, i) + extra + s.slice(i);
+      s = s.replace(/(<svg class="mm-svg"[^>]*>)/, '$1' + luz);
+    }catch(e){ console.log('mapa (fibras):', e); }
+    _rc29MmCache[k] = s;
+    return s.replace(/rc29mm§/g, 'rc29mm' + (++_rc29MmN) + '_');
+  };
+})();
+
+// ---------- 2. recuperação (só com o que está nos registros) ----------
+function rc29MmRecuperacao(){
+  const out = {}; const agora = Date.now();
+  try{
+    const porDia = {};   // k → { dia → séries como principal }
+    Object.entries(state.progress || {}).forEach(([id, arr])=>{
+      const ex = _mmExDoBanco(id); if(!ex) return; const m = mmMusculosDe(ex);
+      (arr || []).forEach(p=>{
+        const n = (p.sets || []).length; if(!n || !p.date) return;
+        m.prim.forEach(k=>{ const d = mtDia0(p.date); porDia[k] = porDia[k] || {}; const r = porDia[k][d] = porDia[k][d] || { n:0, at:0 }; r.n += n; r.at = Math.max(r.at, p.date); });
+      });
+    });
+    Object.keys(porDia).forEach(k=>{ const ult = Object.values(porDia[k]).reduce((a, x)=>x.at > a.at ? x : a); out[k] = { at:ult.at, series:ult.n, fonte:'musculacao' }; });
+    const R = (((state.modules.run || {}).history) || []).filter(x=>x && x.at && (!x.activity || x.activity === 'corrida') && !(typeof mtAtvInvalida === 'function' && mtAtvInvalida(x)));
+    if(R.length){
+      const ult = R.reduce((a, x)=>x.at > a.at ? x : a);
+      Object.keys(MM_PERNAS_CORRIDA).forEach(k=>{ if(!out[k] || ult.at > out[k].at) out[k] = { at:ult.at, series:0, km:+ult.distance || 0, fonte:'corrida' }; });
+    }
+  }catch(e){}
+  Object.keys(MM_INFO).forEach(k=>{
+    const x = out[k];
+    if(!x){ out[k] = { st:'sem' }; return; }
+    const h = (agora - x.at) / 3600000, lim = x.series >= 10 ? 96 : 72;
+    x.horas = h; x.st = h < 48 ? 'recente' : h < lim ? 'recuperando' : 'descansado';
+  });
+  return out;
+}
+function rc29DiasSemTreinar(){
+  try{ const H = mtAllHist(); if(!H.length) return null; const ult = H[H.length - 1].at; return Math.max(0, Math.round((mtDia0() - mtDia0(ult)) / DIA_MS)); }catch(e){ return null; }
+}
+// o modo "Recuperação" não tem papéis de treino
+(function(){ const _p = window._mmPapeis; if(typeof _p === 'function') window._mmPapeis = function(){ if(_mm.modo === 'recup') return {}; return _p.apply(this, arguments); }; })();
+mtGancho('mmAbrir', { depois(){
+  try{
+    const m = document.querySelector('#mm-jan .mm-modos'); if(!m || m.querySelector('[data-modo="recup"]')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.modo = 'recup'; b.setAttribute('onclick', "mmModo('recup')"); b.textContent = 'Recuperação';
+    const livre = m.querySelector('[data-modo="livre"]'); m.insertBefore(b, livre);
+  }catch(e){}
+}});
+
+// ---------- 3. cor por intensidade e modo Recuperação ----------
+const _RC29_REC_TX = { recente:'treinado há menos de 48 h', recuperando:'recuperando', descansado:'descansado', sem:'sem registro' };
+mtGancho('mmPintar', { depois(){
+  try{
+    const jan = $('mm-jan'), palco = $('mm-palco'); if(!jan || !palco) return;
+    const E = _rc29MmEscala(), modo = _mm.modo;
+    jan.querySelectorAll('.mm-modos button').forEach(b=>{ const on = b.dataset.modo === modo; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    let topo = jan.querySelector('.rc29-mm-topo'); if(topo) topo.remove();
+    if(modo === 'recup'){
+      const R = rc29MmRecuperacao();
+      palco.querySelectorAll('.mm-m').forEach(el=>{ const x = R[el.dataset.m] || { st:'sem' }; el.classList.remove('prim', 'sec', 'est'); el.style.fill = x.st === 'sem' ? '' : RC29_MM_REC[x.st]; el.style.fillOpacity = ''; el.style.stroke = ''; });
+      const ks = Object.keys(MM_INFO), desc = ks.filter(k=>R[k].st === 'descansado' || R[k].st === 'sem').length, dias = rc29DiasSemTreinar();
+      $('mm-sub').textContent = 'Estimativa pelos seus registros';
+      palco.insertAdjacentHTML('beforebegin', `<div class="rc29-mm-topo"><div><b>${dias == null ? '—' : dias}</b><span>${dias === 1 ? 'dia sem treinar' : 'dias sem treinar'}</span></div><div><b>${desc}</b><span>músculos descansados</span></div></div>`);
+      $('mm-leg').innerHTML = ['recente', 'recuperando', 'descansado'].map(s=>`<span><i class="lg" style="background:${RC29_MM_REC[s]}"></i>${_RC29_REC_TX[s]}</span>`).join('') + '<span class="mm-mute">Depende também do volume, do sono e da sua experiência.</span>';
+      const ord = { recente:0, recuperando:1, descansado:2, sem:3 };
+      const lista = ks.filter(k=>R[k].st !== 'sem').sort((a, b)=>ord[R[a].st] - ord[R[b].st] || R[b].at - R[a].at);
+      const quando = x=>{ const d = Math.round((mtDia0() - mtDia0(x.at)) / DIA_MS); return d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`; };
+      $('mm-chips').innerHTML = lista.length ? lista.map(k=>`<button type="button" class="mm-chip ${_mm.sel === k ? 'sel' : ''}" onclick="mmSel('${k}')"><i style="--c:${RC29_MM_REC[R[k].st]}"></i>${_mmCurto(k).replace(/^./, c=>c.toUpperCase())} <small>${quando(R[k])}${R[k].fonte === 'corrida' ? ' · corrida' : ''}</small></button>`).join('')
+        : '<span class="mm-mute">Ainda não há séries registradas para estimar a recuperação.</span>';
+      return;
+    }
+    const S = modo === 'semana' ? mmSeriesSemana() : null;
+    const nivel = v=>v >= 12 ? 2 : v >= 6 ? 1 : 0;
+    palco.querySelectorAll('.mm-m').forEach(el=>{
+      const k = el.dataset.m;
+      if(modo === 'livre'){ if(_mm.sel === k) el.style.fill = E[2]; return; }
+      if(el.classList.contains('prim') || el.classList.contains('sec')){
+        el.style.fill = S ? E[nivel(S[k] || 0)] : el.classList.contains('prim') ? E[2] : E[1];
+        el.style.fillOpacity = 1;
+      }
+      if(el.classList.contains('est')) el.style.stroke = E[2];
+    });
+    jan.querySelectorAll('#mm-chips .mm-chip').forEach(c=>{
+      const k = (/mmSel\('([^']+)'\)/.exec(c.getAttribute('onclick') || '') || [])[1]; if(!k) return; const i = c.querySelector('i'); if(!i) return;
+      i.style.setProperty('--c', modo === 'livre' ? E[2] : S ? E[nivel(S[k] || 0)] : c.classList.contains('sec') ? E[1] : E[2]);
+    });
+    const leg = $('mm-leg');
+    if(S) leg.innerHTML = `<span class="rc29-mm-escala"><i style="background:${E[0]}"></i>1–5<i style="background:${E[1]}"></i>6–11<i style="background:${E[2]}"></i>12+ séries</span><span class="mm-mute">secundário conta meia série</span>`;
+    else if(modo !== 'livre') leg.querySelectorAll('.lg').forEach(l=>{ if(l.classList.contains('prim')) l.style.background = E[2]; else if(l.classList.contains('sec')) l.style.background = E[1]; else if(l.classList.contains('est')){ l.style.background = 'none'; l.style.border = `1.5px dashed ${E[2]}`; } });
+  }catch(e){ console.log('mapa (cores rc29):', e); }
+}});
+// ficha do músculo: o ponto de cor segue a escala
+mtGancho('mmFicha', { depois(){ try{ const i = document.querySelector('#mm-ficha .mm-f-t i'); if(i) i.style.setProperty('--c', _mm.modo === 'recup' ? (RC29_MM_REC[(rc29MmRecuperacao()[_mm.sel] || {}).st] || 'var(--mm-base)') : _rc29MmEscala()[2]); }catch(e){} } });
+
+(function(){ if(document.getElementById('rc29-mapa-css')) return; const s = document.createElement('style'); s.id = 'rc29-mapa-css';
+s.textContent = `
+.mm-jan{--mm-corpo:#44444e;--mm-base:#5b5b66;--mm-linha:#1b1b21;--mm-cabelo:#2e2d33;--mm-fib:rgba(0,0,0,.38)}
+.mm-jan.mm-claro,.mm-entrada.mm-claro{--mm-corpo:#d3d4da;--mm-base:#e4e5ea;--mm-linha:#8d8f98;--mm-cabelo:#a9a7ad;--mm-fib:rgba(60,40,40,.28)}
+.mm-entrada{--mm-corpo:#44444e;--mm-base:#5b5b66;--mm-linha:#1b1b21;--mm-fib:rgba(0,0,0,.38)}
+.mm-svg .mm-fib{fill:none;stroke:var(--mm-fib);stroke-width:.55;stroke-linecap:round;pointer-events:none}
+.mm-svg .mm-luz,.mm-svg .mm-vol{pointer-events:none}
+.mm-svg .mm-m,.mm-svg .mm-est,.mm-svg .mm-ext{stroke-width:.7}
+.mm-svg .mm-m{transition:fill .2s,fill-opacity .15s,opacity .15s}
+.rc29-mm-topo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 6px}
+.rc29-mm-topo>div{padding:6px 10px;border-radius:12px;background:var(--surface);border:1px solid var(--border);text-align:center}
+.rc29-mm-topo b{display:block;font-size:21px;font-weight:900;line-height:1.1;color:var(--text-strong,var(--text))}
+.rc29-mm-topo span{font-size:12px;color:var(--text-dim);font-weight:600}
+.rc29-mm-escala{display:inline-flex;align-items:center;gap:5px}.rc29-mm-escala i{width:12px;height:12px;border-radius:3px;margin-left:6px}
+.mm-modos{flex-wrap:wrap}
+`; document.head.appendChild(s); })();
+
+Object.assign(window, { rc29MmRecuperacao, rc29DiasSemTreinar });
+// ============================================================================================
+// RC 29 · Etapa D — conquistas: catálogo revisado e reconstrução segura pelo histórico.
+// A RC 22 reduziu 101 → 30 e APAGOU da conta as removidas e as datas (parte 996, em todo salvamento).
+// Aqui voltam 20 que tinham significado (secretas de treino, especiais de calistenia e dupla, marcos longos),
+// sem voltar às 101: saem de vez as de abrir o app, peso corporal, sono, alimentação e os degraus repetidos.
+//
+// Reconstrução (uma vez por conta, marca state.rc29Conq):
+//  1. cópia de segurança antes de qualquer gravação: state.rc29ConqBackup (conquistas, datas, medalhas) e uma
+//     cópia no aparelho (mt_rc29_conq_backup_<conta>);
+//  2. EVIDÊNCIA = as mesmas regras do app: checkTrophies (com mtChecaConquistas63) roda com um coletor no
+//     lugar do unlockTrophy — nada é gravado por ele, só se anota quais das que voltam já estão cumpridas;
+//     mais "Nova distância", que no app só era dada no momento da corrida (recalculada pelo histórico);
+//  3. DATA = o registro que cumpriu o critério (horário, dia, distância acumulada…). Quando o histórico não
+//     guarda mais o momento (limpeza de 90 dias, critério de grupo), a data é a da recuperação e fica marcada
+//     como aproximada (state.trophyReconst[id].aprox) — nunca uma data inventada;
+//  4. só ACRESCENTA: nenhuma conquista existente sai, nenhuma data existente muda, medalhas não são tocadas,
+//     revogadas (state.conqRevogadas) continuam fora, e sem a fila de comemorações (um aviso só).
+// Até a reconstrução rodar na conta, as que voltam não são dadas pelo caminho normal (senão sairiam com a
+// data de hoje e uma comemoração por conquista). Depois, voltam a ser ganhas normalmente.
+// ============================================================================================
+const RC29_CONQ_NUCLEO = [
+  { secret:true, id:'monday',        emoji:'😤', name:'Segunda Não Assusta', desc:'Treinou em 4 segundas-feiras',                              cat:'geral' },
+  { secret:true, id:'early_bird',    emoji:'🐓', name:'Antes do Galo',       desc:'Treinou antes das 6h da manhã',                             cat:'geral' },
+  { secret:true, id:'night_owl',     emoji:'🦉', name:'Coruja Fitness',      desc:'Treinou depois das 22h',                                    cat:'geral' },
+  { secret:true, id:'humble',        emoji:'🧘', name:'Sabedoria',           desc:'Adaptou o treino por dor em vez de forçar',                  cat:'geral' },
+  { secret:true, id:'marathon_time', emoji:'🐢', name:'Sem Pressa',          desc:'Registrou um treino/atividade de mais de 2 horas',          cat:'geral' },
+  { secret:true, id:'newyear',       emoji:'🎆', name:'Ano Novo, Corpo Novo',desc:'Registrou um treino em 1º de janeiro',                       cat:'geral' },
+  { secret:true, id:'double',        emoji:'⚡', name:'Dose Dupla',          desc:'Musculação e corrida no mesmo dia',                          cat:'geral' },
+  { secret:true, id:'friday13',      emoji:'🍀', name:'Azar é Não Treinar',  desc:'Treinou numa sexta-feira 13',                                cat:'geral' },
+  { secret:true, id:'christmas',     emoji:'🎄', name:'Espírito Natalino',   desc:'Treinou no dia de Natal (25/12)',                            cat:'geral' },
+  { secret:true, id:'versatile',     emoji:'🤹', name:'Faz-Tudo',            desc:'Registrou 3 modalidades diferentes (musculação, corrida, caminhada ou bike)', cat:'geral' },
+  { id:'run_pr_distance', emoji:'📈', name:'Nova distância',    desc:'Bateu recorde de distância',  cat:'run',  nv:'rara' },
+  { id:'run_km_500',      emoji:'🚀', name:'500 km acumulados', desc:'Meio milhar de km correndo',  cat:'run',  nv:'especial' },
+  { id:'bike_km_500',     emoji:'🌍', name:'500 km pedalados',  desc:'Distância total 500 km',      cat:'bike', nv:'especial' }
+];
+const RC29_CONQ_63 = ['cali_prancha', 'cali_skill', 'cali_mestre', 'hib_4sem', 'dupla_5', 'dupla_20', 'sec_dupla4sem'];
+const RC29_CONQ_JUN = { id:'jun_4sem', emoji:'🤝', name:'Quatro Semanas Juntos', desc:'4 semanas seguidas em que todos do desafio bateram a meta', cat:'dupla', nv:'rara' };
+const RC29_VOLTAM = RC29_CONQ_NUCLEO.map(t=>t.id).concat(RC29_CONQ_63, [RC29_CONQ_JUN.id]);
+const RC29_VOLTAM_SET = new Set(RC29_VOLTAM);
+
+// ---------- catálogo ----------
+try{
+  const ids = new Set(TROPHIES.map(t=>t.id));
+  RC29_CONQ_NUCLEO.forEach(t=>{ if(!ids.has(t.id)) TROPHIES.push(Object.assign({}, t)); });
+  if(typeof MT_TROFEUS_63 !== 'undefined') MT_TROFEUS_63.filter(t=>RC29_CONQ_63.includes(t.id)).forEach(t=>{ if(!ids.has(t.id)) TROPHIES.push(Object.assign({}, t)); });
+  if(!ids.has(RC29_CONQ_JUN.id)) TROPHIES.push(Object.assign({}, RC29_CONQ_JUN));
+  // marcos de longo prazo deixam de ser "secretos" (eram metas conhecidas, não descobertas)
+  const marco = (id, nv)=>{ const t = TROPHIES.find(x=>x.id === id); if(t){ delete t.secret; t.nv = nv; } };
+  marco('century', 'especial'); marco('consistent', 'rara');
+  // a limpeza da RC 22 não apaga mais as que voltam (nem no salvamento, nem no unlock)
+  for(let i = MT_CONQ_SAIRAM.length - 1; i >= 0; i--) if(RC29_VOLTAM_SET.has(MT_CONQ_SAIRAM[i])) MT_CONQ_SAIRAM.splice(i, 1);
+  RC29_VOLTAM.forEach(id=>{ if(!MT_CONQ_FICAM.includes(id)) MT_CONQ_FICAM.push(id); });
+}catch(e){ console.log('conquistas (rc29 catálogo):', e); }
+
+// ---------- trava até a reconstrução ----------
+(function(){
+  const _u = window.unlockTrophy; if(typeof _u !== 'function') return;
+  window.unlockTrophy = function(id){
+    if(RC29_VOLTAM_SET.has(id) && !(state && state.rc29Conq) && !window.__rc29ConqSessao) return false;
+    return _u.apply(this, arguments);
+  };
+})();
+
+// ---------- datas pelo histórico ----------
+function _rc29Hist(){ try{ return mtHist(); }catch(e){ return []; } }
+function rc29ConqData(id){
+  const H = _rc29Hist(); const L = H.filter(x=>x._t === 'musculacao'), R = H.filter(x=>x._t === 'corrida');
+  const pri = f=>{ const x = H.find(f); return x ? x.at : null; };
+  const d = t=>new Date(t);
+  switch(id){
+    case 'early_bird': return pri(x=>{ const h = d(x.at).getHours(); return h >= 4 && h < 6; });
+    case 'night_owl': return pri(x=>d(x.at).getHours() >= 22);
+    case 'marathon_time': return pri(x=>x.duration >= 120);
+    case 'newyear': return pri(x=>d(x.at).getMonth() === 0 && d(x.at).getDate() === 1);
+    case 'friday13': return pri(x=>d(x.at).getDay() === 5 && d(x.at).getDate() === 13);
+    case 'christmas': return pri(x=>d(x.at).getDate() === 25 && d(x.at).getMonth() === 11);
+    case 'humble': return pri(x=>x.adaptedWith && /dor/i.test(x.adaptedWith));
+    case 'monday': { const vistos = new Set(); for(const x of H){ if(d(x.at).getDay() !== 1) continue; vistos.add(mtDia0(x.at)); if(vistos.size >= 4) return x.at; } return null; }
+    case 'double': { const dl = new Set(L.map(x=>mtDia0(x.at))); const dr = new Set(R.map(x=>mtDia0(x.at))); const x = H.find(x=>dl.has(mtDia0(x.at)) && dr.has(mtDia0(x.at)) && H.some(y=>y !== x && mtDia0(y.at) === mtDia0(x.at) && y._t !== x._t && y.at <= x.at)); return x ? x.at : null; }
+    case 'versatile': { const prim = {}; H.forEach(x=>{ if(['musculacao','corrida','caminhada','bike'].includes(x._t) && !(x._t in prim)) prim[x._t] = x.at; }); const v = Object.values(prim).sort((a,b)=>a-b); return v.length >= 3 ? v[2] : null; }
+    case 'run_pr_distance': { let max = null; for(const x of R){ const km = +x.distance || 0; if(max != null && km > max + 0.001) return x.at; if(max == null || km > max) max = km; } return null; }
+    case 'run_km_500': { let s = 0; for(const x of R){ s += +x.distance || 0; if(s >= 500) return x.at; } return null; }
+    case 'bike_km_500': { let s = 0; for(const x of H.filter(x=>x._t === 'bike')){ s += +x.distance || 0; if(s >= 500) return x.at; } return null; }
+    case 'cali_prancha': case 'cali_skill': case 'cali_mestre': {
+      try{
+        const ok = r=>{ const e = CALI_EX[r.id]; if(!e) return false;
+          if(id === 'cali_prancha') return e.unit === 't' && /core|prancha/i.test((e.grupo||'') + (e.cadeia||'')) && r.sets.some(s=>(+s.reps||0) >= 60);
+          if(id === 'cali_skill') return !!e.skill; return e.nivel >= 4; };
+        const C = _mtCaliRegistros().filter(ok).sort((a,b)=>a.date - b.date); return C.length ? C[0].date : null;
+      }catch(e){ return null; }
+    }
+  }
+  return null;   // critério de grupo ou de semanas: sem momento exato guardado
+}
+// evidência: as próprias regras do app, com um coletor no lugar do unlockTrophy (nada é gravado)
+let _rc29Coletando = false;
+function rc29ConqEvidencias(){
+  const achou = new Set(); _rc29Coletando = true;
+  // coleta SEM efeitos: nada é gravado, nenhum desafio do mês é avaliado, nenhuma fila ou aviso é criado
+  const neutros = ['unlockTrophy', 'checkMonthly', 'queueAward', 'saveData', 'toast'];
+  const orig = {}; neutros.forEach(k=>{ orig[k] = window[k]; });
+  const fila = JSON.stringify({ p: state.conqPend || null, s: state.stats || null });
+  window.unlockTrophy = function(id){ if(RC29_VOLTAM_SET.has(id)) achou.add(id); return false; };
+  ['checkMonthly', 'queueAward', 'saveData', 'toast'].forEach(k=>{ if(typeof orig[k] === 'function') window[k] = function(){}; });
+  try{ checkTrophies(); }catch(e){ console.log('conquistas (coleta):', e); }
+  try{ if(typeof window.__conqChecadores !== 'undefined') window.__conqChecadores.forEach(f=>{ try{ f(); }catch(e){} }); }catch(e){}
+  finally{
+    neutros.forEach(k=>{ window[k] = orig[k]; }); _rc29Coletando = false;
+    try{ const v = JSON.parse(fila); if(v.p === null) delete state.conqPend; else state.conqPend = v.p; }catch(e){}
+  }
+  if(rc29ConqData('run_pr_distance')) achou.add('run_pr_distance');   // no app era dada só no momento da corrida
+  return achou;
+}
+// prévia sem gravar nada (painel do administrador, testes)
+function rc29ConqPrevia(){
+  const tem = new Set(state.trophies || []), rev = state.conqRevogadas || {};
+  return [...rc29ConqEvidencias()].filter(id=>!tem.has(id) && !rev[id]).map(id=>{ const t = rc29ConqData(id); const def = TROPHIES.find(x=>x.id === id) || {}; return { id, nome:def.name, data:t, aprox:!t }; });
+}
+let _rc29Reconstruindo = false;
+function rc29ConqReconstroi(){
+  try{
+    if(!state || !state.user || state.rc29Conq) return null;
+    if(!Array.isArray(state.trophies)) state.trophies = [];
+    const temDados = (state.stats && ((state.stats.liftTotal||0) + (state.stats.runTotal||0) + (state.stats.walkTotal||0) + (state.stats.bikeTotal||0)) > 0) || _rc29Hist().length > 0;
+    // conta sem nenhum registro (nova, ou a nuvem ainda não respondeu): nada a reconstruir agora. Libera ganhar
+    // normalmente nesta sessão e tenta de novo quando houver registros — sem marcar a conta como reconstruída.
+    if(!temDados){ window.__rc29ConqSessao = true; return []; }
+    if(_rc29Reconstruindo) return null;
+    _rc29Reconstruindo = true;
+    let previa = [];
+    try{ previa = rc29ConqPrevia(); } finally{ _rc29Reconstruindo = false; }
+    // 1. cópia de segurança antes de gravar
+    const copia = { em:Date.now(), trophies:state.trophies.slice(), trophyDates:Object.assign({}, state.trophyDates || {}), medals:JSON.parse(JSON.stringify(state.medals || [])) };
+    if(!state.rc29ConqBackup) state.rc29ConqBackup = copia;
+    try{ localStorage.setItem('mt_rc29_conq_backup_' + (typeof uidDados === 'function' ? uidDados() : 'local'), JSON.stringify(copia)); }catch(e){}
+    // 2. só acrescenta
+    const agora = Date.now(); state.trophyDates = state.trophyDates || {}; state.trophyReconst = state.trophyReconst || {};
+    const voltaram = [];
+    previa.forEach(p=>{
+      if(state.trophies.includes(p.id)) return;
+      state.trophies.push(p.id);
+      if(!state.trophyDates[p.id]) state.trophyDates[p.id] = p.data || agora;
+      state.trophyReconst[p.id] = { em:agora, aprox:!p.data };
+      voltaram.push(p.id);
+    });
+    state.rc29Conq = { v:1, em:agora, voltaram };
+    try{ saveData(); }catch(e){}
+    if(voltaram.length) setTimeout(()=>{ try{ toast(`${voltaram.length === 1 ? '1 conquista recuperada' : voltaram.length + ' conquistas recuperadas'} pelo seu histórico. Veja em Desafios › Conquistas.`, 5000); }catch(e){} }, 3500);
+    return voltaram;
+  }catch(e){ console.log('conquistas (reconstrução):', e); return null; }
+}
+// roda depois que a conta carregou (os dados da nuvem chegam no bootAfterAuth) e, de novo, antes de qualquer
+// conferência de conquistas enquanto a conta ainda não foi reconstruída (cobre a nuvem que responde tarde)
+mtGancho('bootAfterAuth', { depois(){ setTimeout(()=>{ try{ rc29ConqReconstroi(); }catch(e){} }, 2500); } });
+mtGancho('checkTrophies', { antes(){ try{ if(!_rc29Reconstruindo && !_rc29Coletando && state && state.user && !state.rc29Conq) rc29ConqReconstroi(); }catch(e){} } });
+
+// nota na tela de conquistas
+mtGancho('openTrophies', { depois(){
+  try{
+    const R = state.rc29Conq; if(!R || !R.voltaram || !R.voltaram.length) return;
+    const mi = $('modal-inner'); if(!mi || mi.querySelector('.rc29-conq-nota')) return;
+    const aprox = R.voltaram.filter(id=>(state.trophyReconst || {})[id] && state.trophyReconst[id].aprox).length;
+    const h = mi.querySelector('h3, h2');
+    const nota = `<p class="rc29-conq-nota">${R.voltaram.length === 1 ? '1 conquista voltou' : R.voltaram.length + ' conquistas voltaram'} em ${mtFmtData(R.em)}, reconstruída${R.voltaram.length === 1 ? '' : 's'} pelo seu histórico de treinos.${aprox ? ` ${aprox === 1 ? 'Uma delas leva' : aprox + ' delas levam'} a data da recuperação, porque o histórico não guarda mais o dia exato.` : ''}</p>`;
+    // depois da linha do título (que é uma linha flexível com o ✕), nunca dentro dela
+    let ref = h; while(ref && ref.parentElement && ref.parentElement !== mi && getComputedStyle(ref.parentElement).display.includes('flex') && ref.parentElement.children.length <= 3) ref = ref.parentElement;
+    if(ref && ref !== mi) ref.insertAdjacentHTML('afterend', nota); else mi.insertAdjacentHTML('afterbegin', nota);
+  }catch(e){}
+}});
+(function(){ if(document.getElementById('rc29-conq-css')) return; const s = document.createElement('style'); s.id = 'rc29-conq-css';
+s.textContent = `.rc29-conq-nota{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:var(--tint-primary);border:1px solid var(--line-primary);font-size:12.5px;line-height:1.5;color:var(--text-dim)}`;
+document.head.appendChild(s); })();
+
+Object.assign(window, { RC29_VOLTAM, rc29ConqPrevia, rc29ConqReconstroi, rc29ConqData, rc29ConqEvidencias });
+// ============================================================================================
+// RC 29 · Etapa E — temas: de 13 para 11 (9 permanentes + Natal e Ano Novo, sazonais).
+//  • Oceano → Clássico: mesma estrutura (azul-noite, destaque frio, segunda cor dourada); só mudava o tom.
+//  • Aurora → Ametista: os dois violetas. Fica o Ametista (o mais trabalhado: cartões e contraste próprios),
+//    que passa a ser GRÁTIS — assim quem usava a Aurora de graça não perde nada nem cai num tema pago.
+// Migração segura com o mecanismo da RC 25.1 (MT_TEMA_SAIU + mtTemaMigra): troca no aparelho
+// (metatreino_theme, metatreino_tema_fora_natal, mt_tema_conf) e na conta (prefs.tema, prefs.temaForaNatal,
+// prefs.temaPremium). Além disso, normalizaTema entende os nomes antigos: qualquer leitura de "oceano" ou
+// "aurora" (cópia antiga, outro aparelho, abertura antes da conta responder) vira o tema unificado — nunca o
+// padrão. A escolha antiga fica em prefs.temaUnificado (de, para, data) e a pessoa vê um aviso UMA vez.
+// O CSS de aurora/oceano continua no index.html nesta versão: uma página antiga em cache que ainda aplique
+// o nome antigo não fica sem cores. Pode sair numa versão futura.
+// ============================================================================================
+const RC29_TEMAS_SAIRAM = { oceano:'classico', aurora:'ametista' };
+try{ Object.assign(MT_TEMA_SAIU, RC29_TEMAS_SAIRAM); }catch(e){ console.log('temas (rc29):', e); }
+(function(){
+  const _n = window.normalizaTema; if(typeof _n !== 'function') return;
+  window.normalizaTema = function(t){ return _n.call(this, (t && MT_TEMA_SAIU[t]) || t); };
+})();
+try{
+  Object.keys(RC29_TEMAS_SAIRAM).forEach(k=>{ delete THEMES[k]; });
+  [typeof TEMAS_GRATIS !== 'undefined' && TEMAS_GRATIS, typeof TEMAS_NOTURNOS !== 'undefined' && TEMAS_NOTURNOS, typeof TEMA_ORDEM_CAD !== 'undefined' && TEMA_ORDEM_CAD]
+    .forEach(L=>{ if(Array.isArray(L)) Object.keys(RC29_TEMAS_SAIRAM).forEach(k=>{ const i = L.indexOf(k); if(i >= 0) L.splice(i, 1); }); });
+  if(THEMES.ametista){ THEMES.ametista.premium = false; THEMES.ametista.sub = 'Escuro · ametista e menta'; }
+  if(typeof TEMAS_GRATIS !== 'undefined' && !TEMAS_GRATIS.includes('ametista')) TEMAS_GRATIS.push('ametista');
+  if(typeof TEMA_ORDEM_CAD !== 'undefined' && !TEMA_ORDEM_CAD.includes('ametista')) TEMA_ORDEM_CAD.push('ametista');
+  if(THEMES.classico) THEMES.classico.sub = 'Escuro · verde e âmbar';
+}catch(e){ console.log('temas (rc29):', e); }
+// guarda a escolha antiga e avisa uma vez
+let _rc29TemaDe = null;
+(function(){
+  const _m = window.mtTemaMigra; if(typeof _m !== 'function') return;
+  window.mtTemaMigra = function(){
+    let de = null;
+    try{
+      const P = state && state.prefs;
+      de = (P && ['tema', 'temaForaNatal', 'temaPremium'].map(k=>P[k]).find(v=>RC29_TEMAS_SAIRAM[v]))
+        || ['metatreino_theme', 'mt_tema_conf'].map(k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }).find(v=>RC29_TEMAS_SAIRAM[v]) || null;
+      if(de) _rc29TemaDe = de; else de = _rc29TemaDe;
+      if(de && P && state.user && !P.temaUnificado) P.temaUnificado = { de, para:RC29_TEMAS_SAIRAM[de], em:Date.now() };
+    }catch(e){}
+    const r = _m.apply(this, arguments);
+    try{
+      const u = state && state.prefs && state.prefs.temaUnificado;
+      if(u && !u.avisado && state.user){
+        u.avisado = Date.now();
+        const nome = { oceano:'Oceano', aurora:'Aurora' }[u.de] || u.de, novo = (THEMES[u.para] || {}).nome || u.para;
+        setTimeout(()=>{ try{ toast(`O tema ${nome} foi unificado ao ${novo}. Dá para trocar em Perfil › Aparência.`, 5000); }catch(e){} }, 2500);
+        try{ saveData(); }catch(e){}
+      }
+    }catch(e){}
+    return r;
+  };
+})();
+try{ mtTemaMigra(); }catch(e){}
+Object.assign(window, { RC29_TEMAS_SAIRAM });

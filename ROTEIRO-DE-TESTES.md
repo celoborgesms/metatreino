@@ -2,6 +2,23 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 00000000. 2027 RC 29 — treino, Início, mapa, conquistas e temas (no celular)
+Faça no Android, com o app instalado (PWA). Se puder, repita com uma música tocando (Spotify ou outro).
+- T1. [ ] Rodapé do Perfil mostra **2027 RC 29**.
+- T2. [ ] Descanso de 60 s (som ligado): nos últimos 10 s, um bip curto por segundo; 3-2-1 um pouco mais agudo; no 0, o som de fim de sempre. Sem bip repetido nem atrasado.
+- T3. [ ] No meio da contagem: Pausar (os bipes param), Continuar (voltam no tempo certo), +15 s e −15 s (reajustam), Pular/✕ (param na hora).
+- T4. [ ] Botão de som do cronômetro desligado: nenhum bip. Perfil › Som do cronômetro › "Sem bipes": só o som do fim.
+- T5. [ ] **Música tocando:** os bipes abaixam ou pausam a música? Anote o que acontecer. Repita com a tela bloqueada no meio do descanso: os bipes tocaram?
+- T6. [ ] Registro de séries: depois do ✓, o descanso aparece no TOPO e continua visível ao rolar. O botão de vibração do cronômetro só liga/desliga (não abre outra tela).
+- T7. [ ] Prancha: tocar no cronômetro da série → "Prepare-se" 5-4-3-2-1 com tique e "Já!"; o tempo começa em 0 no "Já!". Tocar de novo no botão não reinicia.
+- T8. [ ] Durante a preparação: Voltar (fecha o registro) → aviso "Preparação pausada"; reabrir a prancha → Retomar termina os segundos que faltavam. Cancelar não grava nada.
+- T9. [ ] Contando a prancha: abrir o som do cronômetro (ou outra janela) → a contagem pausa; voltar à prancha → Retomar/Concluir com o tempo certo.
+- T10. [ ] Supino e outros de carga: nenhuma preparação.
+- T11. [ ] Início: a Semana logo abaixo da saudação, com o número de cada dia, a cena (montanha, clima, bandeira) igual. Em dia de descanso da corrida, o título do cartão não fica espremido.
+- T12. [ ] Mapa muscular: ombros mais largos, fibras e volume; cores por quantidade de séries; aba "Recuperação" com "dias sem treinar" e "músculos descansados".
+- T13. [ ] Conquistas: aviso "conquistas recuperadas" (se houver) e a nota na tela de Conquistas; as que você já tinha continuam com as mesmas datas.
+- T14. [ ] Quem usava Oceano/Aurora (se souber de alguém): abre no Clássico/Ametista com o aviso de unificação.
+
 ## 0000000. 2027 RC 28.1 — evolução visual (no celular)
 - V1. [ ] Rodapé do Perfil mostra **2027 RC 28.1**.
 - V2. [ ] Pinça e toque duplo não dão zoom; tocar num campo não aumenta a tela; no mapa de uma corrida com GPS a pinça funciona.

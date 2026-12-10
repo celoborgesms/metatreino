@@ -1,0 +1,131 @@
+MetaTreino 2027 RC 29 — resultados dos testes (2026-12-10)
+Ambiente: Chrome (Playwright) com Firebase simulado. Nenhum teste em aparelho físico.
+
+== Fonte remontada: prova byte a byte (antes de qualquer mudança) ==
+python3 fonte/montar.py --conferir <app-plus.js da RC 28.1 (do ZIP enviado)>
+partes: 26  montado: 2605712 bytes  sha256 7cba864a914a5dcdf46838878984d0140ab23c737b39f2d735c3c76bd566c335
+alvo:   app-plus.js  2605712 bytes  sha256 7cba864a914a5dcdf46838878984d0140ab23c737b39f2d735c3c76bd566c335
+IDÊNTICO byte a byte (o mesmo sha256 do app-plus.js extraído direto do ZIP)
+app.js, index.html, service-worker.js: diferem da RC 28.1 só nas linhas de versão (4, 6 e 2 linhas).
+
+== Regressão completa ==
+rc28-visual RESULTADO: 48 ok, 0 falha(s)
+rc271-semana-calistenia RESULTADO: 11 ok, 0 falha(s)
+rc27-exclusao RESULTADO: 40 ok, 0 falha(s)
+rc27-aniversario RESULTADO: 17 ok, 0 falha(s)
+rc27 RC27: 41 ok, 0 falha(s)
+rc26 RC26: 38 ok, 0 falha(s)
+rc251 RC25.1: 54 ok, 0 falha(s)
+rc24 RESULTADO: 32 ok, 0 falha(s)
+rc23 RESULTADO: 38 ok, 0 falha(s)
+rc22 RESULTADO: 43 ok, 0 falha(s)
+rc21-revisao RESULTADO: 36 ok, 0 falha(s)
+rc20-e2-assistente RESULTADO: 41 ok, 0 falha(s)
+rc20-e1-treino RC20 Etapa 1: 42 ok, 0 falhas
+rc19-sazonais RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+rc19-cupons RC19 cupons: 79 ok, 0 falhas
+rc18-etapa1 RC 18 · Etapa 1: 37 ok, 0 falha(s)
+rc18-etapa2 RC 18 · Etapa 2: 26 ok, 0 falha(s)
+rc18-etapas345 RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+rc25 RC25: 39 ok, 0 falha(s)   (rodado de novo depois de ajustar 1 verificação de ordem; ver relatório)
+rc3 RC 3: 85 ok, 0 falha(s)   (rodado de novo depois de ajustar o cronômetro; ver relatório)
+navegador: PÁGINA MAIS LARGA QUE A TELA: 0; JANELAS QUE FALHARAM AO ABRIR: 0; IDS REPETIDOS NO DOM: nenhum; TEXTO COM POUCO CONTRASTE (WCAG AA): 0
+TOTAL regressão: 863 verificações, 0 falhas
+
+== Desempenho (testes/desempenho.py) ==
+ "pronto_ms": 351,
+  "nos": 2677,
+
+== Detalhe: testes/rc29.py ==
+B · descanso: contagem final de 10 s
+  ✅ descanso de 60 s: som do fim + 10 bipes agendados de uma vez
+  ✅ redesenhar a tela 40× e o tique de 250 ms não criam bipe novo (sem repetição)
+  ✅ +15 s: reagenda (continua 18, não acumula 36)
+  ✅ pausar cancela tudo (fim e bipes)
+  ✅ continuar reagenda os 10 bipes
+  ✅ som desligado: nenhum bipe agendado
+  ✅ contagem final desligada: só o som do fim (8 notas)
+  ✅ encerrar o descanso cancela os bipes
+  ✅ descanso de 6 s: só os bipes que cabem (5) + fim
+  ✅ fim do descanso preservado (encerra e avisa)
+  ✅ botão de vibração do descanso não troca o registro pela tela de som
+  ✅ descanso no topo do registro, antes das séries e visível na primeira tela
+  ✅ rolando o registro, o descanso continua visível (fixo no topo)
+  ✅ "Reiniciar descanso" escondido enquanto o descanso roda
+  ✅ sem descanso, o botão de iniciar descanso volta
+  ✅ supino (carga e repetições) não tem cronômetro nem preparação
+  ✅ sem erros de JavaScript
+B · preparação de 5 s nos exercícios por tempo
+  ✅ tocar em cronometrar abre a preparação; o cronômetro oficial NÃO começa
+  ✅ preparação com 5 tiques + "Já!" agendados
+  ✅ toques repetidos não reiniciam a preparação
+  ✅ fim da preparação: cronômetro oficial começa sozinho, do zero
+  ✅ preparação não entra no tempo da série (3 s depois do “Já!” = 3 s)
+  ✅ toque repetido na série que está contando NÃO zera (defeito da RC 28.1)
+  ✅ sons do alvo agendados (3 tiques + alvo, alvo 45 s)
+  ✅ outra janela cobriu o registro: a contagem PAUSA guardando o tempo (antes seguia escondida)
+  ✅ pausada não avança
+  ✅ ao voltar ao exercício: painel pausado com Retomar e Concluir
+  ✅ retomar continua de onde parou
+  ✅ concluir grava o tempo real na série e marca como feita
+  ✅ fechar o registro na preparação: pausa e guarda o que falta (~3,5 s)
+  ✅ pausada, a preparação não termina sozinha
+  ✅ ao voltar: "pausada" com Retomar e Cancelar
+  ✅ retomar: termina com o que faltava e o cronômetro começa
+  ✅ janela por cima durante a preparação: pausa
+  ✅ cancelar: nada fica rodando nem é registrado
+  ✅ preparação desligada: começa na hora (como antes)
+  ✅ sem erros de JavaScript
+B · Início: cartão de descanso
+  ✅ dia de descanso da corrida: título não fica espremido
+  ✅ sem erros de JavaScript
+C · Início: semana no cabeçalho
+  ✅ a Semana sobe para logo depois da saudação (antes do seletor e do treino do dia)
+  ✅ número de cada dia (7 a 13/12) e hoje = 9
+  ✅ faixa integrada ao fundo (sem cartão) e mesmos marcadores/legenda de antes
+  ✅ a cena do cabeçalho continua
+  ✅ tocar num dia continua abrindo o dia/atividade
+  ✅ quem reordenou o Início: a Semana fica onde a pessoa colocou (com os números)
+  ✅ quem ocultou a Semana continua sem ela
+  ✅ 320 px: sem rolagem lateral
+  ✅ 412 px: sem rolagem lateral
+  ✅ sem erros de JavaScript
+D · mapa corporal
+  ✅ mesmas 18 chaves de músculo (MM_INFO) e o mesmo viewBox (toque, ficha e PDF continuam)
+  ✅ fibras e volume desenhados nas 6 versões (frente/costas × masc./fem./neutro)
+  ✅ cada desenho tem ids próprios (dois mapas na tela não se confundem)
+  ✅ últimos 7 dias: só músculos com séries registradas ficam coloridos (nada inventado)
+  ✅ cor = intensidade: mesmo nível, mesma cor; níveis diferentes, cores diferentes
+  ✅ legenda da escala 1–5 · 6–11 · 12+ e o modo Recuperação na lista
+  ✅ recuperação: músculo sem registro fica neutro; os outros têm estado
+  ✅ recuperação: "dias sem treinar" e "músculos descansados" no topo
+  ✅ tocar num músculo abre a ficha (como antes)
+  ✅ o desenho usado pelo PDF continua sendo gerado
+  ✅ sem erros de JavaScript
+D · conquistas: reconstrução segura
+  ✅ catálogo revisado: 51 conquistas (30 + 21 que voltam), nenhuma lixo de volta
+  ✅ secretas: 13 (antes 4), sem os marcos conhecidos
+  ✅ antes da reconstrução, as que voltam não são dadas pelo caminho normal (sem data de hoje nem comemoração)
+  ✅ prévia sem gravar nada
+  ✅ evidência pelo histórico: Antes do Galo e Azar é Não Treinar encontrados
+     voltaram: ['early_bird', 'monday', 'friday13', 'double', 'cali_mestre', 'hib_4sem']
+  ✅ nenhuma conquista existente sumiu; nenhuma data mudou; medalhas intactas
+  ✅ data = o 1º registro que cumpriu o critério (03/11 05h20; sexta 13/11, o treino mais cedo do dia)
+  ✅ cópia de segurança antes de gravar e marca de reconstrução
+  ✅ sem uma comemoração por conquista (só um aviso)
+  ✅ salvar não apaga as que voltaram (limpeza da RC 22 respeita o catálogo novo)
+  ✅ roda uma vez só (segunda chamada não muda nada)
+  ✅ tela de conquistas explica o que voltou
+  ✅ conquista revogada antes continua fora
+  ✅ sem erros de JavaScript
+E · temas
+  ✅ 11 temas (9 permanentes + Natal e Ano Novo); Oceano e Aurora fora da lista
+  ✅ nome antigo nunca cai no padrão: oceano → clássico, aurora → ametista
+  ✅ Ametista passa a ser grátis (quem usava Aurora não perde nada); Coral segue Premium
+  ✅ migração: conta e aparelho passam ao tema unificado
+  ✅ escolha antiga guardada e aviso uma vez
+  ✅ aplicar o nome antigo (cópia antiga) mostra o tema unificado, sem tela quebrada
+  ✅ 11 temas abrem o Início sem rolagem lateral
+  ✅ sem erros de JavaScript
+
+RC 29: 82 ok, 0 falhas

@@ -1,3 +1,17 @@
+# MetaTreino 2027 RC 29 — treino com som, Início com a semana no topo, mapa anatômico, conquistas e temas
+
+Partes novas `99991` a `99995` (treino, Início, mapa, conquistas, temas) + fonte remontada (`fonte/montar.py` e `01-94-legado-extraido-rc28.1.js`). `app.js`, `index.html` e `service-worker.js`: só a versão. Detalhes em `RELATORIO-RC29.md`. Regras do Firestore: nada muda.
+
+1. **Descanso:** bip curto a cada segundo nos últimos 10 s (3-2-1 um tom acima). Pausar, pular, encerrar e "sem som" param os bipes; ±15 s reajusta. Dá para desligar só os bipes (Perfil › Som do cronômetro).
+2. **Prancha e isometrias:** 5 s de preparação ("Prepare-se" → "Já!") antes do cronômetro oficial; o tempo da série só começa no "Já!". Saiu do registro? A preparação pausa e espera Retomar ou Cancelar.
+3. **Correções no treino:** tocar de novo no cronômetro da série não zera mais; outra janela por cima pausa a contagem em vez de deixá-la correndo escondida; o botão de vibração do descanso não abre mais a tela de som; o descanso fica no topo do registro e "Reiniciar descanso" não aparece junto com ele.
+4. **Início:** a Semana sobe para logo abaixo da saudação, integrada ao cabeçalho, com o número de cada dia. A cena (montanha, clima, bandeira com o M) continua igual. Corrigido o cartão de descanso da corrida espremido.
+5. **Mapa muscular:** proporções atléticas, músculos redesenhados (peitoral, deltoide, bíceps, oblíquo, quadríceps, dorsal), fibras e volume; cor por quantidade de séries; aba nova "Recuperação".
+6. **Conquistas:** 21 voltam (secretas de treino, especiais de calistenia e dupla, marcos longos), reconstruídas pelo histórico com a data do registro que cumpriu cada uma. Nada existente muda; cópia de segurança antes de gravar.
+7. **Temas:** 13 → 11. Oceano unificado ao Clássico e Aurora ao Ametista (que passa a ser grátis). Quem usava recebe o tema novo e um aviso.
+
+---
+
 # MetaTreino 2027 RC 28.1 — Evolução visual completa (Etapa B, lotes B1–B6)
 
 Parte nova `9999-rc28-visual.js` + 4 linhas do `index.html`. Detalhes em `RELATORIO-RC28-FINAL.md` (lotes B1–B3 também em `RELATORIO-RC28-B1-B3.md`). Regras do Firestore: nada muda.
