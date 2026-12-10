@@ -109,11 +109,14 @@ async def main():
         h = await pg.evaluate("""(()=>{ const ex = __exL; const R = repRangeFor(ex.id); const d = 864e5; const antes = state.progress[ex.id];
           state.progress[ex.id] = [__t0 - 4*d, __t0].map(t=>({ date: t, sets:[{peso:40, reps:R.hi}, {peso:40, reps:R.hi}, {peso:40, reps:R.hi}] }));
           state.modules.lift.history.forEach(h=>{ h.rpe = h.rpe; }); mtProntidaoLimpa();
-          let h = null; try{ h = smartProgressionHint(ex.id); } finally { if(antes) state.progress[ex.id] = antes; else delete state.progress[ex.id]; } return h; })()""")
+          const P0 = window.mtProntidao; window.mtProntidao = ()=>({ nivel:'boa', tem:true, motivos:[], titulo:'', txt:'' });   // RC 29.1: isola a regra da RC 24 (a prontidão também seguraria)
+          let h = null; try{ h = smartProgressionHint(ex.id); } finally { window.mtProntidao = P0; if(antes) state.progress[ex.id] = antes; else delete state.progress[ex.id]; } return h; })()""")
         confere('treino no limite: a dica de "subir carga" vira "mantenha a carga hoje", com os números', h and h['cls'] != 'card-ok' and 'mantenha a carga' in h['txt'] and '6, 9, 10' in h['txt'], h)
-        h0 = await pg.evaluate("""(()=>{ const ex = __exL; const R = repRangeFor(ex.id); const d = 864e5; const antes = state.progress[ex.id]; const f = window.mtTreinoNoLimite; window.mtTreinoNoLimite = ()=>null;
+        h0 = await pg.evaluate("""(()=>{ const ex = __exL; const R = repRangeFor(ex.id); const d = 864e5; const antes = state.progress[ex.id]; const f = window.mtTreinoNoLimite; window.mtTreinoNoLimite = ()=>null; const C0 = window.cicloAtual; window.cicloAtual = ()=>null; const P0 = window.mtProntidao; window.mtProntidao = ()=>({ nivel:'boa', tem:true, motivos:[], titulo:'', txt:'' });
           state.progress[ex.id] = [__t0 - 4*d, __t0].map(t=>({ date: t, sets:[{peso:40, reps:R.hi}, {peso:40, reps:R.hi}, {peso:40, reps:R.hi}] }));
-          let h = null; try{ h = smartProgressionHint(ex.id); } finally { window.mtTreinoNoLimite = f; if(antes) state.progress[ex.id] = antes; else delete state.progress[ex.id]; } return h; })()""")
+          let h = null; try{ h = smartProgressionHint(ex.id); } finally { window.mtTreinoNoLimite = f; window.cicloAtual = C0; window.mtProntidao = P0; if(antes) state.progress[ex.id] = antes; else delete state.progress[ex.id]; } return h; })()""")
+        hp = await pg.evaluate("(()=>{ mtProntidaoLimpa(); return mtProntidao(); })()")
+        confere('RC 29.1: com 9 e 10 nas 2 últimas musculações, a prontidão também segura (coerência)', hp['nivel'] != 'boa', hp)
         confere('controle: sem o padrão do treino, a mesma dica mandaria subir (a RC 24 é que segura)', h0 and h0['cls'] == 'card-ok', h0)
         r = await pg.evaluate("(()=>{ Object.keys(localStorage).filter(k=>k.startsWith('mt_ma_')).forEach(k=>localStorage.removeItem(k)); return mtMaObservacao(true).map(o=>o.tipo); })()")
         confere('o Meta Assistente comenta o treino no limite', 'limite' in r, r)
