@@ -15,6 +15,7 @@ Guia para quem for mexer no app (você, outra IA ou outro desenvolvedor). Vale a
 | `manifest.json`, `icon*.png/svg` | Instalação como app. |
 | `fonte/` | Código-fonte do `app-plus.js` em partes + o script `montar.py`. Pode ficar no GitHub (não pesa para quem usa o app). |
 | `functions/`, `firebase.json` | Beta 40: Cloud Function de exclusão de contas pelo painel (opcional; exige plano Blaze): `firebase deploy --only functions`. Não precisam ir para a hospedagem do site. |
+| `conheca/` | RC 30.5: página pública de apresentação e vendas (metatreino.app/conheca). `index.html` (textos), `conheca.css`, `conheca.js`, **`config.js` (preços, pacotes, contato, Comunidade — o único arquivo a editar)**, `img/` (telas reais do app em WebP + `compartilhar.jpg` 1200×630 do WhatsApp/redes). Não usa nada do app além de `../icon*.png/svg` e `../manifest.json`; o `service-worker.js` deixa `/conheca` fora do cache. Teste: `testes/conheca.py`. |
 | `testes/` | Testes automáticos (Beta 33). Não precisam ser publicados. Veja "Testes" abaixo. |
 
 ## Montar e trocar a versão

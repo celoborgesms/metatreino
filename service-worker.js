@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.30.4';
+const APP_VERSION = '2027-rc.30.5';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -43,6 +43,9 @@ function guardavel(res) { return !!res && (res.ok || res.type === 'opaque'); }
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  // página de apresentação (metatreino.app/conheca): fica fora do cache do app — preços e textos mudam sem
+  // depender de uma versão nova do app, e o app nunca é servido no lugar dela
+  if (url.origin === self.location.origin && /^\/conheca(\/|$)/.test(url.pathname)) return;
   // só mexe em arquivos do próprio app e em scripts/fontes estáticas: NUNCA em Firestore/Auth (googleapis.com)
   const okHost = url.origin === self.location.origin || /(^|\.)gstatic\.com$/.test(url.hostname) || url.hostname === 'fonts.googleapis.com';
   if (!okHost) return;

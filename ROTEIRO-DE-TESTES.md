@@ -2,6 +2,19 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 0000000000000000. 2027 RC 30.5 — página de apresentação (no celular)
+Abrir **metatreino.app/conheca** no Chrome do Android e no Safari do iPhone (se tiver). Testar também com o app JÁ instalado.
+- P1. [ ] A página abre (não abre o app no lugar). Rodapé do app (Configurações › Ajuda e sobre): **MetaTreino 2027-rc.30.5**.
+- P2. [ ] Nada sai para os lados ao rolar; o menu ☰ abre, fecha e leva até cada parte.
+- P3. [ ] As fontes aparecem iguais às do app (no ambiente de preparação o Google Fonts estava bloqueado).
+- P4. [ ] Galeria "Veja por dentro": tocar em cada aba troca a tela.
+- P5. [ ] "Quero assinar": abre o WhatsApp do Painel Admin (Contato) com a mensagem do plano; sem WhatsApp no painel, abre o e-mail.
+- P6. [ ] Rodapé mostra o mesmo contato do Painel Admin.
+- P7. [ ] "Experimentar grátis", "Criar conta" e "Já tenho conta" abrem o app.
+- P8. [ ] Android: o botão "INSTALAR NESTE APARELHO" aparece (só em navegadores que oferecem) e instala o app; já instalado, não aparece.
+- P9. [ ] Mandar o link metatreino.app/conheca no WhatsApp: aparece a imagem de compartilhamento com título e descrição (o WhatsApp guarda a prévia; se não aparecer de primeira, testar com `?v=1` no fim).
+- P10. [ ] Mudar um preço em `conheca/config.js`, publicar e recarregar a página: o preço novo aparece sem atualizar o app.
+
 ## 000000000000000. 2027 RC 30.4 — fotos (versão definitiva, no celular)
 Antes: publicar `firestore-regras-completas-rc30.4.rules`. Os itens N1–N7 da RC 30.3 continuam valendo, com **48 horas** no lugar de 7 dias.
 - O1. [ ] Rodapé (Configurações › Ajuda e sobre): **MetaTreino 2027-rc.30.4**.

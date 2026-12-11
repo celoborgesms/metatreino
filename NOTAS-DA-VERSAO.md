@@ -1,3 +1,12 @@
+# MetaTreino 2027 RC 30.5 — página de apresentação (metatreino.app/conheca)
+
+O app não mudou por dentro. Regras do Firestore: as mesmas da 30.4. Detalhes: `RELATORIO-PAGINA-CONHECA.md`.
+1. Pasta nova `conheca/`: página pública de apresentação e planos em **https://metatreino.app/conheca/**.
+2. Preços, pacotes, contato e Comunidade da página se editam num lugar só: `conheca/config.js`. Pacote sem valor confirmado não aparece.
+3. `service-worker.js`: a página `/conheca` fica fora do cache do app (preço e texto atualizam sem nova versão do app; o app nunca é servido no lugar dela).
+
+---
+
 # MetaTreino 2027 RC 30.4 — fotos da Comunidade: versão definitiva
 
 Só a Comunidade mudou. Regras: `firestore-regras-completas-rc30.4.rules` (substitui a 30.3). Detalhes: `RELATORIO-RC30.4.md`.
