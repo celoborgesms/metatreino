@@ -7,7 +7,11 @@
 (function(){
   const eu = ()=>{ const u = firebase.auth().currentUser; return u ? { uid:u.uid, email:String(u.email||'').toLowerCase() } : null; };
   const G = p=>window.__mockGet(p);
-  function aut(){ const u = eu(); return !!u && !!u.email && (G('usuariosAutorizados/' + u.email) !== undefined || G('admins/' + u.email) !== undefined); }
+  // RC 30.1: e-mail verificado (ou conta interna), qualquer plano; não excluída nem suspensa
+  function aut(){ const u = eu(); if(!u || !u.email) return false; const cu = firebase.auth().currentUser || {};
+    if(!(cu.emailVerified === true || /@aluno[.]metatreino[.]app$/.test(u.email))) return false;
+    if(G('contasExcluidas/' + u.email) !== undefined) return false;
+    const ua = G('usuariosAutorizados/' + u.email); return !(ua && ua.bloqueado === true); }
   const txt = (v, max)=>typeof v === 'string' && v.length <= max;
   const bloqueou = (autor, uid)=>G(`perfis/${autor}/bloqueados/${uid}`) !== undefined;
   const podeLer = (p, uid)=>!!p && (p.autor === uid || (p.leitores||[]).includes(uid) || (p.publico === true && !bloqueou(p.autor, uid)));
@@ -24,8 +28,15 @@
     if(!ant || ant[campo] == null) return true;
     return ms(ant[campo]) < Date.now() - seg * 1000;
   }
+  // RC 30.3: fotos
+  const hoje = ()=>Math.floor(Date.now() / 86400000);
+  const VIDA = 48 * 3600e3;   // RC 30.4: foto vive 48 h
+  const imgOk = (v, max)=>typeof v === 'string' && v.length <= max && /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+  const fotosLigadas = ()=>{ const c = G('config/comunidade'); return !c || c.fotos !== false; };
+  function fotoContaOk(a, d){ if(!(d.fotoDia === hoje() && Number.isInteger(d.fotoN) && d.fotoN <= 5)) return false;
+    return (a && a.fotoDia === hoje() && d.fotoN === (a.fotoN || 0) + 1) || ((!a || a.fotoDia !== hoje()) && d.fotoN === 1); }
   const _antesL = window.__mockRegrasLeitura, _antesW = window.__mockRegras;
-  const SOCIAL = ['perfis','nomesUsuario','posts','limites'];
+  const SOCIAL = ['perfis','nomesUsuario','posts','limites','fotos','fotosVencem'];
   // ---------------- leitura ----------------
   window.__mockRegrasLeitura = function(tipo, path, q, ctx){
     const p = path.split('/'); const u = eu();
@@ -37,6 +48,12 @@
       if(p[0] === 'limites') return p[1] === uid ? null : 'limites de outro';
       if(p[0] === 'perfis' && p.length === 2) return (p[1] === uid || !bloqueou(p[1], uid)) ? null : 'perfil de quem te bloqueou';
       if(p[0] === 'perfis' && p[2] === 'seguidores') return (uid === p[1] || uid === p[3]) ? null : 'ler seguidor de outro';
+      if(p[0] === 'perfis' && p[2] === 'foto') return (uid === p[1] || !bloqueou(p[1], uid)) ? null : 'foto do perfil de quem te bloqueou';
+      if(p[0] === 'fotos'){ const f = G(path); if(f === undefined) return 'foto inexistente (resource nulo → negado)';
+        if(!fotosLigadas()) return 'fotos desligadas (config/comunidade)';
+        const m = ms(f.em); if(!(m != null && m > Date.now() - VIDA)) return 'foto vencida (48 h)';
+        return podeLer(G('posts/' + f.pid), uid) ? null : 'foto sem permissão'; }
+      if(p[0] === 'fotosVencem') return 'get no índice';
       if(p[0] === 'perfis' && p[2] === 'vitrine'){ if(uid === p[1]) return null; const P = G('perfis/' + p[1]); return (P && P.privado === false && !bloqueou(p[1], uid)) ? null : 'vitrine sem permissão'; }
       if(p[0] === 'perfis' && p.length >= 4) return uid === p[1] ? null : 'ler lista de outro';
       if(p[0] === 'posts' && p.length === 2){ const d = G(path); if(d === undefined) return 'post inexistente (no Firestore real a regra usa resource.data, que é nulo → negado)'; return podeLer(d, uid) ? null : 'post sem permissão'; }
@@ -45,6 +62,8 @@
     }
     const wh = (q && q.wh) || []; const tem = (c, op, v)=>wh.some(w=>w[0] === c && w[1] === op && JSON.stringify(w[2]) === JSON.stringify(v));
     if(p[0] === 'nomesUsuario' || p[0] === 'limites') return 'listar ' + p[0];
+    if(p[2] === 'foto' || p[0] === 'fotos') return 'listar fotos';
+    if(p[0] === 'fotosVencem') return lim && lim <= 20 ? null : 'índice sem limite <= 20';
     if(p[0] === 'perfis' && p.length === 1) return 'listar perfis (a busca é pelo @ exato)';
     if(p[0] === 'perfis'){
       if(uid !== p[1]) return 'listar lista de outro';
@@ -69,8 +88,10 @@
       const r = (ok, msg)=>ok ? null : msg + ' (' + it.path + ')';
       let e = null;
       if(p[0] === 'limites'){
-        if(apaga) e = r(p[1] === uid, 'apagar limites de outro');
-        else { const ks = cria ? Object.keys(d) : mudou(a, d); e = r(p[1] === uid && keysOnly(d, ['post','com']) && ks.every(k=>agoraServ(d[k])), 'limites forjados'); }
+        if(apaga) e = 'apagar limites (zeraria os contadores)';
+        else { const ks = cria ? Object.keys(d) : mudou(a, d);
+          e = r(p[1] === uid && keysOnly(d, ['post','com','fotoDia','fotoN','fotoUlt']) && ks.filter(k=>k === 'post' || k === 'com').every(k=>agoraServ(d[k]))
+            && (!ks.some(k=>k === 'fotoDia' || k === 'fotoN' || k === 'fotoUlt') || (fotoContaOk(cria ? null : a, d) && txt(d.fotoUlt, 40))), 'limites forjados'); }
       } else if(p[0] === 'nomesUsuario'){
         if(cria) e = r(nomeOk(p[1]) && keysOnly(d, ['uid']) && d.uid === uid, 'criar @');
         else if(apaga) e = r(a.uid === uid, 'apagar @ de outro');
@@ -104,7 +125,8 @@
       } else if(p[0] === 'posts' && p.length === 2){
         if(cria){
           const perf = ctx.antes('perfis/' + uid) || {};
-          e = r(d.autor === uid && keysOnly(d, ['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas'])
+          e = r(d.autor === uid && keysOnly(d, ['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas','fotoId'])
+            && (d.fotoId === undefined || txt(d.fotoId, 40))
             && ['musculacao','corrida','caminhada','bike'].includes(d.tipo) && txt(d.titulo, 80) && txt(d.legenda, 280) && txt(d.nome, 40) && txt(d.usuario, 20)
             && d.resumo && typeof d.resumo === 'object' && keysOnly(d.resumo, ['min','series','exercicios','nomes','km','ritmo','vel','rota'])
             && (d.resumo.rota === undefined || (Array.isArray(d.resumo.rota) && d.resumo.rota.length <= 400))
@@ -124,6 +146,20 @@
           const entra = !L0.includes(uid) && segueOk && ks.every(k=>k === 'leitores') && seteq(L1, L0.concat([uid])) && L1.length === L0.length + 1;
           e = r(nada || autor || curte || sai || entra, 'alterar post');
         }
+      } else if(p[0] === 'fotos'){
+        if(apaga){ const m = ms(a.em); e = r(a.autor === uid || (m != null && m < Date.now() - VIDA), 'apagar foto de outro'); }
+        else if(cria){ const post = ctx.depois('posts/' + d.pid) || {}, ld = ctx.depois('limites/' + uid) || {};
+          e = r(fotosLigadas() && keysOnly(d, ['img','em','pid','autor']) && d.autor === uid && agoraServ(d.em) && imgOk(d.img, 90000) && txt(d.pid, 60)
+            && post.autor === uid && post.fotoId === p[1] && ld.fotoUlt === p[1], 'gravar foto da publicação'); }
+        else e = 'alterar foto';
+      } else if(p[0] === 'fotosVencem'){
+        if(apaga){ const f = ctx.antes('fotos/' + p[1]); e = r(a.em < Date.now() - VIDA || f === undefined || f.autor === uid, 'apagar índice'); }
+        else if(cria){ const f = ctx.depois('fotos/' + p[1]) || {}; e = r(keysOnly(d, ['em']) && Number.isInteger(d.em) && Math.abs(d.em - Date.now()) < 300000 && f.autor === uid, 'gravar índice da foto'); }
+        else e = 'alterar índice';
+      } else if(p[0] === 'perfis' && p[2] === 'foto'){
+        if(apaga) e = r(uid === p[1], 'apagar foto de perfil de outro');
+        else e = r(uid === p[1] && p[3] === 'a' && ctx.antes('perfis/' + uid) !== undefined && keysOnly(d, ['img','em','h']) && imgOk(d.img, 16000)
+          && Number.isInteger(d.em) && txt(d.h, 20), 'gravar foto do perfil');
       } else if(p[0] === 'posts' && p[2] === 'comentarios'){
         const post = ctx.antes('posts/' + p[1]);
         if(cria) e = r(d.autor === uid && podeLer(post, uid) && keysOnly(d, ['autor','nome','usuario','texto','em']) && typeof d.texto === 'string' && d.texto.length >= 1 && d.texto.length <= 300 && txt(d.nome, 40) && txt(d.usuario, 20) && ehInt(d.em), 'comentar')

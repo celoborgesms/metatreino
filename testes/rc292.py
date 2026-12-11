@@ -35,7 +35,7 @@ USU = {
   'A': "{uid:'aluno1', email:'aluno1@example.com', displayName:'Aluno Teste', emailVerified:true}",
   'B': "{uid:'bia', email:'bia@example.com', displayName:'Bia', emailVerified:true}",
   'C': "{uid:'caio', email:'caio@example.com', displayName:'Caio', emailVerified:true}",
-  'U': "{uid:'intruso', email:'intruso@example.com', displayName:'Intruso', emailVerified:true}",
+  'U': "{uid:'intruso', email:'intruso@example.com', displayName:'Intruso', emailVerified:false}",
 }
 async def como(pg, k):
     await pg.evaluate(f"__mockTrocaUsuario({USU[k]}); MTC.cacheEm = 0; MTC.carregado = false; MTC.perfil = null; MTC.ultComentario = 0; 1")
@@ -112,7 +112,7 @@ async def main():
         conf('C1 Perfil: foto/nome, comunidade, nível; engrenagem e comunidade no topo', S['gear'] and S['com'] and S['head'] and S['evo'] and S['social'], S)
         conf('C2 Perfil sem opções de configuração e sem peso (antes 2.200 px de tela)', S['linhas'] == 0 and not S['corpoNoPerfil'] and S['alturaPerfil'] < 900, S)
         await js(pg, "document.getElementById('pf-bt-cfg').click(); 1", 600)
-        S = await js(pg, """(()=>{ const sec = [...document.querySelectorAll('#cfg-vista .cfg-sec')].filter(s=>!s.hidden).map(s=>s.id.replace('cfg-s-',''));
+        S = await js(pg, """(()=>{ const sec = [...document.querySelectorAll('#cfg-vista .cfg-sec')].map(s=>s.id.replace('cfg-s-','')).filter(k=>k !== 'adm');   /* RC 30.2: cada categoria abre a própria tela */
              const em = (sel, k)=>{ const e = document.querySelector(sel); return !!(e && e.closest('#cfg-l-' + k)); };
              return { vista: document.getElementById('scr-profile').dataset.vista, sec,
                conta: em('#pf-sair','conta') && em('#pf-pass-row','conta') && !!document.querySelector('#cfg-l-conta #pf-trial'),
@@ -122,7 +122,7 @@ async def main():
                assist: em('#cfg-persona-row','assistente'), priv: em('#cfg-social','privacidade'),
                dados: em('[onclick="arqRelatorio()"]','dados') && em('[onclick*="\\'backup\\'"]','dados') && !!document.querySelector('#cfg-l-dados [onclick*="delete-account"]'),
                ajuda: !!document.querySelector('#cfg-l-ajuda .pf-ajuda') && /MetaTreino/.test(document.getElementById('cfg-l-ajuda').innerText),
-               indice: document.querySelectorAll('#cfg-vista .cfg-indice button:not([hidden])').length,
+               indice: [...document.querySelectorAll('#cfg-menu .cfg-item')].filter(e=>e.offsetParent).length,
                fab: getComputedStyle(document.getElementById('ma-fab')).display }; })()""")
         conf('C3 engrenagem abre as Configurações com 8 categorias', S['vista'] == 'cfg' and len(S['sec']) == 8 and S['indice'] == 8, S)
         conf('C4 Conta: plano, dados, login, senha e sair', S['conta'], S)
@@ -131,7 +131,7 @@ async def main():
         conf('C7 Meta Assistente, Privacidade, Seus dados (com excluir conta) e Ajuda', S['assist'] and S['priv'] and S['dados'] and S['ajuda'], S)
         conf('C8 balão do assistente some dentro das Configurações (não cobre as opções)', S['fab'] == 'none', S)
         S = await js(pg, """(()=>{ const ids = [...document.querySelectorAll('#scr-profile [id]')].map(e=>e.id); const d = ids.filter((x,i)=>ids.indexOf(x) !== i);
-             const linhas = [...document.querySelectorAll('#cfg-vista .list-row, #cfg-vista .pf-toggle-row')].filter(e=>e.offsetParent && e.textContent.trim()).map(e=>e.textContent.replace(/\\s+/g,' ').trim());
+             const linhas = [...document.querySelectorAll('#cfg-vista .cfg-sec:not(#cfg-s-adm) .list-row, #cfg-vista .cfg-sec:not(#cfg-s-adm) .pf-toggle-row')].filter(e=>!e.closest('.pf-velho,.pf-fora,[hidden]:not(.cfg-sec)') && e.textContent.trim()).map(e=>e.textContent.replace(/\\s+/g,' ').trim());
              const rep = linhas.filter((x,i)=>linhas.indexOf(x) !== i); return { d, rep, n: linhas.length }; })()""")
         conf('C9 nenhuma opção repetida e nenhum id duplicado', not S['d'] and not S['rep'] and S['n'] >= 20, S)
         S = await js(pg, "document.getElementById('pf-pain-row').click(); !!document.getElementById('modal-back').classList.contains('on')", 500)
@@ -181,7 +181,7 @@ async def main():
         r = await aguarda(pg, "socCriarPerfil('caio_c', 'Caio', true)"); conf('S3b C cria com outro @', r['e'] is None, r)
         await como(pg, 'U'); r = await aguarda(pg, "socBuscar('ana_a')")
         r2 = await aguarda(pg, "socCriarPerfil('intruso', 'X', false)")
-        conf('S4 conta logada mas NÃO autorizada no app não lê nem cria nada', 'permission' in str(r['e']) and 'permission' in str(r2['e']), (r, r2))
+        conf('S4 conta logada com e-mail NÃO verificado não lê nem cria nada (RC 30.1: plano Gratuito usa; ver rc30 B12)', 'permission' in str(r['e']) and 'permission' in str(r2['e']), (r, r2))
         await como(pg, 'B'); r = await aguarda(pg, "socBuscar('ana_a')")   # RC 30: busca pelo @ exato
         conf('S5 busca pelo @ encontra (só nome, @, nível e privado)', r['e'] is None and len(r['r']) == 1 and set(r['r'][0].keys()) <= {'uid','nome','usuario','usuarioMin','privado','nivel','titulo','criadoEm','atualizadoEm'}, r)
         r = await aguarda(pg, "socSeguir('aluno1')"); conf('S6 B segue A (privado) → pedido pendente', r['r'] == 'pendente', r)

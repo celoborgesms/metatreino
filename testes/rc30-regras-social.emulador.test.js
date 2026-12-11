@@ -1,4 +1,4 @@
-// MetaTreino RC 30 — teste das REGRAS REAIS da comunidade (firestore.rules.social-rc30) no EMULADOR OFICIAL do Firebase.
+// MetaTreino RC 30.4 — teste das REGRAS REAIS da comunidade (firestore.rules.social-rc30) no EMULADOR OFICIAL do Firebase.
 // NÃO foi executado na preparação da RC 30: o ambiente de preparação não consegue baixar o emulador (o download vem
 // de storage.googleapis.com, bloqueado lá). Os mesmos cenários rodaram só contra um MODELO em JavaScript das regras
 // (testes/rc18-kit/regras-social.js) — isso NÃO valida as regras. Só este teste valida.
@@ -47,11 +47,21 @@ function suite(nome, regras){
     beforeEach(async () => { await env.clearFirestore(); await semeia(env); });
     after(async () => { await env.cleanup(); });
 
-    it('conta logada mas não autorizada não lê nem grava', async () => {
-      const db = como('intruso');
-      await assertFails(getDoc(doc(db, 'perfis', 'bia')));
-      await assertFails(getDoc(doc(db, 'posts', 'p2')));
-      await assertFails(setDoc(doc(db, 'nomesUsuario', 'intruso'), { uid: 'intruso' }));
+    it('plano Gratuito (sem documento em usuariosAutorizados) USA a comunidade; e-mail não verificado, conta excluída e suspensa não', async () => {
+      const gratis = env.authenticatedContext('gratis', { email: 'gratis@exemplo.com', email_verified: true }).firestore();
+      await assertSucceeds(getDoc(doc(gratis, 'perfis', 'bia')));
+      await assertSucceeds(setDoc(doc(gratis, 'nomesUsuario', 'gratis_g'), { uid: 'gratis' }));
+      const naoVerif = env.authenticatedContext('intruso', { email: U.intruso, email_verified: false }).firestore();
+      await assertFails(getDoc(doc(naoVerif, 'perfis', 'bia')));
+      await assertFails(setDoc(doc(naoVerif, 'nomesUsuario', 'intruso'), { uid: 'intruso' }));
+      await env.withSecurityRulesDisabled(async c => {
+        await setDoc(doc(c.firestore(), 'contasExcluidas', 'exc@exemplo.com'), { em: 1 });
+        await setDoc(doc(c.firestore(), 'usuariosAutorizados', 'susp@exemplo.com'), { plano: 'premium', bloqueado: true });
+      });
+      const exc = env.authenticatedContext('exc', { email: 'exc@exemplo.com', email_verified: true }).firestore();
+      const susp = env.authenticatedContext('susp', { email: 'susp@exemplo.com', email_verified: true }).firestore();
+      await assertFails(getDoc(doc(exc, 'posts', 'p2')));
+      await assertFails(getDoc(doc(susp, 'posts', 'p2')));
     });
     it('BLOQUEIO vale nas consultas diretas: bloqueado não abre, não lista, não lê a vitrine nem comentários', async () => {
       await assertSucceeds(setDoc(doc(como('bia'), 'perfis', 'bia', 'bloqueados', 'caio'), { em: Date.now() }));
@@ -127,6 +137,69 @@ function suite(nome, regras){
       await env.withSecurityRulesDisabled(async x => setDoc(doc(x.firestore(), 'posts', 'p1', 'comentarios', 'c9'), { autor: 'bia', nome: 'Bia', usuario: 'bia_b', texto: 'ok', em: 1 }));
       await assertFails(updateDoc(doc(como('bia'), 'posts', 'p1', 'comentarios', 'c9'), { texto: 'editado' }));
       await assertSucceeds(deleteDoc(doc(como('ana'), 'posts', 'p1', 'comentarios', 'c9')));
+    });
+    it('RC 30.4 FOTOS: lote completo, máx. 5/dia, tamanho, só base64, 48 h, quem lê, limpeza por qualquer conta, interruptor', async () => {
+      const hoje = Math.floor(Date.now() / 86400000);
+      const IMG = 'data:image/webp;base64,' + 'A'.repeat(1000);
+      // publicação + foto + índice + contador, no mesmo lote (como o app faz)
+      const comFoto = async (db, pid, fid, n, img, extra) => { const b = writeBatch(db);
+        b.set(doc(db, 'limites', 'ana'), Object.assign({ post: serverTimestamp(), fotoDia: hoje, fotoN: n, fotoUlt: fid }, extra || {}), { merge: true });
+        b.set(doc(db, 'posts', pid), post('ana', { fotoId: fid }));
+        b.set(doc(db, 'fotos', fid), { img: img || IMG, em: serverTimestamp(), pid, autor: 'ana' });
+        b.set(doc(db, 'fotosVencem', fid), { em: Date.now() }); return b.commit(); };
+      const zera = (dados) => env.withSecurityRulesDisabled(async c => setDoc(doc(c.firestore(), 'limites', 'ana'), dados));
+      const a = como('ana');
+      await assertSucceeds(comFoto(a, 'p1', 'f1', 1));
+      // foto avulsa sem o contador (fotoUlt) mudar: recusada
+      await zera({ fotoDia: hoje, fotoN: 1, fotoUlt: 'f1' });
+      await assertFails(setDoc(doc(a, 'fotos', 'f9'), { img: IMG, em: serverTimestamp(), pid: 'p1', autor: 'ana' }));
+      // contador pulando (1 → 3): recusado; 6ª do dia: recusada
+      await assertFails(comFoto(a, 'p2', 'f2', 3));
+      await zera({ fotoDia: hoje, fotoN: 5, fotoUlt: 'x' });
+      await assertFails(comFoto(a, 'p6', 'f6', 6));
+      // tamanho, tipo e conteúdo (aspas/código dentro da "imagem")
+      await zera({ fotoDia: hoje - 1, fotoN: 5, fotoUlt: 'x' });
+      await assertFails(comFoto(a, 'g1', 'h1', 1, 'data:image/webp;base64,' + 'A'.repeat(95000)));
+      await assertFails(comFoto(a, 'g2', 'h2', 1, 'data:text/html;base64,PHNjcmlwdD4='));
+      await assertFails(comFoto(a, 'g3', 'h3', 1, 'data:image/jpeg;base64,AAAA" onerror="alert(1)'));
+      await assertSucceeds(comFoto(a, 'g4', 'h4', 1));   // dia novo: conta volta a 1
+      // limites não podem ser apagados; foto de outra autora não pode ser criada
+      await assertFails(deleteDoc(doc(a, 'limites', 'ana')));
+      // leitura: bia (leitora) sim; caio não; ninguém lista
+      await env.withSecurityRulesDisabled(async c => { const f = c.firestore();
+        await setDoc(doc(f, 'posts', 'pf'), post('ana', { leitores: ['bia'], fotoId: 'ff' }));
+        await setDoc(doc(f, 'fotos', 'ff'), { img: IMG, em: Timestamp.now(), pid: 'pf', autor: 'ana' });
+        await setDoc(doc(f, 'fotosVencem', 'ff'), { em: Date.now() });
+        await setDoc(doc(f, 'posts', 'pv'), post('ana', { leitores: ['bia'], fotoId: 'fv' }));
+        await setDoc(doc(f, 'fotos', 'fv'), { img: IMG, em: Timestamp.fromMillis(Date.now() - 49 * 3600000), pid: 'pv', autor: 'ana' });
+        await setDoc(doc(f, 'fotosVencem', 'fv'), { em: Date.now() - 49 * 3600000 }); });
+      await assertSucceeds(getDoc(doc(como('bia'), 'fotos', 'ff')));
+      await assertFails(getDoc(doc(como('caio'), 'fotos', 'ff')));
+      await assertFails(getDocs(query(collection(como('bia'), 'fotos'), limit(5))));
+      await assertFails(deleteDoc(doc(como('bia'), 'fotos', 'ff')));            // não venceu e não é a autora
+      // vencida (49 h): ninguém lê; QUALQUER conta da comunidade lista o índice e apaga foto + índice
+      await assertFails(getDoc(doc(como('bia'), 'fotos', 'fv')));
+      const c = como('caio');
+      const q = await assertSucceeds(getDocs(query(collection(c, 'fotosVencem'), where('em', '<', Date.now() - 48 * 3600000), limit(20))));
+      assert.ok(q.docs.some(d => d.id === 'fv'));
+      await assertFails(getDocs(query(collection(c, 'fotosVencem'), limit(50))));   // sem limite pequeno: recusado
+      const b = writeBatch(c); b.delete(doc(c, 'fotos', 'fv')); b.delete(doc(c, 'fotosVencem', 'fv'));
+      await assertSucceeds(b.commit());
+      await assertFails(deleteDoc(doc(c, 'fotosVencem', 'ff')));                // índice de foto viva: não
+      // interruptor: config/comunidade { fotos:false } recusa envio e leitura
+      await env.withSecurityRulesDisabled(async x => setDoc(doc(x.firestore(), 'config', 'comunidade'), { fotos: false }));
+      await assertFails(getDoc(doc(como('bia'), 'fotos', 'ff')));
+      await zera({ fotoDia: hoje - 1, fotoN: 1, fotoUlt: 'x' });
+      await assertFails(comFoto(a, 'k1', 'k1f', 1));
+      await env.withSecurityRulesDisabled(async x => deleteDoc(doc(x.firestore(), 'config', 'comunidade')));
+      // foto do perfil: dona grava (≤ 16 mil, só base64), todos veem; bloqueado não
+      await assertSucceeds(setDoc(doc(como('bia'), 'perfis', 'bia', 'foto', 'a'), { img: IMG, em: Date.now(), h: 'x1' }));
+      await assertFails(setDoc(doc(como('bia'), 'perfis', 'bia', 'foto', 'a'), { img: 'data:image/webp;base64,' + 'A'.repeat(20000), em: Date.now(), h: 'x2' }));
+      await assertFails(setDoc(doc(como('bia'), 'perfis', 'bia', 'foto', 'a'), { img: 'data:image/webp;base64,AA")', em: Date.now(), h: 'x2' }));
+      await assertFails(setDoc(doc(como('caio'), 'perfis', 'bia', 'foto', 'a'), { img: IMG, em: Date.now(), h: 'x3' }));
+      await assertSucceeds(getDoc(doc(como('ana'), 'perfis', 'bia', 'foto', 'a')));
+      await assertSucceeds(setDoc(doc(como('bia'), 'perfis', 'bia', 'bloqueados', 'caio'), { em: Date.now() }));
+      await assertFails(getDoc(doc(como('caio'), 'perfis', 'bia', 'foto', 'a')));
     });
     it('o documento privado do aluno continua fechado', async () => {
       await env.withSecurityRulesDisabled(async c => setDoc(doc(c.firestore(), 'usuarios', 'ana'), { peso: 80 }));

@@ -26,16 +26,22 @@ const PF_ICO = {
 };
 const _pfSvg = (k, c)=>`<svg class="${c||'pf-ic'}" viewBox="0 0 24 24" aria-hidden="true">${PF_ICO[k] || (typeof MTC_ICO !== 'undefined' ? MTC_ICO[k] : '')}</svg>`;
 const CFG_SECOES = [
-  { k:'conta',       t:'Conta',                       d:'plano, dados pessoais, login e senha' },
-  { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina' },
-  { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas' },
-  { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos' },
-  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa' },
-  { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios' },
-  { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão' },
-  { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade e termos' },
-  { k:'adm',         t:'Administração',               d:'só para quem administra', adm:true }
+  { k:'conta',       t:'Conta',                       d:'plano, dados pessoais, login e senha',          g:1, cor:'#4f46e5' },
+  { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
+  { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
+  { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
+  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
+  { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
+  { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão',  g:3, cor:'#475569' },
+  { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade, termos e versão', g:4, cor:'#b45309' },
+  { k:'adm',         t:'Administração',               d:'só para quem administra', adm:true,             g:5, cor:'#dc2626' }
 ];
+// RC 30.2: a primeira tela das Configurações é só a lista de categorias, em grupos (como as Configurações do
+// Android); cada categoria abre a própria tela. O conteúdo de cada categoria é o mesmo de antes.
+function _cfgMenuHTML(){
+  const grupos = [...new Set(CFG_SECOES.map(s=>s.g))];
+  return grupos.map(g=>`<div class="cfg-grupo" data-g="${g}">${CFG_SECOES.filter(s=>s.g === g).map(s=>`<button type="button" class="cfg-item" data-k="${s.k}" ${s.adm ? 'hidden' : ''} onclick="cfgIr('${s.k}')"><span class="cfg-bola" style="background:${s.cor}">${_pfSvg(s.k)}</span><span class="cfg-txt"><b>${s.t}</b><small>${s.d}</small></span>${_pfSvg('seta', 'pf-ic cfg-seta')}</button>`).join('')}</div>`).join('');
+}
 // linhas que já existiam (mesmos ids e funções) → seção nova. A ordem aqui é a ordem na tela.
 const CFG_MAPA = {
   conta:      [()=>{ const t = $('pf-trial'); return t && t.closest('.card'); }, '[onclick*="edit-profile"]', '#formas-row', '#pf-pass-row', '#pf-sair'],
@@ -73,9 +79,9 @@ function pfEstrutura(){
   }
   if(!$('cfg-vista')){
     const cv = document.createElement('div'); cv.id = 'cfg-vista'; cv.hidden = true;
-    cv.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" aria-label="Voltar ao perfil" onclick="pfVista('pf')">${_pfSvg('voltar')}</button><h2>Configurações</h2></div>
-      <nav class="cfg-indice" aria-label="Categorias">${CFG_SECOES.map(s=>`<button type="button" data-k="${s.k}" ${s.adm ? 'hidden' : ''} onclick="cfgIr('${s.k}')">${_pfSvg(s.k)}<span>${s.t}</span></button>`).join('')}</nav>
-      ${CFG_SECOES.map(s=>`<section class="cfg-sec" id="cfg-s-${s.k}" ${s.adm ? 'hidden' : ''}><h3 class="cfg-t">${_pfSvg(s.k)}<span>${s.t}</span></h3><div class="cfg-lista" id="cfg-l-${s.k}"></div></section>`).join('')}`;
+    cv.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" id="cfg-voltar" aria-label="Voltar" onclick="cfgVoltar()">${_pfSvg('voltar')}</button><h2 id="cfg-titulo">Configurações</h2></div>
+      <nav class="cfg-menu" id="cfg-menu" aria-label="Categorias">${_cfgMenuHTML()}</nav>
+      ${CFG_SECOES.map(s=>`<section class="cfg-sec" id="cfg-s-${s.k}" hidden><h3 class="cfg-t">${_pfSvg(s.k)}<span>${s.t}</span></h3><div class="cfg-lista" id="cfg-l-${s.k}"></div></section>`).join('')}`;
     wrap.appendChild(cv);
   }
   if(!$('com-vista')){
@@ -117,7 +123,9 @@ function cfgOrganiza(){
   const av = $('cfg-l-dados') && $('cfg-l-dados').querySelector('.pf-av'); if(av) av.classList.add('cfg-av');
   // administração só para quem é
   const adm = !!(state && state.user && state.user.isAdmin);
-  const sa = $('cfg-s-adm'); if(sa) sa.hidden = !adm; const ia = document.querySelector('.cfg-indice [data-k="adm"]'); if(ia) ia.hidden = !adm;
+  const ia = document.querySelector('#cfg-menu [data-k="adm"]'); if(ia) ia.hidden = !adm;
+  if(_cfgSec === 'adm' && !adm) _cfgSec = null;
+  cfgAplica();
   try{ const t = $('theme-row'); const sp = t && t.querySelectorAll('span')[1]; if(sp && sp.textContent !== 'Tema e cores') sp.textContent = 'Tema e cores'; }catch(e){}
   cfgValores();
 }
@@ -141,7 +149,37 @@ async function cfgSocial(){
     <div class="list-row danger" onclick="socUiSairDaComunidade()"><span>🗑️</span> <span>Apagar meu perfil da comunidade</span></div>`;
 }
 function cfgRender(){ cfgOrganiza(); cfgSocial(); }
-function cfgIr(k){ const s = $('cfg-s-' + k); if(s) s.scrollIntoView({ behavior:'smooth', block:'start' }); }
+let _cfgSec = null;   // categoria aberta (null = lista de categorias)
+function cfgAplica(){
+  const menu = $('cfg-menu'); if(!menu) return;
+  menu.hidden = !!_cfgSec;
+  CFG_SECOES.forEach(s=>{ const el = $('cfg-s-' + s.k); if(el) el.hidden = _cfgSec !== s.k; });
+  const sec = CFG_SECOES.find(s=>s.k === _cfgSec);
+  const t = $('cfg-titulo'); if(t) t.textContent = sec ? sec.t : 'Configurações';
+  const v = $('cfg-voltar'); if(v) v.setAttribute('aria-label', sec ? 'Voltar às configurações' : 'Voltar ao perfil');
+  const cv = $('cfg-vista'); if(cv) cv.dataset.sec = _cfgSec || '';
+}
+function _cfgTopo(){ try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); } }
+// abre uma categoria (com registro no histórico: o voltar do Android volta para a lista)
+function cfgIr(k, semHistorico){
+  if(!CFG_SECOES.some(s=>s.k === k)) return;
+  if(_pfVistaAtual !== 'cfg') pfVista('cfg');
+  _cfgSec = k; cfgAplica(); _cfgTopo();
+  if(!semHistorico) try{ if(history.state && history.state.cfgSec) history.replaceState({ mtPfVista:'cfg', cfgSec:k }, ''); else history.pushState({ mtPfVista:'cfg', cfgSec:k }, ''); }catch(e){}
+}
+function cfgMenu(){ _cfgSec = null; cfgAplica(); _cfgTopo(); }
+// seta do topo: dentro de uma categoria volta para a lista; na lista volta para o Perfil
+function cfgVoltar(){
+  if(_cfgSec){ if(history.state && history.state.cfgSec) history.back(); else cfgMenu(); return; }
+  pfVista('pf');
+}
+window.addEventListener('popstate', ()=>{
+  if(_pfVistaAtual !== 'cfg') return;
+  const back = $('modal-back'); if(back && back.classList.contains('on')) return;     // janela aberta: a janela fecha primeiro
+  const st = history.state || {};
+  if(st.mtPfVista === 'cfg' && st.cfgSec){ if(st.cfgSec !== _cfgSec){ _cfgSec = st.cfgSec; cfgAplica(); _cfgTopo(); } }
+  else if(_cfgSec){ cfgMenu(); }
+});
 
 // ---------------- vistas ----------------
 let _pfVistaAtual = 'pf';
@@ -153,11 +191,11 @@ function pfVista(v){
   scr.dataset.vista = v;
   $('pf-vista').hidden = v !== 'pf'; $('cfg-vista').hidden = v !== 'cfg'; $('com-vista').hidden = v !== 'com';
   document.documentElement.classList.toggle('pf-subvista', v !== 'pf');
-  if(v === 'cfg') cfgRender();
+  if(v === 'cfg'){ if(antes !== 'cfg') _cfgSec = null; cfgRender(); cfgAplica(); }
   if(v === 'pf') try{ pfRenderSocial(); }catch(e){}
   try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); }
   // Voltar do Android: um registro no histórico para cada vista aberta
-  try{ if(v !== 'pf' && !(history.state && history.state.mtPfVista)) history.pushState({ mtPfVista:v }, ''); else if(v !== 'pf') history.replaceState({ mtPfVista:v }, ''); else if(antes !== 'pf' && history.state && history.state.mtPfVista && !window.__pfVoltando) history.back(); }catch(e){}
+  try{ if(v !== 'pf' && !(history.state && history.state.mtPfVista)) history.pushState({ mtPfVista:v }, ''); else if(v !== 'pf') history.replaceState({ mtPfVista:v }, ''); else if(antes !== 'pf' && history.state && history.state.mtPfVista && !window.__pfVoltando) history.go(history.state.cfgSec ? -2 : -1); }catch(e){}
 }
 window.addEventListener('popstate', ()=>{
   if(_pfVistaAtual === 'pf') return;
@@ -261,9 +299,24 @@ html.pf-subvista #scr-profile .wrap > .brand{display:none}
 .pf-convite>span{flex:1;display:flex;flex-direction:column}.pf-convite small{color:var(--text-dim);font-size:12.5px}.pf-convite>.pf-ic:first-child{color:var(--primary)}
 html.pf-subvista #ma-fab,html.pf-subvista #fab-bubble{display:none!important}
 #scr-profile #cfg-vista,#scr-profile #com-vista{padding-bottom:40px}.pf-bts .btn{padding:10px 8px;font-size:13.5px;width:100%}
-.cfg-indice{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px}
-.cfg-indice button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;min-height:64px}
-.cfg-indice .pf-ic{color:var(--primary)}
+/* RC 30.2: lista de categorias em grupos (estilo das Configurações do Android) */
+.cfg-menu{display:flex;flex-direction:column;gap:14px;margin:0 0 8px}
+.cfg-grupo{display:flex;flex-direction:column;gap:2px}
+.cfg-item{display:flex;align-items:center;gap:14px;width:100%;padding:14px 14px 14px 12px;border:0;border-radius:6px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;min-height:64px;box-sizing:border-box}
+.cfg-grupo > .cfg-item:not([hidden]):first-child,.cfg-grupo > .cfg-item:first-of-type{border-top-left-radius:22px;border-top-right-radius:22px}
+.cfg-grupo > .cfg-item:last-child{border-bottom-left-radius:22px;border-bottom-right-radius:22px}
+.cfg-item:active{filter:brightness(.94)}
+[data-theme="amoled"] .cfg-item{background:#141414}
+.cfg-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cfg-bola{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;color:#fff}
+.cfg-bola .pf-ic{width:21px;height:21px;stroke:#fff}
+.cfg-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cfg-txt b{font-size:16px;font-weight:600;line-height:1.25}
+.cfg-txt small{font-size:13px;color:var(--text-dim);line-height:1.35}
+.cfg-seta{width:18px;height:18px;color:var(--text-mute);flex:0 0 auto}
+.cfg-grupo:not(:has(.cfg-item:not([hidden]))){display:none}
+#cfg-vista[data-sec] .cfg-sec > .cfg-t{display:none}
+#cfg-vista .cfg-sec{margin-top:2px}
 .cfg-sec{margin:0 0 16px;scroll-margin-top:12px}
 .cfg-t{display:flex;align-items:center;gap:8px;margin:0 0 8px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);font-weight:800}
 .cfg-t .pf-ic{width:17px;height:17px}
@@ -284,7 +337,6 @@ html.pf-subvista #ma-fab,html.pf-subvista #fab-bubble{display:none!important}
 #pf-corpo-sec .pf-corpo-t{margin-top:18px}
 #home-personalizar,#perf-personalizar{display:none!important}
 html.mt-desk #scr-profile .wrap{column-count:1!important;max-width:780px}
-html.mt-desk #cfg-vista .cfg-indice{grid-template-columns:repeat(8,1fr)}
-@media (max-width:370px){ .cfg-indice{grid-template-columns:repeat(4,1fr);gap:4px} .cfg-indice button{font-size:10.5px;padding:8px 2px} }`;
+@media (max-width:370px){ .cfg-item{gap:12px;padding:12px 10px} .cfg-bola{width:36px;height:36px} .cfg-txt b{font-size:15px} .cfg-txt small{font-size:12.5px} }`;
 document.head.appendChild(s); })();
-Object.assign(window, { pfVista, pfEstrutura, cfgOrganiza, cfgRender, cfgIr, cfgSocial, pfRenderSocial, pfCorpoMove, pfCorpoAtualiza, pfIrCorpo });
+Object.assign(window, { pfVista, pfEstrutura, cfgOrganiza, cfgRender, cfgIr, cfgMenu, cfgVoltar, cfgAplica, cfgSocial, pfRenderSocial, pfCorpoMove, pfCorpoAtualiza, pfIrCorpo });

@@ -76,6 +76,14 @@ async def main():
         conf('B9 ao bloquear, C sai da lista de leitores de todas as publicações (no mesmo lote)', r['r'] and not any(r['r']), r)
         await como(pg, 'C'); r = await aguarda(pg, "socFeed().then(F=>F.filter(p=>p.autor==='aluno1').length)")
         conf('B10 o feed do bloqueado não traz mais nada de quem bloqueou', r['r'] == 0, r)
+        # RC 30.1: plano Gratuito (sem documento em usuariosAutorizados) usa a comunidade; e-mail não verificado e conta suspensa não
+        await pg.evaluate("__mockTrocaUsuario({uid:'gratis', email:'gratis@example.com', displayName:'Gratis', emailVerified:true}); MTC.carregado = false; MTC.perfil = null; 1")
+        r1 = await aguarda(pg, "socCarregar(true).then(()=>socCriarPerfil('gratis_g','Gratis',true)).then(p=>p.usuario)")
+        await pg.evaluate("__mockTrocaUsuario({uid:'nv', email:'nv@example.com', displayName:'NV', emailVerified:false}); MTC.carregado = false; MTC.perfil = null; 1")
+        r2 = await aguarda(pg, "db.collection('nomesUsuario').doc('nv_n').set({ uid:'nv' }).then(()=>'ok')")
+        await pg.evaluate("__mockSet('usuariosAutorizados/susp@example.com', { plano:'premium', bloqueado:true }); __mockTrocaUsuario({uid:'susp', email:'susp@example.com', displayName:'S', emailVerified:true}); 1")
+        r3 = await aguarda(pg, f"db.collection('posts').doc('{pidB}').get().then(d=>d.exists)")
+        conf('B12 plano Gratuito usa a comunidade; e-mail não verificado e conta suspensa não', r1['r'] == 'gratis_g' and perm(r2) and perm(r3), (r1, r2, r3))
         conf('B11 sem erros de página', not pg._err, pg._err)
         await ctx.close()
 
@@ -137,11 +145,11 @@ async def main():
         await como(pg, 'B')
         await aguarda(pg, f"socComentar('{pidA}', 'oi da Bia')"); await aguarda(pg, f"socCurtir('{pidA}', true)")
         r = await aguarda(pg, "socApagarTudo().then(()=>1)")
-        fs = await pg.evaluate("Object.keys(__mockFS).filter(k=>/^(perfis\\/bia|nomesUsuario\\/bia_b|limites\\/bia)/.test(k) || (/^posts\\//.test(k) && (__mockFS[k]||{}).autor === 'bia'))")
+        fs = await pg.evaluate("Object.keys(__mockFS).filter(k=>/^(perfis\\/bia|nomesUsuario\\/bia_b)/.test(k) || (/^posts\\//.test(k) && (__mockFS[k]||{}).autor === 'bia'))")
         coms = await pg.evaluate(f"Object.keys(__mockFS).filter(k=>k.startsWith('posts/{pidA}/comentarios/')).length")
         curt = await pg.evaluate(f"(__mockFS['posts/{pidA}']||{{}}).curtidas")
         seg = await pg.evaluate("Object.keys(__mockFS).filter(k=>k === 'perfis/aluno1/seguidores/bia')")
-        conf('N5 sair da comunidade apaga perfil, @, publicações, limites, comentários feitos nos outros e curtidas', r['r'] == 1 and fs == [] and coms == 0 and curt == [] and seg == [], (fs, coms, curt, seg))
+        conf('N5 sair da comunidade apaga perfil, @, publicações, comentários feitos nos outros e curtidas (RC 30.3: o contador de limites fica)', r['r'] == 1 and fs == [] and coms == 0 and curt == [] and seg == [], (fs, coms, curt, seg))
         await como(pg, 'A')
         r = await aguarda(pg, "socListas(true).then(L=>socLimpaSeguindo(L.seguindo)).then(n=>socListas(true).then(L=>({ n, seguindo:L.seguindo.length })))")
         conf('N6 o "seguindo" que apontava para quem saiu é limpo (sem referência quebrada)', r['r'] == {'n':1, 'seguindo':0}, r)
@@ -237,8 +245,10 @@ async def main():
         for w in (360, 375, 390):
             ctx, pg = await pagina(b, largura=w)
             await js(pg, "applyTheme('claro'); goTab('profile'); pfVista('cfg'); 1", 1500)
-            S = await js(pg, """(()=>{ const linhas = [...document.querySelectorAll('#cfg-vista .cfg-lista > .list-row, #cfg-vista #cfg-social > .list-row, #cfg-vista .cfg-lista > .btn')].filter(e=>e.offsetParent && !e.classList.contains('danger') && e.id !== 'pf-cancel-run');   // ação destrutiva secundária: menor e apagada de propósito
-              const cores = new Set(linhas.map(e=>getComputedStyle(e).color)); const tam = new Set(linhas.map(e=>getComputedStyle(e).fontSize));
+            # RC 30.2: cada categoria abre a própria tela — abre uma por uma e junta as linhas visíveis
+            await js(pg, "window.__lin = []; ['conta','treino','aparencia','sons','assistente','privacidade','dados','ajuda'].forEach(k=>{ cfgIr(k, true); window.__lin.push(...[...document.querySelectorAll('#cfg-s-' + k + ' .cfg-lista > .list-row, #cfg-s-' + k + ' #cfg-social > .list-row, #cfg-s-' + k + ' .cfg-lista > .btn')].filter(e=>e.offsetParent).map(e=>({ c:getComputedStyle(e).color, f:getComputedStyle(e).fontSize, e }))); }); 1", 800)
+            S = await js(pg, """(()=>{ const linhas = window.__lin.map(x=>Object.assign(x.e, { __c:x.c, __f:x.f })).filter(e=>!e.classList.contains('danger') && e.id !== 'pf-cancel-run');   // ação destrutiva secundária: menor e apagada de propósito
+              const cores = new Set(linhas.map(e=>e.__c)); const tam = new Set(linhas.map(e=>e.__f));
               const semIcone = linhas.filter(e=>{ const f = e.firstElementChild; return !f || !(f.querySelector && (f.matches('svg') || f.querySelector('svg'))); }).map(e=>e.textContent.trim().slice(0,30));
               return { n:linhas.length, cores:[...cores], tam:[...tam], semIcone, over: document.documentElement.scrollWidth - innerWidth }; })()""")
             conf(f'V{w} Configurações: mesma cor e tamanho de texto em todas as linhas, todas com ícone, sem rolagem lateral', len(S['cores']) == 1 and len(S['tam']) == 1 and not S['semIcone'] and S['over'] <= 0, S)

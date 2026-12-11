@@ -31,7 +31,7 @@ function _socPerm(e){ return /permission/.test((e && e.code) || ''); }
 const SOC_USUARIO_RE = /^[a-z0-9_.]{3,20}$/;
 function socNormUsuario(v){ return String(v||'').trim().toLowerCase().replace(/^@/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_.]/g, ''); }
 function _socCor(uid){ let h = 0; String(uid||'').split('').forEach(c=>{ h = (h * 31 + c.charCodeAt(0)) % 360; }); return `hsl(${h} 45% 42%)`; }
-function socAvatar(nome, uid, tam){ const ini = String(nome||'?').trim().split(/\s+/).slice(0, 2).map(p=>p[0]||'').join('').toUpperCase() || '?'; return `<span class="soc-av" style="--av:${_socCor(uid)};${tam ? `width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.38)}px` : ''}" aria-hidden="true">${mtEsc(ini)}</span>`; }
+function socAvatar(nome, uid, tam){ const ini = String(nome||'?').trim().split(/\s+/).slice(0, 2).map(p=>p[0]||'').join('').toUpperCase() || '?'; return `<span class="soc-av" data-av="${mtEsc(uid||'')}" style="--av:${_socCor(uid)};${tam ? `width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.38)}px` : ''}" aria-hidden="true">${mtEsc(ini)}</span>`; }
 function socQuando(t){
   const s = Math.max(0, (Date.now() - t) / 1000);
   if(s < 60) return 'agora'; if(s < 3600) return `há ${Math.floor(s/60)} min`; if(s < 86400) return `há ${Math.floor(s/3600)} h`;
@@ -285,15 +285,27 @@ async function socCompartilhar(ativ, legenda, op){
   if(op && op.rota && R.tipo !== 'musculacao'){ const f = socRotaForma(await socTrackDe(ativ), op.corte == null ? 300 : op.corte); if(f) R.resumo.rota = f; }
   const L = await socListas(true);
   const agora = Date.now();
+  // RC 30.4: foto (miniatura no Firestore, até ~60 KB) em fotos/{fid}. No MESMO lote: publicação com fotoId, contador do
+  // dia com fotoUlt = fid (o servidor confere: máx. 5) e o índice fotosVencem/{fid} para a limpeza depois de 48 h
+  let fotoN = 0, fotoDia = 0, fid = null;
+  if(op && op.foto){ if(!socImgValida(op.foto, SOC_FOTO_MAX)) throw Object.assign(new Error('foto inválida'), { code:'foto-invalida' });
+    fotoDia = Math.floor(agora / 86400000); fid = db.collection('fotos').doc().id;
+    let lim = {}; try{ const d = await _socLimRef().get(); lim = d.exists ? d.data() : {}; }catch(e){}
+    fotoN = (lim.fotoDia === fotoDia ? (+lim.fotoN || 0) : 0) + 1;
+    if(fotoN > SOC_FOTO_DIA_MAX) throw Object.assign(new Error('fotos do dia'), { code:'fotos-dia' }); }
   const id = String(9999999999999 - agora).padStart(13, '0') + '_' + uid.slice(0, 8) + Math.random().toString(36).slice(2, 6);
   const post = { autor:uid, nome:MTC.perfil.nome, usuario:MTC.perfil.usuario, tipo:R.tipo, titulo:R.titulo, resumo:R.resumo,
     legenda:String(legenda||'').trim().slice(0, 280), em:+ativ.at || agora, criadoEm:agora,
     leitores:L.seguidores.map(s=>s.fid).slice(0, 500), publico: !MTC.perfil.privado, curtidas:[] };
+  if(fid) post.fotoId = fid;
   const b = db.batch();
-  b.set(_socLimRef(), { post: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 por minuto
+  b.set(_socLimRef(), fid ? { post: _socFV().serverTimestamp(), fotoDia, fotoN, fotoUlt: fid } : { post: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 por minuto (e fotos do dia)
   b.set(db.collection('posts').doc(id), post);
+  if(fid){ b.set(db.collection('fotos').doc(fid), { img: op.foto, em: _socFV().serverTimestamp(), pid: id, autor: uid });
+    b.set(db.collection('fotosVencem').doc(fid), { em: Date.now() }); }
   try{ await b.commit(); }catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
   MTC._ultPost = Date.now(); MTC.cacheEm = 0;
+  if(fid) try{ socFotoGuardaLocal(fid, op.foto); }catch(e){}
   try{ await _socVitrine(); }catch(e){}
   return Object.assign({ id }, post);
 }
@@ -338,6 +350,7 @@ async function socApagarComentario(pid, cid){
   await b.commit();
 }
 async function socApagarPost(pid){
+  try{ const d = await db.collection('posts').doc(pid).get(); const fid = d.exists && (d.data() || {}).fotoId; if(fid) await socFotoApagar(fid); }catch(e){}   // RC 30.4: foto + índice
   try{ const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get(); if(s.docs.length){ const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){}
   await db.collection('posts').doc(pid).delete();
   MTC.cacheEm = 0;
@@ -359,7 +372,8 @@ async function socApagarTudo(){
   try{ await base.collection('vitrine').doc('ids').delete(); }catch(e){}
   for(const sub of ['seguidores','bloqueados']){ try{ const s = await base.collection(sub).limit(500).get(); for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){} }
   try{ await db.collection('nomesUsuario').doc(MTC.perfil.usuario).delete(); }catch(e){}
-  try{ await _socLimRef().delete(); }catch(e){}
+  try{ await base.collection('foto').doc('a').delete(); }catch(e){}   // RC 30.3: foto do perfil
+  // limites/{uid} fica: só horários e contadores, sem dado pessoal. Apagar zeraria os limites (a regra não deixa)
   await base.delete();
   MTC.perfil = null; MTC.cacheEm = 0; MTC._listas = null;
 }
@@ -379,6 +393,7 @@ function _socPostHTML(p){
       ${meu ? `<button type="button" class="soc-ib" aria-label="Apagar publicação" onclick="socUiApagarPost('${mtEsc(p.id)}')">${socSvg('lixo')}</button>` : ''}</header>
     <div class="soc-post-c"><span class="soc-tipo">${socSvg(p.tipo === 'musculacao' ? 'peso' : 'corre')}</span><div><b>${mtEsc(p.titulo)}</b><small>${stats.map(mtEsc).join(' · ')}</small>
       ${(r.nomes||[]).length ? `<small class="soc-nomes">${r.nomes.map(mtEsc).join(', ')}${r.exercicios > r.nomes.length ? '…' : ''}</small>` : ''}</div></div>
+    ${p.fotoId && typeof socFotoHTML === 'function' ? socFotoHTML(p) : ''}
     ${_socRotaSVG(r.rota)}
     ${p.legenda ? `<p class="soc-leg">${mtEsc(p.legenda)}</p>` : ''}
     <footer class="soc-post-f"><button type="button" class="soc-acao${curti ? ' on' : ''}" aria-pressed="${curti}" aria-label="Curtir" onclick="socUiCurtir('${mtEsc(p.id)}', this)">${socSvg('coracao')}<span>${(p.curtidas||[]).length || ''}</span></button>
@@ -515,11 +530,16 @@ function socUiEscolherAtividade(){
     <div class="soc-escolha">${L.map((x,i)=>`<label class="soc-op"><input type="radio" name="soc-at" value="${i}" ${i === 0 ? 'checked' : ''} onchange="socUiRotaOp()"><span>${lbl(x)}</span></label>`).join('')}</div>
     <div class="soc-rota-op" id="soc-rota-op" hidden><label class="soc-sw" style="margin:0"><input type="checkbox" id="soc-rota"><span><b>Incluir o desenho do percurso</b><small>Só o traçado, sem mapa e sem coordenadas. O início e o fim são cortados para não mostrar onde você mora.</small></span></label>
       <select id="soc-corte" aria-label="Quanto cortar do início e do fim"><option value="300" selected>Cortar 300 m do início e do fim</option><option value="600">Cortar 600 m</option><option value="1000">Cortar 1 km</option></select></div>
+    <div class="soc-foto-op" id="soc-foto-op" hidden><div id="soc-foto-prev"></div>
+      <button type="button" class="btn btn-ghost btn-block" id="soc-foto-bt" onclick="socUiFotoEscolher()">${socSvg('camera')}<span>Adicionar uma foto</span></button>
+      <input type="file" id="soc-foto-in" accept="image/*" hidden onchange="socUiFotoPronta(event)">
+      <small>A foto fica visível por 48 horas e depois some. O celular reduz a foto antes de enviar.</small></div>
     <label class="soc-lbl" for="soc-leg">Legenda (opcional)</label><textarea id="soc-leg" class="soc-in" maxlength="280" rows="2"></textarea>
     <button type="button" class="btn btn-primary btn-block" style="margin-top:10px" onclick="socUiPublicar(this)">Compartilhar</button>
     <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Cancelar</button></div>`;
   $('modal-back').classList.add('on');
   socUiRotaOp();
+  window.__socFoto = null; try{ socUiFotoOp(); }catch(e){}
 }
 function socUiRotaOp(){
   const i = +((document.querySelector('input[name=soc-at]:checked')||{}).value || 0); const x = (window.__socLista||[])[i];
@@ -529,8 +549,8 @@ function socUiRotaOp(){
 async function socUiPublicar(bt){
   const i = +((document.querySelector('input[name=soc-at]:checked')||{}).value || 0); const x = (window.__socLista||[])[i]; if(!x) return;
   bt.disabled = true;
-  try{ await socCompartilhar(x, ($('soc-leg')||{}).value || '', { rota: !!($('soc-rota')||{}).checked, corte: +(($('soc-corte')||{}).value || 300) }); closeModal(); toast('Compartilhado'); _socAba = 'feed'; socRender(); try{ pfRenderSocial(true); }catch(e){} }
-  catch(e){ bt.disabled = false; toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.' : _socErro(e)); }
+  try{ await socCompartilhar(x, ($('soc-leg')||{}).value || '', { rota: !!($('soc-rota')||{}).checked, corte: +(($('soc-corte')||{}).value || 300), foto: window.__socFoto || null }); window.__socFoto = null; closeModal(); toast('Compartilhado'); _socAba = 'feed'; socRender(); try{ pfRenderSocial(true); }catch(e){} }
+  catch(e){ bt.disabled = false; toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.' : e.code === 'fotos-dia' ? `Você já publicou ${SOC_FOTO_DIA_MAX} fotos hoje. Tire a foto para publicar, ou publique amanhã.` : _socErro(e)); }
 }
 // bloqueados (Configurações › Privacidade)
 async function socUiBloqueados(){
