@@ -74,6 +74,9 @@
   function snapCol(q){
     let docs = filhos(q.path).map(snapDoc);
     (q.wh||[]).forEach(([c, op, v])=>{ docs = docs.filter(d=>{ const x = d.get(c); if(op==='=='||op==='===') return JSON.stringify(x)===JSON.stringify(v); if(op==='>=') return x>=v; if(op==='<=') return x<=v; if(op==='>') return x>v; if(op==='<') return x<v; if(op==='array-contains') return Array.isArray(x)&&x.includes(v); if(op==='in') return v.includes(x); return true; }); });
+    // RC 30: sem orderBy, o Firestore devolve na ordem do id do documento; startAfter(documento) continua dali
+    if(!q.ob) docs.sort((a,b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    if(q.depoisDe != null && !q.ob) docs = docs.filter(d=>d.id > q.depoisDe);
     if(q.ob){ const [c, dir] = q.ob; const val = d=>{ const x = d.get(c); return x && x.toMillis ? x.toMillis() : x; }; docs.sort((a,b)=>(val(a)>val(b)?1:val(a)<val(b)?-1:0)*(dir==='desc'?-1:1)); }
     if(q.lim) docs = docs.slice(0, q.lim);
     return { docs, size: docs.length, empty: !docs.length, forEach: f=>docs.forEach(f), docChanges: ()=>docs.map(d=>({ type:'added', doc:d })), metadata:{ fromCache:false } };
@@ -108,7 +111,7 @@
     persist(); Object.keys(antes).forEach(avisa);
   }
   window.__mockAplicaAtomico = aplicaAtomico;
-  function _leit(tipo, path){ if(typeof window.__mockRegrasLeitura !== 'function') return; const r = window.__mockRegrasLeitura(tipo, path); if(r){ (window.__mockNegados = window.__mockNegados || []).push(r); throw Object.assign(new Error('Missing or insufficient permissions. (' + r + ')'), { code:'permission-denied' }); } }
+  function _leit(tipo, path, q){ if(typeof window.__mockRegrasLeitura !== 'function') return; const r = window.__mockRegrasLeitura(tipo, path, q, { doc:p=>FS[p] === undefined ? undefined : clona(FS[p]), resultado:()=>snapCol(q).docs.map(d=>({ path:q.path + '/' + d.id, data:d.data() })) }); if(r){ (window.__mockNegados = window.__mockNegados || []).push(r); throw Object.assign(new Error('Missing or insufficient permissions. (' + r + ')'), { code:'permission-denied' }); } }
   class DocRef {
     constructor(path){ this.path = path; this.id = path.split('/').pop(); }
     collection(n){ return new ColRef(this.path + '/' + n); }
@@ -127,8 +130,8 @@
     where(c, op, v){ return new ColRef(this.path, Object.assign({}, this.q, { wh:(this.q.wh||[]).concat([[c,op,v]]) })); }
     orderBy(c, dir){ return new ColRef(this.path, Object.assign({}, this.q, { ob:[c, dir] })); }
     limit(n){ return new ColRef(this.path, Object.assign({}, this.q, { lim:n })); }
-    startAfter(){ return this; }
-    async get(){ await atraso(); _leit('list', this.path); return snapCol(this.q); }
+    startAfter(x){ const id = x && (x.id != null ? x.id : x); return new ColRef(this.path, Object.assign({}, this.q, { depoisDe:id })); }
+    async get(){ await atraso(); _leit('list', this.path, this.q); return snapCol(this.q); }
     onSnapshot(a, b){ const cb = typeof a === 'function' ? a : b; const l = { tipo:'col', path:this.path, q:this.q, cb }; ouvintes.push(l); setTimeout(()=>cb(snapCol(this.q)), 10); return ()=>{ const i = ouvintes.indexOf(l); if(i>=0) ouvintes.splice(i,1); }; }
   }
   const fsInst = {
@@ -205,6 +208,10 @@
   try{ _excluido = !!u && JSON.parse(localStorage.getItem('__mockAuthExcluidos') || '[]').includes(u.uid); }catch(e){}
   if(_excluido && window.__MOCK_RECRIA){ try{ localStorage.setItem('__mockAuthExcluidos', JSON.stringify(JSON.parse(localStorage.getItem('__mockAuthExcluidos')||'[]').filter(x=>x!==u.uid))); }catch(e){} _excluido = false; }
   authInst.currentUser = _excluido ? null : mkUser(u);
+  // RC 29.2: trocar de usuário no meio do teste (vários alunos na mesma nuvem simulada)
+  window.__mockTrocaUsuario = function(nu){ authInst.currentUser = nu ? mkUser(nu) : null; };
+  window.__mockGet = p=>FS[p] === undefined ? undefined : clona(FS[p]);
+  window.__mockSet = (p, d)=>{ if(d === undefined) delete FS[p]; else FS[p] = d; persist(); };
   if(u && window.__MOCK_DOCS) Object.keys(window.__MOCK_DOCS).forEach(k=>{ FS[k] = window.__MOCK_DOCS[k]; });
   // acesso liberado (o app confere usuariosAutorizados)
   if(u && !window.__MOCK_SEM_DOC && !window.__MOCK_NEGA_AUTORIZACAO && !FS['usuariosAutorizados/' + u.email]) FS['usuariosAutorizados/' + u.email] = { plano:'premium', active:true, premiumAte: Date.now() + 365*864e5 };

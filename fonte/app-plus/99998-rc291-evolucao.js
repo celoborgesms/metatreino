@@ -33,12 +33,17 @@ const EVO_ICO = {
 const _evoSvg = (k, cls)=>`<svg class="${cls||'evo-ic'}" viewBox="0 0 24 24" aria-hidden="true">${EVO_ICO[k]}</svg>`;
 // nível geral: do nível n para n+1 são 200 + 50·(n−1) XP
 function evoXpAte(n){ n = Math.max(1, n); return 200*(n-1) + 25*(n-1)*(n-2); }
-function evoNivelDe(xp){ let n = 1; while(evoXpAte(n+1) <= xp && n < 200) n++; return n; }
-const EVO_NOMES = [[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
-function evoNomeNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
+// RC 29.2: sem teto de nível (antes o laço parava no 200). Inversa da fórmula: 25n² + 125n − 150 ≤ xp
+function evoNivelDe(xp){ xp = Math.max(0, +xp || 0); let n = Math.max(1, Math.floor((-125 + Math.sqrt(125*125 + 100*(xp + 150))) / 50)); while(evoXpAte(n+1) <= xp) n++; while(n > 1 && evoXpAte(n) > xp) n--; return n; }
+const EVO_NOMES = [[100,'Eterno'],[75,'Imortal'],[60,'Titã'],[50,'Mítico'],[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
+// RC 30.1: nome próprio — evoNomeNivel(m, n) é o nome do nível do PLANO (Meta Assistente); com o mesmo nome, esta
+// substituía aquela e a oferta de evolução dizia "nível Novato"
+function evoTituloNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
 function evoAtrNivel(k, pts){ const d = EVO_ATR[k].div; const L = 1 + Math.floor(Math.sqrt(Math.max(0, pts) / d)); const ini = d*(L-1)*(L-1), fim = d*L*L; return { nivel:L, pct: Math.round((pts - ini) / (fim - ini) * 100), falta: Math.ceil(fim - pts) }; }
 const EVO_XP = { treino:40, treinoMinMax:20, pr:20, prDiaMax:2, prIntervalo:6, semana3:30, trofeu:{ comum:40, rara:80, especial:120 }, mes:{ bronze:40, prata:60, ouro:90 }, selo:150, evento:120,
-  marcosTreinos:[[10,100],[25,150],[50,200],[100,300],[200,400],[300,500],[500,750],[1000,1000]], marcosKm:[[50,100],[100,150],[250,250],[500,400],[1000,600]] };
+  // RC 29.2: marcos que repetiam conquistas (10 / 100 treinos; 100 / 500 km) saíram — o XP vem só do troféu
+  marcosTreinos:[[25,150],[200,400],[300,500],[500,750],[1000,1000]], marcosKm:[[50,100],[250,250],[1000,600]],
+  diaRes:120, diaRitmo:30, liftMinSeries:4, liftMinMin:10, separaMin:90 };
 const EVO_CARDIO = {
   corrida:   { min:1.0, km:2.0, faixas:[0,5,8,12,999], pace:[2.5,15] },
   caminhada: { min:0.5, km:1.0, faixas:[0,4,8,999],    pace:[6,20] },
@@ -65,18 +70,58 @@ function mtEvolucao(){
   const k = _evoChave(); if(_evoCache && _evoCache.k === k) return _evoCache.R;
   const agora = Date.now(); const ev = [];   // {at, tipo, txt, xp, a:{forca,...}}
   const add = (at, tipo, txt, xp, a)=>ev.push({ at, tipo, txt, xp: xp||0, a: a||{} });
-  // ---- sessões válidas (sem futuro, sem duplicata, com limite por dia) ----
+  // ---- sessões válidas (sem futuro, sem duplicata) ----
+  // RC 30: a mesma modalidade no mesmo dia vira UMA sessão para o XP quando os registros estão perto um do
+  // outro (menos de 90 min entre o fim de um e o começo do outro): treino interrompido e retomado, treino
+  // dividido em pedaços, o mesmo treino registrado à mão e importado do relógio. A duração é a do tempo
+  // realmente coberto (união dos intervalos), então registros sobrepostos não somam horas impossíveis.
+  // Dois treinos de verdade separados no dia (manhã e noite) contam como dois — o segundo precisa ser
+  // completo (musculação 20+ min ou 8+ séries; cardio 15+ min), até 2 por modalidade no dia.
+  // Musculação só conta com 10+ min ou 4+ séries; cardio com 5+ min e ritmo possível.
   const hist = mtHist().filter(x=>x.at <= agora + 60000);
-  const vistos = new Set(); const porDia = {}; const sess = [];
+  const vistos = new Set(); const porMod = {}; const sessCruas = [];
   hist.forEach(x=>{
     const ehL = x._t === 'musculacao'; const dur = +x.duration || 0;
-    if(ehL){ const n = (x.exercisesDone||[]).length; if(!n && dur < 10) return; }
-    else { const c = EVO_CARDIO[x._t]; if(!c || dur < 5 || dur > 600) return; if(+x.distance > 0){ const p = dur / +x.distance; if(p < c.pace[0] * 0.6 || p > c.pace[1] * 2) return; } }
-    const sig = ehL ? `L|${_evoDia(x.at)}|${x.name||''}|${(x.exercisesDone||[]).map(e=>e.id).join(',')}` : `C|${_evoDia(x.at)}|${x._t}|${(+x.distance||0).toFixed(2)}|${Math.round(dur)}`;
+    if(!ehL){ const c = EVO_CARDIO[x._t]; if(!c || dur <= 0 || dur > 600) return; if(+x.distance > 0){ const p = dur / +x.distance; if(p < c.pace[0] * 0.6 || p > c.pace[1] * 2) return; } }
+    if(ehL && dur > 600) return;
+    // registro repetido (salvo duas vezes): mesmo conteúdo na mesma meia hora. Dois treinos iguais em horários
+    // diferentes do dia NÃO são duplicata (a sobreposição de horários é tratada abaixo, pela união dos intervalos)
+    const meia = Math.round(+x.at / 1800000);
+    const sig = ehL ? `L|${meia}|${x.name||''}|${(x.exercisesDone||[]).map(e=>e.id).join(',')}` : `C|${meia}|${x._t}|${(+x.distance||0).toFixed(2)}|${Math.round(dur)}`;
     if(vistos.has(sig)) return; vistos.add(sig);
-    const d = _evoDia(x.at); const c = porDia[d] = porDia[d] || { L:0, C:0 };
-    if(ehL ? c.L >= 2 : c.C >= 2) return; if(c.L + c.C >= 3) return;
-    ehL ? c.L++ : c.C++; sess.push(x);
+    // RC 30.1: importado → o início vem do arquivo (imp.inicio). Registro manual COMPLEMENTADO pelo arquivo guarda o
+    // horário manual (fim do treino) em "at" e ganha "imp": usar "at" como início empurrava o treino para frente
+    const ms = Math.max(0, dur) * 60000; const iniImp = x.imp && +x.imp.inicio > 0 ? +x.imp.inicio : (x.imp ? +x.at : null);
+    const ini = iniImp != null ? iniImp : +x.at - ms, fim = iniImp != null ? iniImp + ms : +x.at;
+    const series = (x.exercisesDone||[]).reduce((s2,e)=>s2 + (Array.isArray(e.sets) ? e.sets.length : (+e.sets || 1)), 0);
+    const k = _evoDia(x.at) + '|' + x._t; (porMod[k] = porMod[k] || []).push({ x, ini, fim, series });
+    if(!ehL && dur >= 5) sessCruas.push(x);   // ritmo é medido em cada atividade (não na soma)
+  });
+  const _uniao = L=>{ const v = L.map(r=>[r.ini, r.fim]).sort((a,b)=>a[0] - b[0]); let tot = 0, a = null, b = null; v.forEach(([i,f])=>{ if(a === null){ a = i; b = f; } else if(i <= b){ b = Math.max(b, f); } else { tot += b - a; a = i; b = f; } }); if(a !== null) tot += b - a; return tot / 60000; };
+  // distância do bloco: registros que se sobrepõem no tempo são a MESMA atividade (vale a maior distância);
+  // os que não se sobrepõem somam
+  const _evoDistBloco = L=>{ let tot = 0, fim = -Infinity, cl = 0; L.slice().sort((a,b)=>a.ini - b.ini).forEach(r=>{ const km = Math.max(0, +r.x.distance || 0); if(r.ini < fim){ cl = Math.max(cl, km); fim = Math.max(fim, r.fim); } else { tot += cl; cl = km; fim = r.fim; } }); return tot + cl; };
+  const grupos0 = [];
+  Object.values(porMod).forEach(L=>{
+    L.sort((a,b)=>a.ini - b.ini);
+    const blocos = []; let atual = null;
+    L.forEach(r=>{ if(atual && r.ini - atual.fim < EVO_XP.separaMin * 60000){ atual.regs.push(r); atual.fim = Math.max(atual.fim, r.fim); } else { atual = { regs:[r], fim:r.fim }; blocos.push(atual); } });
+    const ehL = L[0].x._t === 'musculacao'; const out = [];
+    blocos.forEach(B=>{
+      const g = { at:B.regs[0].x.at, _t:B.regs[0].x._t, duration:_uniao(B.regs), distance:_evoDistBloco(B.regs), series:B.regs.reduce((s2,r)=>s2 + r.series, 0), n:B.regs.length, regs:B.regs.map(r=>r.x), name:B.regs[0].x.name };
+      const melhor = ehL ? B.regs.slice().sort((a,b)=>(b.x.exercisesDone||[]).length - (a.x.exercisesDone||[]).length)[0].x : null; if(melhor) g.name = melhor.name;
+      const completo = ehL ? (g.duration >= 20 || g.series >= 8) : g.duration >= 15;
+      // um segundo bloco curto não vira outro treino: junta ao anterior (o tempo dele soma)
+      if(out.length && (!completo || out.length >= 2)){ const p = out[out.length-1]; p.duration += g.duration; p.distance += g.distance; p.series += g.series; p.n += g.n; p.regs = p.regs.concat(g.regs); return; }
+      out.push(g);
+    });
+    out.forEach(g=>grupos0.push(g));
+  });
+  const porDia = {}; const sess = [];
+  grupos0.sort((a,b)=>a.at - b.at).forEach(g=>{
+    if(g._t === 'musculacao' ? !(g.duration >= EVO_XP.liftMinMin || g.series >= EVO_XP.liftMinSeries) : g.duration < 5) return;
+    const d = _evoDia(g.at); porDia[d] = (porDia[d] || 0) + 1; if(porDia[d] > 5) return;   // teto de segurança por dia
+    sess.push(g);
   });
   // ---- XP por treino + resistência ----
   let nTreinos = 0, kmCorrida = 0; const marcosT = EVO_XP.marcosTreinos.slice(), marcosK = EVO_XP.marcosKm.slice();
@@ -85,11 +130,11 @@ function mtEvolucao(){
     const a = {};
     if(x._t !== 'musculacao'){
       const c = EVO_CARDIO[x._t]; const km = Math.max(0, Math.min(+x.distance || 0, x._t === 'bike' ? 250 : 60));
-      a.resistencia = Math.min(80, Math.round(dur * c.min + km * c.km));
+      a.resistencia = Math.min(EVO_XP.diaRes, Math.round(dur * c.min + km * c.km));
       if(x._t === 'corrida') kmCorrida += km;
     }
     const nome = x._t === 'musculacao' ? 'Musculação · ' + String(x.name || 'treino').split(' — ').pop() : x._t === 'corrida' ? `Corrida ${mtFmtKm(x.distance||0)} km` : x._t === 'caminhada' ? `Caminhada ${mtFmtKm(x.distance||0)} km` : `Bike ${mtFmtKm(x.distance||0)} km`;
-    add(x.at, 'treino', nome, xpT, a);
+    add(x.at, 'treino', nome + (x.n > 1 ? ` (${x.n} registros no dia)` : ''), xpT, a);
     nTreinos++;
     while(marcosT.length && nTreinos >= marcosT[0][0]){ const [n, xp] = marcosT.shift(); add(x.at + 1, 'marco', `${n} treinos registrados`, xp); }
     while(marcosK.length && kmCorrida >= marcosK[0][0]){ const [n, xp] = marcosK.shift(); add(x.at + 1, 'marco', `${n} km de corrida no total`, xp); }
@@ -127,12 +172,13 @@ function mtEvolucao(){
   Object.keys(diasF).forEach(d=>{ const f = diasF[d]; add(f.at, 'forca', 'Séries de musculação', 0, { forca: Math.min(40, f.pts) }); });
   // ---- RITMO: melhora contra o próprio histórico (modalidade + faixa de distância) ----
   const grupos = {};
-  sess.filter(x=>x._t !== 'musculacao' && +x.distance >= 1 && +x.duration > 0).forEach(x=>{
+  sessCruas.filter(x=>+x.distance >= 1 && +x.duration > 0).forEach(x=>{
     const c = EVO_CARDIO[x._t]; const km = +x.distance; const pace = (+x.duration) / km;
     if(pace < c.pace[0] || pace > c.pace[1]) return;
     let fx = 0; while(fx < c.faixas.length - 2 && km >= c.faixas[fx+1]) fx++;
     (grupos[x._t + fx] = grupos[x._t + fx] || []).push({ at:x.at, pace, t:x._t });
   });
+  const ritmoDia = {};
   Object.values(grupos).forEach(G=>{
     G.forEach((x, i)=>{
       const ant = G.slice(0, i).filter(y=>y.at >= x.at - 180*EVO_DIA); if(ant.length < 3) return;
@@ -140,7 +186,9 @@ function mtEvolucao(){
       const ganho = (med - x.pace) / med; let pts = 0;
       if(ganho >= 0.07) pts = 22; else if(ganho >= 0.04) pts = 15; else if(ganho >= 0.02) pts = 8;
       const best = Math.min(...ant.map(y=>y.pace)); if(x.pace < best) pts += 10;
-      if(pts) add(x.at + 3, 'ritmo', `Ritmo melhor que o seu habitual (${x.t})`, 0, { ritmo: Math.min(30, pts) });
+      const d = _evoDia(x.at); ritmoDia[d] = ritmoDia[d] || 0; const pode = Math.max(0, EVO_XP.diaRitmo - ritmoDia[d]);
+      pts = Math.min(30, pts, pode); ritmoDia[d] += pts;
+      if(pts) add(x.at + 3, 'ritmo', `Ritmo melhor que o seu habitual (${x.t})`, 0, { ritmo: pts });
     });
   });
   // ---- DISCIPLINA: semana a semana ----
@@ -151,7 +199,8 @@ function mtEvolucao(){
   Object.keys(sem).map(Number).sort((a,b)=>a - b).forEach(w=>{
     const dias = sem[w].size; const fim = Math.min(agora, w + 7*EVO_DIA - 1);
     let pts = TAB[Math.min(7, dias)]; const nS = sess.filter(x=>_evoSemana(x.at) === w).length;
-    if(previstos >= 2 && nS >= previstos) pts += 15;
+    const prev = (state.evoPlano && state.evoPlano[w] != null) ? +state.evoPlano[w] : previstos;
+    if(prev >= 2 && nS >= prev) pts += 15;
     add(Math.max(...[...sem[w]]) + 4, 'disciplina', `${dias} dia${dias > 1 ? 's' : ''} ativo${dias > 1 ? 's' : ''} na semana`, 0, { disciplina: pts });
     if(dias >= 3) add(Math.max(...[...sem[w]]) + 5, 'semana', 'Semana completa (3+ dias ativos)', EVO_XP.semana3);
     void fim;
@@ -182,7 +231,7 @@ function mtEvolucao(){
   let xp = 0; const atr = { forca:0, resistencia:0, ritmo:0, disciplina:0 }; const niveisEm = []; let nv = 1;
   ev.forEach(e=>{ xp += e.xp; Object.keys(e.a).forEach(k=>{ atr[k] += e.a[k]; }); const n2 = evoNivelDe(xp); while(nv < n2){ nv++; niveisEm.push({ n:nv, at:e.at }); } });
   const nivel = evoNivelDe(xp); const ini = evoXpAte(nivel), fim = evoXpAte(nivel + 1);
-  const R = { xp, nivel, nome: evoNomeNivel(nivel), xpNoNivel: xp - ini, xpDoNivel: fim - ini, falta: fim - xp, pct: Math.round((xp - ini) / (fim - ini) * 100),
+  const R = { xp, nivel, nome: evoTituloNivel(nivel), xpNoNivel: xp - ini, xpDoNivel: fim - ini, falta: fim - xp, pct: Math.round((xp - ini) / (fim - ini) * 100),
     atr: Object.fromEntries(Object.keys(atr).map(k=>[k, Object.assign({ pts: Math.round(atr[k]) }, evoAtrNivel(k, atr[k]))])),
     eventos: ev, niveisEm, treinos: nTreinos };
   _evoCache = { k, R };
@@ -215,7 +264,7 @@ function openEvolucao(){
   const dias = Object.keys(porDia).map(Number).sort((a,b)=>b - a).slice(0, 12);
   const hist = dias.map(d=>{ const g = porDia[d]; const at = Object.keys(g.a).filter(k=>g.a[k] > 0).map(k=>`${EVO_ATR[k].nome} +${Math.round(g.a[k])}`).join(' · ');
     return `<li><span class="evo-hd">${_evoQuando(d)}</span><span class="evo-hi"><b>${g.itens.length ? mtEsc(g.itens[0]) : 'Pontos de atributo'}${g.itens.length > 1 ? ` <em class="evo-mais">+${g.itens.length - 1}</em>` : ''}</b>${at ? `<small>${at}</small>` : ''}</span><span class="evo-hx">${g.xp ? '+' + g.xp + ' XP' : ''}</span></li>`; }).join('');
-  const niveis = R.niveisEm.slice(-4).reverse().map(x=>`<li><span class="evo-hd">${_evoQuando(x.at)}</span><span class="evo-hi"><b>Nível ${x.n} — ${evoNomeNivel(x.n)}</b></span></li>`).join('');
+  const niveis = R.niveisEm.slice(-4).reverse().map(x=>`<li><span class="evo-hd">${_evoQuando(x.at)}</span><span class="evo-hi"><b>Nível ${x.n} — ${evoTituloNivel(x.n)}</b></span></li>`).join('');
   const nTrof = (state.trophies||[]).length; const nMed = (state.medals||[]).length + (((state.monthly||{}).done)||[]).length;
   $('modal-inner').innerHTML = `<div class="evo-modal">
     <div class="evo-head"><span class="evo-badge evo-badge-g">${R.nivel}</span><div><small>Nível ${R.nivel}</small><h3>${R.nome}</h3><span class="evo-xp">${R.xp.toLocaleString('pt-BR')} XP no total</span></div></div>
@@ -224,7 +273,7 @@ function openEvolucao(){
     <h4 class="evo-sec">Equilíbrio de atributos</h4>
     <div class="evo-atrs">${ks.map(k=>{ const A = R.atr[k]; return `<div class="evo-atr" style="--c:${EVO_ATR[k].cor}"><span class="evo-atr-ic">${_evoSvg(k)}</span><span class="evo-atr-t"><b>${EVO_ATR[k].nome}</b><small>${EVO_ATR[k].desc}</small>${evoBarra(A.pct, EVO_ATR[k].cor)}<small class="evo-atr-p">${A.pts.toLocaleString('pt-BR')} pts · faltam ${A.falta.toLocaleString('pt-BR')} para o nível ${A.nivel + 1}</small></span><span class="evo-atr-n">${A.nivel}<small>nível</small></span><span class="evo-eq"><i style="width:${Math.round(A.nivel / maxN * 100)}%"></i></span></div>`; }).join('')}</div>
     ${ks.length > 1 && forte !== fraco && R.treinos >= 4 ? `<p class="evo-dica">Seu ponto mais forte hoje é <b>${EVO_ATR[forte].nome}</b>. ${fraco === 'ritmo' ? '<b>Ritmo</b> cresce quando você fica mais rápido que o seu habitual — não precisa forçar: acontece com a constância.' : fraco === 'disciplina' ? '<b>Disciplina</b> cresce com 3 a 5 dias ativos por semana — mais que isso não dá mais pontos.' : `<b>${EVO_ATR[fraco].nome}</b> é o que mais tem espaço para crescer.`}</p>` : ''}
-    <div class="evo-links"><button type="button" class="btn btn-outline" onclick="closeModal(); setTimeout(openTrophies, 120)">🏆 Troféus <b>${nTrof}</b></button><button type="button" class="btn btn-outline" onclick="closeModal(); setTimeout(openMedals, 120)">🥇 Medalhas <b>${nMed}</b></button></div>
+    <p class="evo-nota-cq">O XP das conquistas e medalhas aparece no histórico abaixo. As conquistas em si ficam na aba <button type="button" class="evo-link" onclick="closeModal(); setTimeout(()=>goTab('challenges'), 120)">Desafios › Conquistas</button>.</p>
     <h4 class="evo-sec">Histórico de XP</h4>
     ${hist ? `<ul class="evo-hist">${hist}</ul>` : '<p class="integ-mini">Registre um treino para começar a ganhar XP.</p>'}
     ${niveis ? `<h4 class="evo-sec">Níveis alcançados</h4><ul class="evo-hist">${niveis}</ul>` : ''}
@@ -244,17 +293,17 @@ function openEvoComo(){
       <li>${_evoSvg('disciplina')}<span><b>Semana com 3+ dias ativos</b><small>${EVO_XP.semana3} XP</small></span></li>
       <li>🏆<span><b>Troféus</b><small>comum ${EVO_XP.trofeu.comum} · rara ${EVO_XP.trofeu.rara} · especial ${EVO_XP.trofeu.especial} XP</small></span></li>
       <li>🥇<span><b>Níveis do mês</b><small>bronze ${EVO_XP.mes.bronze} · prata ${EVO_XP.mes.prata} · ouro ${EVO_XP.mes.ouro} · selo ${EVO_XP.selo} XP</small></span></li>
-      <li>🎯<span><b>Marcos</b><small>10, 25, 50, 100… treinos e 50, 100, 250… km de corrida</small></span></li>
+      <li>🎯<span><b>Marcos</b><small>25, 200, 300, 500 e 1000 treinos · 50, 250 e 1000 km de corrida (10, 50 e 100 treinos e 100 e 500 km já são conquistas)</small></span></li>
     </ul>
     <h4 class="evo-sec">Atributos</h4>
     <ul class="evo-como-l">${ks.map(k=>`<li style="--c:${EVO_ATR[k].cor}">${_evoSvg(k)}<span><b>${EVO_ATR[k].nome}</b><small>${L[k]}</small></span></li>`).join('')}</ul>
-    <p class="integ-mini">O XP é calculado a partir dos seus registros: editar ou salvar de novo não soma, registro duplicado conta uma vez, e ficar parado nunca tira XP. Apagar um treino tira o XP daquele treino.</p>
+    <p class="integ-mini">O XP é calculado a partir dos seus registros: editar ou salvar de novo não soma, registro duplicado conta uma vez, e ficar parado nunca tira XP e não existe limite de nível. Vários registros da mesma modalidade no mesmo dia contam como um treino só (o tempo é somado). Apagar um treino tira o XP daquele treino.</p>
     <button type="button" class="btn btn-primary btn-block" onclick="openEvolucao()">Voltar</button></div>`;
   $('modal-back').classList.add('on');
 }
 mtGancho('renderProfile', { depois(){
   try{
-    const head = document.querySelector('#scr-profile .profile-head'); if(!head) return;
+    const head = document.getElementById('pf-social') || document.querySelector('#scr-profile .profile-head'); if(!head) return;   // RC 29.2: depois da comunidade
     let el = document.getElementById('evo-perfil'); if(!el){ el = document.createElement('div'); el.id = 'evo-perfil'; }
     el.innerHTML = evoCartaoPerfil(); if(head.nextElementSibling !== el) head.after(el);
   }catch(e){ console.log('evolução (perfil):', e); }
@@ -277,7 +326,18 @@ function evoConfereGanho(){
     return { d, at, nivel:R.nivel, subiu: R.nivel > v.nivel, msg };
   }catch(e){ return null; }
 }
-mtGancho('saveData', { depois(){ clearTimeout(_evoT); _evoT = setTimeout(evoConfereGanho, 900); } });
+mtGancho('saveData', { antes(){ try{ evoFotoPlano(); }catch(e){} }, depois(){ clearTimeout(_evoT); _evoT = setTimeout(evoConfereGanho, 900); } });
+// RC 29.2: foto do tamanho do plano de cada semana (para o bônus "plano cumprido" das semanas que passaram
+// não usar o plano de hoje). Só números: { inícioDaSemana: treinosPrevistos }, últimas 60 semanas.
+function evoFotoPlano(){
+  if(!state || !state.modules) return;
+  let n = 0; ['lift','run'].forEach(m=>{ const p = state.modules[m] && state.modules[m].plan; if(p) n += (p.workouts||[]).length; });
+  n = Math.min(6, n); const w = _evoSemana(Date.now());
+  state.evoPlano = state.evoPlano || {};
+  if(state.evoPlano[w] === n) return;
+  state.evoPlano[w] = n;
+  const ks = Object.keys(state.evoPlano).map(Number).sort((a,b)=>a - b); while(ks.length > 60) delete state.evoPlano[ks.shift()];
+}
 (function(){ if(document.getElementById('rc291-evo-css')) return; const s = document.createElement('style'); s.id = 'rc291-evo-css';
 s.textContent = `
 #evo-perfil{margin:0 0 12px}
@@ -305,7 +365,7 @@ s.textContent = `
 .evo-atr-n{font-size:20px;font-weight:800;text-align:center;line-height:1}.evo-atr-n small{display:block;font-size:10px;font-weight:600;color:var(--text-dim)}
 .evo-eq{display:none}
 .evo-dica{font-size:13px;color:var(--text-dim);margin:10px 0 0;line-height:1.45}
-.evo-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.evo-links .btn{padding:10px;font-size:13.5px}
+.evo-nota-cq{font-size:12.5px;color:var(--text-dim);margin:14px 0 0;line-height:1.5}.evo-link{background:none;border:0;padding:0;color:var(--primary);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
 .evo-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .evo-hist li{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
 .evo-hist li:last-child{border-bottom:0}
@@ -315,4 +375,4 @@ s.textContent = `
 .evo-como-l{list-style:none;margin:0;padding:0}.evo-como-l li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border)}
 .evo-como-l li>span{display:flex;flex-direction:column}.evo-como-l small{font-size:12.5px;color:var(--text-dim);line-height:1.4}.evo-como-l .evo-ic{margin-top:2px}`;
 document.head.appendChild(s); })();
-Object.assign(window, { mtEvolucao, evoNivelDe, evoXpAte, evoNomeNivel, evoAtrNivel, openEvolucao, openEvoComo, evoConfereGanho, evoCartaoPerfil, EVO_XP, EVO_ATR });
+Object.assign(window, { evoFotoPlano, mtEvolucao, evoNivelDe, evoXpAte, evoTituloNivel, evoAtrNivel, openEvolucao, openEvoComo, evoConfereGanho, evoCartaoPerfil, EVO_XP, EVO_ATR });

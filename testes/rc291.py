@@ -194,12 +194,12 @@ async def main():
         # interface e aviso de +XP
         ctx, pg = await pagina(b, largura=360); await pg.evaluate("mtSemente({semanas:6}); 1"); await pg.clock.run_for(500)
         await pg.evaluate("try{closeAwards()}catch(e){}; try{closeModal()}catch(e){}; goTab('profile'); 1"); await pg.clock.run_for(800)
-        u = await pg.evaluate("(()=>{ const c = document.getElementById('evo-perfil'); const h = document.querySelector('#scr-profile .profile-head'); return { tem: !!c, depoisDoTopo: !!(c && h && h.nextElementSibling === c), txt: c ? c.innerText : '', over: document.documentElement.scrollWidth - innerWidth }; })()")
+        u = await pg.evaluate("(()=>{ const c = document.getElementById('evo-perfil'); const h = document.getElementById('pf-social') || document.querySelector('#scr-profile .profile-head'); return { tem: !!c, depoisDoTopo: !!(c && h && h.nextElementSibling === c), txt: c ? c.innerText : '', over: document.documentElement.scrollWidth - innerWidth }; })()")   # RC 29.2: depois da comunidade
         conf('C16 cartão de Evolução no Perfil, logo abaixo do topo', u['tem'] and u['depoisDoTopo'] and 'Nível' in u['txt'], u)
         conf('C17 sem rolagem horizontal a 360 px (Perfil)', u['over'] <= 0, u['over'])
         await pg.evaluate("openEvolucao(); 1"); await pg.clock.run_for(400)
         m = await pg.evaluate("(()=>{ const m = document.getElementById('modal-inner'); return { txt: m.innerText, over: m.scrollWidth - m.clientWidth }; })()")
-        conf('C18 tela Evolução: nível, XP, equilíbrio, histórico, troféus e medalhas', all(k.lower() in m['txt'].lower() for k in ['Nível', 'XP', 'Equilíbrio de atributos', 'Histórico de XP', 'Troféus', 'Medalhas']), m['txt'][:300])
+        conf('C18 tela Evolução: nível, XP, equilíbrio, histórico e o caminho das conquistas (RC 29.2: sem repetir troféus)', all(k.lower() in m['txt'].lower() for k in ['Nível', 'XP', 'Equilíbrio de atributos', 'Histórico de XP', 'Desafios › Conquistas']), m['txt'][:300])
         conf('C19 tela Evolução cabe na largura', m['over'] <= 1, m['over'])
         await pg.screenshot(path='/home/claude/out/rc291-evolucao.png')
         await pg.evaluate("openEvoComo(); 1"); await pg.clock.run_for(300)
@@ -224,7 +224,7 @@ async def main():
         await ctx.close()
         # níveis: curva
         ctx, pg = await pagina(b)
-        N = await pg.evaluate("({ n10: evoXpAte(10), n20: evoXpAte(20), n30: evoXpAte(30), nome1: evoNomeNivel(1), nome10: evoNomeNivel(10), nome40: evoNomeNivel(40), nv: evoNivelDe(evoXpAte(12)), nv2: evoNivelDe(evoXpAte(12)-1) })")
+        N = await pg.evaluate("({ n10: evoXpAte(10), n20: evoXpAte(20), n30: evoXpAte(30), nome1: evoTituloNivel(1), nome10: evoTituloNivel(10), nome40: evoTituloNivel(40), nv: evoNivelDe(evoXpAte(12)), nv2: evoNivelDe(evoXpAte(12)-1) })")
         conf('C26 curva de níveis crescente e nomes por faixa', N['n10'] < N['n20'] < N['n30'] and N['nv'] == 12 and N['nv2'] == 11 and N['nome1'] == 'Novato' and N['nome40'] == 'Lenda', N)
         await ctx.close()
         await b.close()

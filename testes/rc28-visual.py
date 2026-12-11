@@ -34,7 +34,7 @@ async def main():
         await pg.evaluate("document.querySelector('#perf-evo .evo-chips .nxchip:last-child').click(); 1"); await pg.clock.run_for(300)
         confere('o último filtro pode ser escolhido', await pg.evaluate("document.querySelector('#perf-evo .evo-chips .nxchip:last-child').classList.contains('on')"))
         r = await pg.evaluate("""(()=>{ const R = state.modules.run; if(R && R.setup){ delete R.setup.terrain; }
-            state.active = 'run'; goTab('plan'); const a = document.getElementById('plan-details').innerText; goTab('profile'); const b2 = (document.getElementById('pf-plan-card')||{innerText:''}).innerText;
+            state.active = 'run'; goTab('plan'); const a = document.getElementById('plan-details').innerText; goTab('profile'); try{ pfVista('cfg'); }catch(e){} /* RC 29.2: o plano mora em Configurações */ const b2 = (document.getElementById('pf-plan-card')||{innerText:''}).innerText;
             state.active = 'lift'; return { plano:a, perfil:b2 }; })()""")
         confere('C2 nenhuma linha "undefined" no plano de corrida (Meu plano e Perfil)', 'undefined' not in r['plano'] and 'undefined' not in r['perfil'] and 'Duração' in r['plano'], r)
         r = await pg.evaluate("""(()=>{ const m = document.querySelector('meta[name=viewport]').content; const e = new Event('gesturestart', { cancelable:true, bubbles:true }); document.body.dispatchEvent(e);

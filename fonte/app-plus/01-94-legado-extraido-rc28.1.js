@@ -6685,7 +6685,8 @@ function _T(s){
     .replace(/[^\x00-\xFF]/g,'').replace(/\s{2,}/g,' ').trim();
 }
 // _niceMax: a mesma função dos gráficos da Beta 11 (08-home-alimentacao-graficos.js)
-function _dataBR(t, ano){ return new Date(t).toLocaleDateString('pt-BR', ano ? {day:'2-digit', month:'2-digit', year:'2-digit'} : {day:'2-digit', month:'2-digit'}); }
+// RC 30.1: nome próprio — havia outra _dataBR (fuso das animações sazonais) que substituía esta e o PDF saía com "[object Object]" nas datas
+function _pdfDataBR(t, ano){ return new Date(t).toLocaleDateString('pt-BR', ano ? {day:'2-digit', month:'2-digit', year:'2-digit'} : {day:'2-digit', month:'2-digit'}); }
 const _MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
 function arqMontarPDF(jsPDF, opt, aviso, arte){
@@ -6716,7 +6717,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
   // baldes (semana ou mês)
   const baldes = [];
   if(mensal){ const d = new Date(ini); d.setDate(1); d.setHours(0,0,0,0); while(d.getTime() <= agora){ const a = d.getTime(); d.setMonth(d.getMonth()+1); baldes.push({ a, b:d.getTime(), rot:_MESES[new Date(a).getMonth()] + (span > 400*DIA_MS ? '/' + String(new Date(a).getFullYear()).slice(2) : '') }); } }
-  else { let a = mtSemanaIni(ini); while(a <= agora){ baldes.push({ a, b:a + 7*DIA_MS, rot:_dataBR(a) }); a += 7*DIA_MS; } }
+  else { let a = mtSemanaIni(ini); while(a <= agora){ baldes.push({ a, b:a + 7*DIA_MS, rot:_pdfDataBR(a) }); a += 7*DIA_MS; } }
   const porBalde = (lista, f)=>baldes.map(b=>({ rot:b.rot, v:lista.filter(x=>x.at>=b.a && x.at<b.b).reduce((s,x)=>s+f(x), 0) }));
   const nomeAluno = (state.user && state.user.profile && state.user.profile.nickname) || state.user.name || (fbUser && fbUser.displayName) || 'Aluno';
   const perTxt = { '3m':'últimos 3 meses', '6m':'últimos 6 meses', '1a':'último ano', 'tudo':'todo o histórico' }[opt.per];
@@ -6781,7 +6782,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     if(pts.length <= 60) pts.forEach(p=>doc.circle(X(p.t), Y(p.v), 0.75, 'F'));
     fonte(6.2); cor(C.dim);
     const comAno = (t1 - t0) > 300*DIA_MS;
-    txt(_dataBR(t0, comAno), x0, y0 + h + 4); txt(_dataBR(t1, comAno), x0 + w, y0 + h + 4, {align:'right'});
+    txt(_pdfDataBR(t0, comAno), x0, y0 + h + 4); txt(_pdfDataBR(t1, comAno), x0 + w, y0 + h + 4, {align:'right'});
     if(!o.x) y = y0 + h + 9;
   }
   function tabela(cols, linhas, o){
@@ -6820,7 +6821,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     doc.setFillColor(...arte.C.p); doc.roundedRect(M, 9, 7.5, 7.5, 1.8, 1.8, 'F'); fonte(9, 'bold'); doc.setTextColor(255,255,255); txt('M', M + 3.75, 14.3, {align:'center'});
     fonte(9, 'bold'); cor(arte.C.p); txt('METATREINO', M + 10, 14.4);
     fonte(19, 'bold'); cor(C.ink); txt('Relatório de evolução', M, 27.5);
-    fonte(9.5); cor(C.dim); txt(`${nomeAluno} · ${perTxt} (${_dataBR(ini, true)} a ${_dataBR(agora, true)})`, M, 34.5);
+    fonte(9.5); cor(C.dim); txt(`${nomeAluno} · ${perTxt} (${_pdfDataBR(ini, true)} a ${_pdfDataBR(agora, true)})`, M, 34.5);
     fonte(8.5); txt(`Gerado em ${new Date().toLocaleDateString('pt-BR')}`, M, 40);
     y = 55;
   } else {
@@ -6828,7 +6829,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     fonte(9, 'bold'); doc.setTextColor(...C.lime); txt('METATREINO', M, 13);
     fonte(21, 'bold'); doc.setTextColor(255, 255, 255); txt('Relatório de treinos', M, 25);
     fonte(9.5); doc.setTextColor(200, 206, 214);
-    txt(`${nomeAluno} · ${perTxt} (${_dataBR(ini, true)} a ${_dataBR(agora, true)})`, M, 33);
+    txt(`${nomeAluno} · ${perTxt} (${_pdfDataBR(ini, true)} a ${_pdfDataBR(agora, true)})`, M, 33);
     txt(`Gerado em ${new Date().toLocaleDateString('pt-BR')}`, PW - M, 13, {align:'right'});
     y = 50;
   }
@@ -6914,13 +6915,13 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     } else nota('Nenhuma corrida registrada neste período.');
     const recs = (state.corridaStats && state.corridaStats.recordes) || {};
     const RD = (typeof RUN_REC_D !== 'undefined') ? RUN_REC_D : [];
-    const linhasRec = RD.filter(d=>recs[d.k]).map(d=>{ const r = recs[d.k]; return [d.nome, rFmtMin(r.min), fmtPaceMin(r.min/(r.km||d.km)), _dataBR(r.at, true), r.prova ? 'prova' : 'treino']; });
+    const linhasRec = RD.filter(d=>recs[d.k]).map(d=>{ const r = recs[d.k]; return [d.nome, rFmtMin(r.min), fmtPaceMin(r.min/(r.km||d.km)), _pdfDataBR(r.at, true), r.prova ? 'prova' : 'treino']; });
     if(linhasRec.length){ precisa(24); fonte(9.5, 'bold'); cor(C.ink); txt('Recordes pessoais (todos os tempos)', M, y + 4); y += 7;
       tabela([{t:'Distância', w:30}, {t:'Tempo', w:28, dir:1}, {t:'Ritmo', w:28, dir:1}, {t:'Data', w:26, dir:1}, {t:'Onde', w:24, dir:1}], linhasRec); }
     const provas = corr.filter(x=>x.isRace);
     if(provas.length){ precisa(20); fonte(9.5, 'bold'); cor(C.ink); txt('Provas no período', M, y + 4); y += 7;
       tabela([{t:'Data', w:24}, {t:'Prova', w:60}, {t:'Distância', w:22, dir:1}, {t:'Tempo', w:24, dir:1}, {t:'Ritmo', w:24, dir:1}],
-        provas.map(p=>[_dataBR(p.at, true), p.name || 'Prova', _fmtN(p.distance, 2) + ' km', rFmtMin(p.duration), +p.distance > 0 ? fmtPaceMin(p.duration/p.distance) : '-'])); }
+        provas.map(p=>[_pdfDataBR(p.at, true), p.name || 'Prova', _fmtN(p.distance, 2) + ' km', rFmtMin(p.duration), +p.distance > 0 ? fmtPaceMin(p.duration/p.distance) : '-'])); }
     // Beta 55: cada modalidade com os próprios números e a comparação com o período anterior de mesmo tamanho
     const MODS = [['corrida','Corrida',_ehCorr],['caminhada','Caminhada',x=>x.activity==='caminhada'],['bike','Bike',x=>x.activity==='bike']];
     const antIni = dias ? ini - span : null;
@@ -6949,7 +6950,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
   const trof = Object.entries(state.trophyDates||{}).filter(([,t])=>t >= ini).sort((a,b)=>b[1]-a[1]);
   if(trof.length){
     secao('Conquistas no período', C.acc);
-    tabela([{t:'Conquista', w:80}, {t:'Descrição', w:76}, {t:'Data', w:24, dir:1}], trof.map(([id, t])=>{ const T0 = (TROPHIES||[]).find(x=>x.id===id) || {}; return [T0.name || id, T0.desc || '', _dataBR(t, true)]; }));
+    tabela([{t:'Conquista', w:80}, {t:'Descrição', w:76}, {t:'Data', w:24, dir:1}], trof.map(([id, t])=>{ const T0 = (TROPHIES||[]).find(x=>x.id===id) || {}; return [T0.name || id, T0.desc || '', _pdfDataBR(t, true)]; }));
   }
 
   // ----- sessões -----
@@ -6965,7 +6966,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
           const vel = +x.distance > 0 && +x.duration > 0 ? (x.activity==='bike' ? `${_fmtN(x.distance/(x.duration/60),1)} km/h` : fmtPaceMin(x.duration/x.distance)) : '';
           const fc = x.imp && x.imp.fcMed ? ` · FC ${x.imp.fcMed}` : '';
           const det = isRun ? (+x.distance > 0 ? `${_fmtN(x.distance, 2)} km · ${vel}${fc}` : fc.slice(3)) : (((x.exercisesDone||[]).length ? `${x.exercisesDone.length} exercícios` : '') + fc);
-          return [_dataBR(x.at, true), tipo, x.name || '', x.duration ? _fmtHoras(x.duration) : '-', det];
+          return [_pdfDataBR(x.at, true), tipo, x.name || '', x.duration ? _fmtHoras(x.duration) : '-', det];
         }));
       if(lista.length > MAX) nota(`Mostrando as ${MAX} sessões mais recentes de ${lista.length}.`);
       if(lista.some(x=>x.imp)) nota('* importada de arquivo do relógio ou de outro app (GPX, TCX ou FIT).');
