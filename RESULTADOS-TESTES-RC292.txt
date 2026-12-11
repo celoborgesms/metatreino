@@ -1,0 +1,161 @@
+MetaTreino 2027 RC 29.2 — resultados dos testes
+Ambiente: navegador simulado (Chrome headless, 360/375/390 px) + Firebase simulado. NÃO é teste em celular nem no Firebase real.
+As regras da comunidade rodaram contra o MODELO em JavaScript (testes/rc18-kit/regras-social.js); o teste no emulador oficial (testes/rc292-regras-social.emulador.test.js) não pôde rodar aqui (download do emulador bloqueado).
+Data: 2026-12-10
+
+== testes/rc292.py (novo)
+[X] XP, níveis e títulos
+  ok   X1 sem teto de nível (antes parava no 200)
+  ok   X2 fórmula do nível é exata (ida e volta)
+  ok   X3 títulos continuam depois do 40 (Mítico 50, Imortal 75, Eterno 100)
+  ok   X4 dividir uma corrida em 6 registros não rende mais XP que 1
+  ok   X5 registro de musculação curto (2 min, 1 série) não dá XP de treino
+  ok   X6 marcos que repetiam conquistas saíram (10 treinos, 100 km...)
+  ok   X7 tamanho do plano fica guardado por semana e é o que vale para o bônus daquela semana
+  ok   X8 apagar um treino tira só o XP dele; voltar o registro devolve o mesmo XP
+  ok   X9 duplicar um registro não muda o XP
+  ok   X10 importar/restaurar o mesmo histórico reconstrói o mesmo XP
+  ok   X11 400 dias parado: XP não cai e não zera por mês ou ano
+[Q] Conquistas com XP, condição, data e progresso
+  ok   Q1 cada conquista mostra o XP (ganha: +XP; bloqueada: quanto vale)
+  ok   Q2 conquista bloqueada agora abre (antes não fazia nada)
+  ok   Q3 conquista secreta não revela o XP
+  ok   Q4 bloqueada: estado, condição, progresso, quanto falta e XP
+  ok   Q5 ganha: data, descrição e XP recebido
+  ok   Q6 Perfil não tem mais atalho de conquistas (elas ficam em Desafios)
+  ok   Q7 Evolução não repete troféus/medalhas: aponta para Desafios › Conquistas
+  ok   Q8 sem erros de página (conquistas)
+[C] Configurações, Perfil e Progresso
+  ok   C1 Perfil: foto/nome, comunidade, nível; engrenagem e comunidade no topo
+  ok   C2 Perfil sem opções de configuração e sem peso (antes 2.200 px de tela)
+  ok   C3 engrenagem abre as Configurações com 8 categorias
+  ok   C4 Conta: plano, dados, login, senha e sair
+  ok   C5 Treino e plano: módulo, plano, dor, férias, rotina
+  ok   C6 Aparência (tema, início, progresso) e Sons (cronômetro, vibração, vídeos)
+  ok   C7 Meta Assistente, Privacidade, Seus dados (com excluir conta) e Ajuda
+  ok   C8 balão do assistente some dentro das Configurações (não cobre as opções)
+  ok   C9 nenhuma opção repetida e nenhum id duplicado
+  ok   C10 opção abre a janela de sempre e, ao fechar, continua nas Configurações
+  ok   C11 Voltar do Android fecha primeiro a janela e mantém as Configurações
+  ok   C12 Voltar de novo: sai das Configurações para o Perfil
+  ok   C13 trocar de aba e voltar ao Perfil abre o Perfil (não a última vista)
+  ok   C14 Peso e corpo mora no Progresso (peso, registrar, pesagens, meta, fotos)
+  ok   C15 sem repetição no Progresso: meta de peso e gráfico de peso aparecem uma vez
+  ok   C16 registrar peso no Progresso continua no Progresso e atualiza o cartão
+  ok   C17 "Personalizar início/progresso" só nas Configurações (rodapés escondidos)
+  ok   C18 balão do assistente continua escondido durante o treino (aba Treinos)
+  ok   C19 balão nas telas principais, acima da barra de abas, no canto direito
+  ok   C20 sem erros de página (Configurações/Perfil/Progresso)
+[S] Comunidade — vários usuários, regras simuladas
+  ok   S1 A cria perfil (privado por padrão)
+  ok   S2 B cria perfil público
+  ok   S3 @ já usado é recusado
+  ok   S3b C cria com outro @
+  ok   S4 conta logada mas NÃO autorizada no app não lê nem cria nada
+  ok   S5 busca pelo @ encontra (só nome, @, nível e privado)
+  ok   S6 B segue A (privado) → pedido pendente
+  ok   S7 A compartilha uma atividade (pendente não entra como leitor)
+  ok   S8 publicação leva só o resumo (sem peso, carga, esforço, e-mail)
+  ok   S9 pendente não vê as publicações; consulta direta à nuvem é negada
+  ok   S10 B não lista os seguidores de A
+  ok   S11 A vê o pedido de B
+  ok   S12 A aprova → B vira seguidor
+  ok   S13 depois de aprovado, a publicação de A aparece no feed de B
+  ok   S14 curtir duas vezes conta uma
+  ok   S15 B não forja curtida de outro, não altera nem apaga a publicação de A
+  ok   S16 B comenta; texto acima de 300 é cortado pelo app e recusado pelas regras
+  ok   S17 comentários em sequência rápida são segurados pelo app
+  ok   S18 quem não segue (C) não lê, não comenta e não abre a publicação privada
+  ok   S19 C pede para seguir A
+  ok   S20 A recusa o pedido de C
+  ok   S21 A bloqueia C
+  ok   S22 bloqueado não abre o perfil e não consegue pedir para seguir
+  ok   S23 ninguém se aprova sozinho num perfil privado
+  ok   S24 B (público) compartilha: publicação pública
+  ok   S25 seguir perfil público é direto e as publicações recentes entram no feed
+  ok   S26 deixar de seguir tira as publicações do feed
+  ok   S27 B deixa de seguir A: a publicação de A some do feed de B
+  ok   S28 apagar a publicação apaga os comentários e NÃO apaga o treino
+  ok   S29 trocar público ↔ privado atualiza as publicações que já existem
+  ok   S30 tela Comunidade: feed, compartilhar, abas, sem rolagem lateral, sem balão por cima
+  ok   S31 compartilhar: escolhe a atividade e mostra o que vai (e o que não vai)
+  ok   S32 Perfil mostra publicações · seguidores · seguindo e o @
+  ok   S33 apagar o perfil da comunidade apaga perfil, @ e publicações
+  ok   S34 fora do Perfil a comunidade não é consultada (sem leituras extras no Firebase)
+  ok   S35 sem erros de página (comunidade)
+[L] Larguras 360 / 375 / 390
+  ok   L360 sem rolagem lateral nem texto cortado (360 px)
+  ok   L375 sem rolagem lateral nem texto cortado (375 px)
+  ok   L390 sem rolagem lateral nem texto cortado (390 px)
+RC 29.2: 78 ok / 0 falha(s)
+
+== testes/rc291.py na RC 29.2
+RC 29.1: 64 ok / 0 falha(s)
+
+== testes/rc29.py na RC 29.2
+RC 29: 82 ok, 0 falhas
+
+== regressão completa (testes anteriores)
+== rc28-visual
+RESULTADO: 48 ok, 0 falha(s)
+== rc271-semana-calistenia
+RESULTADO: 11 ok, 0 falha(s)
+== rc27-exclusao
+RESULTADO: 40 ok, 0 falha(s)
+== rc27-aniversario
+RESULTADO: 17 ok, 0 falha(s)
+== rc27
+RC27: 41 ok, 0 falha(s)
+== rc26
+RC26: 38 ok, 0 falha(s)
+== rc251
+RC25.1: 54 ok, 0 falha(s)
+== rc25
+RC25: 39 ok, 0 falha(s)
+== rc24
+RESULTADO: 33 ok, 0 falha(s)
+== rc23
+RESULTADO: 38 ok, 0 falha(s)
+== rc22
+RESULTADO: 43 ok, 0 falha(s)
+== rc21-revisao
+RESULTADO: 36 ok, 0 falha(s)
+== rc20-e2-assistente
+RESULTADO: 41 ok, 0 falha(s)
+== rc20-e1-treino
+RC20 Etapa 1: 42 ok, 0 falhas
+== rc19-sazonais
+RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+== rc19-cupons
+RC19 cupons: 79 ok, 0 falhas
+== rc18-etapa1
+RC 18 · Etapa 1: 37 ok, 0 falha(s)
+== rc18-etapa2
+RC 18 · Etapa 2: 26 ok, 0 falha(s)
+== rc18-etapas345
+RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+== rc3
+RC 3: 85 ok, 0 falha(s)
+== navegador
+JANELAS QUE FALHARAM AO ABRIR: 0
+IDS REPETIDOS NO DOM: nenhum
+TEXTO COM POUCO CONTRASTE (WCAG AA): 0
+
+== varredura de botões (todas as funções chamadas por onclick existem)
+{
+ "total_handlers": 1364,
+ "funcoes": 203,
+ "faltando": {},
+ "erros": []
+}
+
+== navegador.py (varredura geral)
+3 'Failed to load resource: ERR_TUNNEL_CONNECTION_FAILED' = fontes do Google bloqueadas pela rede do ambiente de teste; aparecem igual na RC 29.1 rodada agora. Nada do app.
+
+Totais: rc292 78/0 · rc291 64/0 · rc29 82/0 · regressão 864/0 · varredura de botões: 0 funções faltando · navegador: 0 páginas largas, 0 janelas falhando, 0 ids repetidos, 0 contraste baixo.
+
+Testes antigos ajustados (o que conferem continua igual; só mudou o caminho):
+ - rc28-visual.py: abre as Configurações antes de ler o cartão do plano (o plano mora lá).
+ - rc26.py: a meta de peso é conferida no bloco Peso e corpo do Progresso (não repete em Suas metas).
+ - rc291.py: cartão de Evolução depois da comunidade; tela Evolução sem os botões repetidos de troféus/medalhas.
+ - rc18-kit: mock-firebase.js ganhou troca de usuário e regra de LISTA (consulta inteira negada se as restrições não garantem a regra, como no Firestore); regras-social.js novo (encadeia com as regras que os testes antigos instalam); monta_site.py injeta regras-social.js.

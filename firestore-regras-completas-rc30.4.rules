@@ -1,0 +1,835 @@
+rules_version = '2';
+
+// =============================================================
+// METATREINO — REGRAS DO FIRESTORE (2027 RC 30.4 — base: 2027.1 Beta 49)
+// RC 30.4 (MetaTreino 2027): + COMUNIDADE (perfis, nomesUsuario, posts, limites, fotos/fotosVencem — fotos pequenas por
+//          48 horas — e foto do perfil) e + feedbackSaida (pesquisa anônima ao excluir a conta). Tudo que já existia
+//          abaixo ficou IGUAL; os blocos novos estão no fim, antes do "BLOQUEIO DE COLECOES NAO PREVISTAS". Comunidade:
+//          qualquer plano (inclusive Gratuito), e-mail verificado, menos conta excluída ou suspensa.
+// Beta 49: "familias" com permissão por campo (administrador do cardápio da casa; cada membro só altera o
+//          próprio apelido/perfil; criar não depende de ler o código antes). Nenhuma outra coleção mudou.
+// Beta 48: coleção "cupons" e resgate de cupom em usuariosAutorizados (só junto com um cupom livre).
+// Beta 46: coleção "familias" (alimentação da casa). Nenhuma outra permissão mudou.
+// Beta 43: coleção "diagnosticoAcesso" (falhas técnicas de acesso, sem
+// e-mail nem UID; só o principal lê). Nenhuma outra permissão mudou —
+// a leitura de usuariosAutorizados continua exigindo e-mail verificado.
+// Beta 40: planos Gratuito/Premium. Conta nova cria o próprio Teste Premium
+// (uma vez só, data do servidor); só administradores mudam plano ou suspendem.
+// Novo: adminLog (registro das ações do painel). Os administradores continuam
+// sendo conferidos pela coleção "admins" em cada pedido (sem custom claims):
+// remover o documento tira o acesso na mesma hora, no servidor.
+// Beta 35: ao excluir a conta, a pessoa apaga também os documentos dos
+// outros logins dela (mesmo e-mail verificado); a participação nos
+// desafios fica no documento de dados unificado.
+// Beta 34: a mesma pessoa (mesmo e-mail VERIFICADO) acessa o mesmo
+// documento de dados com qualquer forma de login (Google ou e-mail e
+// senha geram UIDs diferentes). Coleção nova "contas" (vínculo e-mail →
+// documento) e "parceiros" (créditos dos vídeos, só administradores).
+// Beta 33: o aluno não consegue mais gravar no próprio documento um
+// e-mail que não é o dele (antes podia aparecer no painel com o
+// e-mail de outra pessoa). Nada mais mudou nas permissões.
+// Onde colar: Firebase Console → Firestore Database → Regras
+// Nenhuma coleção é pública (exceto a leitura de config/contato,
+// que já era pública e é usada na tela de login).
+// =============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================
+    // IDENTIFICACAO E PERMISSOES
+    // =========================================================
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userEmail() {
+      return signedIn() && request.auth.token.email != null
+        ? request.auth.token.email.lower()
+        : "";
+    }
+
+    // ADMINISTRADOR PRINCIPAL (DONO DO METATREINO)
+    // Reconhecido pelo UID da conta OU pelo e-mail do dono com
+    // e-mail VERIFICADO (cobre o login com Google e com e-mail/senha,
+    // que geram UIDs diferentes). Ninguem consegue "verificar" um
+    // e-mail que nao e seu, entao isso nao abre brecha.
+    function isOwner() {
+      return signedIn() && (
+        request.auth.uid == "CJpmKyaTYtgR9I7FpigMPuXwICG2"
+        || (
+          request.auth.token.email != null
+          && request.auth.token.email.lower() == "celoborgesms@gmail.com"
+          && request.auth.token.email_verified == true
+        )
+      );
+    }
+
+    // ADMINISTRADOR PRINCIPAL OU ADMINISTRADOR SECUNDARIO ATIVO
+    function isAdmin() {
+      return isOwner()
+        || (
+          signedIn()
+          && request.auth.token.email != null
+          && exists(/databases/$(database)/documents/admins/$(userEmail()))
+          && get(/databases/$(database)/documents/admins/$(userEmail())).data.ativo == true
+        );
+    }
+
+    function isOwnerUser(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+
+    // =========================================================
+    // USUARIOS E SEUS DADOS
+    // (aluno: so os proprios dados · administradores: todos)
+    // =========================================================
+
+    // e-mail que dá para confiar: verificado, ou o usuário interno (sem e-mail real)
+    function emailConfiavel() {
+      return signedIn() && request.auth.token.email != null && (
+        request.auth.token.email_verified == true
+        || userEmail().matches('.*@aluno[.]metatreino[.]app')
+      );
+    }
+
+    // documento de dados vinculado ao e-mail desta pessoa (contas/{email}.uid)
+    function contaVinculada(userId) {
+      return emailConfiavel()
+        && exists(/databases/$(database)/documents/contas/$(userEmail()))
+        && get(/databases/$(database)/documents/contas/$(userEmail())).data.uid == userId;
+    }
+
+    // documento antigo da mesma pessoa (outro login, mesmo e-mail): só leitura, para juntar
+    function mesmoEmail(userId) {
+      return emailConfiavel()
+        && exists(/databases/$(database)/documents/usuarios/$(userId))
+        && get(/databases/$(database)/documents/usuarios/$(userId)).data.email.lower() == userEmail();
+    }
+
+    // o campo "email" do documento do aluno precisa ser o e-mail da própria conta
+    function emailDoDocOk() {
+      return !('email' in request.resource.data)
+        || request.resource.data.email == null
+        || (emailConfiavel() && request.resource.data.email.lower() == userEmail());
+    }
+
+    // Beta 42: conta excluída pelo administrador (marca permanente). O app antigo da pessoa, se ainda
+    // estiver logado, não consegue recriar os dados nem ganhar um novo teste Premium.
+    function contaExcluida() {
+      return signedIn() && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/contasExcluidas/$(userEmail()));
+    }
+
+    match /usuarios/{userId} {
+      allow get:
+        if isOwnerUser(userId) || contaVinculada(userId) || isAdmin()
+          || (emailConfiavel() && resource.data.email == request.auth.token.email);
+      // procurar os documentos do próprio e-mail (unificação) ou, para admins, a lista toda
+      allow list:
+        if isAdmin() || (emailConfiavel() && resource.data.email == request.auth.token.email);
+      allow create, update:
+        if ((isOwnerUser(userId) || contaVinculada(userId)) && emailDoDocOk() && !contaExcluida()) || isAdmin();
+      // Apagar: o proprio aluno (excluir conta / comecar do zero) ou o
+      // administrador principal (limpeza de ex-alunos). Secundario nao apaga.
+      allow delete:
+        if isOwnerUser(userId) || contaVinculada(userId) || mesmoEmail(userId) || isOwner();
+
+      // Inclui o arquivo anual (usuarios/{uid}/arquivo/{ano-semestre}).
+      match /{subdocumentos=**} {
+        allow read:
+          if isOwnerUser(userId) || contaVinculada(userId) || mesmoEmail(userId) || isAdmin();
+        allow create, update:
+          if ((isOwnerUser(userId) || contaVinculada(userId)) && !contaExcluida()) || isAdmin();
+        allow delete:
+          if isOwnerUser(userId) || contaVinculada(userId) || mesmoEmail(userId) || isOwner();
+      }
+    }
+
+
+    // =========================================================
+    // CONTAS (Beta 34): e-mail → documento de dados único da pessoa
+    // Só a própria pessoa (e-mail verificado) cria/troca o vínculo, e
+    // só pode apontar para o próprio login ou para um documento que
+    // já é do mesmo e-mail.
+    // =========================================================
+
+    match /contas/{emailDoc} {
+      allow read: if isAdmin() || (emailConfiavel() && userEmail() == emailDoc);
+      allow create, update: if emailConfiavel() && userEmail() == emailDoc
+        && request.resource.data.uid is string
+        && (request.resource.data.uid == request.auth.uid || mesmoEmail(request.resource.data.uid));
+      allow delete: if (emailConfiavel() && userEmail() == emailDoc) || isOwner();
+    }
+
+    // PARCEIROS (Beta 34): dados completos dos criadores dos vídeos
+    // (inclui contato privado). Só administradores. O que o aluno vê
+    // fica copiado no documento do vídeo, só com o que o admin liberou.
+    match /parceiros/{parceiroDoc} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    // =========================================================
+    // USUARIOS AUTORIZADOS (liberacao de acesso dos alunos)
+    // =========================================================
+
+    // Beta 40: este documento é o PLANO da pessoa (Gratuito, Teste Premium, Premium ou conta
+    // suspensa). Sem documento = Gratuito. O aluno só lê o próprio e só pode CRIAR uma única vez
+    // o próprio Teste Premium: plano 'teste', data do servidor (não dá para "voltar no tempo"),
+    // e-mail verificado (contas de usuário sem e-mail não ganham teste). Não pode alterar nem apagar.
+    // Administrador não altera o próprio documento (só o principal), para ninguém se dar Premium.
+    match /usuariosAutorizados/{emailDoc} {
+
+      allow read: if isAdmin() || (
+        signedIn()
+        && request.auth.token.email != null
+        && userEmail() == emailDoc
+        && (
+          request.auth.token.email_verified == true
+          || emailDoc.matches('.*@aluno[.]metatreino[.]app')
+        )
+      );
+
+      // Beta 48: resgate de cupom. O aluno só vira Premium se, NA MESMA gravação, marcar como usado por
+      // ele um cupom que estava livre e dentro do prazo, e com no máximo os dias daquele cupom (somados ao
+      // prazo que ele já tinha, se ainda não acabou). Conta suspensa não usa cupom.
+      function cupomRef(){ return /databases/$(database)/documents/cupons/$(request.resource.data.cupom); }
+      function resgateBase(){
+        return signedIn()
+          && request.auth.token.email_verified == true
+          && userEmail() == emailDoc
+          && !contaExcluida()
+          && request.resource.data.plano == 'premium'
+          && request.resource.data.cupom is string
+          && request.resource.data.cupom.size() >= 6 && request.resource.data.cupom.size() <= 12
+          && request.resource.data.cupomEm == request.time
+          && request.resource.data.premiumAte is number
+          && exists(cupomRef())
+          && get(cupomRef()).data.usadoPor == null
+          && getAfter(cupomRef()).data.usadoPor == request.auth.uid;
+      }
+      // prazo novo ≤ início + dias do cupom (+5 min de folga para o relógio do celular)
+      function ateCabe(inicio){ return request.resource.data.premiumAte <= inicio + get(cupomRef()).data.dias * 86400000 + 300000; }
+
+      allow create: if (isAdmin() && (isOwner() || emailDoc != userEmail())) || (
+        signedIn()
+        && request.auth.token.email_verified == true
+        && userEmail() == emailDoc
+        && request.resource.data.keys().hasOnly(['plano', 'testeInicio', 'origem', 'name'])
+        && request.resource.data.plano == 'teste'
+        && request.resource.data.testeInicio == request.time
+        && !contaExcluida()
+      ) || (
+        resgateBase()
+        && request.resource.data.keys().hasOnly(['plano', 'premiumAte', 'cupom', 'cupomEm', 'name'])
+        && ateCabe(request.time.toMillis())
+      );
+
+      allow update: if (isAdmin() && (isOwner() || emailDoc != userEmail())) || (
+        resgateBase()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plano', 'premiumAte', 'cupom', 'cupomEm'])
+        && resource.data.get('bloqueado', false) != true
+        // um cupom por pessoa a cada 30 dias (conta pelo último resgate). O administrador libera um cupom
+        // extra apagando "cupomEm" ou tira o limite com "cupomSemLimite" (o aluno não mexe nesses campos).
+        && (resource.data.get('cupomSemLimite', false) == true
+            || resource.data.get('cupomEm', null) == null
+            || (resource.data.cupomEm is timestamp && request.time > resource.data.cupomEm + duration.value(30, 'd')))
+        && (
+          ateCabe(request.time.toMillis())
+          || (resource.data.get('premiumAte', null) is number && ateCabe(resource.data.premiumAte))
+          || (resource.data.get('premiumAte', null) is timestamp && ateCabe(resource.data.premiumAte.toMillis()))
+          || (resource.data.get('plano', '') == 'teste' && resource.data.get('testeInicio', null) is timestamp
+              && ateCabe(resource.data.testeInicio.toMillis() + 30 * 86400000))
+          || (resource.data.get('expiresAt', null) is number && ateCabe(resource.data.expiresAt))
+          || (resource.data.get('expiresAt', null) is timestamp && ateCabe(resource.data.expiresAt.toMillis()))
+        )
+      );
+
+      allow delete: if isAdmin() && (isOwner() || emailDoc != userEmail());
+    }
+
+    // Beta 48: cupons de Premium para divulgação. Administradores criam, listam e apagam os livres.
+    // Quem tem o código (e-mail verificado) consulta só aquele cupom e o marca como usado por si mesmo,
+    // uma única vez, dentro do prazo — sempre junto com a liberação do próprio Premium (regra acima).
+    match /cupons/{cupomDoc} {
+      allow get: if isAdmin() || (signedIn() && request.auth.token.email_verified == true);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.usadoPor == null
+        && request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 365
+        && cupomDoc.size() >= 6 && cupomDoc.size() <= 12;
+      // apagar livres ou o histórico inteiro de uma campanha (quem usou continua com o Premium que ganhou)
+      allow delete: if isAdmin();
+      allow update: if signedIn()
+        && request.auth.token.email_verified == true
+        && resource.data.usadoPor == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usadoPor', 'usadoEm'])
+        && request.resource.data.usadoPor == request.auth.uid
+        && request.resource.data.usadoEm == request.time
+        && (resource.data.get('validoAte', null) == null || request.time.toMillis() <= resource.data.validoAte)
+        && getAfter(/databases/$(database)/documents/usuariosAutorizados/$(userEmail())).data.cupom == cupomDoc;
+    }
+
+    // Beta 42: contas excluídas (marca permanente). Só o administrador principal cria, libera (apaga)
+    // e consulta a lista; a própria pessoa lê o seu (o app mostra a conta como encerrada).
+    match /contasExcluidas/{emailDoc} {
+      allow read: if isOwner() || (signedIn() && request.auth.token.email != null && userEmail() == emailDoc);
+      allow create, update, delete: if isOwner() && emailDoc != userEmail();
+    }
+
+    // Beta 42: liberação excepcional de restauração de backup (suporte), por e-mail e com prazo.
+    // Administradores liberam (nunca para si mesmos, exceto o principal); a pessoa só lê a sua.
+    match /liberacoesBackup/{emailDoc} {
+      allow read: if isAdmin() || (emailConfiavel() && userEmail() == emailDoc);
+      allow create, update, delete: if isAdmin() && (isOwner() || emailDoc != userEmail());
+    }
+
+    // Beta 40: registro das ações administrativas (quem fez, o quê, em quem, quando).
+    // Administradores criam; só o principal lê e apaga (Beta 48). Ninguém altera um registro.
+    match /adminLog/{logDoc} {
+      allow create: if isAdmin()
+        && request.resource.data.por == userEmail()
+        && request.resource.data.em == request.time;
+      allow read: if isOwner();
+      // Beta 48: só o administrador principal limpa o registro (o app grava uma linha "Registro limpo")
+      allow delete: if isOwner();
+      allow update: if false;
+    }
+
+    // Beta 46: alimentação da casa (2 a 6 pessoas). Beta 49: permissões por campo.
+    //  • Só os membros leem. Ninguém lê um código que não é seu (criar não lê antes: grava direto).
+    //  • ADMINISTRADOR (campo "dono"): muda o cardápio compartilhado (config, cardapio), tira pessoas do
+    //    grupo, passa a administração para outro membro e apaga o registro antigo. Não altera apelido nem
+    //    perfil de quem continua no grupo.
+    //  • MEMBRO: só altera o PRÓPRIO apelido e o PRÓPRIO perfil (restrições e total de compras); pode sair
+    //    (tira só a si mesmo). Não mexe em cardápio, configuração, administrador nem nos dados dos outros.
+    //  • QUEM ENTRA: precisa do código; só acrescenta a si mesmo, com o próprio apelido/perfil. Máximo 6.
+    //  • Nada de peso, idade, altura ou e-mail no documento.
+    match /familias/{famId} {
+      function famMembro(){ return signedIn() && request.auth.uid in resource.data.membros; }
+      function famAdm(){ return signedIn() && resource.data.dono == request.auth.uid; }
+      function famDepois(){ return request.resource.data; }
+      function famMudou(){ return famDepois().diff(resource.data).affectedKeys(); }
+      // o mapa (nomes/perfis) só mudou nas chaves permitidas
+      function famSoChaves(campo, chaves){
+        return famDepois().get(campo, {}).diff(resource.data.get(campo, {})).affectedKeys().hasOnly(chaves);
+      }
+      function famSaiuSo(uid){
+        return resource.data.membros.hasAll(famDepois().membros)
+          && resource.data.membros.removeAll(famDepois().membros).hasOnly([uid])
+          && famDepois().membros.size() == resource.data.membros.size() - 1;
+      }
+      allow read: if famMembro() || isOwner();
+      allow create: if signedIn() && famId.matches('^[A-Z2-9]{6}$')
+        && famDepois().membros == [request.auth.uid] && famDepois().dono == request.auth.uid
+        && famDepois().keys().hasOnly(['membros','dono','nomes','perfis','config','cardapio','registro','criadoEm','v'])
+        && famDepois().get('nomes', {}).keys().hasOnly([request.auth.uid])
+        && famDepois().get('perfis', {}).keys().hasOnly([request.auth.uid]);
+      allow update: if signedIn() && famDepois().membros is list && famDepois().membros.size() <= 6 && (
+        // administrador: cardápio e configuração; pode tirar pessoas (não acrescenta) e passar a administração
+        (famAdm()
+          && famMudou().hasOnly(['config','cardapio','registro','dono','membros','nomes','perfis','v'])
+          && resource.data.membros.hasAll(famDepois().membros)
+          && famDepois().dono in famDepois().membros
+          && famSoChaves('nomes', resource.data.membros.removeAll(famDepois().membros).concat([request.auth.uid]))
+          && famSoChaves('perfis', resource.data.membros.removeAll(famDepois().membros).concat([request.auth.uid])))
+        // membro (não administrador): só o próprio apelido/perfil; a lista fica igual ou ele sai
+        || (famMembro() && !famAdm()
+          && famMudou().hasOnly(['membros','nomes','perfis'])
+          && (famDepois().membros == resource.data.membros || famSaiuSo(request.auth.uid))
+          && famSoChaves('nomes', [request.auth.uid])
+          && famSoChaves('perfis', [request.auth.uid]))
+        // quem entra: só se acrescenta e só escreve o próprio apelido/perfil
+        || (!(request.auth.uid in resource.data.membros)
+          && famDepois().membros.hasAll(resource.data.membros)
+          && famDepois().membros.removeAll(resource.data.membros).hasOnly([request.auth.uid])
+          && famDepois().membros.size() == resource.data.membros.size() + 1
+          && famMudou().hasOnly(['membros','nomes','perfis'])
+          && famSoChaves('nomes', [request.auth.uid])
+          && famSoChaves('perfis', [request.auth.uid]))
+      );
+      allow delete: if (famMembro() && resource.data.membros.size() == 1) || isOwner();
+    }
+
+    // Beta 43: diagnóstico de falhas ao verificar o acesso. Qualquer conta
+    // logada registra a PRÓPRIA falha, só com campos técnicos curtos (sem
+    // e-mail, sem UID, sem dados de treino). "conta" é um resumo (hash) do
+    // e-mail, que o principal compara com a lista de alunos no próprio
+    // aparelho. Só o principal lê e apaga; ninguém altera.
+    match /diagnosticoAcesso/{diagDoc} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['codigo','etapa','versao','em','plataforma','emailVerificado','tokenVerificado','provedor','conta','online'])
+        && request.resource.data.em == request.time
+        && request.resource.data.codigo is string && request.resource.data.codigo.size() <= 80
+        && request.resource.data.etapa is string && request.resource.data.etapa.size() <= 40
+        && (!('versao' in request.resource.data) || (request.resource.data.versao is string && request.resource.data.versao.size() <= 30))
+        && (!('plataforma' in request.resource.data) || (request.resource.data.plataforma is string && request.resource.data.plataforma.size() <= 40))
+        && (!('provedor' in request.resource.data) || (request.resource.data.provedor is string && request.resource.data.provedor.size() <= 30))
+        && (!('conta' in request.resource.data) || (request.resource.data.conta is string && request.resource.data.conta.size() <= 16));
+      allow read, delete: if isOwner();
+      allow update: if false;
+    }
+
+
+    // =========================================================
+    // ADMINISTRADORES
+    // - O principal le a lista inteira e e o UNICO que concede,
+    //   altera ou revoga administradores.
+    // - Cada pessoa le somente o proprio documento (o app usa isso
+    //   para saber se a conta e administradora).
+    // - Administrador secundario nao consegue se promover, promover
+    //   outra pessoa nem mexer no documento do dono.
+    // =========================================================
+
+    match /admins/{emailDoc} {
+
+      allow read: if isOwner() || (
+        signedIn()
+        && request.auth.token.email != null
+        && userEmail() == emailDoc
+      );
+
+      allow create, update, delete: if isOwner()
+        && emailDoc != "celoborgesms@gmail.com";
+    }
+
+
+    // =========================================================
+    // VIDEOS DE EXERCICIOS
+    // (Beta 13: TODOS os administradores voltam a adicionar,
+    //  editar e remover links de video)
+    // =========================================================
+
+    match /videosExercicios/{exercicioDoc} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+
+    // =========================================================
+    // VIDEOS REPORTADOS PELOS ALUNOS
+    // 1 documento por exercicio (sem dados pessoais) + 1 relato
+    // por aluno na subcolecao "relatos".
+    // =========================================================
+
+    match /videosReportados/{exercicioDoc} {
+
+      // Aluno consulta o documento do exercicio (para nao contar 2x).
+      allow get: if signedIn();
+
+      // Somente administradores listam as ocorrencias.
+      allow list: if isAdmin();
+
+      // Aluno cria a ocorrencia sempre como "pendente", contando 1.
+      allow create: if isAdmin() || (
+        signedIn()
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.contagem == 1
+        && request.resource.data.ciclo == 1
+      );
+
+      // Aluno so reabre como "pendente", soma no maximo 1 por vez,
+      // nao mexe no ciclo e so altera os campos da denuncia.
+      // Resolver (status "resolvido"): qualquer administrador.
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.resource.data.status == 'pendente'
+        && request.resource.data.ciclo == resource.data.ciclo
+        && request.resource.data.contagem <= resource.data.contagem + 1
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['exId', 'exercicio', 'grupo', 'url', 'videoId',
+                       'status', 'ultimoEm', 'ultimoMotivo', 'contagem'])
+      );
+
+      allow delete: if isAdmin();
+
+      match /relatos/{userId} {
+        allow get: if isOwnerUser(userId) || isAdmin();
+        allow list: if isAdmin();
+        allow create, update: if isOwnerUser(userId);
+        allow delete: if isAdmin();
+      }
+    }
+
+
+    // =========================================================
+    // EXERCICIOS PERSONALIZADOS
+    // =========================================================
+
+    match /exerciciosCustom/{exercicioDoc} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+
+    // =========================================================
+    // CALISTENIA (exercicios extras/ajustes e modelos de plano)
+    // =========================================================
+
+    match /caliExercicios/{exercicioDoc} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /caliModelos/{modeloDoc} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+
+    // =========================================================
+    // DESAFIOS TEMATICOS
+    // =========================================================
+
+    match /desafiosTematicos/{desafioDoc} {
+
+      // Todos os alunos logados veem os desafios.
+      allow read: if signedIn();
+
+      // Administradores criam, editam ou desativam desafios.
+      allow create, update, delete: if isAdmin();
+
+      // Participacao de cada aluno: cada um grava so a propria.
+      match /participantes/{userId} {
+        allow get: if isOwnerUser(userId) || contaVinculada(userId) || isAdmin();
+        allow list: if isAdmin();
+        allow create, update: if isOwnerUser(userId) || contaVinculada(userId);
+        // O proprio aluno ou o administrador principal (limpeza de ex-alunos).
+        allow delete: if isOwnerUser(userId) || contaVinculada(userId) || isOwner();
+      }
+    }
+
+
+    // =========================================================
+    // CONFIGURACOES
+    // =========================================================
+
+    // Contato do treinador: leitura publica (tela de login).
+    match /config/contato {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // CONQUISTA ESPECIAL: exclusiva do administrador principal.
+    // Os alunos logados precisam LER (o app confere se a conquista
+    // e para eles), mas so o dono cria, edita ou apaga.
+    match /config/specialAward {
+      allow read: if signedIn();
+      allow create, update, delete: if isOwner();
+    }
+
+    // Demais configuracoes (mural, calistenia...).
+    match /config/{configDoc} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin() && configDoc != "specialAward";
+    }
+
+
+    // =========================================================
+    // MENSAGENS DOS ALUNOS (sugestoes, problemas e perguntas
+    // enviadas pelo Meta Assistente)
+    // =========================================================
+
+    match /perguntasNaoRespondidas/{docId} {
+
+      // Qualquer aluno logado pode enviar.
+      allow create: if signedIn();
+
+      // Quando outro aluno envia a MESMA mensagem, o app soma +1 no
+      // documento existente. O aluno so pode mexer nesses campos,
+      // somar no maximo 1, sem trocar o texto e assinando com o
+      // proprio e-mail. Nao consegue ler nem apagar nada.
+      allow update: if isAdmin() || (
+        signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['texto', 'tipo', 'modulo', 'ultimoEmail', 'ultimoNome',
+                       'ultimaVersao', 'ultimo', 'visto', 'n', 'versoes'])
+        && request.resource.data.texto == resource.data.texto
+        && request.resource.data.ultimoEmail.lower() == userEmail()
+        && request.resource.data.n <= resource.data.get('n', 0) + 1
+      );
+
+      // Somente administradores visualizam e apagam.
+      allow read: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+
+    // =========================================================
+    // RC 27.1: PESQUISA DE SAÍDA (anônima, ao excluir a conta)
+    // Qualquer pessoa logada cria UMA resposta com 4 campos; ninguém lê nem altera pelo app.
+    // =========================================================
+
+    match /feedbackSaida/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['motivo', 'comentario', 'mes', 'versao'])
+        && request.resource.data.keys().hasAll(['motivo', 'comentario', 'mes', 'versao'])
+        && request.resource.data.motivo in ['parou', 'outro-app', 'experiencia', 'funcionalidades',
+                                            'dificuldade', 'nao-quero', 'outro', 'nao-informado']
+        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 300
+        && request.resource.data.mes is string && request.resource.data.mes.matches('^20[0-9]{2}-[01][0-9]$')
+        && request.resource.data.versao is string && request.resource.data.versao.size() <= 30;
+      allow read, update, delete: if false;
+    }
+
+
+    // =========================================================
+    // RC 30.4: COMUNIDADE (perfil, seguir, publicar, curtir, comentar, fotos de 48 h)
+    // Detalhes: firestore.rules.social-rc30 e RELATORIO-RC30.4.md. Os dados privados (usuarios/) não mudam.
+    // =========================================================
+
+    // RC 30.1: quem usa a comunidade = conta logada com e-mail VERIFICADO (ou conta interna @aluno.metatreino.app),
+    // em QUALQUER plano (Gratuito não tem documento em usuariosAutorizados), menos conta excluída ou suspensa.
+    function mtsEmail() { return request.auth.token.email.lower(); }
+    function mtsAut() {
+      return request.auth != null && request.auth.token.email != null
+        && (request.auth.token.email_verified == true || mtsEmail().matches('.*@aluno[.]metatreino[.]app'))
+        && !exists(/databases/$(database)/documents/contasExcluidas/$(mtsEmail()))
+        && !(exists(/databases/$(database)/documents/usuariosAutorizados/$(mtsEmail()))
+             && get(/databases/$(database)/documents/usuariosAutorizados/$(mtsEmail())).data.get('bloqueado', false) == true);
+    }
+    function mtsTxt(v, max) { return v is string && v.size() <= max; }
+    function mtsBloqueou(autor) {
+      return exists(/databases/$(database)/documents/perfis/$(autor)/bloqueados/$(request.auth.uid));
+    }
+    // ler UMA publicação (abrir pelo id): autor, leitor, ou pública e o autor não bloqueou quem lê
+    function mtsPodeLer(p) {
+      return request.auth.uid == p.autor || request.auth.uid in p.leitores
+        || (p.publico == true && !mtsBloqueou(p.autor));
+    }
+    function mtsSegueAceito(autor) {
+      return exists(/databases/$(database)/documents/perfis/$(autor)/seguidores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/perfis/$(autor)/seguidores/$(request.auth.uid)).data.status == 'aceito';
+    }
+    function mtsNomeOk(n) {
+      return n is string && n.matches('^[a-z0-9_.]{3,20}$') && !n.matches('^[.].*|.*[.]$|.*[.][.].*')
+        && !n.matches('^(admin|administrador|adm|metatreino|meta_treino|suporte|oficial|moderador|moderacao|root|sistema|staff|equipe|treinador_oficial).*');
+    }
+    // limite de frequência: o lote grava limites/{uid}.<campo> = horário do servidor; o anterior tem de ter
+    // pelo menos "seg" segundos
+    function mtsNoLimite(campo, seg) {
+      return getAfter(/databases/$(database)/documents/limites/$(request.auth.uid)).data.get(campo, null) == request.time
+        && (!exists(/databases/$(database)/documents/limites/$(request.auth.uid))
+            || get(/databases/$(database)/documents/limites/$(request.auth.uid)).data.get(campo, timestamp.value(0)) < request.time - duration.value(seg, 's'));
+    }
+
+    // ---------- limites de frequência (só o dono, só com o horário do servidor) ----------
+    // RC 30.4: imagem = data URL WebP/JPEG só com caracteres base64 (nada de aspas ou código dentro)
+    function mtsImgOk(v, max) {
+      return v is string && v.size() <= max && v.matches('^data:image/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$');
+    }
+    // interruptor global: config/comunidade { fotos:false } desliga envio e leitura de fotos
+    function mtsFotosLigadas() {
+      return !exists(/databases/$(database)/documents/config/comunidade)
+        || get(/databases/$(database)/documents/config/comunidade).data.get('fotos', true) != false;
+    }
+    // RC 30.3: "fotoDia"/"fotoN" contam as fotos do dia (dia = data UTC do servidor), no máximo 5. Ninguém apaga o
+    // próprio documento de limites: apagar zerava os contadores (furava o limite de publicações e de fotos).
+    function mtsHoje() { return math.floor(request.time.toMillis() / 86400000); }
+    function mtsFotoContaOk() {
+      return request.resource.data.fotoDia == mtsHoje() && request.resource.data.fotoN is int && request.resource.data.fotoN <= 5
+        && ((resource != null && resource.data.get('fotoDia', -1) == mtsHoje() && request.resource.data.fotoN == resource.data.get('fotoN', 0) + 1)
+            || ((resource == null || resource.data.get('fotoDia', -1) != mtsHoje()) && request.resource.data.fotoN == 1));
+    }
+    match /limites/{uid} {
+      allow get: if mtsAut() && request.auth.uid == uid;
+      allow list, delete: if false;
+      allow create: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com','fotoDia','fotoN','fotoUlt'])
+        && (!('post' in request.resource.data) || request.resource.data.post == request.time)
+        && (!('com' in request.resource.data) || request.resource.data.com == request.time)
+        && (!request.resource.data.keys().hasAny(['fotoDia','fotoN','fotoUlt']) || (mtsFotoContaOk() && mtsTxt(request.resource.data.fotoUlt, 40)));
+      allow update: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com','fotoDia','fotoN','fotoUlt'])
+        && (!('post' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.post == request.time)
+        && (!('com' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.com == request.time)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['fotoDia','fotoN','fotoUlt'])
+            || (mtsFotoContaOk() && mtsTxt(request.resource.data.fotoUlt, 40)));
+    }
+
+    // ---------- @usuario único ----------
+    match /nomesUsuario/{nome} {
+      allow get: if mtsAut();
+      allow list: if false;
+      allow create: if mtsAut() && mtsNomeOk(nome)
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if mtsAut() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // ---------- perfil público mínimo ----------
+    match /perfis/{uid} {
+      allow get: if mtsAut() && (request.auth.uid == uid || !mtsBloqueou(uid));
+      allow list: if false;
+      allow create, update: if mtsAut() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome','usuario','usuarioMin','privado','nivel','titulo','criadoEm','atualizadoEm'])
+        && mtsTxt(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
+        && mtsNomeOk(request.resource.data.usuario)
+        && request.resource.data.usuarioMin == request.resource.data.usuario
+        && request.resource.data.privado is bool
+        && request.resource.data.nivel is int && request.resource.data.nivel >= 1 && request.resource.data.nivel <= 10000
+        && mtsTxt(request.resource.data.titulo, 30)
+        && getAfter(/databases/$(database)/documents/nomesUsuario/$(request.resource.data.usuario)).data.uid == request.auth.uid;
+      allow delete: if mtsAut() && request.auth.uid == uid;
+
+      match /seguidores/{fid} {
+        allow get: if mtsAut() && (request.auth.uid == uid || request.auth.uid == fid);
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create: if mtsAut() && request.auth.uid == fid && fid != uid
+          && !exists(/databases/$(database)/documents/perfis/$(uid)/bloqueados/$(fid))
+          && exists(/databases/$(database)/documents/perfis/$(fid))
+          && request.resource.data.keys().hasOnly(['fid','status','em','nome','usuario'])
+          && request.resource.data.fid == fid && request.resource.data.em is int
+          && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20)
+          && request.resource.data.status == (get(/databases/$(database)/documents/perfis/$(uid)).data.privado ? 'pendente' : 'aceito');
+        allow update: if mtsAut() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && resource.data.status == 'pendente' && request.resource.data.status == 'aceito';
+        allow delete: if mtsAut() && (request.auth.uid == uid || request.auth.uid == fid);
+      }
+      match /seguindo/{alvo} {
+        allow get, delete: if mtsAut() && request.auth.uid == uid;
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create, update: if mtsAut() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['alvo','em','nome','usuario']) && request.resource.data.alvo == alvo
+          && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20);
+      }
+      match /bloqueados/{bid} {
+        allow get, delete: if mtsAut() && request.auth.uid == uid;
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create: if mtsAut() && request.auth.uid == uid && bid != uid && request.resource.data.keys().hasOnly(['em']);
+      }
+      // vitrine: ids das publicações públicas recentes (perfil público). Confere o bloqueio.
+      match /vitrine/{doc} {
+        allow get: if mtsAut() && (request.auth.uid == uid
+          || (get(/databases/$(database)/documents/perfis/$(uid)).data.privado == false && !mtsBloqueou(uid)));
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 5;
+        allow create, update: if mtsAut() && request.auth.uid == uid && doc == 'ids'
+          && request.resource.data.keys().hasOnly(['ids','em']) && request.resource.data.ids is list && request.resource.data.ids.size() <= 30;
+        allow delete: if mtsAut() && request.auth.uid == uid;
+      }
+      // RC 30.3/30.4: FOTO DO PERFIL (opcional): a foto do perfil do app, reduzida (~128 px, até 16 mil caracteres).
+      // Quem pode ver o perfil vê a foto; quem foi bloqueado não.
+      match /foto/{fdoc} {
+        allow get: if mtsAut() && (request.auth.uid == uid || !mtsBloqueou(uid));
+        allow list: if false;
+        allow create, update: if mtsAut() && request.auth.uid == uid && fdoc == 'a'
+          && exists(/databases/$(database)/documents/perfis/$(uid))
+          && request.resource.data.keys().hasOnly(['img','em','h'])
+          && mtsImgOk(request.resource.data.img, 16000)
+          && request.resource.data.em is int && mtsTxt(request.resource.data.h, 20);
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
+      // índice dos comentários que EU fiz (para apagá-los ao sair da comunidade / excluir a conta)
+      match /meusComentarios/{c} {
+        allow get, delete: if mtsAut() && request.auth.uid == uid;
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com'])
+          && mtsTxt(request.resource.data.post, 80) && mtsTxt(request.resource.data.com, 80);
+      }
+    }
+
+    // ---------- publicações ----------
+    match /posts/{pid} {
+      // abrir uma: confere o bloqueio
+      allow get: if mtsAut() && mtsPodeLer(resource.data);
+      // listar: SÓ as minhas ou as que me têm como leitor (o bloqueio tira o bloqueado de "leitores")
+      allow list: if mtsAut() && request.query.limit <= 30
+        && (resource.data.autor == request.auth.uid || request.auth.uid in resource.data.leitores);
+      allow create: if mtsAut() && request.resource.data.autor == request.auth.uid
+        && request.resource.data.keys().hasOnly(['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas','fotoId'])
+        && (!('fotoId' in request.resource.data) || mtsTxt(request.resource.data.fotoId, 40))
+        && request.resource.data.tipo in ['musculacao','corrida','caminhada','bike']
+        && mtsTxt(request.resource.data.titulo, 80) && mtsTxt(request.resource.data.legenda, 280)
+        && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20)
+        && request.resource.data.resumo is map && request.resource.data.resumo.keys().hasOnly(['min','series','exercicios','nomes','km','ritmo','vel','rota'])
+        && (!('rota' in request.resource.data.resumo) || (request.resource.data.resumo.rota is list && request.resource.data.resumo.rota.size() <= 400))
+        && request.resource.data.leitores is list && request.resource.data.leitores.size() <= 500
+        && request.resource.data.curtidas == [] && request.resource.data.publico is bool
+        && request.resource.data.publico == !get(/databases/$(database)/documents/perfis/$(request.auth.uid)).data.privado
+        && request.resource.data.em is int && request.resource.data.criadoEm is int
+        && mtsNoLimite('post', 60);
+      allow update: if mtsAut() && (
+        (request.auth.uid == resource.data.autor
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leitores','legenda','publico','nome','usuario'])
+          && request.resource.data.leitores.size() <= 500 && mtsTxt(request.resource.data.legenda, 280))
+        || (mtsPodeLer(resource.data) && request.resource.data.diff(resource.data).affectedKeys().size() == 0)
+        || (mtsPodeLer(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['curtidas'])
+          && ((!(request.auth.uid in resource.data.curtidas)
+               && request.resource.data.curtidas.toSet() == resource.data.curtidas.toSet().union([request.auth.uid].toSet())
+               && request.resource.data.curtidas.size() == resource.data.curtidas.size() + 1)
+           || ((request.auth.uid in resource.data.curtidas)
+               && request.resource.data.curtidas.toSet() == resource.data.curtidas.toSet().difference([request.auth.uid].toSet())
+               && request.resource.data.curtidas.size() == resource.data.curtidas.size() - 1)))
+        || ((request.auth.uid in resource.data.leitores)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leitores'])
+          && request.resource.data.leitores.toSet() == resource.data.leitores.toSet().difference([request.auth.uid].toSet()))
+        || (!(request.auth.uid in resource.data.leitores) && mtsSegueAceito(resource.data.autor) && !mtsBloqueou(resource.data.autor)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leitores'])
+          && request.resource.data.leitores.toSet() == resource.data.leitores.toSet().union([request.auth.uid].toSet())
+          && request.resource.data.leitores.size() == resource.data.leitores.size() + 1)
+      );
+      allow delete: if mtsAut() && request.auth.uid == resource.data.autor;
+
+      match /comentarios/{cid} {
+        allow get: if mtsAut() && mtsPodeLer(get(/databases/$(database)/documents/posts/$(pid)).data);
+        allow list: if mtsAut() && request.query.limit <= 100 && mtsPodeLer(get(/databases/$(database)/documents/posts/$(pid)).data);
+        allow create: if mtsAut() && request.resource.data.autor == request.auth.uid
+          && mtsPodeLer(get(/databases/$(database)/documents/posts/$(pid)).data)
+          && request.resource.data.keys().hasOnly(['autor','nome','usuario','texto','em'])
+          && request.resource.data.texto is string && request.resource.data.texto.size() >= 1 && request.resource.data.texto.size() <= 300
+          && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20) && request.resource.data.em is int
+          && mtsNoLimite('com', 5);
+        allow delete: if mtsAut() && (request.auth.uid == resource.data.autor
+          || request.auth.uid == get(/databases/$(database)/documents/posts/$(pid)).data.autor);
+        allow update: if false;
+      }
+    }
+
+    // ---------- RC 30.4: FOTOS DAS PUBLICAÇÕES (48 horas) ----------
+    // fotos/{fid} { img, em: horário do servidor, pid: publicação, autor }. Ler: só quem pode ler a publicação, só
+    // por 48 h e com as fotos ligadas. Criar: no MESMO lote da publicação (posts/{pid}.fotoId == fid) e do contador do
+    // dia (limites.fotoUlt == fid, que só muda com +1 no contador). Apagar: a autora, ou qualquer conta depois de 48 h.
+    match /fotos/{fid} {
+      allow get: if mtsAut() && mtsFotosLigadas() && resource.data.em > request.time - duration.value(48, 'h')
+        && mtsPodeLer(get(/databases/$(database)/documents/posts/$(resource.data.pid)).data);
+      allow list, update: if false;
+      allow create: if request.auth != null && mtsFotosLigadas()
+        && request.resource.data.keys().hasOnly(['img','em','pid','autor'])
+        && request.resource.data.autor == request.auth.uid
+        && request.resource.data.em == request.time
+        && mtsImgOk(request.resource.data.img, 90000)
+        && mtsTxt(request.resource.data.pid, 60)
+        && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.pid)).data.autor == request.auth.uid
+        && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.pid)).data.get('fotoId', '') == fid
+        && getAfter(/databases/$(database)/documents/limites/$(request.auth.uid)).data.get('fotoUlt', '') == fid;
+      allow delete: if request.auth != null
+        && (resource.data.autor == request.auth.uid || resource.data.em < request.time - duration.value(48, 'h'));
+    }
+    // fotosVencem/{fid} { em: milissegundos } — índice SEM dado pessoal (nem autor, nem publicação) para a limpeza:
+    // qualquer conta da comunidade lista as vencidas (até 20 por vez) e apaga a foto e o índice.
+    match /fotosVencem/{fid} {
+      allow list: if mtsAut() && request.query.limit <= 20;
+      allow get, update: if false;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['em'])
+        && request.resource.data.em is int
+        && request.resource.data.em > request.time.toMillis() - 300000 && request.resource.data.em < request.time.toMillis() + 300000
+        && getAfter(/databases/$(database)/documents/fotos/$(fid)).data.autor == request.auth.uid;
+      allow delete: if request.auth != null && (
+        resource.data.em < request.time.toMillis() - 172800000
+        || !exists(/databases/$(database)/documents/fotos/$(fid))
+        || get(/databases/$(database)/documents/fotos/$(fid)).data.autor == request.auth.uid);
+    }
+
+
+    // =========================================================
+    // BLOQUEIO DE COLECOES NAO PREVISTAS
+    // =========================================================
+
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+
+  }
+}

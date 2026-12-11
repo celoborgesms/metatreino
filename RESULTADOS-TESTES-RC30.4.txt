@@ -1,0 +1,36 @@
+MetaTreino 2027 RC 30.4 — fotos da Comunidade (dezembro de 2026)
+
+ONDE RODOU: Chrome sem tela (Playwright), Firebase SIMULADO e MODELO das regras (testes/rc18-kit/regras-social.js).
+NÃO RODOU: emulador oficial do Firebase (download bloqueado no ambiente de preparação), Firebase real, Android.
+As regras NÃO estão aprovadas: o caso de fotos foi escrito no teste do emulador (testes/rc30-regras-social.emulador.test.js)
+e precisa ser executado num computador (COMUNIDADE-ATIVACAO.md, passo 1).
+
+BATERIA NOVA — testes/rc304-fotos.py ........ 30 ok / 0
+  Q1–Q5 qualidade e publicação: aviso "48 horas"; foto 12 MP de ruído (9,9 MB) → 800×600 WebP q60, 77.695 caracteres;
+        foto comum 3000×4000 → 600×800 WebP q86, 31.327 caracteres; fotos/{fid} + post.fotoId + índice sem dado
+        pessoal + contador = 1, tudo no mesmo lote
+  V1–V4 outro aparelho (cache vazio) vê; mesmo aparelho não baixa de novo; ampliar "some em 48 horas"; 3º aparelho vê
+  B1    bloqueado não abre a foto (direto ou pelo app); ninguém lista fotos
+  L1–L5 6ª foto do dia (app avisa); arquivo que não é foto; burlas pelo servidor: 6ª foto, > 90 mil caracteres,
+        não-imagem, código dentro da imagem, contador pulando, contador de outra foto, apagar limites, foto avulsa —
+        tudo recusado; dia novo volta a 1; "imagem" maliciosa gravada à força não aparece e nada roda (foto e perfil)
+  F1–F5 foto do perfil: opção desligada por padrão; 128 px ≤ 12 mil; seguidora vê; bloqueado não; tirar a foto do app tira
+  E-1–E4 47 h ainda aparece; relógio +49 h exato; servidor nega leitura; cache apaga a vencida e o feed não mostra;
+        AUTORA QUE NUNCA VOLTA: outra conta, ao abrir a comunidade, apaga foto + índice (publicação fica);
+        limpeza no máximo 1× a cada 6 h por aparelho
+  I1–I4 interruptor: botão some, app não envia nem baixa, servidor recusa envio e leitura; apagar publicação leva foto
+        e índice; sair da comunidade leva fotos, índices e foto do perfil (limites ficam); sem erros de página
+  "Aparelhos diferentes" = cache local (IndexedDB) apagado entre contas no mesmo navegador.
+
+BATERIAS EXISTENTES NA RC 30.4
+  rc30 51/0 · rc302-config 13/0 · rc301-sessao 10/0 · rc301-nomes 8/0 · rc301-importacao 12/0 · rc292 78/0 ·
+  rc291 64/0 · rc29 82/0 · Regressão (21 baterias) 864/0 (0 páginas mais largas que a tela, 0 janelas falhando, 0 ids repetidos, 0 textos com contraste
+  baixo) · Varredura de botões: 1366 ações, 204 funções, 0 faltando
+  Saiu: testes/rc303-fotos.py (estrutura da 30.3; substituída por rc304-fotos.py).
+
+CORREÇÃO NOS TESTES: o rc303-fotos.py avançava o relógio em milissegundos, mas o Playwright (Python) recebe segundos —
+o "+8 dias" virava milênios. O rc304-fotos.py usa segundos e confere o salto (E0) e a fronteira (47 h ainda aparece).
+
+MONTAGEM: python3 fonte/montar.py --versao 30.4 → sintaxe ok; versões 2027-rc.30.4.
+REGRAS: firestore-regras-completas-rc30.4.rules = Beta 49 sem alteração (só o título) + pesquisa de saída + Comunidade.
+Chaves/parênteses balanceados, sem função repetida. Sintaxe NÃO compilada (o Console confere ao publicar).

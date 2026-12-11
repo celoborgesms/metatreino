@@ -1,5 +1,5 @@
 // =====================================================================================================
-// MetaTreino 2027 RC 30 — Regras do Firestore para a COMUNIDADE (bloco para ACRESCENTAR)
+// MetaTreino 2027 RC 30.4 — Regras do Firestore para a COMUNIDADE (bloco para ACRESCENTAR)
 // Substitui o bloco da RC 29.2 (firestore.rules.social-rc292), que NÃO deve ser publicado.
 // -----------------------------------------------------------------------------------------------------
 // ANTES DE PUBLICAR (passo a passo completo em COMUNIDADE-ATIVACAO.md):
@@ -24,24 +24,35 @@
 //     500 seguidores).
 //   • @ reservados (admin, metatreino, suporte, oficial…) e mal formados (ponto no começo/fim ou "..") recusados.
 //   • Publicação pode levar o DESENHO do percurso (lista de até 400 números 0–1000, sem coordenadas).
+//   • RC 30.4: FOTOS sem Storage (plano grátis): a publicação pode ter UMA foto (até 90 mil caracteres ≈ 65 KB, WebP
+//     ou JPEG, só caracteres base64) em fotos/{id}, visível por 48 HORAS; no máximo 5 fotos por pessoa por dia, contado
+//     no servidor. Índice fotosVencem/{id} (só o horário) permite que QUALQUER aparelho apague as vencidas — não depende
+//     de a autora voltar ao app. config/comunidade { fotos:false } desliga envio e leitura no servidor. Foto do perfil
+//     opcional (~128 px). O documento de limites não pode ser apagado (apagar zerava os limites).
 //
 // O QUE CONTINUA PROTEGIDO
 //   • usuarios/{uid} (dados privados do aluno) não é tocado por nenhuma regra daqui.
-//   • Só contas AUTORIZADAS no MetaTreino (usuariosAutorizados/{email} ou admins/{email}) usam a comunidade.
+//   • Usa a comunidade quem está logado com e-mail verificado, em qualquer plano (inclusive Gratuito).
+//     Conta excluída (contasExcluidas) ou suspensa (usuariosAutorizados.bloqueado) não usa.
 //   • Ninguém altera a publicação de outra pessoa: só a própria curtida, sair da lista de leitores, ou entrar
 //     nela se já for seguidor aceito. Ninguém se aprova sozinho num perfil privado. Bloqueado não pede para seguir.
 //
 // LIMITES CONHECIDOS
 //   • Curtir/descurtir repetidamente não tem limite de frequência (cada toque é 1 gravação de quem toca; não
-//     acumula curtidas). Só contas autorizadas por você conseguem fazer isso.
+//     acumula curtidas).
 //   • Um nome (@) existente revela o id interno da conta. O id sozinho não dá acesso a nada.
 // CUSTO: cada regra faz no máximo 3 leituras extras (exists/get), cobradas como leituras normais.
 // =====================================================================================================
 
+    // RC 30.1: quem usa a comunidade = conta logada com e-mail VERIFICADO (ou conta interna @aluno.metatreino.app),
+    // em QUALQUER plano (Gratuito não tem documento em usuariosAutorizados), menos conta excluída ou suspensa.
+    function mtsEmail() { return request.auth.token.email.lower(); }
     function mtsAut() {
       return request.auth != null && request.auth.token.email != null
-        && (exists(/databases/$(database)/documents/usuariosAutorizados/$(request.auth.token.email.lower()))
-            || exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())));
+        && (request.auth.token.email_verified == true || mtsEmail().matches('.*@aluno[.]metatreino[.]app'))
+        && !exists(/databases/$(database)/documents/contasExcluidas/$(mtsEmail()))
+        && !(exists(/databases/$(database)/documents/usuariosAutorizados/$(mtsEmail()))
+             && get(/databases/$(database)/documents/usuariosAutorizados/$(mtsEmail())).data.get('bloqueado', false) == true);
     }
     function mtsTxt(v, max) { return v is string && v.size() <= max; }
     function mtsBloqueou(autor) {
@@ -69,15 +80,35 @@
     }
 
     // ---------- limites de frequência (só o dono, só com o horário do servidor) ----------
+    // RC 30.4: imagem = data URL WebP/JPEG só com caracteres base64 (nada de aspas ou código dentro)
+    function mtsImgOk(v, max) {
+      return v is string && v.size() <= max && v.matches('^data:image/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$');
+    }
+    // interruptor global: config/comunidade { fotos:false } desliga envio e leitura de fotos
+    function mtsFotosLigadas() {
+      return !exists(/databases/$(database)/documents/config/comunidade)
+        || get(/databases/$(database)/documents/config/comunidade).data.get('fotos', true) != false;
+    }
+    // RC 30.3: "fotoDia"/"fotoN" contam as fotos do dia (dia = data UTC do servidor), no máximo 5. Ninguém apaga o
+    // próprio documento de limites: apagar zerava os contadores (furava o limite de publicações e de fotos).
+    function mtsHoje() { return math.floor(request.time.toMillis() / 86400000); }
+    function mtsFotoContaOk() {
+      return request.resource.data.fotoDia == mtsHoje() && request.resource.data.fotoN is int && request.resource.data.fotoN <= 5
+        && ((resource != null && resource.data.get('fotoDia', -1) == mtsHoje() && request.resource.data.fotoN == resource.data.get('fotoN', 0) + 1)
+            || ((resource == null || resource.data.get('fotoDia', -1) != mtsHoje()) && request.resource.data.fotoN == 1));
+    }
     match /limites/{uid} {
-      allow get, delete: if mtsAut() && request.auth.uid == uid;
-      allow list: if false;
-      allow create: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com'])
+      allow get: if mtsAut() && request.auth.uid == uid;
+      allow list, delete: if false;
+      allow create: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com','fotoDia','fotoN','fotoUlt'])
         && (!('post' in request.resource.data) || request.resource.data.post == request.time)
-        && (!('com' in request.resource.data) || request.resource.data.com == request.time);
-      allow update: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com'])
+        && (!('com' in request.resource.data) || request.resource.data.com == request.time)
+        && (!request.resource.data.keys().hasAny(['fotoDia','fotoN','fotoUlt']) || (mtsFotoContaOk() && mtsTxt(request.resource.data.fotoUlt, 40)));
+      allow update: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com','fotoDia','fotoN','fotoUlt'])
         && (!('post' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.post == request.time)
-        && (!('com' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.com == request.time);
+        && (!('com' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.com == request.time)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['fotoDia','fotoN','fotoUlt'])
+            || (mtsFotoContaOk() && mtsTxt(request.resource.data.fotoUlt, 40)));
     }
 
     // ---------- @usuario único ----------
@@ -141,6 +172,18 @@
           && request.resource.data.keys().hasOnly(['ids','em']) && request.resource.data.ids is list && request.resource.data.ids.size() <= 30;
         allow delete: if mtsAut() && request.auth.uid == uid;
       }
+      // RC 30.3/30.4: FOTO DO PERFIL (opcional): a foto do perfil do app, reduzida (~128 px, até 16 mil caracteres).
+      // Quem pode ver o perfil vê a foto; quem foi bloqueado não.
+      match /foto/{fdoc} {
+        allow get: if mtsAut() && (request.auth.uid == uid || !mtsBloqueou(uid));
+        allow list: if false;
+        allow create, update: if mtsAut() && request.auth.uid == uid && fdoc == 'a'
+          && exists(/databases/$(database)/documents/perfis/$(uid))
+          && request.resource.data.keys().hasOnly(['img','em','h'])
+          && mtsImgOk(request.resource.data.img, 16000)
+          && request.resource.data.em is int && mtsTxt(request.resource.data.h, 20);
+        allow delete: if request.auth != null && request.auth.uid == uid;
+      }
       // índice dos comentários que EU fiz (para apagá-los ao sair da comunidade / excluir a conta)
       match /meusComentarios/{c} {
         allow get, delete: if mtsAut() && request.auth.uid == uid;
@@ -158,7 +201,8 @@
       allow list: if mtsAut() && request.query.limit <= 30
         && (resource.data.autor == request.auth.uid || request.auth.uid in resource.data.leitores);
       allow create: if mtsAut() && request.resource.data.autor == request.auth.uid
-        && request.resource.data.keys().hasOnly(['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas'])
+        && request.resource.data.keys().hasOnly(['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas','fotoId'])
+        && (!('fotoId' in request.resource.data) || mtsTxt(request.resource.data.fotoId, 40))
         && request.resource.data.tipo in ['musculacao','corrida','caminhada','bike']
         && mtsTxt(request.resource.data.titulo, 80) && mtsTxt(request.resource.data.legenda, 280)
         && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20)
@@ -205,4 +249,39 @@
           || request.auth.uid == get(/databases/$(database)/documents/posts/$(pid)).data.autor);
         allow update: if false;
       }
+    }
+
+    // ---------- RC 30.4: FOTOS DAS PUBLICAÇÕES (48 horas) ----------
+    // fotos/{fid} { img, em: horário do servidor, pid: publicação, autor }. Ler: só quem pode ler a publicação, só
+    // por 48 h e com as fotos ligadas. Criar: no MESMO lote da publicação (posts/{pid}.fotoId == fid) e do contador do
+    // dia (limites.fotoUlt == fid, que só muda com +1 no contador). Apagar: a autora, ou qualquer conta depois de 48 h.
+    match /fotos/{fid} {
+      allow get: if mtsAut() && mtsFotosLigadas() && resource.data.em > request.time - duration.value(48, 'h')
+        && mtsPodeLer(get(/databases/$(database)/documents/posts/$(resource.data.pid)).data);
+      allow list, update: if false;
+      allow create: if request.auth != null && mtsFotosLigadas()
+        && request.resource.data.keys().hasOnly(['img','em','pid','autor'])
+        && request.resource.data.autor == request.auth.uid
+        && request.resource.data.em == request.time
+        && mtsImgOk(request.resource.data.img, 90000)
+        && mtsTxt(request.resource.data.pid, 60)
+        && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.pid)).data.autor == request.auth.uid
+        && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.pid)).data.get('fotoId', '') == fid
+        && getAfter(/databases/$(database)/documents/limites/$(request.auth.uid)).data.get('fotoUlt', '') == fid;
+      allow delete: if request.auth != null
+        && (resource.data.autor == request.auth.uid || resource.data.em < request.time - duration.value(48, 'h'));
+    }
+    // fotosVencem/{fid} { em: milissegundos } — índice SEM dado pessoal (nem autor, nem publicação) para a limpeza:
+    // qualquer conta da comunidade lista as vencidas (até 20 por vez) e apaga a foto e o índice.
+    match /fotosVencem/{fid} {
+      allow list: if mtsAut() && request.query.limit <= 20;
+      allow get, update: if false;
+      allow create: if request.auth != null && request.resource.data.keys().hasOnly(['em'])
+        && request.resource.data.em is int
+        && request.resource.data.em > request.time.toMillis() - 300000 && request.resource.data.em < request.time.toMillis() + 300000
+        && getAfter(/databases/$(database)/documents/fotos/$(fid)).data.autor == request.auth.uid;
+      allow delete: if request.auth != null && (
+        resource.data.em < request.time.toMillis() - 172800000
+        || !exists(/databases/$(database)/documents/fotos/$(fid))
+        || get(/databases/$(database)/documents/fotos/$(fid)).data.autor == request.auth.uid);
     }

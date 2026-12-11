@@ -1,0 +1,24 @@
+MetaTreino 2027 RC 30.2 — Configurações em telas (dezembro de 2026)
+
+ONDE RODOU: Chrome sem tela (Playwright), Firebase SIMULADO. NÃO rodou em Android, Firebase real nem emulador.
+
+MUDANÇA: só a parte fonte/app-plus/99999-rc292-b-perfil.js (lista de categorias + uma tela por categoria).
+Nenhuma opção mudou de categoria nem foi removida (verificação C7). Regras do Firestore: as mesmas da RC 30.1.
+
+BATERIA NOVA
+  testes/rc302-config.py .......... 13 ok / 0
+    C1 engrenagem abre só a lista · C2 8 categorias em grupos (nome, descrição, ícone) · C3 cada categoria abre só
+    ela, com conteúdo · C4–C5 voltar do Android: categoria → lista → Perfil · C6 seta do topo · C7 todas as opções da
+    RC 30.1 continuam · C8 opção dentro da categoria funciona · C9 aba Perfil / reabrir mostra a lista ·
+    C10 Administração só para admin · C11 sem erros · C12 4 temas × 360/375/390 sem texto cortado nem rolagem
+    lateral, blocos visíveis (AMOLED inclusive) · C13 janela aberta: voltar fecha a janela e fica na categoria
+
+BATERIAS EXISTENTES NA RC 30.2
+  rc30 51/0 · rc301-nomes 8/0 · rc301-sessao 10/0 · rc301-importacao 12/0 · rc292 78/0 · rc291 64/0 · rc29 82/0
+  Regressão (21 baterias) 864/0 · navegador: 0 páginas largas, 0 janelas falhando, 0 ids repetidos, 0 textos com
+  contraste baixo (3 erros de console = fontes do Google bloqueadas pela rede do ambiente)
+  Varredura de botões: 1366 ações, 204 funções, 0 faltando, 0 erros
+  Testes ajustados ao desenho novo (abrem a categoria antes de olhar): rc30 V360/V375/V390, rc292 C3/C9,
+  rc28-visual C2. rc292 S4 passou a usar e-mail não verificado (regra da comunidade corrigida na RC 30.1).
+
+MONTAGEM: python3 fonte/montar.py --versao 30.2 → sintaxe ok; versões 2027-rc.30.2.

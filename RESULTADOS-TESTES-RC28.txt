@@ -1,0 +1,74 @@
+MetaTreino 2027 RC 28 (Etapa B, lotes B1–B3) — resultados dos testes (2026-12-06)
+Ambiente: Chrome (Playwright) com Firebase simulado. Nenhum teste em aparelho físico.
+
+rc28-visual: RESULTADO: 36 ok, 0 falha(s)
+rc271-semana-calistenia: RESULTADO: 11 ok, 0 falha(s)
+rc27-exclusao: RESULTADO: 40 ok, 0 falha(s)
+rc27-aniversario: RESULTADO: 17 ok, 0 falha(s)
+rc27: RC27: 41 ok, 0 falha(s)
+rc26: RC26: 38 ok, 0 falha(s)
+rc251: RC25.1: 54 ok, 0 falha(s)
+rc25: RC25: 39 ok, 0 falha(s)
+rc24: RESULTADO: 32 ok, 0 falha(s)
+rc23: RESULTADO: 38 ok, 0 falha(s)
+rc22: RESULTADO: 43 ok, 0 falha(s)
+rc21-revisao: RESULTADO: 36 ok, 0 falha(s)
+rc20-e2-assistente: RESULTADO: 41 ok, 0 falha(s)
+rc20-e1-treino: RC20 Etapa 1: 42 ok, 0 falhas
+rc19-sazonais: RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+rc19-cupons: RC19 cupons: 79 ok, 0 falhas
+rc18-etapa1: RC 18 · Etapa 1: 37 ok, 0 falha(s)
+rc18-etapa2: RC 18 · Etapa 2: 26 ok, 0 falha(s)
+rc18-etapas345: RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+rc3: RC 3: 85 ok, 0 falha(s)
+TOTAL: 851 verificações, 0 falhas (+ varredura do navegador sem problemas)
+navegador: PÁGINA MAIS LARGA QUE A TELA: 0;JANELAS QUE FALHARAM AO ABRIR: 0;IDS REPETIDOS NO DOM: nenhum;TEXTO COM POUCO CONTRASTE (WCAG AA): 0;
+
+== Detalhe: rc28-visual ==
+B1 · críticos
+  ✅ C1 filtros da Evolução: uma linha que rola e chega ao último filtro
+  ✅ o último filtro pode ser escolhido
+  ✅ C2 nenhuma linha "undefined" no plano de corrida (Meu plano e Perfil)
+  ✅ C3 zoom bloqueado: meta viewport (Android), gesto de pinça do iPhone, toque duplo
+  ✅ C3 todos os campos com 16 px (sem zoom automático do iPhone ao tocar)
+  ✅ o mapa do percurso continua com zoom próprio
+B2 · componentes compartilhados
+  ✅ nenhum texto abaixo de 11 px nas 7 abas (fora dos números dos gráficos)
+  ✅ Conquistas: nenhum texto abaixo de 11 px
+  ✅ estrela de favoritos: área de toque ≥ 40 px (desenho igual) · filtros com 36 px
+  ✅ botão secundário com contorno neutro (acento só na ação principal)
+  ✅ estado desativado e altura padrão dos botões
+  ✅ clássico: cartões neutros (sem o verde de fundo)
+B2 · ícones de estrutura no estilo emoji
+  ✅ estilo emoji: botões, títulos e etiquetas de Treinos sem emoji (ícones de traço)
+  ✅ mensagens continuam com emoji (aviso)
+  ✅ trocar para o estilo minimalista continua funcionando
+B3 · Início e Treinos
+  ✅ descanso compacto: ≤ 240 px, treinos para antecipar numa linha
+  ✅ antecipar treino continua abrindo a sessão
+  ✅ peso aparece uma vez só: no "Seu progresso" quando o bloco Peso está oculto, e só no bloco quando ele aparece
+  ✅ treino do dia: 2 etiquetas ("min" e "exercícios"), sem o bloco "Dia" repetido
+  ✅ corrida: etiquetas de tempo e distância; topo diz "Sessões · Corrida"
+  ✅ sem erros de página
+Todos os temas e larguras: sem erros, sem nada para fora da tela
+  ✅ tema zepp: 7 abas sem rolagem lateral e sem erros
+  ✅ tema classico: 7 abas sem rolagem lateral e sem erros
+  ✅ tema amoled: 7 abas sem rolagem lateral e sem erros
+  ✅ tema aurora: 7 abas sem rolagem lateral e sem erros
+  ✅ tema oceano: 7 abas sem rolagem lateral e sem erros
+  ✅ tema rubi: 7 abas sem rolagem lateral e sem erros
+  ✅ tema ametista: 7 abas sem rolagem lateral e sem erros
+  ✅ tema ardosia: 7 abas sem rolagem lateral e sem erros
+  ✅ tema natal: 7 abas sem rolagem lateral e sem erros
+  ✅ tema anonovo: 7 abas sem rolagem lateral e sem erros
+  ✅ tema claro: 7 abas sem rolagem lateral e sem erros
+  ✅ tema areia: 7 abas sem rolagem lateral e sem erros
+  ✅ tema coral: 7 abas sem rolagem lateral e sem erros
+  ✅ 320 px: 7 abas sem rolagem lateral e sem erros
+  ✅ 412 px: 7 abas sem rolagem lateral e sem erros
+
+RESULTADO: 36 ok, 0 falha(s)
+
+== Medição antes × depois (clássico, 390 px, 19 telas) ==
+textos abaixo de 11 px: 325 nas 19 telas da auditoria (antes) -> 0 nas 7 abas e em Conquistas (depois, conferido pelo rc28-visual; números dentro de gráficos SVG não entram na conta)
+erros de JavaScript: 0 -> 0 (13 temas)

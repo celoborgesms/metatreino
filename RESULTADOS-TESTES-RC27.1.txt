@@ -1,0 +1,113 @@
+MetaTreino 2027 RC 27.1 — resultados dos testes (2026-12-05)
+Ambiente: Chrome (Playwright) com Firebase simulado. Nenhum teste em aparelho físico nem no Firebase real.
+
+== Reprodução da falha de exclusão (antes × depois) ==
+== Versão anterior (RC 27 entregue) ==
+animação (Metamorfose) na tela logo após confirmar: True
+na nuvem depois da exclusão: ['contas/rep1@example.com', 'usuarios/rep1', 'usuarios/rep1b'] | operações recusadas por falta de login: 7
+novo login com o mesmo e-mail: {'treinos': 25, 'plano': True}
+
+== Esta versão (RC 27.1) ==
+despedida: True
+na nuvem depois da exclusão: [] | operações recusadas por falta de login: 0
+novo login com o mesmo e-mail: {'treinos': 0, 'plano': False}
+
+== Regressão completa ==
+rc27-exclusao: RESULTADO: 40 ok, 0 falha(s)
+rc27-aniversario: RESULTADO: 17 ok, 0 falha(s)
+rc27: RC27: 41 ok, 0 falha(s)
+rc26: RC26: 38 ok, 0 falha(s)
+rc251: RC25.1: 54 ok, 0 falha(s)
+rc25: RC25: 39 ok, 0 falha(s)
+rc24: RESULTADO: 32 ok, 0 falha(s)
+rc23: RESULTADO: 38 ok, 0 falha(s)
+rc22: RESULTADO: 43 ok, 0 falha(s)
+rc21-revisao: RESULTADO: 36 ok, 0 falha(s)
+rc20-e2-assistente: RESULTADO: 41 ok, 0 falha(s)
+rc20-e1-treino: RC20 Etapa 1: 42 ok, 0 falhas
+rc19-sazonais: RC19 temporadas + semana + regressão: 44 ok, 0 falhas
+rc19-cupons: RC19 cupons: 79 ok, 0 falhas
+rc18-etapa1: RC 18 · Etapa 1: 37 ok, 0 falha(s)
+rc18-etapa2: RC 18 · Etapa 2: 26 ok, 0 falha(s)
+rc18-etapas345: RC 18 · Etapas 3–5: 72 ok, 0 falha(s)
+rc3: RC 3: 85 ok, 0 falha(s)
+navegador: PÁGINA MAIS LARGA QUE A TELA: 0;JANELAS QUE FALHARAM AO ABRIR: 0;IDS REPETIDOS NO DOM: nenhum;TEXTO COM POUCO CONTRASTE (WCAG AA): 0;
+TOTAL: 804 verificações, 0 falhas (+ varredura do navegador sem problemas)
+
+== Detalhe: exclusão ==
+1–9. Conta de teste completa: exclusão pelo app, do começo ao fim
+  ✅ conta de teste montada na nuvem: plano, histórico, metas, conquistas, tema, arquivo, backup, desafio e 2º login
+  ✅ 1ª confirmação: diz tudo o que será apagado (plano, histórico, metas, conquistas, preferências, desafios, login)
+  ✅ 2. pesquisa: "Podemos saber por que você está saindo?" com as 7 opções, comentário e "Pular"
+  ✅ nada apagado e nenhuma despedida antes da confirmação definitiva
+  ✅ 3. confirmação definitiva (digitar EXCLUIR; Google pede para confirmar a identidade)
+  ✅ sem digitar EXCLUIR: recusa, nada apagado, sem pedir login ao Google
+  ✅ despedida aparece ao final
+  ✅ 4–5. no instante da despedida NADA desta conta existe na nuvem (inclui 2º login, arquivo, backups, desafio, vínculo)
+  ✅ ordem segura: identidade confirmada → dados apagados → login removido por último
+  ✅ fica só o registro de acesso (plano/teste), sem nenhum dado de treino
+  ✅ o documento antigo do 2º login (mesmo e-mail) também saiu
+  ✅ pesquisa guardada sem identificar a pessoa (sem uid, e-mail, nome, telefone; só motivo, comentário limpo, mês e versão)
+  ✅ aparelho limpo: nada com o uid/e-mail desta conta, sem marca pendente, sem tema/sessão da conta
+  ✅ a outra conta continua intacta na nuvem
+  ✅ 6. despedida com os textos pedidos
+  ✅ 7. volta para o login, sem usuário e sem nenhum dado antigo em memória
+  ✅ a despedida nunca carregou o plano (sem erros de página)
+8. Entrar de novo com o mesmo e-mail (mesmo login recriado e login novo)
+  ✅ login ex1: conta começa vazia (sem histórico, plano, metas, conquistas) e vai para o cadastro
+  ✅ login ex1: nenhum treino antigo voltou para a nuvem
+  ✅ login ex1novo: conta começa vazia (sem histórico, plano, metas, conquistas) e vai para o cadastro
+  ✅ login ex1novo: nenhum treino antigo voltou para a nuvem
+  ✅ 9. a outra conta entra normalmente com os dados dela
+Falha simulada: a nuvem recusa apagar o documento principal
+  ✅ chamado de fora da janela: abre a confirmação com a lista do que sai
+  ✅ mostra a falha e diz que o login NÃO foi removido
+  ✅ sem despedida, sem "conta excluída", login não tocado
+  ✅ marca de exclusão pendente guardada no aparelho
+  ✅ pesquisa pulada não grava nada
+Exclusão interrompida: reabrir o app
+  ✅ ao reabrir, oferece concluir a exclusão (sem carregar a cópia do aparelho para a nuvem)
+  ✅ concluída depois: nada da conta na nuvem e despedida só no fim
+Falha ao remover o login (sem internet) e pedido de login recente
+  ✅ dados apagados, login não: diz exatamente isso e não mostra a despedida
+  ✅ reabrindo: oferece concluir ("falta remover o login") e a cópia do aparelho NÃO recria a conta
+  ✅ login recente exigido: pede para confirmar de novo (sem esconder atrás de animação)
+  ✅ confirmado: login removido e só então a despedida; nada da conta na nuvem
+Identidade não confirmada: nada é apagado
+  ✅ Google fechado: "Nada foi apagado", nuvem igual, sincronização normal
+  ✅ cancelar fecha a exclusão e o app segue
+Conta excluída em outro aparelho (este aparelho ainda tem a cópia)
+  ✅ com o app aberto: avisa que a conta foi excluída e para de gravar
+  ✅ nada é recriado na nuvem depois do aviso
+  ✅ ao abrir: reconhece a conta excluída e não sobe a cópia local
+Administrador continua protegido; Começar do zero não é confundido com exclusão
+  ✅ conta de administrador não abre a exclusão
+  ✅ "Começar do zero" mantém o documento e não dispara o aviso de conta excluída
+
+RESULTADO: 40 ok, 0 falha(s)
+
+== Detalhe: aniversário ==
+1. Dia do aniversário — 1ª abertura
+  ✅ destaque no topo do cartão, com o cartão mantido abaixo (mensagem do ano + ✕)
+  ✅ nome + "Hoje o dia é seu!" + a mensagem pedida, palavra por palavra
+  ✅ sem bandeirinhas, balões ou brilhos pendurados (topo e cartão); sem emoji
+  ✅ topo mostra a paisagem do horário (não uma cena de festa)
+  ✅ elemento central: bolo em traço com vela e chama; símbolo do MetaTreino discreto no bolo
+  ✅ 1ª vez no dia: animação curta (termina em até 3,5 s)
+2. Mesma data, outras visitas
+  ✅ voltar ao Início: destaque parado (sem repetir a animação), marcado na conta
+  ✅ reabrir o app no mesmo dia: aparece sem animação
+  ✅ Início 3x: mesmo conteúdo, um só destaque, sem erros
+3. Temas claro e escuro
+  ✅ tema claro: nome, "Hoje o dia é seu!" e mensagem legíveis (contraste ≥ 3 / 4,5)
+  ✅ tema zepp: nome, "Hoje o dia é seu!" e mensagem legíveis (contraste ≥ 3 / 4,5)
+  ✅ tema areia: nome, "Hoje o dia é seu!" e mensagem legíveis (contraste ≥ 3 / 4,5)
+  ✅ tema amoled: nome, "Hoje o dia é seu!" e mensagem legíveis (contraste ≥ 3 / 4,5)
+4. Fechar no ✕
+  ✅ ✕ fecha o destaque e o cartão juntos (na conta: fechado)
+  ✅ continua fechado depois de reabrir (mesmo dia)
+5. Fora do aniversário e Metamorfose normal
+  ✅ no dia seguinte: sem destaque e sem cartão
+  ✅ Metamorfose (montagem do plano) continua a mesma: sem referência ao aniversário
+
+RESULTADO: 17 ok, 0 falha(s)

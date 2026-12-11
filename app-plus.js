@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 30.1 — app-plus.js
+// MetaTreino 2027 RC 30.4 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.30.1' };
+const MTP = { versao: '2027-rc.30.4' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -33881,16 +33881,22 @@ const PF_ICO = {
 };
 const _pfSvg = (k, c)=>`<svg class="${c||'pf-ic'}" viewBox="0 0 24 24" aria-hidden="true">${PF_ICO[k] || (typeof MTC_ICO !== 'undefined' ? MTC_ICO[k] : '')}</svg>`;
 const CFG_SECOES = [
-  { k:'conta',       t:'Conta',                       d:'plano, dados pessoais, login e senha' },
-  { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina' },
-  { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas' },
-  { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos' },
-  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa' },
-  { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios' },
-  { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão' },
-  { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade e termos' },
-  { k:'adm',         t:'Administração',               d:'só para quem administra', adm:true }
+  { k:'conta',       t:'Conta',                       d:'plano, dados pessoais, login e senha',          g:1, cor:'#4f46e5' },
+  { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
+  { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
+  { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
+  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
+  { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
+  { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão',  g:3, cor:'#475569' },
+  { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade, termos e versão', g:4, cor:'#b45309' },
+  { k:'adm',         t:'Administração',               d:'só para quem administra', adm:true,             g:5, cor:'#dc2626' }
 ];
+// RC 30.2: a primeira tela das Configurações é só a lista de categorias, em grupos (como as Configurações do
+// Android); cada categoria abre a própria tela. O conteúdo de cada categoria é o mesmo de antes.
+function _cfgMenuHTML(){
+  const grupos = [...new Set(CFG_SECOES.map(s=>s.g))];
+  return grupos.map(g=>`<div class="cfg-grupo" data-g="${g}">${CFG_SECOES.filter(s=>s.g === g).map(s=>`<button type="button" class="cfg-item" data-k="${s.k}" ${s.adm ? 'hidden' : ''} onclick="cfgIr('${s.k}')"><span class="cfg-bola" style="background:${s.cor}">${_pfSvg(s.k)}</span><span class="cfg-txt"><b>${s.t}</b><small>${s.d}</small></span>${_pfSvg('seta', 'pf-ic cfg-seta')}</button>`).join('')}</div>`).join('');
+}
 // linhas que já existiam (mesmos ids e funções) → seção nova. A ordem aqui é a ordem na tela.
 const CFG_MAPA = {
   conta:      [()=>{ const t = $('pf-trial'); return t && t.closest('.card'); }, '[onclick*="edit-profile"]', '#formas-row', '#pf-pass-row', '#pf-sair'],
@@ -33928,9 +33934,9 @@ function pfEstrutura(){
   }
   if(!$('cfg-vista')){
     const cv = document.createElement('div'); cv.id = 'cfg-vista'; cv.hidden = true;
-    cv.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" aria-label="Voltar ao perfil" onclick="pfVista('pf')">${_pfSvg('voltar')}</button><h2>Configurações</h2></div>
-      <nav class="cfg-indice" aria-label="Categorias">${CFG_SECOES.map(s=>`<button type="button" data-k="${s.k}" ${s.adm ? 'hidden' : ''} onclick="cfgIr('${s.k}')">${_pfSvg(s.k)}<span>${s.t}</span></button>`).join('')}</nav>
-      ${CFG_SECOES.map(s=>`<section class="cfg-sec" id="cfg-s-${s.k}" ${s.adm ? 'hidden' : ''}><h3 class="cfg-t">${_pfSvg(s.k)}<span>${s.t}</span></h3><div class="cfg-lista" id="cfg-l-${s.k}"></div></section>`).join('')}`;
+    cv.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" id="cfg-voltar" aria-label="Voltar" onclick="cfgVoltar()">${_pfSvg('voltar')}</button><h2 id="cfg-titulo">Configurações</h2></div>
+      <nav class="cfg-menu" id="cfg-menu" aria-label="Categorias">${_cfgMenuHTML()}</nav>
+      ${CFG_SECOES.map(s=>`<section class="cfg-sec" id="cfg-s-${s.k}" hidden><h3 class="cfg-t">${_pfSvg(s.k)}<span>${s.t}</span></h3><div class="cfg-lista" id="cfg-l-${s.k}"></div></section>`).join('')}`;
     wrap.appendChild(cv);
   }
   if(!$('com-vista')){
@@ -33972,7 +33978,9 @@ function cfgOrganiza(){
   const av = $('cfg-l-dados') && $('cfg-l-dados').querySelector('.pf-av'); if(av) av.classList.add('cfg-av');
   // administração só para quem é
   const adm = !!(state && state.user && state.user.isAdmin);
-  const sa = $('cfg-s-adm'); if(sa) sa.hidden = !adm; const ia = document.querySelector('.cfg-indice [data-k="adm"]'); if(ia) ia.hidden = !adm;
+  const ia = document.querySelector('#cfg-menu [data-k="adm"]'); if(ia) ia.hidden = !adm;
+  if(_cfgSec === 'adm' && !adm) _cfgSec = null;
+  cfgAplica();
   try{ const t = $('theme-row'); const sp = t && t.querySelectorAll('span')[1]; if(sp && sp.textContent !== 'Tema e cores') sp.textContent = 'Tema e cores'; }catch(e){}
   cfgValores();
 }
@@ -33996,7 +34004,37 @@ async function cfgSocial(){
     <div class="list-row danger" onclick="socUiSairDaComunidade()"><span>🗑️</span> <span>Apagar meu perfil da comunidade</span></div>`;
 }
 function cfgRender(){ cfgOrganiza(); cfgSocial(); }
-function cfgIr(k){ const s = $('cfg-s-' + k); if(s) s.scrollIntoView({ behavior:'smooth', block:'start' }); }
+let _cfgSec = null;   // categoria aberta (null = lista de categorias)
+function cfgAplica(){
+  const menu = $('cfg-menu'); if(!menu) return;
+  menu.hidden = !!_cfgSec;
+  CFG_SECOES.forEach(s=>{ const el = $('cfg-s-' + s.k); if(el) el.hidden = _cfgSec !== s.k; });
+  const sec = CFG_SECOES.find(s=>s.k === _cfgSec);
+  const t = $('cfg-titulo'); if(t) t.textContent = sec ? sec.t : 'Configurações';
+  const v = $('cfg-voltar'); if(v) v.setAttribute('aria-label', sec ? 'Voltar às configurações' : 'Voltar ao perfil');
+  const cv = $('cfg-vista'); if(cv) cv.dataset.sec = _cfgSec || '';
+}
+function _cfgTopo(){ try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); } }
+// abre uma categoria (com registro no histórico: o voltar do Android volta para a lista)
+function cfgIr(k, semHistorico){
+  if(!CFG_SECOES.some(s=>s.k === k)) return;
+  if(_pfVistaAtual !== 'cfg') pfVista('cfg');
+  _cfgSec = k; cfgAplica(); _cfgTopo();
+  if(!semHistorico) try{ if(history.state && history.state.cfgSec) history.replaceState({ mtPfVista:'cfg', cfgSec:k }, ''); else history.pushState({ mtPfVista:'cfg', cfgSec:k }, ''); }catch(e){}
+}
+function cfgMenu(){ _cfgSec = null; cfgAplica(); _cfgTopo(); }
+// seta do topo: dentro de uma categoria volta para a lista; na lista volta para o Perfil
+function cfgVoltar(){
+  if(_cfgSec){ if(history.state && history.state.cfgSec) history.back(); else cfgMenu(); return; }
+  pfVista('pf');
+}
+window.addEventListener('popstate', ()=>{
+  if(_pfVistaAtual !== 'cfg') return;
+  const back = $('modal-back'); if(back && back.classList.contains('on')) return;     // janela aberta: a janela fecha primeiro
+  const st = history.state || {};
+  if(st.mtPfVista === 'cfg' && st.cfgSec){ if(st.cfgSec !== _cfgSec){ _cfgSec = st.cfgSec; cfgAplica(); _cfgTopo(); } }
+  else if(_cfgSec){ cfgMenu(); }
+});
 
 // ---------------- vistas ----------------
 let _pfVistaAtual = 'pf';
@@ -34008,11 +34046,11 @@ function pfVista(v){
   scr.dataset.vista = v;
   $('pf-vista').hidden = v !== 'pf'; $('cfg-vista').hidden = v !== 'cfg'; $('com-vista').hidden = v !== 'com';
   document.documentElement.classList.toggle('pf-subvista', v !== 'pf');
-  if(v === 'cfg') cfgRender();
+  if(v === 'cfg'){ if(antes !== 'cfg') _cfgSec = null; cfgRender(); cfgAplica(); }
   if(v === 'pf') try{ pfRenderSocial(); }catch(e){}
   try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); }
   // Voltar do Android: um registro no histórico para cada vista aberta
-  try{ if(v !== 'pf' && !(history.state && history.state.mtPfVista)) history.pushState({ mtPfVista:v }, ''); else if(v !== 'pf') history.replaceState({ mtPfVista:v }, ''); else if(antes !== 'pf' && history.state && history.state.mtPfVista && !window.__pfVoltando) history.back(); }catch(e){}
+  try{ if(v !== 'pf' && !(history.state && history.state.mtPfVista)) history.pushState({ mtPfVista:v }, ''); else if(v !== 'pf') history.replaceState({ mtPfVista:v }, ''); else if(antes !== 'pf' && history.state && history.state.mtPfVista && !window.__pfVoltando) history.go(history.state.cfgSec ? -2 : -1); }catch(e){}
 }
 window.addEventListener('popstate', ()=>{
   if(_pfVistaAtual === 'pf') return;
@@ -34116,9 +34154,24 @@ html.pf-subvista #scr-profile .wrap > .brand{display:none}
 .pf-convite>span{flex:1;display:flex;flex-direction:column}.pf-convite small{color:var(--text-dim);font-size:12.5px}.pf-convite>.pf-ic:first-child{color:var(--primary)}
 html.pf-subvista #ma-fab,html.pf-subvista #fab-bubble{display:none!important}
 #scr-profile #cfg-vista,#scr-profile #com-vista{padding-bottom:40px}.pf-bts .btn{padding:10px 8px;font-size:13.5px;width:100%}
-.cfg-indice{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px}
-.cfg-indice button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;min-height:64px}
-.cfg-indice .pf-ic{color:var(--primary)}
+/* RC 30.2: lista de categorias em grupos (estilo das Configurações do Android) */
+.cfg-menu{display:flex;flex-direction:column;gap:14px;margin:0 0 8px}
+.cfg-grupo{display:flex;flex-direction:column;gap:2px}
+.cfg-item{display:flex;align-items:center;gap:14px;width:100%;padding:14px 14px 14px 12px;border:0;border-radius:6px;background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer;min-height:64px;box-sizing:border-box}
+.cfg-grupo > .cfg-item:not([hidden]):first-child,.cfg-grupo > .cfg-item:first-of-type{border-top-left-radius:22px;border-top-right-radius:22px}
+.cfg-grupo > .cfg-item:last-child{border-bottom-left-radius:22px;border-bottom-right-radius:22px}
+.cfg-item:active{filter:brightness(.94)}
+[data-theme="amoled"] .cfg-item{background:#141414}
+.cfg-item:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cfg-bola{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;color:#fff}
+.cfg-bola .pf-ic{width:21px;height:21px;stroke:#fff}
+.cfg-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cfg-txt b{font-size:16px;font-weight:600;line-height:1.25}
+.cfg-txt small{font-size:13px;color:var(--text-dim);line-height:1.35}
+.cfg-seta{width:18px;height:18px;color:var(--text-mute);flex:0 0 auto}
+.cfg-grupo:not(:has(.cfg-item:not([hidden]))){display:none}
+#cfg-vista[data-sec] .cfg-sec > .cfg-t{display:none}
+#cfg-vista .cfg-sec{margin-top:2px}
 .cfg-sec{margin:0 0 16px;scroll-margin-top:12px}
 .cfg-t{display:flex;align-items:center;gap:8px;margin:0 0 8px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);font-weight:800}
 .cfg-t .pf-ic{width:17px;height:17px}
@@ -34139,10 +34192,9 @@ html.pf-subvista #ma-fab,html.pf-subvista #fab-bubble{display:none!important}
 #pf-corpo-sec .pf-corpo-t{margin-top:18px}
 #home-personalizar,#perf-personalizar{display:none!important}
 html.mt-desk #scr-profile .wrap{column-count:1!important;max-width:780px}
-html.mt-desk #cfg-vista .cfg-indice{grid-template-columns:repeat(8,1fr)}
-@media (max-width:370px){ .cfg-indice{grid-template-columns:repeat(4,1fr);gap:4px} .cfg-indice button{font-size:10.5px;padding:8px 2px} }`;
+@media (max-width:370px){ .cfg-item{gap:12px;padding:12px 10px} .cfg-bola{width:36px;height:36px} .cfg-txt b{font-size:15px} .cfg-txt small{font-size:12.5px} }`;
 document.head.appendChild(s); })();
-Object.assign(window, { pfVista, pfEstrutura, cfgOrganiza, cfgRender, cfgIr, cfgSocial, pfRenderSocial, pfCorpoMove, pfCorpoAtualiza, pfIrCorpo });
+Object.assign(window, { pfVista, pfEstrutura, cfgOrganiza, cfgRender, cfgIr, cfgMenu, cfgVoltar, cfgAplica, cfgSocial, pfRenderSocial, pfCorpoMove, pfCorpoAtualiza, pfIrCorpo });
 // ============================================================================================
 // RC 29.2 — COMUNIDADE (primeira versão): seguir, perfil público/privado, aprovar seguidores, compartilhar
 // atividades por escolha, feed, curtidas, comentários, remover seguidor e bloquear.
@@ -34176,7 +34228,7 @@ function _socPerm(e){ return /permission/.test((e && e.code) || ''); }
 const SOC_USUARIO_RE = /^[a-z0-9_.]{3,20}$/;
 function socNormUsuario(v){ return String(v||'').trim().toLowerCase().replace(/^@/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_.]/g, ''); }
 function _socCor(uid){ let h = 0; String(uid||'').split('').forEach(c=>{ h = (h * 31 + c.charCodeAt(0)) % 360; }); return `hsl(${h} 45% 42%)`; }
-function socAvatar(nome, uid, tam){ const ini = String(nome||'?').trim().split(/\s+/).slice(0, 2).map(p=>p[0]||'').join('').toUpperCase() || '?'; return `<span class="soc-av" style="--av:${_socCor(uid)};${tam ? `width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.38)}px` : ''}" aria-hidden="true">${mtEsc(ini)}</span>`; }
+function socAvatar(nome, uid, tam){ const ini = String(nome||'?').trim().split(/\s+/).slice(0, 2).map(p=>p[0]||'').join('').toUpperCase() || '?'; return `<span class="soc-av" data-av="${mtEsc(uid||'')}" style="--av:${_socCor(uid)};${tam ? `width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.38)}px` : ''}" aria-hidden="true">${mtEsc(ini)}</span>`; }
 function socQuando(t){
   const s = Math.max(0, (Date.now() - t) / 1000);
   if(s < 60) return 'agora'; if(s < 3600) return `há ${Math.floor(s/60)} min`; if(s < 86400) return `há ${Math.floor(s/3600)} h`;
@@ -34430,15 +34482,27 @@ async function socCompartilhar(ativ, legenda, op){
   if(op && op.rota && R.tipo !== 'musculacao'){ const f = socRotaForma(await socTrackDe(ativ), op.corte == null ? 300 : op.corte); if(f) R.resumo.rota = f; }
   const L = await socListas(true);
   const agora = Date.now();
+  // RC 30.4: foto (miniatura no Firestore, até ~60 KB) em fotos/{fid}. No MESMO lote: publicação com fotoId, contador do
+  // dia com fotoUlt = fid (o servidor confere: máx. 5) e o índice fotosVencem/{fid} para a limpeza depois de 48 h
+  let fotoN = 0, fotoDia = 0, fid = null;
+  if(op && op.foto){ if(!socImgValida(op.foto, SOC_FOTO_MAX)) throw Object.assign(new Error('foto inválida'), { code:'foto-invalida' });
+    fotoDia = Math.floor(agora / 86400000); fid = db.collection('fotos').doc().id;
+    let lim = {}; try{ const d = await _socLimRef().get(); lim = d.exists ? d.data() : {}; }catch(e){}
+    fotoN = (lim.fotoDia === fotoDia ? (+lim.fotoN || 0) : 0) + 1;
+    if(fotoN > SOC_FOTO_DIA_MAX) throw Object.assign(new Error('fotos do dia'), { code:'fotos-dia' }); }
   const id = String(9999999999999 - agora).padStart(13, '0') + '_' + uid.slice(0, 8) + Math.random().toString(36).slice(2, 6);
   const post = { autor:uid, nome:MTC.perfil.nome, usuario:MTC.perfil.usuario, tipo:R.tipo, titulo:R.titulo, resumo:R.resumo,
     legenda:String(legenda||'').trim().slice(0, 280), em:+ativ.at || agora, criadoEm:agora,
     leitores:L.seguidores.map(s=>s.fid).slice(0, 500), publico: !MTC.perfil.privado, curtidas:[] };
+  if(fid) post.fotoId = fid;
   const b = db.batch();
-  b.set(_socLimRef(), { post: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 por minuto
+  b.set(_socLimRef(), fid ? { post: _socFV().serverTimestamp(), fotoDia, fotoN, fotoUlt: fid } : { post: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 por minuto (e fotos do dia)
   b.set(db.collection('posts').doc(id), post);
+  if(fid){ b.set(db.collection('fotos').doc(fid), { img: op.foto, em: _socFV().serverTimestamp(), pid: id, autor: uid });
+    b.set(db.collection('fotosVencem').doc(fid), { em: Date.now() }); }
   try{ await b.commit(); }catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
   MTC._ultPost = Date.now(); MTC.cacheEm = 0;
+  if(fid) try{ socFotoGuardaLocal(fid, op.foto); }catch(e){}
   try{ await _socVitrine(); }catch(e){}
   return Object.assign({ id }, post);
 }
@@ -34483,6 +34547,7 @@ async function socApagarComentario(pid, cid){
   await b.commit();
 }
 async function socApagarPost(pid){
+  try{ const d = await db.collection('posts').doc(pid).get(); const fid = d.exists && (d.data() || {}).fotoId; if(fid) await socFotoApagar(fid); }catch(e){}   // RC 30.4: foto + índice
   try{ const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get(); if(s.docs.length){ const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){}
   await db.collection('posts').doc(pid).delete();
   MTC.cacheEm = 0;
@@ -34504,7 +34569,8 @@ async function socApagarTudo(){
   try{ await base.collection('vitrine').doc('ids').delete(); }catch(e){}
   for(const sub of ['seguidores','bloqueados']){ try{ const s = await base.collection(sub).limit(500).get(); for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){} }
   try{ await db.collection('nomesUsuario').doc(MTC.perfil.usuario).delete(); }catch(e){}
-  try{ await _socLimRef().delete(); }catch(e){}
+  try{ await base.collection('foto').doc('a').delete(); }catch(e){}   // RC 30.3: foto do perfil
+  // limites/{uid} fica: só horários e contadores, sem dado pessoal. Apagar zeraria os limites (a regra não deixa)
   await base.delete();
   MTC.perfil = null; MTC.cacheEm = 0; MTC._listas = null;
 }
@@ -34524,6 +34590,7 @@ function _socPostHTML(p){
       ${meu ? `<button type="button" class="soc-ib" aria-label="Apagar publicação" onclick="socUiApagarPost('${mtEsc(p.id)}')">${socSvg('lixo')}</button>` : ''}</header>
     <div class="soc-post-c"><span class="soc-tipo">${socSvg(p.tipo === 'musculacao' ? 'peso' : 'corre')}</span><div><b>${mtEsc(p.titulo)}</b><small>${stats.map(mtEsc).join(' · ')}</small>
       ${(r.nomes||[]).length ? `<small class="soc-nomes">${r.nomes.map(mtEsc).join(', ')}${r.exercicios > r.nomes.length ? '…' : ''}</small>` : ''}</div></div>
+    ${p.fotoId && typeof socFotoHTML === 'function' ? socFotoHTML(p) : ''}
     ${_socRotaSVG(r.rota)}
     ${p.legenda ? `<p class="soc-leg">${mtEsc(p.legenda)}</p>` : ''}
     <footer class="soc-post-f"><button type="button" class="soc-acao${curti ? ' on' : ''}" aria-pressed="${curti}" aria-label="Curtir" onclick="socUiCurtir('${mtEsc(p.id)}', this)">${socSvg('coracao')}<span>${(p.curtidas||[]).length || ''}</span></button>
@@ -34660,11 +34727,16 @@ function socUiEscolherAtividade(){
     <div class="soc-escolha">${L.map((x,i)=>`<label class="soc-op"><input type="radio" name="soc-at" value="${i}" ${i === 0 ? 'checked' : ''} onchange="socUiRotaOp()"><span>${lbl(x)}</span></label>`).join('')}</div>
     <div class="soc-rota-op" id="soc-rota-op" hidden><label class="soc-sw" style="margin:0"><input type="checkbox" id="soc-rota"><span><b>Incluir o desenho do percurso</b><small>Só o traçado, sem mapa e sem coordenadas. O início e o fim são cortados para não mostrar onde você mora.</small></span></label>
       <select id="soc-corte" aria-label="Quanto cortar do início e do fim"><option value="300" selected>Cortar 300 m do início e do fim</option><option value="600">Cortar 600 m</option><option value="1000">Cortar 1 km</option></select></div>
+    <div class="soc-foto-op" id="soc-foto-op" hidden><div id="soc-foto-prev"></div>
+      <button type="button" class="btn btn-ghost btn-block" id="soc-foto-bt" onclick="socUiFotoEscolher()">${socSvg('camera')}<span>Adicionar uma foto</span></button>
+      <input type="file" id="soc-foto-in" accept="image/*" hidden onchange="socUiFotoPronta(event)">
+      <small>A foto fica visível por 48 horas e depois some. O celular reduz a foto antes de enviar.</small></div>
     <label class="soc-lbl" for="soc-leg">Legenda (opcional)</label><textarea id="soc-leg" class="soc-in" maxlength="280" rows="2"></textarea>
     <button type="button" class="btn btn-primary btn-block" style="margin-top:10px" onclick="socUiPublicar(this)">Compartilhar</button>
     <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Cancelar</button></div>`;
   $('modal-back').classList.add('on');
   socUiRotaOp();
+  window.__socFoto = null; try{ socUiFotoOp(); }catch(e){}
 }
 function socUiRotaOp(){
   const i = +((document.querySelector('input[name=soc-at]:checked')||{}).value || 0); const x = (window.__socLista||[])[i];
@@ -34674,8 +34746,8 @@ function socUiRotaOp(){
 async function socUiPublicar(bt){
   const i = +((document.querySelector('input[name=soc-at]:checked')||{}).value || 0); const x = (window.__socLista||[])[i]; if(!x) return;
   bt.disabled = true;
-  try{ await socCompartilhar(x, ($('soc-leg')||{}).value || '', { rota: !!($('soc-rota')||{}).checked, corte: +(($('soc-corte')||{}).value || 300) }); closeModal(); toast('Compartilhado'); _socAba = 'feed'; socRender(); try{ pfRenderSocial(true); }catch(e){} }
-  catch(e){ bt.disabled = false; toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.' : _socErro(e)); }
+  try{ await socCompartilhar(x, ($('soc-leg')||{}).value || '', { rota: !!($('soc-rota')||{}).checked, corte: +(($('soc-corte')||{}).value || 300), foto: window.__socFoto || null }); window.__socFoto = null; closeModal(); toast('Compartilhado'); _socAba = 'feed'; socRender(); try{ pfRenderSocial(true); }catch(e){} }
+  catch(e){ bt.disabled = false; toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.' : e.code === 'fotos-dia' ? `Você já publicou ${SOC_FOTO_DIA_MAX} fotos hoje. Tire a foto para publicar, ou publique amanhã.` : _socErro(e)); }
 }
 // bloqueados (Configurações › Privacidade)
 async function socUiBloqueados(){
@@ -34841,3 +34913,265 @@ s.textContent = `
 #cfg-vista .cfg-lista > .card{box-shadow:none}`;
 document.head.appendChild(s); })();
 Object.assign(window, { mtcCortaRota, mtcCorte, mtcCorteEscolhe, mtcIconesCfg });
+// ============================================================================================
+// RC 30.3 → RC 30.4 — FOTOS NA COMUNIDADE SEM PAGAR NADA (sem Storage, sem plano Blaze)
+// A foto é reduzida NO APARELHO e guardada no próprio Firestore:
+//   fotos/{fid}          { img: data URL WebP (ou JPEG), em: horário do servidor, pid, autor }   (publicação: fotoId = fid)
+//   fotosVencem/{fid}    { em: milissegundos }   ← índice sem dado pessoal, só para a limpeza
+//   perfis/{uid}/foto/a  { img: data URL ~128 px, em, h }                                        (foto do perfil, opcional)
+// Qualidade (RC 30.4): lado maior 800 px; qualidade escolhida por busca binária (0,42–0,86) para caber em 80 mil
+// caracteres (~60 KB); WebP quando o aparelho gera (Android), senão JPEG; redução em etapas (mais nítida).
+// Prazo (RC 30.4): 48 HORAS em tudo — regras, feed, ampliação, cache e limpeza (SOC_FOTO_HORAS).
+// Limpeza confiável sem TTL (TTL do Firestore é pago): QUALQUER aparelho com a comunidade aberta, no máximo 1× a cada
+// 6 h, lista até 20 fotos vencidas no índice e apaga foto + índice. Não depende de a autora voltar ao app.
+// Segurança (RC 30.4): toda imagem (do servidor ou do cache) passa por socImgValida (só base64 de WebP/JPEG) e entra
+// na tela por DOM (img.src), nunca por texto HTML — uma "imagem" com código dentro não roda.
+// Interruptor: config/comunidade { fotos:false } (o administrador cria no Console) — o app para de enviar e de baixar,
+// e as regras também recusam envio e leitura.
+// ============================================================================================
+const SOC_FOTO_HORAS = 48, SOC_FOTO_VIDA = SOC_FOTO_HORAS * 3600e3;
+const SOC_FOTO_LADO = 800, SOC_FOTO_MAX = 80000, SOC_FOTO_DIA_MAX = 5;     // regra no servidor: até 90 mil caracteres
+const SOC_AV_LADO = 128, SOC_AV_MAX = 12000;                               // regra no servidor: até 16 mil caracteres
+const MTF = { cfg:null, av:new Map(), pend:new Map(), io:null };
+if(typeof MTC_ICO === 'object') MTC_ICO.camera = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';
+const _SF_RE = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+function socImgValida(v, max){ return typeof v === 'string' && v.length <= (max || 90000) && _SF_RE.test(v); }
+
+// ---------- interruptor (config/comunidade.fotos) ----------
+async function socFotosLigadas(){
+  if(MTF.cfg) return MTF.cfg.fotos !== false;
+  try{ const d = await db.collection('config').doc('comunidade').get(); MTF.cfg = d.exists ? (d.data() || {}) : {}; }catch(e){ MTF.cfg = {}; }
+  return MTF.cfg.fotos !== false;
+}
+
+// ---------- reduzir a imagem no aparelho ----------
+let _sfWebp = null;
+function _sfWebpOk(){ if(_sfWebp === null){ try{ const c = document.createElement('canvas'); c.width = c.height = 2; _sfWebp = c.toDataURL('image/webp', 0.8).indexOf('data:image/webp') === 0; }catch(e){ _sfWebp = false; } } return _sfWebp; }
+function _sfImg(src){ return new Promise((ok, erro)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ()=>erro(Object.assign(new Error('imagem'), { code:'foto-invalida' })); i.src = src; }); }
+function _sfTela(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; return c; }
+// reduz pela metade enquanto der (fica mais nítido que reduzir 4–5× de uma vez) e termina no tamanho exato
+function _sfDesenha(img, sx, sy, sw, sh, w, h){
+  let src = img, x = sx, y = sy, cw = sw, ch = sh;
+  while(cw / 2 >= w && ch / 2 >= h){ const c = _sfTela(cw / 2, ch / 2); c.getContext('2d').drawImage(src, x, y, cw, ch, 0, 0, c.width, c.height); src = c; x = 0; y = 0; cw = c.width; ch = c.height; }
+  const f = _sfTela(w, h); const g = f.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, f.width, f.height); g.drawImage(src, x, y, cw, ch, 0, 0, f.width, f.height);
+  return f;
+}
+// devolve { img, q, w, h, tipo }: a MAIOR qualidade que cabe no limite (busca binária), WebP se o aparelho gera
+async function socReduzFoto(src, lado, alvo, quadrada){
+  const img = await _sfImg(src);
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  if(!W || !H) throw Object.assign(new Error('imagem'), { code:'foto-invalida' });
+  const tipo = _sfWebpOk() ? 'image/webp' : 'image/jpeg';
+  let L = lado;
+  for(let t = 0; t < 5; t++){
+    let sx = 0, sy = 0, sw = W, sh = H, w, h;
+    if(quadrada){ const q = Math.min(W, H); sx = (W - q) / 2; sy = (H - q) / 2; sw = sh = q; w = h = Math.min(L, q); }
+    else { const k = Math.min(1, L / Math.max(W, H)); w = Math.max(1, Math.round(W * k)); h = Math.max(1, Math.round(H * k)); }
+    const c = _sfDesenha(img, sx, sy, sw, sh, w, h);
+    let d = c.toDataURL(tipo, 0.86);
+    if(d.length <= alvo) return { img:d, q:0.86, w, h, tipo };
+    let lo = 0.42, hi = 0.86, melhor = null;
+    for(let i = 0; i < 6; i++){ const m = (lo + hi) / 2; d = c.toDataURL(tipo, m); if(d.length <= alvo){ melhor = { img:d, q:m }; lo = m; } else hi = m; }
+    if(!melhor){ d = c.toDataURL(tipo, 0.42); if(d.length <= alvo) melhor = { img:d, q:0.42 }; }
+    if(melhor && socImgValida(melhor.img, alvo)) return Object.assign(melhor, { w, h, tipo });
+    L = Math.round(L * 0.82);
+  }
+  throw Object.assign(new Error('foto grande demais'), { code:'foto-grande' });
+}
+function _socHash(s){ let h = 0; s = String(s || ''); for(let i = 0; i < s.length; i += 5) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + '.' + s.length.toString(36); }
+
+// ---------- cache local (IndexedDB): foto da publicação até vencer; foto do perfil 1 dia (6 h se não tem) ----------
+let _sfDb = null;
+function _sfDB(){ if(_sfDb) return _sfDb; _sfDb = new Promise((ok, erro)=>{ try{ const r = indexedDB.open('mt-soc-fotos', 1); r.onupgradeneeded = ()=>r.result.createObjectStore('f'); r.onsuccess = ()=>ok(r.result); r.onerror = ()=>erro(r.error); }catch(e){ erro(e); } }); _sfDb.catch(()=>{ _sfDb = null; }); return _sfDb; }
+async function _sfLe(k){ try{ const d = await _sfDB(); return await new Promise(ok=>{ const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = ()=>ok(q.result || null); q.onerror = ()=>ok(null); }); }catch(e){ return null; } }
+async function _sfGrava(k, v){ try{ const d = await _sfDB(); await new Promise(ok=>{ const tx = d.transaction('f', 'readwrite'); tx.objectStore('f').put(v, k); tx.oncomplete = ok; tx.onerror = ok; }); }catch(e){} }
+async function _sfApaga(k){ try{ const d = await _sfDB(); await new Promise(ok=>{ const tx = d.transaction('f', 'readwrite'); tx.objectStore('f').delete(k); tx.oncomplete = ok; tx.onerror = ok; }); }catch(e){} }
+// tira do aparelho as fotos vencidas (e qualquer coisa estranha); devolve quantas saíram
+async function socFotosLimpaCache(){
+  let n = 0;
+  try{ const d = await _sfDB(); const agora = Date.now();
+    await new Promise(ok=>{ const tx = d.transaction('f', 'readwrite'); const cur = tx.objectStore('f').openCursor();
+      cur.onsuccess = ()=>{ const c = cur.result; if(!c) return; const v = c.value || {}; const k = String(c.key);
+        const velha = k.startsWith('f:') ? (agora - (+v.criado || 0) > SOC_FOTO_VIDA || (v.img && !socImgValida(v.img))) : (agora - (+v.t || 0) > 2 * 864e5);
+        if(velha){ c.delete(); n++; } c.continue(); };
+      tx.oncomplete = ok; tx.onerror = ok; }); }catch(e){}
+  return n;
+}
+function socFotoGuardaLocal(fid, img){ return _sfGrava('f:' + fid, { img, criado:Date.now() }); }
+
+// ---------- foto da publicação ----------
+const _socFotoViva = criado=>Date.now() - (+criado || 0) < SOC_FOTO_VIDA;
+function socFotoHTML(p){
+  if(!p.fotoId || !_socFotoViva(p.criadoEm)) return '';
+  return `<button type="button" class="soc-foto" data-foto="${mtEsc(p.fotoId)}" data-criado="${+p.criadoEm || 0}" aria-label="Ver a foto" onclick="socUiFotoAmpliar(this.dataset.foto)"><span class="soc-foto-carr">Carregando a foto…</span></button>`;
+}
+async function socFotoDe(fid, criado){
+  if(!fid) return null;
+  const c = await _sfLe('f:' + fid);
+  if(c && c.img){ if(socImgValida(c.img) && _socFotoViva(c.criado || criado)) return c.img; await _sfApaga('f:' + fid); return null; }
+  if(criado && !_socFotoViva(criado)) return null;
+  if(!(await socFotosLigadas())) return null;
+  if(MTF.pend.has('f:' + fid)) return MTF.pend.get('f:' + fid);
+  const pr = db.collection('fotos').doc(fid).get()
+    .then(d=>{ const img = d.exists ? (d.data() || {}).img : null; if(!socImgValida(img)) return null;
+      _sfGrava('f:' + fid, { img, criado: +criado || Date.now() }); return img; })
+    .catch(()=>null).finally(()=>MTF.pend.delete('f:' + fid));
+  MTF.pend.set('f:' + fid, pr); return pr;
+}
+async function _socFotoMostra(el){
+  if(el.dataset.ok) return; el.dataset.ok = '1';
+  const img = await socFotoDe(el.dataset.foto, +el.dataset.criado);
+  if(!img){ el.remove(); return; }
+  const im = document.createElement('img'); im.alt = 'Foto da atividade'; im.decoding = 'async'; im.src = img;
+  el.replaceChildren(im);
+}
+function _sfFaltaTxt(criado){
+  if(!criado) return '';
+  const h = Math.ceil((+criado + SOC_FOTO_VIDA - Date.now()) / 3600e3);
+  return h <= 1 ? 'A foto some em menos de 1 hora.' : `A foto some em ${h} horas.`;
+}
+async function socUiFotoAmpliar(fid){
+  const el = document.querySelector(`.soc-foto[data-foto="${CSS.escape(String(fid || ''))}"]`); const criado = el ? +el.dataset.criado : 0;
+  const img = await socFotoDe(fid, criado); if(!img) return;
+  $('modal-inner').innerHTML = `<div class="soc-modal soc-foto-grande"><div class="soc-foto-grande-img"></div><p class="soc-p">${_sfFaltaTxt(criado)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
+  const im = document.createElement('img'); im.alt = 'Foto da atividade'; im.src = img; $('modal-inner').querySelector('.soc-foto-grande-img').appendChild(im);
+  $('modal-back').classList.add('on');
+}
+// apaga a foto de uma publicação e o índice (autora); se a foto já não existe, apaga só o índice
+async function socFotoApagar(fid){
+  if(!fid) return;
+  try{ const b = db.batch(); b.delete(db.collection('fotosVencem').doc(fid)); b.delete(db.collection('fotos').doc(fid)); await b.commit(); }
+  catch(e){ try{ await db.collection('fotosVencem').doc(fid).delete(); }catch(_){} }
+  await _sfApaga('f:' + fid);
+}
+
+// ---------- limpeza das fotos vencidas de TODO MUNDO (qualquer aparelho, no máx. 1× a cada 6 h, até 20 por vez) ----------
+async function socFotosColeta(forcar){
+  const uid = socUid(); if(!uid || !MTC.perfil) return 0;
+  const k = 'mt_sf_coleta';
+  if(!forcar && Date.now() - +(localStorage.getItem(k) || 0) < 6 * 3600e3) return 0;
+  try{ localStorage.setItem(k, String(Date.now())); }catch(e){}
+  let s; try{ s = await db.collection('fotosVencem').where('em', '<', Date.now() - SOC_FOTO_VIDA - 600000).limit(20).get(); }catch(e){ return 0; }
+  let n = 0;
+  for(const d of s.docs){
+    try{ const b = db.batch(); b.delete(db.collection('fotos').doc(d.id)); b.delete(d.ref); await b.commit(); n++; }
+    catch(e){ try{ await d.ref.delete(); n++; }catch(_){} }       // a foto já tinha saído: tira só o índice
+  }
+  return n;
+}
+
+// ---------- foto do perfil ----------
+async function socAvatarFoto(uid){
+  if(!uid) return null;
+  if(MTF.av.has(uid)) return MTF.av.get(uid);
+  const c = await _sfLe('a:' + uid);
+  if(c && Date.now() - (+c.t || 0) < (c.img ? 864e5 : 6 * 3600e3) && (!c.img || socImgValida(c.img, 16000))){ MTF.av.set(uid, c.img || null); return c.img || null; }
+  if(MTF.pend.has('a:' + uid)) return MTF.pend.get('a:' + uid);
+  const pr = db.collection('perfis').doc(uid).collection('foto').doc('a').get()
+    .then(d=>{ let img = d.exists ? (d.data() || {}).img || null : null; if(img && !socImgValida(img, 16000)) img = null;
+      MTF.av.set(uid, img); _sfGrava('a:' + uid, { img, t:Date.now() }); return img; })
+    .catch(()=>{ MTF.av.set(uid, null); return null; }).finally(()=>MTF.pend.delete('a:' + uid));
+  MTF.pend.set('a:' + uid, pr); return pr;
+}
+async function _socAvMostra(el){
+  if(el.dataset.ok) return; el.dataset.ok = '1';
+  const img = await socAvatarFoto(el.dataset.av); if(!img || !socImgValida(img, 16000)) return;
+  el.style.backgroundImage = 'url("' + img + '")'; el.classList.add('soc-av-foto');
+}
+function _socFotoLocal(){ try{ return ((state.user || {}).profile || {}).photo || null; }catch(e){ return null; } }
+async function socFotoPerfilLigar(on){
+  const uid = socUid(); if(!uid || !MTC.perfil) throw Object.assign(new Error('sem perfil'), { code:'sem-perfil' });
+  const ref = db.collection('perfis').doc(uid).collection('foto').doc('a');
+  if(!on){ await ref.delete(); MTF.av.set(uid, null); await _sfGrava('a:' + uid, { img:null, t:Date.now() }); return null; }
+  const ph = _socFotoLocal(); if(!ph) throw Object.assign(new Error('sem foto'), { code:'sem-foto' });
+  const R = await socReduzFoto(ph, SOC_AV_LADO, SOC_AV_MAX, true);
+  await ref.set({ img:R.img, em:Date.now(), h:_socHash(ph) });
+  MTF.av.set(uid, R.img); await _sfGrava('a:' + uid, { img:R.img, t:Date.now() });
+  return R.img;
+}
+// se a pessoa trocou (ou tirou) a foto do perfil do app, a da comunidade acompanha (1× por sessão)
+async function socFotoPerfilSincroniza(){
+  const uid = socUid(); if(!uid || !MTC.perfil || MTF._sincUid === uid) return; MTF._sincUid = uid;
+  try{ const d = await db.collection('perfis').doc(uid).collection('foto').doc('a').get(); if(!d.exists) return;
+    const ph = _socFotoLocal(); if(!ph){ await socFotoPerfilLigar(false); return; }
+    if((d.data() || {}).h !== _socHash(ph)) await socFotoPerfilLigar(true); else MTF.av.set(uid, (d.data() || {}).img || null);
+  }catch(e){}
+}
+
+// ---------- carregar só o que aparece na tela ----------
+function _socFotosVarre(){
+  const fotos = document.querySelectorAll('.soc-foto[data-foto]:not([data-ok]):not([data-obs])');
+  if(fotos.length){
+    if(!MTF.io && 'IntersectionObserver' in window) MTF.io = new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ MTF.io.unobserve(e.target); _socFotoMostra(e.target); } }), { rootMargin:'300px 0px' });
+    fotos.forEach(el=>{ el.dataset.obs = '1'; if(MTF.io) MTF.io.observe(el); else _socFotoMostra(el); });
+  }
+  document.querySelectorAll('.soc-av[data-av]:not([data-ok])').forEach(el=>{ if(el.dataset.av) _socAvMostra(el); else el.dataset.ok = '1'; });
+}
+(function(){
+  let t = null;
+  const mo = new MutationObserver(()=>{ if(t) return; t = setTimeout(()=>{ t = null; try{ _socFotosVarre(); }catch(e){} }, 120); });
+  const liga = ()=>{ try{ mo.observe(document.body, { childList:true, subtree:true }); }catch(e){} };
+  if(document.body) liga(); else document.addEventListener('DOMContentLoaded', liga);
+})();
+// ao carregar a comunidade: foto do perfil acompanha a do app, limpeza das vencidas (de todos) e do cache
+mtGancho('socCarregar', { depois(){ setTimeout(()=>{ if(!MTC.perfil) return; socFotoPerfilSincroniza(); socFotosColeta().catch(()=>{}); if(!MTF._cacheLimpo){ MTF._cacheLimpo = true; socFotosLimpaCache(); } }, 1500); } });
+
+// ---------- interface: escolher a foto ao compartilhar ----------
+async function socUiFotoOp(){ const box = $('soc-foto-op'); if(!box) return; box.hidden = !(await socFotosLigadas()); _socUiFotoPrev(); }
+function socUiFotoEscolher(){ const i = $('soc-foto-in'); if(i){ i.value = ''; i.click(); } }
+async function socUiFotoPronta(ev){
+  const f = ev && ev.target && ev.target.files && ev.target.files[0]; if(!f) return;
+  if(f.type && !/^image\//.test(f.type)){ toast('Escolha uma foto (imagem).'); return; }
+  if(f.size > 40 * 1048576){ toast('Essa imagem é grande demais (mais de 40 MB).'); return; }
+  const bt = $('soc-foto-bt'); if(bt) bt.disabled = true;
+  let url = null;
+  try{ url = URL.createObjectURL(f); const R = await socReduzFoto(url, SOC_FOTO_LADO, SOC_FOTO_MAX, false); window.__socFoto = R.img; window.__socFotoInfo = { w:R.w, h:R.h, q:Math.round(R.q * 100), tipo:R.tipo, n:R.img.length }; }
+  catch(e){ window.__socFoto = null; toast(e.code === 'foto-grande' ? 'Não consegui reduzir essa foto. Tente outra.' : 'Não consegui abrir essa imagem. Escolha uma foto (JPG, PNG, WebP…).'); }
+  finally{ if(url) URL.revokeObjectURL(url); if(bt) bt.disabled = false; }
+  _socUiFotoPrev();
+}
+function socUiFotoTirar(){ window.__socFoto = null; _socUiFotoPrev(); }
+function _socUiFotoPrev(){
+  const p = $('soc-foto-prev'), bt = $('soc-foto-bt'); if(!p) return;
+  const f = window.__socFoto;
+  if(f && socImgValida(f, SOC_FOTO_MAX)){
+    p.innerHTML = `<div class="soc-foto-prev"><button type="button" class="soc-ib" aria-label="Tirar a foto" onclick="socUiFotoTirar()">${socSvg('lixo')}</button></div>`;
+    const im = document.createElement('img'); im.alt = 'Foto escolhida'; im.src = f; p.firstChild.prepend(im);
+  } else p.innerHTML = '';
+  if(bt) bt.hidden = !!f;
+}
+
+// ---------- interface: foto do perfil (Configurações › Privacidade e comunidade) ----------
+async function socUiFotoPerfilLinha(){
+  const box = $('cfg-soc-foto'); if(!box || !MTC.perfil) return;
+  const uid = socUid(); const temLocal = !!_socFotoLocal();
+  let on = false; try{ on = !!(await socAvatarFoto(uid)); }catch(e){}
+  box.innerHTML = `<label class="pf-toggle-row"><span><b>Foto do perfil na comunidade</b><small>${temLocal
+      ? 'Mostra a foto do seu perfil (bem pequena) ao lado do seu nome. Qualquer pessoa da comunidade vê; quem você bloqueou, não.'
+      : 'Coloque uma foto em Conta › Editar dados pessoais para poder usar aqui.'}</small></span><input type="checkbox" id="soc-av-on" ${on ? 'checked' : ''} ${temLocal || on ? '' : 'disabled'} onchange="socUiFotoPerfil(this)"></label>`;
+}
+async function socUiFotoPerfil(el){
+  const v = el.checked; el.disabled = true;
+  try{ await socFotoPerfilLigar(v); toast(v ? 'Foto do perfil na comunidade' : 'Foto do perfil tirada da comunidade'); }
+  catch(e){ el.checked = !v; toast(e.code === 'sem-foto' ? 'Coloque uma foto no seu perfil primeiro.' : _socErro(e)); }
+  el.disabled = false; document.querySelectorAll(`.soc-av[data-av="${CSS.escape(socUid() || '')}"]`).forEach(a=>{ delete a.dataset.ok; a.classList.remove('soc-av-foto'); a.style.backgroundImage = ''; });
+  _socFotosVarre();
+}
+mtGancho('cfgSocial', { depois(){ Promise.resolve().then(()=>{ const b = $('cfg-social'); if(!b || !MTC.perfil) return;
+  if(!$('cfg-soc-foto')){ const priv = b.querySelector('.pf-toggle-row'); const d = document.createElement('div'); d.id = 'cfg-soc-foto'; if(priv) priv.after(d); else b.prepend(d); }
+  socUiFotoPerfilLinha(); }); } });
+
+(function(){ if(document.getElementById('rc303-fotos-css')) return; const s = document.createElement('style'); s.id = 'rc303-fotos-css';
+s.textContent = `
+.soc-av.soc-av-foto{background-size:cover;background-position:center;color:transparent}
+.soc-foto{display:block;width:100%;margin:8px 0 2px;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--surface-2);cursor:zoom-in;min-height:120px}
+.soc-foto img{display:block;width:100%;height:auto;max-height:440px;object-fit:cover}
+.soc-foto-carr{display:grid;place-items:center;min-height:120px;font-size:12.5px;color:var(--text-dim)}
+.soc-foto-op{margin:10px 0 2px}.soc-foto-op small{display:block;margin-top:6px;font-size:12px;color:var(--text-dim)}
+.soc-foto-op .btn{display:flex;align-items:center;justify-content:center;gap:8px}.soc-foto-op .btn[hidden]{display:none}.soc-foto-op .btn .soc-ic{width:18px;height:18px}
+.soc-foto-prev{position:relative;border-radius:14px;overflow:hidden}.soc-foto-prev img{display:block;width:100%;max-height:260px;object-fit:cover}
+.soc-foto-prev .soc-ib{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:50%}
+.soc-foto-grande-img img{display:block;width:100%;border-radius:14px;margin-bottom:8px}`;
+document.head.appendChild(s); })();
+Object.assign(window, { socImgValida, socFotosLigadas, socReduzFoto, socFotoHTML, socFotoDe, socUiFotoAmpliar, socFotoApagar, socFotosColeta, socFotosLimpaCache,
+  socAvatarFoto, socFotoPerfilLigar, socFotoPerfilSincroniza, socUiFotoOp, socUiFotoEscolher, socUiFotoPronta, socUiFotoTirar, socUiFotoPerfil, socUiFotoPerfilLinha, socFotoGuardaLocal });
