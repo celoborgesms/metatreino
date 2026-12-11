@@ -1,0 +1,208 @@
+// =====================================================================================================
+// MetaTreino 2027 RC 30 — Regras do Firestore para a COMUNIDADE (bloco para ACRESCENTAR)
+// Substitui o bloco da RC 29.2 (firestore.rules.social-rc292), que NÃO deve ser publicado.
+// -----------------------------------------------------------------------------------------------------
+// ANTES DE PUBLICAR (passo a passo completo em COMUNIDADE-ATIVACAO.md):
+//   1. Confira as suas regras atuais: se existir um bloco curinga como
+//        match /{document=**} { allow read, write: if request.auth != null; }
+//      ele ABRE tudo, inclusive as coleções da comunidade, com ou sem este bloco (no Firestore, basta UMA regra
+//      permitir). Esse curinga precisa sair antes da comunidade ser usada.
+//   2. Rode o teste no emulador (testes/rc30-regras-social.emulador.test.js) — com este bloco sozinho e,
+//      depois, junto das suas regras atuais (MT_REGRAS_ATUAIS=arquivo).
+//   3. Cole as FUNÇÕES e os blocos "match" abaixo DENTRO de "match /databases/{database}/documents { ... }".
+//      Não apague nada do que já existe. Publique.
+//   Sem este bloco a comunidade fica desligada: o Firestore nega por padrão e nada é enviado.
+//
+// O QUE MUDOU EM RELAÇÃO À RC 29.2 (auditoria)
+//   • Bloqueio vale na nuvem: publicação pública só pode ser ABERTA uma a uma (e a regra de abrir confere se o
+//     autor bloqueou quem lê). LISTAR publicações só é permitido em "as minhas" ou "as que me têm como leitor".
+//     A lista do que é público fica numa "vitrine" que também confere o bloqueio. Quem foi bloqueado não
+//     consegue montar consulta nenhuma que devolva publicações de quem o bloqueou.
+//   • Perfis não são mais listáveis: a busca é pelo @ exato (nomesUsuario). Quem te bloqueou não abre.
+//   • Limites no servidor (horário do servidor, não do celular): 1 publicação por minuto e 1 comentário a cada
+//     5 s por conta (documento limites/{uid}). Consultas com tamanho máximo (30 publicações, 100 comentários,
+//     500 seguidores).
+//   • @ reservados (admin, metatreino, suporte, oficial…) e mal formados (ponto no começo/fim ou "..") recusados.
+//   • Publicação pode levar o DESENHO do percurso (lista de até 400 números 0–1000, sem coordenadas).
+//
+// O QUE CONTINUA PROTEGIDO
+//   • usuarios/{uid} (dados privados do aluno) não é tocado por nenhuma regra daqui.
+//   • Só contas AUTORIZADAS no MetaTreino (usuariosAutorizados/{email} ou admins/{email}) usam a comunidade.
+//   • Ninguém altera a publicação de outra pessoa: só a própria curtida, sair da lista de leitores, ou entrar
+//     nela se já for seguidor aceito. Ninguém se aprova sozinho num perfil privado. Bloqueado não pede para seguir.
+//
+// LIMITES CONHECIDOS
+//   • Curtir/descurtir repetidamente não tem limite de frequência (cada toque é 1 gravação de quem toca; não
+//     acumula curtidas). Só contas autorizadas por você conseguem fazer isso.
+//   • Um nome (@) existente revela o id interno da conta. O id sozinho não dá acesso a nada.
+// CUSTO: cada regra faz no máximo 3 leituras extras (exists/get), cobradas como leituras normais.
+// =====================================================================================================
+
+    function mtsAut() {
+      return request.auth != null && request.auth.token.email != null
+        && (exists(/databases/$(database)/documents/usuariosAutorizados/$(request.auth.token.email.lower()))
+            || exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower())));
+    }
+    function mtsTxt(v, max) { return v is string && v.size() <= max; }
+    function mtsBloqueou(autor) {
+      return exists(/databases/$(database)/documents/perfis/$(autor)/bloqueados/$(request.auth.uid));
+    }
+    // ler UMA publicação (abrir pelo id): autor, leitor, ou pública e o autor não bloqueou quem lê
+    function mtsPodeLer(p) {
+      return request.auth.uid == p.autor || request.auth.uid in p.leitores
+        || (p.publico == true && !mtsBloqueou(p.autor));
+    }
+    function mtsSegueAceito(autor) {
+      return exists(/databases/$(database)/documents/perfis/$(autor)/seguidores/$(request.auth.uid))
+        && get(/databases/$(database)/documents/perfis/$(autor)/seguidores/$(request.auth.uid)).data.status == 'aceito';
+    }
+    function mtsNomeOk(n) {
+      return n is string && n.matches('^[a-z0-9_.]{3,20}$') && !n.matches('^[.].*|.*[.]$|.*[.][.].*')
+        && !n.matches('^(admin|administrador|adm|metatreino|meta_treino|suporte|oficial|moderador|moderacao|root|sistema|staff|equipe|treinador_oficial).*');
+    }
+    // limite de frequência: o lote grava limites/{uid}.<campo> = horário do servidor; o anterior tem de ter
+    // pelo menos "seg" segundos
+    function mtsNoLimite(campo, seg) {
+      return getAfter(/databases/$(database)/documents/limites/$(request.auth.uid)).data.get(campo, null) == request.time
+        && (!exists(/databases/$(database)/documents/limites/$(request.auth.uid))
+            || get(/databases/$(database)/documents/limites/$(request.auth.uid)).data.get(campo, timestamp.value(0)) < request.time - duration.value(seg, 's'));
+    }
+
+    // ---------- limites de frequência (só o dono, só com o horário do servidor) ----------
+    match /limites/{uid} {
+      allow get, delete: if mtsAut() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com'])
+        && (!('post' in request.resource.data) || request.resource.data.post == request.time)
+        && (!('com' in request.resource.data) || request.resource.data.com == request.time);
+      allow update: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com'])
+        && (!('post' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.post == request.time)
+        && (!('com' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.com == request.time);
+    }
+
+    // ---------- @usuario único ----------
+    match /nomesUsuario/{nome} {
+      allow get: if mtsAut();
+      allow list: if false;
+      allow create: if mtsAut() && mtsNomeOk(nome)
+        && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if mtsAut() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // ---------- perfil público mínimo ----------
+    match /perfis/{uid} {
+      allow get: if mtsAut() && (request.auth.uid == uid || !mtsBloqueou(uid));
+      allow list: if false;
+      allow create, update: if mtsAut() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome','usuario','usuarioMin','privado','nivel','titulo','criadoEm','atualizadoEm'])
+        && mtsTxt(request.resource.data.nome, 40) && request.resource.data.nome.size() > 0
+        && mtsNomeOk(request.resource.data.usuario)
+        && request.resource.data.usuarioMin == request.resource.data.usuario
+        && request.resource.data.privado is bool
+        && request.resource.data.nivel is int && request.resource.data.nivel >= 1 && request.resource.data.nivel <= 10000
+        && mtsTxt(request.resource.data.titulo, 30)
+        && getAfter(/databases/$(database)/documents/nomesUsuario/$(request.resource.data.usuario)).data.uid == request.auth.uid;
+      allow delete: if mtsAut() && request.auth.uid == uid;
+
+      match /seguidores/{fid} {
+        allow get: if mtsAut() && (request.auth.uid == uid || request.auth.uid == fid);
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create: if mtsAut() && request.auth.uid == fid && fid != uid
+          && !exists(/databases/$(database)/documents/perfis/$(uid)/bloqueados/$(fid))
+          && exists(/databases/$(database)/documents/perfis/$(fid))
+          && request.resource.data.keys().hasOnly(['fid','status','em','nome','usuario'])
+          && request.resource.data.fid == fid && request.resource.data.em is int
+          && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20)
+          && request.resource.data.status == (get(/databases/$(database)/documents/perfis/$(uid)).data.privado ? 'pendente' : 'aceito');
+        allow update: if mtsAut() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && resource.data.status == 'pendente' && request.resource.data.status == 'aceito';
+        allow delete: if mtsAut() && (request.auth.uid == uid || request.auth.uid == fid);
+      }
+      match /seguindo/{alvo} {
+        allow get, delete: if mtsAut() && request.auth.uid == uid;
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create, update: if mtsAut() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['alvo','em','nome','usuario']) && request.resource.data.alvo == alvo
+          && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20);
+      }
+      match /bloqueados/{bid} {
+        allow get, delete: if mtsAut() && request.auth.uid == uid;
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create: if mtsAut() && request.auth.uid == uid && bid != uid && request.resource.data.keys().hasOnly(['em']);
+      }
+      // vitrine: ids das publicações públicas recentes (perfil público). Confere o bloqueio.
+      match /vitrine/{doc} {
+        allow get: if mtsAut() && (request.auth.uid == uid
+          || (get(/databases/$(database)/documents/perfis/$(uid)).data.privado == false && !mtsBloqueou(uid)));
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 5;
+        allow create, update: if mtsAut() && request.auth.uid == uid && doc == 'ids'
+          && request.resource.data.keys().hasOnly(['ids','em']) && request.resource.data.ids is list && request.resource.data.ids.size() <= 30;
+        allow delete: if mtsAut() && request.auth.uid == uid;
+      }
+      // índice dos comentários que EU fiz (para apagá-los ao sair da comunidade / excluir a conta)
+      match /meusComentarios/{c} {
+        allow get, delete: if mtsAut() && request.auth.uid == uid;
+        allow list: if mtsAut() && request.auth.uid == uid && request.query.limit <= 500;
+        allow create: if mtsAut() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['post','com'])
+          && mtsTxt(request.resource.data.post, 80) && mtsTxt(request.resource.data.com, 80);
+      }
+    }
+
+    // ---------- publicações ----------
+    match /posts/{pid} {
+      // abrir uma: confere o bloqueio
+      allow get: if mtsAut() && mtsPodeLer(resource.data);
+      // listar: SÓ as minhas ou as que me têm como leitor (o bloqueio tira o bloqueado de "leitores")
+      allow list: if mtsAut() && request.query.limit <= 30
+        && (resource.data.autor == request.auth.uid || request.auth.uid in resource.data.leitores);
+      allow create: if mtsAut() && request.resource.data.autor == request.auth.uid
+        && request.resource.data.keys().hasOnly(['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas'])
+        && request.resource.data.tipo in ['musculacao','corrida','caminhada','bike']
+        && mtsTxt(request.resource.data.titulo, 80) && mtsTxt(request.resource.data.legenda, 280)
+        && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20)
+        && request.resource.data.resumo is map && request.resource.data.resumo.keys().hasOnly(['min','series','exercicios','nomes','km','ritmo','vel','rota'])
+        && (!('rota' in request.resource.data.resumo) || (request.resource.data.resumo.rota is list && request.resource.data.resumo.rota.size() <= 400))
+        && request.resource.data.leitores is list && request.resource.data.leitores.size() <= 500
+        && request.resource.data.curtidas == [] && request.resource.data.publico is bool
+        && request.resource.data.publico == !get(/databases/$(database)/documents/perfis/$(request.auth.uid)).data.privado
+        && request.resource.data.em is int && request.resource.data.criadoEm is int
+        && mtsNoLimite('post', 60);
+      allow update: if mtsAut() && (
+        (request.auth.uid == resource.data.autor
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leitores','legenda','publico','nome','usuario'])
+          && request.resource.data.leitores.size() <= 500 && mtsTxt(request.resource.data.legenda, 280))
+        || (mtsPodeLer(resource.data) && request.resource.data.diff(resource.data).affectedKeys().size() == 0)
+        || (mtsPodeLer(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['curtidas'])
+          && ((!(request.auth.uid in resource.data.curtidas)
+               && request.resource.data.curtidas.toSet() == resource.data.curtidas.toSet().union([request.auth.uid].toSet())
+               && request.resource.data.curtidas.size() == resource.data.curtidas.size() + 1)
+           || ((request.auth.uid in resource.data.curtidas)
+               && request.resource.data.curtidas.toSet() == resource.data.curtidas.toSet().difference([request.auth.uid].toSet())
+               && request.resource.data.curtidas.size() == resource.data.curtidas.size() - 1)))
+        || ((request.auth.uid in resource.data.leitores)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leitores'])
+          && request.resource.data.leitores.toSet() == resource.data.leitores.toSet().difference([request.auth.uid].toSet()))
+        || (!(request.auth.uid in resource.data.leitores) && mtsSegueAceito(resource.data.autor) && !mtsBloqueou(resource.data.autor)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leitores'])
+          && request.resource.data.leitores.toSet() == resource.data.leitores.toSet().union([request.auth.uid].toSet())
+          && request.resource.data.leitores.size() == resource.data.leitores.size() + 1)
+      );
+      allow delete: if mtsAut() && request.auth.uid == resource.data.autor;
+
+      match /comentarios/{cid} {
+        allow get: if mtsAut() && mtsPodeLer(get(/databases/$(database)/documents/posts/$(pid)).data);
+        allow list: if mtsAut() && request.query.limit <= 100 && mtsPodeLer(get(/databases/$(database)/documents/posts/$(pid)).data);
+        allow create: if mtsAut() && request.resource.data.autor == request.auth.uid
+          && mtsPodeLer(get(/databases/$(database)/documents/posts/$(pid)).data)
+          && request.resource.data.keys().hasOnly(['autor','nome','usuario','texto','em'])
+          && request.resource.data.texto is string && request.resource.data.texto.size() >= 1 && request.resource.data.texto.size() <= 300
+          && mtsTxt(request.resource.data.nome, 40) && mtsTxt(request.resource.data.usuario, 20) && request.resource.data.em is int
+          && mtsNoLimite('com', 5);
+        allow delete: if mtsAut() && (request.auth.uid == resource.data.autor
+          || request.auth.uid == get(/databases/$(database)/documents/posts/$(pid)).data.autor);
+        allow update: if false;
+      }
+    }

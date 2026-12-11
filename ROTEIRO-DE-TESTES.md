@@ -2,6 +2,43 @@
 
 Leva uns 50 minutos. Anote **modelo do celular, sistema (Android/iOS) e navegador**, e mande print de tudo o que parecer estranho. Na RC 19, as regras do Firestore ganham um bloco novo (cupons promocionais): veja a seção RC 19.
 
+## 000000000000. 2027 RC 30.1 — correções da auditoria final (no celular)
+- L1. [ ] Configurações: rodapé mostra **MetaTreino 2027-rc.30.1** (se aparecer rc.30, feche e abra o app de novo).
+- L2. [ ] Configurações › Seus dados › Relatório em PDF (3 meses e 1 ano): o período no topo, as datas dos gráficos, dos recordes e das conquistas aparecem como datas (ex.: 09/12/26), nunca "[object Object]".
+- L3. [ ] Quando o Meta Assistente oferecer subir o nível do plano: o cartão do Início diz o nível certo ("Pronto para o nível Intermediário?"), não "Novato".
+- L4. [ ] Registrar uma corrida à mão, importar o arquivo do relógio da mesma corrida (escolher complementar) e registrar uma 2ª corrida 2 h depois: as duas aparecem no XP (Desafios › Conquistas › Evolução).
+- L5. [ ] Conta de teste curte uma publicação antiga de quem segue e depois sai da comunidade: a curtida some.
+
+## 00000000000. 2027 RC 30 — segurança da Comunidade, XP de dois treinos no dia e percurso (no celular)
+Antes de tudo: seguir `COMUNIDADE-ATIVACAO.md` (rodar o emulador no computador e só então publicar `firestore.rules.social-rc30`). Use 3 contas da família (A, B, C) em 2 celulares; anote modelo e versão do Android.
+- K1. [ ] Rodapé das Configurações mostra **MetaTreino 2027-rc.30**. Configurações › Treino e plano: o nome "Musculação"/"Corrida" não fica por baixo do botão de trocar.
+- K2. [ ] Configurações: todas as linhas com o mesmo tamanho e cor de texto e um ícone de linha (nenhum círculo vazio no lugar de emoji), no tema claro e no escuro.
+- K3. [ ] Comunidade › Pessoas: buscar "bia" não acha "bia_souza"; buscar o @ exato acha. O campo explica isso.
+- K4. [ ] B (público) bloqueia C. No celular de C: o perfil de B fica indisponível, a busca não acha B, o feed não traz nada de B.
+- K5. [ ] Publicar duas vezes em menos de 1 minuto: aparece "Espere um minuto entre uma publicação e outra"; depois de 1 minuto, publica. Dois comentários seguidos em menos de 5 s: o segundo espera.
+- K6. [ ] Feed com mais de 15 publicações: aparece "Carregar mais" e traz as próximas, sem repetir.
+- K7. [ ] Mesmo usuário em 2 celulares: publicar no celular 1 e puxar o feed no celular 2 (a publicação aparece); trocar de conta no celular 2 e conferir que as listas (seguidores, seguindo) são da conta nova.
+- K8. [ ] Sair e entrar de novo / reinstalar o app: perfil da comunidade, @, seguidores e publicações continuam (ficam na nuvem).
+- K9. [ ] XP: musculação de manhã e corrida à noite → os dois treinos dão XP. Duas corridas de verdade (manhã e noite, 15+ min cada) → duas. Treino interrompido e retomado em menos de 90 min → um. Corrida registrada à mão e importada do relógio → uma.
+- K10. [ ] Importar um GPX/FIT/TCX com GPS → Compartilhar na Comunidade: a opção "Incluir o desenho do percurso" vem DESMARCADA; marcando, escolher quanto cortar (300/600/1000 m). No feed aparece só o traçado, sem mapa, com o aviso de início e fim cortados.
+- K11. [ ] Cartão de imagem (Compartilhar treino): chips "Esconder início e fim do percurso" (não esconder / 200 m / 500 m); o traçado do cartão muda; salvar e compartilhar funcionam.
+- K12. [ ] Sair da comunidade com a conta B: no celular de A, somem os comentários e a curtida de B; o "seguindo B" de A some ao abrir Pessoas.
+
+## 0000000000. 2027 RC 29.2 — Configurações, Perfil, Comunidade e XP (no celular)
+(Na RC 30 o bloco das regras passou a ser `firestore.rules.social-rc30` — veja a seção RC 30 e `COMUNIDADE-ATIVACAO.md`.) Use 2 ou 3 contas da família.
+- J1. [ ] Perfil: foto, nome, "Comunidade", nível e atributos; no topo, os botões redondos Comunidade e engrenagem. Rodapé das Configurações mostra **2027 RC 29.2**.
+- J2. [ ] Engrenagem: as 8 categorias abrem; tocar numa categoria do índice rola até ela. Cada opção abre a janela de sempre e, ao fechar, continua nas Configurações.
+- J3. [ ] Voltar do Android: com uma janela aberta, fecha a janela; de novo, volta ao Perfil. Tocar na aba Perfil sempre leva ao Perfil.
+- J4. [ ] Progresso › "Peso e corpo": registrar peso (continua no Progresso), ver pesagens, meta de peso, fotos. No Perfil não há mais peso.
+- J5. [ ] Desafios › Conquistas: cada conquista mostra o XP; tocar numa bloqueada mostra como conseguir, progresso e quanto falta.
+- J6. [ ] Evolução: depois de um treino real, o XP sobe uma vez; registrar duas vezes o mesmo treino, ou dividir em dois, não dá XP a mais.
+- J7. [ ] Comunidade (conta A): criar perfil (privado). Conta B: achar A pelo @, pedir para seguir. A: aprovar em Solicitações.
+- J8. [ ] A compartilha uma atividade: B vê no feed, curte (uma vez), comenta. Conferir que a publicação NÃO mostra carga, peso ou esforço.
+- J9. [ ] B deixa de seguir: a publicação some do feed de B. A bloqueia B: B não abre mais o perfil de A.
+- J10. [ ] A apaga a publicação: o treino continua no histórico de A.
+- J11. [ ] Balão do assistente: aparece no Início, Desafios, Progresso e Perfil; some na aba Treinos, nas Configurações e na Comunidade.
+- J12. [ ] Tema claro e escuro: Configurações, Perfil e Comunidade legíveis.
+
 ## 000000000. 2027 RC 29.1 — inteligência, metas e Evolução (no celular)
 Faça no Android, com o app instalado (PWA), na sua conta e numa conta da família com histórico.
 - I1. [ ] Rodapé do Perfil mostra **2027 RC 29.1**.

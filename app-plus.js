@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 29.1 — app-plus.js
+// MetaTreino 2027 RC 30.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.29.1' };
+const MTP = { versao: '2027-rc.30.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -6746,7 +6746,8 @@ function _T(s){
     .replace(/[^\x00-\xFF]/g,'').replace(/\s{2,}/g,' ').trim();
 }
 // _niceMax: a mesma função dos gráficos da Beta 11 (08-home-alimentacao-graficos.js)
-function _dataBR(t, ano){ return new Date(t).toLocaleDateString('pt-BR', ano ? {day:'2-digit', month:'2-digit', year:'2-digit'} : {day:'2-digit', month:'2-digit'}); }
+// RC 30.1: nome próprio — havia outra _dataBR (fuso das animações sazonais) que substituía esta e o PDF saía com "[object Object]" nas datas
+function _pdfDataBR(t, ano){ return new Date(t).toLocaleDateString('pt-BR', ano ? {day:'2-digit', month:'2-digit', year:'2-digit'} : {day:'2-digit', month:'2-digit'}); }
 const _MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
 function arqMontarPDF(jsPDF, opt, aviso, arte){
@@ -6777,7 +6778,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
   // baldes (semana ou mês)
   const baldes = [];
   if(mensal){ const d = new Date(ini); d.setDate(1); d.setHours(0,0,0,0); while(d.getTime() <= agora){ const a = d.getTime(); d.setMonth(d.getMonth()+1); baldes.push({ a, b:d.getTime(), rot:_MESES[new Date(a).getMonth()] + (span > 400*DIA_MS ? '/' + String(new Date(a).getFullYear()).slice(2) : '') }); } }
-  else { let a = mtSemanaIni(ini); while(a <= agora){ baldes.push({ a, b:a + 7*DIA_MS, rot:_dataBR(a) }); a += 7*DIA_MS; } }
+  else { let a = mtSemanaIni(ini); while(a <= agora){ baldes.push({ a, b:a + 7*DIA_MS, rot:_pdfDataBR(a) }); a += 7*DIA_MS; } }
   const porBalde = (lista, f)=>baldes.map(b=>({ rot:b.rot, v:lista.filter(x=>x.at>=b.a && x.at<b.b).reduce((s,x)=>s+f(x), 0) }));
   const nomeAluno = (state.user && state.user.profile && state.user.profile.nickname) || state.user.name || (fbUser && fbUser.displayName) || 'Aluno';
   const perTxt = { '3m':'últimos 3 meses', '6m':'últimos 6 meses', '1a':'último ano', 'tudo':'todo o histórico' }[opt.per];
@@ -6842,7 +6843,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     if(pts.length <= 60) pts.forEach(p=>doc.circle(X(p.t), Y(p.v), 0.75, 'F'));
     fonte(6.2); cor(C.dim);
     const comAno = (t1 - t0) > 300*DIA_MS;
-    txt(_dataBR(t0, comAno), x0, y0 + h + 4); txt(_dataBR(t1, comAno), x0 + w, y0 + h + 4, {align:'right'});
+    txt(_pdfDataBR(t0, comAno), x0, y0 + h + 4); txt(_pdfDataBR(t1, comAno), x0 + w, y0 + h + 4, {align:'right'});
     if(!o.x) y = y0 + h + 9;
   }
   function tabela(cols, linhas, o){
@@ -6881,7 +6882,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     doc.setFillColor(...arte.C.p); doc.roundedRect(M, 9, 7.5, 7.5, 1.8, 1.8, 'F'); fonte(9, 'bold'); doc.setTextColor(255,255,255); txt('M', M + 3.75, 14.3, {align:'center'});
     fonte(9, 'bold'); cor(arte.C.p); txt('METATREINO', M + 10, 14.4);
     fonte(19, 'bold'); cor(C.ink); txt('Relatório de evolução', M, 27.5);
-    fonte(9.5); cor(C.dim); txt(`${nomeAluno} · ${perTxt} (${_dataBR(ini, true)} a ${_dataBR(agora, true)})`, M, 34.5);
+    fonte(9.5); cor(C.dim); txt(`${nomeAluno} · ${perTxt} (${_pdfDataBR(ini, true)} a ${_pdfDataBR(agora, true)})`, M, 34.5);
     fonte(8.5); txt(`Gerado em ${new Date().toLocaleDateString('pt-BR')}`, M, 40);
     y = 55;
   } else {
@@ -6889,7 +6890,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     fonte(9, 'bold'); doc.setTextColor(...C.lime); txt('METATREINO', M, 13);
     fonte(21, 'bold'); doc.setTextColor(255, 255, 255); txt('Relatório de treinos', M, 25);
     fonte(9.5); doc.setTextColor(200, 206, 214);
-    txt(`${nomeAluno} · ${perTxt} (${_dataBR(ini, true)} a ${_dataBR(agora, true)})`, M, 33);
+    txt(`${nomeAluno} · ${perTxt} (${_pdfDataBR(ini, true)} a ${_pdfDataBR(agora, true)})`, M, 33);
     txt(`Gerado em ${new Date().toLocaleDateString('pt-BR')}`, PW - M, 13, {align:'right'});
     y = 50;
   }
@@ -6975,13 +6976,13 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     } else nota('Nenhuma corrida registrada neste período.');
     const recs = (state.corridaStats && state.corridaStats.recordes) || {};
     const RD = (typeof RUN_REC_D !== 'undefined') ? RUN_REC_D : [];
-    const linhasRec = RD.filter(d=>recs[d.k]).map(d=>{ const r = recs[d.k]; return [d.nome, rFmtMin(r.min), fmtPaceMin(r.min/(r.km||d.km)), _dataBR(r.at, true), r.prova ? 'prova' : 'treino']; });
+    const linhasRec = RD.filter(d=>recs[d.k]).map(d=>{ const r = recs[d.k]; return [d.nome, rFmtMin(r.min), fmtPaceMin(r.min/(r.km||d.km)), _pdfDataBR(r.at, true), r.prova ? 'prova' : 'treino']; });
     if(linhasRec.length){ precisa(24); fonte(9.5, 'bold'); cor(C.ink); txt('Recordes pessoais (todos os tempos)', M, y + 4); y += 7;
       tabela([{t:'Distância', w:30}, {t:'Tempo', w:28, dir:1}, {t:'Ritmo', w:28, dir:1}, {t:'Data', w:26, dir:1}, {t:'Onde', w:24, dir:1}], linhasRec); }
     const provas = corr.filter(x=>x.isRace);
     if(provas.length){ precisa(20); fonte(9.5, 'bold'); cor(C.ink); txt('Provas no período', M, y + 4); y += 7;
       tabela([{t:'Data', w:24}, {t:'Prova', w:60}, {t:'Distância', w:22, dir:1}, {t:'Tempo', w:24, dir:1}, {t:'Ritmo', w:24, dir:1}],
-        provas.map(p=>[_dataBR(p.at, true), p.name || 'Prova', _fmtN(p.distance, 2) + ' km', rFmtMin(p.duration), +p.distance > 0 ? fmtPaceMin(p.duration/p.distance) : '-'])); }
+        provas.map(p=>[_pdfDataBR(p.at, true), p.name || 'Prova', _fmtN(p.distance, 2) + ' km', rFmtMin(p.duration), +p.distance > 0 ? fmtPaceMin(p.duration/p.distance) : '-'])); }
     // Beta 55: cada modalidade com os próprios números e a comparação com o período anterior de mesmo tamanho
     const MODS = [['corrida','Corrida',_ehCorr],['caminhada','Caminhada',x=>x.activity==='caminhada'],['bike','Bike',x=>x.activity==='bike']];
     const antIni = dias ? ini - span : null;
@@ -7010,7 +7011,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
   const trof = Object.entries(state.trophyDates||{}).filter(([,t])=>t >= ini).sort((a,b)=>b[1]-a[1]);
   if(trof.length){
     secao('Conquistas no período', C.acc);
-    tabela([{t:'Conquista', w:80}, {t:'Descrição', w:76}, {t:'Data', w:24, dir:1}], trof.map(([id, t])=>{ const T0 = (TROPHIES||[]).find(x=>x.id===id) || {}; return [T0.name || id, T0.desc || '', _dataBR(t, true)]; }));
+    tabela([{t:'Conquista', w:80}, {t:'Descrição', w:76}, {t:'Data', w:24, dir:1}], trof.map(([id, t])=>{ const T0 = (TROPHIES||[]).find(x=>x.id===id) || {}; return [T0.name || id, T0.desc || '', _pdfDataBR(t, true)]; }));
   }
 
   // ----- sessões -----
@@ -7026,7 +7027,7 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
           const vel = +x.distance > 0 && +x.duration > 0 ? (x.activity==='bike' ? `${_fmtN(x.distance/(x.duration/60),1)} km/h` : fmtPaceMin(x.duration/x.distance)) : '';
           const fc = x.imp && x.imp.fcMed ? ` · FC ${x.imp.fcMed}` : '';
           const det = isRun ? (+x.distance > 0 ? `${_fmtN(x.distance, 2)} km · ${vel}${fc}` : fc.slice(3)) : (((x.exercisesDone||[]).length ? `${x.exercisesDone.length} exercícios` : '') + fc);
-          return [_dataBR(x.at, true), tipo, x.name || '', x.duration ? _fmtHoras(x.duration) : '-', det];
+          return [_pdfDataBR(x.at, true), tipo, x.name || '', x.duration ? _fmtHoras(x.duration) : '-', det];
         }));
       if(lista.length > MAX) nota(`Mostrando as ${MAX} sessões mais recentes de ${lista.length}.`);
       if(lista.some(x=>x.imp)) nota('* importada de arquivo do relógio ou de outro app (GPX, TCX ou FIT).');
@@ -33433,12 +33434,17 @@ const EVO_ICO = {
 const _evoSvg = (k, cls)=>`<svg class="${cls||'evo-ic'}" viewBox="0 0 24 24" aria-hidden="true">${EVO_ICO[k]}</svg>`;
 // nível geral: do nível n para n+1 são 200 + 50·(n−1) XP
 function evoXpAte(n){ n = Math.max(1, n); return 200*(n-1) + 25*(n-1)*(n-2); }
-function evoNivelDe(xp){ let n = 1; while(evoXpAte(n+1) <= xp && n < 200) n++; return n; }
-const EVO_NOMES = [[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
-function evoNomeNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
+// RC 29.2: sem teto de nível (antes o laço parava no 200). Inversa da fórmula: 25n² + 125n − 150 ≤ xp
+function evoNivelDe(xp){ xp = Math.max(0, +xp || 0); let n = Math.max(1, Math.floor((-125 + Math.sqrt(125*125 + 100*(xp + 150))) / 50)); while(evoXpAte(n+1) <= xp) n++; while(n > 1 && evoXpAte(n) > xp) n--; return n; }
+const EVO_NOMES = [[100,'Eterno'],[75,'Imortal'],[60,'Titã'],[50,'Mítico'],[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
+// RC 30.1: nome próprio — evoNomeNivel(m, n) é o nome do nível do PLANO (Meta Assistente); com o mesmo nome, esta
+// substituía aquela e a oferta de evolução dizia "nível Novato"
+function evoTituloNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
 function evoAtrNivel(k, pts){ const d = EVO_ATR[k].div; const L = 1 + Math.floor(Math.sqrt(Math.max(0, pts) / d)); const ini = d*(L-1)*(L-1), fim = d*L*L; return { nivel:L, pct: Math.round((pts - ini) / (fim - ini) * 100), falta: Math.ceil(fim - pts) }; }
 const EVO_XP = { treino:40, treinoMinMax:20, pr:20, prDiaMax:2, prIntervalo:6, semana3:30, trofeu:{ comum:40, rara:80, especial:120 }, mes:{ bronze:40, prata:60, ouro:90 }, selo:150, evento:120,
-  marcosTreinos:[[10,100],[25,150],[50,200],[100,300],[200,400],[300,500],[500,750],[1000,1000]], marcosKm:[[50,100],[100,150],[250,250],[500,400],[1000,600]] };
+  // RC 29.2: marcos que repetiam conquistas (10 / 100 treinos; 100 / 500 km) saíram — o XP vem só do troféu
+  marcosTreinos:[[25,150],[200,400],[300,500],[500,750],[1000,1000]], marcosKm:[[50,100],[250,250],[1000,600]],
+  diaRes:120, diaRitmo:30, liftMinSeries:4, liftMinMin:10, separaMin:90 };
 const EVO_CARDIO = {
   corrida:   { min:1.0, km:2.0, faixas:[0,5,8,12,999], pace:[2.5,15] },
   caminhada: { min:0.5, km:1.0, faixas:[0,4,8,999],    pace:[6,20] },
@@ -33465,18 +33471,58 @@ function mtEvolucao(){
   const k = _evoChave(); if(_evoCache && _evoCache.k === k) return _evoCache.R;
   const agora = Date.now(); const ev = [];   // {at, tipo, txt, xp, a:{forca,...}}
   const add = (at, tipo, txt, xp, a)=>ev.push({ at, tipo, txt, xp: xp||0, a: a||{} });
-  // ---- sessões válidas (sem futuro, sem duplicata, com limite por dia) ----
+  // ---- sessões válidas (sem futuro, sem duplicata) ----
+  // RC 30: a mesma modalidade no mesmo dia vira UMA sessão para o XP quando os registros estão perto um do
+  // outro (menos de 90 min entre o fim de um e o começo do outro): treino interrompido e retomado, treino
+  // dividido em pedaços, o mesmo treino registrado à mão e importado do relógio. A duração é a do tempo
+  // realmente coberto (união dos intervalos), então registros sobrepostos não somam horas impossíveis.
+  // Dois treinos de verdade separados no dia (manhã e noite) contam como dois — o segundo precisa ser
+  // completo (musculação 20+ min ou 8+ séries; cardio 15+ min), até 2 por modalidade no dia.
+  // Musculação só conta com 10+ min ou 4+ séries; cardio com 5+ min e ritmo possível.
   const hist = mtHist().filter(x=>x.at <= agora + 60000);
-  const vistos = new Set(); const porDia = {}; const sess = [];
+  const vistos = new Set(); const porMod = {}; const sessCruas = [];
   hist.forEach(x=>{
     const ehL = x._t === 'musculacao'; const dur = +x.duration || 0;
-    if(ehL){ const n = (x.exercisesDone||[]).length; if(!n && dur < 10) return; }
-    else { const c = EVO_CARDIO[x._t]; if(!c || dur < 5 || dur > 600) return; if(+x.distance > 0){ const p = dur / +x.distance; if(p < c.pace[0] * 0.6 || p > c.pace[1] * 2) return; } }
-    const sig = ehL ? `L|${_evoDia(x.at)}|${x.name||''}|${(x.exercisesDone||[]).map(e=>e.id).join(',')}` : `C|${_evoDia(x.at)}|${x._t}|${(+x.distance||0).toFixed(2)}|${Math.round(dur)}`;
+    if(!ehL){ const c = EVO_CARDIO[x._t]; if(!c || dur <= 0 || dur > 600) return; if(+x.distance > 0){ const p = dur / +x.distance; if(p < c.pace[0] * 0.6 || p > c.pace[1] * 2) return; } }
+    if(ehL && dur > 600) return;
+    // registro repetido (salvo duas vezes): mesmo conteúdo na mesma meia hora. Dois treinos iguais em horários
+    // diferentes do dia NÃO são duplicata (a sobreposição de horários é tratada abaixo, pela união dos intervalos)
+    const meia = Math.round(+x.at / 1800000);
+    const sig = ehL ? `L|${meia}|${x.name||''}|${(x.exercisesDone||[]).map(e=>e.id).join(',')}` : `C|${meia}|${x._t}|${(+x.distance||0).toFixed(2)}|${Math.round(dur)}`;
     if(vistos.has(sig)) return; vistos.add(sig);
-    const d = _evoDia(x.at); const c = porDia[d] = porDia[d] || { L:0, C:0 };
-    if(ehL ? c.L >= 2 : c.C >= 2) return; if(c.L + c.C >= 3) return;
-    ehL ? c.L++ : c.C++; sess.push(x);
+    // RC 30.1: importado → o início vem do arquivo (imp.inicio). Registro manual COMPLEMENTADO pelo arquivo guarda o
+    // horário manual (fim do treino) em "at" e ganha "imp": usar "at" como início empurrava o treino para frente
+    const ms = Math.max(0, dur) * 60000; const iniImp = x.imp && +x.imp.inicio > 0 ? +x.imp.inicio : (x.imp ? +x.at : null);
+    const ini = iniImp != null ? iniImp : +x.at - ms, fim = iniImp != null ? iniImp + ms : +x.at;
+    const series = (x.exercisesDone||[]).reduce((s2,e)=>s2 + (Array.isArray(e.sets) ? e.sets.length : (+e.sets || 1)), 0);
+    const k = _evoDia(x.at) + '|' + x._t; (porMod[k] = porMod[k] || []).push({ x, ini, fim, series });
+    if(!ehL && dur >= 5) sessCruas.push(x);   // ritmo é medido em cada atividade (não na soma)
+  });
+  const _uniao = L=>{ const v = L.map(r=>[r.ini, r.fim]).sort((a,b)=>a[0] - b[0]); let tot = 0, a = null, b = null; v.forEach(([i,f])=>{ if(a === null){ a = i; b = f; } else if(i <= b){ b = Math.max(b, f); } else { tot += b - a; a = i; b = f; } }); if(a !== null) tot += b - a; return tot / 60000; };
+  // distância do bloco: registros que se sobrepõem no tempo são a MESMA atividade (vale a maior distância);
+  // os que não se sobrepõem somam
+  const _evoDistBloco = L=>{ let tot = 0, fim = -Infinity, cl = 0; L.slice().sort((a,b)=>a.ini - b.ini).forEach(r=>{ const km = Math.max(0, +r.x.distance || 0); if(r.ini < fim){ cl = Math.max(cl, km); fim = Math.max(fim, r.fim); } else { tot += cl; cl = km; fim = r.fim; } }); return tot + cl; };
+  const grupos0 = [];
+  Object.values(porMod).forEach(L=>{
+    L.sort((a,b)=>a.ini - b.ini);
+    const blocos = []; let atual = null;
+    L.forEach(r=>{ if(atual && r.ini - atual.fim < EVO_XP.separaMin * 60000){ atual.regs.push(r); atual.fim = Math.max(atual.fim, r.fim); } else { atual = { regs:[r], fim:r.fim }; blocos.push(atual); } });
+    const ehL = L[0].x._t === 'musculacao'; const out = [];
+    blocos.forEach(B=>{
+      const g = { at:B.regs[0].x.at, _t:B.regs[0].x._t, duration:_uniao(B.regs), distance:_evoDistBloco(B.regs), series:B.regs.reduce((s2,r)=>s2 + r.series, 0), n:B.regs.length, regs:B.regs.map(r=>r.x), name:B.regs[0].x.name };
+      const melhor = ehL ? B.regs.slice().sort((a,b)=>(b.x.exercisesDone||[]).length - (a.x.exercisesDone||[]).length)[0].x : null; if(melhor) g.name = melhor.name;
+      const completo = ehL ? (g.duration >= 20 || g.series >= 8) : g.duration >= 15;
+      // um segundo bloco curto não vira outro treino: junta ao anterior (o tempo dele soma)
+      if(out.length && (!completo || out.length >= 2)){ const p = out[out.length-1]; p.duration += g.duration; p.distance += g.distance; p.series += g.series; p.n += g.n; p.regs = p.regs.concat(g.regs); return; }
+      out.push(g);
+    });
+    out.forEach(g=>grupos0.push(g));
+  });
+  const porDia = {}; const sess = [];
+  grupos0.sort((a,b)=>a.at - b.at).forEach(g=>{
+    if(g._t === 'musculacao' ? !(g.duration >= EVO_XP.liftMinMin || g.series >= EVO_XP.liftMinSeries) : g.duration < 5) return;
+    const d = _evoDia(g.at); porDia[d] = (porDia[d] || 0) + 1; if(porDia[d] > 5) return;   // teto de segurança por dia
+    sess.push(g);
   });
   // ---- XP por treino + resistência ----
   let nTreinos = 0, kmCorrida = 0; const marcosT = EVO_XP.marcosTreinos.slice(), marcosK = EVO_XP.marcosKm.slice();
@@ -33485,11 +33531,11 @@ function mtEvolucao(){
     const a = {};
     if(x._t !== 'musculacao'){
       const c = EVO_CARDIO[x._t]; const km = Math.max(0, Math.min(+x.distance || 0, x._t === 'bike' ? 250 : 60));
-      a.resistencia = Math.min(80, Math.round(dur * c.min + km * c.km));
+      a.resistencia = Math.min(EVO_XP.diaRes, Math.round(dur * c.min + km * c.km));
       if(x._t === 'corrida') kmCorrida += km;
     }
     const nome = x._t === 'musculacao' ? 'Musculação · ' + String(x.name || 'treino').split(' — ').pop() : x._t === 'corrida' ? `Corrida ${mtFmtKm(x.distance||0)} km` : x._t === 'caminhada' ? `Caminhada ${mtFmtKm(x.distance||0)} km` : `Bike ${mtFmtKm(x.distance||0)} km`;
-    add(x.at, 'treino', nome, xpT, a);
+    add(x.at, 'treino', nome + (x.n > 1 ? ` (${x.n} registros no dia)` : ''), xpT, a);
     nTreinos++;
     while(marcosT.length && nTreinos >= marcosT[0][0]){ const [n, xp] = marcosT.shift(); add(x.at + 1, 'marco', `${n} treinos registrados`, xp); }
     while(marcosK.length && kmCorrida >= marcosK[0][0]){ const [n, xp] = marcosK.shift(); add(x.at + 1, 'marco', `${n} km de corrida no total`, xp); }
@@ -33527,12 +33573,13 @@ function mtEvolucao(){
   Object.keys(diasF).forEach(d=>{ const f = diasF[d]; add(f.at, 'forca', 'Séries de musculação', 0, { forca: Math.min(40, f.pts) }); });
   // ---- RITMO: melhora contra o próprio histórico (modalidade + faixa de distância) ----
   const grupos = {};
-  sess.filter(x=>x._t !== 'musculacao' && +x.distance >= 1 && +x.duration > 0).forEach(x=>{
+  sessCruas.filter(x=>+x.distance >= 1 && +x.duration > 0).forEach(x=>{
     const c = EVO_CARDIO[x._t]; const km = +x.distance; const pace = (+x.duration) / km;
     if(pace < c.pace[0] || pace > c.pace[1]) return;
     let fx = 0; while(fx < c.faixas.length - 2 && km >= c.faixas[fx+1]) fx++;
     (grupos[x._t + fx] = grupos[x._t + fx] || []).push({ at:x.at, pace, t:x._t });
   });
+  const ritmoDia = {};
   Object.values(grupos).forEach(G=>{
     G.forEach((x, i)=>{
       const ant = G.slice(0, i).filter(y=>y.at >= x.at - 180*EVO_DIA); if(ant.length < 3) return;
@@ -33540,7 +33587,9 @@ function mtEvolucao(){
       const ganho = (med - x.pace) / med; let pts = 0;
       if(ganho >= 0.07) pts = 22; else if(ganho >= 0.04) pts = 15; else if(ganho >= 0.02) pts = 8;
       const best = Math.min(...ant.map(y=>y.pace)); if(x.pace < best) pts += 10;
-      if(pts) add(x.at + 3, 'ritmo', `Ritmo melhor que o seu habitual (${x.t})`, 0, { ritmo: Math.min(30, pts) });
+      const d = _evoDia(x.at); ritmoDia[d] = ritmoDia[d] || 0; const pode = Math.max(0, EVO_XP.diaRitmo - ritmoDia[d]);
+      pts = Math.min(30, pts, pode); ritmoDia[d] += pts;
+      if(pts) add(x.at + 3, 'ritmo', `Ritmo melhor que o seu habitual (${x.t})`, 0, { ritmo: pts });
     });
   });
   // ---- DISCIPLINA: semana a semana ----
@@ -33551,7 +33600,8 @@ function mtEvolucao(){
   Object.keys(sem).map(Number).sort((a,b)=>a - b).forEach(w=>{
     const dias = sem[w].size; const fim = Math.min(agora, w + 7*EVO_DIA - 1);
     let pts = TAB[Math.min(7, dias)]; const nS = sess.filter(x=>_evoSemana(x.at) === w).length;
-    if(previstos >= 2 && nS >= previstos) pts += 15;
+    const prev = (state.evoPlano && state.evoPlano[w] != null) ? +state.evoPlano[w] : previstos;
+    if(prev >= 2 && nS >= prev) pts += 15;
     add(Math.max(...[...sem[w]]) + 4, 'disciplina', `${dias} dia${dias > 1 ? 's' : ''} ativo${dias > 1 ? 's' : ''} na semana`, 0, { disciplina: pts });
     if(dias >= 3) add(Math.max(...[...sem[w]]) + 5, 'semana', 'Semana completa (3+ dias ativos)', EVO_XP.semana3);
     void fim;
@@ -33582,7 +33632,7 @@ function mtEvolucao(){
   let xp = 0; const atr = { forca:0, resistencia:0, ritmo:0, disciplina:0 }; const niveisEm = []; let nv = 1;
   ev.forEach(e=>{ xp += e.xp; Object.keys(e.a).forEach(k=>{ atr[k] += e.a[k]; }); const n2 = evoNivelDe(xp); while(nv < n2){ nv++; niveisEm.push({ n:nv, at:e.at }); } });
   const nivel = evoNivelDe(xp); const ini = evoXpAte(nivel), fim = evoXpAte(nivel + 1);
-  const R = { xp, nivel, nome: evoNomeNivel(nivel), xpNoNivel: xp - ini, xpDoNivel: fim - ini, falta: fim - xp, pct: Math.round((xp - ini) / (fim - ini) * 100),
+  const R = { xp, nivel, nome: evoTituloNivel(nivel), xpNoNivel: xp - ini, xpDoNivel: fim - ini, falta: fim - xp, pct: Math.round((xp - ini) / (fim - ini) * 100),
     atr: Object.fromEntries(Object.keys(atr).map(k=>[k, Object.assign({ pts: Math.round(atr[k]) }, evoAtrNivel(k, atr[k]))])),
     eventos: ev, niveisEm, treinos: nTreinos };
   _evoCache = { k, R };
@@ -33615,7 +33665,7 @@ function openEvolucao(){
   const dias = Object.keys(porDia).map(Number).sort((a,b)=>b - a).slice(0, 12);
   const hist = dias.map(d=>{ const g = porDia[d]; const at = Object.keys(g.a).filter(k=>g.a[k] > 0).map(k=>`${EVO_ATR[k].nome} +${Math.round(g.a[k])}`).join(' · ');
     return `<li><span class="evo-hd">${_evoQuando(d)}</span><span class="evo-hi"><b>${g.itens.length ? mtEsc(g.itens[0]) : 'Pontos de atributo'}${g.itens.length > 1 ? ` <em class="evo-mais">+${g.itens.length - 1}</em>` : ''}</b>${at ? `<small>${at}</small>` : ''}</span><span class="evo-hx">${g.xp ? '+' + g.xp + ' XP' : ''}</span></li>`; }).join('');
-  const niveis = R.niveisEm.slice(-4).reverse().map(x=>`<li><span class="evo-hd">${_evoQuando(x.at)}</span><span class="evo-hi"><b>Nível ${x.n} — ${evoNomeNivel(x.n)}</b></span></li>`).join('');
+  const niveis = R.niveisEm.slice(-4).reverse().map(x=>`<li><span class="evo-hd">${_evoQuando(x.at)}</span><span class="evo-hi"><b>Nível ${x.n} — ${evoTituloNivel(x.n)}</b></span></li>`).join('');
   const nTrof = (state.trophies||[]).length; const nMed = (state.medals||[]).length + (((state.monthly||{}).done)||[]).length;
   $('modal-inner').innerHTML = `<div class="evo-modal">
     <div class="evo-head"><span class="evo-badge evo-badge-g">${R.nivel}</span><div><small>Nível ${R.nivel}</small><h3>${R.nome}</h3><span class="evo-xp">${R.xp.toLocaleString('pt-BR')} XP no total</span></div></div>
@@ -33624,7 +33674,7 @@ function openEvolucao(){
     <h4 class="evo-sec">Equilíbrio de atributos</h4>
     <div class="evo-atrs">${ks.map(k=>{ const A = R.atr[k]; return `<div class="evo-atr" style="--c:${EVO_ATR[k].cor}"><span class="evo-atr-ic">${_evoSvg(k)}</span><span class="evo-atr-t"><b>${EVO_ATR[k].nome}</b><small>${EVO_ATR[k].desc}</small>${evoBarra(A.pct, EVO_ATR[k].cor)}<small class="evo-atr-p">${A.pts.toLocaleString('pt-BR')} pts · faltam ${A.falta.toLocaleString('pt-BR')} para o nível ${A.nivel + 1}</small></span><span class="evo-atr-n">${A.nivel}<small>nível</small></span><span class="evo-eq"><i style="width:${Math.round(A.nivel / maxN * 100)}%"></i></span></div>`; }).join('')}</div>
     ${ks.length > 1 && forte !== fraco && R.treinos >= 4 ? `<p class="evo-dica">Seu ponto mais forte hoje é <b>${EVO_ATR[forte].nome}</b>. ${fraco === 'ritmo' ? '<b>Ritmo</b> cresce quando você fica mais rápido que o seu habitual — não precisa forçar: acontece com a constância.' : fraco === 'disciplina' ? '<b>Disciplina</b> cresce com 3 a 5 dias ativos por semana — mais que isso não dá mais pontos.' : `<b>${EVO_ATR[fraco].nome}</b> é o que mais tem espaço para crescer.`}</p>` : ''}
-    <div class="evo-links"><button type="button" class="btn btn-outline" onclick="closeModal(); setTimeout(openTrophies, 120)">🏆 Troféus <b>${nTrof}</b></button><button type="button" class="btn btn-outline" onclick="closeModal(); setTimeout(openMedals, 120)">🥇 Medalhas <b>${nMed}</b></button></div>
+    <p class="evo-nota-cq">O XP das conquistas e medalhas aparece no histórico abaixo. As conquistas em si ficam na aba <button type="button" class="evo-link" onclick="closeModal(); setTimeout(()=>goTab('challenges'), 120)">Desafios › Conquistas</button>.</p>
     <h4 class="evo-sec">Histórico de XP</h4>
     ${hist ? `<ul class="evo-hist">${hist}</ul>` : '<p class="integ-mini">Registre um treino para começar a ganhar XP.</p>'}
     ${niveis ? `<h4 class="evo-sec">Níveis alcançados</h4><ul class="evo-hist">${niveis}</ul>` : ''}
@@ -33644,17 +33694,17 @@ function openEvoComo(){
       <li>${_evoSvg('disciplina')}<span><b>Semana com 3+ dias ativos</b><small>${EVO_XP.semana3} XP</small></span></li>
       <li>🏆<span><b>Troféus</b><small>comum ${EVO_XP.trofeu.comum} · rara ${EVO_XP.trofeu.rara} · especial ${EVO_XP.trofeu.especial} XP</small></span></li>
       <li>🥇<span><b>Níveis do mês</b><small>bronze ${EVO_XP.mes.bronze} · prata ${EVO_XP.mes.prata} · ouro ${EVO_XP.mes.ouro} · selo ${EVO_XP.selo} XP</small></span></li>
-      <li>🎯<span><b>Marcos</b><small>10, 25, 50, 100… treinos e 50, 100, 250… km de corrida</small></span></li>
+      <li>🎯<span><b>Marcos</b><small>25, 200, 300, 500 e 1000 treinos · 50, 250 e 1000 km de corrida (10, 50 e 100 treinos e 100 e 500 km já são conquistas)</small></span></li>
     </ul>
     <h4 class="evo-sec">Atributos</h4>
     <ul class="evo-como-l">${ks.map(k=>`<li style="--c:${EVO_ATR[k].cor}">${_evoSvg(k)}<span><b>${EVO_ATR[k].nome}</b><small>${L[k]}</small></span></li>`).join('')}</ul>
-    <p class="integ-mini">O XP é calculado a partir dos seus registros: editar ou salvar de novo não soma, registro duplicado conta uma vez, e ficar parado nunca tira XP. Apagar um treino tira o XP daquele treino.</p>
+    <p class="integ-mini">O XP é calculado a partir dos seus registros: editar ou salvar de novo não soma, registro duplicado conta uma vez, e ficar parado nunca tira XP e não existe limite de nível. Vários registros da mesma modalidade no mesmo dia contam como um treino só (o tempo é somado). Apagar um treino tira o XP daquele treino.</p>
     <button type="button" class="btn btn-primary btn-block" onclick="openEvolucao()">Voltar</button></div>`;
   $('modal-back').classList.add('on');
 }
 mtGancho('renderProfile', { depois(){
   try{
-    const head = document.querySelector('#scr-profile .profile-head'); if(!head) return;
+    const head = document.getElementById('pf-social') || document.querySelector('#scr-profile .profile-head'); if(!head) return;   // RC 29.2: depois da comunidade
     let el = document.getElementById('evo-perfil'); if(!el){ el = document.createElement('div'); el.id = 'evo-perfil'; }
     el.innerHTML = evoCartaoPerfil(); if(head.nextElementSibling !== el) head.after(el);
   }catch(e){ console.log('evolução (perfil):', e); }
@@ -33677,7 +33727,18 @@ function evoConfereGanho(){
     return { d, at, nivel:R.nivel, subiu: R.nivel > v.nivel, msg };
   }catch(e){ return null; }
 }
-mtGancho('saveData', { depois(){ clearTimeout(_evoT); _evoT = setTimeout(evoConfereGanho, 900); } });
+mtGancho('saveData', { antes(){ try{ evoFotoPlano(); }catch(e){} }, depois(){ clearTimeout(_evoT); _evoT = setTimeout(evoConfereGanho, 900); } });
+// RC 29.2: foto do tamanho do plano de cada semana (para o bônus "plano cumprido" das semanas que passaram
+// não usar o plano de hoje). Só números: { inícioDaSemana: treinosPrevistos }, últimas 60 semanas.
+function evoFotoPlano(){
+  if(!state || !state.modules) return;
+  let n = 0; ['lift','run'].forEach(m=>{ const p = state.modules[m] && state.modules[m].plan; if(p) n += (p.workouts||[]).length; });
+  n = Math.min(6, n); const w = _evoSemana(Date.now());
+  state.evoPlano = state.evoPlano || {};
+  if(state.evoPlano[w] === n) return;
+  state.evoPlano[w] = n;
+  const ks = Object.keys(state.evoPlano).map(Number).sort((a,b)=>a - b); while(ks.length > 60) delete state.evoPlano[ks.shift()];
+}
 (function(){ if(document.getElementById('rc291-evo-css')) return; const s = document.createElement('style'); s.id = 'rc291-evo-css';
 s.textContent = `
 #evo-perfil{margin:0 0 12px}
@@ -33705,7 +33766,7 @@ s.textContent = `
 .evo-atr-n{font-size:20px;font-weight:800;text-align:center;line-height:1}.evo-atr-n small{display:block;font-size:10px;font-weight:600;color:var(--text-dim)}
 .evo-eq{display:none}
 .evo-dica{font-size:13px;color:var(--text-dim);margin:10px 0 0;line-height:1.45}
-.evo-links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.evo-links .btn{padding:10px;font-size:13.5px}
+.evo-nota-cq{font-size:12.5px;color:var(--text-dim);margin:14px 0 0;line-height:1.5}.evo-link{background:none;border:0;padding:0;color:var(--primary);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
 .evo-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .evo-hist li{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
 .evo-hist li:last-child{border-bottom:0}
@@ -33715,4 +33776,1068 @@ s.textContent = `
 .evo-como-l{list-style:none;margin:0;padding:0}.evo-como-l li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border)}
 .evo-como-l li>span{display:flex;flex-direction:column}.evo-como-l small{font-size:12.5px;color:var(--text-dim);line-height:1.4}.evo-como-l .evo-ic{margin-top:2px}`;
 document.head.appendChild(s); })();
-Object.assign(window, { mtEvolucao, evoNivelDe, evoXpAte, evoNomeNivel, evoAtrNivel, openEvolucao, openEvoComo, evoConfereGanho, evoCartaoPerfil, EVO_XP, EVO_ATR });
+Object.assign(window, { evoFotoPlano, mtEvolucao, evoNivelDe, evoXpAte, evoTituloNivel, evoAtrNivel, openEvolucao, openEvoComo, evoConfereGanho, evoCartaoPerfil, EVO_XP, EVO_ATR });
+// ============================================================================================
+// RC 29.2 — Conquistas mostram o XP (e as bloqueadas também abrem).
+// Cada conquista na aba Desafios › Conquistas agora mostra: nome, descrição (a condição), XP que vale, estado
+// (ganha / em curso / bloqueada), data em que foi ganha e quanto falta. Antes:
+//  • o XP de cada conquista só aparecia no histórico da Evolução;
+//  • tocar numa conquista bloqueada não fazia nada, e abrir a tela de detalhe de uma bloqueada (pelo código)
+//    mostrava "Conquistado em: antes do app registrar datas" e os botões de compartilhar — errado.
+// O XP de conquista continua separado do XP de treino (ver 99998, EVO_XP.trofeu).
+// ============================================================================================
+function cqXpDe(t){ try{ const nv = medalNivel(t) || 'comum'; return (EVO_XP.trofeu || {})[nv] || 40; }catch(e){ return 40; } }
+const _CQ_NV_NOME = { comum:'Comum', rara:'Rara', especial:'Especial' };
+(function(){
+  const _tile = window.cqTile; if(typeof _tile !== 'function') return;
+  window.cqTile = function(t, i){
+    let h = _tile.apply(this, arguments);
+    try{
+      if(t.secret && !(state.trophies||[]).includes(t.id)) return h;   // segredo continua segredo (nem o XP aparece)
+      const ok = (state.trophies||[]).includes(t.id);
+      const chip = `<div class="cq-xp${ok ? ' cq-xp-ok' : ''}">${ok ? '+' : ''}${cqXpDe(t)} XP</div>`;
+      h = h.replace(/<\/div>\s*$/, chip + '</div>');
+      if(!ok && !/onclick=/.test(h.slice(0, h.indexOf('>')))){
+        h = h.replace(/^<div class="cq-tile/, `<div role="button" tabindex="0" onclick="openTrophyDetail('${t.id}')" onkeydown="if(event.key==='Enter')openTrophyDetail('${t.id}')" class="cq-tile`);
+      }
+    }catch(e){}
+    return h;
+  };
+})();
+(function(){
+  const _det = window.openTrophyDetail; if(typeof _det !== 'function') return;
+  window.openTrophyDetail = function(id){
+    const t = (typeof TROPHIES !== 'undefined' ? TROPHIES : []).find(x=>x.id === id); if(!t) return;
+    const ok = (state.trophies||[]).includes(id);
+    if(!ok){
+      if(t.secret) return;
+      try{ window._trophyScroll = (document.getElementById('modal-inner')||{}).scrollTop || 0; }catch(e){}
+      const nv = medalNivel(t) || 'comum'; const pr = (typeof trophyProgress === 'function') ? trophyProgress(id) : null;
+      const pct = pr && pr[1] ? Math.min(99, Math.round(pr[0] / pr[1] * 100)) : null;
+      const falta = pr && pr[1] ? Math.max(0, Math.ceil(pr[1] - pr[0])) : null;
+      $('modal-inner').innerHTML = `<div class="cqd">
+        <div class="cq-topo"><h3>Conquista</h3><button class="cq-x" onclick="closeModal();openTrophiesKeepScroll()" aria-label="Voltar às conquistas">✕</button></div>
+        <div class="cqd-med"><div class="cq-med">${trophyIco(t, true)}</div></div>
+        <h3 class="cqd-nome">${mtEsc(t.name)}</h3>
+        <span class="cqd-rar nv-${nv}">${_CQ_NV_NOME[nv]}</span>
+        <div class="card cqd-tab">
+          <div><span>Estado</span><b>${pct ? 'Em curso' : 'Bloqueada'}</b></div>
+          <div><span>Como conseguir</span><b>${mtEsc(t.desc)}</b></div>
+          ${pr && pr[1] ? `<div><span>Progresso</span><b>${Math.min(Math.floor(pr[0]), pr[1])} de ${pr[1]}${falta ? ` · faltam ${falta}` : ' · libera no próximo registro'}</b></div><div class="cqd-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>` : ''}
+          <div><span>Vale</span><b>+${cqXpDe(t)} XP ao desbloquear</b></div>
+        </div>
+        <button class="btn btn-ghost btn-block" style="margin-top:12px" onclick="closeModal();openTrophiesKeepScroll()">← Voltar às conquistas</button></div>`;
+      $('modal-back').classList.add('on');
+      return;
+    }
+    const r = _det.apply(this, arguments);
+    try{
+      const card = [...document.querySelectorAll('#modal-inner .card')].find(c=>/Conquistado em/.test(c.textContent));
+      if(card && !card.querySelector('.cqd-xp')) card.insertAdjacentHTML('beforeend', `<div class="cqd-xp" style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px dashed var(--border)"><span style="color:var(--text-dim);font-size:13px">XP recebido</span><b style="font-size:13px;color:var(--primary)">+${cqXpDe(t)} XP · ${_CQ_NV_NOME[medalNivel(t) || 'comum']}</b></div>`);
+    }catch(e){}
+    return r;
+  };
+})();
+(function(){ if(document.getElementById('rc292-cq-css')) return; const s = document.createElement('style'); s.id = 'rc292-cq-css';
+s.textContent = `
+.cq-tile .cq-xp{margin-top:6px;font-size:11px;font-weight:800;letter-spacing:.02em;color:var(--text-mute)}
+.cq-tile .cq-xp-ok{color:var(--primary)}
+.cqd{text-align:center}.cqd .cq-topo{text-align:left}
+.cqd-med{display:flex;justify-content:center;align-items:center;height:118px;margin:4px 0 6px}.cqd-med .cq-med{transform:scale(1.55);transform-origin:center}
+.cqd-nome{margin:6px 0 6px}
+.cqd-rar{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:99px;border:1px solid var(--border-strong);color:var(--text-dim)}
+.cqd-tab{margin-top:14px;padding:12px 14px;text-align:left}
+.cqd-tab>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px dashed var(--border);font-size:13px}
+.cqd-tab>div:first-child{border-top:0}.cqd-tab span{color:var(--text-dim);flex:0 0 auto}.cqd-tab b{text-align:right}
+.cqd-tab .cqd-barra{display:block;height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;padding:0;border:0;margin:2px 0 6px}
+.cqd-tab .cqd-barra i{display:block;height:100%;background:var(--primary)}`;
+document.head.appendChild(s); })();
+Object.assign(window, { cqXpDe });
+// ============================================================================================
+// RC 29.2 — Perfil reorganizado, Configurações em um lugar só e o peso em Progresso.
+// Antes, o Perfil tinha 2.200 px: identidade, nível, plano Premium, peso/IMC/fotos, módulo, plano, 4 grupos
+// de opções, ajuda e versão. Algumas coisas estavam em dois lugares (conquistas no Perfil e em Desafios;
+// "Personalizar início" no Perfil e no rodapé do Início; o peso no Perfil e no gráfico do Progresso).
+// Agora:
+//   PERFIL          foto, nome, comunidade (publicações · seguidores · seguindo), nível e atributos.
+//   CONFIGURAÇÕES   (engrenagem no canto superior direito) tudo o que ajusta o app, por categoria.
+//   PROGRESSO       peso, IMC, pesagens, meta de peso e fotos de evolução (bloco "Peso e corpo").
+//   DESAFIOS        conquistas e medalhas (o atalho "Minhas conquistas" do Perfil saiu).
+// As opções NÃO foram reescritas: são as mesmas linhas, com as mesmas funções e ids, só mudaram de lugar.
+// Configurações e Comunidade são "vistas" dentro da própria tela do Perfil (os ganchos antigos que procuram
+// "#scr-profile ..." continuam achando tudo). O Voltar do Android fecha a vista e volta para o Perfil.
+// ============================================================================================
+const PF_ICO = {
+  voltar:'<path d="M15 18l-6-6 6-6"/>', seta:'<path d="M9 6l6 6-6 6"/>',
+  conta:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  treino:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  aparencia:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18" fill="currentColor" stroke="none"/>',
+  sons:'<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12"/>',
+  assistente:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
+  privacidade:'<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  dados:'<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
+  ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01"/>',
+  adm:'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6L12 3z"/>'
+};
+const _pfSvg = (k, c)=>`<svg class="${c||'pf-ic'}" viewBox="0 0 24 24" aria-hidden="true">${PF_ICO[k] || (typeof MTC_ICO !== 'undefined' ? MTC_ICO[k] : '')}</svg>`;
+const CFG_SECOES = [
+  { k:'conta',       t:'Conta',                       d:'plano, dados pessoais, login e senha' },
+  { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina' },
+  { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas' },
+  { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos' },
+  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa' },
+  { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios' },
+  { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão' },
+  { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade e termos' },
+  { k:'adm',         t:'Administração',               d:'só para quem administra', adm:true }
+];
+// linhas que já existiam (mesmos ids e funções) → seção nova. A ordem aqui é a ordem na tela.
+const CFG_MAPA = {
+  conta:      [()=>{ const t = $('pf-trial'); return t && t.closest('.card'); }, '[onclick*="edit-profile"]', '#formas-row', '#pf-pass-row', '#pf-sair'],
+  treino:     ['#pf-mod', '#pf-plan-lbl', '#pf-plan-card', '[onclick*="goTab(\'plan\')"]', '#pf-modalidade-row', '#pf-quick-equip', '#pf-quick-terrain', '[onclick="regenPlan()"]', '#pf-cancel-run',
+               '#pf-pain-row', '[onclick="toggleVacation()"]', '#pf-sentado-row', '#pf-casa-row', '#pf-cargaextra-row', '#pf-modauto-row'],
+  aparencia:  ['#theme-row', '#theme-grid', '#icones-row', '#inicio-row', '#cfg-progresso-row'],
+  sons:       ['[onclick="openSomFim()"]', '#cfg-vibrar-row', '#audio-row'],
+  assistente: ['#cfg-persona-row', '#cfg-iniciativa-row'],
+  privacidade:['#cfg-social'],
+  dados:      ['[onclick="arqRelatorio()"]', '#pf-pdf-plano', '[onclick="arqSeusDados()"]', '[onclick="openSincronizacao()"]', '[onclick*="\'backup\'"]', '.pf-av'],
+  ajuda:      ['.pf-ajuda', ()=>{ const v = $('pf-version'); return v && v.parentNode && v.parentNode.id !== 'cfg-l-ajuda' ? v.parentNode : (v && v.closest('#cfg-l-ajuda > div')); }],
+  adm:        ['#pf-admin-btn']
+};
+// atalhos que repetiam outra aba: somem do Perfil (o recurso continua onde mora de verdade)
+const PF_FORA = ['[onclick="openMedals()"]', '[onclick="openWeekSummary()"]', '[onclick="goTab(\'library\')"]'];
+
+// nunca pega elementos da vista do Perfil nem da Comunidade (ex.: o botão "Editar perfil" do topo)
+function _pfEl(sel, raiz){ if(typeof sel === 'function') return sel(); return [...(raiz || $('scr-profile')).querySelectorAll(sel)].find(e=>!e.closest('#pf-vista, #com-vista')) || null; }
+function pfEstrutura(){
+  const scr = $('scr-profile'); if(!scr) return null; const wrap = scr.querySelector('.wrap'); if(!wrap) return null;
+  let pv = $('pf-vista');
+  if(!pv){
+    pv = document.createElement('div'); pv.id = 'pf-vista';
+    const brand = wrap.querySelector('.brand');
+    (brand || wrap.firstChild) ? (brand ? brand.after(pv) : wrap.prepend(pv)) : wrap.appendChild(pv);
+    const head = wrap.querySelector('.profile-head'); if(head) pv.appendChild(head);
+    const soc = document.createElement('div'); soc.id = 'pf-social'; pv.appendChild(soc);
+    const evo = $('evo-perfil'); if(evo) soc.after(evo);
+    // botões do topo: comunidade e engrenagem (círculos, como nos apps de referência)
+    if(brand && !$('pf-topo-ac')){
+      const ac = document.createElement('div'); ac.id = 'pf-topo-ac'; ac.className = 'pf-topo-ac';
+      ac.innerHTML = `<button type="button" class="pf-circ" id="pf-bt-com" aria-label="Comunidade" onclick="socAbrir()">${_pfSvg('gente')}<i class="pf-badge" id="pf-bt-com-n" hidden></i></button><button type="button" class="pf-circ" id="pf-bt-cfg" aria-label="Configurações" onclick="pfVista('cfg')">${_pfSvg('gear')}</button>`;
+      brand.appendChild(ac);
+    }
+  }
+  if(!$('cfg-vista')){
+    const cv = document.createElement('div'); cv.id = 'cfg-vista'; cv.hidden = true;
+    cv.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" aria-label="Voltar ao perfil" onclick="pfVista('pf')">${_pfSvg('voltar')}</button><h2>Configurações</h2></div>
+      <nav class="cfg-indice" aria-label="Categorias">${CFG_SECOES.map(s=>`<button type="button" data-k="${s.k}" ${s.adm ? 'hidden' : ''} onclick="cfgIr('${s.k}')">${_pfSvg(s.k)}<span>${s.t}</span></button>`).join('')}</nav>
+      ${CFG_SECOES.map(s=>`<section class="cfg-sec" id="cfg-s-${s.k}" ${s.adm ? 'hidden' : ''}><h3 class="cfg-t">${_pfSvg(s.k)}<span>${s.t}</span></h3><div class="cfg-lista" id="cfg-l-${s.k}"></div></section>`).join('')}`;
+    wrap.appendChild(cv);
+  }
+  if(!$('com-vista')){
+    const cm = document.createElement('div'); cm.id = 'com-vista'; cm.hidden = true;
+    cm.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" aria-label="Voltar ao perfil" onclick="pfVista('pf')">${_pfSvg('voltar')}</button><h2>Comunidade</h2></div><div id="com-corpo"></div>`;
+    wrap.appendChild(cm);
+  }
+  return wrap;
+}
+// linhas novas das Configurações (opções que existiam escondidas em outros lugares)
+function cfgLinhasNovas(){
+  const L = $('cfg-l-aparencia');
+  if(L && !$('cfg-progresso-row')) L.insertAdjacentHTML('beforeend', `<div class="list-row" id="cfg-progresso-row" onclick="openPersonalizarProgresso()"><span>📈</span> <span>Personalizar progresso</span><span id="cfg-progresso-val" class="cfg-val">ordem e blocos ›</span></div>`);
+  const S = $('cfg-l-sons');
+  if(S && !$('cfg-vibrar-row')) S.insertAdjacentHTML('beforeend', `<label class="pf-toggle-row" id="cfg-vibrar-row"><span><b>Vibrar no fim do descanso</b><small>O celular vibra quando o descanso entre as séries acaba.</small></span><input type="checkbox" onchange="setRestVibrar(this.checked)"></label>`);
+  const A = $('cfg-l-assistente');
+  if(A && !$('cfg-persona-row')) A.insertAdjacentHTML('beforeend', `<div class="list-row" id="cfg-persona-row" onclick="mtPersonaTela()"><span>💬</span> <span>Personalidade e iniciativa</span><span id="cfg-persona-val" class="cfg-val">›</span></div>
+    <p class="cfg-nota" id="cfg-iniciativa-row">As quatro personalidades têm a mesma inteligência: muda só o jeito de falar. Em “Iniciativa” você escolhe sobre o que o assistente pode puxar assunto. O assistente abre pelo botão redondo no canto da tela.</p>`);
+  const P = $('cfg-l-privacidade');
+  if(P && !$('cfg-social')) P.insertAdjacentHTML('beforeend', `<div id="cfg-social"></div>`);
+}
+function cfgOrganiza(){
+  const wrap = pfEstrutura(); if(!wrap) return;
+  cfgLinhasNovas();
+  Object.keys(CFG_MAPA).forEach(k=>{
+    const lista = $('cfg-l-' + k); if(!lista) return;
+    CFG_MAPA[k].forEach(sel=>{ const el = _pfEl(sel); if(el) lista.appendChild(el); });
+  });
+  PF_FORA.forEach(sel=>{ $('scr-profile').querySelectorAll(sel).forEach(el=>el.classList.add('pf-fora')); });
+  // o que sobrar fora das vistas (grupos antigos vazios, rótulos) fica escondido, mas não é apagado
+  { const evo = $('evo-perfil'), soc = $('pf-social'); if(evo && soc && evo.previousElementSibling !== soc) soc.after(evo); }
+  [...wrap.children].forEach(el=>{ if(['pf-vista','cfg-vista','com-vista'].includes(el.id) || el.classList.contains('brand') || el.id === 'photo-input') return;
+    if(el.id === 'pf-body-card' || el.id === 'pf-corpo-sec') return;
+    const temAlgo = el.matches('details.pf-grp') ? [...el.querySelectorAll('.list-row,.btn,label')].some(x=>!x.classList.contains('pf-fora')) : !el.matches('.section-lbl,#pf-admin-lbl') && el.textContent.trim();
+    if(temAlgo && !el.matches('details.pf-grp')){ $('cfg-l-ajuda').before(el); return; }   // nada some: o que não foi mapeado vai para as Configurações
+    el.classList.add('pf-velho');
+  });
+  // o "Avançado" (começar do zero / excluir) abre direto dentro de Seus dados
+  const av = $('cfg-l-dados') && $('cfg-l-dados').querySelector('.pf-av'); if(av) av.classList.add('cfg-av');
+  // administração só para quem é
+  const adm = !!(state && state.user && state.user.isAdmin);
+  const sa = $('cfg-s-adm'); if(sa) sa.hidden = !adm; const ia = document.querySelector('.cfg-indice [data-k="adm"]'); if(ia) ia.hidden = !adm;
+  try{ const t = $('theme-row'); const sp = t && t.querySelectorAll('span')[1]; if(sp && sp.textContent !== 'Tema e cores') sp.textContent = 'Tema e cores'; }catch(e){}
+  cfgValores();
+}
+function cfgValores(){
+  try{ const v = $('cfg-vibrar-row'); if(v) v.querySelector('input').checked = typeof restVibrarLigado === 'function' ? restVibrarLigado() : true; }catch(e){}
+  try{ const p = $('cfg-persona-val'); if(p && typeof MA_PERSONAS !== 'undefined') p.textContent = MA_PERSONAS[mtPersona()].nome.split(' e ')[0] + ' ›'; }catch(e){}
+  try{ const p = $('cfg-progresso-val'); if(p && typeof perfOcultos === 'function'){ const n = perfOcultos().length; p.textContent = n ? `${n} ${n === 1 ? 'bloco oculto' : 'blocos ocultos'} ›` : 'ordem e blocos ›'; } }catch(e){}
+}
+async function cfgSocial(){
+  const box = $('cfg-social'); if(!box) return;
+  if(typeof socCarregar !== 'function'){ box.innerHTML = ''; return; }
+  await socCarregar();
+  if(MTC.desativado){ box.innerHTML = `<p class="cfg-nota">A comunidade ainda não está ativada no servidor. Nada seu é compartilhado.</p>`; return; }
+  if(!MTC.perfil){ box.innerHTML = `<div class="list-row" onclick="socAbrir()"><span>👥</span> <span>Criar perfil na comunidade</span><span class="cfg-val">opcional ›</span></div><p class="cfg-nota">Sem perfil, ninguém encontra você e nada é compartilhado.</p>`; return; }
+  box.innerHTML = `<div class="list-row" onclick="socEditarPerfil()"><span>👤</span> <span>Perfil na comunidade</span><span class="cfg-val">@${mtEsc(MTC.perfil.usuario)} ›</span></div>
+    <label class="pf-toggle-row"><span><b>Perfil privado</b><small>${MTC.perfil.privado ? 'Só seguidores aprovados por você veem suas publicações.' : 'Qualquer pessoa do app pode ver o que você compartilhar e te seguir sem pedir.'}</small></span><input type="checkbox" id="cfg-privado" ${MTC.perfil.privado ? 'checked' : ''} onchange="socUiPrivado(this)"></label>
+    <div class="list-row" onclick="socAbrir('pedidos')"><span>📨</span> <span>Solicitações para seguir</span><span class="cfg-val">›</span></div>
+    <div class="list-row" onclick="socAbrir('pessoas')"><span>👥</span> <span>Seguidores e seguindo</span><span class="cfg-val">remover, deixar de seguir ›</span></div>
+    <div class="list-row" onclick="socUiBloqueados()"><span>🚫</span> <span>Pessoas bloqueadas</span><span class="cfg-val">›</span></div>
+    <p class="cfg-nota">Nada é compartilhado sozinho: só as atividades que você escolher, com o resumo (tempo, séries, km e ritmo). Peso, medidas, fotos, cargas e metas nunca saem do seu aparelho.</p>
+    <div class="list-row danger" onclick="socUiSairDaComunidade()"><span>🗑️</span> <span>Apagar meu perfil da comunidade</span></div>`;
+}
+function cfgRender(){ cfgOrganiza(); cfgSocial(); }
+function cfgIr(k){ const s = $('cfg-s-' + k); if(s) s.scrollIntoView({ behavior:'smooth', block:'start' }); }
+
+// ---------------- vistas ----------------
+let _pfVistaAtual = 'pf';
+function pfVista(v){
+  pfEstrutura();
+  const scr = $('scr-profile'); if(!scr) return;
+  if((state.ui||{}).tab !== 'profile'){ window.__pfVistaPendente = v; goTab('profile'); window.__pfVistaPendente = null; }
+  const antes = _pfVistaAtual; _pfVistaAtual = v;
+  scr.dataset.vista = v;
+  $('pf-vista').hidden = v !== 'pf'; $('cfg-vista').hidden = v !== 'cfg'; $('com-vista').hidden = v !== 'com';
+  document.documentElement.classList.toggle('pf-subvista', v !== 'pf');
+  if(v === 'cfg') cfgRender();
+  if(v === 'pf') try{ pfRenderSocial(); }catch(e){}
+  try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); }
+  // Voltar do Android: um registro no histórico para cada vista aberta
+  try{ if(v !== 'pf' && !(history.state && history.state.mtPfVista)) history.pushState({ mtPfVista:v }, ''); else if(v !== 'pf') history.replaceState({ mtPfVista:v }, ''); else if(antes !== 'pf' && history.state && history.state.mtPfVista && !window.__pfVoltando) history.back(); }catch(e){}
+}
+window.addEventListener('popstate', ()=>{
+  if(_pfVistaAtual === 'pf') return;
+  const back = $('modal-back'); if(back && back.classList.contains('on')) return;     // janela aberta: a janela fecha primeiro
+  if(history.state && history.state.mtPfVista) return;                               // ainda dentro de uma vista
+  window.__pfVoltando = true; try{ pfVista('pf'); } finally { window.__pfVoltando = false; }
+});
+// tocar na aba Perfil sempre leva ao Perfil (não à última vista aberta)
+document.addEventListener('click', e=>{
+  const t = e.target.closest && e.target.closest('.tab[data-tab="profile"]'); if(!t) return;
+  if(_pfVistaAtual !== 'pf') setTimeout(()=>pfVista('pf'), 0);
+}, true);
+mtGancho('goTab', { depois(t){
+  if(t !== 'profile' && _pfVistaAtual !== 'pf'){ _pfVistaAtual = 'pf'; const scr = $('scr-profile'); if(scr) scr.dataset.vista = 'pf'; ['cfg-vista','com-vista'].forEach(id=>{ const e = $(id); if(e) e.hidden = true; }); const pv = $('pf-vista'); if(pv) pv.hidden = false; document.documentElement.classList.remove('pf-subvista'); }
+}});
+
+// ---------------- Perfil: comunidade em números ----------------
+async function pfRenderSocial(forcar){
+  const box = $('pf-social'); if(!box) return;
+  const btBadge = $('pf-bt-com-n');
+  if(typeof socCarregar !== 'function'){ box.innerHTML = ''; return; }
+  const pr = await socCarregar(forcar);
+  const num = (n, l, aba)=>`<button type="button" class="pf-num" onclick="socAbrir('${aba}')"><b>${n}</b><small>${l}</small></button>`;
+  const botoes = `<div class="pf-bts"><button type="button" class="btn btn-ghost" onclick="openModal('edit-profile')">Editar perfil</button><button type="button" class="btn btn-ghost" onclick="socAbrir('feed')">Comunidade</button></div>`;
+  if(MTC.desativado || !pr){
+    box.innerHTML = `<button type="button" class="pf-convite" onclick="socAbrir('feed')">${_pfSvg('gente')}<span><b>Comunidade</b><small>${MTC.desativado ? 'ainda não ativada no servidor' : 'siga família e amigos · você escolhe o que compartilhar'}</small></span>${_pfSvg('seta')}</button>
+      <div class="pf-bts pf-bts-1"><button type="button" class="btn btn-ghost" onclick="openModal('edit-profile')">Editar perfil</button></div>`;
+    if(btBadge) btBadge.hidden = true; return;
+  }
+  let L = MTC._listas; try{ L = await socListas(forcar); }catch(e){}
+  L = L || { meus:0, seguidores:[], seguindo:[], pend:[] };
+  box.innerHTML = `<div class="pf-nums">${num(L.meus, L.meus === 1 ? 'publicação' : 'publicações', 'feed')}${num(L.seguidores.length, L.seguidores.length === 1 ? 'seguidor' : 'seguidores', 'pessoas')}${num(L.seguindo.length, 'seguindo', 'pessoas')}</div>
+    <div class="pf-arroba">@${mtEsc(pr.usuario)}${pr.privado ? ` · ${_pfSvg('privacidade', 'pf-ic pf-ic-s')} privado` : ''}</div>${botoes}`;
+  if(btBadge){ btBadge.hidden = !L.pend.length; btBadge.textContent = L.pend.length || ''; }
+}
+mtGancho('renderProfile', { depois(){
+  try{ cfgOrganiza(); }catch(e){ console.log('configurações (organizar):', e); }
+  // a comunidade só é consultada com o Perfil na tela (o Progresso também redesenha o cartão do peso pelo renderProfile)
+  try{ if((state.ui||{}).tab === 'profile'){ if(_pfVistaAtual === 'pf') pfRenderSocial(); if(_pfVistaAtual === 'cfg') cfgSocial(); } }catch(e){}
+  try{ pfCorpoMove(); }catch(e){}
+}});
+
+// ---------------- Progresso: bloco "Peso e corpo" ----------------
+// O cartão é o MESMO (#pf-body-card, preenchido pelo renderProfile de sempre); só mora em Progresso agora.
+function pfCorpoMove(){
+  const wrap = document.querySelector('#scr-perf .wrap'); const card = $('pf-body-card'); if(!wrap || !card) return;
+  let sec = $('pf-corpo-sec');
+  if(!sec){ sec = document.createElement('section'); sec.id = 'pf-corpo-sec'; sec.innerHTML = `<div class="section-lbl pf-corpo-t">Peso e corpo</div>`; wrap.appendChild(sec); }
+  if(card.parentNode !== sec) sec.appendChild(card);
+  if(!$('pf-corpo-pesagens')){ const f = [...card.querySelectorAll('button')].find(b=>/Fotos de evolução/.test(b.textContent)); const b = document.createElement('button'); b.type = 'button'; b.id = 'pf-corpo-pesagens'; b.className = 'btn btn-ghost btn-block'; b.style.marginTop = '8px'; b.setAttribute('onclick', 'openWeightHistory()'); b.textContent = 'Ver todas as pesagens'; (f ? f.before(b) : card.appendChild(b)); }
+  // meta de peso: o mesmo cartão (#meta-peso) logo depois de "Registrar peso hoje"
+  try{
+    const bt = [...card.querySelectorAll('button')].find(b=>/Registrar peso hoje/.test(b.textContent));
+    if(bt && typeof mtMetaPesoHTML === 'function'){ let el = $('meta-peso'); if(!el){ el = document.createElement('div'); el.id = 'meta-peso'; } el.innerHTML = mtMetaPesoHTML(); if(el.previousElementSibling !== bt) bt.after(el); }
+  }catch(e){ console.log('meta de peso (progresso):', e); }
+}
+function pfCorpoAtualiza(){ try{ renderProfile(); }catch(e){} try{ pfCorpoMove(); }catch(e){} }
+function pfIrCorpo(){ goTab('perf'); setTimeout(()=>{ pfCorpoAtualiza(); const s = $('pf-corpo-sec'); if(s) s.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120); }
+try{
+  if(typeof PERF_BLOCOS !== 'undefined' && !PERF_BLOCOS.some(b=>b.k === 'corpo')){
+    const i = PERF_BLOCOS.findIndex(b=>b.k === 'evolucao');
+    PERF_BLOCOS.splice(i >= 0 ? i + 1 : PERF_BLOCOS.length, 0, { k:'corpo', nome:'Peso e corpo', desc:'peso, IMC, meta de peso, pesagens e fotos', sel:['#pf-corpo-sec'] });
+    if(typeof PERF_PADRAO !== 'undefined') PERF_PADRAO.splice(0, PERF_PADRAO.length, ...PERF_BLOCOS.map(b=>b.k));
+  }
+}catch(e){}
+if(typeof window.renderPerf === 'function') mtGancho('renderPerf', { depois(){ setTimeout(pfCorpoAtualiza, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(pfCorpoAtualiza, 30); } });
+mtGancho('closeModal', { depois(){ if((state.ui||{}).tab === 'perf') setTimeout(pfCorpoAtualiza, 30); } });
+// registrar o peso a partir do Progresso continua no Progresso (antes ia para o Perfil)
+(function(){ const _sw = window.saveWeight; if(typeof _sw !== 'function') return;
+  window.saveWeight = function(){ const aba = (state.ui||{}).tab; const r = _sw.apply(this, arguments); if(aba === 'perf' || aba === 'home'){ try{ goTab(aba); }catch(e){} } return r; };
+})();
+// "Suas metas" (Progresso) lista as metas de desempenho; a de peso fica no bloco "Peso e corpo", logo abaixo
+(function(){ const _c = window.mdCartaoHTML; if(typeof _c !== 'function') return;
+  window.mdCartaoHTML = function(){ const o = window.mdItens; window.mdItens = function(){ return o.apply(this, arguments).filter(x=>!x.peso); }; try{ return _c.apply(this, arguments); } finally { window.mdItens = o; } };
+})();
+// atalhos de peso do Início levam ao bloco no Progresso (antes: Perfil)
+mtGancho('renderHome', { depois(){ try{ document.querySelectorAll('#scr-home [onclick="goTab(\'profile\')"]').forEach(b=>{ if(/peso|meta/i.test(b.textContent)) b.setAttribute('onclick', 'pfIrCorpo()'); }); }catch(e){} } });
+(function(){ const _l = window._mdLinha; if(typeof _l !== 'function') return; window._mdLinha = function(){ return String(_l.apply(this, arguments)).replace(`onclick="goTab('profile')"`, 'onclick="pfIrCorpo()"'); }; })();
+
+(function(){ if(document.getElementById('rc292-pf-css')) return; const s = document.createElement('style'); s.id = 'rc292-pf-css';
+s.textContent = `
+.pf-ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.pf-ic-s{width:13px;height:13px;vertical-align:-2px}
+#scr-profile .brand{position:relative}
+.pf-topo-ac{margin-left:auto;display:flex;gap:8px}
+.pf-circ{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);display:grid;place-items:center;cursor:pointer;flex:0 0 auto}
+.pf-circ:active{transform:scale(.94)}
+.pf-badge{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:var(--danger);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:18px;text-align:center;box-sizing:border-box}
+#scr-profile .pf-velho,#scr-profile .pf-fora,#scr-profile [hidden]{display:none!important}
+#scr-profile .wrap > .card-info{display:none}
+html.pf-subvista #scr-profile .wrap > .brand{display:none}
+.pf-vcab{display:flex;align-items:center;gap:12px;margin:0 0 14px}.pf-vcab h2{margin:0;font-size:22px}
+#pf-social{margin:2px 0 12px}
+.pf-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 6px}
+.pf-num{background:none;border:0;color:var(--text);display:flex;flex-direction:column;align-items:center;padding:6px 0;cursor:pointer;font:inherit}
+.pf-num b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}.pf-num small{font-size:12px;color:var(--text-dim)}
+.pf-arroba{text-align:center;font-size:12.5px;color:var(--text-dim);margin:-2px 0 6px}
+.pf-bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pf-bts-1{grid-template-columns:1fr}
+.pf-convite{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 10px;padding:12px 14px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.pf-convite>span{flex:1;display:flex;flex-direction:column}.pf-convite small{color:var(--text-dim);font-size:12.5px}.pf-convite>.pf-ic:first-child{color:var(--primary)}
+html.pf-subvista #ma-fab,html.pf-subvista #fab-bubble{display:none!important}
+#scr-profile #cfg-vista,#scr-profile #com-vista{padding-bottom:40px}.pf-bts .btn{padding:10px 8px;font-size:13.5px;width:100%}
+.cfg-indice{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px}
+.cfg-indice button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;min-height:64px}
+.cfg-indice .pf-ic{color:var(--primary)}
+.cfg-sec{margin:0 0 16px;scroll-margin-top:12px}
+.cfg-t{display:flex;align-items:center;gap:8px;margin:0 0 8px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);font-weight:800}
+.cfg-t .pf-ic{width:17px;height:17px}
+.cfg-lista{border:1px solid var(--border);background:var(--surface);border-radius:18px;overflow:hidden}
+.cfg-lista:empty{display:none}
+.cfg-lista > .list-row,.cfg-lista > .pf-toggle-row,.cfg-lista > label,.cfg-lista #cfg-social > .list-row,.cfg-lista #cfg-social > label{margin:0!important;border:0!important;border-radius:0!important;border-bottom:1px solid var(--border)!important;background:transparent!important;min-height:52px;box-sizing:border-box}
+.cfg-lista > .btn{display:flex;width:100%;margin:0!important;border:0!important;border-radius:0!important;border-bottom:1px solid var(--border)!important;background:transparent!important;justify-content:flex-start;text-align:left;padding:14px 16px;min-height:52px;color:var(--text)!important;font-weight:600}
+.cfg-lista > :last-child,.cfg-lista #cfg-social > :last-child{border-bottom:0!important}
+.cfg-lista > .card,.cfg-lista > .mod-current{margin:10px!important;border-radius:14px}
+.cfg-lista > .section-lbl{margin:12px 16px 4px!important}
+.cfg-val{margin-left:auto;color:var(--text-mute);font-size:12px;text-align:right}
+.cfg-nota{margin:0;padding:10px 16px 12px;font-size:12.5px;color:var(--text-dim);line-height:1.5;border-bottom:1px solid var(--border)}
+.cfg-lista .pf-av.cfg-av{padding:0;margin:0;border:0}
+.cfg-lista .pf-av.cfg-av > summary{padding:14px 16px;cursor:pointer}
+.cfg-lista .pf-ajuda{padding:12px 16px;margin:0;border-bottom:1px solid var(--border)}
+#cfg-l-ajuda > div:last-child{border-bottom:0;padding:12px 16px;margin:0!important;text-align:left!important}
+#pf-corpo-sec #pf-weight-chart-slot,#pf-corpo-sec .tapdica{display:none}
+#pf-corpo-sec .pf-corpo-t{margin-top:18px}
+#home-personalizar,#perf-personalizar{display:none!important}
+html.mt-desk #scr-profile .wrap{column-count:1!important;max-width:780px}
+html.mt-desk #cfg-vista .cfg-indice{grid-template-columns:repeat(8,1fr)}
+@media (max-width:370px){ .cfg-indice{grid-template-columns:repeat(4,1fr);gap:4px} .cfg-indice button{font-size:10.5px;padding:8px 2px} }`;
+document.head.appendChild(s); })();
+Object.assign(window, { pfVista, pfEstrutura, cfgOrganiza, cfgRender, cfgIr, cfgSocial, pfRenderSocial, pfCorpoMove, pfCorpoAtualiza, pfIrCorpo });
+// ============================================================================================
+// RC 29.2 — COMUNIDADE (primeira versão): seguir, perfil público/privado, aprovar seguidores, compartilhar
+// atividades por escolha, feed, curtidas, comentários, remover seguidor e bloquear.
+//
+// Arquitetura (só Firestore, sem servidor, sem serviço novo). Coleções NOVAS, separadas do documento
+// privado do aluno (usuarios/{uid} continua só do dono — nada dele é lido por outra pessoa):
+//   perfis/{uid}                    { nome, usuario, usuarioMin, privado, nivel, titulo, criadoEm, atualizadoEm }
+//   perfis/{uid}/seguidores/{fid}   { fid, status:'pendente'|'aceito', em, nome, usuario }   (fid = quem segue)
+//   perfis/{uid}/seguindo/{alvo}    { alvo, em, nome, usuario }                              (lista do próprio)
+//   perfis/{uid}/bloqueados/{bid}   { em }                                                   (só o dono vê)
+//   nomesUsuario/{usuario}          { uid }                       (garante @usuario único)
+//   posts/{id}                      { autor, nome, usuario, tipo, titulo, resumo, legenda, em, criadoEm,
+//                                     leitores:[uids], publico, curtidas:[uids] }
+//   posts/{id}/comentarios/{cid}    { autor, nome, usuario, texto, em }
+// Quem pode ler cada post: o autor, quem está em "leitores" (seguidores aceitos) e — só se o perfil for
+// público — qualquer pessoa autorizada no app. As regras estão em firestore.rules.social-rc30.
+// Privacidade: nenhum peso, medida, foto, carga, meta, esforço ou dado pessoal sai do aparelho. Um post só
+// existe quando o aluno escolhe a atividade e toca em Compartilhar; o perfil nasce PRIVADO.
+// Custos: abrir o feed = 1 consulta (até 20 leituras); curtir = 1 gravação; nada roda em segundo plano.
+// ============================================================================================
+const MTC = { perfil:null, carregado:false, desativado:false, seguidores:null, seguindo:null, pend:null, meus:null, cacheEm:0, ultComentario:0 };
+const _socFV = ()=>firebase.firestore.FieldValue;
+function socUid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : null; }catch(e){ return null; } }
+function _socErro(e){
+  const c = (e && e.code) || '';
+  if(/permission/.test(c)) return 'A comunidade ainda não está ativada no servidor (regras do Firestore) ou você não tem acesso a isso.';
+  if(/unavailable|network/.test(c)) return 'Sem conexão agora. Tente de novo quando a internet voltar.';
+  return 'Não deu certo agora. Tente de novo em instantes.';
+}
+function _socPerm(e){ return /permission/.test((e && e.code) || ''); }
+const SOC_USUARIO_RE = /^[a-z0-9_.]{3,20}$/;
+function socNormUsuario(v){ return String(v||'').trim().toLowerCase().replace(/^@/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_.]/g, ''); }
+function _socCor(uid){ let h = 0; String(uid||'').split('').forEach(c=>{ h = (h * 31 + c.charCodeAt(0)) % 360; }); return `hsl(${h} 45% 42%)`; }
+function socAvatar(nome, uid, tam){ const ini = String(nome||'?').trim().split(/\s+/).slice(0, 2).map(p=>p[0]||'').join('').toUpperCase() || '?'; return `<span class="soc-av" style="--av:${_socCor(uid)};${tam ? `width:${tam}px;height:${tam}px;font-size:${Math.round(tam*0.38)}px` : ''}" aria-hidden="true">${mtEsc(ini)}</span>`; }
+function socQuando(t){
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if(s < 60) return 'agora'; if(s < 3600) return `há ${Math.floor(s/60)} min`; if(s < 86400) return `há ${Math.floor(s/3600)} h`;
+  if(s < 2*86400) return 'ontem'; if(s < 7*86400) return `há ${Math.floor(s/86400)} dias`;
+  return new Date(t).toLocaleDateString('pt-BR', { day:'numeric', month:'short' }).replace('.', '');
+}
+const MTC_ICO = {
+  gente:'<path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="10" cy="8" r="3.5"/><path d="M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3.5 3.5 0 0 1 0 6.8"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  coracao:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  balao:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/>',
+  voltar:'<path d="M15 18l-6-6 6-6"/>', busca:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  cadeado:'<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  mais:'<path d="M12 5v14M5 12h14"/>', lixo:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
+  peso:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', corre:'<circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 2v5M6.5 12.5l2.5-4 4 1 2.5 3.5H19M11 15l-2-1.5"/>'
+};
+const socSvg = (k, c)=>`<svg class="${c||'soc-ic'}" viewBox="0 0 24 24" aria-hidden="true">${MTC_ICO[k]}</svg>`;
+
+// ---------------- dados ----------------
+// RC 30 (auditoria de segurança):
+//  • BLOQUEIO VALE NA NUVEM: publicações públicas não podem mais ser LISTADAS por quem não é leitor; só abertas
+//    uma a uma, e a regra de abrir confere o bloqueio. O perfil público expõe a lista do que é público numa
+//    "vitrine" (perfis/{uid}/vitrine/ids), que também confere o bloqueio. A busca é pelo @ exato (a coleção
+//    perfis não é mais listável) — quem te bloqueou não aparece.
+//  • LIMITES NO SERVIDOR: 1 publicação por minuto e 1 comentário a cada 5 s por conta, conferidos pelas regras
+//    com o horário do servidor (documento limites/{uid}). As consultas têm limite de tamanho nas regras.
+//  • @ reservados e mal formados recusados também pelas regras.
+//  • Ao excluir a conta / sair da comunidade: apaga também os comentários feitos em publicações dos outros
+//    (índice perfis/{uid}/meusComentarios) e tira as suas curtidas.
+//  • Listas guardadas por conta (antes, trocar de conta em menos de 2 min mostrava as listas da anterior).
+const SOC_RESERVADOS = /^(admin|administrador|adm|metatreino|meta_treino|suporte|oficial|moderador|moderacao|root|sistema|staff|equipe|treinador_oficial)/;
+function socUsuarioValido(u){ return SOC_USUARIO_RE.test(u) && !/^[.]|[.]$|[.][.]/.test(u) && !SOC_RESERVADOS.test(u); }
+async function socCarregar(forcar){
+  const uid = socUid(); if(!uid) return null;
+  if(MTC.carregado && !forcar && MTC._uid === uid) return MTC.perfil;
+  if(MTC._uid !== uid){ MTC._listas = null; MTC.cacheEm = 0; MTC._listasUid = null; }
+  try{
+    const d = await db.collection('perfis').doc(uid).get();
+    MTC.perfil = d.exists ? d.data() : null; MTC.carregado = true; MTC.desativado = false; MTC._uid = uid;
+  }catch(e){ MTC.carregado = true; MTC._uid = uid; MTC.perfil = null; MTC.desativado = _socPerm(e); }
+  return MTC.perfil;
+}
+function _socNivel(){ try{ const R = mtEvolucao(); return { nivel:R.nivel, titulo:R.nome }; }catch(e){ return { nivel:1, titulo:'Novato' }; } }
+function _socNomeExib(){ try{ const p = (state.user||{}).profile || {}; return String(p.nickname || state.user.name || 'Atleta').slice(0, 40); }catch(e){ return 'Atleta'; } }
+async function socCriarPerfil(usuarioBruto, nome, privado){
+  const uid = socUid(); if(!uid) throw Object.assign(new Error('sem login'), { code:'unauthenticated' });
+  const usuario = socNormUsuario(usuarioBruto);
+  if(!SOC_USUARIO_RE.test(usuario) || /^[.]|[.]$|[.][.]/.test(usuario)) throw Object.assign(new Error('Use de 3 a 20 letras minúsculas, números, ponto ou _ (sem ponto no começo, no fim ou dois seguidos)'), { code:'usuario-invalido' });
+  if(SOC_RESERVADOS.test(usuario)) throw Object.assign(new Error('Esse @ é reservado. Escolha outro.'), { code:'usuario-invalido' });
+  nome = String(nome || _socNomeExib()).trim().slice(0, 40) || 'Atleta';
+  const antigo = MTC.perfil && MTC.perfil.usuario;
+  const N = _socNivel(); const agora = Date.now();
+  await db.runTransaction(async tx=>{
+    const ref = db.collection('nomesUsuario').doc(usuario);
+    const s = await tx.get(ref);
+    if(s.exists && (s.data()||{}).uid !== uid) throw Object.assign(new Error('Esse @ já está em uso'), { code:'usuario-em-uso' });
+    if(!s.exists) tx.set(ref, { uid });
+    const dados = { nome, usuario, usuarioMin:usuario, privado: privado !== false, nivel:N.nivel, titulo:N.titulo, criadoEm: (MTC.perfil && MTC.perfil.criadoEm) || agora, atualizadoEm: agora };
+    tx.set(db.collection('perfis').doc(uid), dados);
+    if(antigo && antigo !== usuario) tx.delete(db.collection('nomesUsuario').doc(antigo));
+  });
+  MTC.perfil = (await db.collection('perfis').doc(uid).get()).data();
+  if(antigo && antigo !== usuario) await _socAtualizaMeusPosts({ usuario, nome });
+  await _socVitrine();
+  return MTC.perfil;
+}
+async function _socMeusPostsRefs(lim){ const uid = socUid(); const s = await db.collection('posts').where('autor', '==', uid).limit(Math.min(30, lim || 30)).get(); return s.docs; }
+async function _socTodosMeusPosts(){   // em páginas de 30 (limite das regras)
+  const uid = socUid(); let ult = null; const out = [];
+  for(let i = 0; i < 20; i++){
+    let q = db.collection('posts').where('autor', '==', uid).limit(30); if(ult) q = q.startAfter(ult);
+    const s = await q.get(); out.push(...s.docs); if(s.docs.length < 30) break; ult = s.docs[s.docs.length-1];
+  }
+  return out;
+}
+async function _socAtualizaMeusPosts(campos){
+  const docs = await _socTodosMeusPosts();
+  for(let i = 0; i < docs.length; i += 400){ const b = db.batch(); docs.slice(i, i + 400).forEach(d=>b.update(d.ref, campos)); await b.commit(); }
+}
+// vitrine: os ids das publicações PÚBLICAS mais recentes (só existe com perfil público)
+async function _socVitrine(){
+  const uid = socUid(); if(!uid || !MTC.perfil) return;
+  const ref = db.collection('perfis').doc(uid).collection('vitrine').doc('ids');
+  const ids = MTC.perfil.privado ? [] : (await _socMeusPostsRefs(30)).filter(d=>d.data().publico).map(d=>d.id).slice(0, 30);
+  await ref.set({ ids, em: Date.now() });
+}
+async function socDefinirPrivado(privado){
+  const uid = socUid(); if(!MTC.perfil) return;
+  await db.collection('perfis').doc(uid).update({ privado: !!privado, atualizadoEm: Date.now() });
+  MTC.perfil.privado = !!privado;
+  await _socAtualizaMeusPosts({ publico: !privado });
+  await _socVitrine();
+}
+async function socAtualizarNivel(){
+  try{
+    const uid = socUid(); if(!uid || !MTC.perfil) return;
+    const N = _socNivel(); if(MTC.perfil.nivel === N.nivel && MTC.perfil.titulo === N.titulo) return;
+    await db.collection('perfis').doc(uid).update({ nivel:N.nivel, titulo:N.titulo, atualizadoEm: Date.now() });
+    MTC.perfil.nivel = N.nivel; MTC.perfil.titulo = N.titulo;
+  }catch(e){}
+}
+// busca pelo @ EXATO (a coleção de perfis não é listável: ninguém varre a lista de pessoas)
+async function socBuscar(termo){
+  const t = socNormUsuario(termo); if(t.length < 3) return [];
+  const uid = socUid();
+  const n = await db.collection('nomesUsuario').doc(t).get(); if(!n.exists) return [];
+  const alvo = (n.data()||{}).uid; if(!alvo || alvo === uid) return [];
+  try{ const d = await db.collection('perfis').doc(alvo).get(); return d.exists ? [Object.assign({ uid:alvo }, d.data())] : []; }
+  catch(e){ if(_socPerm(e)) return []; throw e; }   // quem te bloqueou não aparece
+}
+async function _socPostsPorIds(ids){
+  const R = await Promise.all((ids||[]).slice(0, 30).map(id=>db.collection('posts').doc(id).get().then(d=>d.exists ? Object.assign({ id:d.id }, d.data()) : null).catch(()=>null)));
+  return R.filter(Boolean);
+}
+async function socVerPerfil(alvo){
+  const uid = socUid();
+  let p; try{ const d = await db.collection('perfis').doc(alvo).get(); if(!d.exists) return { indisponivel:true }; p = Object.assign({ uid:alvo }, d.data()); }
+  catch(e){ if(_socPerm(e)) return { indisponivel:true }; throw e; }
+  let rel = null; try{ const r = await db.collection('perfis').doc(alvo).collection('seguidores').doc(uid).get(); rel = r.exists ? r.data().status : null; }catch(e){}
+  let posts = [];
+  try{
+    if(rel === 'aceito'){ const s = await db.collection('posts').where('autor', '==', alvo).where('leitores', 'array-contains', uid).limit(20).get(); posts = s.docs.map(d=>Object.assign({ id:d.id }, d.data())); }
+    if(!p.privado && posts.length < 20){ const v = await db.collection('perfis').doc(alvo).collection('vitrine').doc('ids').get(); const ids = v.exists ? (v.data().ids||[]) : []; const ja = new Set(posts.map(x=>x.id)); posts = posts.concat(await _socPostsPorIds(ids.filter(i=>!ja.has(i)))); }
+  }catch(e){}
+  posts.sort((a,b)=>b.criadoEm - a.criadoEm);
+  return { perfil:p, rel, posts:posts.slice(0, 20) };
+}
+async function socSeguir(alvo){
+  const uid = socUid(); if(!MTC.perfil) throw Object.assign(new Error('crie seu perfil'), { code:'sem-perfil' });
+  const d = await db.collection('perfis').doc(alvo).get(); if(!d.exists) throw Object.assign(new Error('perfil não encontrado'), { code:'not-found' });
+  const P = d.data(); const status = P.privado ? 'pendente' : 'aceito'; const agora = Date.now();
+  const b = db.batch();
+  b.set(db.collection('perfis').doc(alvo).collection('seguidores').doc(uid), { fid:uid, status, em:agora, nome:MTC.perfil.nome, usuario:MTC.perfil.usuario });
+  b.set(db.collection('perfis').doc(uid).collection('seguindo').doc(alvo), { alvo, em:agora, nome:P.nome, usuario:P.usuario });
+  await b.commit();
+  if(status === 'aceito'){   // perfil público: entra como leitor das publicações recentes (o feed é "onde eu sou leitor")
+    try{
+      const v = await db.collection('perfis').doc(alvo).collection('vitrine').doc('ids').get();
+      const posts = await _socPostsPorIds(v.exists ? v.data().ids : []);
+      const bb = db.batch(); let n = 0; posts.forEach(x=>{ if(!(x.leitores||[]).includes(uid)){ bb.update(db.collection('posts').doc(x.id), { leitores:_socFV().arrayUnion(uid) }); n++; } }); if(n) await bb.commit();
+    }catch(e){ console.log('comunidade (publicações recentes):', e); }
+  }
+  MTC.cacheEm = 0; return status;
+}
+async function socDeixarDeSeguir(alvo){
+  const uid = socUid();
+  try{   // em páginas de 30 (limite das regras): sai de TODAS as publicações dessa pessoa
+    for(let i = 0; i < 20; i++){ const q = await db.collection('posts').where('autor', '==', alvo).where('leitores', 'array-contains', uid).limit(30).get(); if(!q.docs.length) break;
+      const b = db.batch(); q.docs.forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(uid) })); await b.commit(); if(q.docs.length < 30) break; }
+  }catch(e){ console.log('comunidade (sair das publicações):', e); }
+  const b = db.batch();
+  b.delete(db.collection('perfis').doc(alvo).collection('seguidores').doc(uid));
+  b.delete(db.collection('perfis').doc(uid).collection('seguindo').doc(alvo));
+  await b.commit(); MTC.cacheEm = 0;
+}
+async function _socPostsComLeitor(fid){
+  const uid = socUid(); let ult = null; const out = [];
+  for(let i = 0; i < 20; i++){ let q = db.collection('posts').where('autor', '==', uid).where('leitores', 'array-contains', fid).limit(30); if(ult) q = q.startAfter(ult); const s = await q.get(); out.push(...s.docs); if(s.docs.length < 30) break; ult = s.docs[s.docs.length-1]; }
+  return out;
+}
+async function mtcTiraLeitor(fid){
+  const docs = await _socPostsComLeitor(fid);
+  for(let i = 0; i < docs.length; i += 400){ const b = db.batch(); docs.slice(i, i+400).forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(fid) })); await b.commit(); }
+}
+async function socAceitar(fid){
+  const uid = socUid();
+  await db.collection('perfis').doc(uid).collection('seguidores').doc(fid).update({ status:'aceito' });
+  try{ const docs = await _socMeusPostsRefs(30); const b = db.batch(); docs.forEach(d=>b.update(d.ref, { leitores:_socFV().arrayUnion(fid) })); if(docs.length) await b.commit(); }catch(e){}
+  MTC.cacheEm = 0;
+}
+async function socRemoverSeguidor(fid){   // recusar pedido e remover seguidor são a mesma coisa
+  const uid = socUid();
+  try{ await mtcTiraLeitor(fid); }catch(e){ console.log('comunidade (tirar leitor):', e); }
+  await db.collection('perfis').doc(uid).collection('seguidores').doc(fid).delete();
+  MTC.cacheEm = 0;
+}
+// bloquear é ATÔMICO: o registro do bloqueio, a saída da lista de leitores e o fim do "seguir" (nos dois
+// sentidos) vão no mesmo lote — não existe um momento em que a pessoa está bloqueada mas ainda é leitora
+async function socBloquear(bid){
+  const uid = socUid();
+  const posts = await _socPostsComLeitor(bid);
+  const b = db.batch();
+  b.set(db.collection('perfis').doc(uid).collection('bloqueados').doc(bid), { em:Date.now() });
+  posts.slice(0, 450).forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(bid) }));
+  b.delete(db.collection('perfis').doc(uid).collection('seguidores').doc(bid));
+  b.delete(db.collection('perfis').doc(bid).collection('seguidores').doc(uid));
+  b.delete(db.collection('perfis').doc(uid).collection('seguindo').doc(bid));
+  await b.commit();
+  if(posts.length > 450){ try{ await mtcTiraLeitor(bid); }catch(e){} }
+  try{ const s = await db.collection('posts').where('autor', '==', bid).where('leitores', 'array-contains', uid).limit(30).get(); if(s.docs.length){ const bb = db.batch(); s.docs.forEach(x=>bb.update(x.ref, { leitores:_socFV().arrayRemove(uid) })); await bb.commit(); } }catch(e){}
+  MTC.cacheEm = 0;
+}
+async function socDesbloquear(bid){ await db.collection('perfis').doc(socUid()).collection('bloqueados').doc(bid).delete(); }
+async function socListas(forcar){
+  const uid = socUid(); if(!uid || !MTC.perfil) return { seguidores:[], seguindo:[], pend:[], meus:0, bloqueados:[] };
+  if(!forcar && MTC.cacheEm && MTC._listasUid === uid && Date.now() - MTC.cacheEm < 120000) return MTC._listas;
+  const base = db.collection('perfis').doc(uid);
+  const [sg, sq, bl, mp] = await Promise.all([
+    base.collection('seguidores').limit(500).get(), base.collection('seguindo').limit(500).get(), base.collection('bloqueados').limit(200).get(),
+    db.collection('posts').where('autor', '==', uid).limit(30).get() ]);
+  const todos = sg.docs.map(d=>Object.assign({ fid:d.id }, d.data()));
+  MTC._listas = { seguidores: todos.filter(x=>x.status === 'aceito'), pend: todos.filter(x=>x.status === 'pendente'),
+    seguindo: sq.docs.map(d=>Object.assign({ alvo:d.id }, d.data())), bloqueados: bl.docs.map(d=>({ bid:d.id, em:d.data().em })), meus: mp.docs.length, meusMais: mp.docs.length >= 30 };
+  MTC.cacheEm = Date.now(); MTC._listasUid = uid;
+  return MTC._listas;
+}
+// "seguindo" que aponta para um perfil que não existe mais (a pessoa saiu da comunidade): limpa a própria lista
+async function socLimpaSeguindo(L){
+  const uid = socUid(); let n = 0;
+  for(const x of (L||[])){ try{ const d = await db.collection('perfis').doc(x.alvo).get(); if(!d.exists){ await db.collection('perfis').doc(uid).collection('seguindo').doc(x.alvo).delete(); n++; } }catch(e){} }
+  if(n) MTC.cacheEm = 0; return n;
+}
+// percurso para a comunidade: só o DESENHO (0–1000, sem latitude/longitude), com início e fim cortados
+function socRotaForma(track, corteM){
+  try{
+    const T = (track||[]).filter(p=>p && isFinite(p[0]) && isFinite(p[1])); if(T.length < 2) return null;
+    const dist = (a, b)=>{ const R = 6371000, r = Math.PI/180; const dl = (b[0]-a[0])*r, dg = (b[1]-a[1])*r; const h = Math.sin(dl/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+    const corte = Math.max(0, +corteM || 0);
+    let i0 = 0, acc = 0; while(i0 < T.length - 1 && acc < corte){ acc += dist(T[i0], T[i0+1]); i0++; }
+    let i1 = T.length - 1; acc = 0; while(i1 > i0 && acc < corte){ acc += dist(T[i1-1], T[i1]); i1--; }
+    const P = T.slice(i0, i1 + 1); if(P.length < 2) return null;
+    const la = P.map(p=>p[0]), lo = P.map(p=>p[1]); const la0 = Math.min(...la), la1 = Math.max(...la), lo0 = Math.min(...lo), lo1 = Math.max(...lo);
+    const k = Math.cos((la0 + la1) / 2 * Math.PI / 180); const w = Math.max(1e-9, (lo1 - lo0) * k), h = Math.max(1e-9, la1 - la0); const esc = 1000 / Math.max(w, h);
+    const passo = Math.max(1, Math.ceil(P.length / 150)); const out = [];
+    P.forEach((p, i)=>{ if(i % passo && i !== P.length - 1) return; out.push(Math.round((p[1] - lo0) * k * esc), Math.round((la1 - p[0]) * esc)); });
+    return out.length >= 4 ? out : null;
+  }catch(e){ return null; }
+}
+async function socTrackDe(ativ){
+  try{
+    if(ativ && ativ.imp && ativ.imp.id && typeof atvLocalLe === 'function'){ const r = await atvLocalLe(ativ.imp.id); if(r && r.track && r.track.length > 1) return r.track; }
+    if(ativ && ativ.imp && ativ.imp.rota && typeof mtPolyDec === 'function'){ const t = mtPolyDec(ativ.imp.rota); if(t.length > 1) return t; }
+  }catch(e){}
+  return null;
+}
+// atividade → o que vai para o post (somente resumo; nada de carga, peso, esforço ou observações)
+function socResumoAtividade(x){
+  if(!x) return null;
+  if(x._t === 'musculacao'){
+    const ex = (x.exercisesDone||[]); const series = ex.reduce((s,e)=>s + (Array.isArray(e.sets) ? e.sets.length : (+e.sets || 0)), 0);
+    return { tipo:'musculacao', titulo:String(x.name || 'Treino de musculação').slice(0, 80), resumo:{ min:Math.round(+x.duration||0), series, exercicios:ex.length, nomes:ex.slice(0, 6).map(e=>String(e.name||'').slice(0, 40)) } };
+  }
+  const km = Math.round((+x.distance||0) * 100) / 100, min = Math.round(+x.duration||0);
+  const nome = { corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' }[x._t] || 'Atividade';
+  return { tipo:x._t, titulo:nome, resumo:{ km, min, ritmo: km > 0 && x._t !== 'bike' ? fmtPaceMin(min / km).replace('/km', '') : '', vel: km > 0 && x._t === 'bike' ? Math.round(km / (min/60) * 10) / 10 : 0 } };
+}
+const _socLimRef = ()=>db.collection('limites').doc(socUid());
+async function socCompartilhar(ativ, legenda, op){
+  const uid = socUid(); if(!MTC.perfil) throw Object.assign(new Error('crie seu perfil'), { code:'sem-perfil' });
+  const R = socResumoAtividade(ativ); if(!R) throw new Error('atividade inválida');
+  if(op && op.rota && R.tipo !== 'musculacao'){ const f = socRotaForma(await socTrackDe(ativ), op.corte == null ? 300 : op.corte); if(f) R.resumo.rota = f; }
+  const L = await socListas(true);
+  const agora = Date.now();
+  const id = String(9999999999999 - agora).padStart(13, '0') + '_' + uid.slice(0, 8) + Math.random().toString(36).slice(2, 6);
+  const post = { autor:uid, nome:MTC.perfil.nome, usuario:MTC.perfil.usuario, tipo:R.tipo, titulo:R.titulo, resumo:R.resumo,
+    legenda:String(legenda||'').trim().slice(0, 280), em:+ativ.at || agora, criadoEm:agora,
+    leitores:L.seguidores.map(s=>s.fid).slice(0, 500), publico: !MTC.perfil.privado, curtidas:[] };
+  const b = db.batch();
+  b.set(_socLimRef(), { post: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 por minuto
+  b.set(db.collection('posts').doc(id), post);
+  try{ await b.commit(); }catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
+  MTC._ultPost = Date.now(); MTC.cacheEm = 0;
+  try{ await _socVitrine(); }catch(e){}
+  return Object.assign({ id }, post);
+}
+// feed em páginas: 15 por vez ("Carregar mais"); as próprias publicações recentes entram na 1ª página
+async function socFeed(cursor){
+  const uid = socUid();
+  let q = db.collection('posts').where('leitores', 'array-contains', uid).limit(15); if(cursor) q = q.startAfter(cursor);
+  const proms = [q.get()]; if(!cursor) proms.push(db.collection('posts').where('autor', '==', uid).limit(10).get());
+  const [a, b] = await Promise.all(proms);
+  const vistos = new Set(); const out = [];
+  a.docs.concat(b ? b.docs : []).forEach(d=>{ if(vistos.has(d.id)) return; vistos.add(d.id); out.push(Object.assign({ id:d.id }, d.data())); });
+  out.sort((x,y)=>y.criadoEm - x.criadoEm);
+  const fimDaPagina = a.docs.length ? a.docs[a.docs.length - 1] : null;
+  out.cursor = a.docs.length === 15 ? fimDaPagina : null; out.ultimo = fimDaPagina ? fimDaPagina.data().criadoEm : 0;
+  return out;
+}
+async function socCurtir(pid, on){
+  const uid = socUid();
+  await db.collection('posts').doc(pid).update({ curtidas: on ? _socFV().arrayUnion(uid) : _socFV().arrayRemove(uid) });
+}
+async function socComentarios(pid){
+  const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get();
+  return s.docs.map(d=>Object.assign({ id:d.id }, d.data())).sort((a,b)=>a.em - b.em);
+}
+async function socComentar(pid, texto){
+  const uid = socUid(); texto = String(texto||'').trim().slice(0, 300); if(!texto) return null;
+  if(Date.now() - MTC.ultComentario < 5000) throw Object.assign(new Error('devagar'), { code:'devagar' });
+  const c = { autor:uid, nome:MTC.perfil ? MTC.perfil.nome : _socNomeExib(), usuario:MTC.perfil ? MTC.perfil.usuario : '', texto, em:Date.now() };
+  const id = Date.now() + '_' + uid.slice(0, 8);
+  const b = db.batch();
+  b.set(_socLimRef(), { com: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 a cada 5 s
+  b.set(db.collection('posts').doc(pid).collection('comentarios').doc(id), c);
+  if(MTC.perfil) b.set(db.collection('perfis').doc(uid).collection('meusComentarios').doc(pid + '__' + id), { post:pid, com:id });
+  await b.commit();
+  MTC.ultComentario = Date.now();
+  return Object.assign({ id }, c);
+}
+async function socApagarComentario(pid, cid){
+  const uid = socUid(); const b = db.batch();
+  b.delete(db.collection('posts').doc(pid).collection('comentarios').doc(cid));
+  if(String(cid).endsWith('_' + uid.slice(0, 8)) && MTC.perfil) b.delete(db.collection('perfis').doc(uid).collection('meusComentarios').doc(pid + '__' + cid));
+  await b.commit();
+}
+async function socApagarPost(pid){
+  try{ const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get(); if(s.docs.length){ const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){}
+  await db.collection('posts').doc(pid).delete();
+  MTC.cacheEm = 0;
+  try{ await _socVitrine(); }catch(e){}
+}
+// sair da comunidade (e ao excluir a conta): publicações, comentários (os meus em publicações dos outros
+// também), curtidas, perfil, @, vitrine, limites e as relações que são minhas — sem deixar referência quebrada
+async function socApagarTudo(){
+  const uid = socUid(); if(!uid) return;
+  await socCarregar(true); if(!MTC.perfil) return;
+  for(const d of await _socTodosMeusPosts()){ try{ await socApagarPost(d.id); }catch(e){} }
+  const base = db.collection('perfis').doc(uid);
+  try{ const s = await base.collection('meusComentarios').limit(500).get(); for(const d of s.docs){ const x = d.data(); try{ await db.collection('posts').doc(x.post).collection('comentarios').doc(x.com).delete(); }catch(e){} try{ await d.ref.delete(); }catch(e){} } }catch(e){}
+  // RC 30.1: em páginas (antes só as 30 publicações mais recentes; curtidas em publicações antigas ficavam)
+  try{ let ult = null; for(let i = 0; i < 20; i++){ let q = db.collection('posts').where('leitores', 'array-contains', uid).limit(30); if(ult) q = q.startAfter(ult);
+    const s = await q.get(); const b = db.batch(); let n = 0; s.docs.forEach(x=>{ if((x.data().curtidas||[]).includes(uid)){ b.update(x.ref, { curtidas:_socFV().arrayRemove(uid) }); n++; } }); if(n) await b.commit();
+    if(s.docs.length < 30) break; ult = s.docs[s.docs.length - 1]; } }catch(e){}
+  try{ const sq = await base.collection('seguindo').limit(500).get(); for(const d of sq.docs){ try{ await socDeixarDeSeguir(d.id); }catch(e){} } }catch(e){}
+  try{ await base.collection('vitrine').doc('ids').delete(); }catch(e){}
+  for(const sub of ['seguidores','bloqueados']){ try{ const s = await base.collection(sub).limit(500).get(); for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){} }
+  try{ await db.collection('nomesUsuario').doc(MTC.perfil.usuario).delete(); }catch(e){}
+  try{ await _socLimRef().delete(); }catch(e){}
+  await base.delete();
+  MTC.perfil = null; MTC.cacheEm = 0; MTC._listas = null;
+}
+(function(){ const _ap = window._exApaga; if(typeof _ap !== 'function') return;
+  window._exApaga = async function(){ try{ await Promise.race([socApagarTudo(), new Promise(r=>setTimeout(r, 20000))]); }catch(e){ console.log('exclusão (comunidade):', e); } return _ap.apply(this, arguments); };
+})();
+
+// ---------------- interface ----------------
+let _socAba = 'feed';
+function _socPostHTML(p){
+  const uid = socUid(); const meu = p.autor === uid; const curti = (p.curtidas||[]).includes(uid); const r = p.resumo || {};
+  const stats = p.tipo === 'musculacao'
+    ? [r.min ? `${r.min} min` : '', r.series ? `${r.series} séries` : '', r.exercicios ? `${r.exercicios} exercício${r.exercicios > 1 ? 's' : ''}` : ''].filter(Boolean)
+    : [r.km ? `${mtFmtKm(r.km)} km` : '', r.ritmo ? `${r.ritmo}/km` : (r.vel ? `${mtFmtKm(r.vel)} km/h` : ''), r.min ? `${r.min} min` : ''].filter(Boolean);
+  return `<article class="soc-post" data-id="${mtEsc(p.id)}">
+    <header class="soc-post-h"><button type="button" class="soc-autor" onclick="socAbrirPerfil('${mtEsc(p.autor)}')">${socAvatar(p.nome, p.autor, 38)}<span><b>${mtEsc(p.nome)}</b><small>@${mtEsc(p.usuario)} · ${socQuando(p.criadoEm)}</small></span></button>
+      ${meu ? `<button type="button" class="soc-ib" aria-label="Apagar publicação" onclick="socUiApagarPost('${mtEsc(p.id)}')">${socSvg('lixo')}</button>` : ''}</header>
+    <div class="soc-post-c"><span class="soc-tipo">${socSvg(p.tipo === 'musculacao' ? 'peso' : 'corre')}</span><div><b>${mtEsc(p.titulo)}</b><small>${stats.map(mtEsc).join(' · ')}</small>
+      ${(r.nomes||[]).length ? `<small class="soc-nomes">${r.nomes.map(mtEsc).join(', ')}${r.exercicios > r.nomes.length ? '…' : ''}</small>` : ''}</div></div>
+    ${_socRotaSVG(r.rota)}
+    ${p.legenda ? `<p class="soc-leg">${mtEsc(p.legenda)}</p>` : ''}
+    <footer class="soc-post-f"><button type="button" class="soc-acao${curti ? ' on' : ''}" aria-pressed="${curti}" aria-label="Curtir" onclick="socUiCurtir('${mtEsc(p.id)}', this)">${socSvg('coracao')}<span>${(p.curtidas||[]).length || ''}</span></button>
+      <button type="button" class="soc-acao" aria-label="Comentários" onclick="socUiComentarios('${mtEsc(p.id)}')">${socSvg('balao')}<span>Comentar</span></button>
+      ${p.publico ? '' : `<span class="soc-priv" title="Só seguidores aprovados veem">${socSvg('cadeado')} seguidores</span>`}</footer></article>`;
+}
+// percurso compartilhado: só o desenho (coordenadas 0–1000, sem mapa e sem posição real)
+function _socRotaSVG(f){
+  if(!Array.isArray(f) || f.length < 4) return '';
+  let mx = 0, my = 0; for(let i = 0; i < f.length; i += 2){ mx = Math.max(mx, f[i]); my = Math.max(my, f[i+1]); }
+  const pad = 40, w = mx + pad*2, h = Math.max(my + pad*2, w * 0.45);
+  const pts = []; for(let i = 0; i < f.length; i += 2) pts.push(`${f[i] + pad},${f[i+1] + pad + (h - my - pad*2)/2}`);
+  return `<figure class="soc-rota" aria-label="Desenho do percurso (início e fim cortados)"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet"><polyline points="${pts.join(' ')}" vector-effect="non-scaling-stroke"/></svg><figcaption>Traçado sem mapa · início e fim cortados</figcaption></figure>`;
+}
+function _socLinhaPessoa(x, acoes){ return `<div class="soc-pessoa"><button type="button" class="soc-autor" onclick="socAbrirPerfil('${mtEsc(x.uid)}')">${socAvatar(x.nome, x.uid, 36)}<span><b>${mtEsc(x.nome||'')}</b><small>@${mtEsc(x.usuario||'')}</small></span></button><span class="soc-pessoa-ac">${acoes||''}</span></div>`; }
+function _socCadastroHTML(){
+  const sug = socNormUsuario(_socNomeExib().split(' ')[0]) + String(Math.floor(Math.random()*90 + 10));
+  return `<div class="card soc-cad"><h3>Seu perfil na comunidade</h3>
+    <p>Siga a família e os amigos e veja o que eles escolherem compartilhar. Nada é publicado sozinho: <b>você escolhe cada atividade</b>.</p>
+    <label class="soc-lbl" for="soc-u">Seu @ (único)</label><div class="soc-u"><span>@</span><input id="soc-u" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" value="${mtEsc(MTC.perfil ? MTC.perfil.usuario : sug)}"></div>
+    <label class="soc-lbl" for="soc-n">Nome que aparece</label><input id="soc-n" class="soc-in" maxlength="40" value="${mtEsc(MTC.perfil ? MTC.perfil.nome : _socNomeExib())}">
+    <label class="soc-sw"><input type="checkbox" id="soc-p" ${!MTC.perfil || MTC.perfil.privado ? 'checked' : ''}><span><b>Perfil privado</b><small>Só quem você aprovar vê suas publicações (recomendado).</small></span></label>
+    <ul class="soc-ok"><li>Vai: nome, @, nível e o resumo das atividades que você escolher (tempo, séries, km, ritmo).</li><li>Não vai: peso, medidas, fotos, cargas, metas, esforço, e-mail ou qualquer outro dado.</li></ul>
+    <p class="soc-erro" id="soc-erro" role="alert"></p>
+    <button type="button" class="btn btn-primary btn-block" onclick="socUiSalvarPerfil(this)">${MTC.perfil ? 'Salvar' : 'Criar meu perfil'}</button></div>`;
+}
+async function socUiSalvarPerfil(bt){
+  const e = $('soc-erro'); if(e) e.textContent = '';
+  if(bt) bt.disabled = true;
+  try{
+    await socCriarPerfil($('soc-u').value, $('soc-n').value, $('soc-p').checked);
+    if(MTC.perfil && MTC.perfil.privado !== $('soc-p').checked) await socDefinirPrivado($('soc-p').checked);
+    toast('Perfil da comunidade salvo'); if($('modal-back').classList.contains('on')) closeModal(); socRender(); try{ pfRenderSocial(); }catch(x){}
+  }catch(er){ if(e) e.textContent = er.code === 'usuario-invalido' || er.code === 'usuario-em-uso' ? er.message : _socErro(er); }
+  finally{ if(bt) bt.disabled = false; }
+}
+function socEditarPerfil(){ $('modal-inner').innerHTML = `<div class="soc-modal">${_socCadastroHTML()}<button class="btn btn-ghost btn-block" onclick="closeModal()">Cancelar</button></div>`; $('modal-back').classList.add('on'); }
+// tela Comunidade (uma vista dentro do Perfil, como as Configurações)
+async function socAbrir(aba){
+  if(aba) _socAba = aba;
+  pfVista('com');
+  await socRender();
+}
+async function socRender(){
+  const box = $('com-corpo'); if(!box) return;
+  box.innerHTML = '<div class="soc-carr">Carregando…</div>';
+  await socCarregar(true);
+  if(MTC.desativado){ box.innerHTML = `<div class="card soc-vazio"><b>A comunidade ainda não foi ativada</b><p>Ela precisa das regras novas do Firestore (arquivo <code>firestore.rules.social-rc30</code>, publicadas no Console do Firebase). Até lá, nada é enviado e nada seu fica visível.</p></div>`; return; }
+  if(!MTC.perfil){ box.innerHTML = _socCadastroHTML(); return; }
+  let L; try{ L = await socListas(true); }catch(e){ box.innerHTML = `<div class="card soc-vazio">${_socErro(e)}</div>`; return; }
+  const tabs = [['feed','Feed'],['pessoas','Pessoas'],['pedidos','Solicitações' + (L.pend.length ? ` <i class="soc-badge">${L.pend.length}</i>` : '')]];
+  let corpo = '';
+  if(_socAba === 'feed'){
+    let feed = []; try{ feed = await socFeed(); MTC._feedCursor = feed.cursor; }catch(e){ corpo = `<div class="card soc-vazio">${_socErro(e)}</div>`; }
+    corpo = corpo || `<button type="button" class="btn btn-primary btn-block soc-comp" onclick="socUiEscolherAtividade()">${socSvg('mais')} Compartilhar uma atividade</button>
+      ${feed.length ? `<div id="soc-feed">${feed.map(_socPostHTML).join('')}</div>${feed.cursor ? '<button type="button" class="btn btn-ghost btn-block" id="soc-mais" onclick="socUiMais(this)">Carregar mais</button>' : ''}`
+        : `<div class="card soc-vazio"><b>Nada por aqui ainda</b><p>Siga alguém em <b>Pessoas</b> (pelo @ exato) e as atividades que a pessoa compartilhar aparecem aqui. Para mostrar um treino seu, toque em <b>Compartilhar uma atividade</b> — você escolhe qual, e só o resumo vai.</p></div>`}`;
+  } else if(_socAba === 'pessoas'){
+    corpo = `<div class="soc-busca">${socSvg('busca')}<input id="soc-q" placeholder="Digite o @ exato (ex.: bia.souza)" autocapitalize="none" spellcheck="false" oninput="socUiBuscar(this.value)" type="search"></div><div id="soc-res"></div>
+      <h4 class="soc-sec">Seguindo · ${L.seguindo.length}</h4>${L.seguindo.length ? L.seguindo.map(x=>_socLinhaPessoa({ uid:x.alvo, nome:x.nome, usuario:x.usuario }, `<button type="button" class="btn btn-ghost soc-pq" onclick="socUiDeixar('${mtEsc(x.alvo)}')">Deixar de seguir</button>`)).join('') : '<p class="soc-p">Você ainda não segue ninguém.</p>'}
+      <h4 class="soc-sec">Seguidores · ${L.seguidores.length}</h4>${L.seguidores.length ? L.seguidores.map(x=>_socLinhaPessoa({ uid:x.fid, nome:x.nome, usuario:x.usuario }, `<button type="button" class="btn btn-ghost soc-pq" onclick="socUiRemover('${mtEsc(x.fid)}')">Remover</button>`)).join('') : '<p class="soc-p">Ninguém ainda.</p>'}`;
+  } else {
+    corpo = L.pend.length ? L.pend.map(x=>_socLinhaPessoa({ uid:x.fid, nome:x.nome, usuario:x.usuario }, `<button type="button" class="btn btn-primary soc-pq" onclick="socUiAceitar('${mtEsc(x.fid)}')">Aceitar</button><button type="button" class="btn btn-ghost soc-pq" onclick="socUiRemover('${mtEsc(x.fid)}', true)">Recusar</button>`)).join('')
+      : `<div class="card soc-vazio"><b>Nenhuma solicitação</b><p>${MTC.perfil.privado ? 'Seu perfil é privado: quem quiser te seguir aparece aqui para você aprovar.' : 'Seu perfil é público: quem te segue entra direto. Você pode deixá-lo privado em Configurações › Privacidade e comunidade.'}</p></div>`;
+  }
+  if(_socAba === 'pessoas' && L.seguindo.length && !MTC._limpouSeguindo){ MTC._limpouSeguindo = true; socLimpaSeguindo(L.seguindo).then(n=>{ if(n) socRender(); }).catch(()=>{}); }
+  box.innerHTML = `<div class="soc-eu">${socAvatar(MTC.perfil.nome, socUid(), 44)}<span><b>${mtEsc(MTC.perfil.nome)}</b><small>@${mtEsc(MTC.perfil.usuario)} · ${MTC.perfil.privado ? 'perfil privado' : 'perfil público'}</small></span><button type="button" class="btn btn-ghost soc-pq" onclick="socEditarPerfil()">Editar</button></div>
+    <div class="soc-tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" aria-selected="${_socAba===k}" class="${_socAba===k ? 'on' : ''}" onclick="_socAba='${k}';socRender()">${l}</button>`).join('')}</div>
+    <div class="soc-corpo">${corpo}</div>`;
+}
+async function socUiMais(bt){
+  if(!MTC._feedCursor){ bt.remove(); return; } bt.disabled = true; bt.textContent = 'Carregando…';
+  try{ const mais = await socFeed(MTC._feedCursor); MTC._feedCursor = mais.cursor; const box = $('soc-feed'); const ja = new Set([...box.querySelectorAll('.soc-post')].map(e=>e.dataset.id));
+    box.insertAdjacentHTML('beforeend', mais.filter(p=>!ja.has(p.id)).map(_socPostHTML).join('')); if(mais.cursor){ bt.disabled = false; bt.textContent = 'Carregar mais'; } else bt.remove(); }
+  catch(e){ bt.disabled = false; bt.textContent = 'Carregar mais'; toast(_socErro(e)); }
+}
+let _socBuscaT = null;
+function socUiBuscar(v){
+  clearTimeout(_socBuscaT);
+  _socBuscaT = setTimeout(async ()=>{
+    const res = $('soc-res'); if(!res) return;
+    if(socNormUsuario(v).length < 3){ res.innerHTML = '<p class="soc-p">A busca é pelo @ exato, para ninguém varrer a lista de pessoas.</p>'; return; }
+    try{ const L = await socBuscar(v); res.innerHTML = L.length ? L.map(x=>_socLinhaPessoa(x, `<button type="button" class="btn btn-outline soc-pq" onclick="socAbrirPerfil('${mtEsc(x.uid)}')">Ver</button>`)).join('') : '<p class="soc-p">Ninguém com esse @.</p>'; }
+    catch(e){ res.innerHTML = `<p class="soc-p">${_socErro(e)}</p>`; }
+  }, 350);
+}
+async function socAbrirPerfil(alvo){
+  if(alvo === socUid()){ socAbrir('feed'); return; }
+  $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
+  let R; try{ R = await socVerPerfil(alvo); }catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+  if(R.indisponivel){ $('modal-inner').innerHTML = `<div class="soc-modal"><p class="soc-p">Este perfil não está disponível.</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+  const P = R.perfil; const bt = !MTC.perfil ? `<button class="btn btn-primary btn-block" onclick="closeModal();socAbrir()">Crie seu perfil para seguir</button>`
+    : R.rel === 'aceito' ? `<button class="btn btn-outline btn-block" onclick="socUiDeixar('${mtEsc(alvo)}', true)">Seguindo · deixar de seguir</button>`
+    : R.rel === 'pendente' ? `<button class="btn btn-outline btn-block" onclick="socUiDeixar('${mtEsc(alvo)}', true)">Solicitado · cancelar</button>`
+    : `<button class="btn btn-primary btn-block" onclick="socUiSeguir('${mtEsc(alvo)}')">${P.privado ? 'Pedir para seguir' : 'Seguir'}</button>`;
+  const podeVer = !P.privado || R.rel === 'aceito';
+  $('modal-inner').innerHTML = `<div class="soc-modal">
+    <div class="soc-pf">${socAvatar(P.nome, alvo, 64)}<div><h3>${mtEsc(P.nome)}</h3><small>@${mtEsc(P.usuario)}${P.nivel ? ` · Nível ${+P.nivel} ${mtEsc(P.titulo||'')}` : ''}</small>${P.privado ? `<small class="soc-priv">${socSvg('cadeado')} perfil privado</small>` : ''}</div></div>
+    ${bt}
+    <h4 class="soc-sec">Atividades compartilhadas</h4>
+    ${podeVer ? (R.posts.length ? R.posts.map(_socPostHTML).join('') : '<p class="soc-p">Nada compartilhado ainda.</p>') : '<p class="soc-p">As atividades aparecem quando o pedido for aceito.</p>'}
+    <div class="soc-rodape"><button class="btn btn-ghost" onclick="socUiBloquear('${mtEsc(alvo)}')">Bloquear</button><button class="btn btn-ghost" onclick="closeModal()">Fechar</button></div></div>`;
+}
+async function _socAcao(f, ok, depois){ try{ await f(); if(ok) toast(ok); }catch(e){ toast(_socErro(e)); } try{ (depois || socRender)(); }catch(e){} try{ pfRenderSocial(true); }catch(e){} }
+function socUiSeguir(alvo){ return _socAcao(async ()=>{ const st = await socSeguir(alvo); toast(st === 'pendente' ? 'Pedido enviado' : 'Seguindo'); }, null, ()=>socAbrirPerfil(alvo)); }
+function socUiDeixar(alvo, doPerfil){ appConfirm('Deixar de seguir? As publicações dessa pessoa saem do seu feed.', ()=>_socAcao(()=>socDeixarDeSeguir(alvo), 'Você deixou de seguir', doPerfil ? ()=>socAbrirPerfil(alvo) : null), { title:'Deixar de seguir', okLabel:'Deixar' }); }
+function socUiAceitar(fid){ return _socAcao(()=>socAceitar(fid), 'Pedido aceito'); }
+function socUiRemover(fid, recusa){ appConfirm(recusa ? 'Recusar este pedido?' : 'Remover este seguidor? Ele deixa de ver suas publicações (não é avisado).', ()=>_socAcao(()=>socRemoverSeguidor(fid), recusa ? 'Pedido recusado' : 'Seguidor removido'), { title: recusa ? 'Recusar' : 'Remover seguidor', okLabel: recusa ? 'Recusar' : 'Remover' }); }
+function socUiBloquear(bid){ appConfirm('Bloquear? A pessoa deixa de te seguir, não vê mais suas publicações para seguidores e não consegue pedir para seguir de novo. Você pode desbloquear em Configurações › Privacidade e comunidade.', ()=>_socAcao(()=>socBloquear(bid), 'Pessoa bloqueada', ()=>{ try{ closeModal(); }catch(e){} socRender(); }), { title:'Bloquear', okLabel:'Bloquear' }); }
+async function socUiCurtir(pid, el){
+  const on = !el.classList.contains('on'); el.classList.toggle('on', on); el.setAttribute('aria-pressed', on);
+  const n = el.querySelector('span'); const atual = parseInt(n.textContent || '0', 10) || 0; n.textContent = (atual + (on ? 1 : -1)) || '';
+  try{ await socCurtir(pid, on); }catch(e){ el.classList.toggle('on', !on); n.textContent = atual || ''; toast(_socErro(e)); }
+}
+function socUiApagarPost(pid){ appConfirm('Apagar esta publicação? O treino continua no seu histórico; só a publicação sai da comunidade.', ()=>_socAcao(()=>socApagarPost(pid), 'Publicação apagada'), { title:'Apagar publicação', okLabel:'Apagar' }); }
+async function socUiComentarios(pid){
+  $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
+  let L = []; try{ L = await socComentarios(pid); }catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+  const uid = socUid();
+  $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Comentários</h3>
+    <div class="soc-coms">${L.length ? L.map(c=>`<div class="soc-com">${socAvatar(c.nome, c.autor, 30)}<div><b>${mtEsc(c.nome)}</b> <small>${socQuando(c.em)}</small><p>${mtEsc(c.texto)}</p></div>${c.autor === uid ? `<button type="button" class="soc-ib" aria-label="Apagar comentário" onclick="socUiApagarCom('${mtEsc(pid)}','${mtEsc(c.id)}')">${socSvg('lixo')}</button>` : ''}</div>`).join('') : '<p class="soc-p">Seja o primeiro a comentar.</p>'}</div>
+    ${MTC.perfil ? `<div class="soc-novo"><textarea id="soc-c" maxlength="300" rows="2" placeholder="Escreva um comentário"></textarea><button type="button" class="btn btn-primary" onclick="socUiComentar('${mtEsc(pid)}')">Enviar</button></div>` : '<p class="soc-p">Crie seu perfil na comunidade para comentar.</p>'}
+    <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button></div>`;
+}
+async function socUiComentar(pid){ const t = $('soc-c'); if(!t || !t.value.trim()) return; try{ await socComentar(pid, t.value); socUiComentarios(pid); }catch(e){ toast(e.code === 'devagar' || _socPerm(e) ? 'Espere uns segundos entre um comentário e outro.' : _socErro(e)); } }
+function socUiApagarCom(pid, cid){ appConfirm('Apagar este comentário?', async ()=>{ try{ await socApagarComentario(pid, cid); }catch(e){ toast(_socErro(e)); } socUiComentarios(pid); }, { title:'Apagar comentário', okLabel:'Apagar' }); }
+function socUiEscolherAtividade(){
+  const L = mtHist().slice().sort((a,b)=>b.at - a.at).slice(0, 15);
+  if(!L.length){ toast('Registre uma atividade primeiro.'); return; }
+  window.__socLista = L;
+  const lbl = x=>{ const R = socResumoAtividade(x); const r = R.resumo; return `<b>${mtEsc(R.titulo)}</b><small>${new Date(x.at).toLocaleDateString('pt-BR', { weekday:'short', day:'numeric', month:'short' }).replace(/\./g,'')} · ${R.tipo === 'musculacao' ? `${r.min} min · ${r.series} séries` : `${mtFmtKm(r.km)} km · ${r.min} min`}</small>`; };
+  $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Compartilhar uma atividade</h3>
+    <p class="soc-p">${MTC.perfil && MTC.perfil.privado ? 'Vai para os seus seguidores aprovados.' : 'Seu perfil é público: qualquer pessoa do app pode ver.'} Vai só o resumo (tempo, séries, exercícios, km e ritmo) — nada de carga, peso ou esforço.</p>
+    <div class="soc-escolha">${L.map((x,i)=>`<label class="soc-op"><input type="radio" name="soc-at" value="${i}" ${i === 0 ? 'checked' : ''} onchange="socUiRotaOp()"><span>${lbl(x)}</span></label>`).join('')}</div>
+    <div class="soc-rota-op" id="soc-rota-op" hidden><label class="soc-sw" style="margin:0"><input type="checkbox" id="soc-rota"><span><b>Incluir o desenho do percurso</b><small>Só o traçado, sem mapa e sem coordenadas. O início e o fim são cortados para não mostrar onde você mora.</small></span></label>
+      <select id="soc-corte" aria-label="Quanto cortar do início e do fim"><option value="300" selected>Cortar 300 m do início e do fim</option><option value="600">Cortar 600 m</option><option value="1000">Cortar 1 km</option></select></div>
+    <label class="soc-lbl" for="soc-leg">Legenda (opcional)</label><textarea id="soc-leg" class="soc-in" maxlength="280" rows="2"></textarea>
+    <button type="button" class="btn btn-primary btn-block" style="margin-top:10px" onclick="socUiPublicar(this)">Compartilhar</button>
+    <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Cancelar</button></div>`;
+  $('modal-back').classList.add('on');
+  socUiRotaOp();
+}
+function socUiRotaOp(){
+  const i = +((document.querySelector('input[name=soc-at]:checked')||{}).value || 0); const x = (window.__socLista||[])[i];
+  const tem = !!(x && x._t !== 'musculacao' && x.imp && (x.imp.rota || x.imp.temGps));
+  const box = $('soc-rota-op'); if(box){ box.hidden = !tem; if(!tem){ const c = $('soc-rota'); if(c) c.checked = false; } }
+}
+async function socUiPublicar(bt){
+  const i = +((document.querySelector('input[name=soc-at]:checked')||{}).value || 0); const x = (window.__socLista||[])[i]; if(!x) return;
+  bt.disabled = true;
+  try{ await socCompartilhar(x, ($('soc-leg')||{}).value || '', { rota: !!($('soc-rota')||{}).checked, corte: +(($('soc-corte')||{}).value || 300) }); closeModal(); toast('Compartilhado'); _socAba = 'feed'; socRender(); try{ pfRenderSocial(true); }catch(e){} }
+  catch(e){ bt.disabled = false; toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.' : _socErro(e)); }
+}
+// bloqueados (Configurações › Privacidade)
+async function socUiBloqueados(){
+  $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
+  let L; try{ L = await socListas(true); }catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+  $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Pessoas bloqueadas</h3>${L.bloqueados.length ? L.bloqueados.map(b=>`<div class="soc-pessoa"><span class="soc-autor">${socAvatar('?', b.bid, 32)}<span><b>Bloqueada em ${new Date(b.em).toLocaleDateString('pt-BR')}</b></span></span><button class="btn btn-ghost soc-pq" onclick="socDesbloquear('${mtEsc(b.bid)}').then(socUiBloqueados).catch(e=>toast(_socErro(e)))">Desbloquear</button></div>`).join('') : '<p class="soc-p">Ninguém bloqueado.</p>'}<button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
+}
+function socUiSairDaComunidade(){
+  appConfirm('Apagar seu perfil da comunidade? Suas publicações, comentários nelas, seguidores e quem você segue saem da comunidade. Seus treinos continuam no app.', async ()=>{ try{ await socApagarTudo(); toast('Perfil da comunidade apagado'); }catch(e){ toast(_socErro(e)); } try{ pfRenderSocial(true); cfgRender(); }catch(e){} }, { title:'Sair da comunidade', okLabel:'Apagar' });
+}
+async function socUiPrivado(el){ const v = el.checked; try{ await socDefinirPrivado(v); toast(v ? 'Perfil privado' : 'Perfil público'); }catch(e){ el.checked = !v; toast(_socErro(e)); } try{ cfgRender(); }catch(e){} }
+mtGancho('saveData', { depois(){ clearTimeout(MTC._nivT); MTC._nivT = setTimeout(socAtualizarNivel, 5000); } });
+(function(){ if(document.getElementById('rc292-soc-css')) return; const s = document.createElement('style'); s.id = 'rc292-soc-css';
+s.textContent = `
+.soc-ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.soc-av{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--av);color:#fff;font-weight:800;font-size:15px;flex:0 0 auto;letter-spacing:.02em}
+.soc-carr{padding:28px 0;text-align:center;color:var(--text-dim);font-size:13.5px}
+.soc-vazio{text-align:center;padding:18px}.soc-vazio p{color:var(--text-dim);font-size:13px;line-height:1.5;margin:6px 0 0}
+.soc-eu{display:flex;align-items:center;gap:12px;margin:4px 0 12px}.soc-eu>span:not(.soc-av){flex:1;min-width:0;display:flex;flex-direction:column}.soc-eu small{color:var(--text-dim);font-size:12.5px}
+.soc-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--surface-2);margin-bottom:12px}
+.soc-tabs button{border:0;background:transparent;color:var(--text-dim);font:inherit;font-weight:700;font-size:13px;padding:9px 4px;border-radius:10px;cursor:pointer}
+.soc-tabs button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.soc-badge{font-style:normal;display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--danger);color:#fff;font-size:11px;line-height:18px}
+.soc-comp{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px}
+.soc-post{border:1px solid var(--border);background:var(--surface);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.soc-post-h{display:flex;align-items:center;gap:8px}.soc-autor{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.soc-autor>span:not(.soc-av){display:flex;flex-direction:column;min-width:0}.soc-autor b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.soc-autor small{font-size:12px;color:var(--text-dim)}
+.soc-ib{width:36px;height:36px;border-radius:50%;border:0;background:transparent;color:var(--text-dim);display:grid;place-items:center;cursor:pointer}
+.soc-post-c{display:flex;gap:12px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2)}
+.soc-post-c>div:not(.soc-av){display:flex;flex-direction:column;min-width:0}.soc-post-c b{font-size:15px}.soc-post-c small{font-size:12.5px;color:var(--text-dim);margin-top:2px}
+.soc-tipo{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary);flex:0 0 auto}
+.soc-leg{margin:10px 2px 0;font-size:14px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.soc-post-f{display:flex;align-items:center;gap:6px;margin-top:8px}
+.soc-acao{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--text-dim);font:inherit;font-size:13px;font-weight:700;padding:8px 10px;border-radius:10px;cursor:pointer;min-height:40px}
+.soc-acao.on{color:#e2557a}.soc-acao.on svg{fill:#e2557a;stroke:#e2557a}
+.soc-priv{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:11.5px;color:var(--text-mute)}.soc-priv .soc-ic{width:14px;height:14px}
+.soc-busca{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text-dim)}
+.soc-busca input{flex:1;border:0;background:transparent;color:var(--text);font:inherit;padding:12px 0;outline:none;min-width:0}
+.soc-sec{margin:16px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim)}
+.soc-pessoa{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}.soc-pessoa-ac{display:flex;gap:6px;flex:0 0 auto}
+.soc-pq{padding:8px 12px;font-size:12.5px;min-height:36px;width:auto}
+.soc-p{color:var(--text-dim);font-size:13px;line-height:1.5}
+.soc-cad h3{margin:0 0 6px}.soc-cad>p{color:var(--text-dim);font-size:13.5px;line-height:1.5;margin:0 0 10px}
+.soc-lbl{display:block;font-size:12.5px;font-weight:700;color:var(--text-dim);margin:10px 0 4px}
+.soc-u{display:flex;align-items:center;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:0 12px}.soc-u span{color:var(--text-dim);font-weight:700}
+.soc-u input,.soc-in{width:100%;box-sizing:border-box;border:0;background:transparent;color:var(--text);font:inherit;padding:11px 4px;outline:none}
+.soc-in{border:1px solid var(--border);border-radius:12px;background:var(--surface-2);padding:11px 12px;resize:vertical}
+.soc-sw{display:flex;gap:10px;align-items:flex-start;margin:14px 0 4px;cursor:pointer}.soc-sw input{margin-top:3px;width:18px;height:18px;flex:0 0 auto}.soc-sw span{display:flex;flex-direction:column}.soc-sw small{color:var(--text-dim);font-size:12.5px}
+.soc-ok{margin:8px 0 10px;padding-left:18px;color:var(--text-dim);font-size:12.5px;line-height:1.5}
+.soc-erro{color:var(--danger-soft,#f87171);font-size:13px;min-height:1em;margin:6px 0}
+.soc-modal h3{margin-top:0}
+.soc-pf{display:flex;align-items:center;gap:14px;margin-bottom:12px}.soc-pf h3{margin:0}.soc-pf small{display:block;color:var(--text-dim);font-size:12.5px;margin-top:2px}.soc-pf .soc-priv{margin:4px 0 0}
+.soc-rodape{display:flex;justify-content:space-between;margin-top:12px}
+.soc-coms{max-height:50vh;overflow-y:auto}.soc-com{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border)}.soc-com>div{flex:1;min-width:0}.soc-com small{color:var(--text-mute);font-size:11.5px}.soc-com p{margin:2px 0 0;font-size:13.5px;line-height:1.45;word-break:break-word}
+.soc-novo{display:flex;gap:8px;align-items:flex-end;margin-top:10px}.soc-novo textarea{flex:1;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;padding:10px;resize:none}.soc-novo .btn{width:auto}
+.soc-escolha{max-height:40vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.soc-op{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--border);border-radius:12px;cursor:pointer}.soc-op span{display:flex;flex-direction:column}.soc-op small{color:var(--text-dim);font-size:12px}
+.soc-op:has(input:checked){border-color:var(--primary)}
+.soc-rota{margin:10px 0 0;padding:10px;border-radius:12px;background:var(--surface-2)}
+.soc-rota svg{display:block;width:100%;height:150px}
+.soc-rota polyline{fill:none;stroke:var(--primary);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.soc-rota figcaption{font-size:11px;color:var(--text-mute);margin-top:4px;text-align:center}
+.soc-rota-op{margin:8px 0 2px;padding:10px 12px;border:1px solid var(--border);border-radius:12px}
+.soc-rota-op select{margin-top:6px;width:100%;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font:inherit}
+.soc-modal input[type=checkbox],.soc-modal input[type=radio],#cfg-vista input[type=checkbox]{accent-color:var(--primary)}`;
+document.head.appendChild(s); })();
+Object.assign(window, { socUiMais, socUiRotaOp, socRotaForma, socTrackDe, socLimpaSeguindo, socUsuarioValido, MTC, socUid, socCarregar, socCriarPerfil, socDefinirPrivado, socBuscar, socVerPerfil, socSeguir, socDeixarDeSeguir, socAceitar, socRemoverSeguidor,
+  socBloquear, socDesbloquear, socListas, socResumoAtividade, socCompartilhar, socFeed, socCurtir, socComentarios, socComentar, socApagarComentario, socApagarPost, socApagarTudo,
+  socAbrir, socRender, socAbrirPerfil, socEditarPerfil, socUiSalvarPerfil, socUiBuscar, socUiSeguir, socUiDeixar, socUiAceitar, socUiRemover, socUiBloquear, socUiCurtir, socUiApagarPost,
+  socUiComentarios, socUiComentar, socUiApagarCom, socUiEscolherAtividade, socUiPublicar, socUiBloqueados, socUiSairDaComunidade, socUiPrivado, socNormUsuario, socAtualizarNivel });
+// ============================================================================================
+// RC 30 — Cartão da atividade: esconder o início e o fim do percurso + acabamento das Configurações.
+// 1) Cartão (Central de compartilhamento, que já desenha o card no aparelho, com foto da galeria opcional e
+//    o percurso importado de GPX/FIT/TCX): nova opção "Esconder início e fim do percurso" — 200 m por padrão,
+//    500 m ou não esconder. O corte é feito na cópia usada pelo desenho; o registro guardado não muda.
+//    O card continua sem mapa de verdade (fundo "mapa ilustrativo"): nenhum serviço de mapas é chamado e
+//    nenhuma coordenada sai do aparelho. A foto da galeria é usada só no aparelho, nunca enviada.
+// 2) Configurações: as linhas antigas vinham com dois estilos misturados (texto na cor de destaque e texto
+//    normal; botões grandes ao lado de linhas; ícones de emoji que não existem no conjunto de ícones e viravam
+//    um círculo vazio). Agora: mesma tipografia, mesma altura e ícones de linha em todas as linhas.
+// ============================================================================================
+function mtcCortaRota(tr, m){
+  try{
+    if(!Array.isArray(tr) || tr.length < 3 || !(m > 0)) return tr;
+    const dist = (a, b)=>{ const R = 6371000, r = Math.PI/180; const dl = (b[0]-a[0])*r, dg = (b[1]-a[1])*r; const h = Math.sin(dl/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2; return 2*R*Math.asin(Math.sqrt(h)); };
+    let i0 = 0, acc = 0; while(i0 < tr.length - 1 && acc < m){ acc += dist(tr[i0], tr[i0+1]); i0++; }
+    let i1 = tr.length - 1; acc = 0; while(i1 > i0 && acc < m){ acc += dist(tr[i1-1], tr[i1]); i1--; }
+    const P = tr.slice(i0, i1 + 1); return P.length >= 2 ? P : tr.slice(0, 0);
+  }catch(e){ return tr; }
+}
+function mtcCorte(){ const v = +_mtsPref('corte', '200'); return [0, 200, 500].includes(v) ? v : 200; }
+(function(){
+  const _p = window.mtsAplicaPrivacidade; if(typeof _p !== 'function') return;
+  window.mtsAplicaPrivacidade = function(d, o){
+    const c = _p.apply(this, arguments);
+    try{ if(c && Array.isArray(c.rota) && c.rota.length > 1){ const m = mtcCorte(); if(m) c.rota = mtcCortaRota(c.rota, m); } }catch(e){}
+    return c;
+  };
+})();
+function mtcCorteEscolhe(m){ _mtsSalvaPref('corte', String(m)); document.querySelectorAll('#mtc-corte button').forEach(b=>{ const on = +b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); mtsDesenhaPrev(); }
+mtGancho('mtsAbrir', { depois(d){
+  try{
+    const mi = $('modal-inner'); if(!mi || !d || !(d.rota && d.rota.length > 1) || $('mtc-corte')) return;
+    const ref = mi.querySelector('.mts-acoes'); if(!ref) return;
+    const m = mtcCorte();
+    const box = document.createElement('div');
+    box.innerHTML = `<div class="mts-sec">Esconder início e fim do percurso</div><div class="mts-chips" id="mtc-corte" role="radiogroup" aria-label="Esconder início e fim do percurso">${[[200,'200 m'],[500,'500 m'],[0,'Não esconder']].map(([v,l])=>`<button type="button" role="radio" data-m="${v}" aria-checked="${v===m}" class="${v===m?'on':''}" onclick="mtcCorteEscolhe(${v})">${l}</button>`).join('')}</div>
+      <div class="mts-nota">Corta o desenho perto da largada e da chegada para não mostrar onde você mora ou trabalha. O card não usa mapa real e não leva coordenadas.</div>`;
+    ref.before(box);
+  }catch(e){ console.log('cartão (percurso):', e); }
+}});
+
+// ---------- Configurações: ícones de linha no lugar de emojis sem ícone ----------
+const MTC_LINHA_ICO = {
+  pessoa:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
+  gente:'<path d="M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19"/><circle cx="10" cy="8" r="3.5"/><path d="M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3.5 3.5 0 0 1 0 6.8"/>',
+  carta:'<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>',
+  bloq:'<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+  lixo:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
+  balao:'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/>',
+  grafico:'<path d="M4 19h16M7 16l4-5 3 3 5-7"/>',
+  doc:'<path d="M7 3.5h7l4 4V20.5H7z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/>',
+  troca:'<path d="M4 9h13l-3-3M20 15H7l3 3"/>', sair:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h9"/>'
+};
+const _mtcIco = k=>`<svg class="ico cfg-ico" viewBox="0 0 24 24" aria-hidden="true">${MTC_LINHA_ICO[k]}</svg>`;
+const MTC_ICO_LINHAS = [
+  ['#cfg-social [onclick="mtsAbrir()"], #cfg-social [onclick="socAbrir()"]', 'gente'], ['#cfg-social [onclick="socEditarPerfil()"]', 'pessoa'],
+  ['#cfg-social [onclick*="pedidos"]', 'carta'], ['#cfg-social [onclick*="pessoas"]', 'gente'], ['#cfg-social [onclick="socUiBloqueados()"]', 'bloq'],
+  ['#cfg-social [onclick="socUiSairDaComunidade()"]', 'lixo'], ['#cfg-persona-row', 'balao'], ['#cfg-progresso-row', 'grafico'],
+  ['#cfg-l-dados [onclick="arqRelatorio()"]', 'doc'], ['#cfg-l-dados #pf-pdf-plano', 'doc']
+];
+function mtcIconesCfg(){
+  try{
+    MTC_ICO_LINHAS.forEach(([sel, k])=>{ document.querySelectorAll(sel).forEach(r=>{
+      if(r.dataset.mtcIco === k) return;
+      const primeiro = r.firstElementChild; if(!primeiro) return;
+      if(primeiro.tagName === 'SPAN' || primeiro.tagName === 'I'){ primeiro.outerHTML = _mtcIco(k); r.dataset.mtcIco = k; }
+    }); });
+    // os botões antigos (Trocar plano, Troca rápida…) viram linhas com ícone, como as outras
+    document.querySelectorAll('#cfg-l-treino > .btn').forEach(b=>b.classList.add('cfg-linha-bt'));
+  }catch(e){}
+}
+mtGancho('renderProfile', { depois(){ setTimeout(mtcIconesCfg, 0); } });
+if(typeof window.cfgRender === 'function'){ const _cr = window.cfgRender; window.cfgRender = function(){ const r = _cr.apply(this, arguments); setTimeout(mtcIconesCfg, 0); setTimeout(mtcIconesCfg, 400); return r; }; }
+if(typeof window.cfgSocial === 'function'){ const _cs = window.cfgSocial; window.cfgSocial = async function(){ const r = await _cs.apply(this, arguments); mtcIconesCfg(); return r; }; }
+(function(){ if(document.getElementById('rc30-cfg-css')) return; const s = document.createElement('style'); s.id = 'rc30-cfg-css';
+s.textContent = `
+/* cartão da modalidade (Configurações › Treino e plano): em tela estreita o nome passava por baixo do botão
+   "→ Corrida". Agora, se não couber, o botão desce para a linha de baixo */
+.mod-current{flex-wrap:wrap;row-gap:10px}
+.mod-current > div[style*="flex"]{min-width:min-content!important}
+.mod-current > .btn{margin-left:auto;flex-shrink:0}
+/* uma tipografia e uma altura para todas as linhas das Configurações (tema claro e escuro) */
+#cfg-vista .cfg-lista > .list-row,#cfg-vista #cfg-social > .list-row,#cfg-vista .cfg-lista .pf-av .list-row{color:var(--text)!important;font-weight:600;font-size:15px;padding:13px 16px;gap:12px;align-items:center}
+#cfg-vista .cfg-lista > .list-row.danger,#cfg-vista #cfg-social > .list-row.danger,#cfg-vista .pf-av .list-row.danger{color:var(--danger-soft,#e5484d)!important}
+#cfg-vista .cfg-lista .list-row > .ico,#cfg-vista .cfg-lista .list-row > svg.cfg-ico,#cfg-vista .cfg-lista .list-row > span:first-child:not(:only-child){color:var(--primary);flex:0 0 20px;width:20px;height:20px}
+#cfg-vista svg.cfg-ico{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#cfg-vista .cfg-lista > .btn.cfg-linha-bt{font-size:15px;font-weight:600;gap:12px;padding:13px 16px;min-height:52px;text-align:left;justify-content:flex-start}
+#cfg-vista .cfg-lista > .btn.cfg-linha-bt .ico{color:var(--primary)}
+#cfg-vista .pf-toggle-row{padding:12px 16px!important;gap:12px}
+#cfg-vista .pf-toggle-row b{font-size:15px}
+#cfg-vista .cfg-val{font-weight:500}
+#cfg-vista .cfg-lista > .card{box-shadow:none}`;
+document.head.appendChild(s); })();
+Object.assign(window, { mtcCortaRota, mtcCorte, mtcCorteEscolhe, mtcIconesCfg });

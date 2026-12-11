@@ -1,3 +1,43 @@
+# MetaTreino 2027 RC 30.1 — correções da auditoria final (sem funções novas)
+
+Detalhes: `RELATORIO-RC30.1.md`. Regras do Firestore: sem mudança.
+1. Relatório em PDF: as datas voltaram a aparecer (saíam "[object Object]").
+2. Meta Assistente: a oferta de subir o nível do plano mostra o nível certo (dizia "Novato").
+3. XP: corrida registrada à mão e complementada pelo arquivo do relógio não "empurra" mais o horário do treino; uma segunda corrida no mesmo dia volta a contar.
+4. Sair da comunidade retira também as curtidas em publicações antigas.
+
+---
+
+# MetaTreino 2027 RC 30 — Comunidade segura de verdade, dois treinos no mesmo dia e percurso com privacidade
+
+Parte nova `99999-rc30-d-cartao-visual.js`; mudanças em `99999-rc292-c-social.js` e `99998-rc291-evolucao.js`. `app.js`, `index.html` e `service-worker.js`: só a versão. Regras: o bloco da Comunidade passa a ser `firestore.rules.social-rc30` (o da RC 29.2 não deve ser publicado). As outras regras não mudam. Como ligar: `COMUNIDADE-ATIVACAO.md`. Detalhes: `RELATORIO-RC30.md`.
+
+1. **Bloqueio vale no servidor:** quem você bloqueia não consegue mais ler suas publicações nem por consulta direta ao banco (antes, num perfil público, conseguia). O bloqueio é gravado de uma vez só.
+2. **Busca pelo @ exato** (a lista de perfis não pode mais ser varrida). @ reservados (admin, metatreino, suporte, oficial…) e mal formados são recusados.
+3. **Limites no servidor:** 1 publicação por minuto e 1 comentário a cada 5 segundos por conta, conferidos pelo horário do servidor; consultas com tamanho máximo.
+4. **Feed em páginas** de 15, com "Carregar mais".
+5. **Sair da comunidade / excluir conta** apaga também os seus comentários e curtidas nas publicações dos outros; quem seguia você não fica com referência quebrada. Trocar de conta no mesmo aparelho não mostra mais as listas da conta anterior.
+6. **XP:** musculação + corrida no mesmo dia, duas corridas de verdade, dois treinos de musculação separados — todos contam. Treino interrompido e retomado, dividido em pedaços ou registrado à mão e importado continua contando uma vez; horários sobrepostos não somam.
+7. **Percurso com privacidade:** no cartão de imagem, "Esconder início e fim do percurso" (200 m por padrão). Na Comunidade, opção desmarcada "Incluir o desenho do percurso" — vai só o traçado, sem mapa e sem coordenadas, com início e fim cortados.
+8. **Visual:** Configurações com ícones e texto uniformes (alguns ícones apareciam como círculo vazio); o nome da modalidade não fica mais por baixo do botão de trocar em telas de 360–375 px.
+
+---
+
+# MetaTreino 2027 RC 29.2 — Configurações, Perfil organizado, Comunidade e XP íntegro
+
+Partes novas `99999-rc292-a-conquistas.js`, `99999-rc292-b-perfil.js`, `99999-rc292-c-social.js`; ajustes em `99998-rc291-evolucao.js`. `app.js`, `index.html` e `service-worker.js`: só a versão. Regras do Firestore: as atuais não mudam; a Comunidade precisa do bloco NOVO `firestore.rules.social-rc292` (sem ele, a Comunidade fica desligada e nada vaza). Detalhes em `RELATORIO-RC292.md`.
+
+1. **Configurações (engrenagem no Perfil):** tudo o que ajusta o app em 8 categorias — Conta, Treino e plano, Aparência, Sons e vibração, Meta Assistente, Privacidade e comunidade, Seus dados, Ajuda e sobre. As opções são as mesmas de antes, só mudaram de lugar. Voltar do Android funciona.
+2. **Perfil enxuto:** foto e nome, comunidade (publicações · seguidores · seguindo), nível e atributos. Sem opções e sem peso.
+3. **Peso no Progresso:** bloco "Peso e corpo" (peso, IMC, registrar, pesagens, meta de peso com previsão, fotos). A meta de peso aparece uma vez só.
+4. **Sem duplicação:** conquistas só em Desafios; "personalizar início/progresso" só em Configurações; atalho de conquistas e de biblioteca saíram do Perfil.
+5. **Comunidade:** seguir, perfil privado (padrão) ou público, aprovar pedidos, compartilhar a atividade que você escolher (só o resumo — nada de peso, carga ou esforço), feed, curtir, comentar, remover seguidor e bloquear.
+6. **XP íntegro:** sem teto de nível (parava no 200) e títulos depois do 40 (Mítico, Titã, Imortal, Eterno); dividir um treino em vários registros ou registrar 1 série não rende XP a mais; marcos que repetiam um troféu saíram; o bônus "plano cumprido" usa o plano daquela semana.
+7. **Conquistas:** cada uma mostra o XP; as bloqueadas abrem com condição, progresso e quanto falta (antes não abriam).
+8. **Balão do assistente** some dentro de Configurações e Comunidade (cobria valores das listas).
+
+---
+
 # MetaTreino 2027 RC 29.1 — inteligência coerente, previsão de metas e Evolução (XP, nível e atributos)
 
 Partes novas `99996-rc291-inteligencia.js`, `99997-rc291-metas.js` e `99998-rc291-evolucao.js`. `app.js`, `index.html` e `service-worker.js`: só a versão. Detalhes em `RELATORIO-RC291.md`. Regras do Firestore: nada muda. Nenhum dado novo é gravado no Firebase.
