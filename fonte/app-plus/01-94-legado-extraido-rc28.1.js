@@ -277,7 +277,7 @@ function openExerciseSheet(name, idKey, opts){
 }
 function openExercise(name){ openExerciseSheet(name); }
 // Sem vídeo: aviso discreto + busca no YouTube SÓ se o aluno tocar no botão. As instruções em texto
-// continuam logo abaixo. Uma única função serve Treinos, Biblioteca e Vetor.
+// continuam logo abaixo. Uma única função serve Treinos, Biblioteca e Meta Assistente.
 function exBuscaYoutube(nome){ return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(String(nome||'').trim() + ' como fazer execução correta'); }
 function exSemVideoHtml(ex, grupo, v){
   const outro = v && v.url && !v.id;   // o treinador cadastrou um link que não é vídeo do YouTube
@@ -3047,7 +3047,7 @@ window.openVideoAdmin = async function(){
   finally{ const i = EX_BANK.indexOf(extra); if(i>=0) EX_BANK.splice(i,1); }
 };
 
-// ---- Vetor ----
+// ---- Meta Assistente ----
 function caliAnalise(){
   if(!temCali()) return 'Você está na musculação tradicional. Se quiser treinar calistenia, troque em Perfil → Modalidade (seu histórico continua). 🤸';
   const st = state.modules.lift.setup; const nr = caliNivelReal();
@@ -3391,7 +3391,7 @@ window.addSet = function(){
   }catch(e){}
   return r;
 };
-// Vetor: plano de retomada usa o mesmo estado
+// Meta Assistente: plano de retomada usa o mesmo estado
 analiseRetomada = function(){
   const est = estadoTreino();
   const c = contextoAluno();
@@ -3477,7 +3477,7 @@ renderHomeSmart = function(){
 
 // =====================================================================
 // 20. FEEDBACK DOS ALUNOS (Beta 13)
-// Verificado: os alunos enviam mensagens pelo Vetor (“quero mandar uma sugestão”,
+// Verificado: os alunos enviam mensagens pelo Meta Assistente (“quero mandar uma sugestão”,
 // frases como “seria legal se…”, e perguntas que o assistente não soube responder). A seção
 // do painel mostra essas mensagens — então foi mantida, com nome e explicação claros, e o
 // atalho “Enviar sugestão” ficou visível no assistente (sem formulário novo).
@@ -3489,7 +3489,7 @@ MA_ANSWERS.enviar_sugestao = function(){
 if(!MA_SUGGESTIONS.some(s=>s.key==='enviar_sugestao')) MA_SUGGESTIONS.push({lbl:'✉️ Enviar sugestão', key:'enviar_sugestao'});
 (function(){
   const row = [...document.querySelectorAll('#scr-admin .list-row')].find(r=>/Feedback dos alunos/.test(r.textContent));
-  if(row){ const sp = row.querySelector('span'); if(sp) sp.textContent = 'Mensagens dos alunos'; row.title = 'Sugestões, problemas e perguntas enviadas pelo Vetor'; }
+  if(row){ const sp = row.querySelector('span'); if(sp) sp.textContent = 'Mensagens dos alunos'; row.title = 'Sugestões, problemas e perguntas enviadas pelo Meta Assistente'; }
 })();
 const _openSuggestionsB13 = openSuggestions;
 window.openSuggestions = async function(){
@@ -3498,7 +3498,7 @@ window.openSuggestions = async function(){
     const h3 = document.querySelector('#modal-inner h3');
     if(h3 && /Feedback/.test(h3.textContent)){
       h3.textContent = '💬 Mensagens dos alunos';
-      h3.insertAdjacentHTML('afterend', `<p class="mt-muted" style="margin:4px 0 10px;font-size:12px">Chegam pelo Vetor: sugestões (“quero mandar uma sugestão” ou o atalho ✉️), relatos de problema e perguntas que ele não soube responder.</p>`);
+      h3.insertAdjacentHTML('afterend', `<p class="mt-muted" style="margin:4px 0 10px;font-size:12px">Chegam pelo Meta Assistente: sugestões (“quero mandar uma sugestão” ou o atalho ✉️), relatos de problema e perguntas que ele não soube responder.</p>`);
     }
   }catch(e){}
   return r;
@@ -4304,7 +4304,7 @@ function rOfertaNivel(motor, para, res, motivo){
   if(motor.ofertaNivel === para) return;
   if(typeof evoPodeOferecer === 'function' && !evoPodeOferecer('run', para)){ res.motivo = (res.motivo?res.motivo+'; ':'') + 'próximo nível disponível, mas você preferiu continuar como está'; return; }
   motor.ofertaNivel = para; motor.ofertaMotivo = motivo || ''; motor.ofertaEm = Date.now();
-  res.mudou = (res.mudou?res.mudou+'; ':'') + `pronto para ${RN_NOME[para]} — o Vetor vai perguntar se você quer avançar`;
+  res.mudou = (res.mudou?res.mudou+'; ':'') + `pronto para ${RN_NOME[para]} — o Meta Assistente vai perguntar se você quer avançar`;
 }
 // aplica a subida (mesmas mudanças que o motor fazia sozinho), a partir de "desde" (início da semana seguinte)
 function rAplicarNivel(motor, para, desde){
@@ -4315,7 +4315,7 @@ function rAplicarNivel(motor, para, desde){
   delete motor.ofertaNivel; delete motor.ofertaMotivo; delete motor.ofertaEm;
 }
 function rEstagioTxt(i){ const e = RUN_EST[i]; return !e ? '' : e.rep ? `${e.rep}× (${e.corre} min correndo + ${e.anda} min caminhando)` : `${e.cam} min de caminhada ativa`; }
-// critérios para subir de nível (também usados pelo Vetor para explicar "quando avançar")
+// critérios para subir de nível (também usados pelo Meta Assistente para explicar "quando avançar")
 function rCriteriosNivel(ctx, motor){
   const nv = motor.nivel; const p = rPerfil(ctx); const ref = rReferencia(ctx);
   const runs8 = rCorridas(ctx).filter(r=>r.at >= ctx.agora - 56*DIA_MS);
@@ -5830,12 +5830,12 @@ Object.assign(window, { openSpecialTrophy, saReviverHistoria, openMinhaConquista
 
 // =====================================================================
 // 29. AJUSTES DA BETA 18
-//   a. balão do Vetor: cada aviso aparece uma vez, por alguns segundos
+//   a. balão do Meta Assistente: cada aviso aparece uma vez, por alguns segundos
 //   b. mural e logo: enquadramento, prévias no tamanho real e proporções recomendadas
 //   c. anotações automáticas do dia no calendário (calculadas, sem gravar nada novo)
 // =====================================================================
 
-// ---------- a. balão do Vetor ----------
+// ---------- a. balão do Meta Assistente ----------
 // Antes: o balão voltava a cada troca de aba (a função roda em toda navegação), ficando quase fixo.
 // Agora: cada aviso aparece UMA vez por alguns segundos e some; o botão continua colorido e, ao tocar,
 // o assistente abre começando pelo aviso.
@@ -7342,7 +7342,7 @@ function pfGruposStatus(){
 mtGancho('renderProfile', { depois(){
   try{ pfGruposInit(); pfGruposStatus(); }catch(e){ console.log('perfil grupos', e); }
 }});
-// abrir um item do Perfil por outro caminho (ex.: Vetor) abre o grupo dele
+// abrir um item do Perfil por outro caminho (ex.: Meta Assistente) abre o grupo dele
 function pfAbrirGrupoDe(id){ const el = $(id); const d = el && el.closest('details.pf-grp'); if(d) d.open = true; }
 Object.assign(window, { pfGruposInit, pfAbrirGrupoDe });
 
@@ -9595,7 +9595,7 @@ setTimeout(()=>a11yVarrer(), 1500);
 Object.assign(window, { a11yVarrer });
 // ---------- 33. PRIMEIRO ACESSO: CONTROLE DE ACESSO, CADASTRO EM ETAPAS, TEMA, ÍCONES (Beta 38) ----------
 // 1. Controle de acesso. O cadastro inicial só termina com o questionário respondido E o primeiro plano
-//    criado. Até lá nenhuma aba, atalho ou comando do Vetor leva para dentro do app. A checagem
+//    criado. Até lá nenhuma aba, atalho ou comando do Meta Assistente leva para dentro do app. A checagem
 //    fica na lógica (goTab, showScreen, openAssistant, maAsk, maAskText, maTryCommand), não só no botão:
 //    um chamado direto pelo console ou por um link interno também esbarra nela.
 //    Continua livre antes de terminar: escolher o tema, o Painel ADM (admin) e sair da conta.
@@ -9612,7 +9612,7 @@ Object.assign(window, { a11yVarrer });
 
 const CAD_TELAS_APP = ['scr-home','scr-sessions','scr-library','scr-plan','scr-challenges','scr-perf','scr-history','scr-profile','scr-runlog'];
 const CAD_TELAS = ['scr-quiz','scr-pick','scr-setup-lift','scr-setup-run'];
-const CAD_MSG = 'O Vetor fica disponível assim que você concluir o cadastro inicial. Ele usa as suas respostas e o seu plano para responder.';
+const CAD_MSG = 'O Meta Assistente fica disponível assim que você concluir o cadastro inicial. Ele usa as suas respostas e o seu plano para responder.';
 
 function cadastroPronto(){
   try{
@@ -9665,7 +9665,7 @@ mtGancho('showScreen', { depois(id){
 const _openAssistantCad = window.openAssistant;
 window.openAssistant = function(){
   if(cadBloqueado()){
-    $('modal-inner').innerHTML = `<h3>Vetor</h3><p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 16px">${CAD_MSG}</p><button class="btn btn-primary btn-block" onclick="closeModal()">Continuar o cadastro</button>`;
+    $('modal-inner').innerHTML = `<h3>Meta Assistente</h3><p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 16px">${CAD_MSG}</p><button class="btn btn-primary btn-block" onclick="closeModal()">Continuar o cadastro</button>`;
     $('modal-back').classList.add('on');
     return;
   }
@@ -10564,7 +10564,7 @@ document.addEventListener('input', e=>{ if(e.target && e.target.classList && e.t
 mtGancho('showScreen', { depois(){ setTimeout(()=>document.querySelectorAll('.nr-wrap > input').forEach(nrCampoVazio), 0); }});
 Object.assign(window, { nrAbrir, nrFechar, nrConfirmar, nrLimpar, nrDigitar, nrRegua, nrConfig });
 // ---------- 35. META ASSISTENTE: EVOLUÇÃO DE NÍVEL, PREPARAÇÃO PARA PROVAS E BOAS-VINDAS (Beta 39) ----------
-// 1. Evolução de nível. O app não sobe o nível sozinho: quando os critérios são cumpridos, o Vetor
+// 1. Evolução de nível. O app não sobe o nível sozinho: quando os critérios são cumpridos, o Meta Assistente
 //    pergunta (balão + cartão no Início + conversa). "Aceitar" aplica pela lógica real do app; "Continuar como
 //    está" mantém tudo e a mesma oferta só volta depois de um tempo (6 semanas; 12 na segunda recusa...).
 //    Dá para mudar de ideia pedindo ao assistente ("quero subir de nível").
@@ -10936,7 +10936,7 @@ function maBoasVindasTexto(){
     planos.push(`<b>${nome}</b>${nivel?` (nível ${nivel})`:''}${dias?`, ${st.days} dias por semana (${dias})`:''}`);
   });
   const prova = ((state.modules.run||{}).setup||{}).raceDate;
-  return `Olá, <b>${maName()}</b>! 👋 Eu sou o Vetor e vou te acompanhar a partir de agora.<br><br>`
+  return `Olá, <b>${maName()}</b>! 👋 Eu sou o Meta Assistente e vou te acompanhar a partir de agora.<br><br>`
     + `Vi que seu objetivo é <b>${G[p.goal] || 'evoluir com constância'}</b> e montamos seu plano de ${planos.join(' e ') || 'treino'}.${prova?` Também anotei sua prova em ${new Date(prova+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'})}: vou te orientando conforme ela chegar.`:''}<br><br>`
     + `O que eu faço por você: acompanho cada treino registrado, ajusto o plano quando algo pesa ou fica fácil, aviso quando for hora de subir de nível (a decisão é sempre sua) e respondo dúvidas. Também dá para registrar coisas por aqui, como "pesei 70 kg".<br><br>`
     + `Para começar: registre o primeiro treino com calma, cargas leves e foco na técnica. 💪`;
@@ -10944,7 +10944,7 @@ function maBoasVindasTexto(){
 const _maNudgeEvo = window.maNudge;
 window.maNudge = function(){
   try{
-    if(maPrecisaBoasVindas()) return { text:`👋 Olá, ${maName()}! Sou o Vetor. Toque para conhecer seu plano.`, tone:'curio', dica:{ completa: maBoasVindasTexto(), boasVindas:true } };
+    if(maPrecisaBoasVindas()) return { text:`👋 Olá, ${maName()}! Sou o Meta Assistente. Toque para conhecer seu plano.`, tone:'curio', dica:{ completa: maBoasVindasTexto(), boasVindas:true } };
     const pa = provaAviso(); if(pa) return pa;
     const pp = provaPosAviso(); if(pp) return pp;
     evoAtualizar();
@@ -11034,7 +11034,7 @@ const MT_RECURSOS = {
   relatorio:      { nome:'Relatório completo de evolução', txt:'Relatório em PDF com gráficos de volume, cargas, quilômetros, ritmo, peso e conquistas.' },
   inicioCompleto: { nome:'Personalização completa do Início e do Progresso', txt:'Escolher bloco por bloco o que aparece no Início e em Progresso e arrastar para mudar a ordem.' },
   temas:          { nome:'Todos os temas', txt:'Os 10 temas do app. No Básico ficam Brasa (escuro) e Areia (claro).' },
-  assistente:     { nome:'Vetor completo', txt:'Análises da sua evolução, aviso de subir de nível, sugestões no dia a dia, orientação para as provas e comandos que ajustam o plano.' },
+  assistente:     { nome:'Meta Assistente completo', txt:'Análises da sua evolução, aviso de subir de nível, sugestões no dia a dia, orientação para as provas e comandos que ajustam o plano.' },
   clima:          { nome:'Cenário e dicas pelo clima', txt:'O desenho do Início e as dicas de treino acompanham o tempo de agora (usa sua localização).' }
 };
 const TEMAS_GRATIS = ['zepp', 'areia'];   // um escuro e um claro
@@ -11094,7 +11094,7 @@ function openPlanos(){
       ${L('Troca inteligente de exercícios e favoritos', true, true)}
       ${L('Histórico de treinos e evolução', true, true)}
       ${L('Desafios, conquistas, metas e provas', true, true)}
-      ${L('Vetor', 'dúvidas e treino do dia', 'análises e avisos proativos')}
+      ${L('Meta Assistente', 'dúvidas e treino do dia', 'análises e avisos proativos')}
       ${L('Biblioteca completa de exercícios', false, true)}
       ${L('Plano alimentar personalizado (com PDF)', false, true)}
       ${L('PDF dos treinos e relatório detalhado de evolução', false, true)}
@@ -11343,11 +11343,11 @@ window.loadWeather = function(){
 const _cenaClimaB40 = window._cenaClima;
 window._cenaClima = function(){ if(!mtTem('clima')) return null; return _cenaClimaB40.apply(this, arguments); };
 
-// ---------- 10. Vetor: o mesmo assistente, com recursos conforme o plano ----------
+// ---------- 10. Meta Assistente: o mesmo assistente, com recursos conforme o plano ----------
 const MA_KEYS_PREMIUM = new Set(['analise_mes','cargas','consistencia','corrida_analise','retomada','evolucao','analise_semana','_correndobem','_treinandobem',
   'plano_alimentar','run_desenvolve','run_carga','run_avancar','run_ritmos','cali_analise','prova','calorias']);
 function maRespostaPremium(oQue){
-  return `⭐ ${oQue || 'Essa análise'} faz parte do <b>Vetor completo</b>, do plano Premium.<br><br>`
+  return `⭐ ${oQue || 'Essa análise'} faz parte do <b>Meta Assistente completo</b>, do plano Premium.<br><br>`
     + `No plano Básico eu continuo te ajudando com: dúvidas sobre o app, o seu treino de hoje e o plano da semana, como fazer os exercícios do seu treino, registrar peso, atividades e dores, e orientações básicas.<br><br>`
     + `<button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeAssistant();setTimeout(()=>mtPremiumAviso('assistente'),220)">Conhecer o Premium</button>`;
 }
@@ -16476,7 +16476,7 @@ window._cenaHora = function(){ const h = new Date().getHours(); return h>=5 && h
 // 4) tempo da atividade avulsa usa o seletor do app (números), não o teclado de texto
 try{ if(typeof NR_CAMPOS !== 'undefined') NR_CAMPOS['act-min'] = { tipo:'dur', tit:'Tempo', h:false, maxMin:600 }; }catch(e){}
 
-// 5) resposta atrasada do Vetor não passa por cima de outra janela (ex.: "Limpar a conversa?")
+// 5) resposta atrasada do Meta Assistente não passa por cima de outra janela (ex.: "Limpar a conversa?")
 const _maRefreshB48 = window.maRefreshThread;
 window.maRefreshThread = function(){
   const mb = $('modal-back');
@@ -18180,7 +18180,7 @@ Object.assign(window, { nutriDiaEnergia, enSessoesDoDia, enSessaoKcal, enResumoH
 // Como entra no app (nada de sistema paralelo):
 //   • corrida, caminhada e bike → state.modules.run.history (o mesmo lugar do registro manual), com os
 //     campos de sempre (duration, distance, pace, activity) + "imp" com o que o arquivo trouxe a mais;
-//     daí seguem para histórico, gráficos, recordes, conquistas, calorias do dia e Vetor.
+//     daí seguem para histórico, gráficos, recordes, conquistas, calorias do dia e Meta Assistente.
 //   • musculação → state.modules.lift.history + state.progress (as séries confirmadas pelo aluno), com
 //     recordes pelas mesmas regras do registro manual. Sem séries no arquivo, só duração, FC e calorias.
 // Privacidade e armazenamento: na nuvem vão só números (resumo, parciais e uma série resumida de ~80
@@ -18484,7 +18484,7 @@ function openIntegracoes(){
   const log = (state.importLog || []).slice(-8).reverse();
   const ESP = { corrida:'🏃', caminhada:'🚶', bike:'🚴', musculacao:'🏋️', outro:'⌚' };
   mi.innerHTML = `<div id="integ-tela"><h3>⌚ Integrações e atividades</h3>
-    <p class="integ-p">Traga treinos do relógio, do ciclocomputador ou de outros apps. Eles entram no seu histórico, nos gráficos, nos recordes, nas calorias do dia e nas análises do Vetor.</p>
+    <p class="integ-p">Traga treinos do relógio, do ciclocomputador ou de outros apps. Eles entram no seu histórico, nos gráficos, nos recordes, nas calorias do dia e nas análises do Meta Assistente.</p>
     <label class="btn btn-primary btn-block integ-up"><input type="file" id="integ-arq" multiple hidden onchange="atvEscolheu(this)">📥 Importar atividade (GPX, TCX ou FIT)</label>
     <p class="integ-mini">Você não precisa saber o formato: o app reconhece sozinho. Até ${ATV_MAX_MB} MB por arquivo.</p>
     <details class="integ-sec"><summary>O que cada formato traz</summary>
@@ -18939,7 +18939,7 @@ mtGancho('renderPerf', { depois(){ cdRenderEntrada(); } });
 mtGancho('goTab', { depois(t){ if(t === 'perf') cdRenderEntrada(); } });
 try{ if(typeof PERF_BLOCOS !== 'undefined' && !PERF_BLOCOS.some(b=>b.k === 'cardio')){ PERF_BLOCOS.splice(PERF_BLOCOS.findIndex(b=>b.k === 'calendario'), 0, { k:'cardio', nome:'Cardio: corrida, caminhada e bike', desc:'gráficos das atividades (inclui as importadas)', sel:['#cd-entrada'] }); PERF_PADRAO.splice(0, PERF_PADRAO.length, ...PERF_BLOCOS.map(b=>b.k)); } }catch(e){}
 
-// ---------- 12. Vetor ----------
+// ---------- 12. Meta Assistente ----------
 function maAtividades(){
   try{
     if(typeof mtTem === 'function' && !mtTem('assistente')) return maRespostaPremium('A análise das suas atividades');
@@ -19670,7 +19670,7 @@ Object.assign(window, { _gfPainel, mtDiasChips });
 //     - mtVoltaReal(min): conquista "A Volta por Cima" (app.js chama esta função).
 //     - mtVoltaNoDia(dia, min): destaque "Voltou a treinar" do calendário (parte 14).
 //     - contextoAluno() ganha planFuturo, semanaInicio, pausaReal e diasSem da modalidade ativa:
-//       o card do Início, os avisos do Vetor (retorno_*) e o "Plano de retomada" deixam
+//       o card do Início, os avisos do Meta Assistente (retorno_*) e o "Plano de retomada" deixam
 //       de falar em pausa para conta nova, plano que ainda não começou ou registro antigo isolado.
 //     A base é a MESMA da retomada de cargas (estadoTreino / estadoTreinoCorrida / _retBase, parte 10):
 //     2+ dias com treino nas 6 semanas que terminaram na pausa. Nenhum sistema paralelo.
@@ -19742,7 +19742,7 @@ function mtVoltaNoDia(ini, minDias){
   }
   return null;
 }
-// o contexto do Início e do Vetor passa a saber da modalidade e da agenda
+// o contexto do Início e do Meta Assistente passa a saber da modalidade e da agenda
 (function(){
   const _ctx = window.contextoAluno; if(typeof _ctx !== 'function') return;
   window.contextoAluno = function(){
@@ -22959,7 +22959,7 @@ function piBasicoPadrao(){ state.inicioBasico = 'padrao'; saveData(); aplicaInic
 // 1. Isolamento entre contas no mesmo aparelho (tema, preferências locais, conversa, telas)
 //    CAUSA: o tema ficava numa chave única do aparelho (metatreino_theme) e a regra da Beta 38 dizia
 //    "o tema do aparelho nunca é trocado pelo da conta". Quem entrava com outro login herdava o tema
-//    de quem saiu. A conversa do Vetor também ficava numa chave única (corrigido no app.js:
+//    de quem saiu. A conversa do Meta Assistente também ficava numa chave única (corrigido no app.js:
 //    maThreadChave). Várias marcas locais (cartão do dia fechado, seções recolhidas, preferências do
 //    card de compartilhar, "nome no card") também eram do aparelho e não da pessoa.
 //    AGORA: o aparelho guarda de QUEM é cada preferência local (mt_conta_local). Mudou a conta → as
@@ -23018,7 +23018,7 @@ Object.assign(window, { mtLimpaLocalPessoal, mtContaLocalSaiu });
 //    7–8 virava "cansado". A conquista secreta "Nem a Preguiça" exigia só 3 dias seguidos e QUALQUER
 //    treino do histórico com esse "cansado" — então bastava marcar esforço 7 uma vez. Não era dado antigo
 //    nem mistura de contas: era a interpretação errada do esforço.
-//    AGORA: relato de cansaço é só o que a pessoa disse — "estou cansado(a)" ao Vetor
+//    AGORA: relato de cansaço é só o que a pessoa disse — "estou cansado(a)" ao Meta Assistente
 //    (state.relatosCansaco), "acordei cansado(a)" no sono, ou o "cansado/exausto" escolhido no registro
 //    antigo (antes da régua de esforço, sem rpe). E os 3 dias seguidos têm que vir DEPOIS do relato.
 // ===================================================================================================
@@ -24578,7 +24578,7 @@ Object.assign(window, { mtEdicaoEntra, mtEdicaoSai, mtEdicaoRemove, mtEdicaoDesf
 // 86. RC 11 — Atualização 3: motor de orientações (local, determinístico, sem API)
 // ---------------------------------------------------------------------
 // Não é uma IA de conversa: são regras explícitas e contas simples sobre os registros do aluno.
-// Uma fonte única — mtMotor() — usada pelo Início (cartão de sugestão), pelo Vetor
+// Uma fonte única — mtMotor() — usada pelo Início (cartão de sugestão), pelo Meta Assistente
 // ("Recuperação e treino", "Análise da corrida") e pela semana (extras). Assim as telas não se contradizem.
 //
 // O que ele REAPROVEITA (não recalcula de outro jeito):
@@ -24787,7 +24787,7 @@ function mtMotorCorrida(){
   return { km7, km3, volumePico, ritmo, n: runs.length };
 }
 
-// ---------- respostas (Vetor) ----------
+// ---------- respostas (Meta Assistente) ----------
 const MOT_ICO = { atencao:'⚠️', info:'ℹ️', positivo:'📈' };
 function mtMotorHTML(filtro){
   const M = mtMotor(); const L = M.sinais.filter(filtro || (()=>true));

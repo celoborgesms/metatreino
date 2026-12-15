@@ -1,5 +1,5 @@
 // ============================================================================================
-// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Vetor.
+// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Meta Assistente.
 // Auditoria com 13 alunos simulados (testes/rc291-auditoria.py) mostrou, no código real da RC 29:
 //  P1. "Posso aumentar a carga?" respondia sempre a mesma regra de livro, sem olhar os registros — inclusive para
 //      quem estava exausto, estagnado, em retomada ou com prontidão baixa (contradizia a janela de registro).

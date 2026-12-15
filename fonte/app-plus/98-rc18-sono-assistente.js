@@ -1,12 +1,12 @@
 // =====================================================================
-// 98. RC 18 — Etapa 4: personalidades e integração do Vetor (RC 22: sem sono e alimentação)
+// 98. RC 18 — Etapa 4: personalidades e integração do Meta Assistente (RC 22: sem sono e alimentação)
 // ---------------------------------------------------------------------
 // 1) (RC 22: saiu) Sono: "Registrar outra noite" no histórico do sono (noites sem registro dos últimos 14 dias + qualquer data
 //    até 180 dias atrás). A noite é guardada no dia em que a pessoa ACORDOU (o mesmo critério de sempre, parte 76),
 //    e o formulário diz "noite de domingo (29/11) para segunda (30/11)". Usa o mesmo formulário e a mesma gravação
 //    (sonoRegistrar/sonoRegSalva, parte 81): não duplica noite, não mexe em outros dias, entra na junção entre
 //    aparelhos pelo campo "em" e atualiza médias, gráficos e o motor do assistente na hora. Data futura é recusada.
-// 2) Personalidade do Vetor (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
+// 2) Personalidade do Meta Assistente (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
 //    sempre), Direto e exigente, Calmo e equilibrado, Analítico e técnico. Muda SÓ a redação, num ponto único
 //    (maReply e o balão): abertura, fecho, emojis, frases de incentivo e, conforme o estilo, uma linha com os dados
 //    reais (analítico) ou a cobrança do plano da semana (direto). Frases de segurança (dor, médico, profissional,
@@ -18,7 +18,7 @@
 //    registrado, estimado ou sem registro. A abertura do assistente não chama mais de "dia de descanso" o dia em que
 //    só a outra modalidade descansa.
 // 4) Avisos importantes (orientação de recuperação "atenção" de hoje e atividade com dados inconsistentes) vão para o
-//    Vetor — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
+//    Meta Assistente — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
 // 5) Frases do dia revisadas: sem culpa, sem "preguiça", menos clichê; alternam motivação, reflexão e constância
 //    (lista intercalada: dias seguidos trocam o tipo) e só repetem depois de passar por todas.
 // =====================================================================
@@ -107,12 +107,12 @@ if(typeof window.maNudge === 'function'){
 }
 function mtPersonaEscolher(k){
   if(!MA_PERSONAS[k]) return; state.prefs = state.prefs || {}; state.prefs.maPersona = k; saveData();
-  toast('Vetor: ' + MA_PERSONAS[k].nome);
+  toast('Meta Assistente: ' + MA_PERSONAS[k].nome);
   try{ openAssistant(); setTimeout(()=>maReply(`Combinado. A partir de agora eu falo no estilo <b>${MA_PERSONAS[k].nome.toLowerCase()}</b>. As orientações, os cálculos e os cuidados de segurança continuam os mesmos.`), 300); }catch(e){}
 }
 function mtPersonaTela(){
   const atual = mtPersona(); const mi = $('modal-inner');
-  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Vetor</h3>
+  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Meta Assistente</h3>
     <p class="integ-mini">Muda só o jeito de falar. Cálculos, segurança, limites de treino e recomendações técnicas são os mesmos em todas.</p>
     ${Object.entries(MA_PERSONAS).map(([k,v])=>`<button type="button" class="ma-pers ${k===atual?'on':''}" aria-pressed="${k===atual}" onclick="mtPersonaEscolher('${k}')"><b>${v.nome}${k==='parceiro'?' <small>padrão</small>':''}</b><span>${v.desc}</span><i>“${v.ex}”</i></button>`).join('')}
     <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openAssistant()">‹ Voltar ao assistente</button></div>`;
@@ -202,7 +202,7 @@ if(typeof window.maOpeningSummary === 'function'){
   };
 }
 
-// ---------- 4. avisos importantes pelo Vetor ----------
+// ---------- 4. avisos importantes pelo Meta Assistente ----------
 function mtAvisoImportante(){
   try{
     const M = mtMotor(); const s = M.sinais.find(x=>x.hoje && x.nivel === 'atencao'); if(s) return { id:'mot_' + s.id, titulo:s.titulo, html: mtMotorHTML(x=>x === s) };

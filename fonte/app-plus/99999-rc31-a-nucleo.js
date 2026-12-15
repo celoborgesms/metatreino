@@ -1,6 +1,6 @@
 // ============================================================================================
 // RC 31 (parte A) — NÚCLEO DE LÓGICA PURA: expiração 48 h, notificações, comentários,
-// progressão de carga, corrida, personalização e o motor local do assistente "Vetor".
+// progressão de carga, corrida, personalização e o motor local do assistente "Meta Assistente".
 //
 // Tudo aqui é função pura (sem DOM, sem Firebase, sem rede): recebe dados, devolve decisão.
 // É o que permite testar de verdade em testes/rc31-nucleo.test.js (Node, sem navegador).
@@ -94,7 +94,7 @@ function mt31NotifTexto(n){
 }
 function mt31NaoLidas(lista){ return (lista || []).filter(n => n && !n.lida).length; }
 
-// ---------- análise do histórico (motor do Vetor) ----------
+// ---------- análise do histórico (motor do Meta Assistente) ----------
 // hist: itens de mtHist() — {at, _t:'musculacao'|'corrida'|..., duration, distance, rpe, feel}
 function mt31Analisar(hist, agora){
   const t = agora == null ? Date.now() : agora;
@@ -220,7 +220,7 @@ function mt31PlanoCorrida(hist, agora){
   ], nota:`Teto de ${String(teto).replace('.', ',')} km (+10%). A cada 3–4 semanas, uma semana leve com ~70% do volume.` };
 }
 
-// ---------- Vetor: intenções e respostas (regras locais, sem IA externa) ----------
+// ---------- Meta Assistente: intenções e respostas (regras locais, sem IA externa) ----------
 function mt31Norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function mt31Intencao(texto){
   const t = mt31Norm(texto);
@@ -239,7 +239,7 @@ function mt31Resposta(intencao, ctx){
   const nome = ctx.nome ? `, ${ctx.nome}` : '';
   switch(intencao){
     case 'identidade':
-      return `Sou o <b>Vetor</b>${nome} — direção e intensidade, como no treino. Trabalho 100% no seu aparelho, com regras e o seu histórico: sem internet, sem custo por mensagem e sem enviar suas conversas para fora. Não sou uma IA generativa; sou um treinador de regras que conhece os seus registros. E nunca mudo plano ou carga sem você confirmar.`;
+      return `Sou o <b>Meta Assistente</b>${nome} — seu treinador dentro do MetaTreino. Trabalho 100% no seu aparelho, com regras e o seu histórico: sem internet, sem custo por mensagem e sem enviar suas conversas para fora. Não sou uma IA generativa; sou um treinador de regras que conhece os seus registros. E nunca mudo plano ou carga sem você confirmar.`;
     case 'analise': {
       if(!A.total) return 'Ainda não tenho registros seus para analisar. Registre o primeiro treino e eu passo a acompanhar frequência, cargas e corrida de verdade.';
       const partes = [`Nos últimos 7 dias: <b>${A.dias7} dia(s) ativo(s)</b> (${A.musc7} musculação, ${A.corrida7} corrida${A.km7 ? `, ${String(A.km7).replace('.', ',')} km` : ''}). Consistência de 28 dias: <b>${A.consistencia}%</b> dos dias.`];

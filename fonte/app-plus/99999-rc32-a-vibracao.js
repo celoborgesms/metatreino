@@ -167,7 +167,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       if(small){
         const est = estado();
         small.textContent = est === 'nao-sentiu'
-          ? 'No teste, este aparelho não vibrou pelo navegador. Toque para testar de novo.'
+          ? 'No último teste você não sentiu a vibração — ela continua ligada aqui; confira o diagnóstico em Som do cronômetro.'
           : est === 'sem-api'
             ? 'Este navegador não oferece vibração. O fim do descanso avisa pelo som e pela tela.'
             : 'O celular vibra quando o descanso entre as séries acaba.';
@@ -176,24 +176,8 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   }
   if(typeof mtGancho === 'function') mtGancho('renderProfile', { depois(){ setTimeout(sincronizaPerfil, 0); } });
 
-  // ligar a vibração (Perfil, tela de som ou cronômetro): se o estado real impede,
-  // diz o motivo e oferece o reteste na tela de som que o próprio setRestVibrar abre.
-  const _setRestVibrar = window.setRestVibrar;
-  if(typeof _setRestVibrar === 'function'){
-    window.setRestVibrar = function(on){
-      const est = estado(), exp = expirado();
-      const r = _setRestVibrar.apply(this, arguments);
-      sincronizaPerfil();
-      if(on && est === 'nao-sentiu')
-        avisa('No último teste este aparelho não vibrou. Teste de novo aqui embaixo — se vibrar, ela volta a valer.');
-      else if(on && exp)
-        avisa('O teste antigo de vibração venceu. Faça o teste de novo aqui embaixo para confirmar.');
-      else if(on && est === 'sem-api')
-        avisa('Este navegador não oferece vibração. O fim do descanso avisa pelo som e pela tela.');
-      return r;
-    };
-  }
-
+  // RC33: quem governa a vibração é o interruptor (mt_descanso_vibrar), sem
+  // trava do teste — ver 99999-rc33-correcoes.js (setRestVibrar/restVibrarLigado).
   // ---------- teste de vibração: sempre acessível, resposta com validade ----------
   function statusTeste(html){
     ['mt32-vib-status', 'mt-vib-status'].forEach(id=>{ const s = el(id); if(s) s.innerHTML = html; });
@@ -221,11 +205,11 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.mtVibResposta = function(sentiu){
     ls('mt_vib_ok', sentiu ? '1' : '0');
     ls('mt_vib_ok_em', String(Date.now()));              // validade: '0' dura 30 dias, não para sempre
-    ls('mt_descanso_vibrar', sentiu ? '1' : '0');       // confirmou vibrando: já fica ligada
+    if(sentiu) ls('mt_descanso_vibrar', '1');           // RC33: 'não senti' NÃO desliga o interruptor
     try{ if(typeof restDesenha === 'function' && typeof restTimerInt !== 'undefined' && restTimerInt) restDesenha(); }catch(e){}
     sincronizaPerfil();
     avisa(sentiu ? 'Vibração confirmada neste aparelho e ligada no fim do descanso.'
-                 : 'Entendido: por enquanto o fim do descanso avisa pelo som e pela tela. Você pode testar de novo quando quiser — e o app oferece de novo em 30 dias.');
+                 : 'Registrado. A vibração continua ligada no interruptor — confira o diagnóstico aqui embaixo (silencioso, intensidade do sistema, bateria).');
     try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
   };
   // "Testar de novo" não apaga mais o registro: testa na hora, com o estado à vista.
@@ -267,7 +251,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     const est = estado(), r = registro(), perm = permissao();
     const ultimo = r.em
       ? (r.v === '1' ? `Último teste em ${fmtData(r.em)}: você sentiu a vibração.`
-         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. ${est === 'nao-sentiu' ? 'O app oferece o reteste de novo em até 30 dias — ou agora, no botão acima.' : 'Esse resultado já venceu: vale testar de novo.'}` : '')
+         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. Isso não desliga a vibração — o interruptor acima continua valendo; teste de novo quando quiser.` : '')
       : (r.v === '0' ? 'Havia um teste antigo sem data registrado como "não senti" — ele não bloqueia mais nada. Faça o teste para confirmar como está hoje.' : 'Você ainda não fez o teste de vibração neste aparelho.');
     const permTxt = {
       'granted': '<b>Notificações permitidas.</b> O fim do descanso e as novidades da comunidade chegam como notificação do sistema, com o app aberto ou em segundo plano.',

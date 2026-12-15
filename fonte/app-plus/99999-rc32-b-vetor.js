@@ -1,8 +1,9 @@
 // ============================================================================================
-// RC 32 (parte B) — VETOR LIGADO DE VERDADE: memória que grava E é usada, compreensão
+// RC 32 (parte B) — META ASSISTENTE LIGADO DE VERDADE: memória que grava E é usada, compreensão
 // tolerante (sinônimos PT-BR + erro de digitação), contexto de 2–3 turnos, ações novas com
 // confirmação (iniciar / registrar série por texto / pular / remarcar), prontidão real no
-// contexto, resumo semanal e botão "ouvir" (speechSynthesis, quando o aparelho oferece).
+// contexto e resumo semanal. (RC33: a opção de ouvir voz foi removida a pedido do
+// Marcelo — a voz do aparelho continuava feminina/robótica; sem TTS no app.)
 //
 // O que estava morto na RC31 e aqui ganha chamador real:
 //  • vetorLembrar()/vetorMemoria() existiam e ninguém chamava → agora cada mensagem do chat
@@ -800,54 +801,6 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
       responderDireto('Tudo bem, deixei como estava. Se mudar de ideia, é só falar.'); }
   }
 
-  // ----- ouvir a resposta (TTS do aparelho, sem promessa: só se existir) -----
-  // RC32.1: a voz padrão do aparelho costuma ser a mais robótica. Escolhe a melhor
-  // voz pt-BR disponível (Google/Microsoft natural primeiro), limpa marcações do
-  // texto e lê frase a frase, com pausa natural entre elas.
-  function vetor32MelhorVoz(){
-    // RC32.2: voz masculina por padrão (combina com o personagem), feminina opcional
-    // nas configurações de som — seleção em 99999-rc322-personagem.js (MT322).
-    try{
-      if(typeof window.vetor322EscolherVoz === 'function')
-        return window.vetor322EscolherVoz().voz;
-      const pt = (window.speechSynthesis.getVoices() || [])
-        .filter(v => /^pt[-_]BR/i.test(v.lang || ''));
-      return pt[0] || null;
-    }catch(e){ return null; }
-  }
-  function vetor32Ouvir(btn){
-    try{
-      if(!('speechSynthesis' in window)) return;
-      if(window.speechSynthesis.speaking){ window.speechSynthesis.cancel(); return; }
-      const bolha = btn && btn.closest('div');
-      const texto = (bolha ? bolha.textContent : '').replace(/Ouvir|Parar/g, '')
-        .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
-        .replace(/\*\*|__|`/g, '').replace(/https?:\/\/\S+/g, '')
-        .replace(/\s+/g, ' ').trim();
-      if(!texto) return;
-      const falar = () => {
-        const voz = vetor32MelhorVoz();
-        const frases = texto.slice(0, 900).match(/[^.!?…]+[.!?…]*/g) || [texto];
-        frases.map(f => f.trim()).filter(Boolean).forEach(f => {
-          const u = new SpeechSynthesisUtterance(f);
-          u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1;
-          if(voz) u.voice = voz;
-          window.speechSynthesis.speak(u);
-        });
-      };
-      // em alguns aparelhos a lista de vozes só chega depois do primeiro pedido
-      if(!(window.speechSynthesis.getVoices() || []).length){
-        let feito = false;
-        const aoChegar = () => { if(!feito){ feito = true; falar(); } };
-        window.speechSynthesis.addEventListener('voiceschanged', aoChegar, { once: true });
-        setTimeout(aoChegar, 400);
-      } else falar();
-    }catch(e){}
-  }
-  // STT (falar com o Vetor) NÃO foi implementado: SpeechRecognition no Android/PWA é
-  // inconsistente e pede permissão de microfone sem fallback confiável. Fica documentado
-  // como não feito em vez de prometer o que a plataforma não entrega.
-
   // ----- prontidão real + memória no vetorCtx (sem editar a parte B da RC31) -----
   if(typeof vetorCtx === 'function'){
     const _ctx0 = vetorCtx;
@@ -958,13 +911,10 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     window.maAskText = maAskText;
   }
 
-  // ----- acabamento do chat: avatar V, chips sem emoji-ícone, chips novos, botão ouvir -----
+  // ----- acabamento do chat: chips sem emoji-ícone e chips novos -----
   function posProcessoChat(){
     try{
       const box = $('modal-inner'); if(!box) return;
-      box.querySelectorAll('div').forEach(d => {
-        if(d.children.length === 0 && d.textContent.trim() === 'M' && d.style.borderRadius === '50%') d.textContent = 'V';
-      });
       const sugs = $('ma-sugs');
       if(sugs){
         sugs.querySelectorAll('button').forEach(b => {
@@ -982,17 +932,6 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
             `<button class="btn btn-ghost v32-chip" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="vetor32SemanaCorrida()">Semana de corrida</button>`);
         }
       }
-      if('speechSynthesis' in window){
-        const th = $('ma-thread');
-        if(th) th.querySelectorAll('div[style*="tint-primary"]').forEach(bolha => {
-          if(bolha.querySelector('.v32-ouvir') || bolha.textContent.trim().length < 25) return;
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'v32-ouvir'; b.textContent = 'Ouvir';
-          b.setAttribute('aria-label', 'Ouvir esta resposta');
-          b.onclick = () => vetor32Ouvir(b);
-          bolha.appendChild(b);
-        });
-      }
     }catch(e){}
   }
   if(typeof renderAssistant === 'function'){
@@ -1009,13 +948,11 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   const css = document.createElement('style'); css.id = 'rc32-vetor-css';
   css.textContent = `
 .v32-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.v32-btn{padding:8px 13px;font-size:12.5px;min-height:38px;border-color:var(--primary)}
-.v32-ouvir{display:block;margin-top:8px;padding:4px 10px;font-size:11.5px;font-weight:700;color:var(--primary-2,var(--primary));
-  border:1px solid var(--line-primary,var(--border));border-radius:999px;background:transparent;cursor:pointer;min-height:28px}`;
+.v32-btn{padding:8px 13px;font-size:12.5px;min-height:38px;border-color:var(--primary)}`;
   document.head.appendChild(css);
 
   Object.assign(window, { vetor32Resumo, vetor32DadosResumo, vetor32Acao, vetor32Sim, vetor32Nao,
     vetor32SerieEscolher, vetor32DesfazerSerie, vetor32DesfazerPular, vetor32ReativarEAbrir,
-    vetor32Ouvir, vetor32AbrirTreinoHoje, vetor32SemanaCorrida, vetor32CtxExercicio,
+    vetor32AbrirTreinoHoje, vetor32SemanaCorrida, vetor32CtxExercicio,
     vetor32Memoria, vetor32Lembrar });
 })();

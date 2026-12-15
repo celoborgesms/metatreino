@@ -1,17 +1,17 @@
 // ============================================================================================
-// RC 31 (parte B) — VETOR: nova identidade do assistente do MetaTreino.
+// RC 31 (parte B) — META ASSISTENTE: nova identidade do assistente do MetaTreino.
 //
-// "Vetor" = direção + intensidade: curto, moderno e ligado a desempenho. Substitui o nome antigo do assistente na interface SEM quebrar referências internas (funções ma*, chaves de
+// "Meta Assistente" = direção + intensidade: curto, moderno e ligado a desempenho. Substitui o nome antigo do assistente na interface SEM quebrar referências internas (funções ma*, chaves de
 // localStorage e configurações continuam as mesmas; só o nome visível muda).
 // Inteligência: 100% local e gratuita — regras + histórico do aluno (parte A), sem API
-// externa, sem download de modelo, sem custo por mensagem, funciona offline. O Vetor é
+// externa, sem download de modelo, sem custo por mensagem, funciona offline. O Meta Assistente é
 // transparente sobre isso e nunca altera plano/carga sem confirmação do aluno.
-// O assistente proativo existente (RC20/RC29.1) continua valendo; o Vetor acrescenta
+// O assistente proativo existente (RC20/RC29.1) continua valendo; o Meta Assistente acrescenta
 // análise contextual, plano de corrida pela base real, personalização e memória local.
 // ============================================================================================
 (function(){
   if(typeof MT31 === 'undefined') return;
-  const NOME = 'Vetor';
+  const NOME = 'Meta Assistente';
 
   // ---------- contexto real do aluno ----------
   function vetorCtx(){
@@ -48,7 +48,7 @@
   const _ask0 = typeof maAskText === 'function' ? maAskText : null;
   const INTERCEPTA = ['identidade', 'corrida', 'musculacao', 'comunidade'];
   // 'analise' generica ("como estou indo?") ja tem resposta rica (RC29.1: evolucao das
-  // cargas + ritmo) — o Vetor so assume o resumo de consistencia/frequencia, sem regredir.
+  // cargas + ritmo) — o Meta Assistente so assume o resumo de consistencia/frequencia, sem regredir.
   function _intercepta(texto){
     const i = MT31.intencao(texto);
     if(!i) return false;
@@ -82,7 +82,7 @@
     setTimeout(()=>{ if(!vetorResponder(texto) && _ask0){ const i = $('ma-input'); if(i){ i.value = texto; maAskText(); } } }, 60);
   }
 
-  // ---------- identidade visual: nome, subtítulo honesto e atalhos do Vetor ----------
+  // ---------- identidade visual: nome, subtítulo honesto e atalhos do Meta Assistente ----------
   const _render0 = typeof renderAssistant === 'function' ? renderAssistant : null;
   if(_render0){
     renderAssistant = function(){
@@ -90,8 +90,12 @@
       try{
         const box = $('modal-inner'); if(!box) return r;
         box.querySelectorAll('div').forEach(d=>{
-          if(d.textContent.trim() === 'online · responde na hora')
-            d.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span> seu treinador · 100% no aparelho, sem custo';
+          if(d.textContent.trim() === 'online · responde na hora'){
+            // RC33 acabamento: sem flex:0 0 o flex espremia a bolinha (0,8x7px, um traço);
+            // a fonte cai p/ 11px p/ bolinha + texto caberem sem truncar ao lado do seletor.
+            d.style.fontSize = '11px';
+            d.innerHTML = '<span style="flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span><span style="overflow:hidden;text-overflow:ellipsis">no aparelho · sem custo</span>';
+          }
         });
         const sugs = $('ma-sugs');
         if(sugs && !sugs.querySelector('.vetor-chip')){
@@ -108,31 +112,8 @@
   // RC32: nome corrigido na fonte em todo o app e na página conheca; o MutationObserver
   // de troca em runtime da RC31 foi removido (varredura da árvore a cada render, sem uso).
 
-  // ---------- proatividade na Home: 1 observação real, dispensável, sem insistir ----------
-  function vetorCardHome(){
-    try{
-      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
-      if(document.getElementById('vetor-card')) return;
-      const A = MT31.analisar(typeof mtHist === 'function' ? mtHist() : []);
-      const obs = (A.observacoes || [])[0];
-      if(!obs) return;
-      const chave = 'mt_vetor_dispensado_' + obs.tipo;
-      if(localStorage.getItem(chave) && Date.now() - +localStorage.getItem(chave) < 7 * 86400000) return;
-      const ancora = document.querySelector('#scr-home .card, .home-card, #home-content .card');
-      if(!ancora) return;
-      const card = document.createElement('div');
-      card.id = 'vetor-card'; card.className = 'card vetor-card';
-      card.innerHTML = `<div class="vetor-card-h"><span class="vetor-avatar" aria-hidden="true">V</span>
-          <b>${NOME}</b><button type="button" class="soc-ib vetor-x" aria-label="Dispensar por uma semana">✕</button></div>
-        <p>${obs.txt}</p>
-        <button type="button" class="btn btn-ghost vetor-mais">Conversar com o ${NOME}</button>`;
-      ancora.parentNode.insertBefore(card, ancora.nextSibling);
-      card.querySelector('.vetor-x').onclick = ()=>{ try{ localStorage.setItem(chave, String(Date.now())); }catch(e){} card.remove(); };
-      card.querySelector('.vetor-mais').onclick = ()=>vetorPergunta('Resumo da minha semana e consistência');
-    }catch(e){}
-  }
-  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ setTimeout(vetorCardHome, 350); } });
-
+  // RC33: o cartão de observação na Home saiu (duplicava a prontidão do topo
+  // e já estava oculto por CSS desde a RC32). Acesso pelo botão flutuante.
   const css = document.createElement('style'); css.id = 'rc31-vetor-css';
   css.textContent = `
 .vetor-card{padding:14px 16px;margin:10px 0}
@@ -145,5 +126,5 @@
 .vetor-mais{padding:8px 14px;font-size:12.5px}`;
   document.head.appendChild(css);
 
-  Object.assign(window, { vetorPergunta, vetorCtx, vetorMemoria, vetorLembrar, vetorCardHome, VETOR_NOME: NOME });
+  Object.assign(window, { vetorPergunta, vetorCtx, vetorMemoria, vetorLembrar, VETOR_NOME: NOME });
 })();

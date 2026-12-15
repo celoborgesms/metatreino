@@ -30,7 +30,7 @@ const CFG_SECOES = [
   { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
   { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
   { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
-  { k:'assistente',  t:'Vetor',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
+  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
   { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
   { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão',  g:3, cor:'#475569' },
   { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade, termos e versão', g:4, cor:'#b45309' },

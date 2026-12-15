@@ -11,7 +11,7 @@
 //  • aviso de segurança quando o ritmo OBSERVADO passa de 1% do peso por semana (além do aviso antigo do ritmo
 //    EXIGIDO pelo prazo).
 // Metas de desempenho (RC 26): a regressão semanal continua; ganha a faixa de datas (± erro da inclinação).
-// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Vetor. Nenhum dado novo é gravado.
+// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Meta Assistente. Nenhum dado novo é gravado.
 // ============================================================================================
 const MP_DIA = 86400000, MP_SEM = 7 * MP_DIA;
 function _mpQuantil(arr, q){ const a = arr.slice().sort((x,y)=>x - y); if(!a.length) return 0; const p = (a.length - 1) * q, i = Math.floor(p), f = p - i; return a[i] + ((a[i+1] != null ? a[i+1] : a[i]) - a[i]) * f; }
@@ -148,7 +148,7 @@ const _mpMesAno = t=>{ const d = new Date(t); return d.toLocaleDateString('pt-BR
   };
 })();
 
-// ---------- Vetor: "minha meta" inclui peso e desempenho ----------
+// ---------- Meta Assistente: "minha meta" inclui peso e desempenho ----------
 function rc291MetasTexto(){
   const L = [];
   try{

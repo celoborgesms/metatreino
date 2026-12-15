@@ -252,7 +252,9 @@ document.head.appendChild(s); })();
 //   fazia "26 h 00 min" quebrar linha; agora a mesma fonte do app, com algarismos de largura fixa (alinham igual).
 // • Evolução (Progresso): as 6 opções de gráfico ocupavam 4 linhas; agora uma linha que rola para o lado.
 // • Desafios: o subtítulo "Missões" no mesmo estilo dos outros títulos de seção.
-// • Fim das telas: espaço para o botão do assistente não cobrir a última linha.
+// • Fim das telas: (RC33) a reserva de 56px para o botão do assistente foi REMOVIDA —
+//   ela somava com o padding do body e criava um vazio enorme no fim da rolagem
+//   (relato do Marcelo; ele aceita o botão flutuante sobre o cartão).
 (function(){ if(document.getElementById('rc251-vis-css')) return; const s = document.createElement('style'); s.id = 'rc251-vis-css';
 s.textContent = `
 .mono,.chip.mono,.stat-val,.stat-mini-val,.rec-val,.qs-v,.ev-mv,.ex-meta{font-family:Outfit,system-ui,-apple-system,sans-serif!important;font-variant-numeric:tabular-nums;letter-spacing:0}
@@ -262,7 +264,6 @@ s.textContent = `
 #perf-evo .evo-chips::-webkit-scrollbar{display:none}
 #perf-evo .evo-chips .nxchip{flex:0 0 auto;white-space:nowrap}
 #scr-challenges .chal-sub{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 2px 8px}
-.screen.active .wrap::after{content:"";display:block;order:9999;height:56px}
 `; document.head.appendChild(s); })();
 
 Object.assign(window, { mtTemaMigra, mtChalMarcaVisto, mtConqPendLimpa, mtDesafiosNovidades, mtAniversarioFechar, mtTemaEsperado, mtTemaResolve, MT_TEMA_SAIU });

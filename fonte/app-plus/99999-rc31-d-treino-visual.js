@@ -4,7 +4,7 @@
 // Musculação/corrida já tinham planos, progressão e importação GPX/TCX/FIT sólidos
 // (RC18–RC29.1): aqui a lógica pura da parte A ganha superfície na interface — a sugestão
 // de progressão com o motivo, dentro da evolução do exercício, e a semana de corrida
-// calculada da base real, acessível pelo Vetor e pelo cartão abaixo. Nada muda plano ou
+// calculada da base real, acessível pelo Meta Assistente e pelo cartão abaixo. Nada muda plano ou
 // carga sozinho: é sugestão com justificativa, o aluno decide.
 // Visual: camada CSS escopada e discreta (hierarquia, toque, foco, movimento reduzido,
 // telas pequenas) sobre os temas existentes — sem reescrever telas nem quebrar
@@ -28,13 +28,13 @@
       const div = document.createElement('div');
       div.className = 'rc31-prog';
       div.innerHTML = `<b>${rotulo}${R.cargaSugerida ? ` · ${String(R.cargaSugerida).replace('.', ',')} kg` : ''}</b>
-        <p>${R.motivo}</p><small>Sugestão do Vetor a partir dos seus registros — você confirma na hora de treinar.</small>`;
+        <p>${R.motivo}</p><small>Sugestão do Meta Assistente a partir dos seus registros — você confirma na hora de treinar.</small>`;
       const h3 = box.querySelector('h3');
       if(h3 && h3.nextSibling) box.insertBefore(div, h3.nextSibling); else box.prepend(div);
     }catch(e){}
   } });
 
-  // ---------- semana de corrida (modal acessível pelo Vetor/Home) ----------
+  // ---------- semana de corrida (modal acessível pelo Meta Assistente/Home) ----------
   function rc31SemanaCorrida(){
     const hist = typeof mtHist === 'function' ? mtHist() : [];
     const P = MT31.planoCorrida(hist);

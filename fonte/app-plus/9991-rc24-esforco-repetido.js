@@ -12,7 +12,7 @@
 //   • treino no limite = das 3 últimas sessões daquele treino (A, B…) com esforço informado, 2+ com 9 ou 10 e a
 //     mais recente 8+. Uma resposta isolada NÃO conta.
 //   • a dica "suba a carga" dos exercícios desse treino vira "mantenha a carga hoje", com os números;
-//   • o Vetor comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
+//   • o Meta Assistente comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
 // Nada muda no plano nem na ficha.
 // =====================================================================
 function _lmHist(){ return ((((state.modules||{}).lift)||{}).history||[]).filter(h=>h && +h.at).slice().sort((a,b)=>a.at - b.at); }
@@ -41,7 +41,7 @@ if(typeof window.smartProgressionHint === 'function'){
     }catch(e){ return h; }
   };
 }
-// ---------- Vetor ----------
+// ---------- Meta Assistente ----------
 try{
   if(typeof MA_OBS_ORDEM !== 'undefined' && !MA_OBS_ORDEM.some(x=>x[0] === 'limite')){
     const i = MA_OBS_ORDEM.findIndex(x=>x[0] === 'parado');

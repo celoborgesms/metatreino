@@ -25,7 +25,7 @@
 //    alinhamento (a regra .tg-t é do CSS da página, que não vale dentro da imagem) e saía torto, fora do
 //    visor. O 11:11 virou desenho de relógio digital (sem depender de fonte); os outros ganharam alinhamento,
 //    largura fixa (textLength) e cor dentro do próprio SVG.
-// 6) Vetor: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
+// 6) Meta Assistente: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
 //    (mtContextoHoje): musculação, corrida, caminhada/bike, descanso de uma modalidade × descanso geral.
 // =====================================================================
 
@@ -253,7 +253,7 @@ if(typeof window._mtsMedalhaImg === 'function'){
   };
 }
 
-// ---------- 6. Vetor: o dia inteiro antes de falar de carga ----------
+// ---------- 6. Meta Assistente: o dia inteiro antes de falar de carga ----------
 const MT_GRUPO_PERNA = /perna|gl[uú]teo|panturr|quadr|posterior/i;
 function mtContextoHoje(){
   const h0 = mtDia0(), agora = Date.now();

@@ -1,6 +1,6 @@
 // ============================================================================================
 // RC 32 (parte D) — HOME ENXUTA + VISUAL: padrão novo para quem nunca personalizou
-// (saudação + treino de hoje + semana + 1 cartão do Vetor; o resto recolhido atrás de
+// (saudação + treino de hoje + semana + 1 cartão do Meta Assistente; o resto recolhido atrás de
 // "ver mais"), botão da semana de corrida na aba Treinos, lembrete espaçado de foto de
 // evolução, lembrete do treino remarcado, FAB que não cobre o CTA e encolhe durante o
 // treino, e escala tipográfica/raios mais fechada numa camada escopada (temas intactos).
@@ -8,7 +8,7 @@
 // Quem já personalizou (ocultou/mostrou blocos, ordem própria, modo essencial/completo)
 // mantém a tela exatamente como salvou — a decisão é pura e testável:
 // MT32_VETOR.homeEnxuta(state) em 99999-rc32-b-vetor.js.
-// O cartão do Vetor da RC31 (#vetor-card, só aparecia com observação) é substituído por
+// O cartão do Meta Assistente da RC31 (#vetor-card, só aparecia com observação) é substituído por
 // este, que inclui a observação quando existe — dois cartões do mesmo treinador, não.
 // ============================================================================================
 (function(){
@@ -18,45 +18,12 @@
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 
-  // ---------- cartão do Vetor na Home (1 só, dispensável por 7 dias) ----------
-  function vetorCardHome32(){
-    try{
-      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
-      const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
-      const dispensado = +lsGet('mt_vetor_card32_' + uid()) || 0;
-      let card = document.getElementById('rc32-vetor-card');
-      if(dispensado && Date.now() - dispensado < 7 * 86400000){ if(card) card.remove(); return; }
-      // texto: prontidão real > observação do histórico > resumo curto. Sem dado inventado.
-      let linha = 'Seu treinador no aparelho: pergunte, registre por texto (“supino 40 por 10”) ou peça o resumo da semana.';
-      try{
-        const P = typeof mtProntidao === 'function' ? mtProntidao() : null;
-        const A = (typeof MT31 !== 'undefined' && typeof mtHist === 'function') ? MT31.analisar(mtHist()) : null;
-        const obs = A && (A.observacoes || [])[0];
-        if(P && P.tem) linha = `Prontidão de hoje: <b>${esc(P.titulo.toLowerCase())}</b>. ${esc(P.txt)}`;
-        else if(obs) linha = esc(obs.txt);
-        else if(typeof vetor32DadosResumo === 'function'){
-          const R = vetor32DadosResumo();
-          if(R.total) linha = `Semana: <b>${R.dias7} dia(s) ativo(s)</b>, consistência de ${R.consistencia}% em 28 dias. Toque em “Resumo da semana” para conquista e ajuste.`;
-        }
-      }catch(e){}
-      if(!card){
-        card = document.createElement('div');
-        card.id = 'rc32-vetor-card'; card.className = 'card rc32-vetor-card';
-        wrap.appendChild(card);
-      }
-      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span>
-          <b>Vetor</b><button type="button" class="rc32-x" aria-label="Dispensar por uma semana">✕</button></div>
-        <p>${linha}</p>
-        <div class="rc32-vetor-btns">
-          <button type="button" class="btn btn-ghost" onclick="openAssistant()">Conversar</button>
-          <button type="button" class="btn btn-ghost" onclick="vetor32Resumo()">Resumo da semana</button>
-          <button type="button" class="btn btn-ghost" onclick="vetor32SemanaCorrida()">Semana de corrida</button>
-        </div>`;
-      card.querySelector('.rc32-x').onclick = () => { lsSet('mt_vetor_card32_' + uid(), String(Date.now())); card.remove(); };
-    }catch(e){}
-  }
-
-  // ---------- lembrete do treino remarcado pelo Vetor (fecha o ciclo do "remarcar") ----------
+  // RC33: o cartão do Meta Assistente na Home foi REMOVIDO — ele repetia a
+  // prontidão que já está no topo (#home-pront), relato direto do Marcelo.
+  // O acesso continua pelo botão flutuante e pelo botão dentro do cartão de
+  // prontidão (99999-rc33-correcoes.js). Sem buraco no lugar: o cartão some
+  // do fluxo e a Home encolhe.
+  // ---------- lembrete do treino remarcado pelo Meta Assistente (fecha o ciclo do "remarcar") ----------
   function remarcarLembreteHome(){
     try{
       const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
@@ -70,7 +37,7 @@
         card.id = 'rc32-remarcado'; card.className = 'card rc32-vetor-card';
         wrap.appendChild(card);
       }
-      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span><b>Vetor</b></div>
+      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span><b>Meta Assistente</b></div>
         <p>Você remarcou o treino de ontem para hoje. O treino do plano de hoje continua valendo — quer abrir?</p>
         <div class="rc32-vetor-btns">
           <button type="button" class="btn btn-ghost" onclick="vetor32AbrirTreinoHoje()">Abrir o treino de hoje</button>
@@ -111,7 +78,7 @@
         const card = document.createElement('div');
         card.id = 'rc32-foto-card'; card.className = 'card rc32-vetor-card';
         card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span>
-            <b>Vetor</b><button type="button" class="rc32-x" aria-label="Dispensar por 30 dias">✕</button></div>
+            <b>Meta Assistente</b><button type="button" class="rc32-x" aria-label="Dispensar por 30 dias">✕</button></div>
           <p>${decisao.motivo === 'foto-antiga'
             ? `Sua última foto de evolução foi há <b>${decisao.dias} dias</b>. Uma nova, no mesmo local e luz, mostra o que a balança não mostra.`
             : 'Você treina há um bom tempo e ainda não tem foto de evolução. A primeira foto é a que mais vale depois.'}
@@ -182,15 +149,14 @@
       let ativo = false;
       try{ ativo = typeof treinoAtivo !== 'undefined' && !!treinoAtivo; }catch(e){}
       fab.classList.toggle('rc32-fab-mini', ativo);
-      fab.setAttribute('aria-label', 'Vetor');
-      fab.setAttribute('title', 'Vetor');
+      fab.setAttribute('aria-label', 'Meta Assistente');
+      fab.setAttribute('title', 'Meta Assistente');
     }catch(e){}
   }
 
   if(typeof mtGancho === 'function'){
     mtGancho('renderHome', { depois(){
       saudacaoSemEmoji();
-      vetorCardHome32();
       remarcarLembreteHome();
       homeEnxutaAplica();
       fabEstado();
@@ -204,9 +170,8 @@
   // ---------- camada visual escopada (escala mais fechada, temas via variáveis) ----------
   const css = document.createElement('style'); css.id = 'rc32-visual-css';
   css.textContent = `
-/* cartão do Vetor (substitui o da RC31 para não duplicar) */
+/* cartões de lembrete do Meta Assistente (remarcado/foto) */
 #vetor-card{display:none!important}
-#rc32-vetor-card{order:21}
 #rc32-remarcado{order:19}
 #rc32-foto-card{order:22}
 .rc32-vetor-card{padding:14px 16px;margin:0 0 4px;border-radius:16px}
@@ -250,5 +215,5 @@
 }`;
   document.head.appendChild(css);
 
-  Object.assign(window, { rc32VetorCardHome: vetorCardHome32, rc32HomeEnxutaAplica: homeEnxutaAplica });
+  Object.assign(window, { rc32HomeEnxutaAplica: homeEnxutaAplica });
 })();
