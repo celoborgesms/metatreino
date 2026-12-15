@@ -1,4 +1,4 @@
-// RC 30 — modelo em JavaScript das regras de firestore.rules.social-rc30, para o Firebase SIMULADO.
+// RC 31 — modelo em JavaScript das regras de firestore-regras-completas-rc31.rules (bloco social), para o Firebase SIMULADO.
 // NÃO valida as regras de verdade (isso é o emulador: testes/rc30-regras-social.emulador.test.js). Serve para os
 // testes do app exercitarem os fluxos com vários usuários e conferirem que o app nunca depende de uma permissão
 // que as regras não dão. Só vale para os caminhos da comunidade; o resto continua como antes.
@@ -15,6 +15,7 @@
   const txt = (v, max)=>typeof v === 'string' && v.length <= max;
   const bloqueou = (autor, uid)=>G(`perfis/${autor}/bloqueados/${uid}`) !== undefined;
   const podeLer = (p, uid)=>!!p && (p.autor === uid || (p.leitores||[]).includes(uid) || (p.publico === true && !bloqueou(p.autor, uid)));
+  const vivo = p=>!!p && (p.criadoEm == null || p.criadoEm > Date.now() - 48*3600e3);   // RC31: 48 h
   const keysOnly = (o, ks)=>Object.keys(o||{}).every(k=>ks.includes(k));
   const mudou = (a, d)=>{ const ks = new Set(Object.keys(a||{}).concat(Object.keys(d||{}))); return [...ks].filter(k=>JSON.stringify((a||{})[k]) !== JSON.stringify((d||{})[k])); };
   const seteq = (a, b)=>{ const A = [...new Set(a)].sort(), B = [...new Set(b)].sort(); return JSON.stringify(A) === JSON.stringify(B); };
@@ -56,8 +57,8 @@
       if(p[0] === 'fotosVencem') return 'get no índice';
       if(p[0] === 'perfis' && p[2] === 'vitrine'){ if(uid === p[1]) return null; const P = G('perfis/' + p[1]); return (P && P.privado === false && !bloqueou(p[1], uid)) ? null : 'vitrine sem permissão'; }
       if(p[0] === 'perfis' && p.length >= 4) return uid === p[1] ? null : 'ler lista de outro';
-      if(p[0] === 'posts' && p.length === 2){ const d = G(path); if(d === undefined) return 'post inexistente (no Firestore real a regra usa resource.data, que é nulo → negado)'; return podeLer(d, uid) ? null : 'post sem permissão'; }
-      if(p[0] === 'posts' && p[2] === 'comentarios') return podeLer(G('posts/' + p[1]), uid) ? null : 'comentário sem permissão';
+      if(p[0] === 'posts' && p.length === 2){ const d = G(path); if(d === undefined) return 'post inexistente (no Firestore real a regra usa resource.data, que é nulo → negado)'; return (podeLer(d, uid) && vivo(d)) ? null : 'post sem permissão ou vencido (48 h)'; }
+      if(p[0] === 'posts' && p[2] === 'comentarios') return (podeLer(G('posts/' + p[1]), uid) && vivo(G('posts/' + p[1]))) ? null : 'comentário sem permissão ou post vencido';
       return null;
     }
     const wh = (q && q.wh) || []; const tem = (c, op, v)=>wh.some(w=>w[0] === c && w[1] === op && JSON.stringify(w[2]) === JSON.stringify(v));
@@ -122,21 +123,27 @@
       } else if(p[0] === 'perfis' && p[2] === 'meusComentarios'){
         if(apaga) e = r(uid === p[1], 'apagar índice de outro');
         else e = r(cria && uid === p[1] && keysOnly(d, ['post','com']) && txt(d.post, 80) && txt(d.com, 80), 'gravar índice');
+      } else if(p[0] === 'perfis' && p[2] === 'notificacoes'){
+        if(cria) e = r(uid !== p[1] && keysOnly(d, ['tipo','de','deNome','deUsuario','post','com','trecho','em','lida']) && d.de === uid
+          && ['curtida','comentario','resposta','curtida-comentario'].includes(d.tipo) && txt(d.deNome, 40) && txt(d.deUsuario, 20)
+          && txt(d.post, 80) && txt(d.com, 80) && txt(d.trecho, 80) && agoraServ(d.em) && d.lida === false, 'criar notificação');
+        else if(apaga) e = r(uid === p[1] || (a && a.de === uid), 'apagar notificação');
+        else e = r(uid === p[1] && mudou(a, d).every(k=>k === 'lida') && typeof d.lida === 'boolean', 'marcar notificação lida');
       } else if(p[0] === 'posts' && p.length === 2){
         if(cria){
           const perf = ctx.antes('perfis/' + uid) || {};
-          e = r(d.autor === uid && keysOnly(d, ['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','leitores','publico','curtidas','fotoId'])
+          e = r(d.autor === uid && keysOnly(d, ['autor','nome','usuario','tipo','titulo','resumo','legenda','em','criadoEm','expiraEm','leitores','publico','curtidas','fotoId']) && (d.expiraEm === undefined || d.expiraEm === d.criadoEm + 172800000)
             && (d.fotoId === undefined || txt(d.fotoId, 40))
-            && ['musculacao','corrida','caminhada','bike'].includes(d.tipo) && txt(d.titulo, 80) && txt(d.legenda, 280) && txt(d.nome, 40) && txt(d.usuario, 20)
+            && ['musculacao','corrida','caminhada','bike','livre'].includes(d.tipo) && txt(d.titulo, 80) && txt(d.legenda, 280) && txt(d.nome, 40) && txt(d.usuario, 20)
             && d.resumo && typeof d.resumo === 'object' && keysOnly(d.resumo, ['min','series','exercicios','nomes','km','ritmo','vel','rota'])
             && (d.resumo.rota === undefined || (Array.isArray(d.resumo.rota) && d.resumo.rota.length <= 400))
             && Array.isArray(d.leitores) && d.leitores.length <= 500 && Array.isArray(d.curtidas) && d.curtidas.length === 0
             && typeof d.publico === 'boolean' && d.publico === !perf.privado && ehInt(d.em) && ehInt(d.criadoEm), 'criar post')
             || r(noLimite(ctx, uid, 'post', 60), 'limite de publicações (servidor)');
-        } else if(apaga) e = r(uid === a.autor, 'apagar post de outro');
+        } else if(apaga) e = r(uid === a.autor || !vivo(a), 'apagar post de outro (só vencido, 48 h)');
         else {
           const ks = mudou(a, d); const L0 = a.leitores||[], L1 = d.leitores||[], C0 = a.curtidas||[], C1 = d.curtidas||[];
-          const autor = uid === a.autor && ks.every(k=>['leitores','legenda','publico','nome','usuario'].includes(k)) && L1.length <= 500 && txt(d.legenda, 280);
+          const autor = uid === a.autor && ks.every(k=>['leitores','legenda','publico','nome','usuario','expiraEm'].includes(k)) && L1.length <= 500 && txt(d.legenda, 280) && (d.expiraEm === undefined || d.expiraEm === a.criadoEm + 172800000);
           const nada = ks.length === 0 && podeLer(a, uid);
           const curte = podeLer(a, uid) && ks.every(k=>k === 'curtidas') && (
             (!C0.includes(uid) && seteq(C1, C0.concat([uid])) && C1.length === C0.length + 1) ||
@@ -162,10 +169,13 @@
           && Number.isInteger(d.em) && txt(d.h, 20), 'gravar foto do perfil');
       } else if(p[0] === 'posts' && p[2] === 'comentarios'){
         const post = ctx.antes('posts/' + p[1]);
-        if(cria) e = r(d.autor === uid && podeLer(post, uid) && keysOnly(d, ['autor','nome','usuario','texto','em']) && typeof d.texto === 'string' && d.texto.length >= 1 && d.texto.length <= 300 && txt(d.nome, 40) && txt(d.usuario, 20) && ehInt(d.em), 'comentar')
+        if(cria) e = r(d.autor === uid && podeLer(post, uid) && vivo(post) && keysOnly(d, ['autor','nome','usuario','texto','em','parentId','curtidas']) && (d.parentId === undefined || txt(d.parentId, 80)) && (d.curtidas === undefined || (Array.isArray(d.curtidas) && d.curtidas.length === 0)) && typeof d.texto === 'string' && d.texto.length >= 1 && d.texto.length <= 300 && txt(d.nome, 40) && txt(d.usuario, 20) && ehInt(d.em), 'comentar')
           || r(noLimite(ctx, uid, 'com', 5), 'limite de comentários (servidor)');
-        else if(apaga) e = r(uid === a.autor || (post && uid === post.autor), 'apagar comentário');
-        else e = 'editar comentário';
+        else if(apaga) e = r(uid === a.autor || (post && uid === post.autor) || !vivo(post), 'apagar comentário');
+        else { const ks = mudou(a, d); const C0 = a.curtidas||[], C1 = d.curtidas||[];
+          e = r(podeLer(post, uid) && vivo(post) && ks.every(k=>k === 'curtidas') && (
+            (!C0.includes(uid) && seteq(C1, C0.concat([uid])) && C1.length === C0.length + 1) ||
+            (C0.includes(uid) && seteq(C1, C0.filter(x=>x !== uid)) && C1.length === C0.length - 1)), 'curtir comentário'); }
       }
       if(e) return e;
     }

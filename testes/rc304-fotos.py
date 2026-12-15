@@ -194,7 +194,7 @@ async def main():
         await como(pg, 'D', aparelho_novo=False)          # Duda: outra conta qualquer; a Ana NÃO abre o app
         await aguarda(pg, "new Promise(ok=>setTimeout(()=>ok(1), 3000))")   # a limpeza roda sozinha ao abrir a comunidade
         S = await pg.evaluate(f"({{ foto: __mockFS['fotos/{fid}'] !== undefined, idx: __mockFS['fotosVencem/{fid}'] !== undefined, post: __mockFS['posts/{pid}'] !== undefined }})")
-        conf('E3 autora que nunca volta: ao abrir a comunidade, OUTRA conta apaga sozinha a foto vencida e o índice; a publicação fica', antes['foto'] and antes['idx'] and not S['foto'] and not S['idx'] and S['post'], (antes, S))
+        conf('E3 autora que nunca volta: a limpeza apaga foto, índice E a publicação vencida (RC31: 48 h da publicação inteira)', not S['foto'] and not S['idx'] and not S['post'], (antes, S))
         nv2 = await aguarda(pg, "socFotosColeta()")
         conf('E4 a limpeza roda no máximo 1× a cada 6 h por aparelho (não gasta leituras à toa)', nv2['r'] == 0, nv2)
         print('[I] interruptor global e exclusão')
