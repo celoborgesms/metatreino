@@ -801,17 +801,47 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   }
 
   // ----- ouvir a resposta (TTS do aparelho, sem promessa: só se existir) -----
+  // RC32.1: a voz padrão do aparelho costuma ser a mais robótica. Escolhe a melhor
+  // voz pt-BR disponível (Google/Microsoft natural primeiro), limpa marcações do
+  // texto e lê frase a frase, com pausa natural entre elas.
+  function vetor32MelhorVoz(){
+    // RC32.2: voz masculina por padrão (combina com o personagem), feminina opcional
+    // nas configurações de som — seleção em 99999-rc322-personagem.js (MT322).
+    try{
+      if(typeof window.vetor322EscolherVoz === 'function')
+        return window.vetor322EscolherVoz().voz;
+      const pt = (window.speechSynthesis.getVoices() || [])
+        .filter(v => /^pt[-_]BR/i.test(v.lang || ''));
+      return pt[0] || null;
+    }catch(e){ return null; }
+  }
   function vetor32Ouvir(btn){
     try{
       if(!('speechSynthesis' in window)) return;
       if(window.speechSynthesis.speaking){ window.speechSynthesis.cancel(); return; }
       const bolha = btn && btn.closest('div');
       const texto = (bolha ? bolha.textContent : '').replace(/Ouvir|Parar/g, '')
-        .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '').replace(/\s+/g, ' ').trim();
+        .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
+        .replace(/\*\*|__|`/g, '').replace(/https?:\/\/\S+/g, '')
+        .replace(/\s+/g, ' ').trim();
       if(!texto) return;
-      const u = new SpeechSynthesisUtterance(texto.slice(0, 600));
-      u.lang = 'pt-BR'; u.rate = 1.02;
-      window.speechSynthesis.speak(u);
+      const falar = () => {
+        const voz = vetor32MelhorVoz();
+        const frases = texto.slice(0, 900).match(/[^.!?…]+[.!?…]*/g) || [texto];
+        frases.map(f => f.trim()).filter(Boolean).forEach(f => {
+          const u = new SpeechSynthesisUtterance(f);
+          u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1;
+          if(voz) u.voice = voz;
+          window.speechSynthesis.speak(u);
+        });
+      };
+      // em alguns aparelhos a lista de vozes só chega depois do primeiro pedido
+      if(!(window.speechSynthesis.getVoices() || []).length){
+        let feito = false;
+        const aoChegar = () => { if(!feito){ feito = true; falar(); } };
+        window.speechSynthesis.addEventListener('voiceschanged', aoChegar, { once: true });
+        setTimeout(aoChegar, 400);
+      } else falar();
     }catch(e){}
   }
   // STT (falar com o Vetor) NÃO foi implementado: SpeechRecognition no Android/PWA é

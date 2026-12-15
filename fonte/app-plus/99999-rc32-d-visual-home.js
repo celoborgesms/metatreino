@@ -233,10 +233,9 @@
 #scr-home .wrap.rc32-enxuto > #home-smart,
 #scr-home .wrap.rc32-enxuto > #cc-card{display:none!important}
 .rc32-ver-mais{order:70;margin:6px 0 2px;font-size:13px;min-height:44px}
-/* FAB nunca cobre o CTA principal: respiro no fim das telas + mini durante o treino */
-@media (max-width:1023px){
-  .screen .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
-}
+/* FAB mini durante o treino. RC32.1: removido o respiro de 150px no fim das telas —
+   o body já reserva o espaço da barra inferior (96px) e os dois somados criavam um
+   vazio enorme no fim da rolagem (relato do Marcelo com captura de tela). */
 #ma-fab.rc32-fab-mini{transform:scale(.8);opacity:.75}
 #ma-fab svg{display:block}
 /* escala tipográfica e raios mais fechados, só onde esta camada toca */
