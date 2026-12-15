@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.30.5';
+const APP_VERSION = '2027-rc.32';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -33,6 +33,28 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
+});
+
+// RC 32: toque na notificação local (fim do descanso / comunidade) abre o app na raiz.
+// Notificação local é gerada pela página viva (showNotification) — não há push de servidor:
+// com o app totalmente fechado, nenhum aviso novo é criado aqui.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const raiz = new URL('./', self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
+      for (const c of lista) {
+        try {
+          const u = new URL(c.url);
+          if (u.origin !== self.location.origin) continue;
+          // janela presa em /conheca não é o app: leva para a raiz antes de focar
+          if (/^\/conheca(\/|$)/.test(u.pathname)) return c.navigate(raiz).then((j) => (j || c).focus());
+          return c.focus();
+        } catch (err) { /* cliente estranho: tenta o próximo */ }
+      }
+      return self.clients.openWindow(raiz);
+    })
+  );
 });
 
 // só guarda respostas boas: um 404/500 durante a publicação não pode virar a cópia offline.

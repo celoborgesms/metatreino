@@ -1619,7 +1619,7 @@ h3.tr-nome::after{content:'';display:block;width:34px;height:3px;border-radius:3
 #week-grid .day-emoji .ico,#week-grid .day-emoji svg{max-height:20px}
 #week-grid .day > :last-child{min-height:16px;display:flex;align-items:center;justify-content:center}
 #week-grid + div .ico,#week-grid + div .ico svg{width:1.15em;height:1.15em}
-/* balão do Meta Assistente: entra e sai suavemente */
+/* balão do Vetor: entra e sai suavemente */
 #fab-bubble{opacity:0;transform:translateY(6px) scale(.98);transition:opacity .28s ease,transform .28s ease;cursor:pointer}
 #fab-bubble.on{opacity:1;transform:none}
 @media (prefers-reduced-motion: reduce){#fab-bubble{transition:none}}
@@ -2261,7 +2261,7 @@ html.tema-claro #app-deco svg[data-cena^="noite"]{--sol:#5b6478}
 .ap-opt,.theme-opt{background:var(--surface-2)}
 html.tema-claro .ap-opt,html.tema-claro .theme-opt{background:#fff}
 [data-theme="amoled"] .ap-opt{background:#000}
-/* ===== Beta 36: botão do Meta Assistente com contraste em todos os temas ===== */
+/* ===== Beta 36: botão do Vetor com contraste em todos os temas ===== */
 /* O ícone pegava a cor principal do tema, a mesma do fundo do botão (verde sobre verde no Clássico).
    Agora usa a cor de texto dos botões principais; um anel na cor do fundo separa o botão de cartões e desenhos. */
 #ma-fab .ico,#ma-fab .ico svg{color:var(--on-primary)!important}
@@ -2474,7 +2474,7 @@ html.tema-claro .setup input[type=date],html.tema-claro .setup input[type=time]{
 .nr-acoes [hidden]{display:none}
 html.nr-aberta body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.nr-fundo,.nr-folha{transition:none}}
-/* Beta 39: respostas da oferta de nível e da prova (Meta Assistente e Início) */
+/* Beta 39: respostas da oferta de nível e da prova (Vetor e Início) */
 .evo-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .evo-acoes .btn{padding:9px 14px;font-size:13px;margin:0}
 .smart.evo-card{--sm:var(--primary)}
@@ -3011,7 +3011,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
 </head>
 <body>
 <div id="app-deco" aria-hidden="true"></div>
-<button id="ma-fab" class="hidden" onclick="openAssistant()" aria-label="Meta Assistente" title="Meta Assistente">💬</button>
+<button id="ma-fab" class="hidden" onclick="openAssistant()" aria-label="Vetor" title="Vetor"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--on-primary,#fff)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 16 8-16"/></svg></button>
 
 <!-- ========== AUTH ========== -->
 <div id="scr-auth" class="screen active">
@@ -3024,7 +3024,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
       <ul class="auth-desk" aria-hidden="true">
         <li><i>🏋️</i><span><b>Musculação e corrida</b>Planos que se ajustam ao seu nível, à sua rotina e aos seus resultados.</span></li>
         <li><i>📈</i><span><b>Sua evolução ano a ano</b>Cargas, quilômetros, ritmo e recordes, com relatório em PDF.</span></li>
-        <li><i>🏅</i><span><b>Desafios e conquistas</b>Metas do mês, medalhas e o Meta Assistente para tirar dúvidas.</span></li>
+        <li><i>🏅</i><span><b>Desafios e conquistas</b>Metas do mês, medalhas e o Vetor para tirar dúvidas.</span></li>
       </ul>
     </div>
 
@@ -3547,13 +3547,13 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
     <div class="mod-toggle" id="mod-toggle"></div>
     <div class="hero hidden" id="home-hero">
       <div class="hero-bg" id="home-hero-bg"></div><div class="hero-scrim"></div>
-      <h1 id="hero-hi">Bom dia! 👋</h1>
+      <h1 id="hero-hi">Bom dia!</h1>
       <div class="hero-sub" id="hero-sub"></div>
     </div>
     <div class="brand" id="home-brand-row"><div class="brand-logo" id="home-brand-logo" style="overflow:hidden">M</div><div><div class="brand-name">METATREINO</div><div class="brand-tag">Treinos inteligentes que evoluem com você</div></div></div>
     <div class="greet" id="home-greet-row">
       <div class="avatar" id="home-avatar">A</div>
-      <div><h1 id="home-hi">Bom dia, Atleta! 👋</h1><div class="greet-sub" id="home-goal">Objetivo: —</div></div>
+      <div><h1 id="home-hi">Bom dia, Atleta!</h1><div class="greet-sub" id="home-goal">Objetivo: —</div></div>
     </div>
     <div class="card hidden" id="card-feriado"></div>
     
@@ -3644,7 +3644,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
     </div>
 
     <!-- Conquistas -->
-    <div class="card card-info card-row" id="home-trofeus" style="margin-top:14px" onclick="openTrophies()"><div class="card-icon">🏆</div><div style="flex:1"><div class="card-title info">Suas conquistas</div><div class="card-sub" id="trophy-count">0 conquistas desbloqueadas</div></div><div class="card-chev">›</div></div>
+    <div class="card card-info card-row" id="home-trofeus" style="margin-top:14px" onclick="openTrophies()"><div class="card-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg></div><div style="flex:1"><div class="card-title info">Suas conquistas</div><div class="card-sub" id="trophy-count">0 conquistas desbloqueadas</div></div><div class="card-chev">›</div></div>
 
     <!-- Ferramenta de apoio (aviso legal — discreto de propósito) -->
     <div class="note" onclick="openModal('support-info')" style="border-color:var(--border);background:transparent;cursor:pointer">
@@ -3927,7 +3927,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 30.5</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 32</span>
     </div>
   </div>
 </div>
@@ -4025,8 +4025,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.30.5"></script>
-<script src="./app-plus.js?v=2027-rc.30.5"></script>
+<script src="./app.js?v=2027-rc.32"></script>
+<script src="./app-plus.js?v=2027-rc.32"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga

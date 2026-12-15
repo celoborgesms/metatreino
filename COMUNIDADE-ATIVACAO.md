@@ -48,3 +48,13 @@ As fotos ficam no próprio Firestore (plano grátis, sem Storage). Se o uso aper
 2. ID do documento: `comunidade`. Campo: `fotos`, tipo **boolean**, valor **false**. Salve.
 3. A partir da próxima abertura do app, ninguém envia nem baixa fotos, e o servidor também recusa (desde a RC 30.4). As que já estão guardadas no aparelho de cada um continuam aparecendo até vencer (48 h). Para religar: mude para **true** ou apague o documento.
 Acompanhe em Console › Firestore › **Uso**: o que mais pesa com fotos é o **tráfego de saída** (limite grátis de 10 GB por mês para o app inteiro). No plano grátis, se passar do limite o Firestore para de responder até a cota renovar — e isso pararia o app todo, não só as fotos. Por isso o interruptor.
+
+
+## RC 31 — publicar as regras novas (publicação livre, notificações, 48 h no servidor)
+
+O arquivo `firestore-regras-completas-rc31.rules` é o arquivo INTEIRO, pronto para colar (base RC 30.4 + bloco social RC31). Sem publicar, o app RC31 continua funcionando: o feed já oculta publicações vencidas (48 h) e a limpeza apaga as suas; só publicação livre, respostas, curtida em comentário e notificações ficam indisponíveis (o app avisa).
+1. Console › Firestore › Regras: copie o texto atual (para voltar atrás).
+2. Apague tudo, cole `firestore-regras-completas-rc31.rules` inteiro e publique. Erro de sintaxe = Console recusa e nada muda.
+3. Teste com 2 contas: publicar foto sem treino, curtir, comentar, responder, curtir comentário e conferir o sino de notificações.
+4. Para desfazer: cole de volta a cópia do passo 1. Nenhum dado precisa de migração; publicações antigas vencem por `criadoEm + 48 h` mesmo sem o campo novo `expiraEm`.
+5. Validação forte (recomendada, com computador): emulador oficial com `testes/rc31-regras-social.emulador.test.js` (instruções no cabeçalho do arquivo). As regras RC31 ainda não foram executadas num Firestore real.

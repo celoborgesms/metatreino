@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 30.5 =====
-const APP_VERSION = '2027-rc.30.5';
+// ===== MetaTreino 2027 RC 32 =====
+const APP_VERSION = '2027-rc.32';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -871,7 +871,7 @@ function doRestart(){
     saveData(); syncToCloud();
     $('tabbar').classList.add('hidden');
     try{ if(typeof cadastroRecomecar === 'function') cadastroRecomecar(); }catch(e){}   // formulários limpos, volta para a 1ª etapa
-    // Beta 39: a conversa do Meta Assistente também recomeça (só a conversa e os avisos já mostrados —
+    // Beta 39: a conversa do Vetor também recomeça (só a conversa e os avisos já mostrados —
     // nada além do que "Começar do zero" já apagava). Em outro aparelho, maLoadThread descarta pela marca zeradoEm.
     try{
       clearTimeout(maTypingT); maThread = []; maNudgeAtivo = null;
@@ -1536,8 +1536,13 @@ function openSetupScreen(m){
   try{
     const st = state.modules[m] && state.modules[m].setup;
     if(st){
-      const setOn = (gid,val)=>{ const g=$(gid); if(!g||val==null) return; const t=g.querySelector(`.opt[data-val="${val}"]`); if(!t) return; g.querySelectorAll('.opt').forEach(o=>o.classList.remove('on')); t.classList.add('on'); };
-      if(m==='lift'){ setOn('lift-goal',st.goal); setOn('lift-days',st.days); setOn('lift-equip',st.equip); setOn('lift-level',st.level); }
+      const setOn = (gid,val)=>{ const g=$(gid); if(!g||val==null) return; const t=g.querySelector(`.opt[data-val="${val}"], .rc32-opt[data-val="${val}"]`); if(!t) return; g.querySelectorAll('.opt, .rc32-opt').forEach(o=>o.classList.remove('on')); t.classList.add('on'); };
+      if(m==='lift'){ setOn('lift-goal',st.goal); setOn('lift-days',st.days); setOn('lift-equip',st.equip); setOn('lift-level',st.level);
+        // RC32: divisão alternativa, ênfase e prioridades voltam marcadas ao recriar o plano
+        setOn('lift-split', st.split4==='upperlower' ? 'upperlower' : (st.split5==='ulppl' ? 'ulppl' : 'padrao'));
+        setOn('lift-enfase', st.enfaseInferiores ? 'sim' : 'nao');
+        const pr = $('lift-prio'); if(pr) pr.querySelectorAll('.opt-multi').forEach(o=>o.classList.toggle('on', (st.prioridades||[]).includes(o.dataset.val)));
+      }
       else { setOn('run-goal',st.goal); setOn('run-level',st.level); setOn('run-days',st.days); setOn('run-terrain',st.terrain); }
       const wd = $(m+'-week-days');
       if(wd && st.selectedDays && st.selectedDays.length){
@@ -1597,21 +1602,23 @@ function prefillSetupFromQuiz(m){
     g.querySelectorAll('.opt').forEach(o=>o.classList.remove('on'));
     target.classList.add('on');
   };
-  // nível de atividade geral → sugestão de nível de experiência
-  const lvlMap = { sedentario:'iniciante', ativo:'intermediario', atleta:'avancado' };
-  if(p.level && lvlMap[p.level]) setOn(m+'-level', lvlMap[p.level]);
+  // nível de atividade geral → sugestão de nível de experiência (mapa no núcleo MT32T,
+  // o mesmo que a parte rc32-c usa para EXPLICAR a sugestão na tela — sem reperguntar)
+  const nv = MT32T.explicacaoNivel(p.level);
+  if(nv) setOn(m+'-level', nv.setup);
   if(m==='lift' && p.goal){
-    // objetivo de vida → objetivo de treino sugerido
-    const goalMap = { emagrecer:'emagrecimento', massa:'hipertrofia', forca:'forca', condicionamento:'resistencia', tonificar:'hipertrofia', saude:'resistencia' };
-    if(goalMap[p.goal]) setOn('lift-goal', goalMap[p.goal]);
+    const ob = MT32T.explicacaoObjetivo(p.goal);
+    if(ob) setOn('lift-goal', ob.setup);
   }
 }
 function bindOpts(scrId){
   document.querySelectorAll('#'+scrId+' .opt:not(.opt-multi)').forEach(o=>{
-    o.onclick = ()=>{ o.parentNode.querySelectorAll('.opt:not(.opt-multi)').forEach(x=>x.classList.remove('on')); o.classList.add('on'); };
+    o.onclick = ()=>{ o.parentNode.querySelectorAll('.opt:not(.opt-multi), .rc32-opt').forEach(x=>x.classList.remove('on')); o.classList.add('on'); };
   });
 }
-function readOpt(id){ const on = document.querySelector('#'+id+' .opt.on'); return on?on.dataset.val:null; }
+// RC32: opções injetadas pela parte rc32-c usam .rc32-opt (não entram na contagem de .opt
+// do cadastro em etapas); a leitura é a mesma para quem chama.
+function readOpt(id){ const on = document.querySelector('#'+id+' .opt.on, #'+id+' .rc32-opt.on'); return on?on.dataset.val:null; }
 
 // Estimativa de duração por nível — alinha a expectativa antes de confirmar
 function updateLevelHint(){
@@ -1752,6 +1759,8 @@ function buildingSteps(m, setup, prev){
       steps.push({emo:'🛠️', pri:2, txt:`Montando com <b>${q} ${q===1?'equipamento':'equipamentos'}</b> que você tem — <b>${n} exercícios</b> possíveis`});
     } else steps.push({emo:'🏋️', pri:2, txt:`${eq} — <b>${countExercisesFor(setup.equip)} exercícios</b> liberados para você`});
     steps.push({emo:'📅', pri:2, txt:`Dividindo em <b>${setup.days} treinos</b>: ${dias}`});
+    if(setup.days===2 || setup.split4 || setup.split5) steps.push({emo:'🧩', pri:2, txt:`Divisão escolhida: <b>${MT32T.nomeDivisao(setup)}</b>`});
+    if(setup.enfaseInferiores) steps.push({emo:'🦵', pri:2, txt:`Ênfase em <b>pernas e glúteos</b>: abrem o treino e ganham volume na semana`});
     steps.push({emo:'🧠', pri:3, txt:`Variando padrões de movimento para <b>não repetir estímulo</b> no mesmo dia`});
     if(setup.goal==='forca') steps.push({emo:'💪', pri:3, txt:`Priorizando os <b>grandes compostos</b> e segurando os isoladores`});
     else if(setup.goal==='emagrecimento') steps.push({emo:'🔥', pri:3, txt:`Priorizando <b>multiarticulares</b> — mais músculo trabalhando, mais gasto`});
@@ -1882,7 +1891,12 @@ function finishSetup(m){
     selectedDays: readSelectedDays('lift-week-days'),
     // Beta 63: tempo por sessão e grupos prioritários (opcionais; sem resposta = comportamento anterior)
     tempo: parseInt(readOpt('lift-tempo')) || 60,
-    prioridades: [...document.querySelectorAll('#lift-prio .opt-multi.on')].map(o=>o.dataset.val).slice(0,2)
+    prioridades: [...document.querySelectorAll('#lift-prio .opt-multi.on')].map(o=>o.dataset.val).slice(0,2),
+    // RC32: divisão alternativa é escolha do aluno (só vale na frequência dela) e ênfase
+    // em pernas/glúteos é preferência declarada de qualquer pessoa.
+    split4: (parseInt(readOpt('lift-days'))===4 && readOpt('lift-split')==='upperlower') ? 'upperlower' : undefined,
+    split5: (parseInt(readOpt('lift-days'))===5 && readOpt('lift-split')==='ulppl') ? 'ulppl' : undefined,
+    enfaseInferiores: ((readOpt('lift-modalidade')||'musculacao')==='musculacao' && readOpt('lift-enfase')==='sim') ? true : undefined
   } : {
     goal:readOpt('run-goal'), level:readOpt('run-level'),
     days:parseInt(readOpt('run-days')), terrain:readOpt('run-terrain'),
@@ -1903,6 +1917,13 @@ function finishSetup(m){
   let startAt = _hoje0.getTime();   // meia-noite de hoje (com hora, "hoje" virava futuro)
   if(_si && _si.value){ const dS=new Date(_si.value+'T00:00:00'); if(!isNaN(dS) && dS.getTime()>_hoje0.getTime()) startAt = dS.getTime(); }
   const prev = state.modules[m];
+  // RC32: recriar o plano não apaga em silêncio o volume que o aluno aceitou nem a semana
+  // leve em andamento — são decisões dele, não do formulário.
+  if(m==='lift' && prev && prev.setup){
+    ['volumeAjuste','volumeDecisaoEm','volumeRecusadaEm','deloadAte','retomadaAte'].forEach(k=>{
+      if(prev.setup[k] !== undefined) setup[k] = prev.setup[k];
+    });
+  }
   state.modules[m] = { setup, plan:generatePlan(m,setup), week:1, createdAt: (prev && prev.createdAt) || Date.now(), startAt, history: (prev && prev.history) || [] };
   state.active = m;
   // Beta 38: plano recém-montado já é "desta semana". Antes, o primeiro Início trocava os acessórios do
@@ -1966,6 +1987,259 @@ function bindDaysUpdate(m){
   update();
 }
 
+// === MT32T-INICIO ===
+// RC32 (frente C — treino adaptativo + onboarding): núcleo PURO, sem DOM e sem estado global.
+// Quem usa: generatePlan/buildLiftExercises (neste arquivo) e a superfície em
+// fonte/app-plus/99999-rc32-c-treino.js. Testes: testes/rc32-treino.test.js (extrai este bloco).
+// Regras que não mudam: nada aqui troca plano/volume sozinho — só calcula divisões e propostas;
+// quem grava é a ação do aluno (setup) ou o aceite dele (volume/deload/retomada).
+const MT32T = (() => {
+  const DIA = 86400000;
+  const GRANDES = ['Peito', 'Costas', 'Pernas', 'Ombro', 'Glúteos'];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ---------- dias da semana ----------
+  function diasPadrao(days){
+    return ({ 2:[1,4], 3:[1,3,5], 4:[1,2,4,5], 5:[1,2,3,5,6], 6:[1,2,3,4,5,6] })[days] || [1,2,4,5];
+  }
+  // selectedDays só vale se for exatamente `days` dias distintos de 1..7 (senão: padrão)
+  function validarDias(days, sel){
+    if(!Array.isArray(sel) || sel.length !== days) return null;
+    const u = [...new Set(sel.map(d => parseInt(d)))].sort((a, b) => a - b);
+    if(u.length !== days || u.some(d => !(d >= 1 && d <= 7))) return null;
+    return u;
+  }
+
+  // ---------- divisões ----------
+  // Retorna a divisão OU null (= divisão clássica do splitMap, planos existentes intactos).
+  // 2 dias: corpo inteiro A/B com ênfases distintas (inferior+empurrar / glúteos+puxar),
+  // pernas nos dois dias (frequência 2x). 4 dias upper/lower e 5 dias upper/lower/push/pull/
+  // pernas só quando o aluno escolheu (setup.split4/split5) — nunca por padrão nem por sexo.
+  function divisao(days, setup, wkDays){
+    setup = setup || {};
+    if(days === 2) return [
+      { k:'A', name:'Corpo inteiro A', parts:['Pernas','Peito','Ombro','Tríceps','Panturrilha'] },
+      { k:'B', name:'Corpo inteiro B', parts:['Glúteos','Costas','Pernas','Bíceps','Core'] }
+    ];
+    if(days === 3){
+      // Beta 35 (comportamento existente): 3 dias com folga entre eles → cada grupo grande 2x
+      const ord = [...(wkDays || diasPadrao(3))].sort((a, b) => a - b);
+      const folga = ord.length === 3 && ord.every((d, i) => { const prox = i < ord.length - 1 ? ord[i + 1] : ord[0] + 7; return prox - d >= 2; });
+      if(folga && setup.split3 !== 'classico') return [
+        { k:'A', name:'Superior', parts:['Peito','Costas','Ombro','Tríceps'] },
+        { k:'B', name:'Inferior + Core', parts:['Pernas','Glúteos','Panturrilha','Core'] },
+        { k:'C', name:'Corpo inteiro', parts:['Pernas','Peito','Costas','Bíceps'] }
+      ];
+      return null;
+    }
+    if(days === 4 && setup.split4 === 'upperlower') return [
+      { k:'A', name:'Superior A', parts:['Peito','Costas','Ombro','Tríceps'] },
+      { k:'B', name:'Inferior A', parts:['Pernas','Glúteos','Panturrilha','Core'] },
+      { k:'C', name:'Superior B', parts:['Costas','Peito','Ombro','Bíceps'] },
+      { k:'D', name:'Inferior B', parts:['Glúteos','Pernas','Panturrilha','Core'] }
+    ];
+    if(days === 5 && setup.split5 === 'ulppl') return [
+      { k:'A', name:'Superior', parts:['Peito','Costas','Ombro','Tríceps'] },
+      { k:'B', name:'Inferior', parts:['Pernas','Glúteos','Panturrilha','Core'] },
+      { k:'C', name:'Empurrar', parts:['Peito','Ombro','Tríceps'] },
+      { k:'D', name:'Puxar', parts:['Costas','Bíceps','Trapézio'] },
+      { k:'E', name:'Pernas + Glúteos', parts:['Pernas','Glúteos','Panturrilha','Core'] }
+    ];
+    return null;
+  }
+  function nomeDivisao(setup){
+    setup = setup || {};
+    if(setup.days === 2) return 'Corpo inteiro A/B (2x)';
+    if(setup.days === 4 && setup.split4 === 'upperlower') return 'Superior/Inferior (cada grupo 2x)';
+    if(setup.days === 5 && setup.split5 === 'ulppl') return 'Superior/Inferior + Empurrar/Puxar/Pernas';
+    if(setup.days === 3) return 'Superior · Inferior · Corpo inteiro (com folga entre os dias)';
+    return 'Clássica (grupo principal por dia)';
+  }
+
+  // ---------- ênfase declarada (qualquer pessoa; nunca regra por sexo) ----------
+  // "Ênfase em pernas e glúteos" entra na frente das prioridades: abre o treino do dia e
+  // ganha volume pelo mesmo caminho das prioridades existentes (liftQuantos).
+  function prioridadesEfetivas(setup){
+    const base = [...(((setup || {}).prioridades) || [])];
+    if(setup && setup.enfaseInferiores){
+      return ['Pernas', 'Glúteos', ...base.filter(g => g !== 'Pernas' && g !== 'Glúteos')];
+    }
+    return base;
+  }
+
+  // ---------- volume: ajuste aceito + semana leve (deload/retomada) ----------
+  function modoLeve(setup, agora){
+    agora = agora || Date.now();
+    if(!setup) return null;
+    if(+setup.deloadAte > agora) return { tipo:'deload', ate:+setup.deloadAte };
+    if(+setup.retomadaAte > agora) return { tipo:'retomada', ate:+setup.retomadaAte };
+    return null;
+  }
+  function ajusteGrupo(grupo, setup){
+    const v = setup && setup.volumeAjuste && +setup.volumeAjuste[grupo];
+    return clamp(Math.round(v || 0), -2, 2);
+  }
+  // séries finais de um exercício: base ± ajuste aceito pelo aluno; semana leve tira 1 (mín. 2)
+  function aplicarVolume(sets, grupo, setup, agora){
+    let n = clamp((parseInt(sets) || 3) + ajusteGrupo(grupo, setup), 2, 6);
+    if(modoLeve(setup, agora)) n = Math.max(2, n - 1);
+    return n;
+  }
+  function ativarLeve(setup, tipo, agora, dias){
+    agora = agora || Date.now();
+    const n = { ...(setup || {}) };
+    const ate = agora + (dias || 7) * DIA;
+    if(tipo === 'deload') n.deloadAte = ate; else n.retomadaAte = ate;
+    return n;
+  }
+  function encerrarLeve(setup){
+    const n = { ...(setup || {}) };
+    delete n.deloadAte; delete n.retomadaAte;
+    return n;
+  }
+
+  // ---------- volume autorregulado (proposta com motivo; aluno aceita/recusa) ----------
+  // Sinais: cumprimento das sessões (14 dias), RPE médio e treinos no limite (21 dias) e
+  // progressão de carga (contada pela superfície a partir de state.progress).
+  // Decisão recente (aceite ou recusa) silencia propostas por 14 dias — sem insistência.
+  function propostaVolume(entrada){
+    const e = entrada || {};
+    const setup = e.setup || {}, agora = e.agora || Date.now(), diasPlano = e.diasPlano || 4;
+    const hist = (e.history || []).filter(x => x && x.at).sort((a, b) => a.at - b.at);
+    const manter = (motivo, sinais) => ({ acao:'manter', delta:0, grupos:[], motivo, sinais:sinais || {} });
+    const ultimaDecisao = Math.max(+setup.volumeDecisaoEm || 0, +setup.volumeRecusadaEm || 0);
+    if(ultimaDecisao && agora - ultimaDecisao < 14 * DIA){
+      return manter('Você decidiu sobre o volume há poucos dias. O app espera o corpo responder antes de propor de novo — nada de insistência.',
+        { cooldownDias: Math.ceil((14 * DIA - (agora - ultimaDecisao)) / DIA) });
+    }
+    const recentes = hist.filter(x => agora - x.at <= 21 * DIA);
+    if(recentes.length < 4){
+      return manter('Ainda há poucos treinos registrados nas últimas 3 semanas para propor ajuste de volume com segurança.',
+        { sessoes21: recentes.length });
+    }
+    const ult14 = hist.filter(x => agora - x.at <= 14 * DIA);
+    const esperado = Math.max(1, diasPlano * 2);
+    const cumprimento = ult14.length / esperado;
+    const comRpe = recentes.filter(x => +x.rpe > 0).slice(-6);
+    const rpeMedio = comRpe.length ? comRpe.reduce((a, x) => a + (+x.rpe), 0) / comRpe.length : null;
+    const exaustos = recentes.slice(-4).filter(x => x.feel === 'exausto' || +x.rpe >= 10).length;
+    const sinais = {
+      sessoes14: ult14.length, esperado14: esperado,
+      cumprimento: Math.round(cumprimento * 100) / 100,
+      rpeMedio: rpeMedio ? Math.round(rpeMedio * 10) / 10 : null,
+      exaustosRecentes: exaustos,
+      subiram: e.progressao ? (e.progressao.subiram || 0) : null
+    };
+    const cont = {};
+    recentes.forEach(x => (x.parts || []).forEach(p => { if(GRANDES.includes(p)) cont[p] = (cont[p] || 0) + 1; }));
+    const ordenados = Object.keys(cont).sort((a, b) => cont[b] - cont[a]);
+    if((rpeMedio !== null && comRpe.length >= 3 && rpeMedio >= 8.5) || exaustos >= 2){
+      const grupos = (ordenados.length ? ordenados : GRANDES).filter(g => ajusteGrupo(g, setup) > -2).slice(0, 3);
+      if(!grupos.length) return manter('O volume já está no mínimo do ajuste automático. Se o cansaço persistir, vale uma semana leve (deload) ou conversar com um profissional.', sinais);
+      return { acao:'descer', delta:-1, grupos, sinais,
+        motivo:`Seus treinos recentes estão custando caro (esforço médio ${sinais.rpeMedio != null ? sinais.rpeMedio + '/10' : 'alto'}${exaustos ? `, ${exaustos} treino(s) no limite` : ''}). Tirar 1 série por exercício em ${grupos.join(', ')} ajuda a recuperar sem parar de progredir.` };
+    }
+    const subiu = !!(e.progressao && (e.progressao.subiram || 0) >= 1);
+    if(cumprimento >= 0.85 && rpeMedio !== null && comRpe.length >= 3 && rpeMedio <= 7.5 && (subiu || rpeMedio <= 6.5)){
+      const prio = prioridadesEfetivas(setup).filter(g => GRANDES.includes(g));
+      const alvo = [...prio, ...ordenados].filter((g, i, a) => a.indexOf(g) === i);
+      const grupos = alvo.filter(g => ajusteGrupo(g, setup) < 2).slice(0, 2);
+      if(!grupos.length) return manter('Você está respondendo bem, mas o volume já está no teto do ajuste automático (+2 séries por grupo). Daqui, a progressão é carga e técnica.', sinais);
+      return { acao:'subir', delta:1, grupos, sinais,
+        motivo:`Você cumpriu ${ult14.length} de ~${esperado} treinos em 2 semanas, com esforço médio ${sinais.rpeMedio}/10${subiu ? ' e cargas subindo' : ''}. Cabe +1 série por exercício em ${grupos.join(' e ')} — você aceita ou recusa; nada muda sozinho.` };
+    }
+    return manter('Seu volume atual está equilibrado para o que os registros mostram. Mantemos e reavaliamos com mais treinos.', sinais);
+  }
+  // aceite/recusa viram estado gravado no setup (retrocompatível: campos novos, opcionais)
+  function aplicarProposta(setup, proposta, agora){
+    agora = agora || Date.now();
+    const novo = { ...(setup || {}) };
+    novo.volumeAjuste = { ...(((setup || {}).volumeAjuste) || {}) };
+    if(proposta && proposta.delta){
+      (proposta.grupos || []).forEach(g => {
+        novo.volumeAjuste[g] = clamp((+novo.volumeAjuste[g] || 0) + proposta.delta, -2, 2);
+        if(!novo.volumeAjuste[g]) delete novo.volumeAjuste[g];
+      });
+    }
+    novo.volumeDecisaoEm = agora;
+    delete novo.volumeRecusadaEm;
+    return novo;
+  }
+  function recusarProposta(setup, agora){
+    return { ...(setup || {}), volumeRecusadaEm: agora || Date.now() };
+  }
+  function zerarVolume(setup, agora){
+    const n = { ...(setup || {}) };
+    delete n.volumeAjuste;
+    n.volumeDecisaoEm = agora || Date.now();
+    return n;
+  }
+
+  // ---------- deload do ciclo + retomada ----------
+  function faseCiclo(t0, agora){
+    if(!t0) return null;
+    agora = agora || Date.now();
+    const wk = Math.max(0, Math.floor((agora - t0) / (7 * DIA)));
+    return { sem: wk + 1, indice: wk % 4, nome: ['Adaptação','Volume','Sobrecarga','Deload'][wk % 4] };
+  }
+  // 10+ dias sem musculação (com histórico real) → propor primeira semana com volume reduzido
+  function retomada(history, agora){
+    agora = agora || Date.now();
+    const hist = (history || []).filter(x => x && x.at).sort((a, b) => a.at - b.at);
+    if(hist.length < 3) return { propor:false, diasSemTreinar:null };
+    const ultimoEm = hist[hist.length - 1].at;
+    const dias = Math.floor((agora - ultimoEm) / DIA);
+    return { propor: dias >= 10, diasSemTreinar: dias, ultimoEm };
+  }
+
+  // ---------- incrementos menores em cargas baixas ----------
+  // O degrau que existe na academia pode ser +12% numa carga de 8kg. Antes dele, repetições
+  // extras com a mesma carga (progressão dupla); fechou topo+2, aí sim o degrau de kg.
+  function passoCarga(kg){ kg = +kg || 0; return kg < 12 ? 1 : kg < 40 ? 2 : kg < 100 ? 2.5 : 5; }
+  function incrementoCarga(kg, op){
+    op = op || {}; kg = +kg || 0;
+    if(kg <= 0) return { acao:'reps', repsExtras:2, novaCarga:null, motivo:'sem carga registrada: a progressão é em repetições' };
+    const passo = passoCarga(kg), pct = passo / kg;
+    const topo = +op.topo || 0, feitas = +op.repsFeitas || 0;
+    if(pct > 0.075 && !(topo && feitas >= topo + 2)){
+      return { acao:'reps', repsExtras:2, novaCarga:null,
+        motivo:`subir ${String(passo).replace('.', ',')}kg em ${String(kg).replace('.', ',')}kg é +${Math.round(pct * 100)}% de uma vez — primeiro feche +2 repetições por série com a mesma carga` };
+    }
+    return { acao:'carga', repsExtras:0, novaCarga: Math.round((kg + passo) * 10) / 10,
+      motivo:'o degrau de carga é proporcional ao que você já faz' };
+  }
+
+  // ---------- onboarding honesto: mapeamentos explicados, sem reperguntar ----------
+  // O questionário pré-seleciona o setup; estes textos dizem o que cada resposta vira.
+  const MAPA_OBJETIVO = {
+    emagrecer:      { setup:'emagrecimento', rotulo:'Emagrecimento', texto:'Seu objetivo principal é emagrecer: o plano parte como Emagrecimento (repetições mais altas, descanso curto). Dá para trocar aqui.' },
+    massa:          { setup:'hipertrofia', rotulo:'Hipertrofia', texto:'Seu objetivo principal é ganhar massa: o plano parte como Hipertrofia. Dá para trocar aqui.' },
+    forca:          { setup:'forca', rotulo:'Força', texto:'Seu objetivo principal é ganhar força: o plano parte como Força (cargas altas, poucas repetições). Dá para trocar aqui.' },
+    condicionamento:{ setup:'resistencia', rotulo:'Resistência', texto:'Seu objetivo principal é condicionamento: o plano parte como Resistência (mais repetições, descanso curto). Dá para trocar aqui.' },
+    tonificar:      { setup:'hipertrofia', rotulo:'Hipertrofia (leve)', texto:'“Tonificar” é ganhar um pouco de músculo e perder gordura ao mesmo tempo. No treino, isso é hipertrofia com cargas moderadas — por isso o plano parte como Hipertrofia. Se preferir, troque para Emagrecimento ou Resistência.' },
+    saude:          { setup:'resistencia', rotulo:'Resistência', texto:'Seu objetivo principal é saúde geral: o plano parte como Resistência (volume moderado e sustentável). Dá para trocar aqui.' }
+  };
+  const MAPA_NIVEL = {
+    sedentario:{ setup:'iniciante', rotulo:'Iniciante', texto:'Você disse que está sedentário(a): o plano parte como Iniciante. É só o ponto de partida — o app recalcula com o que você registrar.' },
+    ativo:     { setup:'intermediario', rotulo:'Intermediário', texto:'Você disse que já é ativo(a): o plano parte como Intermediário. Se a musculação for nova para você, volte para Iniciante sem vergonha — rende mais.' },
+    atleta:    { setup:'avancado', rotulo:'Avançado', texto:'Você disse que treina como atleta: o plano parte como Avançado. O app confirma (ou corrige) com os seus registros.' }
+  };
+  function explicacaoObjetivo(goal){ return MAPA_OBJETIVO[goal] || null; }
+  function explicacaoNivel(level){ return MAPA_NIVEL[level] || null; }
+  const PARA_QUE_SERVE = {
+    sexo: 'Para que serve: só nas contas do corpo — estimativa de calorias (a fórmula muda), adaptação de TPM/cólica para quem menstrua e referências de força relativa. O sexo nunca muda quais músculos você treina nem a divisão do plano; ênfase é escolha sua, no setup do treino.',
+    altura: 'Para que serve: calcular o IMC e a estimativa de calorias. O treino em si não depende da altura.',
+    whatsapp: 'Só contato: serve para a administração falar com você. Não muda treino, plano nem cobrança — e é opcional.'
+  };
+
+  return { GRANDES, diasPadrao, validarDias, divisao, nomeDivisao, prioridadesEfetivas,
+    modoLeve, ajusteGrupo, aplicarVolume, ativarLeve, encerrarLeve,
+    propostaVolume, aplicarProposta, recusarProposta, zerarVolume,
+    faseCiclo, retomada, passoCarga, incrementoCarga,
+    explicacaoObjetivo, explicacaoNivel, PARA_QUE_SERVE };
+})();
+// === MT32T-FIM ===
+
 // ---------- PLAN GENERATION ----------
 function generatePlan(module, setup){
   if(module==='lift'){
@@ -1976,22 +2250,15 @@ function generatePlan(module, setup){
       5:[{k:'A',name:'Peito + Tríceps',parts:['Peito','Tríceps']},{k:'B',name:'Costas + Bíceps',parts:['Costas','Bíceps']},{k:'C',name:'Pernas + Panturrilha',parts:['Pernas','Panturrilha']},{k:'D',name:'Ombro + Trapézio',parts:['Ombro','Trapézio','Core']},{k:'E',name:'Glúteos + Pernas',parts:['Glúteos','Pernas']}],
       6:[{k:'A',name:'Peito + Tríceps',parts:['Peito','Tríceps']},{k:'B',name:'Costas + Bíceps',parts:['Costas','Bíceps']},{k:'C',name:'Pernas + Panturrilha',parts:['Pernas','Panturrilha']},{k:'D',name:'Ombro + Core',parts:['Ombro','Core']},{k:'E',name:'Peito + Costas',parts:['Peito','Costas']},{k:'F',name:'Glúteos + Pernas',parts:['Glúteos','Pernas']}]
     };
-    // Use user-selected days if available, otherwise defaults
-    const wkDays = (setup.selectedDays && setup.selectedDays.length===days) ? setup.selectedDays : ({ 3:[1,3,5], 4:[1,2,4,5], 5:[1,2,3,5,6], 6:[1,2,3,4,5,6] }[days] || [1,2,4,5]);
-    // Beta 35: com 3 dias e pelo menos um dia de descanso entre eles, cada grupo grande é treinado 2× por
-    // semana (superior · inferior · corpo inteiro), o que rende mais que 1× com o mesmo tempo de treino.
-    // Se o aluno escolheu dias seguidos, continua a divisão antiga (cada grupo 1×), que respeita a recuperação.
-    const _ord = [...wkDays].sort((a,b)=>a-b);
-    const _folga = days===3 && _ord.every((d,i)=>{ const prox = i < _ord.length-1 ? _ord[i+1] : _ord[0]+7; return prox - d >= 2; });
-    const split3x2 = [
-      {k:'A',name:'Superior',parts:['Peito','Costas','Ombro','Tríceps']},
-      {k:'B',name:'Inferior + Core',parts:['Pernas','Glúteos','Panturrilha','Core']},
-      {k:'C',name:'Corpo inteiro',parts:['Pernas','Peito','Costas','Bíceps']}
-    ];
-    const _split0 = (_folga && setup.split3 !== 'classico') ? split3x2 : (splitMap[days] || splitMap[4]);
+    // Dias escolhidos validados (2 a 6, distintos); sem escolha válida, padrão da frequência.
+    // RC32: 2 dias corpo inteiro A/B; upper/lower (4) e UL+PPL (5) só por escolha do aluno.
+    const wkDays = MT32T.validarDias(days, setup.selectedDays) || MT32T.diasPadrao(days);
+    // Beta 35 (3 dias com folga → grupo grande 2x) e divisões RC32 vivem no núcleo MT32T;
+    // null = divisão clássica acima, exatamente como antes (planos existentes intactos).
+    const _split0 = MT32T.divisao(days, setup, wkDays) || splitMap[days] || splitMap[4];
     // Beta 63: grupo GRANDE marcado como prioridade abre o treino do dia (fica mais descansado). Braços como
     // prioridade não passam na frente de peito/costas (pré-cansar o tríceps atrapalha o supino) — só ganham volume.
-    const _prio = (setup.prioridades || []).filter(p=>LIFT_GRANDES.includes(p));
+    const _prio = MT32T.prioridadesEfetivas(setup).filter(p=>LIFT_GRANDES.includes(p)); // RC32: inclui ênfase em pernas/glúteos declarada
     const split = _split0.map(s=>{ const pr = s.parts.filter(p=>_prio.includes(p)); return pr.length ? { ...s, parts:[...pr, ...s.parts.filter(p=>!pr.includes(p))] } : s; });
     const dayNames = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
     const vistos = new Set(), usados = new Set();   // grupos e exercícios já usados antes na semana (Beta 33)
@@ -1999,7 +2266,7 @@ function generatePlan(module, setup){
       const exercises = buildLiftExercises(s.parts, setup, { indice:i, jaNaSemana:new Set(vistos), usadosSemana:new Set(usados), diaIdx:wkDays[i] });
       s.parts.forEach(p=>vistos.add(p)); exercises.forEach(e=>usados.add(e.id));
       return {
-        ...s, dayIdx:wkDays[i], dayName:dayNames[wkDays[i]-1],
+        ...s, nomeBase:s.name, dayIdx:wkDays[i], dayName:dayNames[wkDays[i]-1],
         duration:estimateLiftDuration(exercises, setup.goal),
         exercises
       };
@@ -2415,7 +2682,7 @@ function buildLiftExercises(parts, setup, opts){
     if(opts.usadosSemana && opts.usadosSemana.size) compat = [...compat].sort((a,b)=>(opts.usadosSemana.has(slug(a.name))?1:0)-(opts.usadosSemana.has(slug(b.name))?1:0));
     // iniciante: versões básicas antes das que pedem técnica (arqueiro, nórdico, salto, terra...)
     if(level==='iniciante') compat = [...compat].sort((a,b)=>(LIFT_AVANCADO.test(a.name)?1:0)-(LIFT_AVANCADO.test(b.name)?1:0));
-    const need = liftQuantos(p, parts, level, Object.assign({ goal, prioridades: setup.prioridades || [] }, opts));
+    const need = liftQuantos(p, parts, level, Object.assign({ goal, prioridades: MT32T.prioridadesEfetivas(setup) }, opts));
     // Beta 33 — escolha por papel: segue a sequência do grupo (ex.: peito = supino/flexão →
     // inclinado → crucifixo) pegando, em cada papel, o primeiro da lista já girada da semana.
     // Papel sem opção no equipamento do aluno é pulado; o que faltar é completado com papéis
@@ -2450,6 +2717,9 @@ function buildLiftExercises(parts, setup, opts){
       if(p==='Trapézio' && needSmall>1) s = Math.min(4, sets);
       // Beta 63: o avançado progride em VOLUME nos exercícios principais (+1 série, até 5), não em quantidade de exercícios
       if(nivelVolume==='avancado' && !pequeno && tier==='principal') s = Math.min(5, s + 1);
+      // RC32: ajuste de volume ACEITO pelo aluno (± por grupo) e semana leve confirmada
+      // (deload/retomada) entram de verdade nas séries — sem aceite, nada muda.
+      s = MT32T.aplicarVolume(s, p, setup);
       // repetições: core e panturrilha não fazem 4-6 (força); na força, os acessórios ficam em 8-10
       let r = reps;
       if(p==='Core' || p==='Panturrilha') r = LIFT_REPS_PEQUENOS[goal] || '12-15';
@@ -4525,16 +4795,21 @@ function smartProgressionHint(exId){
   }
   const twoTop = prev.length>=2 && allTop(prev[prev.length-1]) && allTop(prev[prev.length-2]) && Math.max(...prev[prev.length-2].sets.map(s=>+s.peso||0)) >= lastW;
   if(twoTop){
-    return isBodyweight
-      ? {cls:'card-ok', txt:`📈 Você bateu o topo da faixa (${range.hi} reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou uma variação mais difícil.`}
-      : {cls:'card-ok', txt:`📈 Você bateu o topo da faixa (${range.hi} reps) 2 sessões seguidas com ${lastW}kg — o app sugere subir para ${String(proxCarga(lastW)).replace('.',',')}kg hoje.`};
+    if(isBodyweight) return {cls:'card-ok', txt:`📈 Você bateu o topo da faixa (${range.hi} reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou uma variação mais difícil.`};
+    // RC32: em carga baixa o degrau de kg é grande demais — repetições extras primeiro
+    const inc = MT32T.incrementoCarga(lastW, { topo:range.hi, repsFeitas:Math.min(...last.sets.map(s=>+s.reps||0)) });
+    return inc.acao==='reps'
+      ? {cls:'card-ok', txt:`📈 Você bateu o topo da faixa (${range.hi} reps) 2 sessões seguidas com ${String(lastW).replace('.',',')}kg. Como ${inc.motivo}, hoje busque <b>${range.hi+2} repetições</b> por série com a mesma carga — fechando, aí sim sobe o peso.`}
+      : {cls:'card-ok', txt:`📈 Você bateu o topo da faixa (${range.hi} reps) 2 sessões seguidas com ${lastW}kg — o app sugere subir para ${String(inc.novaCarga).replace('.',',')}kg hoje.`};
   }
   if(allTop(last)){
     // Beta 40: topo da faixa com esforço de até 7/10 = sobrou margem → já pode subir (não precisa esperar outra sessão)
     if(rpeLast && rpeLast <= 7){
-      return isBodyweight
-        ? {cls:'card-ok', txt:`📈 Sessão passada você fechou todas as séries em ${range.hi}+ reps com esforço ${rpeLast}/10 — sobrou margem. Hoje: +2 repetições por série ou uma variação mais difícil.`}
-        : {cls:'card-ok', txt:`📈 Sessão passada: todas as séries no topo da faixa com ${lastW}kg e esforço ${rpeLast}/10 — sobrou margem. Hoje o app sugere ${String(proxCarga(lastW)).replace('.',',')}kg.`};
+      if(isBodyweight) return {cls:'card-ok', txt:`📈 Sessão passada você fechou todas as séries em ${range.hi}+ reps com esforço ${rpeLast}/10 — sobrou margem. Hoje: +2 repetições por série ou uma variação mais difícil.`};
+      const inc = MT32T.incrementoCarga(lastW, { topo:range.hi, repsFeitas:Math.min(...last.sets.map(s=>+s.reps||0)) });
+      return inc.acao==='reps'
+        ? {cls:'card-ok', txt:`📈 Sessão passada: todas as séries no topo da faixa com ${String(lastW).replace('.',',')}kg e esforço ${rpeLast}/10 — sobrou margem. Como ${inc.motivo}, hoje busque <b>${range.hi+2} repetições</b> por série com a mesma carga.`}
+        : {cls:'card-ok', txt:`📈 Sessão passada: todas as séries no topo da faixa com ${lastW}kg e esforço ${rpeLast}/10 — sobrou margem. Hoje o app sugere ${String(inc.novaCarga).replace('.',',')}kg.`};
     }
     return isBodyweight
       ? {cls:'card-info', txt:`💪 Sessão passada você fechou todas as séries em ${range.hi}+ reps${rpeLast?` (esforço ${rpeLast}/10)`:''}. Repita hoje — mais uma assim e sobe o desafio.`}
@@ -4804,7 +5079,8 @@ function cicloAtual(){
     const h = (mod.history||[]);
     const t0 = (typeof planStartTs==='function' ? planStartTs(mod) : 0) || mod.planCriadoEm || (mod.plan && mod.plan.criadoEm) || (h.length ? h[0].at : null);
     if(!t0) return null;
-    const wk = Math.max(0, Math.floor((Date.now()-t0)/(7*86400000)));
+    const fase = MT32T.faseCiclo(t0);
+    const wk = fase.sem - 1;
     const fases = [
       {nome:'Adaptação',  emo:'🌱', dica:'Semana de adaptação: foco total na técnica e em completar as séries com conforto.'},
       {nome:'Volume',     emo:'📦', dica:'Semana de volume: mantenha a carga e busque completar todas as repetições com boa forma.'},
@@ -4819,8 +5095,7 @@ function cicloAtual(){
 // fica perto de +5% do que o aluno já faz. Usado em todas as sugestões, para que digam o mesmo número.
 function proxCarga(kg){
   kg = +kg || 0; if(kg <= 0) return 0;
-  const passo = kg < 12 ? 1 : kg < 40 ? 2 : kg < 100 ? 2.5 : 5;
-  return Math.round((kg + passo) * 10) / 10;
+  return Math.round((kg + MT32T.passoCarga(kg)) * 10) / 10;
 }
 function progressionTip(){
   try{
@@ -4837,9 +5112,11 @@ function progressionTip(){
       if(!fechou(logs[0]) || !fechou(logs[1])) continue;
       if(pesoDe(logs[0]) !== pesoDe(logs[1])) continue;
       const atual = pesoDe(logs[1]);
-      const novo = proxCarga(atual);
+      const inc = MT32T.incrementoCarga(atual, { topo:top, repsFeitas:Math.min(...logs[1].sets.map(x=>+x.reps||0)) });
+      if(inc.acao==='reps') return { emo:'📈', txt:`No <b>${ex.name}</b> você fechou todas as séries com ${String(atual).replace('.',',')}kg nas últimas 2 sessões. Como ${inc.motivo}, hoje busque <b>${top+2} repetições</b> por série com a mesma carga. 💪` };
+      const novo = inc.novaCarga;
       if(novo<=atual) continue;
-      return { emo:'📈', txt:`No <b>${ex.name}</b> você fechou todas as séries com ${atual}kg nas últimas 2 sessões. Hora de progredir: tente <b>${novo}kg</b> hoje. 💪` };
+      return { emo:'📈', txt:`No <b>${ex.name}</b> você fechou todas as séries com ${atual}kg nas últimas 2 sessões. Hora de progredir: tente <b>${String(novo).replace('.',',')}kg</b> hoje. 💪` };
     }
     return null;
   }catch(e){ return null; }
@@ -5393,7 +5670,7 @@ function renderProfile(){
   if(!state || !state.user){ try{ showScreen('scr-auth'); }catch(e){} return; }   // logout no meio de um render
   try{ ensureStateShape(); }catch(e){}
   const u = state.user, p = u.profile || {};
-  const vEl = $('pf-version'); if(vEl) vEl.textContent = APP_VERSION;
+  const vEl = $('pf-version'); if(vEl) vEl.textContent = appVersaoLabel(); // RC31: formato legível (2027 RC 31), não o id cru
   try{ const sr=$('pf-sentado-row'); if(sr){ const r=rotinaAtual(); sr.querySelector('span').textContent = r&&ROTINAS[r] ? 'Rotina: '+ROTINAS[r].label.split(' (')[0] : 'Minha rotina de trabalho'; } }catch(e){}
   try{ if(state.user && state.user.isAdmin) checkNewFeedback(); }catch(e){}
   // A seção "Meu perfil" só tem o botão do painel — sem ele, o título ficava
@@ -7999,7 +8276,7 @@ const MA_SOCIAL = {
   _boatarde(){ return `Boa tarde, ${maName()}! 💪 Como posso ajudar? Quer saber como está sua evolução?`; },
   _boanoite(){ return `Boa noite, ${maName()}! 🌙 Vamos fechar o dia com chave de ouro? Me pergunte o que quiser sobre seus treinos.`; },
   _tchau(){ return `Até a próxima, ${maName()}! 👊 Continue firme — a constância é o que transforma. Bons treinos!`; },
-  _quemsou(){ return 'Sou o Meta Assistente 💬 — seu apoio dentro do MetaTreino. Não sou uma IA da internet: eu leio seus dados reais de treino e um bom conhecimento de treino/saúde para te responder na hora, de graça e até offline. Pergunte sobre sua evolução, treinos, nutrição, conceitos, sua meta e muito mais! 💪'; },
+  _quemsou(){ return 'Sou o Vetor 💬 — seu apoio dentro do MetaTreino. Não sou uma IA da internet: eu leio seus dados reais de treino e um bom conhecimento de treino/saúde para te responder na hora, de graça e até offline. Pergunte sobre sua evolução, treinos, nutrição, conceitos, sua meta e muito mais! 💪'; },
   _comovai(){ return `Tô ótimo e pronto para te ajudar! 😄 Mas o que importa é como VOCÊ está. Quer que eu mostre sua evolução recente, ${maName()}?`; },
   _comandos(){ return `📋 <b>O que você pode me perguntar ou dizer:</b><br><br>
 <b>📊 Como estou indo</b><br>• "como estou me saindo?" • "me avalia"<br>• "tenho corrido bem?" • "tenho treinado bem?"<br>• "minha evolução" • "como foi meu treino?"<br>• "quantos treinos essa semana?" • "meus conquistas"<br><br>
@@ -8078,12 +8355,15 @@ function maDicasConcretas(){
       const c = cand[0];
       if(c){
         const nome = nomeDoEx(c.id);
+        const incC = MT32T.incrementoCarga(c.kg, { topo:c.faixa.hi, repsFeitas:0 });
         const prox = String(proxCarga(c.kg)).replace('.',',');
         out.push({
           bolha:`📊 Sua carga no ${nome} está em ${c.kg}kg há ${c.semanas} semanas.`,
           completa:`📊 Sua carga no <b>${nome}</b> está em <b>${c.kg}kg</b> há cerca de <b>${c.semanas} semanas</b>.<br><br>`
             + (c.topo
-              ? `Você já fecha as séries no topo da faixa (${c.faixa.hi} reps). Hoje tente <b>${prox}kg</b> — se as reps caírem para ${c.faixa.lo}-${c.faixa.lo+2}, é normal e é exatamente a progressão.`
+              ? (incC.acao==='reps'
+                ? `Você já fecha as séries no topo da faixa (${c.faixa.hi} reps). Como ${incC.motivo}, busque <b>${c.faixa.hi+2} repetições</b> por série com a mesma carga antes de subir o peso.`
+                : `Você já fecha as séries no topo da faixa (${c.faixa.hi} reps). Hoje tente <b>${prox}kg</b> — se as reps caírem para ${c.faixa.lo}-${c.faixa.lo+2}, é normal e é exatamente a progressão.`)
               : `As reps ainda não chegaram no topo da faixa (${c.faixa.lo}-${c.faixa.hi}). Mantenha ${c.kg}kg e busque <b>+1 repetição por série</b> antes de subir. Se travar de novo, troque por uma variação no botão 🔄 do exercício.`)
         });
       }
@@ -8655,7 +8935,7 @@ function renderAssistant(){
     <div style="display:flex;gap:11px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border)">
       ${maAvatar(42)}
       <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:16px;letter-spacing:-.2px">Meta Assistente</div>
+        <div style="font-weight:800;font-size:16px;letter-spacing:-.2px">Vetor</div>
         <div style="font-size:11.5px;color:var(--primary-2);display:flex;align-items:center;gap:5px;margin-top:2px">
           <span style="width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span>
           online · responde na hora
@@ -9268,9 +9548,10 @@ function regenLiftExercises(){
     // TPM, cansaço ou dor: reduz uma série (treino mais leve / proteção)
     if(a.tpm || a.cramp || a.leve || a.pain.length) w.exercises.forEach(ex=>{ ex.sets = Math.max(2, (parseInt(ex.sets)||3)-1); });
     w.duration = estimateLiftDuration(w.exercises, mod.setup.goal);
-    // nome reflete o que será treinado de verdade
+    // nome reflete o que será treinado de verdade; sem adaptação, mantém o nome da divisão
+    // (Corpo inteiro A, Superior B...) em vez de virar a lista de grupos
     const base = 'Treino '+w.k;
-    w.name = w.parts.join(' + ');
+    w.name = (w.nomeBase && w.parts.join() === w.originalParts.join()) ? w.nomeBase : w.parts.join(' + ');
     w.adapted = a.active && (w.parts.join()!==w.originalParts.join() || a.tpm || a.cramp);
     const _evit = w.originalParts.filter(p=>!w.parts.includes(p));
     w.adaptNote = w.adapted
@@ -9303,7 +9584,7 @@ function regenRunPlan(){
         { name:'Desaquecimento', exs:[{ name:'Caminhada bem leve', desc:'Normalize a respiração', min:5 }] }
       ];
       w.targetPace = null;
-      if(w.originalMotor) w.motor = Object.assign({}, w.originalMotor, { tipo:'caminhada', int:'Leve', alvo:'Ritmo de conversa, sem dor', porque:'Treino adaptado: caminhada sem impacto no lugar da corrida enquanto a dor não passa.', orient:['Pare se a dor aumentar.','Volta para a corrida assim que você tirar a dor no Perfil ou no Meta Assistente.'], nota:'' });
+      if(w.originalMotor) w.motor = Object.assign({}, w.originalMotor, { tipo:'caminhada', int:'Leve', alvo:'Ritmo de conversa, sem dor', porque:'Treino adaptado: caminhada sem impacto no lugar da corrida enquanto a dor não passa.', orient:['Pare se a dor aumentar.','Volta para a corrida assim que você tirar a dor no Perfil ou no Vetor.'], nota:'' });
       // troca corrida por caminhada/bike de baixo impacto
       w.name = '🚶 Caminhada leve (adaptado)';
       w.duration = Math.max(20, Math.round((w.originalDuration||30)*0.7));

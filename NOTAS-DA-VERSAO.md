@@ -1,3 +1,25 @@
+# MetaTreino 2027 RC 32 — pacote completo pós-auditoria
+
+Partes novas `99999-rc32-a-vibracao.js` a `99999-rc32-d-visual-home.js`. Regras: as mesmas da RC31 (`firestore-regras-completas-rc31.rules`, ainda pendente de publicação para os recursos sociais). Detalhes: `RELATORIO-RC32.md`.
+1. **Vibração e notificação**: "não senti" no teste não desliga mais para sempre (vale 30 dias, reteste sempre visível); fim do descanso pode avisar por notificação do sistema com vibração (permissão pedida na tela de som); diagnóstico com orientações por aparelho.
+2. **/conheca**: abrir a página de divulgação dentro do app instalado volta para o app (`?ver=1` mostra a página); assistente já se chama Vetor nela.
+3. **Vetor ligado de verdade**: memória do que você conta (dor, cansaço, equipamento, prova) usada nas respostas, botão da semana de corrida, compreensão com sinônimos e erro de digitação, contexto de conversa e ações com confirmação (iniciar treino, registrar série por texto, pular/remarcar).
+4. **Musculação adaptativa**: opção de 2 dias, divisões upper/lower como escolha, volume autorregulado com confirmação, deload e retomada reais, ênfase em pernas e glúteos para qualquer pessoa, cadastro explicando para que serve cada dado (WhatsApp é só contato).
+5. **Home enxuta** para quem nunca personalizou (personalização salva é respeitada) e identidade do Vetor na fonte, sem troca de nome em runtime.
+
+---
+
+# MetaTreino 2027 RC 31 — Vetor, comunidade completa e publicações de 48 horas
+
+Partes novas `99999-rc31-a-nucleo.js` a `99999-rc31-d-treino-visual.js`. Regras: `firestore-regras-completas-rc31.rules` (substitui a 30.4; o app funciona com as regras antigas, mas publicação livre, respostas, curtida em comentário e notificações só ligam com as novas). Detalhes: `RELATORIO-RC31.md`.
+1. **Vetor**: o assistente ganha nome e identidade próprios. Continua 100% local e gratuito (regras + seu histórico, sem internet e sem custo por mensagem), com análise de consistência/fadiga, plano de corrida pela sua base real e sugestões que nunca mudam plano ou carga sem você confirmar.
+2. **Comunidade completa**: publicação livre (só foto, só texto ou foto+texto, sem treino), respostas a comentários, curtida em comentário e notificações internas (sino com contador, marcar lidas, tocar abre a publicação/comentário).
+3. **48 horas de verdade**: toda publicação da comunidade some depois de 48 horas — antes só a foto sumia e a publicação ficava dias no feed. Vencidas são ocultadas na hora e apagadas pela limpeza (a sua sempre; a dos outros, com as regras RC31).
+4. **Treino**: sugestão de progressão de carga com o motivo na evolução do exercício; semana de corrida calculada dos seus registros (caminhada/corrida → intervalado, teto de +10%).
+5. **Visual e correções**: camada visual discreta (toque, foco, telas pequenas, movimento reduzido) e o rótulo da versão no Perfil em formato legível.
+
+---
+
 # MetaTreino 2027 RC 30.5 — página de apresentação (metatreino.app/conheca)
 
 O app não mudou por dentro. Regras do Firestore: as mesmas da 30.4. Detalhes: `RELATORIO-PAGINA-CONHECA.md`.

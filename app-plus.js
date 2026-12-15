@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 30.5 — app-plus.js
+// MetaTreino 2027 RC 32 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.30.5' };
+const MTP = { versao: '2027-rc.32' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -338,7 +338,7 @@ function openExerciseSheet(name, idKey, opts){
 }
 function openExercise(name){ openExerciseSheet(name); }
 // Sem vídeo: aviso discreto + busca no YouTube SÓ se o aluno tocar no botão. As instruções em texto
-// continuam logo abaixo. Uma única função serve Treinos, Biblioteca e Meta Assistente.
+// continuam logo abaixo. Uma única função serve Treinos, Biblioteca e Vetor.
 function exBuscaYoutube(nome){ return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(String(nome||'').trim() + ' como fazer execução correta'); }
 function exSemVideoHtml(ex, grupo, v){
   const outro = v && v.url && !v.id;   // o treinador cadastrou um link que não é vídeo do YouTube
@@ -3108,7 +3108,7 @@ window.openVideoAdmin = async function(){
   finally{ const i = EX_BANK.indexOf(extra); if(i>=0) EX_BANK.splice(i,1); }
 };
 
-// ---- Meta Assistente ----
+// ---- Vetor ----
 function caliAnalise(){
   if(!temCali()) return 'Você está na musculação tradicional. Se quiser treinar calistenia, troque em Perfil → Modalidade (seu histórico continua). 🤸';
   const st = state.modules.lift.setup; const nr = caliNivelReal();
@@ -3452,7 +3452,7 @@ window.addSet = function(){
   }catch(e){}
   return r;
 };
-// Meta Assistente: plano de retomada usa o mesmo estado
+// Vetor: plano de retomada usa o mesmo estado
 analiseRetomada = function(){
   const est = estadoTreino();
   const c = contextoAluno();
@@ -3538,7 +3538,7 @@ renderHomeSmart = function(){
 
 // =====================================================================
 // 20. FEEDBACK DOS ALUNOS (Beta 13)
-// Verificado: os alunos enviam mensagens pelo Meta Assistente (“quero mandar uma sugestão”,
+// Verificado: os alunos enviam mensagens pelo Vetor (“quero mandar uma sugestão”,
 // frases como “seria legal se…”, e perguntas que o assistente não soube responder). A seção
 // do painel mostra essas mensagens — então foi mantida, com nome e explicação claros, e o
 // atalho “Enviar sugestão” ficou visível no assistente (sem formulário novo).
@@ -3550,7 +3550,7 @@ MA_ANSWERS.enviar_sugestao = function(){
 if(!MA_SUGGESTIONS.some(s=>s.key==='enviar_sugestao')) MA_SUGGESTIONS.push({lbl:'✉️ Enviar sugestão', key:'enviar_sugestao'});
 (function(){
   const row = [...document.querySelectorAll('#scr-admin .list-row')].find(r=>/Feedback dos alunos/.test(r.textContent));
-  if(row){ const sp = row.querySelector('span'); if(sp) sp.textContent = 'Mensagens dos alunos'; row.title = 'Sugestões, problemas e perguntas enviadas pelo Meta Assistente'; }
+  if(row){ const sp = row.querySelector('span'); if(sp) sp.textContent = 'Mensagens dos alunos'; row.title = 'Sugestões, problemas e perguntas enviadas pelo Vetor'; }
 })();
 const _openSuggestionsB13 = openSuggestions;
 window.openSuggestions = async function(){
@@ -3559,7 +3559,7 @@ window.openSuggestions = async function(){
     const h3 = document.querySelector('#modal-inner h3');
     if(h3 && /Feedback/.test(h3.textContent)){
       h3.textContent = '💬 Mensagens dos alunos';
-      h3.insertAdjacentHTML('afterend', `<p class="mt-muted" style="margin:4px 0 10px;font-size:12px">Chegam pelo Meta Assistente: sugestões (“quero mandar uma sugestão” ou o atalho ✉️), relatos de problema e perguntas que ele não soube responder.</p>`);
+      h3.insertAdjacentHTML('afterend', `<p class="mt-muted" style="margin:4px 0 10px;font-size:12px">Chegam pelo Vetor: sugestões (“quero mandar uma sugestão” ou o atalho ✉️), relatos de problema e perguntas que ele não soube responder.</p>`);
     }
   }catch(e){}
   return r;
@@ -4365,7 +4365,7 @@ function rOfertaNivel(motor, para, res, motivo){
   if(motor.ofertaNivel === para) return;
   if(typeof evoPodeOferecer === 'function' && !evoPodeOferecer('run', para)){ res.motivo = (res.motivo?res.motivo+'; ':'') + 'próximo nível disponível, mas você preferiu continuar como está'; return; }
   motor.ofertaNivel = para; motor.ofertaMotivo = motivo || ''; motor.ofertaEm = Date.now();
-  res.mudou = (res.mudou?res.mudou+'; ':'') + `pronto para ${RN_NOME[para]} — o Meta Assistente vai perguntar se você quer avançar`;
+  res.mudou = (res.mudou?res.mudou+'; ':'') + `pronto para ${RN_NOME[para]} — o Vetor vai perguntar se você quer avançar`;
 }
 // aplica a subida (mesmas mudanças que o motor fazia sozinho), a partir de "desde" (início da semana seguinte)
 function rAplicarNivel(motor, para, desde){
@@ -4376,7 +4376,7 @@ function rAplicarNivel(motor, para, desde){
   delete motor.ofertaNivel; delete motor.ofertaMotivo; delete motor.ofertaEm;
 }
 function rEstagioTxt(i){ const e = RUN_EST[i]; return !e ? '' : e.rep ? `${e.rep}× (${e.corre} min correndo + ${e.anda} min caminhando)` : `${e.cam} min de caminhada ativa`; }
-// critérios para subir de nível (também usados pelo Meta Assistente para explicar "quando avançar")
+// critérios para subir de nível (também usados pelo Vetor para explicar "quando avançar")
 function rCriteriosNivel(ctx, motor){
   const nv = motor.nivel; const p = rPerfil(ctx); const ref = rReferencia(ctx);
   const runs8 = rCorridas(ctx).filter(r=>r.at >= ctx.agora - 56*DIA_MS);
@@ -5891,12 +5891,12 @@ Object.assign(window, { openSpecialTrophy, saReviverHistoria, openMinhaConquista
 
 // =====================================================================
 // 29. AJUSTES DA BETA 18
-//   a. balão do Meta Assistente: cada aviso aparece uma vez, por alguns segundos
+//   a. balão do Vetor: cada aviso aparece uma vez, por alguns segundos
 //   b. mural e logo: enquadramento, prévias no tamanho real e proporções recomendadas
 //   c. anotações automáticas do dia no calendário (calculadas, sem gravar nada novo)
 // =====================================================================
 
-// ---------- a. balão do Meta Assistente ----------
+// ---------- a. balão do Vetor ----------
 // Antes: o balão voltava a cada troca de aba (a função roda em toda navegação), ficando quase fixo.
 // Agora: cada aviso aparece UMA vez por alguns segundos e some; o botão continua colorido e, ao tocar,
 // o assistente abre começando pelo aviso.
@@ -7403,7 +7403,7 @@ function pfGruposStatus(){
 mtGancho('renderProfile', { depois(){
   try{ pfGruposInit(); pfGruposStatus(); }catch(e){ console.log('perfil grupos', e); }
 }});
-// abrir um item do Perfil por outro caminho (ex.: Meta Assistente) abre o grupo dele
+// abrir um item do Perfil por outro caminho (ex.: Vetor) abre o grupo dele
 function pfAbrirGrupoDe(id){ const el = $(id); const d = el && el.closest('details.pf-grp'); if(d) d.open = true; }
 Object.assign(window, { pfGruposInit, pfAbrirGrupoDe });
 
@@ -9656,7 +9656,7 @@ setTimeout(()=>a11yVarrer(), 1500);
 Object.assign(window, { a11yVarrer });
 // ---------- 33. PRIMEIRO ACESSO: CONTROLE DE ACESSO, CADASTRO EM ETAPAS, TEMA, ÍCONES (Beta 38) ----------
 // 1. Controle de acesso. O cadastro inicial só termina com o questionário respondido E o primeiro plano
-//    criado. Até lá nenhuma aba, atalho ou comando do Meta Assistente leva para dentro do app. A checagem
+//    criado. Até lá nenhuma aba, atalho ou comando do Vetor leva para dentro do app. A checagem
 //    fica na lógica (goTab, showScreen, openAssistant, maAsk, maAskText, maTryCommand), não só no botão:
 //    um chamado direto pelo console ou por um link interno também esbarra nela.
 //    Continua livre antes de terminar: escolher o tema, o Painel ADM (admin) e sair da conta.
@@ -9673,7 +9673,7 @@ Object.assign(window, { a11yVarrer });
 
 const CAD_TELAS_APP = ['scr-home','scr-sessions','scr-library','scr-plan','scr-challenges','scr-perf','scr-history','scr-profile','scr-runlog'];
 const CAD_TELAS = ['scr-quiz','scr-pick','scr-setup-lift','scr-setup-run'];
-const CAD_MSG = 'O Meta Assistente fica disponível assim que você concluir o cadastro inicial. Ele usa as suas respostas e o seu plano para responder.';
+const CAD_MSG = 'O Vetor fica disponível assim que você concluir o cadastro inicial. Ele usa as suas respostas e o seu plano para responder.';
 
 function cadastroPronto(){
   try{
@@ -9726,7 +9726,7 @@ mtGancho('showScreen', { depois(id){
 const _openAssistantCad = window.openAssistant;
 window.openAssistant = function(){
   if(cadBloqueado()){
-    $('modal-inner').innerHTML = `<h3>Meta Assistente</h3><p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 16px">${CAD_MSG}</p><button class="btn btn-primary btn-block" onclick="closeModal()">Continuar o cadastro</button>`;
+    $('modal-inner').innerHTML = `<h3>Vetor</h3><p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 16px">${CAD_MSG}</p><button class="btn btn-primary btn-block" onclick="closeModal()">Continuar o cadastro</button>`;
     $('modal-back').classList.add('on');
     return;
   }
@@ -10625,7 +10625,7 @@ document.addEventListener('input', e=>{ if(e.target && e.target.classList && e.t
 mtGancho('showScreen', { depois(){ setTimeout(()=>document.querySelectorAll('.nr-wrap > input').forEach(nrCampoVazio), 0); }});
 Object.assign(window, { nrAbrir, nrFechar, nrConfirmar, nrLimpar, nrDigitar, nrRegua, nrConfig });
 // ---------- 35. META ASSISTENTE: EVOLUÇÃO DE NÍVEL, PREPARAÇÃO PARA PROVAS E BOAS-VINDAS (Beta 39) ----------
-// 1. Evolução de nível. O app não sobe o nível sozinho: quando os critérios são cumpridos, o Meta Assistente
+// 1. Evolução de nível. O app não sobe o nível sozinho: quando os critérios são cumpridos, o Vetor
 //    pergunta (balão + cartão no Início + conversa). "Aceitar" aplica pela lógica real do app; "Continuar como
 //    está" mantém tudo e a mesma oferta só volta depois de um tempo (6 semanas; 12 na segunda recusa...).
 //    Dá para mudar de ideia pedindo ao assistente ("quero subir de nível").
@@ -10997,7 +10997,7 @@ function maBoasVindasTexto(){
     planos.push(`<b>${nome}</b>${nivel?` (nível ${nivel})`:''}${dias?`, ${st.days} dias por semana (${dias})`:''}`);
   });
   const prova = ((state.modules.run||{}).setup||{}).raceDate;
-  return `Olá, <b>${maName()}</b>! 👋 Eu sou o Meta Assistente e vou te acompanhar a partir de agora.<br><br>`
+  return `Olá, <b>${maName()}</b>! 👋 Eu sou o Vetor e vou te acompanhar a partir de agora.<br><br>`
     + `Vi que seu objetivo é <b>${G[p.goal] || 'evoluir com constância'}</b> e montamos seu plano de ${planos.join(' e ') || 'treino'}.${prova?` Também anotei sua prova em ${new Date(prova+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'})}: vou te orientando conforme ela chegar.`:''}<br><br>`
     + `O que eu faço por você: acompanho cada treino registrado, ajusto o plano quando algo pesa ou fica fácil, aviso quando for hora de subir de nível (a decisão é sempre sua) e respondo dúvidas. Também dá para registrar coisas por aqui, como "pesei 70 kg".<br><br>`
     + `Para começar: registre o primeiro treino com calma, cargas leves e foco na técnica. 💪`;
@@ -11005,7 +11005,7 @@ function maBoasVindasTexto(){
 const _maNudgeEvo = window.maNudge;
 window.maNudge = function(){
   try{
-    if(maPrecisaBoasVindas()) return { text:`👋 Olá, ${maName()}! Sou o Meta Assistente. Toque para conhecer seu plano.`, tone:'curio', dica:{ completa: maBoasVindasTexto(), boasVindas:true } };
+    if(maPrecisaBoasVindas()) return { text:`👋 Olá, ${maName()}! Sou o Vetor. Toque para conhecer seu plano.`, tone:'curio', dica:{ completa: maBoasVindasTexto(), boasVindas:true } };
     const pa = provaAviso(); if(pa) return pa;
     const pp = provaPosAviso(); if(pp) return pp;
     evoAtualizar();
@@ -11095,7 +11095,7 @@ const MT_RECURSOS = {
   relatorio:      { nome:'Relatório completo de evolução', txt:'Relatório em PDF com gráficos de volume, cargas, quilômetros, ritmo, peso e conquistas.' },
   inicioCompleto: { nome:'Personalização completa do Início e do Progresso', txt:'Escolher bloco por bloco o que aparece no Início e em Progresso e arrastar para mudar a ordem.' },
   temas:          { nome:'Todos os temas', txt:'Os 10 temas do app. No Básico ficam Brasa (escuro) e Areia (claro).' },
-  assistente:     { nome:'Meta Assistente completo', txt:'Análises da sua evolução, aviso de subir de nível, sugestões no dia a dia, orientação para as provas e comandos que ajustam o plano.' },
+  assistente:     { nome:'Vetor completo', txt:'Análises da sua evolução, aviso de subir de nível, sugestões no dia a dia, orientação para as provas e comandos que ajustam o plano.' },
   clima:          { nome:'Cenário e dicas pelo clima', txt:'O desenho do Início e as dicas de treino acompanham o tempo de agora (usa sua localização).' }
 };
 const TEMAS_GRATIS = ['zepp', 'areia'];   // um escuro e um claro
@@ -11155,7 +11155,7 @@ function openPlanos(){
       ${L('Troca inteligente de exercícios e favoritos', true, true)}
       ${L('Histórico de treinos e evolução', true, true)}
       ${L('Desafios, conquistas, metas e provas', true, true)}
-      ${L('Meta Assistente', 'dúvidas e treino do dia', 'análises e avisos proativos')}
+      ${L('Vetor', 'dúvidas e treino do dia', 'análises e avisos proativos')}
       ${L('Biblioteca completa de exercícios', false, true)}
       ${L('Plano alimentar personalizado (com PDF)', false, true)}
       ${L('PDF dos treinos e relatório detalhado de evolução', false, true)}
@@ -11404,11 +11404,11 @@ window.loadWeather = function(){
 const _cenaClimaB40 = window._cenaClima;
 window._cenaClima = function(){ if(!mtTem('clima')) return null; return _cenaClimaB40.apply(this, arguments); };
 
-// ---------- 10. Meta Assistente: o mesmo assistente, com recursos conforme o plano ----------
+// ---------- 10. Vetor: o mesmo assistente, com recursos conforme o plano ----------
 const MA_KEYS_PREMIUM = new Set(['analise_mes','cargas','consistencia','corrida_analise','retomada','evolucao','analise_semana','_correndobem','_treinandobem',
   'plano_alimentar','run_desenvolve','run_carga','run_avancar','run_ritmos','cali_analise','prova','calorias']);
 function maRespostaPremium(oQue){
-  return `⭐ ${oQue || 'Essa análise'} faz parte do <b>Meta Assistente completo</b>, do plano Premium.<br><br>`
+  return `⭐ ${oQue || 'Essa análise'} faz parte do <b>Vetor completo</b>, do plano Premium.<br><br>`
     + `No plano Básico eu continuo te ajudando com: dúvidas sobre o app, o seu treino de hoje e o plano da semana, como fazer os exercícios do seu treino, registrar peso, atividades e dores, e orientações básicas.<br><br>`
     + `<button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeAssistant();setTimeout(()=>mtPremiumAviso('assistente'),220)">Conhecer o Premium</button>`;
 }
@@ -16537,7 +16537,7 @@ window._cenaHora = function(){ const h = new Date().getHours(); return h>=5 && h
 // 4) tempo da atividade avulsa usa o seletor do app (números), não o teclado de texto
 try{ if(typeof NR_CAMPOS !== 'undefined') NR_CAMPOS['act-min'] = { tipo:'dur', tit:'Tempo', h:false, maxMin:600 }; }catch(e){}
 
-// 5) resposta atrasada do Meta Assistente não passa por cima de outra janela (ex.: "Limpar a conversa?")
+// 5) resposta atrasada do Vetor não passa por cima de outra janela (ex.: "Limpar a conversa?")
 const _maRefreshB48 = window.maRefreshThread;
 window.maRefreshThread = function(){
   const mb = $('modal-back');
@@ -18241,7 +18241,7 @@ Object.assign(window, { nutriDiaEnergia, enSessoesDoDia, enSessaoKcal, enResumoH
 // Como entra no app (nada de sistema paralelo):
 //   • corrida, caminhada e bike → state.modules.run.history (o mesmo lugar do registro manual), com os
 //     campos de sempre (duration, distance, pace, activity) + "imp" com o que o arquivo trouxe a mais;
-//     daí seguem para histórico, gráficos, recordes, conquistas, calorias do dia e Meta Assistente.
+//     daí seguem para histórico, gráficos, recordes, conquistas, calorias do dia e Vetor.
 //   • musculação → state.modules.lift.history + state.progress (as séries confirmadas pelo aluno), com
 //     recordes pelas mesmas regras do registro manual. Sem séries no arquivo, só duração, FC e calorias.
 // Privacidade e armazenamento: na nuvem vão só números (resumo, parciais e uma série resumida de ~80
@@ -18545,7 +18545,7 @@ function openIntegracoes(){
   const log = (state.importLog || []).slice(-8).reverse();
   const ESP = { corrida:'🏃', caminhada:'🚶', bike:'🚴', musculacao:'🏋️', outro:'⌚' };
   mi.innerHTML = `<div id="integ-tela"><h3>⌚ Integrações e atividades</h3>
-    <p class="integ-p">Traga treinos do relógio, do ciclocomputador ou de outros apps. Eles entram no seu histórico, nos gráficos, nos recordes, nas calorias do dia e nas análises do Meta Assistente.</p>
+    <p class="integ-p">Traga treinos do relógio, do ciclocomputador ou de outros apps. Eles entram no seu histórico, nos gráficos, nos recordes, nas calorias do dia e nas análises do Vetor.</p>
     <label class="btn btn-primary btn-block integ-up"><input type="file" id="integ-arq" multiple hidden onchange="atvEscolheu(this)">📥 Importar atividade (GPX, TCX ou FIT)</label>
     <p class="integ-mini">Você não precisa saber o formato: o app reconhece sozinho. Até ${ATV_MAX_MB} MB por arquivo.</p>
     <details class="integ-sec"><summary>O que cada formato traz</summary>
@@ -19000,7 +19000,7 @@ mtGancho('renderPerf', { depois(){ cdRenderEntrada(); } });
 mtGancho('goTab', { depois(t){ if(t === 'perf') cdRenderEntrada(); } });
 try{ if(typeof PERF_BLOCOS !== 'undefined' && !PERF_BLOCOS.some(b=>b.k === 'cardio')){ PERF_BLOCOS.splice(PERF_BLOCOS.findIndex(b=>b.k === 'calendario'), 0, { k:'cardio', nome:'Cardio: corrida, caminhada e bike', desc:'gráficos das atividades (inclui as importadas)', sel:['#cd-entrada'] }); PERF_PADRAO.splice(0, PERF_PADRAO.length, ...PERF_BLOCOS.map(b=>b.k)); } }catch(e){}
 
-// ---------- 12. Meta Assistente ----------
+// ---------- 12. Vetor ----------
 function maAtividades(){
   try{
     if(typeof mtTem === 'function' && !mtTem('assistente')) return maRespostaPremium('A análise das suas atividades');
@@ -19731,7 +19731,7 @@ Object.assign(window, { _gfPainel, mtDiasChips });
 //     - mtVoltaReal(min): conquista "A Volta por Cima" (app.js chama esta função).
 //     - mtVoltaNoDia(dia, min): destaque "Voltou a treinar" do calendário (parte 14).
 //     - contextoAluno() ganha planFuturo, semanaInicio, pausaReal e diasSem da modalidade ativa:
-//       o card do Início, os avisos do Meta Assistente (retorno_*) e o "Plano de retomada" deixam
+//       o card do Início, os avisos do Vetor (retorno_*) e o "Plano de retomada" deixam
 //       de falar em pausa para conta nova, plano que ainda não começou ou registro antigo isolado.
 //     A base é a MESMA da retomada de cargas (estadoTreino / estadoTreinoCorrida / _retBase, parte 10):
 //     2+ dias com treino nas 6 semanas que terminaram na pausa. Nenhum sistema paralelo.
@@ -19803,7 +19803,7 @@ function mtVoltaNoDia(ini, minDias){
   }
   return null;
 }
-// o contexto do Início e do Meta Assistente passa a saber da modalidade e da agenda
+// o contexto do Início e do Vetor passa a saber da modalidade e da agenda
 (function(){
   const _ctx = window.contextoAluno; if(typeof _ctx !== 'function') return;
   window.contextoAluno = function(){
@@ -23020,7 +23020,7 @@ function piBasicoPadrao(){ state.inicioBasico = 'padrao'; saveData(); aplicaInic
 // 1. Isolamento entre contas no mesmo aparelho (tema, preferências locais, conversa, telas)
 //    CAUSA: o tema ficava numa chave única do aparelho (metatreino_theme) e a regra da Beta 38 dizia
 //    "o tema do aparelho nunca é trocado pelo da conta". Quem entrava com outro login herdava o tema
-//    de quem saiu. A conversa do Meta Assistente também ficava numa chave única (corrigido no app.js:
+//    de quem saiu. A conversa do Vetor também ficava numa chave única (corrigido no app.js:
 //    maThreadChave). Várias marcas locais (cartão do dia fechado, seções recolhidas, preferências do
 //    card de compartilhar, "nome no card") também eram do aparelho e não da pessoa.
 //    AGORA: o aparelho guarda de QUEM é cada preferência local (mt_conta_local). Mudou a conta → as
@@ -23079,7 +23079,7 @@ Object.assign(window, { mtLimpaLocalPessoal, mtContaLocalSaiu });
 //    7–8 virava "cansado". A conquista secreta "Nem a Preguiça" exigia só 3 dias seguidos e QUALQUER
 //    treino do histórico com esse "cansado" — então bastava marcar esforço 7 uma vez. Não era dado antigo
 //    nem mistura de contas: era a interpretação errada do esforço.
-//    AGORA: relato de cansaço é só o que a pessoa disse — "estou cansado(a)" ao Meta Assistente
+//    AGORA: relato de cansaço é só o que a pessoa disse — "estou cansado(a)" ao Vetor
 //    (state.relatosCansaco), "acordei cansado(a)" no sono, ou o "cansado/exausto" escolhido no registro
 //    antigo (antes da régua de esforço, sem rpe). E os 3 dias seguidos têm que vir DEPOIS do relato.
 // ===================================================================================================
@@ -24639,7 +24639,7 @@ Object.assign(window, { mtEdicaoEntra, mtEdicaoSai, mtEdicaoRemove, mtEdicaoDesf
 // 86. RC 11 — Atualização 3: motor de orientações (local, determinístico, sem API)
 // ---------------------------------------------------------------------
 // Não é uma IA de conversa: são regras explícitas e contas simples sobre os registros do aluno.
-// Uma fonte única — mtMotor() — usada pelo Início (cartão de sugestão), pelo Meta Assistente
+// Uma fonte única — mtMotor() — usada pelo Início (cartão de sugestão), pelo Vetor
 // ("Recuperação e treino", "Análise da corrida") e pela semana (extras). Assim as telas não se contradizem.
 //
 // O que ele REAPROVEITA (não recalcula de outro jeito):
@@ -24848,7 +24848,7 @@ function mtMotorCorrida(){
   return { km7, km3, volumePico, ritmo, n: runs.length };
 }
 
-// ---------- respostas (Meta Assistente) ----------
+// ---------- respostas (Vetor) ----------
 const MOT_ICO = { atencao:'⚠️', info:'ℹ️', positivo:'📈' };
 function mtMotorHTML(filtro){
   const M = mtMotor(); const L = M.sinais.filter(filtro || (()=>true));
@@ -25646,7 +25646,7 @@ Object.assign(window, { anoDaVirada, mtAnoNovoEnfeites, temporadaAtual, anoNovoT
 //    alinhamento (a regra .tg-t é do CSS da página, que não vale dentro da imagem) e saía torto, fora do
 //    visor. O 11:11 virou desenho de relógio digital (sem depender de fonte); os outros ganharam alinhamento,
 //    largura fixa (textLength) e cor dentro do próprio SVG.
-// 6) Meta Assistente: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
+// 6) Vetor: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
 //    (mtContextoHoje): musculação, corrida, caminhada/bike, descanso de uma modalidade × descanso geral.
 // =====================================================================
 
@@ -25874,7 +25874,7 @@ if(typeof window._mtsMedalhaImg === 'function'){
   };
 }
 
-// ---------- 6. Meta Assistente: o dia inteiro antes de falar de carga ----------
+// ---------- 6. Vetor: o dia inteiro antes de falar de carga ----------
 const MT_GRUPO_PERNA = /perna|gl[uú]teo|panturr|quadr|posterior/i;
 function mtContextoHoje(){
   const h0 = mtDia0(), agora = Date.now();
@@ -26776,14 +26776,14 @@ s.textContent = `
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalidadeAbertura, mtModAutoLigar });
 // =====================================================================
-// 98. RC 18 — Etapa 4: personalidades e integração do Meta Assistente (RC 22: sem sono e alimentação)
+// 98. RC 18 — Etapa 4: personalidades e integração do Vetor (RC 22: sem sono e alimentação)
 // ---------------------------------------------------------------------
 // 1) (RC 22: saiu) Sono: "Registrar outra noite" no histórico do sono (noites sem registro dos últimos 14 dias + qualquer data
 //    até 180 dias atrás). A noite é guardada no dia em que a pessoa ACORDOU (o mesmo critério de sempre, parte 76),
 //    e o formulário diz "noite de domingo (29/11) para segunda (30/11)". Usa o mesmo formulário e a mesma gravação
 //    (sonoRegistrar/sonoRegSalva, parte 81): não duplica noite, não mexe em outros dias, entra na junção entre
 //    aparelhos pelo campo "em" e atualiza médias, gráficos e o motor do assistente na hora. Data futura é recusada.
-// 2) Personalidade do Meta Assistente (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
+// 2) Personalidade do Vetor (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
 //    sempre), Direto e exigente, Calmo e equilibrado, Analítico e técnico. Muda SÓ a redação, num ponto único
 //    (maReply e o balão): abertura, fecho, emojis, frases de incentivo e, conforme o estilo, uma linha com os dados
 //    reais (analítico) ou a cobrança do plano da semana (direto). Frases de segurança (dor, médico, profissional,
@@ -26795,7 +26795,7 @@ Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalida
 //    registrado, estimado ou sem registro. A abertura do assistente não chama mais de "dia de descanso" o dia em que
 //    só a outra modalidade descansa.
 // 4) Avisos importantes (orientação de recuperação "atenção" de hoje e atividade com dados inconsistentes) vão para o
-//    Meta Assistente — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
+//    Vetor — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
 // 5) Frases do dia revisadas: sem culpa, sem "preguiça", menos clichê; alternam motivação, reflexão e constância
 //    (lista intercalada: dias seguidos trocam o tipo) e só repetem depois de passar por todas.
 // =====================================================================
@@ -26884,12 +26884,12 @@ if(typeof window.maNudge === 'function'){
 }
 function mtPersonaEscolher(k){
   if(!MA_PERSONAS[k]) return; state.prefs = state.prefs || {}; state.prefs.maPersona = k; saveData();
-  toast('Meta Assistente: ' + MA_PERSONAS[k].nome);
+  toast('Vetor: ' + MA_PERSONAS[k].nome);
   try{ openAssistant(); setTimeout(()=>maReply(`Combinado. A partir de agora eu falo no estilo <b>${MA_PERSONAS[k].nome.toLowerCase()}</b>. As orientações, os cálculos e os cuidados de segurança continuam os mesmos.`), 300); }catch(e){}
 }
 function mtPersonaTela(){
   const atual = mtPersona(); const mi = $('modal-inner');
-  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Meta Assistente</h3>
+  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Vetor</h3>
     <p class="integ-mini">Muda só o jeito de falar. Cálculos, segurança, limites de treino e recomendações técnicas são os mesmos em todas.</p>
     ${Object.entries(MA_PERSONAS).map(([k,v])=>`<button type="button" class="ma-pers ${k===atual?'on':''}" aria-pressed="${k===atual}" onclick="mtPersonaEscolher('${k}')"><b>${v.nome}${k==='parceiro'?' <small>padrão</small>':''}</b><span>${v.desc}</span><i>“${v.ex}”</i></button>`).join('')}
     <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openAssistant()">‹ Voltar ao assistente</button></div>`;
@@ -26979,7 +26979,7 @@ if(typeof window.maOpeningSummary === 'function'){
   };
 }
 
-// ---------- 4. avisos importantes pelo Meta Assistente ----------
+// ---------- 4. avisos importantes pelo Vetor ----------
 function mtAvisoImportante(){
   try{
     const M = mtMotor(); const s = M.sinais.find(x=>x.hoje && x.nivel === 'atencao'); if(s) return { id:'mot_' + s.id, titulo:s.titulo, html: mtMotorHTML(x=>x === s) };
@@ -27150,7 +27150,7 @@ Object.assign(window, { mtCargaInfo });
 // A) REGRAS DO TEMA (valem para alunos novos e antigos; datas de Brasília, como os temas — parte 87)
 //    • O tema Natal continua disponível de 1º/11 a 26/12 e o Ano Novo de 27/12 a 2/1 (nada mudou nas datas dos
 //      temas; quem nunca escolheu tema continua com o Natal desde 1º/11, parte 89).
-//    • AVISO uns dias antes (cartão no Início + mensagem do Meta Assistente, uma vez): de 26 a 30/11 para o Natal
+//    • AVISO uns dias antes (cartão no Início + mensagem do Vetor, uma vez): de 26 a 30/11 para o Natal
 //      (com "Aplicar agora") e de 23 a 26/12 para o Ano Novo. Botão "Manter meu tema" = não trocar nesta temporada.
 //    • NO DIA EM QUE COMEÇA, o tema é aplicado sozinho para todos: Natal em 1º/12 (início da época de Natal do app,
 //      a mesma da abertura de Natal) e Ano Novo em 27/12. O tema de antes fica guardado e volta em 3/1.
@@ -27270,7 +27270,7 @@ function _ttCartao(){
     const q = wrap.querySelector('.quote'); if(q) q.after(el); else wrap.prepend(el);
   }catch(e){}
 }
-// o mesmo aviso chega pelo Meta Assistente (uma vez por dia enquanto não respondido; parte 98)
+// o mesmo aviso chega pelo Vetor (uma vez por dia enquanto não respondido; parte 98)
 if(typeof window.mtAvisoImportante === 'function'){
   const _mtAvisoImpTT = window.mtAvisoImportante;
   window.mtAvisoImportante = function(){
@@ -28095,7 +28095,7 @@ s.textContent = `
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtTreinoGrupos, mtTreinoOrdenado, mtSessao, mtSessaoIniciar, mtSessaoTempos, mtSessaoPausar, mtSessaoContinuar, mtSessaoComecar, mtTreinoOrganizar, mtTreinoOrdemPadrao, mtTreinoAvancoPref, mtTsEscolhe });
 // =====================================================================
-// 993. RC 20 (Etapa 2) — Meta Assistente: voz de cada personalidade, cumprimento por período e iniciativa
+// 993. RC 20 (Etapa 2) — Vetor: voz de cada personalidade, cumprimento por período e iniciativa
 // ---------------------------------------------------------------------
 // Tudo local, sem servidor e sem custo. Nada aqui muda plano, cargas ou histórico: o assistente OBSERVA os
 // registros e OFERECE caminhos; quem decide é o aluno (botões).
@@ -29297,7 +29297,7 @@ Object.assign(window, { mtFichaAtiva, mtFichaAbrir, mtFichaFechar, mtFichaNome, 
 //                uma variação. Os principais ficam.
 //   • equilibrio— a ficha tem Peito mas não Costas (ou o contrário), ou não tem Pernas: aponta o que falta e
 //                abre a ficha (não escolhe por você).
-// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Meta Assistente (observação
+// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Vetor (observação
 // "ficha", que respeita a Iniciativa do assistente). No Básico, o cartão mostra QUANTAS sugestões existem e
 // o que é o recurso (sem aplicar).
 // =====================================================================
@@ -29482,7 +29482,7 @@ if(typeof window._fcTela === 'function'){
     }catch(e){} return r; };
   window.__fcTelaOrig = _fcTelaFA;
 }
-// ---------- Meta Assistente: observação "ficha" (Premium), respeitando a Iniciativa ----------
+// ---------- Vetor: observação "ficha" (Premium), respeitando a Iniciativa ----------
 try{
   MA_OBS_ORDEM.splice(1, 0, ['ficha', ()=>{ if(!mtTem('fichaAssistida')) return null; const s = mtFichaSugestoes()[0]; return s ? { tipo:'ficha', id:'ficha_' + s.id, s } : null; }]);
   MA_PRO_ITENS.splice(2, 0, ['ficha', 'Sugestões para a Minha ficha', 'Trocas, semana de recuperação e renovação, sempre com o antes e o depois (Premium).']);
@@ -29752,7 +29752,7 @@ Object.assign(window, { mtEvFonte, mtEvCarregarArquivo, mtPesoCartao, mtPesoCurv
 //   • treino no limite = das 3 últimas sessões daquele treino (A, B…) com esforço informado, 2+ com 9 ou 10 e a
 //     mais recente 8+. Uma resposta isolada NÃO conta.
 //   • a dica "suba a carga" dos exercícios desse treino vira "mantenha a carga hoje", com os números;
-//   • o Meta Assistente comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
+//   • o Vetor comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
 // Nada muda no plano nem na ficha.
 // =====================================================================
 function _lmHist(){ return ((((state.modules||{}).lift)||{}).history||[]).filter(h=>h && +h.at).slice().sort((a,b)=>a.at - b.at); }
@@ -29781,7 +29781,7 @@ if(typeof window.smartProgressionHint === 'function'){
     }catch(e){ return h; }
   };
 }
-// ---------- Meta Assistente ----------
+// ---------- Vetor ----------
 try{
   if(typeof MA_OBS_ORDEM !== 'undefined' && !MA_OBS_ORDEM.some(x=>x[0] === 'limite')){
     const i = MA_OBS_ORDEM.findIndex(x=>x[0] === 'parado');
@@ -33009,7 +33009,7 @@ let _rc29TemaDe = null;
 try{ mtTemaMigra(); }catch(e){}
 Object.assign(window, { RC29_TEMAS_SAIRAM });
 // ============================================================================================
-// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Meta Assistente.
+// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Vetor.
 // Auditoria com 13 alunos simulados (testes/rc291-auditoria.py) mostrou, no código real da RC 29:
 //  P1. "Posso aumentar a carga?" respondia sempre a mesma regra de livro, sem olhar os registros — inclusive para
 //      quem estava exausto, estagnado, em retomada ou com prontidão baixa (contradizia a janela de registro).
@@ -33218,7 +33218,7 @@ Object.assign(window, { rc291RespostaCarga, rc291EsforcoEx });
 //  • aviso de segurança quando o ritmo OBSERVADO passa de 1% do peso por semana (além do aviso antigo do ritmo
 //    EXIGIDO pelo prazo).
 // Metas de desempenho (RC 26): a regressão semanal continua; ganha a faixa de datas (± erro da inclinação).
-// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Meta Assistente. Nenhum dado novo é gravado.
+// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Vetor. Nenhum dado novo é gravado.
 // ============================================================================================
 const MP_DIA = 86400000, MP_SEM = 7 * MP_DIA;
 function _mpQuantil(arr, q){ const a = arr.slice().sort((x,y)=>x - y); if(!a.length) return 0; const p = (a.length - 1) * q, i = Math.floor(p), f = p - i; return a[i] + ((a[i+1] != null ? a[i+1] : a[i]) - a[i]) * f; }
@@ -33355,7 +33355,7 @@ const _mpMesAno = t=>{ const d = new Date(t); return d.toLocaleDateString('pt-BR
   };
 })();
 
-// ---------- Meta Assistente: "minha meta" inclui peso e desempenho ----------
+// ---------- Vetor: "minha meta" inclui peso e desempenho ----------
 function rc291MetasTexto(){
   const L = [];
   try{
@@ -33437,7 +33437,7 @@ function evoXpAte(n){ n = Math.max(1, n); return 200*(n-1) + 25*(n-1)*(n-2); }
 // RC 29.2: sem teto de nível (antes o laço parava no 200). Inversa da fórmula: 25n² + 125n − 150 ≤ xp
 function evoNivelDe(xp){ xp = Math.max(0, +xp || 0); let n = Math.max(1, Math.floor((-125 + Math.sqrt(125*125 + 100*(xp + 150))) / 50)); while(evoXpAte(n+1) <= xp) n++; while(n > 1 && evoXpAte(n) > xp) n--; return n; }
 const EVO_NOMES = [[100,'Eterno'],[75,'Imortal'],[60,'Titã'],[50,'Mítico'],[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
-// RC 30.1: nome próprio — evoNomeNivel(m, n) é o nome do nível do PLANO (Meta Assistente); com o mesmo nome, esta
+// RC 30.1: nome próprio — evoNomeNivel(m, n) é o nome do nível do PLANO (Vetor); com o mesmo nome, esta
 // substituía aquela e a oferta de evolução dizia "nível Novato"
 function evoTituloNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
 function evoAtrNivel(k, pts){ const d = EVO_ATR[k].div; const L = 1 + Math.floor(Math.sqrt(Math.max(0, pts) / d)); const ini = d*(L-1)*(L-1), fim = d*L*L; return { nivel:L, pct: Math.round((pts - ini) / (fim - ini) * 100), falta: Math.ceil(fim - pts) }; }
@@ -33885,7 +33885,7 @@ const CFG_SECOES = [
   { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
   { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
   { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
-  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
+  { k:'assistente',  t:'Vetor',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
   { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
   { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão',  g:3, cor:'#475569' },
   { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade, termos e versão', g:4, cor:'#b45309' },
@@ -35175,3 +35175,3021 @@ s.textContent = `
 document.head.appendChild(s); })();
 Object.assign(window, { socImgValida, socFotosLigadas, socReduzFoto, socFotoHTML, socFotoDe, socUiFotoAmpliar, socFotoApagar, socFotosColeta, socFotosLimpaCache,
   socAvatarFoto, socFotoPerfilLigar, socFotoPerfilSincroniza, socUiFotoOp, socUiFotoEscolher, socUiFotoPronta, socUiFotoTirar, socUiFotoPerfil, socUiFotoPerfilLinha, socFotoGuardaLocal });
+// ============================================================================================
+// RC 31 (parte A) — NÚCLEO DE LÓGICA PURA: expiração 48 h, notificações, comentários,
+// progressão de carga, corrida, personalização e o motor local do assistente "Vetor".
+//
+// Tudo aqui é função pura (sem DOM, sem Firebase, sem rede): recebe dados, devolve decisão.
+// É o que permite testar de verdade em testes/rc31-nucleo.test.js (Node, sem navegador).
+// As partes B/C/D ligam estas funções à interface e ao Firestore existentes.
+// Nenhuma decisão aqui altera plano, carga ou treino sozinha: só sugere, com o motivo.
+// ============================================================================================
+const MT31_VIDA_MS = 48 * 3600e3;            // publicação temporária: exatamente 48 horas
+const MT31_DIA = 86400000;
+
+// ---------- expiração das publicações (48 h) ----------
+// Campos novos: criadoEm (ms, cliente) + expiraEm (ms = criadoEm + 48 h). Publicações antigas
+// (RC ≤ 30.5, sem expiraEm) expiram por criadoEm + 48 h — era esse o furo: a foto sumia em
+// 48 h, mas a publicação ficava para sempre e continuava no feed dias depois.
+// Sem criadoEm válido não dá para provar a idade: trata como expirada (não exibe), mas quem
+// limpa NÃO apaga sem data (pode ser dado antigo legítimo; ver parte C).
+function mt31PostExpiraEm(p){
+  if(!p) return 0;
+  if(+p.expiraEm > 0) return +p.expiraEm;
+  if(+p.criadoEm > 0) return +p.criadoEm + MT31_VIDA_MS;
+  return 0;
+}
+function mt31PostExpirado(p, agora){
+  const ex = mt31PostExpiraEm(p);
+  if(!ex) return true;                       // sem data: não exibe
+  return (agora == null ? Date.now() : agora) >= ex;
+}
+function mt31PostApagavel(p, agora){         // só apaga o que tem data e venceu de verdade
+  const ex = mt31PostExpiraEm(p);
+  return !!ex && (agora == null ? Date.now() : agora) >= ex;
+}
+function mt31FiltrarVivos(posts, agora){
+  return (posts || []).filter(p => p && !mt31PostExpirado(p, agora));
+}
+function mt31TempoRestante(p, agora){
+  const ms = mt31PostExpiraEm(p) - (agora == null ? Date.now() : agora);
+  if(ms <= 0) return 'expirada';
+  const h = Math.floor(ms / 3600e3), m = Math.floor((ms % 3600e3) / 60000);
+  return h >= 1 ? `some em ${h}h${m ? ' ' + m + 'min' : ''}` : `some em ${Math.max(1, m)} min`;
+}
+
+// ---------- curtidas idempotentes ----------
+function mt31ToggleCurtida(lista, uid){
+  const s = new Set(Array.isArray(lista) ? lista : []);
+  const on = !s.has(uid);
+  if(on) s.add(uid); else s.delete(uid);
+  return { curtidas: [...s], curtiu: on, total: s.size };
+}
+
+// ---------- comentários: árvore (principal → respostas), sem duplicar ----------
+function mt31ArvoreComentarios(lista){
+  const vistos = new Set(), itens = [];
+  for(const c of (lista || [])){
+    if(!c || !c.id || vistos.has(c.id)) continue;   // duplicado por falha de conexão: 1 só
+    vistos.add(c.id); itens.push(Object.assign({}, c, { respostas: [] }));
+  }
+  itens.sort((a, b) => (+a.em || 0) - (+b.em || 0));
+  const porId = new Map(itens.map(c => [c.id, c]));
+  const raizes = [];
+  for(const c of itens){
+    const pai = c.parentId && porId.get(c.parentId);
+    if(pai && pai !== c && !pai.parentId) pai.respostas.push(c);   // 1 nível: resposta de resposta vira irmã
+    else if(pai && pai.parentId && porId.get(pai.parentId)) porId.get(pai.parentId).respostas.push(c);
+    else raizes.push(c);                                            // órfão (pai apagado): não some
+  }
+  return raizes;
+}
+
+// ---------- notificações internas ----------
+// Id determinístico = anti-duplicação: curtir/descurtir/curtir de novo gera o MESMO documento.
+// Comentário/resposta usam o id do comentário (único por construção).
+function mt31NotifId(tipo, postId, ator, extra){
+  const limpo = s => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+  if(tipo === 'curtida') return `cur_${limpo(postId)}_${limpo(ator)}`;
+  if(tipo === 'curtida-comentario') return `curc_${limpo(extra)}_${limpo(ator)}`;
+  if(tipo === 'comentario') return `com_${limpo(extra)}`;
+  if(tipo === 'resposta') return `res_${limpo(extra)}`;
+  return `${limpo(tipo)}_${limpo(postId)}_${limpo(ator)}`;
+}
+function mt31DeveNotificar(destinatario, ator){
+  return !!destinatario && !!ator && destinatario !== ator;   // nunca avisar a si mesmo
+}
+function mt31NotifTexto(n){
+  const quem = (n && n.deNome) ? String(n.deNome) : 'Alguém';
+  switch(n && n.tipo){
+    case 'curtida': return `${quem} curtiu sua publicação`;
+    case 'comentario': return `${quem} comentou sua publicação`;
+    case 'resposta': return `${quem} respondeu seu comentário`;
+    case 'curtida-comentario': return `${quem} curtiu seu comentário`;
+    default: return `${quem} interagiu com você`;
+  }
+}
+function mt31NaoLidas(lista){ return (lista || []).filter(n => n && !n.lida).length; }
+
+// ---------- análise do histórico (motor do Vetor) ----------
+// hist: itens de mtHist() — {at, _t:'musculacao'|'corrida'|..., duration, distance, rpe, feel}
+function mt31Analisar(hist, agora){
+  const t = agora == null ? Date.now() : agora;
+  const H = (hist || []).filter(x => x && +x.at > 0 && +x.at <= t + MT31_DIA).slice().sort((a, b) => a.at - b.at);
+  const desde = d => H.filter(x => x.at >= t - d * MT31_DIA);
+  const dias = lista => new Set(lista.map(x => { const d = new Date(x.at); d.setHours(0,0,0,0); return d.getTime(); })).size;
+  const km = lista => Math.round(lista.filter(x => x._t === 'corrida' || x._t === 'caminhada')
+    .reduce((s, x) => s + (+x.distance || 0), 0) * 10) / 10;
+  const h7 = desde(7), h28 = desde(28), h14a7 = H.filter(x => x.at >= t - 14 * MT31_DIA && x.at < t - 7 * MT31_DIA);
+  const rpes = h7.map(x => +x.rpe).filter(v => v >= 1 && v <= 10);
+  const ultimo = H.length ? H[H.length - 1] : null;
+  const obs = [];
+  const dias7 = dias(h7), dias28 = dias(h28);
+  if(H.length && dias28 >= 8 && dias7 >= 3) obs.push({ tipo:'ritmo-bom', txt:'Você está mantendo uma boa frequência. Vamos aproveitar esse ritmo, sem forçar a barra.' });
+  if(ultimo && t - ultimo.at > 7 * MT31_DIA) obs.push({ tipo:'pausa', txt:'Você teve alguns dias mais difíceis ou corridos — acontece. Não precisa compensar tudo de uma vez: retomamos gradualmente, com cargas um pouco menores na primeira sessão.' });
+  const rpeMedio = rpes.length ? Math.round(rpes.reduce((a,b)=>a+b,0) / rpes.length * 10) / 10 : 0;
+  if(rpes.length >= 3 && rpeMedio >= 8.5) obs.push({ tipo:'fadiga', txt:`Suas últimas sessões foram pesadas (esforço médio ${String(rpeMedio).replace('.', ',')}/10). Hoje eu seguraria a progressão e cuidaria do sono — é na recuperação que o treino vira resultado.` });
+  const km7 = km(h7), kmAnt = km(h14a7);
+  if(km7 > 0 && kmAnt > 0 && km7 > kmAnt * 1.3) obs.push({ tipo:'corrida-salto', txt:`Seu volume de corrida subiu rápido (${String(kmAnt).replace('.', ',')} → ${String(km7).replace('.', ',')} km na semana). Saltos acima de ~10% por semana aumentam o risco de lesão; vale estabilizar uma semana.` });
+  else if(km7 > 0 && kmAnt > 0 && km7 >= kmAnt) obs.push({ tipo:'corrida-bom', txt:'Seu desempenho na corrida está evoluindo com consistência. A evolução está aparecendo.' });
+  return {
+    total: H.length, dias7, dias28,
+    musc7: h7.filter(x => x._t === 'musculacao').length,
+    corrida7: h7.filter(x => x._t === 'corrida').length,
+    km7, km28: km(h28), rpeMedio,
+    diasSemTreino: ultimo ? Math.floor((t - ultimo.at) / MT31_DIA) : null,
+    consistencia: dias28 ? Math.round(dias28 / 28 * 100) : 0,
+    observacoes: obs,
+  };
+}
+
+// ---------- progressão de carga (sugestão, nunca automática) ----------
+// sessoes: [{at, rpe?, sets:[{peso,reps}]}] da mais antiga para a mais nova.
+// faixa: {lo, hi} repetições alvo. Regras: topo da faixa + esforço ≤7 em 2 sessões → subir
+// ~2,5% (arredondado a 0,5 kg); esforço ≥9 repetido ou reps caindo → manter/reduzir;
+// 3+ sessões iguais sem fechar a faixa → trocar estímulo (reps/variação), não só carga.
+function mt31Progressao(sessoes, faixa){
+  const S = (sessoes || []).filter(s => s && Array.isArray(s.sets) && s.sets.length);
+  if(!S.length) return { acao:'sem-dados', motivo:'Ainda não há registros deste exercício para sugerir carga.' };
+  const lo = (faixa && +faixa.lo) || 8, hi = (faixa && +faixa.hi) || 12;
+  const ult = S[S.length - 1];
+  const carga = Math.max(...ult.sets.map(s => +s.peso || 0));
+  const repsMin = Math.min(...ult.sets.map(s => +s.reps || 0));
+  const fechou = repsMin >= hi;
+  const rpe = +ult.rpe || 0;
+  const pen = S.length > 1 ? S[S.length - 2] : null;
+  const penFechou = pen ? Math.min(...pen.sets.map(s => +s.reps || 0)) >= hi : false;
+  const penRpe = pen ? (+pen.rpe || 0) : 0;
+  const arred = v => Math.round(v * 2) / 2;
+  if(rpe >= 9 && penRpe >= 9) return { acao:'reduzir', cargaSugerida: carga ? arred(carga * 0.9) : 0,
+    motivo:'Duas sessões seguidas no limite (esforço 9–10). Reduzir ~10% hoje protege a técnica e faz a carga voltar a subir depois.' };
+  if(fechou && penFechou && (!rpe || rpe <= 7) && (!penRpe || penRpe <= 7)){
+    if(!carga) return { acao:'subir', cargaSugerida:0, motivo:'Você fechou o topo da faixa duas vezes com margem. Hora de uma variação mais difícil ou +2 repetições por série.' };
+    const nova = Math.max(arred(carga * 1.025), carga + 0.5);
+    return { acao:'subir', cargaSugerida: nova, motivo:`Você fechou ${hi}+ repetições em todas as séries nas últimas duas sessões${rpe ? ` com esforço ${rpe}/10` : ''}. Sugiro ${String(nova).replace('.', ',')} kg — você confirma na hora de registrar.` };
+  }
+  if(fechou && rpe >= 9) return { acao:'manter', cargaSugerida: carga,
+    motivo:'Você fechou a faixa, mas no limite do esforço. Repita a carga mais uma sessão; fechando com margem, ela sobe.' };
+  if(fechou) return { acao:'manter', cargaSugerida: carga,
+    motivo:'Topo da faixa alcançado. Mais uma sessão assim, com margem, e a carga sobe.' };
+  const iguais = S.slice(-3).filter(s => Math.max(...s.sets.map(x => +x.peso || 0)) === carga).length;
+  if(S.length >= 3 && iguais === 3 && repsMin < lo) return { acao:'trocar-estimulo', cargaSugerida: carga,
+    motivo:'A carga está igual há algumas sessões e as repetições não fecham a faixa. Em vez de insistir: reduza ~10%, feche a faixa com técnica e suba de novo — ou troque a variação do exercício.' };
+  return { acao:'manter', cargaSugerida: carga,
+    motivo:`Mantenha a carga e busque ${hi} repetições em todas as séries (hoje a menor série foi ${repsMin}).` };
+}
+
+// ---------- personalização da musculação (individual, sem estereótipo) ----------
+// O sexo biológico informado entra como UM fator pequeno e opcional (tolerância média a
+// volume), nunca como regra de exercício: experiência, objetivo, idade, limitações,
+// equipamentos, frequência possível e histórico pesam mais e sempre vencem o fator sexo.
+function mt31Personalizacao(p){
+  p = p || {};
+  const exp = { iniciante:0, intermediario:1, avancado:2 }[p.experiencia] ?? 0;
+  let seriesGrupoSemana = [8, 12, 16][exp];            // base por grupo muscular/semana
+  let freq = [3, 4, 5][exp];
+  const notas = [];
+  if(p.objetivo === 'forca'){ seriesGrupoSemana = Math.max(6, seriesGrupoSemana - 2); notas.push('Objetivo força: menos séries, mais carga e descanso maior entre séries.'); }
+  if(p.objetivo === 'hipertrofia'){ seriesGrupoSemana += 2; notas.push('Objetivo hipertrofia: um pouco mais de volume, perto da falha com técnica.'); }
+  if(p.objetivo === 'emagrecimento'){ notas.push('Objetivo emagrecimento: musculação preserva massa; o déficit vem da alimentação e do cardio.'); }
+  if(+p.idade >= 50){ seriesGrupoSemana = Math.max(6, seriesGrupoSemana - 2); notas.push('Recuperação tende a pedir mais espaço com a idade: volume um pouco menor e progressão mais lenta.'); }
+  if(p.limitacoes){ seriesGrupoSemana = Math.max(6, seriesGrupoSemana - 2); notas.push('Limitações informadas: priorize variações sem dor e amplitude confortável.'); }
+  if(p.sexo === 'feminino' && exp > 0){ seriesGrupoSemana += 1; notas.push('Ajuste fino de volume pela tolerância média — seu histórico manda mais que isso.'); }
+  if(+p.diasDisponiveis > 0) freq = Math.min(freq, +p.diasDisponiveis);
+  if(p.recuperacao === 'baixa'){ seriesGrupoSemana = Math.max(6, Math.round(seriesGrupoSemana * 0.8)); notas.push('Recuperação baixa no momento: volume reduzido até o sono/rotina normalizar.'); }
+  const divisao = freq <= 3 ? 'ABC ou corpo inteiro 3x' : freq === 4 ? 'ABCD (superior/inferior 2x)' : 'ABCDE';
+  return { seriesGrupoSemana, frequencia: freq, divisao, notas,
+    descansoSeg: p.objetivo === 'forca' ? 150 : 75, deloadSemanas: exp === 0 ? 8 : 5 };
+}
+
+// ---------- corrida: semana sugerida a partir do nível real ----------
+// Nunca inventa desempenho: sem histórico, começa do zero (caminhada/corrida).
+function mt31PlanoCorrida(hist, agora){
+  const t = agora == null ? Date.now() : agora;
+  const R = (hist || []).filter(x => x && x._t === 'corrida' && +x.distance > 0).sort((a,b)=>a.at-b.at);
+  const km28 = R.filter(x => x.at >= t - 28 * MT31_DIA).reduce((s,x)=>s + (+x.distance||0), 0);
+  const maior = R.length ? Math.max(...R.map(x => +x.distance || 0)) : 0;
+  const nivel = (!R.length || maior < 3) ? 'iniciante' : (maior < 10 || km28 < 60) ? 'intermediario' : 'avancado';
+  const arred = v => Math.round(v * 10) / 10;
+  if(nivel === 'iniciante'){
+    return { nivel, sessoes: [
+      { tipo:'caminhada-corrida', desc:'8× (1 min correndo leve + 2 min caminhando)', km: 2.4 },
+      { tipo:'caminhada-corrida', desc:'8× (1 min correndo leve + 2 min caminhando)', km: 2.4 },
+      { tipo:'caminhada-corrida', desc:'10× (1 min correndo leve + 90 s caminhando)', km: 3 },
+    ], nota:'Ritmo de conversa: se não dá para falar frases curtas, diminua. Aumente o tempo correndo só quando a semana ficar fácil.' };
+  }
+  const base = Math.max(km28 / 4, maior);                  // média semanal real (nunca acima do já feito)
+  const teto = arred(base * 1.1);                          // progressão segura: +10% no máximo
+  if(nivel === 'intermediario'){
+    const longo = arred(Math.min(maior * 1.1, teto * 0.45));
+    return { nivel, tetoSemanaKm: teto, sessoes: [
+      { tipo:'leve', desc:'Rodagem leve, ritmo de conversa', km: arred(teto * 0.3) },
+      { tipo:'intervalado', desc:'6× 2 min forte (não máximo) + 2 min leve', km: arred(teto * 0.25) },
+      { tipo:'longo', desc:'Longo tranquilo, sem forçar o ritmo', km: longo },
+    ], nota:`Baseada nos seus registros: teto de ${String(teto).replace('.', ',')} km nesta semana (+10% no máximo). Semana pesada pede semana leve depois.` };
+  }
+  const longo = arred(Math.min(maior * 1.1, teto * 0.4));
+  return { nivel, tetoSemanaKm: teto, sessoes: [
+    { tipo:'leve', desc:'Rodagem leve regenerativa', km: arred(teto * 0.22) },
+    { tipo:'intervalado', desc:'8× 3 min em ritmo de 5 km + 2 min leve', km: arred(teto * 0.22) },
+    { tipo:'ritmo', desc:'Treino de ritmo (limiar), confortavelmente forte', km: arred(teto * 0.2) },
+    { tipo:'longo', desc:'Longo com últimos 15 min um pouco mais firmes', km: longo },
+  ], nota:`Teto de ${String(teto).replace('.', ',')} km (+10%). A cada 3–4 semanas, uma semana leve com ~70% do volume.` };
+}
+
+// ---------- Vetor: intenções e respostas (regras locais, sem IA externa) ----------
+function mt31Norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+function mt31Intencao(texto){
+  const t = mt31Norm(texto);
+  if(/\b(quem e voce|seu nome|vetor|como voce funciona|voce e uma ia|inteligencia artificial)\b/.test(t)) return 'identidade';
+  if(/(analis|como estou|meu progresso|evolucao|consistencia|frequencia|resumo da semana|como foi minha semana)/.test(t)) return 'analise';
+  if(/(aumentar (a )?carga|subir (a )?carga|progressao|posso aumentar|trocar de peso)/.test(t)) return 'progressao';
+  if(/(plano de corrida|treino de corrida|comecar a correr|correr 5|correr 10|intervalado|rodagem)/.test(t)) return 'corrida';
+  if(/(cansad|exausto|fadiga|sem energia|recuperacao|descansar|deload|semana leve)/.test(t)) return 'recuperacao';
+  if(/(divisao|abc|abcd|abcde|quantas series|volume de treino|quantos dias.*muscula)/.test(t)) return 'musculacao';
+  if(/(comunidade|publicar|postar|foto sem treino|notificac)/.test(t)) return 'comunidade';
+  return null;
+}
+function mt31Resposta(intencao, ctx){
+  ctx = ctx || {};
+  const A = ctx.analise || {};
+  const nome = ctx.nome ? `, ${ctx.nome}` : '';
+  switch(intencao){
+    case 'identidade':
+      return `Sou o <b>Vetor</b>${nome} — direção e intensidade, como no treino. Trabalho 100% no seu aparelho, com regras e o seu histórico: sem internet, sem custo por mensagem e sem enviar suas conversas para fora. Não sou uma IA generativa; sou um treinador de regras que conhece os seus registros. E nunca mudo plano ou carga sem você confirmar.`;
+    case 'analise': {
+      if(!A.total) return 'Ainda não tenho registros seus para analisar. Registre o primeiro treino e eu passo a acompanhar frequência, cargas e corrida de verdade.';
+      const partes = [`Nos últimos 7 dias: <b>${A.dias7} dia(s) ativo(s)</b> (${A.musc7} musculação, ${A.corrida7} corrida${A.km7 ? `, ${String(A.km7).replace('.', ',')} km` : ''}). Consistência de 28 dias: <b>${A.consistencia}%</b> dos dias.`];
+      (A.observacoes || []).forEach(o => partes.push(o.txt));
+      if(A.diasSemTreino != null && A.diasSemTreino >= 3 && !(A.observacoes||[]).some(o=>o.tipo==='pausa'))
+        partes.push(`Faz ${A.diasSemTreino} dias do último registro. Se foi descanso planejado, ótimo; se a rotina apertou, uma sessão curta já recoloca o ritmo.`);
+      return partes.join('<br><br>');
+    }
+    case 'progressao':
+      return 'A regra que eu uso: fechou o <b>topo da faixa de repetições</b> em todas as séries, duas sessões seguidas e com esforço até 7/10 → sugiro +2,5% de carga. Esforço 9–10 repetido → seguro ou reduzo. A sugestão aparece no exercício e <b>quem confirma é você</b>. Quer que eu analise um exercício específico? Abra o treino e toque nele.';
+    case 'corrida': {
+      const P = ctx.planoCorrida;
+      if(!P) return 'Posso montar sua semana de corrida a partir dos seus registros — do caminhada/corrida ao intervalado.';
+      const lista = P.sessoes.map(s => `• <b>${s.tipo}</b> — ${s.desc}${s.km ? ` (~${String(s.km).replace('.', ',')} km)` : ''}`).join('<br>');
+      return `Seu nível pelos registros: <b>${P.nivel}</b>. Semana sugerida:<br>${lista}<br><br>${P.nota}`;
+    }
+    case 'recuperacao':
+      return 'Cansaço acumulado não se resolve compensando depois. Hoje eu faria: sono e proteína em dia, sessão leve ou descanso, e nada de testar carga. Se o esforço vem 9–10 há várias sessões, uma <b>semana leve (deload)</b> com ~60% do volume costuma devolver o desempenho. Quer que eu olhe seus últimos registros? Pergunte "como estou indo?".';
+    case 'musculacao': {
+      const P = ctx.personalizacao;
+      if(!P) return 'Divisão e volume dependem da sua experiência, dias disponíveis e recuperação — não de regra fixa.';
+      return `Para o seu perfil, eu trabalharia com <b>${P.divisao}</b>, cerca de <b>${P.seriesGrupoSemana} séries por grupo muscular/semana</b>, descanso de ~${P.descansoSeg}s entre séries e semana leve a cada ${P.deloadSemanas} semanas.${P.notas && P.notas.length ? '<br><br>' + P.notas.join('<br>') : ''}<br><br>É uma referência inicial: seu histórico e sua recuperação ajustam isso ao longo das semanas.`;
+    }
+    case 'comunidade':
+      return 'Na Comunidade você pode publicar um treino <b>ou</b> uma publicação livre: só foto, só texto, ou foto com texto — sem precisar de treino. Toda publicação fica visível por <b>48 horas</b> e depois some (com curtidas e comentários). Curtidas e comentários geram notificação no sino da Comunidade.';
+    default: return null;
+  }
+}
+// memória contextual local (fatos curtos, sem duplicar, teto de 30)
+function mt31MemoriaRegistrar(mem, fato, agora){
+  const lista = Array.isArray(mem) ? mem.slice() : [];
+  const chave = mt31Norm(fato).slice(0, 80);
+  if(!chave || lista.some(m => mt31Norm(m && m.fato).slice(0, 80) === chave)) return lista;
+  lista.push({ fato: String(fato).slice(0, 160), em: agora == null ? Date.now() : agora });
+  return lista.slice(-30);
+}
+
+const MT31 = { VIDA_MS: MT31_VIDA_MS, postExpiraEm: mt31PostExpiraEm, postExpirado: mt31PostExpirado,
+  postApagavel: mt31PostApagavel, filtrarVivos: mt31FiltrarVivos, tempoRestante: mt31TempoRestante,
+  toggleCurtida: mt31ToggleCurtida, arvoreComentarios: mt31ArvoreComentarios, notifId: mt31NotifId,
+  deveNotificar: mt31DeveNotificar, notifTexto: mt31NotifTexto, naoLidas: mt31NaoLidas,
+  analisar: mt31Analisar, progressao: mt31Progressao, personalizacao: mt31Personalizacao,
+  planoCorrida: mt31PlanoCorrida, intencao: mt31Intencao, resposta: mt31Resposta,
+  memoriaRegistrar: mt31MemoriaRegistrar, norm: mt31Norm };
+if(typeof window !== 'undefined') Object.assign(window, { MT31 });
+if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
+// ============================================================================================
+// RC 31 (parte B) — VETOR: nova identidade do assistente do MetaTreino.
+//
+// "Vetor" = direção + intensidade: curto, moderno e ligado a desempenho. Substitui o nome antigo do assistente na interface SEM quebrar referências internas (funções ma*, chaves de
+// localStorage e configurações continuam as mesmas; só o nome visível muda).
+// Inteligência: 100% local e gratuita — regras + histórico do aluno (parte A), sem API
+// externa, sem download de modelo, sem custo por mensagem, funciona offline. O Vetor é
+// transparente sobre isso e nunca altera plano/carga sem confirmação do aluno.
+// O assistente proativo existente (RC20/RC29.1) continua valendo; o Vetor acrescenta
+// análise contextual, plano de corrida pela base real, personalização e memória local.
+// ============================================================================================
+(function(){
+  if(typeof MT31 === 'undefined') return;
+  const NOME = 'Vetor';
+
+  // ---------- contexto real do aluno ----------
+  function vetorCtx(){
+    const p = (state.user && state.user.profile) || {};
+    const lift = (state.modules && state.modules.lift) || {};
+    const setup = lift.setup || {};
+    const hist = typeof mtHist === 'function' ? mtHist() : [];
+    return {
+      nome: p.nickname || '',
+      analise: MT31.analisar(hist),
+      planoCorrida: MT31.planoCorrida(hist),
+      personalizacao: MT31.personalizacao({
+        experiencia: setup.level || p.level || 'iniciante',
+        objetivo: setup.goal || p.goal || '',
+        idade: +p.age || 0,
+        sexo: p.sex === 'f' ? 'feminino' : p.sex === 'm' ? 'masculino' : '',
+        diasDisponiveis: +setup.days || 0,
+        limitacoes: !!((state.user && state.user.pain && state.user.pain.length)),
+        recuperacao: '',
+      }),
+    };
+  }
+  // memória contextual local (por conta, só neste aparelho)
+  function _memChave(){ try{ const u = typeof uidDados === 'function' && uidDados(); return u ? 'mt_vetor_mem_' + u : ''; }catch(e){ return ''; } }
+  function vetorMemoria(){
+    try{ const k = _memChave(); return k ? (JSON.parse(localStorage.getItem(k) || '[]')) : []; }catch(e){ return []; }
+  }
+  function vetorLembrar(fato){
+    try{ const k = _memChave(); if(!k) return;
+      localStorage.setItem(k, JSON.stringify(MT31.memoriaRegistrar(vetorMemoria(), fato))); }catch(e){}
+  }
+
+  // ---------- conversa: novas intenções antes do fluxo existente ----------
+  const _ask0 = typeof maAskText === 'function' ? maAskText : null;
+  const INTERCEPTA = ['identidade', 'corrida', 'musculacao', 'comunidade'];
+  // 'analise' generica ("como estou indo?") ja tem resposta rica (RC29.1: evolucao das
+  // cargas + ritmo) — o Vetor so assume o resumo de consistencia/frequencia, sem regredir.
+  function _intercepta(texto){
+    const i = MT31.intencao(texto);
+    if(!i) return false;
+    if(i === 'analise') return /resumo da semana|consistencia|frequencia/.test(MT31.norm(texto));
+    return INTERCEPTA.includes(i);
+  }
+  function vetorResponder(texto){
+    const intencao = MT31.intencao(texto);
+    if(!_intercepta(texto)) return false;
+    const resp = MT31.resposta(intencao, vetorCtx());
+    if(!resp) return false;
+    maThread.push({ who:'user', txt:texto });
+    if(typeof renderAssistant === 'function') renderAssistant();
+    maReply(resp);
+    return true;
+  }
+  if(_ask0){
+    maAskText = function(){
+      const inp = $('ma-input');
+      const txt = inp ? inp.value.trim() : '';
+      if(txt && _intercepta(txt)){
+        inp.value = '';
+        if(vetorResponder(txt)) return;
+      }
+      return _ask0.apply(this, arguments);
+    };
+    window.maAskText = maAskText;
+  }
+  function vetorPergunta(texto){
+    if(typeof openAssistant === 'function' && !$('ma-thread')) openAssistant();
+    setTimeout(()=>{ if(!vetorResponder(texto) && _ask0){ const i = $('ma-input'); if(i){ i.value = texto; maAskText(); } } }, 60);
+  }
+
+  // ---------- identidade visual: nome, subtítulo honesto e atalhos do Vetor ----------
+  const _render0 = typeof renderAssistant === 'function' ? renderAssistant : null;
+  if(_render0){
+    renderAssistant = function(){
+      const r = _render0.apply(this, arguments);
+      try{
+        const box = $('modal-inner'); if(!box) return r;
+        box.querySelectorAll('div').forEach(d=>{
+          if(d.textContent.trim() === 'online · responde na hora')
+            d.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span> seu treinador · 100% no aparelho, sem custo';
+        });
+        const sugs = $('ma-sugs');
+        if(sugs && !sugs.querySelector('.vetor-chip')){
+          const chips = [['Resumo da semana', 'Resumo da minha semana e consistência'], ['Plano de corrida', 'Monte meu plano de corrida'],
+                         ['Divisão e volume', 'Qual divisão e volume para mim?'], ['Quem é você?', 'Quem é você?']];
+          sugs.insertAdjacentHTML('afterbegin', chips.map(([lbl, q]) =>
+            `<button class="btn btn-ghost vetor-chip" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="vetorPergunta('${q}')">${lbl}</button>`).join(''));
+        }
+      }catch(e){}
+      return r;
+    };
+    window.renderAssistant = renderAssistant;
+  }
+  // RC32: nome corrigido na fonte em todo o app e na página conheca; o MutationObserver
+  // de troca em runtime da RC31 foi removido (varredura da árvore a cada render, sem uso).
+
+  // ---------- proatividade na Home: 1 observação real, dispensável, sem insistir ----------
+  function vetorCardHome(){
+    try{
+      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
+      if(document.getElementById('vetor-card')) return;
+      const A = MT31.analisar(typeof mtHist === 'function' ? mtHist() : []);
+      const obs = (A.observacoes || [])[0];
+      if(!obs) return;
+      const chave = 'mt_vetor_dispensado_' + obs.tipo;
+      if(localStorage.getItem(chave) && Date.now() - +localStorage.getItem(chave) < 7 * 86400000) return;
+      const ancora = document.querySelector('#scr-home .card, .home-card, #home-content .card');
+      if(!ancora) return;
+      const card = document.createElement('div');
+      card.id = 'vetor-card'; card.className = 'card vetor-card';
+      card.innerHTML = `<div class="vetor-card-h"><span class="vetor-avatar" aria-hidden="true">V</span>
+          <b>${NOME}</b><button type="button" class="soc-ib vetor-x" aria-label="Dispensar por uma semana">✕</button></div>
+        <p>${obs.txt}</p>
+        <button type="button" class="btn btn-ghost vetor-mais">Conversar com o ${NOME}</button>`;
+      ancora.parentNode.insertBefore(card, ancora.nextSibling);
+      card.querySelector('.vetor-x').onclick = ()=>{ try{ localStorage.setItem(chave, String(Date.now())); }catch(e){} card.remove(); };
+      card.querySelector('.vetor-mais').onclick = ()=>vetorPergunta('Resumo da minha semana e consistência');
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ setTimeout(vetorCardHome, 350); } });
+
+  const css = document.createElement('style'); css.id = 'rc31-vetor-css';
+  css.textContent = `
+.vetor-card{padding:14px 16px;margin:10px 0}
+.vetor-card-h{display:flex;align-items:center;gap:9px}
+.vetor-card-h b{flex:1;font-size:14px}
+.vetor-avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;
+  background:linear-gradient(135deg,var(--primary),var(--primary-dark,var(--primary)));color:var(--on-primary,#fff)}
+.vetor-card p{margin:8px 0 10px;font-size:13.5px;line-height:1.5;color:var(--text)}
+.vetor-x{width:32px;height:32px;color:var(--text-dim)}
+.vetor-mais{padding:8px 14px;font-size:12.5px}`;
+  document.head.appendChild(css);
+
+  Object.assign(window, { vetorPergunta, vetorCtx, vetorMemoria, vetorLembrar, vetorCardHome, VETOR_NOME: NOME });
+})();
+// ============================================================================================
+// RC 31 (parte C) — COMUNIDADE: publicação livre, expiração de 48 h da PUBLICAÇÃO inteira,
+// respostas, curtida em comentário, notificações internas e moderação.
+//
+// O que já existia (RC 29.2–30.4) e foi PRESERVADO: seguir/privado/bloqueio, feed paginado,
+// curtida na publicação (arrayUnion/arrayRemove = idempotente), comentários simples, foto
+// reduzida no aparelho com vida de 48 h e limpeza oportunista das fotos vencidas.
+// O furo corrigido: só a FOTO expirava; a publicação ficava no feed por dias. Agora toda
+// publicação da comunidade é temporária: criadoEm + expiraEm (= criadoEm + 48 h), o feed
+// nunca mostra vencida (inclusive as antigas sem expiraEm) e a limpeza apaga as vencidas
+// que as regras permitem apagar (as próprias sempre; as de terceiros após 48 h, com as
+// regras RC31 — sem elas, a ocultação no feed continua valendo e nada quebra).
+// Dados novos (retrocompatíveis, regras em firestore-regras-completas-rc31.rules):
+//   posts/{id}            + expiraEm, tipo 'livre' (foto e/ou texto, sem treino)
+//   posts/{id}/comentarios/{cid} + parentId (resposta), curtidas:[uids]
+//   perfis/{uid}/notificacoes/{nid} { tipo, de, deNome, deUsuario, post, com, trecho, em, lida }
+// ============================================================================================
+(function(){
+  if(typeof socFeed !== 'function' || typeof MT31 === 'undefined') return;
+  const _feed0 = socFeed, _verPerfil0 = socVerPerfil, _postHTML0 = _socPostHTML,
+        _compartilhar0 = socCompartilhar, _curtir0 = socCurtir, _comentar0 = socComentar,
+        _render0 = socRender, _apagarTudo0 = socApagarTudo;
+  MTC_ICO.sino = '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
+  MTC_ICO.livre = '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4 3.5 3L16 13l4 3.5"/>';
+
+  // ---------- notificações ----------
+  const _notifRef = (uid, nid)=>db.collection('perfis').doc(uid).collection('notificacoes').doc(nid);
+  async function soc31Notificar(dest, tipo, postId, comId, trecho){
+    const uid = socUid();
+    if(!MT31.deveNotificar(dest, uid)) return false;
+    const nid = MT31.notifId(tipo, postId, uid, comId);
+    try{
+      await _notifRef(dest, nid).set({ tipo, de:uid,
+        deNome: MTC.perfil ? MTC.perfil.nome : _socNomeExib(),
+        deUsuario: MTC.perfil ? MTC.perfil.usuario : '',
+        post: String(postId || ''), com: String(comId || ''),
+        trecho: String(trecho || '').slice(0, 80),
+        em: _socFV().serverTimestamp(), lida:false });
+      return true;
+    }catch(e){ return false; }   // regras antigas sem notificações: a ação principal já valeu
+  }
+  async function soc31Desnotificar(dest, tipo, postId, comId){
+    const uid = socUid(); if(!dest || dest === uid) return;
+    try{ await _notifRef(dest, MT31.notifId(tipo, postId, uid, comId)).delete(); }catch(e){}
+  }
+  const _emMs = v=> v && v.toMillis ? v.toMillis() : (+v || 0);
+  async function soc31Notificacoes(){
+    const uid = socUid(); if(!uid) return [];
+    const s = await db.collection('perfis').doc(uid).collection('notificacoes').limit(50).get();
+    return s.docs.map(d=>Object.assign({ id:d.id }, d.data(), { emMs:_emMs(d.data().em) }))
+      .sort((a,b)=>b.emMs - a.emMs);
+  }
+  async function soc31NotifBadge(){
+    try{ const L = await soc31Notificacoes(); MTC._notifN = MT31.naoLidas(L); return MTC._notifN; }
+    catch(e){ MTC._notifN = 0; return 0; }
+  }
+
+  // ---------- expiração: feed/perfil nunca mostram vencida; limpeza oportunista ----------
+  socFeed = async function(cursor){
+    const out = await _feed0(cursor);
+    const vivos = MT31.filtrarVivos(out);
+    vivos.cursor = out.cursor; vivos.ultimo = out.ultimo;
+    soc31ColetaPosts(out.filter(p=>MT31.postApagavel(p))).catch(()=>{});
+    return vivos;
+  };
+  socVerPerfil = async function(alvo){
+    const R = await _verPerfil0(alvo);
+    if(R && R.posts) R.posts = MT31.filtrarVivos(R.posts);
+    return R;
+  };
+  // Apaga publicações vencidas encontradas (foto + comentários + post). Só tenta o que as
+  // regras podem permitir: as próprias sempre; as de terceiros só depois de 48 h (RC31).
+  // Falha de permissão (regras antigas) é silenciosa: a publicação já está oculta do feed.
+  let _coletaRodando = false;
+  async function soc31ColetaPosts(vencidas){
+    if(_coletaRodando || !vencidas || !vencidas.length) return 0;
+    _coletaRodando = true; let n = 0;
+    try{
+      for(const p of vencidas.slice(0, 10)){
+        try{
+          if(p.fotoId && typeof socFotoApagar === 'function') await socFotoApagar(p.fotoId);
+          try{ const s = await db.collection('posts').doc(p.id).collection('comentarios').limit(100).get();
+            if(s.docs.length){ const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){}
+          await db.collection('posts').doc(p.id).delete(); n++;
+        }catch(e){ /* sem permissão nas regras atuais: fica oculta até o autor/admin limpar */ }
+      }
+    } finally { _coletaRodando = false; }
+    return n;
+  }
+  // Varredura das MINHAS vencidas (sempre permitida) ao abrir a comunidade, 1× por sessão.
+  async function soc31LimpaMinhasVencidas(){
+    if(MTC._limpouVencidas) return 0; MTC._limpouVencidas = true;
+    try{ const docs = await _socMeusPostsRefs(30);
+      const vencidas = docs.map(d=>Object.assign({ id:d.id }, d.data())).filter(p=>MT31.postApagavel(p));
+      const n = await soc31ColetaPosts(vencidas);
+      if(n){ MTC.cacheEm = 0; try{ await _socVitrine(); }catch(e){} }
+      return n;
+    }catch(e){ return 0; }
+  }
+
+  // ---------- publicar: treino (existente, agora com expiraEm) e livre (novo) ----------
+  // O socCompartilhar original grava sem expiraEm; interceptamos o batch? Não: envolvemos a
+  // criação gravando expiraEm logo depois seria uma 2ª escrita e as regras antigas recusam o
+  // campo. Em vez disso, a expiração vale por criadoEm+48h em todo o app (parte A) e os
+  // posts novos do fluxo livre já nascem com expiraEm. Com as regras RC31, o campo é aceito
+  // também no fluxo de treino via atualização do autor abaixo (best-effort, sem quebrar).
+  socCompartilhar = async function(ativ, legenda, op){
+    const post = await _compartilhar0(ativ, legenda, op);
+    try{ await db.collection('posts').doc(post.id).update({ expiraEm: post.criadoEm + MT31.VIDA_MS }); post.expiraEm = post.criadoEm + MT31.VIDA_MS; }catch(e){}
+    return post;
+  };
+  async function soc31PublicarLivre(texto, foto){
+    const uid = socUid(); if(!MTC.perfil) throw Object.assign(new Error('crie seu perfil'), { code:'sem-perfil' });
+    texto = String(texto || '').trim().slice(0, 280);
+    if(!texto && !foto) throw Object.assign(new Error('escreva algo ou adicione uma foto'), { code:'vazia' });
+    const L = await socListas(true);
+    const agora = Date.now();
+    let fotoN = 0, fotoDia = 0, fid = null;
+    if(foto){
+      if(!socImgValida(foto, SOC_FOTO_MAX)) throw Object.assign(new Error('foto inválida'), { code:'foto-invalida' });
+      fotoDia = Math.floor(agora / 86400000); fid = db.collection('fotos').doc().id;
+      let lim = {}; try{ const d = await _socLimRef().get(); lim = d.exists ? d.data() : {}; }catch(e){}
+      fotoN = (lim.fotoDia === fotoDia ? (+lim.fotoN || 0) : 0) + 1;
+      if(fotoN > SOC_FOTO_DIA_MAX) throw Object.assign(new Error('fotos do dia'), { code:'fotos-dia' });
+    }
+    const id = String(9999999999999 - agora).padStart(13, '0') + '_' + uid.slice(0, 8) + Math.random().toString(36).slice(2, 6);
+    const post = { autor:uid, nome:MTC.perfil.nome, usuario:MTC.perfil.usuario, tipo:'livre',
+      titulo:'', resumo:{}, legenda:texto, em:agora, criadoEm:agora, expiraEm:agora + MT31.VIDA_MS,
+      leitores:L.seguidores.map(s=>s.fid).slice(0, 500), publico:!MTC.perfil.privado, curtidas:[] };
+    if(fid) post.fotoId = fid;
+    const b = db.batch();
+    b.set(_socLimRef(), fid ? { post:_socFV().serverTimestamp(), fotoDia, fotoN, fotoUlt:fid }
+                            : { post:_socFV().serverTimestamp() }, { merge:true });
+    b.set(db.collection('posts').doc(id), post);
+    if(fid){ b.set(db.collection('fotos').doc(fid), { img:foto, em:_socFV().serverTimestamp(), pid:id, autor:uid });
+             b.set(db.collection('fotosVencem').doc(fid), { em:Date.now() }); }
+    try{ await b.commit(); }
+    catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
+    MTC._ultPost = Date.now(); MTC.cacheEm = 0;
+    if(fid) try{ socFotoGuardaLocal(fid, foto); }catch(e){}
+    try{ await _socVitrine(); }catch(e){}
+    return Object.assign({ id }, post);
+  }
+
+  // ---------- curtir publicação (+ notificação) ----------
+  socCurtir = async function(pid, on){
+    await _curtir0(pid, on);
+    try{
+      const d = await db.collection('posts').doc(pid).get();
+      const autor = d.exists ? (d.data() || {}).autor : null;
+      if(on) await soc31Notificar(autor, 'curtida', pid, '', '');
+      else await soc31Desnotificar(autor, 'curtida', pid, '');
+    }catch(e){}
+  };
+
+  // ---------- comentários: respostas, curtida, moderação ----------
+  async function soc31Comentar(pid, texto, parentId){
+    if(!parentId){
+      const c = await _comentar0(pid, texto);
+      try{ const d = await db.collection('posts').doc(pid).get();
+        await soc31Notificar(d.exists ? d.data().autor : null, 'comentario', pid, c && c.id, texto); }catch(e){}
+      return c;
+    }
+    const uid = socUid(); texto = String(texto || '').trim().slice(0, 300); if(!texto) return null;
+    if(Date.now() - MTC.ultComentario < 5000) throw Object.assign(new Error('devagar'), { code:'devagar' });
+    const c = { autor:uid, nome:MTC.perfil ? MTC.perfil.nome : _socNomeExib(),
+      usuario:MTC.perfil ? MTC.perfil.usuario : '', texto, em:Date.now(), parentId:String(parentId), curtidas:[] };
+    const id = Date.now() + '_' + uid.slice(0, 8);
+    const b = db.batch();
+    b.set(_socLimRef(), { com:_socFV().serverTimestamp() }, { merge:true });
+    b.set(db.collection('posts').doc(pid).collection('comentarios').doc(id), c);
+    if(MTC.perfil) b.set(db.collection('perfis').doc(uid).collection('meusComentarios').doc(pid + '__' + id), { post:pid, com:id });
+    await b.commit();
+    MTC.ultComentario = Date.now();
+    try{ const pai = await db.collection('posts').doc(pid).collection('comentarios').doc(parentId).get();
+      await soc31Notificar(pai.exists ? pai.data().autor : null, 'resposta', pid, id, texto); }catch(e){}
+    return Object.assign({ id }, c);
+  }
+  async function soc31CurtirComentario(pid, cid, on){
+    const uid = socUid();
+    await db.collection('posts').doc(pid).collection('comentarios').doc(cid)
+      .update({ curtidas: on ? _socFV().arrayUnion(uid) : _socFV().arrayRemove(uid) });
+    try{ const d = await db.collection('posts').doc(pid).collection('comentarios').doc(cid).get();
+      const autor = d.exists ? d.data().autor : null;
+      if(on) await soc31Notificar(autor, 'curtida-comentario', pid, cid, '');
+      else await soc31Desnotificar(autor, 'curtida-comentario', pid, cid);
+    }catch(e){}
+  }
+
+  // ---------- cartão da publicação: livre, tempo restante, moderação ----------
+  _socPostHTML = function(p){
+    if(MT31.postExpirado(p)) return '';
+    const uid = socUid(); const meu = p.autor === uid;
+    const admin = typeof mtAdmin === 'function' && mtAdmin();
+    if(p.tipo !== 'livre'){
+      let html = _postHTML0(p);
+      html = html.replace('</footer>', `<span class="soc-expira" title="Publicações da comunidade duram 48 horas">${MT31.tempoRestante(p)}</span></footer>`);
+      if(admin && !meu) html = html.replace('</header>',
+        `<button type="button" class="soc-ib" aria-label="Moderação: apagar publicação" title="Moderação" onclick="socUiApagarPost('${mtEsc(p.id)}')">${socSvg('lixo')}</button></header>`);
+      return html;
+    }
+    const curti = (p.curtidas || []).includes(uid);
+    return `<article class="soc-post soc-livre" data-id="${mtEsc(p.id)}">
+      <header class="soc-post-h"><button type="button" class="soc-autor" onclick="socAbrirPerfil('${mtEsc(p.autor)}')">${socAvatar(p.nome, p.autor, 38)}<span><b>${mtEsc(p.nome)}</b><small>@${mtEsc(p.usuario)} · ${socQuando(p.criadoEm)}</small></span></button>
+        ${(meu || admin) ? `<button type="button" class="soc-ib" aria-label="Apagar publicação" onclick="socUiApagarPost('${mtEsc(p.id)}')">${socSvg('lixo')}</button>` : ''}</header>
+      ${p.legenda ? `<p class="soc-leg soc-leg-livre">${mtEsc(p.legenda)}</p>` : ''}
+      ${p.fotoId && typeof socFotoHTML === 'function' ? socFotoHTML(p) : ''}
+      <footer class="soc-post-f"><button type="button" class="soc-acao${curti ? ' on' : ''}" aria-pressed="${curti}" aria-label="Curtir" onclick="socUiCurtir('${mtEsc(p.id)}', this)">${socSvg('coracao')}<span>${(p.curtidas || []).length || ''}</span></button>
+        <button type="button" class="soc-acao" aria-label="Comentários" onclick="socUiComentarios('${mtEsc(p.id)}')">${socSvg('balao')}<span>Comentar</span></button>
+        ${p.publico ? '' : `<span class="soc-priv" title="Só seguidores aprovados veem">${socSvg('cadeado')} seguidores</span>`}
+        <span class="soc-expira" title="Publicações da comunidade duram 48 horas">${MT31.tempoRestante(p)}</span></footer></article>`;
+  };
+
+  // ---------- interface: publicar livre ----------
+  function socUiPublicarLivre(){
+    window.__socFoto = null;
+    $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Nova publicação</h3>
+      <p class="soc-p">Foto, texto ou os dois — sem precisar de treino. Fica visível por <b>48 horas</b> para ${MTC.perfil && MTC.perfil.privado ? 'seus seguidores aprovados' : 'qualquer pessoa do app (perfil público)'}.</p>
+      <label class="soc-lbl" for="soc-livre-txt">Texto</label>
+      <textarea id="soc-livre-txt" class="soc-in" maxlength="280" rows="3" placeholder="Conte uma conquista, um momento, o que quiser…"></textarea>
+      <div class="soc-foto-op" id="soc-foto-op" hidden><div id="soc-foto-prev"></div>
+        <button type="button" class="btn btn-ghost btn-block" id="soc-foto-bt" onclick="socUiFotoEscolher()">${socSvg('camera')}<span>Adicionar uma foto</span></button>
+        <input type="file" id="soc-foto-in" accept="image/*" hidden onchange="socUiFotoPronta(event)">
+        <small>A foto é reduzida no celular e some junto com a publicação em 48 horas.</small></div>
+      <button type="button" class="btn btn-primary btn-block" style="margin-top:10px" onclick="socUiPublicarLivreEnviar(this)">Publicar</button>
+      <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Cancelar</button></div>`;
+    $('modal-back').classList.add('on');
+    try{ socUiFotoOp(); }catch(e){}
+  }
+  async function socUiPublicarLivreEnviar(bt){
+    const texto = ($('soc-livre-txt') || {}).value || '';
+    if(!texto.trim() && !window.__socFoto){ toast('Escreva algo ou adicione uma foto.'); return; }
+    bt.disabled = true;
+    try{
+      await soc31PublicarLivre(texto, window.__socFoto || null);
+      window.__socFoto = null; closeModal(); toast('Publicado · visível por 48 horas');
+      _socAba = 'feed'; socRender(); try{ pfRenderSocial(true); }catch(e){}
+    }catch(e){
+      bt.disabled = false;
+      toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.'
+        : e.code === 'fotos-dia' ? `Você já publicou ${SOC_FOTO_DIA_MAX} fotos hoje. Tire a foto ou publique amanhã.`
+        : _socPerm(e) ? 'A publicação livre precisa das regras RC31 do Firestore publicadas (veja COMUNIDADE-ATIVACAO.md).'
+        : _socErro(e));
+    }
+  }
+
+  // ---------- interface: comentários com respostas e curtidas ----------
+  let _socComPid = null, _socComPai = null;
+  function _socComHTML(pid, c, resposta){
+    const uid = socUid(); const curti = (c.curtidas || []).includes(uid);
+    const admin = typeof mtAdmin === 'function' && mtAdmin();
+    return `<div class="soc-com${resposta ? ' soc-resp' : ''}" id="soc-com-${mtEsc(c.id)}">${socAvatar(c.nome, c.autor, resposta ? 26 : 30)}
+      <div><b>${mtEsc(c.nome)}</b> <small>${socQuando(c.em)}</small><p>${mtEsc(c.texto)}</p>
+      <div class="soc-com-ac">
+        <button type="button" class="soc-com-bt${curti ? ' on' : ''}" aria-pressed="${curti}" onclick="socUiCurtirCom('${mtEsc(pid)}','${mtEsc(c.id)}',this)">${socSvg('coracao')}<span>${(c.curtidas || []).length || ''}</span></button>
+        ${resposta ? '' : `<button type="button" class="soc-com-bt" onclick="socUiResponder('${mtEsc(pid)}','${mtEsc(c.id)}','${mtEsc(c.nome)}')">Responder</button>`}
+      </div></div>
+      ${(c.autor === uid || admin) ? `<button type="button" class="soc-ib" aria-label="Apagar comentário" onclick="socUiApagarCom('${mtEsc(pid)}','${mtEsc(c.id)}')">${socSvg('lixo')}</button>` : ''}</div>`;
+  }
+  socUiComentarios = async function(pid, destacar){
+    _socComPid = pid; _socComPai = null;
+    $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
+    let L = []; try{ L = await socComentarios(pid); }
+    catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+    const arv = MT31.arvoreComentarios(L);
+    $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Comentários</h3>
+      <div class="soc-coms">${arv.length ? arv.map(c=>_socComHTML(pid, c, false) + c.respostas.map(r=>_socComHTML(pid, r, true)).join('')).join('')
+        : '<p class="soc-p">Seja o primeiro a comentar.</p>'}</div>
+      ${MTC.perfil ? `<p class="soc-resp-para" id="soc-resp-para" hidden></p>
+        <div class="soc-novo"><textarea id="soc-c" maxlength="300" rows="2" placeholder="Escreva um comentário"></textarea>
+        <button type="button" class="btn btn-primary" onclick="socUiComentar31('${mtEsc(pid)}')">Enviar</button></div>`
+        : '<p class="soc-p">Crie seu perfil na comunidade para comentar.</p>'}
+      <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button></div>`;
+    if(destacar){ const el = document.getElementById('soc-com-' + destacar);
+      if(el){ el.classList.add('soc-destaque'); el.scrollIntoView({ block:'center' }); } }
+  };
+  function socUiResponder(pid, cid, nome){
+    _socComPai = cid;
+    const p = $('soc-resp-para');
+    if(p){ p.hidden = false; p.innerHTML = `Respondendo a <b>${mtEsc(nome)}</b> <button type="button" class="soc-com-bt" onclick="socUiCancelarResp()">cancelar</button>`; }
+    const t = $('soc-c'); if(t){ t.placeholder = 'Escreva sua resposta'; t.focus(); }
+  }
+  function socUiCancelarResp(){ _socComPai = null; const p = $('soc-resp-para'); if(p) p.hidden = true;
+    const t = $('soc-c'); if(t) t.placeholder = 'Escreva um comentário'; }
+  async function socUiComentar31(pid){
+    const t = $('soc-c'); if(!t || !t.value.trim()) return;
+    try{ await soc31Comentar(pid, t.value, _socComPai); socUiComentarios(pid); }
+    catch(e){ toast(e.code === 'devagar' || _socPerm(e) ? 'Espere uns segundos entre um comentário e outro.' : _socErro(e)); }
+  }
+  async function socUiCurtirCom(pid, cid, el){
+    const on = !el.classList.contains('on');
+    el.classList.toggle('on', on); el.setAttribute('aria-pressed', on);
+    const n = el.querySelector('span'); const atual = parseInt(n.textContent || '0', 10) || 0;
+    n.textContent = (atual + (on ? 1 : -1)) || '';
+    try{ await soc31CurtirComentario(pid, cid, on); }
+    catch(e){ el.classList.toggle('on', !on); n.textContent = atual || '';
+      toast(_socPerm(e) ? 'Curtir comentário precisa das regras RC31 do Firestore.' : _socErro(e)); }
+  }
+
+  // ---------- interface: notificações (aba + badge) ----------
+  async function socUiNotificacoes(){
+    $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
+    let L = []; try{ L = await soc31Notificacoes(); }
+    catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socPerm(e) ? 'As notificações precisam das regras RC31 do Firestore publicadas.' : _socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+    MTC._notifN = MT31.naoLidas(L);
+    $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Notificações</h3>
+      ${L.length ? `<div class="soc-notifs">${L.map(n=>`<button type="button" class="soc-notif${n.lida ? '' : ' nova'}" onclick="socUiAbrirNotif('${mtEsc(n.id)}','${mtEsc(n.post)}','${mtEsc(n.com)}')">
+        ${socAvatar(n.deNome, n.de, 34)}<span><b>${mtEsc(MT31.notifTexto(n))}</b>
+        ${n.trecho ? `<small>“${mtEsc(n.trecho)}”</small>` : ''}<small>${n.emMs ? socQuando(n.emMs) : ''}</small></span>
+        ${n.lida ? '' : '<i class="soc-notif-ponto" aria-label="não lida"></i>'}</button>`).join('')}</div>
+        <button type="button" class="btn btn-ghost btn-block" onclick="socUiNotifTodasLidas()">Marcar todas como lidas</button>`
+      : '<p class="soc-p">Nada por aqui. Curtidas, comentários e respostas nas suas publicações aparecem aqui.</p>'}
+      <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+  }
+  async function socUiAbrirNotif(nid, pid, cid){
+    try{ await _notifRef(socUid(), nid).update({ lida:true }); }catch(e){}
+    if(MTC._notifN > 0) MTC._notifN--;
+    if(!pid){ closeModal(); return; }
+    // publicação pode ter expirado (48 h): avisa em vez de abrir vazio
+    try{ const d = await db.collection('posts').doc(pid).get();
+      if(!d.exists || MT31.postExpirado(d.data())){ toast('Essa publicação já expirou (48 horas).'); closeModal(); return; }
+    }catch(e){ if(_socPerm(e)){ toast('Essa publicação já expirou (48 horas) ou não está mais disponível.'); closeModal(); return; } }
+    socUiComentarios(pid, cid || null);
+  }
+  async function socUiNotifTodasLidas(){
+    try{ const L = await soc31Notificacoes(); const b = db.batch(); let n = 0;
+      L.filter(x=>!x.lida).forEach(x=>{ b.update(_notifRef(socUid(), x.id), { lida:true }); n++; });
+      if(n) await b.commit(); MTC._notifN = 0; toast('Tudo lido');
+    }catch(e){ toast(_socErro(e)); }
+    socUiNotificacoes();
+  }
+
+  // ---------- render: botão livre + sino com badge + limpeza das minhas vencidas ----------
+  socRender = async function(){
+    await _render0();
+    try{
+      const box = $('com-corpo'); if(!box || !MTC.perfil) return;
+      const comp = box.querySelector('.soc-comp');
+      if(comp && !box.querySelector('.soc-comp-livre')){
+        comp.insertAdjacentHTML('afterend',
+          `<button type="button" class="btn btn-ghost btn-block soc-comp-livre" onclick="socUiPublicarLivre()">${socSvg('livre')} Publicação livre (foto e/ou texto) · dura 48 h</button>`);
+      }
+      const eu = box.querySelector('.soc-eu');
+      if(eu && !eu.querySelector('.soc-sino')){
+        // sino entra na hora; o badge chega em segundo plano (não segura o feed nem as fotos)
+        eu.insertAdjacentHTML('beforeend',
+          `<button type="button" class="soc-ib soc-sino" aria-label="Notificações" onclick="socUiNotificacoes()">${socSvg('sino')}</button>`);
+        soc31NotifBadge().then(n=>{ const s = box.querySelector('.soc-sino');
+          if(s && n){ s.setAttribute('aria-label', `Notificações (${n} não lidas)`);
+            s.insertAdjacentHTML('beforeend', `<i class="soc-badge soc-sino-badge">${n > 9 ? '9+' : n}</i>`); } }).catch(()=>{});
+      }
+      soc31LimpaMinhasVencidas().catch(()=>{});
+    }catch(e){}
+  };
+
+  // sair da comunidade também apaga minhas notificações
+  socApagarTudo = async function(){
+    try{ const uid = socUid();
+      const s = await db.collection('perfis').doc(uid).collection('notificacoes').limit(500).get();
+      for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i, i+400).forEach(d=>b.delete(d.ref)); await b.commit(); }
+    }catch(e){}
+    return _apagarTudo0();
+  };
+
+  const css = document.createElement('style'); css.id = 'rc31-soc-css';
+  css.textContent = `
+.soc-comp-livre{display:flex;align-items:center;justify-content:center;gap:6px;margin:-6px 0 10px;min-height:40px;padding:8px 12px;font-size:13.5px}
+.soc-48h{text-align:center;margin:0 0 12px;font-size:12px}
+.soc-expira{margin-left:auto;font-size:11.5px;color:var(--text-mute);white-space:nowrap}
+.soc-priv + .soc-expira{margin-left:8px}
+.soc-leg-livre{font-size:15px;margin-top:10px}
+.soc-sino{position:relative}
+.soc-sino-badge{position:absolute;top:-2px;right:-4px}
+.soc-resp{margin-left:40px;border-left:2px solid var(--border);padding-left:10px}
+.soc-com-ac{display:flex;gap:4px;margin-top:2px}
+.soc-com-bt{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:var(--text-dim);font:inherit;font-size:12px;font-weight:700;padding:6px 8px;border-radius:8px;cursor:pointer;min-height:32px}
+.soc-com-bt .soc-ic{width:15px;height:15px}
+.soc-com-bt.on{color:#e2557a}.soc-com-bt.on svg{fill:#e2557a;stroke:#e2557a}
+.soc-resp-para{font-size:12.5px;color:var(--text-dim);margin:8px 0 0}
+.soc-destaque{background:color-mix(in srgb,var(--primary) 12%,transparent);border-radius:10px}
+.soc-notifs{max-height:55vh;overflow-y:auto;display:flex;flex-direction:column}
+.soc-notif{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--border);color:inherit;font:inherit;padding:10px 4px;cursor:pointer}
+.soc-notif>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.soc-notif b{font-size:13.5px;font-weight:600}.soc-notif.nova b{font-weight:800}
+.soc-notif small{color:var(--text-dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.soc-notif-ponto{width:9px;height:9px;border-radius:50%;background:var(--danger);flex:0 0 auto}`;
+  document.head.appendChild(css);
+
+  Object.assign(window, { socFeed, socVerPerfil, socCompartilhar, socCurtir, socRender, socApagarTudo,
+    socUiComentarios, soc31PublicarLivre, soc31Comentar, soc31CurtirComentario, soc31Notificar,
+    soc31Notificacoes, soc31NotifBadge, soc31ColetaPosts, soc31LimpaMinhasVencidas,
+    socUiPublicarLivre, socUiPublicarLivreEnviar, socUiComentar31, socUiResponder, socUiCancelarResp,
+    socUiCurtirCom, socUiNotificacoes, socUiAbrirNotif, socUiNotifTodasLidas });
+})();
+// ============================================================================================
+// RC 31 (parte D) — TREINO (progressão visível + semana de corrida) e EVOLUÇÃO VISUAL.
+//
+// Musculação/corrida já tinham planos, progressão e importação GPX/TCX/FIT sólidos
+// (RC18–RC29.1): aqui a lógica pura da parte A ganha superfície na interface — a sugestão
+// de progressão com o motivo, dentro da evolução do exercício, e a semana de corrida
+// calculada da base real, acessível pelo Vetor e pelo cartão abaixo. Nada muda plano ou
+// carga sozinho: é sugestão com justificativa, o aluno decide.
+// Visual: camada CSS escopada e discreta (hierarquia, toque, foco, movimento reduzido,
+// telas pequenas) sobre os temas existentes — sem reescrever telas nem quebrar
+// personalização (usa só variáveis já existentes: --surface, --border, --primary…).
+// ============================================================================================
+(function(){
+  if(typeof MT31 === 'undefined') return;
+
+  // ---------- progressão de carga na evolução do exercício ----------
+  if(typeof mtGancho === 'function') mtGancho('openExProgress', { depois(exId){
+    try{
+      const box = $('modal-inner'); if(!box || box.querySelector('.rc31-prog')) return;
+      const sessoes = ((state.progress || {})[exId] || [])
+        .filter(p => p && p.sets && p.sets.length)
+        .map(p => ({ at:p.date, sets:p.sets, rpe:+p.rpe || 0 }));
+      if(!sessoes.length) return;
+      const R = MT31.progressao(sessoes, { lo:8, hi:12 });
+      if(R.acao === 'sem-dados') return;
+      const rotulo = { subir:'Pronto para progredir', manter:'Manter e consolidar',
+        reduzir:'Recuperar hoje', 'trocar-estimulo':'Trocar o estímulo' }[R.acao] || 'Progressão';
+      const div = document.createElement('div');
+      div.className = 'rc31-prog';
+      div.innerHTML = `<b>${rotulo}${R.cargaSugerida ? ` · ${String(R.cargaSugerida).replace('.', ',')} kg` : ''}</b>
+        <p>${R.motivo}</p><small>Sugestão do Vetor a partir dos seus registros — você confirma na hora de treinar.</small>`;
+      const h3 = box.querySelector('h3');
+      if(h3 && h3.nextSibling) box.insertBefore(div, h3.nextSibling); else box.prepend(div);
+    }catch(e){}
+  } });
+
+  // ---------- semana de corrida (modal acessível pelo Vetor/Home) ----------
+  function rc31SemanaCorrida(){
+    const hist = typeof mtHist === 'function' ? mtHist() : [];
+    const P = MT31.planoCorrida(hist);
+    const nomeTipo = { 'caminhada-corrida':'Caminhada + corrida', leve:'Rodagem leve',
+      intervalado:'Intervalado', longo:'Longo', ritmo:'Ritmo (limiar)' };
+    $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Sua semana de corrida</h3>
+      <p class="soc-p">Nível pelos seus registros: <b>${P.nivel}</b>${P.tetoSemanaKm ? ` · teto de ${String(P.tetoSemanaKm).replace('.', ',')} km (+10% no máximo)` : ''}.</p>
+      ${P.sessoes.map(s=>`<div class="rc31-sessao"><b>${nomeTipo[s.tipo] || s.tipo}</b><span>${s.desc}${s.km ? ` · ~${String(s.km).replace('.', ',')} km` : ''}</span></div>`).join('')}
+      <p class="soc-p">${P.nota}</p>
+      <p class="soc-p">Importação de relógio (GPX, TCX e FIT) continua em <b>Integrações e atividades</b> — sem GPS em segundo plano e sem custo.</p>
+      <button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
+    $('modal-back').classList.add('on');
+  }
+
+  // ---------- camada visual RC31 (escopada, temas claro/escuro via variáveis) ----------
+  const css = document.createElement('style'); css.id = 'rc31-visual-css';
+  css.textContent = `
+/* hierarquia e respiro */
+.card{border-radius:16px}
+.btn{min-height:44px}
+.btn:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{
+  outline:2px solid var(--primary);outline-offset:2px}
+/* comunidade com cara social: foto grande, cartão limpo */
+.soc-post{border-radius:18px;padding:14px}
+.soc-foto{display:block;width:100%;padding:0;border:0;background:var(--surface-2);border-radius:14px;overflow:hidden;cursor:pointer;margin-top:10px}
+.soc-foto img{display:block;width:100%;max-height:420px;object-fit:cover}
+.soc-foto-carr{display:block;padding:36px 0;text-align:center;color:var(--text-dim);font-size:13px}
+.soc-leg{font-size:14.5px}
+.soc-acao{min-height:44px}
+/* progressão e corrida */
+.rc31-prog{border:1px solid var(--line-primary,var(--border));background:var(--tint-primary,var(--surface-2));
+  border-radius:14px;padding:12px 14px;margin:10px 0}
+.rc31-prog b{font-size:14px}.rc31-prog p{margin:5px 0;font-size:13px;line-height:1.5}
+.rc31-prog small{color:var(--text-dim);font-size:11.5px}
+.rc31-sessao{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--border);
+  border-radius:12px;margin:8px 0;background:var(--surface)}
+.rc31-sessao span{color:var(--text-dim);font-size:13px}
+/* telas pequenas (Android 320–375px): nada cortado, toque confortável */
+@media (max-width:380px){
+  .soc-post{padding:12px}.soc-tabs button{font-size:12.5px;padding:9px 2px}
+  .soc-resp{margin-left:26px}.btn{font-size:14px}
+}
+/* movimento discreto e respeito a quem prefere menos animação */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}`;
+  document.head.appendChild(css);
+
+  Object.assign(window, { rc31SemanaCorrida });
+})();
+
+// ============================================================================================
+// RC 32 (parte A) — VIBRAÇÃO + NOTIFICAÇÃO LOCAL + diagnóstico honesto.
+//
+// O que estava quebrado (auditoria RC31): responder "Não senti" no teste gravava
+// mt_vib_ok='0' PARA SEMPRE. Os controles de vibração sumiam, o interruptor do Perfil
+// continuava visível sem efeito real e não havia caminho visível de volta — a armadilha
+// que deixou a vibração morta no aparelho do Marcelo e no da esposa.
+//
+// O que esta parte faz, sem editar o legado gigante (embrulha as funções existentes):
+//  1. "Não senti" passa a valer por 30 dias (mt_vib_ok continua '0'/'1' — leitura antiga
+//     intacta — e o instante do teste vai em mt_vib_ok_em). Registro antigo SEM instante
+//     (quem já estava preso) é tratado como vencido: o reteste volta a ser oferecido já.
+//     O botão de testar fica sempre visível na tela de som e o interruptor do Perfil
+//     reflete o estado real (oferecer && preferência), nunca um controle enganoso.
+//  2. Fim do descanso: notificação do sistema via service worker (showNotification,
+//     tag 'mt-descanso') quando há permissão — pedida só num gesto, na tela de som.
+//     Respeita "Sem vibrar" (mt_descanso_vibrar='0' desliga vibração E notificação).
+//     Voltou ao app até 60 s depois do fim e ainda não foi avisado de verdade (página
+//     escondida/suspensa): vibra/notifica uma vez, em vez de suprimir tudo como antes
+//     (o núcleo só avisa se o atraso for < 15 s). Sem promessa de push: com o app
+//     totalmente fechado não há garantia — o texto da tela diz isso.
+//  3. Notificações internas da comunidade (RC31) espelhadas como notificação do sistema
+//     com o app vivo e permissão concedida. Ponto de ligação: soc31NotifBadge() é
+//     chamada de dentro do IIFE da parte C (fechamento), então embrulhar a versão
+//     exportada em window NÃO intercepta a chamada interna. O observador seguro é
+//     gancho em socRender (global, roda em toda renderização da comunidade) +
+//     visibilitychange + uma checagem ao abrir o app, com freio de tempo e dedupe
+//     persistente por id (tag 'mt-comunidade-<id>'). Só não lidas, nunca as próprias.
+//  4. Diagnóstico na tela de som: permissão, último teste e orientações por aparelho.
+//
+// Núcleo puro (MT32VIB) testável em Node: testes/rc32-vibracao.test.js.
+// ============================================================================================
+const MT32VIB_VALIDADE_MS = 30 * 86400000;   // "não senti" vale 30 dias, não para sempre
+const MT32VIB_JANELA_VOLTA_MS = 60000;       // voltou até 60 s depois do fim: ainda avisa
+const MT32VIB_RECENTE_MS = 15000;            // janela em que o núcleo já vibra sozinho
+
+// estado a partir do registro guardado. registro: '0' | '1' | null; em: ms do teste | null.
+// -> 'sem-api' | 'ok' | 'nao-sentiu' | 'nao-testado'
+// '0' sem instante = registro antigo (pré-RC32, sem validade): vencido, reteste oferecido.
+function mt32VibEstado(temApi, registro, em, agora){
+  if(!temApi) return 'sem-api';
+  if(registro === '1') return 'ok';
+  if(registro === '0'){
+    const t = +em || 0;
+    if(!t) return 'nao-testado';                       // preso no registro antigo: desarma já
+    return ((agora == null ? Date.now() : agora) - t < MT32VIB_VALIDADE_MS) ? 'nao-sentiu' : 'nao-testado';
+  }
+  return 'nao-testado';
+}
+// o "não senti" guardado já venceu (ou é do formato antigo, sem instante)?
+function mt32VibExpirado(registro, em, agora){
+  if(registro !== '0') return false;
+  const t = +em || 0;
+  if(!t) return true;
+  return ((agora == null ? Date.now() : agora) - t >= MT32VIB_VALIDADE_MS);
+}
+function mt32VibOferecer(estado){ return estado === 'ok' || estado === 'nao-testado'; }
+
+// decisão do fim do descanso. atrasoMs = agora - horário em que o descanso acabou.
+// O núcleo (restTermina) já vibra/toca se atraso < 15 s; aqui decidimos o resto sem duplicar:
+//  - vibrarAgora: só na janela 15–60 s com a página visível (o núcleo suprimiu);
+//  - notificar: sempre que há permissão e a vibração está ligada (tag substitui a anterior);
+//  - notifVibrar: padrão de vibração NA notificação só quando a página está escondida
+//    (visível, quem vibra é o navigator.vibrate — sem buzz duplicado);
+//  - guardarPendente: escondido e sem permissão = ninguém avisou de verdade; ao voltar
+//    (até 60 s do fim) vibra uma vez.
+function mt32DecisaoFim(o){
+  const nao = { vibrarAgora:false, notificar:false, notifVibrar:false, guardarPendente:false, motivo:'' };
+  if(!o || !o.ligado) return Object.assign(nao, { motivo:'vibracao-desligada' });
+  const atraso = +o.atrasoMs;
+  if(!(atraso >= 0)) return Object.assign(nao, { motivo:'ainda-nao-acabou' });
+  if(atraso >= MT32VIB_JANELA_VOLTA_MS) return Object.assign(nao, { motivo:'tarde-demais' });
+  const perm = o.permissao === 'granted';
+  if(atraso < MT32VIB_RECENTE_MS){
+    return { vibrarAgora:false, notificar:perm, notifVibrar:!o.visivel,
+             guardarPendente:!o.visivel && !perm, motivo:'recente' };
+  }
+  return { vibrarAgora:!!o.visivel, notificar:perm, notifVibrar:!o.visivel,
+           guardarPendente:!o.visivel && !perm, motivo:'janela-de-volta' };
+}
+// ao voltar ao app com um fim pendente: avisa uma vez só, e só dentro da janela.
+function mt32DeveAvisarAoVoltar(fimEm, agora, jaAvisadoFimEm, ligado){
+  if(!ligado || !fimEm) return false;
+  if(+jaAvisadoFimEm === +fimEm) return false;         // já avisado: nunca de novo
+  const atraso = (agora == null ? Date.now() : agora) - fimEm;
+  return atraso >= 0 && atraso < MT32VIB_JANELA_VOLTA_MS;
+}
+
+// comunidade: quais notificações internas viram notificação do sistema.
+// Só não lidas, com id, que não são minhas, ainda não espelhadas e recentes (a publicação
+// expira em 48 h; espelhar coisa velha é spam). No máximo `teto` por checagem.
+function mt32SelecionarNovas(lista, vistas, meuUid, agora, teto){
+  const v = new Set(vistas || []);
+  const t = agora == null ? Date.now() : agora;
+  return (lista || [])
+    .filter(n => n && n.id && !n.lida && !v.has(n.id))
+    .filter(n => !meuUid || !n.de || n.de !== meuUid)
+    .filter(n => { const em = +n.emMs || 0; return !em || (t - em >= 0 && t - em < 48 * 3600e3); })
+    .sort((a, b) => (+b.emMs || 0) - (+a.emMs || 0))
+    .slice(0, teto == null ? 3 : teto);
+}
+function mt32TagComunidade(id){ return 'mt-comunidade-' + String(id || ''); }
+// lista de ids já espelhados/vistos: sem duplicar, com teto (os mais recentes ficam).
+function mt32RegistrarVistas(vistas, ids, teto){
+  const out = [];
+  const vistos = new Set();
+  [...(vistas || []), ...(ids || [])].forEach(id => {
+    if(id && !vistos.has(id)){ vistos.add(id); out.push(id); }
+  });
+  return out.slice(-(teto == null ? 100 : teto));
+}
+
+const MT32VIB = { VALIDADE_MS: MT32VIB_VALIDADE_MS, JANELA_VOLTA_MS: MT32VIB_JANELA_VOLTA_MS,
+  RECENTE_MS: MT32VIB_RECENTE_MS, estado: mt32VibEstado, expirado: mt32VibExpirado,
+  oferecer: mt32VibOferecer, decisaoFim: mt32DecisaoFim, deveAvisarAoVoltar: mt32DeveAvisarAoVoltar,
+  selecionarNovas: mt32SelecionarNovas, tagComunidade: mt32TagComunidade,
+  registrarVistas: mt32RegistrarVistas };
+if(typeof window !== 'undefined') window.MT32VIB = MT32VIB;
+if(typeof module !== 'undefined' && module.exports) module.exports = MT32VIB;
+
+// ============================================================================================
+// Ligação com o app (só no navegador). Em Node, nada abaixo roda.
+// ============================================================================================
+if(typeof window !== 'undefined' && typeof document !== 'undefined') (function(){
+  const ls = (k, v)=>{ try{ if(v === undefined) return localStorage.getItem(k); if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){ return null; } };
+  const esc = s=> (typeof mtEsc === 'function') ? mtEsc(s) : String(s == null ? '' : s);
+  const avisa = t=>{ try{ if(typeof toast === 'function') toast(t); }catch(e){} };
+  const el = id=> document.getElementById(id);
+
+  // ---------- estado real da vibração (substitui o do legado, com validade) ----------
+  function registro(){ return { v: ls('mt_vib_ok'), em: +ls('mt_vib_ok_em') || 0 }; }
+  function estado(){ const r = registro(); return mt32VibEstado('vibrate' in navigator, r.v, r.em); }
+  function expirado(){ const r = registro(); return mt32VibExpirado(r.v, r.em); }
+  // o legado chama mtVibEstado/mtVibOferecer pelo nome global: trocar aqui vale para todos
+  // (inclusive o embrulho de restVibrarLigado e o desenho do cronômetro).
+  window.mtVibEstado = estado;
+  window.mtVibOferecer = ()=> mt32VibOferecer(estado());
+
+  // ---------- permissão de notificação ----------
+  function permissao(){
+    if(!('Notification' in window) || !('serviceWorker' in navigator)) return 'sem-suporte';
+    return Notification.permission || 'default';        // 'granted' | 'denied' | 'default'
+  }
+  function icone(){ try{ return new URL('./icon-512.png', document.baseURI).href; }catch(e){ return 'icon-512.png'; } }
+  async function mostrarNotificacao(titulo, opcoes){
+    if(permissao() !== 'granted') return false;
+    try{
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, rej)=> setTimeout(()=> rej(new Error('sw-timeout')), 3000))
+      ]);
+      await reg.showNotification(titulo, Object.assign({ icon: icone(), badge: icone(),
+        data: { url: './' } }, opcoes || {}));
+      return true;
+    }catch(e){ return false; }
+  }
+
+  // ---------- interruptor do Perfil em sincronia com o estado real ----------
+  function sincronizaPerfil(){
+    try{
+      const row = el('cfg-vibrar-row'); if(!row) return;
+      const input = row.querySelector('input'); if(!input) return;
+      const ligado = (typeof restVibrarLigado === 'function') ? !!restVibrarLigado() : false;
+      input.checked = ligado;
+      const small = row.querySelector('small');
+      if(small){
+        const est = estado();
+        small.textContent = est === 'nao-sentiu'
+          ? 'No teste, este aparelho não vibrou pelo navegador. Toque para testar de novo.'
+          : est === 'sem-api'
+            ? 'Este navegador não oferece vibração. O fim do descanso avisa pelo som e pela tela.'
+            : 'O celular vibra quando o descanso entre as séries acaba.';
+      }
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function') mtGancho('renderProfile', { depois(){ setTimeout(sincronizaPerfil, 0); } });
+
+  // ligar a vibração (Perfil, tela de som ou cronômetro): se o estado real impede,
+  // diz o motivo e oferece o reteste na tela de som que o próprio setRestVibrar abre.
+  const _setRestVibrar = window.setRestVibrar;
+  if(typeof _setRestVibrar === 'function'){
+    window.setRestVibrar = function(on){
+      const est = estado(), exp = expirado();
+      const r = _setRestVibrar.apply(this, arguments);
+      sincronizaPerfil();
+      if(on && est === 'nao-sentiu')
+        avisa('No último teste este aparelho não vibrou. Teste de novo aqui embaixo — se vibrar, ela volta a valer.');
+      else if(on && exp)
+        avisa('O teste antigo de vibração venceu. Faça o teste de novo aqui embaixo para confirmar.');
+      else if(on && est === 'sem-api')
+        avisa('Este navegador não oferece vibração. O fim do descanso avisa pelo som e pela tela.');
+      return r;
+    };
+  }
+
+  // ---------- teste de vibração: sempre acessível, resposta com validade ----------
+  function statusTeste(html){
+    ['mt32-vib-status', 'mt-vib-status'].forEach(id=>{ const s = el(id); if(s) s.innerHTML = html; });
+  }
+  window.mtTestarVibracao = function(){
+    if(estado() === 'sem-api'){
+      statusTeste('Este navegador não oferece vibração (iPhone no navegador e alguns outros). O fim do descanso avisa pelo som, pela tela e — se você permitir — por notificação.');
+      return 'sem-api';
+    }
+    const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;
+    let ret = false; try{ ret = !!navigator.vibrate([400, 150, 400]); }catch(e){ ret = false; }
+    if(!ret){
+      statusTeste(ativo
+        ? '<b>O navegador recusou a vibração</b> (a chamada voltou negada). Abra o MetaTreino pelo Chrome atualizado, fora do modo silencioso, e tente de novo.'
+        : '<b>O navegador ainda não liberou a vibração</b>: toque em qualquer lugar do app e tente de novo.');
+      return 'recusado';
+    }
+    statusTeste(`Enviei dois pulsos fortes. <b>Sentiu o celular vibrar?</b>
+      <span style="gap:8px;margin-top:8px;display:flex">
+        <button type="button" class="btn btn-ghost btn-block" onclick="mtVibResposta(true)">Sim, vibrou</button>
+        <button type="button" class="btn btn-ghost btn-block" onclick="mtVibResposta(false)">Não senti</button>
+      </span>`);
+    return 'enviado';
+  };
+  window.mtVibResposta = function(sentiu){
+    ls('mt_vib_ok', sentiu ? '1' : '0');
+    ls('mt_vib_ok_em', String(Date.now()));              // validade: '0' dura 30 dias, não para sempre
+    ls('mt_descanso_vibrar', sentiu ? '1' : '0');       // confirmou vibrando: já fica ligada
+    try{ if(typeof restDesenha === 'function' && typeof restTimerInt !== 'undefined' && restTimerInt) restDesenha(); }catch(e){}
+    sincronizaPerfil();
+    avisa(sentiu ? 'Vibração confirmada neste aparelho e ligada no fim do descanso.'
+                 : 'Entendido: por enquanto o fim do descanso avisa pelo som e pela tela. Você pode testar de novo quando quiser — e o app oferece de novo em 30 dias.');
+    try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
+  };
+  // "Testar de novo" não apaga mais o registro: testa na hora, com o estado à vista.
+  window.mtVibTestarDeNovo = function(){
+    try{ if(typeof openSomFim === 'function' && !el('mt32-vib-status')) openSomFim(); }catch(e){}
+    return window.mtTestarVibracao();
+  };
+
+  // ---------- pedir permissão: só num gesto, com explicação e teste na hora ----------
+  window.mt32PedirPermissao = async function(){
+    const p = permissao();
+    if(p === 'sem-suporte'){ avisa('Este navegador não oferece notificações do sistema para o MetaTreino.'); return p; }
+    if(p === 'denied'){ avisa('As notificações estão bloqueadas para o MetaTreino. Libere nas configurações do navegador (cadeado ao lado do endereço › Notificações) e volte aqui.'); return p; }
+    let r = p;
+    try{ r = await Notification.requestPermission(); }catch(e){ r = permissao(); }
+    if(r === 'granted'){
+      await mostrarNotificacao('Notificações ativadas', {
+        body: 'É assim que o MetaTreino avisa o fim do descanso e as novidades da comunidade, com o app aberto ou em segundo plano.',
+        tag: 'mt-teste', vibrate: [200, 100, 200] });
+      avisa('Notificações permitidas. Enviei uma de teste para você ver como chega.');
+      comunidadeChecar('permissao');
+    } else if(r === 'denied'){
+      avisa('Notificações bloqueadas. O fim do descanso continua avisando pelo som, pela vibração e pela tela.');
+    }
+    try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
+    return r;
+  };
+  window.mt32TestarNotificacao = async function(){
+    const ok = await mostrarNotificacao('Descanso acabou', {
+      body: 'Notificação de teste do MetaTreino — é assim que o fim do descanso chega.',
+      tag: 'mt-descanso', vibrate: [300, 120, 300] });
+    avisa(ok ? 'Notificação de teste enviada.' : 'Não consegui enviar. Confira a permissão de notificações do MetaTreino.');
+    return ok;
+  };
+
+  // ---------- tela de som/vibração: reteste sempre visível + permissão + diagnóstico ----------
+  function fmtData(ts){ try{ return new Date(ts).toLocaleDateString('pt-BR'); }catch(e){ return ''; } }
+  function blocoExtraHTML(){
+    const est = estado(), r = registro(), perm = permissao();
+    const ultimo = r.em
+      ? (r.v === '1' ? `Último teste em ${fmtData(r.em)}: você sentiu a vibração.`
+         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. ${est === 'nao-sentiu' ? 'O app oferece o reteste de novo em até 30 dias — ou agora, no botão acima.' : 'Esse resultado já venceu: vale testar de novo.'}` : '')
+      : (r.v === '0' ? 'Havia um teste antigo sem data registrado como "não senti" — ele não bloqueia mais nada. Faça o teste para confirmar como está hoje.' : 'Você ainda não fez o teste de vibração neste aparelho.');
+    const permTxt = {
+      'granted': '<b>Notificações permitidas.</b> O fim do descanso e as novidades da comunidade chegam como notificação do sistema, com o app aberto ou em segundo plano.',
+      'denied': '<b>Notificações bloqueadas</b> para o MetaTreino neste navegador. Para liberar: toque no cadeado ao lado do endereço (ou em Configurações do site) › Notificações › Permitir. Sem isso, o aviso fica no som, na vibração e na tela.',
+      'default': 'Com a sua permissão, o fim do descanso vira <b>notificação do sistema</b> (vibra e aparece na tela de bloqueio) e as novidades da comunidade também. Você pode desligar depois nas configurações do navegador.',
+      'sem-suporte': 'Este navegador não oferece notificações do sistema para o MetaTreino (no iPhone, elas só existem com o app adicionado à Tela de Início, no iOS atualizado). O aviso fica no som, na vibração e na tela.'
+    }[perm];
+    const permBotao = perm === 'default'
+      ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt32PedirPermissao()">Permitir notificações e testar</button>'
+      : perm === 'granted'
+        ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt32TestarNotificacao()">Enviar notificação de teste</button>'
+        : '';
+    const testarBotao = est === 'sem-api'
+      ? '<button type="button" class="btn btn-ghost btn-block" disabled aria-disabled="true">Testar vibração (indisponível neste navegador)</button>'
+      : `<button type="button" class="btn btn-ghost btn-block" onclick="mtTestarVibracao()">${est === 'nao-sentiu' || expirado() ? 'Testar vibração de novo' : 'Testar vibração'}</button>`;
+    return `<div id="mt32-som-extra" style="margin:12px 0 4px">
+      <div class="section-lbl" style="margin:0 0 6px">Vibração neste aparelho</div>
+      ${testarBotao}
+      <p id="mt32-vib-status" class="mt-muted" style="font-size:12.5px;line-height:1.5;margin:8px 0 0"></p>
+      <p class="mt-muted" style="font-size:12.5px;line-height:1.5;margin:6px 0 0">${esc(ultimo)}</p>
+      <div class="section-lbl" style="margin:14px 0 6px">Notificação do sistema</div>
+      <p class="mt-muted" style="font-size:12.5px;line-height:1.5;margin:0">${permTxt}</p>
+      ${permBotao}
+      <p class="mt-muted" style="font-size:12px;line-height:1.5;margin:8px 0 0">Limite real: com o app <b>totalmente fechado</b> (removido dos recentes ou celular reiniciado), o navegador pode não entregar o aviso — o MetaTreino não usa servidor de push. Com o app aberto ou em segundo plano, o aviso chega. Se você desligar "Vibrar" acima, a notificação do descanso também desliga.</p>
+      <details style="margin-top:12px;font-size:12.5px;line-height:1.55">
+        <summary><b>Não vibrou? Confira isto</b></summary>
+        <ul style="padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:6px">
+          <li><b>Silencioso / Não Perturbe:</b> no modo silencioso, alguns Android ignoram a vibração de sites e o som pode não tocar. Saia do silencioso e teste de novo.</li>
+          <li><b>Motorola:</b> Configurações › Som e vibração › intensidade da vibração — deixe o toque/notificação acima do mínimo e a vibração ativada.</li>
+          <li><b>Xiaomi / HyperOS:</b> Configurações › Apps › Chrome (ou MetaTreino) › Notificações — permita notificações e vibração; em Bateria, tire o Chrome da economia agressiva.</li>
+          <li><b>Economia de bateria:</b> com ela ligada, o sistema pode segurar vibração, som e notificações em segundo plano.</li>
+          <li><b>Permissão do site:</b> no Chrome, cadeado ao lado do endereço › Permissões — notificações permitidas para metatreino.app.</li>
+        </ul>
+      </details>
+    </div>`;
+  }
+  if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
+    try{
+      const mi = el('modal-inner'); if(!mi || el('mt32-som-extra')) return;
+      // o bloco do legado duplicava o botão de teste; o daqui é o único (sempre visível)
+      const legado = el('mt-vib-teste');
+      if(legado) legado.querySelectorAll('button').forEach(b=> b.remove());
+      const fechar = [...mi.querySelectorAll('button')].find(b=> /^\s*Fechar\s*$/.test(b.textContent));
+      if(fechar) fechar.insertAdjacentHTML('beforebegin', blocoExtraHTML());
+      else mi.insertAdjacentHTML('beforeend', blocoExtraHTML());
+      sincronizaPerfil();
+    }catch(e){ console.log('rc32 som:', e); }
+  }});
+
+  // ---------- fim do descanso: notificação + janela de volta ----------
+  let captura = null;   // { fimEm, atrasoMs, ligado, nome } lido ANTES de restTermina limpar
+  if(typeof mtGancho === 'function') mtGancho('restTermina', {
+    antes(){
+      try{
+        captura = { fimEm: (typeof restFimEm !== 'undefined') ? +restFimEm || 0 : 0,
+          ligado: (typeof restVibrarLigado === 'function') ? !!restVibrarLigado() : false,
+          nome: (typeof restNomeEx !== 'undefined') ? String(restNomeEx || '') : '' };
+        captura.atrasoMs = captura.fimEm ? Date.now() - captura.fimEm : -1;
+      }catch(e){ captura = null; }
+    },
+    depois(){
+      try{
+        if(!captura) return;
+        const c = captura; captura = null;
+        const d = mt32DecisaoFim({ atrasoMs: c.atrasoMs, ligado: c.ligado,
+          permissao: permissao(), visivel: document.visibilityState === 'visible' });
+        if(d.vibrarAgora){ try{ navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); }catch(e){} }
+        if(d.notificar){
+          mostrarNotificacao('Descanso acabou', {
+            body: c.nome ? `Hora da próxima série de ${c.nome}.` : 'Hora da próxima série.',
+            tag: 'mt-descanso', renotify: true,
+            vibrate: d.notifVibrar ? [300, 120, 300] : undefined,
+            silent: !d.notifVibrar }).then(ok=>{
+              if(ok) ls('mt32_descanso_avisado', String(c.fimEm));
+              else if(document.visibilityState !== 'visible')
+                ls('mt32_descanso_pendente', JSON.stringify({ fimEm: c.fimEm, nome: c.nome }));
+            });
+        }
+        if(d.guardarPendente) ls('mt32_descanso_pendente', JSON.stringify({ fimEm: c.fimEm, nome: c.nome }));
+        else if(c.fimEm) ls('mt32_descanso_pendente', null);
+      }catch(e){ console.log('rc32 descanso:', e); }
+    }
+  });
+  // voltou ao app (ou reabriu) com um fim que ninguém avisou de verdade: avisa uma vez.
+  function avisarPendente(){
+    try{
+      const bruto = ls('mt32_descanso_pendente'); if(!bruto) return;
+      const p = JSON.parse(bruto);
+      const ligado = (typeof restVibrarLigado === 'function') ? !!restVibrarLigado() : false;
+      if(!mt32DeveAvisarAoVoltar(+p.fimEm, Date.now(), +ls('mt32_descanso_avisado') || 0, ligado)){
+        if(Date.now() - (+p.fimEm || 0) >= MT32VIB_JANELA_VOLTA_MS || !ligado) ls('mt32_descanso_pendente', null);
+        return;
+      }
+      ls('mt32_descanso_pendente', null);
+      ls('mt32_descanso_avisado', String(p.fimEm));
+      try{ navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); }catch(e){}
+      avisa('Descanso acabou — próxima série!');
+      if(permissao() === 'granted') mostrarNotificacao('Descanso acabou', {
+        body: p.nome ? `Hora da próxima série de ${p.nome}.` : 'Hora da próxima série.',
+        tag: 'mt-descanso', renotify: true, silent: true });
+    }catch(e){}
+  }
+
+  // ---------- comunidade: espelhar notificações internas (app vivo + permissão) ----------
+  let comUltima = 0, comRodando = false;
+  function vistas(){ try{ return JSON.parse(ls('mt32_notif_vistas') || '[]'); }catch(e){ return []; } }
+  function gravaVistas(ids){ ls('mt32_notif_vistas', JSON.stringify(mt32RegistrarVistas(vistas(), ids))); }
+  async function comunidadeChecar(motivo){
+    try{
+      if(permissao() !== 'granted' || comRodando) return;
+      if(typeof soc31Notificacoes !== 'function') return;
+      const agora = Date.now();
+      if(agora - comUltima < 15000) return;            // freio: renderizações repetidas não viram leitura repetida
+      comUltima = agora; comRodando = true;
+      const lista = await soc31Notificacoes();
+      const meuUid = (typeof socUid === 'function') ? socUid() : null;
+      const novas = mt32SelecionarNovas(lista, vistas(), meuUid, agora, 3);
+      // tudo que já foi visto nesta leitura não espelha depois (sem spam de backlog)
+      gravaVistas((lista || []).filter(n=> n && n.id && !n.lida).map(n=> n.id));
+      const vendoLista = !!document.querySelector('#modal-inner .soc-notifs');
+      if(vendoLista) return;                            // já está olhando as notificações
+      for(const n of novas){
+        const texto = (typeof MT31 !== 'undefined' && MT31.notifTexto) ? MT31.notifTexto(n) : 'Novidade na comunidade';
+        await mostrarNotificacao('Comunidade MetaTreino', {
+          body: n.trecho ? `${texto}: “${String(n.trecho).slice(0, 80)}”` : texto,
+          tag: mt32TagComunidade(n.id), vibrate: [200, 100, 200] });
+      }
+    }catch(e){ /* regras RC31 não publicadas/sem login: o sino interno continua valendo */ }
+    finally{ comRodando = false; }
+  }
+  window.mt32ComunidadeChecar = comunidadeChecar;
+  if(typeof mtGancho === 'function'){
+    mtGancho('socRender', { depois(){ comunidadeChecar('render'); } });
+    // abriu a lista do sino: o que está lá foi visto, não vira notificação do sistema depois
+    mtGancho('socUiNotificacoes', { depois(){
+      if(typeof soc31Notificacoes === 'function')
+        soc31Notificacoes().then(L=> gravaVistas((L || []).map(n=> n && n.id).filter(Boolean))).catch(()=>{});
+    }});
+  }
+
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState !== 'visible') return;
+    avisarPendente();
+    comunidadeChecar('voltou');
+  });
+  setTimeout(()=>{ avisarPendente(); comunidadeChecar('abriu'); }, 4000);
+  sincronizaPerfil();
+})();
+// ============================================================================================
+// RC 32 (parte B) — VETOR LIGADO DE VERDADE: memória que grava E é usada, compreensão
+// tolerante (sinônimos PT-BR + erro de digitação), contexto de 2–3 turnos, ações novas com
+// confirmação (iniciar / registrar série por texto / pular / remarcar), prontidão real no
+// contexto, resumo semanal e botão "ouvir" (speechSynthesis, quando o aparelho oferece).
+//
+// O que estava morto na RC31 e aqui ganha chamador real:
+//  • vetorLembrar()/vetorMemoria() existiam e ninguém chamava → agora cada mensagem do chat
+//    passa por um observador que grava os fatos (dor/região, cansaço, equipamento, prova,
+//    preferência de horário) na MESMA chave local da RC31 (mt_vetor_mem_<uid>) e as respostas
+//    seguintes usam esses fatos (notaMemoria + vetorCtx com memória e prontidão reais).
+//  • recuperacao:'' fixo no vetorCtx → embrulho que lê mtProntidao() de verdade.
+//  • rc31SemanaCorrida() sem botão → chip no chat aqui; botão na aba Treinos e cartão na
+//    Home na parte D (99999-rc32-d-visual-home.js).
+//
+// Regras que não mudam: 100% local/offline, sem API paga, nada altera plano/carga/treino sem
+// confirmação sim/não do aluno, e os comandos que já funcionavam (peso, corrida, dor,
+// cansaço, TPM, equipamento, dias, prova, vídeo) continuam indo pelo caminho antigo — esta
+// camada só assume o que o fluxo existente NÃO reconhece, ou o que é novo.
+// Núcleo puro (MT32_VETOR) testável em Node: testes/rc32-vetor.test.js.
+// ============================================================================================
+
+// ---------- núcleo puro (sem DOM, sem rede) ----------
+function mt32vNorm(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+// distância de edição (Levenshtein) com teto: acima de 2 devolve 3 (só interessa ≤2)
+function mt32vDistancia(a, b){
+  a = String(a || ''); b = String(b || '');
+  if(Math.abs(a.length - b.length) > 2) return 3;
+  let ant = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for(let i = 1; i <= a.length; i++){
+    const cur = [i]; let menor = i;
+    for(let j = 1; j <= b.length; j++){
+      cur[j] = Math.min(ant[j] + 1, cur[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if(cur[j] < menor) menor = cur[j];
+    }
+    if(menor > 2) return 3;
+    ant = cur;
+  }
+  return ant[b.length];
+}
+
+// sinônimos de academia (PT-BR) → termo canônico, só para INTERPRETAR (nunca reescreve o
+// que o aluno disse na tela; a reescrita para o fluxo antigo é outra função, conservadora)
+const MT32V_SINONIMOS = [
+  [/\bmalhacao\b/g, 'musculacao'], [/\bmalhar\b/g, 'treinar'], [/\bmalhei\b/g, 'treinei'],
+  [/\bpegar peso\b/g, 'treinar musculacao'], [/\blevantar peso\b/g, 'treinar musculacao'],
+  [/\bpuxar ferro\b/g, 'treinar musculacao'], [/\btreino de forca\b/g, 'treino de musculacao'],
+  [/\bcardio\b/g, 'corrida'], [/\baerobico\b/g, 'corrida'], [/\bcorridinha\b/g, 'corrida'],
+  [/\bpernas?\b/g, 'inferiores'], [/\bmembros inferiores\b/g, 'inferiores'],
+  [/\bpeitoral\b/g, 'peito'], [/\bdorsais?\b/g, 'costas'], [/\bgluteo\b/g, 'gluteos'],
+  [/\babdomen\b/g, 'core'], [/\babdominal\b/g, 'core'],
+  [/\bsubir o peso\b/g, 'aumentar a carga'], [/\bsubir peso\b/g, 'aumentar a carga'],
+  [/\baumentar o peso\b/g, 'aumentar a carga'], [/\bprogredir carga\b/g, 'aumentar a carga'],
+];
+function mt32vCanon(texto){
+  let t = ' ' + mt32vNorm(texto).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  for(const [re, sub] of MT32V_SINONIMOS) t = t.replace(re, sub);
+  return t.trim();
+}
+
+// intenções que esta camada sabe reconhecer. `pergunta` é a frase canônica que o fluxo
+// EXISTENTE já responde (legado ou RC31) — os botões de desambiguação executam ela de
+// verdade via vetorPergunta. `acao` = ação nova desta parte (com confirmação quando muda algo).
+const MT32V_INTENCOES = [
+  { id:'iniciar',        rotulo:'Iniciar o treino de hoje',   acao:'iniciar',
+    chaves:['iniciar treino','comecar treino','comecar o treino','iniciar o treino','bora treinar','vamos treinar','abrir treino de hoje','quero treinar agora','treinar agora'] },
+  { id:'pular',          rotulo:'Pular o treino de hoje',     acao:'pular',
+    chaves:['pular treino','pular o treino','nao vou treinar hoje','nao quero treinar hoje','descansar hoje','folga hoje','pular hoje'] },
+  { id:'remarcar',       rotulo:'Remarcar para amanhã',       acao:'remarcar',
+    chaves:['remarcar','adiar treino','adiar o treino','deixar para amanha','treino para amanha','mover treino','passar treino para amanha'] },
+  { id:'semana_corrida', rotulo:'Ver minha semana de corrida', acao:'semana_corrida',
+    chaves:['semana de corrida','semana da corrida','corrida da semana','treinos de corrida da semana'] },
+  { id:'resumo',         rotulo:'Resumo da semana',           acao:'resumo',
+    chaves:['resumo da minha semana','resumo da semana','resumo semanal','como foi minha semana','consistencia','frequencia da semana','resumo'] },
+  { id:'treino_hoje',    rotulo:'Meu treino de hoje',         pergunta:'Como foi meu treino hoje?',
+    chaves:['treino de hoje','o que treino hoje','qual treino hoje','treino hoje'] },
+  { id:'proximo',        rotulo:'Meu próximo treino',         pergunta:'Quando é meu próximo treino?',
+    chaves:['proximo treino','quando treino de novo','treino de amanha'] },
+  { id:'corrida_plano',  rotulo:'Plano de corrida',           pergunta:'Monte meu plano de corrida',
+    chaves:['plano de corrida','treino de corrida','comecar a correr','corrida','correr','rodagem','intervalado'] },
+  { id:'divisao',        rotulo:'Divisão e volume',           pergunta:'Qual divisão e volume para mim?',
+    chaves:['divisao','volume de treino','quantas series','quantos dias de musculacao','musculacao'] },
+  { id:'dor',            rotulo:'Estou com dor',              pergunta:'Estou com dor',
+    chaves:['estou com dor','to com dor','sinto dor','machuquei','dor no','dor na'] },
+  { id:'cansaco',        rotulo:'Estou cansado',              pergunta:'Estou cansado',
+    chaves:['estou cansado','estou cansada','muito cansado','sem energia','exausto','exausta'] },
+  { id:'equip_casa',     rotulo:'Treinar em casa',            pergunta:'Quero treinar em casa',
+    chaves:['treinar em casa','sem equipamento','peso do corpo','em casa'] },
+  { id:'equip_academia', rotulo:'Voltei para a academia',     pergunta:'Voltei para academia',
+    chaves:['voltei para academia','voltei pra academia','treinar na academia','na academia'] },
+  { id:'equip_halteres', rotulo:'Só tenho halteres',          pergunta:'Só tenho halteres',
+    chaves:['so halteres','apenas halteres','com halteres','tenho halteres'] },
+  { id:'prova',          rotulo:'Minha prova',                pergunta:'Quando é minha prova?',
+    chaves:['minha prova','data da prova','quando e a prova','prova'] },
+  { id:'trocar_ex',      rotulo:'Trocar um exercício',        pergunta:'Posso trocar um exercício?',
+    chaves:['trocar exercicio','trocar um exercicio','substituir exercicio','trocar esse exercicio'] },
+  { id:'aumentar_carga', rotulo:'Aumentar a carga',           pergunta:'Quando aumentar a carga?',
+    chaves:['aumentar a carga','subir a carga','progressao de carga','quando aumentar'] },
+  { id:'evolucao',       rotulo:'Minha evolução',             pergunta:'Minha evolução',
+    chaves:['minha evolucao','como estou indo','meu progresso','estou evoluindo'] },
+  { id:'conquistas',     rotulo:'Próxima conquista',          pergunta:'Próxima conquista',
+    chaves:['proxima conquista','conquistas','trofeus','medalhas'] },
+  { id:'agua',           rotulo:'Quanta água beber',          pergunta:'Quanta água beber?',
+    chaves:['quanta agua','agua por dia','hidratacao'] },
+  { id:'proteina',       rotulo:'Proteína por dia',           pergunta:'Quanta proteína por dia?',
+    chaves:['proteina'] },
+  { id:'sono',           rotulo:'Sono e treino',              pergunta:'Quantas horas dormir?',
+    chaves:['quantas horas dormir','sono','dormir bem'] },
+  { id:'motivacao',      rotulo:'Me motive',                  pergunta:'Me motive',
+    chaves:['me motive','motivacao','desanimado','desanimada','sem vontade'] },
+];
+
+// interpretação tolerante: frase exata vale mais; palavra-chave vale; palavra longa com
+// erro de digitação (distância ≤2, ou ≤1 em palavra de 5 letras) vale menos e empurra
+// para desambiguação em vez de executar no escuro.
+function mt32vInterpretar(texto){
+  const canon = mt32vCanon(texto);
+  const palavras = canon.split(' ').filter(Boolean);
+  const pontuados = MT32V_INTENCOES.map(it => {
+    let score = 0, bonusTypo = false;
+    for(const chave of it.chaves){
+      if(canon.includes(chave)){ score += chave.includes(' ') ? 3 : 2; continue; }
+      // erro de digitação numa palavra longa da chave ("corida" ~ "corrida"): bônus único
+      // por intenção e nunca para palavra exata (essa já pontua pela chave própria)
+      if(bonusTypo) continue;
+      for(const parte of chave.split(' ')){
+        if(parte.length < 5) continue;
+        const teto = parte.length >= 7 ? 2 : 1;
+        if(palavras.some(p => p.length >= 4 && p !== parte &&
+            mt32vDistancia(p, parte) >= 1 && mt32vDistancia(p, parte) <= teto)){ bonusTypo = true; break; }
+      }
+    }
+    if(bonusTypo) score += 1.5;
+    return { id: it.id, rotulo: it.rotulo, pergunta: it.pergunta || null, acao: it.acao || null, score };
+  }).filter(x => x.score > 0)
+    // empate: pergunta antes de ação (ação muda estado; na dúvida, desambigua)
+    .sort((a, b) => (b.score - a.score) || ((a.acao ? 1 : 0) - (b.acao ? 1 : 0)));
+  const top = pontuados[0] || null;
+  const segundo = pontuados[1] ? pontuados[1].score : 0;
+  let confianca = 'baixa';
+  if(top && top.score >= 3 && top.score - segundo >= 1.5) confianca = 'alta';
+  else if(top && top.score >= 1.5) confianca = 'media';
+  const padrao = ['treino_hoje', 'resumo', 'corrida_plano']
+    .map(id => { const it = MT32V_INTENCOES.find(x => x.id === id);
+      return { id, rotulo: it.rotulo, pergunta: it.pergunta || null, acao: it.acao || null, score: 0 }; });
+  const candidatos = (pontuados.length ? pontuados.slice(0, 3) : padrao);
+  // completa até 3 botões úteis quando só 1–2 candidatos pontuaram
+  for(const p of padrao){ if(candidatos.length >= 3) break; if(!candidatos.some(c => c.id === p.id)) candidatos.push(p); }
+  return { intencao: top ? top.id : null, confianca, candidatos, canon };
+}
+
+// o fluxo antigo já entende isto? (espelho dos gatilhos de maTryCommand — se casa aqui,
+// a mensagem vai intacta para o caminho de sempre, sem esta camada meter a mão)
+const MT32V_LEGADO = [
+  /(como (fazer|faco|se faz|executa)|me mostra|video d[eo])\s/,
+  /(treinar em casa|estou em casa|sem academia|sem equipamento|academia fechada|nao vou (na|pra) academia|voltei (pra|para) academia|estou na academia|to na academia|treinar na academia|so (tenho|com) halteres|apenas halteres|com halteres em casa)/,
+  /(segunda|terca|quarta|quinta|sexta|sabado|domingo)/,
+  /(minha prova|prova e dia|corrida e dia|nao tenho (mais )?prova|remover prova)/,
+  /(sugestao|sugerir)/,
+  /^(sim|s|isso|pode|manda|claro|quero|beleza|ok|confirma|aceito|yes|nao|n|deixa|cancela|nem)$/,
+  /(pesando|peso (e|atual|de)|pesei|emagreci|perdi|baixei|engordei|ganhei|subi)\s*\d/,
+  /(corri|caminhei|pedalei|andei de bike|andei de bicicleta)\D*\d/,
+  /dor (no|na|nos|nas|em|de)\s|estou com dor|to com dor|sinto dor|machuquei/,
+  /(estou|to|me sinto|sinto)\s*(muito\s*)?(cansad|exaust|sem energia|acabad|esgotad|triste|pra baixo|desanimad|sem animo|deprim)/,
+  /colica|tpm|menstruad|naqueles dias/,
+  /(voltar ao normal|to bem agora|estou bem agora|sem dor agora|passou a dor|normalizar)/,
+  /(quero|posso|gostaria de|da pra)\s*(treinar|fazer|malhar)\s*(peito|costas|ombros?|biceps|triceps|pernas?|gluteos?|panturrilha|core|abdomen|trapezio)/,
+  /(fiz|treinei|malhei)\s*(treino de\s*)?(peito|costas|ombro|biceps|triceps|perna|pernas|gluteo|panturrilha|core|abdomen|trapezio|musculacao)/,
+];
+function mt32vLegadoReconhece(texto){
+  const t = mt32vNorm(texto).trim();
+  return MT32V_LEGADO.some(re => re.test(t));
+}
+
+// correção conservadora para o fluxo antigo: só troca sinônimo óbvio e palavra longa com
+// erro de digitação perto de um termo conhecido. Quem chama só usa se o original NÃO era
+// reconhecido e o corrigido É — nunca piora uma frase que já funcionava.
+const MT32V_TERMOS = ['joelho','tornozelo','cotovelo','quadril','ombro','lombar','coluna','costas',
+  'canela','punho','pescoco','cervical','corrida','musculacao','academia','halteres','proteina',
+  'evolucao','consistencia','frequencia','conquista','exercicio','descanso','recuperacao','supino',
+  'agachamento','levantamento','panturrilha','abdomen','trapezio','biceps','triceps','gluteos'];
+function mt32vCorrigir(texto){
+  let t = mt32vNorm(texto);
+  t = t.replace(/\bmalhar\b/g, 'treinar').replace(/\bmalhacao\b/g, 'musculacao')
+       .replace(/\bcardio\b/g, 'corrida').replace(/\bpegar peso\b/g, 'treinar musculacao');
+  t = t.split(/(\s+)/).map(p => {
+    if(!/^[a-z]{5,}$/.test(p) || MT32V_TERMOS.includes(p)) return p;
+    const teto = p.length >= 7 ? 2 : 1;
+    const perto = MT32V_TERMOS.find(termo => mt32vDistancia(p, termo) <= teto);
+    return perto || p;
+  }).join('');
+  return t;
+}
+
+// ---------- memória: extrair fatos da conversa, registrar, usar ----------
+const MT32V_REGIOES = ['pescoco','cervical','nuca','tornozelo','cotovelo','joelho','quadril','ombro',
+  'lombar','coluna','costas','canela','punho','coxa','perna','braco','pe'];
+function mt32vRegiaoDor(texto){
+  const t = mt32vNorm(texto);
+  if(!/dor|doendo|machuquei|lesao|incomod/.test(t)) return null;
+  for(const r of MT32V_REGIOES){ if(new RegExp('\\b' + r + 's?\\b').test(t)) return r; }
+  // região com erro de digitação ("joelhu")
+  for(const p of t.split(/[^a-z]+/)){
+    if(p.length < 5) continue;
+    const perto = MT32V_REGIOES.find(r => r.length >= 5 && mt32vDistancia(p, r) <= (p.length >= 7 ? 2 : 1));
+    if(perto) return perto;
+  }
+  return null;
+}
+function mt32vExtrairFatos(texto){
+  const t = mt32vNorm(texto);
+  const fatos = [];
+  const regiao = mt32vRegiaoDor(texto);
+  if(regiao) fatos.push({ tipo:'dor', valor:regiao, fato:'Dor no(a) ' + regiao + ' relatada pelo aluno' });
+  if(/(estou|to|me sinto|sinto)\s*(muito\s*)?(cansad|exaust|sem energia|esgotad)/.test(t))
+    fatos.push({ tipo:'cansaco', valor:'recente', fato:'Cansaço relatado pelo aluno' });
+  if(/(treinar em casa|malhar em casa|estou em casa|sem equipamento|sem academia)/.test(t))
+    fatos.push({ tipo:'equipamento', valor:'casa', fato:'Treina em casa, sem equipamento' });
+  else if(/(so (tenho|com) halteres|apenas halteres|halteres em casa)/.test(t))
+    fatos.push({ tipo:'equipamento', valor:'halteres', fato:'Só tem halteres' });
+  else if(/(voltei (pra|para) academia|treinar na academia|estou na academia)/.test(t))
+    fatos.push({ tipo:'equipamento', valor:'academia', fato:'Treina na academia' });
+  const prova = t.match(/prova[^0-9]{0,24}(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if(prova) fatos.push({ tipo:'prova', valor:prova[1] + '/' + prova[2] + (prova[3] ? '/' + prova[3] : ''),
+    fato:'Prova marcada para ' + prova[1] + '/' + prova[2] + (prova[3] ? '/' + prova[3] : '') });
+  if(/(prefiro|gosto de|so consigo|consigo so)\s*(treinar\s*)?(de manha|cedo|pela manha)/.test(t))
+    fatos.push({ tipo:'preferencia', valor:'manha', fato:'Prefere treinar de manhã' });
+  else if(/(prefiro|gosto de|so consigo|consigo so)\s*(treinar\s*)?(a noite|de noite|no fim do dia)/.test(t))
+    fatos.push({ tipo:'preferencia', valor:'noite', fato:'Prefere treinar à noite' });
+  return fatos;
+}
+// registra/atualiza por tipo+valor (o fato repetido renova a data em vez de duplicar —
+// é o que faz "dor no joelho" de hoje pesar mais que a de um mês atrás). Compatível com
+// o formato da RC31: lista de {fato, em} (tipo/valor são campos aditivos).
+function mt32vRegistrarMemoria(mem, fatoObj, agora){
+  const lista = Array.isArray(mem) ? mem.slice() : [];
+  if(!fatoObj || !fatoObj.fato) return lista;
+  const em = agora == null ? Date.now() : agora;
+  const i = lista.findIndex(m => m && fatoObj.tipo && m.tipo === fatoObj.tipo && m.valor === fatoObj.valor);
+  const rec = { fato: String(fatoObj.fato).slice(0, 160), em, tipo: fatoObj.tipo || '', valor: fatoObj.valor || '' };
+  if(i >= 0) lista[i] = rec; else lista.push(rec);
+  return lista.slice(-30);
+}
+const MT32V_DIA = 86400000;
+// usa a memória numa resposta: devolve a nota relevante para ESTA pergunta, ou null.
+// Dor velha (>21 dias) e cansaço velho (>2 dias) não viram sermão eterno.
+function mt32vNotaMemoria(mem, texto, agora){
+  const t = mt32vCanon(texto);
+  const em = agora == null ? Date.now() : agora;
+  const lista = Array.isArray(mem) ? mem : [];
+  const acha = tipo => lista.filter(m => m && m.tipo === tipo).sort((a, b) => (b.em || 0) - (a.em || 0))[0];
+  const falaTreino = /(trein|corr|inferiores|carga|exercicio|musculacao|impacto|agach)/.test(t);
+  const dor = acha('dor');
+  if(dor && falaTreino && em - (dor.em || 0) <= 21 * MT32V_DIA){
+    const inferior = ['joelho','tornozelo','canela','quadril','coxa','perna','pe','lombar','coluna'].includes(dor.valor);
+    return inferior
+      ? `Lembrando do que você me contou: <b>dor no(a) ${dor.valor}</b>. Para hoje, prefira opção <b>sem impacto</b> (bike, caminhada em ritmo confortável, fortalecimento guiado sem dor) e pare se a dor aumentar. Se persistir, procure um profissional de saúde.`
+      : `Lembrando do que você me contou: <b>dor no(a) ${dor.valor}</b>. Evite sobrecarregar essa região hoje e pare se a dor aumentar; se persistir, procure um profissional de saúde.`;
+  }
+  const cansaco = acha('cansaco');
+  if(cansaco && falaTreino && em - (cansaco.em || 0) <= 2 * MT32V_DIA)
+    return 'Você me contou que estava <b>cansado</b> — hoje eu manteria a carga ou faria a versão leve, sem testar recorde.';
+  const equip = acha('equipamento');
+  if(equip && /(trein|exercicio|musculacao|alternativa|substitu)/.test(t)){
+    if(equip.valor === 'casa') return 'Como você treina <b>em casa, sem equipamento</b>, pense em variações com peso do corpo (flexão, agachamento, ponte de glúteos) em vez de máquinas.';
+    if(equip.valor === 'halteres') return 'Como você só tem <b>halteres</b>, prefira variações com halteres ou peso do corpo — sem depender de máquina ou cabo.';
+  }
+  const prova = acha('prova');
+  if(prova && /(corr|trein|prova)/.test(t))
+    return `Sua prova está marcada para <b>${prova.valor}</b> — vale chegar nela descansado: nada de inventar volume novo na reta final.`;
+  return null;
+}
+
+// ---------- contexto de 2–3 turnos ----------
+const MT32V_GRUPOS = ['peito','costas','ombro','biceps','triceps','inferiores','gluteos','panturrilha','core','trapezio'];
+function mt32vExtrairContexto(texto, exerciciosConhecidos){
+  const t = mt32vCanon(texto);
+  const ctx = {};
+  if(/\bcorrida\b|\bcorrer\b/.test(t)) ctx.modalidade = 'corrida';
+  else if(/\bmusculacao\b|\btreinar\b/.test(t)) ctx.modalidade = 'musculacao';
+  for(const g of MT32V_GRUPOS){ if(new RegExp('\\b' + g + '\\b').test(t)){ ctx.grupo = g; break; } }
+  if(/\bamanha\b/.test(t)) ctx.dia = 'amanha';
+  else if(/\bhoje\b/.test(t)) ctx.dia = 'hoje';
+  const nomes = (exerciciosConhecidos || []).filter(Boolean)
+    .sort((a, b) => String(b).length - String(a).length);
+  for(const nome of nomes){
+    const n = mt32vNorm(nome);
+    if(n.length >= 4 && mt32vNorm(texto).includes(n)){ ctx.exercicio = nome; break; }
+  }
+  if(!ctx.exercicio){
+    // nome curto citado ("supino", "agachamento") casa com o exercício conhecido mais curto
+    const palavras = mt32vNorm(texto).split(/[^a-z]+/).filter(p => p.length >= 5);
+    for(const p of palavras){
+      const cand = nomes.filter(n => mt32vNorm(n).split(/[^a-z]+/).includes(p))
+        .sort((a, b) => String(a).length - String(b).length)[0];
+      if(cand){ ctx.exercicio = cand; break; }
+    }
+  }
+  return ctx;
+}
+// pergunta de continuação ("e amanhã?", "troca esse", "sobe quanto?") → o que ela pede
+function mt32vFollowUp(texto, ctx){
+  const t = mt32vCanon(texto).replace(/\?+$/, '').trim();
+  ctx = ctx || {};
+  if(/^(e )?(amanha|depois de amanha)$/.test(t) || /^e (o )?treino de amanha$/.test(t))
+    return { tipo:'amanha', semContexto: !ctx.modalidade && !ctx.exercicio && !ctx.grupo };
+  if(/^(troca|trocar|substitui|substituir|muda|mudar)( esse| essa| ele| ela| o exercicio)?$/.test(t) ||
+     /^(nao quero|nao gosto d)( esse| essa| ele| ela)$/.test(t))
+    return { tipo:'troca', semContexto: !ctx.exercicio };
+  if(/^(sobe|subir|aumenta|aumentar)( quanto| a carga| o peso)?$/.test(t) || /^quanto (eu )?(subo|sobe|aumento)$/.test(t))
+    return { tipo:'carga', semContexto: !ctx.exercicio };
+  if(/^quantas series( desse| desse exercicio| dele)?$/.test(t))
+    return { tipo:'series', semContexto: !ctx.exercicio };
+  return null;
+}
+
+// ---------- registrar série por texto: "supino 40 por 10" ----------
+function mt32vParseSerie(texto){
+  const t = mt32vNorm(texto).replace(/\s+/g, ' ').trim();
+  const m = t.match(/^(?:registra|anota|fiz|feito)?\s*(?:\d+\s*series?\s+de\s+)?(.+?)\s+(?:com\s+)?(\d+(?:[.,]\d+)?)\s*(?:kg|quilos?)?\s*(?:por|x|×)\s*(\d{1,3})\s*(?:reps?|repeticoes)?[.!]?$/);
+  if(!m) return null;
+  const exercicioTexto = m[1].replace(/\b(com|de|no|na)\s*$/, '').trim();
+  const peso = parseFloat(m[2].replace(',', '.'));
+  const reps = parseInt(m[3], 10);
+  if(exercicioTexto.length < 3 || /^\d+$/.test(exercicioTexto)) return null;
+  if(!(peso > 0 && peso <= 400) || !(reps >= 1 && reps <= 100)) return null;
+  if(/corrida|caminhada|bike|km|minuto/.test(exercicioTexto)) return null;
+  return { exercicioTexto, peso, reps };
+}
+
+// ---------- resumo semanal (consistência + 1 conquista + 1 ajuste + ação) ----------
+function mt32vResumoSemanal(hist, agora){
+  const em = agora == null ? Date.now() : agora;
+  const H = (hist || []).filter(x => x && +x.at > 0 && +x.at <= em + MT32V_DIA).slice().sort((a, b) => a.at - b.at);
+  const desde = d => H.filter(x => x.at >= em - d * MT32V_DIA);
+  const diasDe = lista => new Set(lista.map(x => { const d = new Date(x.at); d.setHours(0, 0, 0, 0); return d.getTime(); })).size;
+  const kmDe = lista => Math.round(lista.filter(x => x._t === 'corrida' || x._t === 'caminhada')
+    .reduce((s, x) => s + (+x.distance || 0), 0) * 10) / 10;
+  const h7 = desde(7), h28 = desde(28), hAnt = H.filter(x => x.at >= em - 14 * MT32V_DIA && x.at < em - 7 * MT32V_DIA);
+  const dias7 = diasDe(h7), km7 = kmDe(h7), kmAnt = kmDe(hAnt);
+  const musc7 = h7.filter(x => x._t === 'musculacao').length;
+  const corrida7 = h7.filter(x => x._t === 'corrida').length;
+  const rpes = h7.map(x => +x.rpe).filter(v => v >= 1 && v <= 10);
+  const rpeMedio = rpes.length ? Math.round(rpes.reduce((a, b) => a + b, 0) / rpes.length * 10) / 10 : 0;
+  const ultimo = H.length ? H[H.length - 1] : null;
+  const diasSem = ultimo ? Math.floor((em - ultimo.at) / MT32V_DIA) : null;
+  const consistencia = Math.round(diasDe(h28) / 28 * 100);
+  let conquista, ajuste, acao;
+  if(!H.length){
+    conquista = 'Sua primeira conquista está a um treino de distância.';
+    ajuste = 'Comece leve: uma sessão curta já coloca o plano para andar.';
+    acao = 'iniciar';
+  } else if(dias7 >= 4){
+    conquista = `<b>${dias7} dias ativos</b> na semana — consistência de quem está construindo resultado.`;
+    ajuste = dias7 >= 6 ? 'Com tantos dias ativos, um dia leve ou de descanso protege a próxima semana.'
+      : 'Mantenha o ritmo e suba carga só onde fechar o topo da faixa com margem.';
+    acao = 'iniciar';
+  } else if(km7 > 0 && kmAnt > 0 && km7 >= kmAnt){
+    conquista = `Corrida em evolução: <b>${String(km7).replace('.', ',')} km</b> na semana, sem cair em relação à anterior.`;
+    ajuste = km7 > kmAnt * 1.3 ? 'O volume subiu rápido — estabilize uma semana antes de aumentar de novo.'
+      : 'Segure o volume e deixe a velocidade vir do ritmo confortável.';
+    acao = 'semana_corrida';
+  } else if(h7.length){
+    conquista = `Você apareceu <b>${h7.length} vez(es)</b> na semana (${dias7} dia(s) ativo(s)) — presença conta.`;
+    ajuste = rpeMedio >= 8.5 ? `Esforço médio alto (${String(rpeMedio).replace('.', ',')}/10): hoje eu seguraria a progressão e cuidaria do sono.`
+      : 'Um dia a mais na semana, mesmo curto, muda a consistência do mês.';
+    acao = 'iniciar';
+  } else {
+    conquista = 'Semana sem registros — acontece, e não apaga o que você já construiu.';
+    ajuste = 'Retome gradual: primeira sessão mais leve, sem tentar compensar tudo de uma vez.';
+    acao = 'iniciar';
+  }
+  if(rpeMedio >= 8.5 && dias7 >= 4) ajuste = `Esforço médio alto (${String(rpeMedio).replace('.', ',')}/10): segure a progressão e priorize sono nesta semana.`;
+  const texto = !H.length
+    ? `Ainda não tenho registros para resumir.<br><br><b>Conquista:</b> ${conquista}<br><b>Ajuste:</b> ${ajuste}`
+    : `Últimos 7 dias: <b>${dias7} dia(s) ativo(s)</b> — ${musc7} musculação, ${corrida7} corrida${km7 ? `, ${String(km7).replace('.', ',')} km` : ''}. Consistência de 28 dias: <b>${consistencia}%</b>.` +
+      `<br><br><b>Conquista:</b> ${conquista}<br><b>Ajuste:</b> ${ajuste}`;
+  return { texto, conquista, ajuste, acao, dias7, musc7, corrida7, km7, consistencia, rpeMedio, diasSem, total: H.length };
+}
+
+// ---------- lembrete espaçado de foto de evolução ----------
+function mt32vFotoLembrete(ultimaFotoEm, primeiroRegistroEm, agora, dispensadoEm){
+  const em = agora == null ? Date.now() : agora;
+  if(dispensadoEm && em - dispensadoEm < 30 * MT32V_DIA) return { mostrar:false, motivo:'dispensado', dias:null };
+  if(ultimaFotoEm){
+    const dias = Math.floor((em - ultimaFotoEm) / MT32V_DIA);
+    return { mostrar: dias >= 60, motivo: dias >= 60 ? 'foto-antiga' : 'foto-recente', dias };
+  }
+  if(primeiroRegistroEm){
+    const dias = Math.floor((em - primeiroRegistroEm) / MT32V_DIA);
+    return { mostrar: dias >= 60, motivo: dias >= 60 ? 'sem-foto' : 'conta-nova', dias };
+  }
+  return { mostrar:false, motivo:'sem-base', dias:null };
+}
+
+// ---------- Home enxuta: quem nunca personalizou ----------
+// Personalização salva de verdade = qualquer escolha fora do padrão de fábrica. O padrão
+// da conta nova (ocultos agua/frase/plano + modo "padrao") NÃO é escolha do aluno.
+function mt32vHomeEnxuta(st){
+  if(!st) return false;
+  if(st.inicioEnxuto || st.inicioOrdem || st.inicioOrdemInd) return false;
+  if(st.inicioBasico && st.inicioBasico !== 'padrao') return false;
+  if(!Array.isArray(st.inicioOcultos)) return true;
+  const padrao = ['agua', 'frase', 'plano'];
+  return st.inicioOcultos.length === padrao.length && padrao.every(k => st.inicioOcultos.includes(k));
+}
+
+// prontidão real → campo recuperacao da personalização (RC31 só tratava 'baixa')
+function mt32vRecuperacao(prontidao){
+  if(!prontidao || !prontidao.tem) return '';
+  return prontidao.nivel === 'leve' ? 'baixa' : prontidao.nivel === 'manter' ? 'media' : 'boa';
+}
+
+const MT32_VETOR = { norm: mt32vNorm, distancia: mt32vDistancia, canon: mt32vCanon,
+  interpretar: mt32vInterpretar, legadoReconhece: mt32vLegadoReconhece, corrigir: mt32vCorrigir,
+  extrairFatos: mt32vExtrairFatos, registrarMemoria: mt32vRegistrarMemoria, notaMemoria: mt32vNotaMemoria,
+  extrairContexto: mt32vExtrairContexto, followUp: mt32vFollowUp, parseSerie: mt32vParseSerie,
+  resumoSemanal: mt32vResumoSemanal, fotoLembrete: mt32vFotoLembrete, homeEnxuta: mt32vHomeEnxuta,
+  recuperacao: mt32vRecuperacao, INTENCOES: MT32V_INTENCOES };
+if(typeof window !== 'undefined') window.MT32_VETOR = MT32_VETOR;
+if(typeof module !== 'undefined' && module.exports) module.exports = MT32_VETOR;
+
+// ---------- parte de interface (só no navegador; em Node o arquivo para no núcleo puro) ----------
+if(typeof document !== 'undefined' && typeof window !== 'undefined') (function(){
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const jsStr = s => String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+  const norm = mt32vNorm;
+  let pendente32 = null;              // ação nova aguardando sim/não (equivalente ao maPending, sem tocar nele)
+  let ultimaPergunta32 = '';
+  let ultimaNotaEm = 0;
+
+  // ----- memória: mesma chave da RC31, agora com quem grava e quem lê -----
+  function memChave(){ try{ const u = typeof uidDados === 'function' && uidDados(); return u ? 'mt_vetor_mem_' + u : ''; }catch(e){ return ''; } }
+  function vetor32Memoria(){
+    try{ const k = memChave(); return k ? (JSON.parse(localStorage.getItem(k) || '[]')) : []; }catch(e){ return []; }
+  }
+  function vetor32Lembrar(fatos){
+    try{
+      const k = memChave(); if(!k || !fatos || !fatos.length) return;
+      let mem = vetor32Memoria();
+      for(const f of fatos) mem = mt32vRegistrarMemoria(mem, f);
+      localStorage.setItem(k, JSON.stringify(mem));
+    }catch(e){}
+  }
+  // observador: roda em TODA mensagem do aluno, antes de qualquer fluxo responder.
+  // É isto que liga a memória que a RC31 definiu e ninguém chamava.
+  function observar(texto){
+    try{ vetor32Lembrar(mt32vExtrairFatos(texto)); }catch(e){}
+    try{
+      const nomes = [];
+      try{ EX_BANK.forEach(c => c.items.forEach(ex => nomes.push(ex.name))); }catch(e){}
+      const novo = mt32vExtrairContexto(texto, nomes);
+      if(Object.keys(novo).length){
+        const ctx = Object.assign(ctxConversa(), novo, { em: Date.now() });
+        const k = ctxChave(); if(k) localStorage.setItem(k, JSON.stringify(ctx));
+      }
+    }catch(e){}
+  }
+  function ctxChave(){ try{ const u = typeof uidDados === 'function' && uidDados(); return u ? 'mt_vetor_ctx_' + u : ''; }catch(e){ return ''; } }
+  function ctxConversa(){
+    try{
+      const k = ctxChave(); if(!k) return {};
+      const ctx = JSON.parse(localStorage.getItem(k) || '{}');
+      if(!ctx.em || Date.now() - ctx.em > 3 * 3600000) return {};   // contexto de conversa, não eterno
+      return ctx;
+    }catch(e){ return {}; }
+  }
+  function ctxDefinir(parcial){
+    try{
+      const ctx = Object.assign(ctxConversa(), parcial, { em: Date.now() });
+      const k = ctxChave(); if(k) localStorage.setItem(k, JSON.stringify(ctx));
+      return ctx;
+    }catch(e){ return parcial; }
+  }
+
+  // ----- respostas com botões que executam de verdade -----
+  function botoesHtml(botoes){
+    if(!botoes || !botoes.length) return '';
+    return `<div class="v32-btns">${botoes.map(b =>
+      `<button type="button" class="btn btn-ghost v32-btn" onclick="${b.onclick}">${esc(b.rotulo)}</button>`).join('')}</div>`;
+  }
+  function responderDireto(html){
+    try{ maThread.push({ who:'bot', txt: html }); }catch(e){}
+    if(typeof renderAssistant === 'function') renderAssistant();
+  }
+  function perguntaUsuario(texto){
+    try{ maThread.push({ who:'user', txt: texto }); }catch(e){}
+    if(typeof renderAssistant === 'function') renderAssistant();
+  }
+  const btnPergunta = c => ({ rotulo: c.rotulo,
+    onclick: c.acao ? `vetor32Acao('${c.acao}')` : `vetorPergunta('${jsStr(c.pergunta)}')` });
+  const btnsSimNao = () => [
+    { rotulo:'Sim, pode fazer', onclick:'vetor32Sim()' },
+    { rotulo:'Não, deixa assim', onclick:'vetor32Nao()' }];
+
+  // ----- treino de hoje / amanhã (plano real, os dois módulos) -----
+  function treinoDoDia(dayIdx){
+    const ordem = [state.active, state.active === 'lift' ? 'run' : 'lift'];
+    for(const modKey of ordem){
+      const mod = state.modules && state.modules[modKey];
+      if(!mod || !mod.plan || !Array.isArray(mod.plan.workouts)) continue;
+      const w = mod.plan.workouts.find(x => x.dayIdx === dayIdx);
+      if(w) return { modKey, mod, w };
+    }
+    return null;
+  }
+  function nomeTreino(info){
+    if(!info) return 'treino';
+    if(info.modKey === 'lift') return 'Treino ' + (info.w.k || '') +
+      ((info.w.parts && info.w.parts.length) ? ' (' + info.w.parts.join(' + ') + ')' : '');
+    return String(info.w.name || 'Corrida').split('(')[0].trim();
+  }
+  function jaFezHoje(info){
+    try{ return typeof entriesHoje === 'function' && entriesHoje(info.mod).length > 0; }catch(e){ return false; }
+  }
+  function jaPuladoHoje(info){
+    try{
+      const d = new Date(); d.setHours(0,0,0,0);
+      return (state.skips || []).some(s => s.at === d.getTime() && s.module === info.modKey &&
+        (typeof skipEDoTreino !== 'function' || skipEDoTreino(s, info.w)));
+    }catch(e){ return false; }
+  }
+  function vetor32AbrirTreinoHoje(){
+    const info = treinoDoDia(typeof getDayIdx === 'function' ? getDayIdx() : 1);
+    if(!info){ if(typeof toast === 'function') toast('Hoje não há treino no plano.'); return false; }
+    try{ if(typeof closeModal === 'function') closeModal(); }catch(e){}
+    if(state.active !== info.modKey){ state.active = info.modKey; if(typeof saveData === 'function') saveData(); }
+    if(typeof openSession === 'function') openSession(info.w.k != null ? info.w.k : info.w.dayIdx);
+    else if(typeof goTab === 'function') goTab('sessions');
+    return true;
+  }
+
+  // ----- ações novas com confirmação (nunca executam sem o sim) -----
+  function pedirConfirmacao(tipo, dados, pergunta){
+    pendente32 = { tipo, dados };
+    responderDireto(pergunta + botoesHtml(btnsSimNao()));
+  }
+  function acaoIniciar(){
+    const info = treinoDoDia(getDayIdx());
+    if(!info) return responderDireto('Hoje é dia de descanso no seu plano — não há treino para iniciar.' +
+      botoesHtml([{ rotulo:'Meu próximo treino', onclick:"vetorPergunta('Quando é meu próximo treino?')" },
+                  { rotulo:'Semana de corrida', onclick:'vetor32SemanaCorrida()' }]));
+    if(jaPuladoHoje(info)) return responderDireto(`Você marcou o <b>${esc(nomeTreino(info))}</b> de hoje como pulado. Quer reativar e abrir mesmo assim?` +
+      botoesHtml([{ rotulo:'Reativar e abrir', onclick:'vetor32ReativarEAbrir()' },
+                  { rotulo:'Não, deixa assim', onclick:'vetor32Nao()' }]));
+    const feito = jaFezHoje(info);
+    pedirConfirmacao('iniciar', {}, (feito
+      ? `Você já registrou treino hoje. Quer abrir o <b>${esc(nomeTreino(info))}</b> mesmo assim?`
+      : `Abrir seu treino de hoje, <b>${esc(nomeTreino(info))}</b>?`));
+  }
+  function acaoPular(remarcar){
+    const info = treinoDoDia(getDayIdx());
+    if(!info) return responderDireto('Hoje já é dia de descanso no plano — nada para ' + (remarcar ? 'remarcar' : 'pular') + '.');
+    if(jaFezHoje(info)) return responderDireto('Você já treinou hoje — esse já está no histórico, não precisa pular.');
+    if(jaPuladoHoje(info)) return responderDireto(`O <b>${esc(nomeTreino(info))}</b> de hoje já está marcado como pulado.` +
+      botoesHtml([{ rotulo:'Desfazer (quero treinar)', onclick:`vetor32DesfazerPular('${info.modKey}','${jsStr(info.w.k != null ? info.w.k : info.w.dayIdx)}')` }]));
+    pedirConfirmacao(remarcar ? 'remarcar' : 'pular', { modKey: info.modKey, k: info.w.k, dayIdx: info.w.dayIdx },
+      remarcar
+        ? `Remarcar o <b>${esc(nomeTreino(info))}</b> de hoje para amanhã? Seu plano semanal não muda: hoje vira descanso e amanhã eu te lembro aqui na tela inicial.`
+        : `Pular o <b>${esc(nomeTreino(info))}</b> de hoje? Não conta como falta e dá para desfazer.`);
+  }
+  // mesma escrita de estado do skipWorkout() do app.js (state.skips), sem fechar o chat
+  function executarPular(dados, remarcar){
+    const mod = state.modules[dados.modKey];
+    const w = mod && mod.plan && (mod.plan.workouts || []).find(x => String(x.k) === String(dados.k) || x.dayIdx === dados.dayIdx);
+    const d = new Date(); d.setHours(0,0,0,0);
+    state.skips = state.skips || [];
+    const kk = w ? w.k : dados.k, di = w ? w.dayIdx : dados.dayIdx;
+    if(!state.skips.some(s => s.at === d.getTime() && s.module === dados.modKey &&
+        (typeof skipEDoTreino !== 'function' || skipEDoTreino(s, w || { k:kk, dayIdx:di }))))
+      state.skips.push({ at: d.getTime(), module: dados.modKey, k: kk, dayIdx: getDayIdx(), planDay: di });
+    if(state.skips.length > 120) state.skips = state.skips.slice(-120);
+    if(remarcar){
+      const amanha = new Date(d.getTime() + 86400000);
+      state.ui = state.ui || {};
+      state.ui.vetorRemarcado = { modKey: dados.modKey, k: kk, de: d.getTime(),
+        para: amanha.getFullYear() + '-' + String(amanha.getMonth() + 1).padStart(2,'0') + '-' + String(amanha.getDate()).padStart(2,'0') };
+    }
+    if(typeof saveData === 'function') saveData();
+    responderDireto((remarcar
+      ? 'Remarcado. Hoje é descanso sem cobrança; amanhã o lembrete aparece na tela inicial e o treino do plano continua o dele.'
+      : 'Treino de hoje pulado, sem cobrança. Descansar quando o corpo pede também é treino.') +
+      botoesHtml([{ rotulo:'Desfazer', onclick:`vetor32DesfazerPular('${dados.modKey}','${jsStr(kk != null ? kk : di)}')` }]));
+  }
+  function vetor32DesfazerPular(modKey, k){
+    try{
+      const mod = state.modules[modKey];
+      const w = mod && mod.plan && (mod.plan.workouts || []).find(x => String(x.k) === String(k) || String(x.dayIdx) === String(k));
+      const d = new Date(); d.setHours(0,0,0,0);
+      state.skips = (state.skips || []).filter(s => !(s.at === d.getTime() && s.module === modKey &&
+        (typeof skipEDoTreino !== 'function' || skipEDoTreino(s, w || { k, dayIdx: getDayIdx() }))));
+      if(state.ui && state.ui.vetorRemarcado && state.ui.vetorRemarcado.modKey === modKey) delete state.ui.vetorRemarcado;
+      if(typeof saveData === 'function') saveData();
+      responderDireto('Desfeito — treino de hoje reativado.' +
+        botoesHtml([{ rotulo:'Iniciar o treino de hoje', onclick:"vetor32Acao('iniciar')" }]));
+    }catch(e){}
+  }
+  function vetor32ReativarEAbrir(){
+    const info = treinoDoDia(getDayIdx());
+    if(info){
+      const d = new Date(); d.setHours(0,0,0,0);
+      state.skips = (state.skips || []).filter(s => !(s.at === d.getTime() && s.module === info.modKey &&
+        (typeof skipEDoTreino !== 'function' || skipEDoTreino(s, info.w))));
+      if(typeof saveData === 'function') saveData();
+    }
+    vetor32AbrirTreinoHoje();
+  }
+
+  // ----- registrar série por texto (mesma entrada aberta de hoje do openSetLog) -----
+  function candidatosSerie(textoEx){
+    const alvo = norm(textoEx);
+    const palavras = alvo.split(/\s+/).filter(p => p.length >= 3);
+    const pontua = nome => {
+      const n = norm(nome);
+      if(n.includes(alvo)) return 3;
+      if(palavras.length && palavras.every(p => n.includes(p))) return 2;
+      return 0;
+    };
+    const hoje = [];
+    try{
+      const info = treinoDoDia(getDayIdx());
+      const exs = (info && info.modKey === 'lift' && info.w.exercises) || [];
+      exs.forEach(ex => { if(ex && ex.name && pontua(ex.name) > 0) hoje.push(ex.name); });
+    }catch(e){}
+    if(hoje.length === 1) return hoje;
+    const todos = [];
+    try{ EX_BANK.forEach(c => c.items.forEach(ex => { if(pontua(ex.name) > 0 && !todos.includes(ex.name)) todos.push(ex.name); })); }catch(e){}
+    const unicos = [...new Set([...hoje, ...todos])];
+    return unicos.slice(0, 4);
+  }
+  function acaoSerie(parse){
+    const cands = candidatosSerie(parse.exercicioTexto);
+    if(!cands.length) return responderDireto(
+      `Não achei “${esc(parse.exercicioTexto)}” na biblioteca de exercícios. Confira o nome como aparece no treino, ex.: “supino reto com barra ${String(parse.peso).replace('.', ',')} por ${parse.reps}”.` +
+      botoesHtml([{ rotulo:'Abrir o treino de hoje', onclick:"vetor32Acao('iniciar')" }]));
+    if(cands.length > 1) return responderDireto(
+      `Qual exercício é? (${String(parse.peso).replace('.', ',')} kg × ${parse.reps} reps)` +
+      botoesHtml(cands.map(nome => ({ rotulo: nome,
+        onclick: `vetor32SerieEscolher('${jsStr(nome)}',${parse.peso},${parse.reps})` }))));
+    vetor32SerieEscolher(cands[0], parse.peso, parse.reps);
+  }
+  function vetor32SerieEscolher(nome, peso, reps){
+    pedirConfirmacao('serie', { nome, peso, reps },
+      `Registrar 1 série de <b>${esc(nome)}</b>: <b>${String(peso).replace('.', ',')} kg × ${reps} reps</b>? Entra nas séries de hoje, igual a registrar na tela do treino.`);
+  }
+  function executarSerie(dados){
+    try{
+      const exId = typeof slug === 'function' ? slug(dados.nome) : norm(dados.nome).replace(/[^a-z0-9]+/g, '-');
+      state.progress = state.progress || {};
+      const logs = state.progress[exId] || [];
+      const hoje = new Date(); hoje.setHours(0,0,0,0);
+      let entry = logs.find(p => { const d = new Date(p.date); d.setHours(0,0,0,0);
+        return p && !p.sid && d.getTime() === hoje.getTime(); });
+      if(!entry){ entry = { date: Date.now(), sets: [] }; logs.push(entry); state.progress[exId] = logs; }
+      entry.sets = entry.sets || [];
+      entry.sets.push({ peso: dados.peso, reps: dados.reps });
+      if(typeof saveData === 'function') saveData();
+      ctxDefinir({ exercicio: dados.nome, modalidade: 'musculacao' });
+      responderDireto(`Série registrada: <b>${esc(dados.nome)}</b> — ${String(dados.peso).replace('.', ',')} kg × ${dados.reps} reps (${entry.sets.length} série(s) hoje neste exercício). Ao salvar o treino, ela entra no histórico junto.` +
+        botoesHtml([{ rotulo:'Desfazer esta série', onclick:`vetor32DesfazerSerie('${jsStr(exId)}',${dados.peso},${dados.reps})` },
+                    { rotulo:'Abrir o treino de hoje', onclick:"vetor32Acao('iniciar')" }]));
+    }catch(e){ responderDireto('Não consegui registrar agora. Tente pela tela do treino, tocando no exercício.'); }
+  }
+  function vetor32DesfazerSerie(exId, peso, reps){
+    try{
+      const hoje = new Date(); hoje.setHours(0,0,0,0);
+      const entry = (state.progress[exId] || []).find(p => { const d = new Date(p.date); d.setHours(0,0,0,0);
+        return p && !p.sid && d.getTime() === hoje.getTime(); });
+      if(entry && entry.sets){
+        for(let i = entry.sets.length - 1; i >= 0; i--){
+          if(+entry.sets[i].peso === +peso && +entry.sets[i].reps === +reps){ entry.sets.splice(i, 1); break; }
+        }
+        if(typeof saveData === 'function') saveData();
+      }
+      responderDireto('Série removida das séries de hoje.');
+    }catch(e){}
+  }
+
+  // ----- contexto: "e amanhã?", "troca esse", "sobe quanto?" -----
+  function exerciciosRecentes(){
+    try{
+      return Object.entries(state.progress || {})
+        .map(([id, arr]) => ({ id, ult: Math.max(0, ...(arr || []).map(p => +p.date || 0)) }))
+        .filter(x => x.ult > 0).sort((a, b) => b.ult - a.ult).slice(0, 3)
+        .map(x => { let nome = x.id;
+          try{ EX_BANK.forEach(c => c.items.forEach(ex => { if(slug(ex.name) === x.id) nome = ex.name; })); }catch(e){}
+          return nome; });
+    }catch(e){ return []; }
+  }
+  function pedirExercicioContexto(tipo){
+    const recentes = exerciciosRecentes();
+    if(!recentes.length) return responderDireto('De qual exercício você está falando? Me diga o nome, ex.: “supino reto com barra”, que eu sigo daí.');
+    responderDireto('De qual exercício?' + botoesHtml(recentes.map(nome =>
+      ({ rotulo: nome, onclick: `vetor32CtxExercicio('${jsStr(nome)}','${tipo}')` }))));
+  }
+  function vetor32CtxExercicio(nome, tipo){
+    ctxDefinir({ exercicio: nome, modalidade: 'musculacao' });
+    perguntaUsuario(nome);
+    responderFollowUp(tipo, ctxConversa());
+  }
+  function alternativasDe(nome){
+    try{
+      let grupo = null, atual = null;
+      EX_BANK.forEach(c => c.items.forEach(ex => { if(ex.name === nome){ grupo = c; atual = ex; } }));
+      if(!grupo) return [];
+      const equip = ((state.modules.lift || {}).setup || {}).equip;
+      return grupo.items.filter(ex => ex.name !== nome && (!equip || !ex.equip || ex.equip.includes(equip)))
+        .slice(0, 3).map(ex => ex.name);
+    }catch(e){ return []; }
+  }
+  function responderFollowUp(tipo, ctx){
+    if(tipo === 'amanha'){
+      const amanhaIdx = (getDayIdx() % 7) + 1;
+      const info = treinoDoDia(amanhaIdx);
+      if(!info) return responderDireto('Amanhã é dia de descanso no seu plano. Aproveite para recuperar — sono e proteína fazem metade do trabalho.' +
+        botoesHtml([{ rotulo:'Semana de corrida', onclick:'vetor32SemanaCorrida()' },
+                    { rotulo:'Resumo da semana', onclick:"vetor32Acao('resumo')" }]));
+      const nota = mt32vNotaMemoria(vetor32Memoria(), 'treino de amanha ' + (info.modKey === 'run' ? 'corrida' : 'musculacao'));
+      return responderDireto(`Amanhã: <b>${esc(nomeTreino(info))}</b> (${info.modKey === 'run' ? 'corrida' : 'musculação'}).` +
+        (nota ? '<br><br>' + nota : '') +
+        botoesHtml(info.modKey === 'run'
+          ? [{ rotulo:'Ver semana de corrida', onclick:'vetor32SemanaCorrida()' }]
+          : [{ rotulo:'Meu próximo treino', onclick:"vetorPergunta('Quando é meu próximo treino?')" }]));
+    }
+    if(tipo === 'troca'){
+      if(!ctx.exercicio) return pedirExercicioContexto('troca');
+      const alts = alternativasDe(ctx.exercicio);
+      return responderDireto(`Trocar <b>${esc(ctx.exercicio)}</b>: alternativas do mesmo grupo, para o seu equipamento:` +
+        (alts.length ? '<br>' + alts.map(a => '• ' + esc(a)).join('<br>') : '<br>Não achei alternativa direta na biblioteca.') +
+        '<br><br>Eu não troco sozinho no seu plano — a troca de verdade é na tela do treino, no exercício. Quer ver como faz alguma?' +
+        botoesHtml([...alts.slice(0, 2).map(a => ({ rotulo: 'Como fazer: ' + a, onclick: `vetorPergunta('Como fazer ${jsStr(a)}')` })),
+                    { rotulo:'Abrir o treino de hoje', onclick:"vetor32Acao('iniciar')" }]));
+    }
+    if(tipo === 'carga' || tipo === 'series'){
+      if(!ctx.exercicio) return pedirExercicioContexto(tipo);
+      let sessoes = [];
+      try{
+        const exId = slug(ctx.exercicio);
+        sessoes = (state.progress[exId] || []).filter(p => p && p.sets && p.sets.length)
+          .map(p => ({ at: p.date, sets: p.sets, rpe: +p.rpe || 0 })).sort((a, b) => a.at - b.at);
+      }catch(e){}
+      if(!sessoes.length) return responderDireto(
+        `Ainda não tenho séries registradas de <b>${esc(ctx.exercicio)}</b> para sugerir carga sem inventar. Registre uma série (pode ser por aqui: “${esc(norm(ctx.exercicio).split(' ').slice(0, 2).join(' '))} 40 por 10”) que eu passo a acompanhar.`);
+      const ult = sessoes[sessoes.length - 1];
+      const top = ult.sets.reduce((b, s) => ((+s.peso || 0) > (+b.peso || 0) ? s : b), ult.sets[0]);
+      let sugestao = '';
+      try{
+        if(typeof MT31 !== 'undefined' && MT31.progressao){
+          const R = MT31.progressao(sessoes, { lo: 8, hi: 12 });
+          if(R && R.acao !== 'sem-dados') sugestao = `<br><br>${esc(R.motivo)}${R.cargaSugerida ? ` Sugestão: <b>${String(R.cargaSugerida).replace('.', ',')} kg</b> — quem confirma é você, na hora de treinar.` : ''}`;
+        }
+      }catch(e){}
+      const nota = mt32vNotaMemoria(vetor32Memoria(), 'aumentar carga treino');
+      return responderDireto(`<b>${esc(ctx.exercicio)}</b>: última sessão com ${ult.sets.length} série(s), topo de <b>${String(top.peso).replace('.', ',')} kg × ${top.reps}</b>.` +
+        sugestao + (nota ? '<br><br>' + nota : ''));
+    }
+  }
+
+  // ----- resumo semanal + semana de corrida -----
+  function vetor32DadosResumo(){
+    const hist = typeof mtHist === 'function' ? mtHist() : [];
+    return mt32vResumoSemanal(hist);
+  }
+  function vetor32Resumo(){
+    const R = vetor32DadosResumo();
+    const acaoBtn = R.acao === 'semana_corrida'
+      ? { rotulo:'Ver semana de corrida', onclick:'vetor32SemanaCorrida()' }
+      : { rotulo:'Iniciar o treino de hoje', onclick:"vetor32Acao('iniciar')" };
+    const entregar = () => { perguntaUsuario('Resumo da semana');
+      responderDireto(R.texto + botoesHtml([acaoBtn,
+        { rotulo:'Conversar sobre isso', onclick:"vetorPergunta('Como estou indo?')" }])); };
+    const modal = $('modal-back');
+    if(modal && modal.classList.contains('on') && $('ma-thread')) entregar();
+    else { if(typeof openAssistant === 'function') openAssistant(); setTimeout(entregar, 900); }
+  }
+  function vetor32SemanaCorrida(){
+    if(typeof rc31SemanaCorrida === 'function') rc31SemanaCorrida();
+    else if(typeof vetorPergunta === 'function') vetorPergunta('Monte meu plano de corrida');
+  }
+  function vetor32Acao(acao){
+    if(acao === 'iniciar') acaoIniciar();
+    else if(acao === 'pular') acaoPular(false);
+    else if(acao === 'remarcar') acaoPular(true);
+    else if(acao === 'resumo') vetor32Resumo();
+    else if(acao === 'semana_corrida') vetor32SemanaCorrida();
+  }
+  function vetor32Sim(){
+    if(!pendente32) return;
+    perguntaUsuario('Sim, pode fazer');
+    const p = pendente32; pendente32 = null;
+    if(p.tipo === 'iniciar'){ responderDireto('Abrindo seu treino de hoje. Bom treino — execução primeiro, carga depois.');
+      setTimeout(vetor32AbrirTreinoHoje, 700); }
+    else if(p.tipo === 'pular') executarPular(p.dados, false);
+    else if(p.tipo === 'remarcar') executarPular(p.dados, true);
+    else if(p.tipo === 'serie') executarSerie(p.dados);
+  }
+  function vetor32Nao(){
+    if(pendente32){ pendente32 = null; perguntaUsuario('Não, deixa assim');
+      responderDireto('Tudo bem, deixei como estava. Se mudar de ideia, é só falar.'); }
+  }
+
+  // ----- ouvir a resposta (TTS do aparelho, sem promessa: só se existir) -----
+  function vetor32Ouvir(btn){
+    try{
+      if(!('speechSynthesis' in window)) return;
+      if(window.speechSynthesis.speaking){ window.speechSynthesis.cancel(); return; }
+      const bolha = btn && btn.closest('div');
+      const texto = (bolha ? bolha.textContent : '').replace(/Ouvir|Parar/g, '')
+        .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '').replace(/\s+/g, ' ').trim();
+      if(!texto) return;
+      const u = new SpeechSynthesisUtterance(texto.slice(0, 600));
+      u.lang = 'pt-BR'; u.rate = 1.02;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  // STT (falar com o Vetor) NÃO foi implementado: SpeechRecognition no Android/PWA é
+  // inconsistente e pede permissão de microfone sem fallback confiável. Fica documentado
+  // como não feito em vez de prometer o que a plataforma não entrega.
+
+  // ----- prontidão real + memória no vetorCtx (sem editar a parte B da RC31) -----
+  if(typeof vetorCtx === 'function'){
+    const _ctx0 = vetorCtx;
+    vetorCtx = function(){
+      const ctx = _ctx0.apply(this, arguments) || {};
+      try{
+        const P = typeof mtProntidao === 'function' ? mtProntidao() : null;
+        ctx.prontidao = P;
+        ctx.memoria = vetor32Memoria();
+        if(typeof MT31 !== 'undefined' && MT31.personalizacao){
+          const p = (state.user && state.user.profile) || {};
+          const setup = ((state.modules && state.modules.lift) || {}).setup || {};
+          const dorRecente = ctx.memoria.some(m => m.tipo === 'dor' && Date.now() - (m.em || 0) <= 21 * 86400000);
+          ctx.personalizacao = MT31.personalizacao({
+            experiencia: setup.level || p.level || 'iniciante',
+            objetivo: setup.goal || p.goal || '',
+            idade: +p.age || 0,
+            sexo: p.sex === 'f' ? 'feminino' : p.sex === 'm' ? 'masculino' : '',
+            diasDisponiveis: +setup.days || 0,
+            limitacoes: !!((state.user && state.user.pain && state.user.pain.length) || dorRecente),
+            recuperacao: mt32vRecuperacao(P),
+          });
+        }
+      }catch(e){}
+      return ctx;
+    };
+    window.vetorCtx = vetorCtx;
+  }
+
+  // ----- nota de memória nas respostas do fluxo existente -----
+  if(typeof maReply === 'function'){
+    const _reply0 = maReply;
+    maReply = function(txt, work){
+      try{
+        if(typeof txt === 'string' && ultimaPergunta32 && Date.now() - ultimaNotaEm > 10 * 60000){
+          const nota = mt32vNotaMemoria(vetor32Memoria(), ultimaPergunta32);
+          if(nota && !txt.includes(nota.slice(0, 40))){ txt = txt + '<br><br>' + nota; ultimaNotaEm = Date.now(); }
+        }
+      }catch(e){}
+      return _reply0.call(this, txt, work);
+    };
+    window.maReply = maReply;
+  }
+
+  // ----- o embrulho principal da conversa -----
+  if(typeof maAskText === 'function'){
+    const _ask0 = maAskText;   // já inclui o embrulho da RC31 (identidade/corrida/divisão)
+    maAskText = function(){
+      const inp = $('ma-input');
+      const txt = inp ? inp.value.trim() : '';
+      if(!txt) return _ask0.apply(this, arguments);
+      ultimaPergunta32 = txt;
+      observar(txt);   // memória + contexto gravam mesmo quando quem responde é o fluxo antigo
+      const tNorm = norm(txt).replace(/[!?.]+$/, '').trim();
+      // sim/não da ação nova pendente
+      if(pendente32 && /^(sim|s|isso|pode|manda|claro|quero|beleza|ok|confirma|aceito)$/.test(tNorm)){
+        inp.value = ''; vetor32Sim(); return;
+      }
+      if(pendente32 && /^(nao|n|deixa|cancela|melhor nao|nem)$/.test(tNorm)){
+        inp.value = ''; vetor32Nao(); return;
+      }
+      // pergunta pendente do fluxo antigo (dor onde? sugestão? confirmação?) manda no turno
+      let legadoPendente = false;
+      try{ legadoPendente = typeof maPending !== 'undefined' && !!maPending; }catch(e){}
+      if(legadoPendente) return _ask0.apply(this, arguments);
+      const consumir = () => { inp.value = ''; perguntaUsuario(txt); };
+      // 1) continuação de conversa (2–3 turnos)
+      const fu = mt32vFollowUp(txt, ctxConversa());
+      if(fu){ consumir(); responderFollowUp(fu.tipo, ctxConversa()); return; }
+      // 2) registrar série por texto
+      const serie = mt32vParseSerie(txt);
+      if(serie){ consumir(); acaoSerie(serie); return; }
+      // 3) ações novas e resumo/semana com confiança alta
+      const interp = mt32vInterpretar(txt);
+      if(interp.confianca === 'alta' && interp.candidatos[0] && interp.candidatos[0].acao){
+        consumir(); vetor32Acao(interp.candidatos[0].acao); return;
+      }
+      // 4) o fluxo existente reconhece → vai intacto (comandos de sempre sem regressão)
+      let reconhecido = mt32vLegadoReconhece(txt);
+      try{ if(!reconhecido && typeof maInterpret === 'function' && maInterpret(txt)) reconhecido = true; }catch(e){}
+      try{ if(!reconhecido && typeof MT31 !== 'undefined' && MT31.intencao(txt)) reconhecido = true; }catch(e){}
+      try{ if(!reconhecido && typeof maSmallTalk === 'function' && maSmallTalk(txt)) reconhecido = true; }catch(e){}
+      if(reconhecido) return _ask0.apply(this, arguments);
+      // 5) sinônimo/erro de digitação que o fluxo antigo passa a reconhecer
+      const corrigido = mt32vCorrigir(txt);
+      if(corrigido !== norm(txt)){
+        let ok = mt32vLegadoReconhece(corrigido);
+        try{ if(!ok && typeof maInterpret === 'function' && maInterpret(corrigido)) ok = true; }catch(e){}
+        try{ if(!ok && typeof MT31 !== 'undefined' && MT31.intencao(corrigido)) ok = true; }catch(e){}
+        if(ok){ inp.value = corrigido; return _ask0.apply(this, arguments); }
+      }
+      // 6) intenção conhecida com confiança alta → frase canônica pelo fluxo existente
+      if(interp.confianca === 'alta' && interp.candidatos[0] && interp.candidatos[0].pergunta){
+        inp.value = interp.candidatos[0].pergunta;
+        return _ask0.apply(this, arguments);
+      }
+      // 7) confiança média → desambiguação com botões; baixa → 3 comandos próximos
+      consumir();
+      if(interp.confianca === 'media'){
+        responderDireto('Quero acertar: você quis dizer qual destes?' +
+          botoesHtml(interp.candidatos.map(btnPergunta)));
+      } else {
+        try{ if(typeof logUnknownQuestion === 'function') logUnknownQuestion(txt); }catch(e){}
+        responderDireto('Essa eu ainda não sei responder — guardei sua pergunta para virar melhoria. Enquanto isso, um destes ajuda?' +
+          botoesHtml(interp.candidatos.map(btnPergunta)));
+      }
+    };
+    window.maAskText = maAskText;
+  }
+
+  // ----- acabamento do chat: avatar V, chips sem emoji-ícone, chips novos, botão ouvir -----
+  function posProcessoChat(){
+    try{
+      const box = $('modal-inner'); if(!box) return;
+      box.querySelectorAll('div').forEach(d => {
+        if(d.children.length === 0 && d.textContent.trim() === 'M' && d.style.borderRadius === '50%') d.textContent = 'V';
+      });
+      const sugs = $('ma-sugs');
+      if(sugs){
+        sugs.querySelectorAll('button').forEach(b => {
+          const limpo = b.textContent.replace(/^[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\s]+/u, '').trim();
+          if(limpo && limpo !== b.textContent) b.textContent = limpo;
+        });
+        if(pendente32 && !sugs.querySelector('.v32-chip-sim')){
+          sugs.insertAdjacentHTML('afterbegin',
+            `<button class="btn btn-ghost v32-chip-sim" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="vetor32Sim()">Sim, pode fazer</button>` +
+            `<button class="btn btn-ghost v32-chip-sim" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0" onclick="vetor32Nao()">Não, deixa assim</button>`);
+        }
+        if(!sugs.querySelector('.v32-chip')){
+          sugs.insertAdjacentHTML('afterbegin',
+            `<button class="btn btn-ghost v32-chip" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="vetor32Acao('resumo')">Resumo da semana</button>` +
+            `<button class="btn btn-ghost v32-chip" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="vetor32SemanaCorrida()">Semana de corrida</button>`);
+        }
+      }
+      if('speechSynthesis' in window){
+        const th = $('ma-thread');
+        if(th) th.querySelectorAll('div[style*="tint-primary"]').forEach(bolha => {
+          if(bolha.querySelector('.v32-ouvir') || bolha.textContent.trim().length < 25) return;
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'v32-ouvir'; b.textContent = 'Ouvir';
+          b.setAttribute('aria-label', 'Ouvir esta resposta');
+          b.onclick = () => vetor32Ouvir(b);
+          bolha.appendChild(b);
+        });
+      }
+    }catch(e){}
+  }
+  if(typeof renderAssistant === 'function'){
+    const _render0 = renderAssistant;
+    renderAssistant = function(){ const r = _render0.apply(this, arguments); posProcessoChat(); return r; };
+    window.renderAssistant = renderAssistant;
+  }
+  if(typeof maRefreshThread === 'function'){
+    const _refresh0 = maRefreshThread;
+    maRefreshThread = function(){ const r = _refresh0.apply(this, arguments); posProcessoChat(); return r; };
+    window.maRefreshThread = maRefreshThread;
+  }
+
+  const css = document.createElement('style'); css.id = 'rc32-vetor-css';
+  css.textContent = `
+.v32-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.v32-btn{padding:8px 13px;font-size:12.5px;min-height:38px;border-color:var(--primary)}
+.v32-ouvir{display:block;margin-top:8px;padding:4px 10px;font-size:11.5px;font-weight:700;color:var(--primary-2,var(--primary));
+  border:1px solid var(--line-primary,var(--border));border-radius:999px;background:transparent;cursor:pointer;min-height:28px}`;
+  document.head.appendChild(css);
+
+  Object.assign(window, { vetor32Resumo, vetor32DadosResumo, vetor32Acao, vetor32Sim, vetor32Nao,
+    vetor32SerieEscolher, vetor32DesfazerSerie, vetor32DesfazerPular, vetor32ReativarEAbrir,
+    vetor32Ouvir, vetor32AbrirTreinoHoje, vetor32SemanaCorrida, vetor32CtxExercicio,
+    vetor32Memoria, vetor32Lembrar });
+})();
+// ============================================================================================
+// RC 32 (parte C) — TREINO ADAPTATIVO + ONBOARDING HONESTO (superfície).
+//
+// O núcleo puro (divisões, volume, deload/retomada, incrementos, mapeamentos) vive no app.js
+// como MT32T e é usado por generatePlan/buildLiftExercises. Aqui fica só a entrada do aluno:
+//   1. Setup: opção 2 dias/semana (corpo inteiro A/B), divisão alternativa 4/5 dias como
+//      ESCOLHA (Superior/Inferior 2x; UL+Empurrar/Puxar/Pernas), ênfase em pernas e glúteos
+//      como preferência declarada de qualquer pessoa, e os mapeamentos do questionário
+//      explicados na tela (pré-selecionado ≠ reperguntado).
+//   2. Questionário: para que servem sexo, altura e WhatsApp (contato, não muda treino).
+//   3. Treinos/Plano: cartão de volume autorregulado (proposta com motivo, Aceitar/Recusar),
+//      deload real e retomada após 10+ dias — sempre com confirmação, estado gravado no
+//      setup, séries reduzidas de fato no plano e caminho de volta visível.
+// Nada aqui troca plano, divisão ou volume silenciosamente. As opções injetadas usam a classe
+// .rc32-opt (não .opt) para não deslocar o retrato de padrões do cadastro em etapas, que
+// conta os .opt por índice; a leitura (readOpt) e o pré-preenchimento já conhecem a classe.
+// ============================================================================================
+(function(){
+  if(typeof MT32T === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
+  const DIA = 86400000;
+
+  // ---------- estilo escopado (temas claro/escuro pelas variáveis existentes) ----------
+  if(!document.getElementById('rc32-css')){
+    const st = document.createElement('style'); st.id = 'rc32-css';
+    st.textContent = `
+.rc32-opt{padding:14px 10px;border-radius:12px;border:1px solid var(--border);background:var(--surface);text-align:center;font-size:14px;font-weight:600;transition:.15s;cursor:pointer}
+.rc32-opt:hover{border-color:var(--primary)}
+.rc32-opt.on{border-color:var(--primary);background:var(--tint-primary);color:var(--primary-2)}
+.rc32-opt.rc32-off{opacity:.38;pointer-events:none}
+.rc32-campo{margin-bottom:12px}
+.rc32-campo>label{display:block;font-size:12px;color:var(--text-dim);font-weight:700;letter-spacing:.5px;margin-bottom:6px;text-transform:uppercase}
+.rc32-nota{font-size:12px;color:var(--text-mute);line-height:1.5;margin-top:6px}
+.rc32-card{border:1px solid var(--line-primary,var(--border));background:var(--tint-primary,var(--surface-2));border-radius:16px;padding:14px;margin:12px 0}
+.rc32-card h3{margin:0 0 6px;font-size:15px}
+.rc32-card p{margin:0 0 8px;font-size:13px;line-height:1.55;color:var(--text)}
+.rc32-card .rc32-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.rc32-card .rc32-acoes .btn{flex:1;min-height:44px}
+.rc32-linha{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:13px}
+.rc32-linha:last-child{border-bottom:0}`;
+    document.head.appendChild(st);
+  }
+
+  const modLift = () => (typeof state !== 'undefined' && state.modules && state.modules.lift) || null;
+  const ehMusculacao = mod => !!(mod && mod.plan && mod.setup && (!mod.setup.modalidade || mod.setup.modalidade === 'musculacao'));
+  const fmtData = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
+
+  // ==========================================================================
+  // SETUP — injeção das escolhas novas
+  // ==========================================================================
+  function optHtml(val, txt){ return `<div class="rc32-opt" data-val="${val}" role="button" tabindex="0">${txt}</div>`; }
+  function injetaSetup(){
+    const dias = document.getElementById('lift-days');
+    if(dias && !dias.querySelector('.rc32-opt[data-val="2"]')){
+      dias.insertAdjacentHTML('afterbegin', optHtml('2', '2 dias'));
+      const campo = dias.closest('.field');
+      if(campo && !document.getElementById('rc32-dias-nota')){
+        campo.insertAdjacentHTML('beforeend', '<div class="rc32-nota" id="rc32-dias-nota"></div>');
+      }
+    }
+    const wrapDias = document.getElementById('lift-week-days-wrap');
+    if(wrapDias && !document.getElementById('lift-split')){
+      wrapDias.insertAdjacentHTML('afterend', `
+        <div class="rc32-campo" data-wz="3" id="rc32-split-campo">
+          <label>Divisão do treino</label>
+          <div class="radio-grid" id="lift-split">
+            ${optHtml('padrao', 'Clássica')}
+            ${optHtml('upperlower', 'Superior / Inferior (2x)')}
+            ${optHtml('ulppl', 'Superior/Inferior + Empurrar/Puxar/Pernas')}
+          </div>
+          <div class="rc32-nota" id="rc32-split-nota"></div>
+        </div>`);
+    }
+    const prio = document.getElementById('lift-prio');
+    if(prio && !document.getElementById('lift-enfase')){
+      const campo = prio.closest('.field');
+      if(campo) campo.insertAdjacentHTML('afterend', `
+        <div class="rc32-campo" data-wz="4" id="rc32-enfase-campo">
+          <label>Ênfase em pernas e glúteos?</label>
+          <div class="radio-grid" id="lift-enfase">
+            ${optHtml('nao', 'Sem ênfase')}
+            ${optHtml('sim', 'Sim, ênfase em pernas e glúteos')}
+          </div>
+          <div class="rc32-nota">Preferência sua, seja quem for: pernas e glúteos abrem o treino do dia (quando você está mais descansado) e ganham volume na semana. Sem isso, o plano distribui igual para todos os grupos.</div>
+        </div>`);
+      if(!document.querySelector('#lift-enfase .rc32-opt.on')){
+        const nao = document.querySelector('#lift-enfase .rc32-opt[data-val="nao"]');
+        if(nao) nao.classList.add('on');
+      }
+    }
+    if(!document.querySelector('#lift-split .rc32-opt.on')){
+      const pad = document.querySelector('#lift-split .rc32-opt[data-val="padrao"]');
+      if(pad) pad.classList.add('on');
+    }
+    // explicações do pré-preenchimento (objetivo/nível vindos do questionário)
+    const goal = document.getElementById('lift-goal');
+    if(goal && !document.getElementById('rc32-obj-nota')){
+      const campo = goal.closest('.field');
+      if(campo) campo.insertAdjacentHTML('beforeend', '<div class="rc32-nota" id="rc32-obj-nota"></div>');
+    }
+    const level = document.getElementById('lift-level');
+    if(level && !document.getElementById('rc32-nivel-nota')){
+      const campo = level.closest('.field');
+      if(campo) campo.insertAdjacentHTML('beforeend', '<div class="rc32-nota" id="rc32-nivel-nota"></div>');
+    }
+    ligaSetup();
+  }
+
+  function sincronizaSetup(){
+    const diasG = document.getElementById('lift-days'); if(!diasG) return;
+    const modalidade = (typeof readOpt === 'function' && readOpt('lift-modalidade')) || 'musculacao';
+    const musc = modalidade === 'musculacao';
+    let dias = parseInt(typeof readOpt === 'function' ? readOpt('lift-days') : 4) || 4;
+    const opt2 = diasG.querySelector('.rc32-opt[data-val="2"]');
+    if(opt2) opt2.classList.toggle('rc32-off', !musc);
+    // calistenia/híbrido têm divisões próprias a partir de 3 dias: 2 dias é da musculação.
+    // Se a modalidade mudou com 2 dias marcado, volta para 3 e avisa (nunca em silêncio).
+    if(!musc && dias === 2){
+      const tres = diasG.querySelector('.opt[data-val="3"]');
+      if(tres) tres.click();
+      dias = 3;
+      if(typeof toast === 'function') toast('Calistenia e Híbrido começam em 3 dias/semana. O plano de 2 dias (corpo inteiro) é da Musculação.', 4200);
+    }
+    const notaDias = document.getElementById('rc32-dias-nota');
+    if(notaDias){
+      notaDias.textContent = !musc
+        ? 'Calistenia e Híbrido: de 3 a 6 dias. O plano de 2 dias/semana (corpo inteiro A/B) fica na Musculação.'
+        : dias === 2
+          ? '2 dias = corpo inteiro A/B: pernas nos dois dias, empurrar num dia e puxar no outro. Pouco tempo, frequência 2x em tudo — ótimo para quem só tem dois dias.'
+          : dias === 3
+            ? 'Com folga entre os dias, cada grupo grande treina 2x na semana (Superior · Inferior · Corpo inteiro). Dias seguidos usam a divisão clássica, que respeita a recuperação.'
+            : '';
+    }
+    // divisão alternativa só onde existe: 4 dias (upper/lower) e 5 dias (UL+PPL), na musculação
+    const campoSplit = document.getElementById('rc32-split-campo');
+    if(campoSplit){
+      const mostra = musc && (dias === 4 || dias === 5);
+      campoSplit.style.display = mostra ? '' : 'none';
+      const ul = campoSplit.querySelector('.rc32-opt[data-val="upperlower"]');
+      const ulppl = campoSplit.querySelector('.rc32-opt[data-val="ulppl"]');
+      if(ul) ul.style.display = dias === 4 ? '' : 'none';
+      if(ulppl) ulppl.style.display = dias === 5 ? '' : 'none';
+      const sel = typeof readOpt === 'function' ? readOpt('lift-split') : 'padrao';
+      if((dias === 4 && sel === 'ulppl') || (dias === 5 && sel === 'upperlower') || !mostra){
+        campoSplit.querySelectorAll('.rc32-opt').forEach(o => o.classList.toggle('on', o.dataset.val === 'padrao'));
+      }
+      const nota = document.getElementById('rc32-split-nota');
+      if(nota) nota.textContent = dias === 4
+        ? 'Clássica: um grupo principal por dia, 1x na semana. Superior/Inferior: cada grupo 2x na semana, com menos exercícios por dia — costuma render mais para quem já treina há alguns meses. Você escolhe; dá para trocar depois em Meu plano.'
+        : 'Clássica: um grupo principal por dia. Superior/Inferior + Empurrar/Puxar/Pernas: peito, costas e pernas treinam 2x na semana. Você escolhe; dá para trocar depois em Meu plano.';
+    }
+    const campoEnfase = document.getElementById('rc32-enfase-campo');
+    if(campoEnfase) campoEnfase.style.display = musc ? '' : 'none';
+    // mapeamentos do questionário, explicados (pré-selecionado, confirma ou troca)
+    const p = (typeof state !== 'undefined' && state.user && state.user.profile) || null;
+    const notaObj = document.getElementById('rc32-obj-nota');
+    if(notaObj){
+      const ob = p && MT32T.explicacaoObjetivo(p.goal);
+      notaObj.textContent = ob ? ob.texto : '';
+    }
+    const notaNivel = document.getElementById('rc32-nivel-nota');
+    if(notaNivel){
+      const nv = p && MT32T.explicacaoNivel(p.level);
+      notaNivel.textContent = nv ? nv.texto : '';
+    }
+  }
+
+  function ligaSetup(){
+    ['lift-days', 'lift-modalidade', 'lift-split', 'lift-enfase'].forEach(id => {
+      const g = document.getElementById(id);
+      if(!g || g._rc32Bound) return;
+      g._rc32Bound = true;
+      g.addEventListener('click', ev => {
+        const o = ev.target.closest && ev.target.closest('.rc32-opt');
+        if(o && !o.classList.contains('rc32-off')){
+          g.querySelectorAll('.opt:not(.opt-multi), .rc32-opt').forEach(x => x.classList.remove('on'));
+          o.classList.add('on');
+          if(id === 'lift-days'){
+            const dg = document.getElementById('lift-days');
+            if(dg && dg._mtUpdate) dg._mtUpdate();
+            if(typeof updateLevelHint === 'function') setTimeout(updateLevelHint, 30);
+          }
+        }
+        setTimeout(sincronizaSetup, 30);
+      });
+    });
+  }
+
+  // ==========================================================================
+  // QUESTIONÁRIO — para que serve cada dado
+  // ==========================================================================
+  function injetaQuiz(){
+    const poe = (idCampo, idNota, texto) => {
+      const el = document.getElementById(idCampo);
+      if(!el || document.getElementById(idNota)) return;
+      const campo = el.closest('.field'); if(!campo) return;
+      campo.insertAdjacentHTML('beforeend', `<div class="rc32-nota" id="${idNota}">${esc(texto)}</div>`);
+    };
+    poe('q-sex', 'rc32-sex-nota', MT32T.PARA_QUE_SERVE.sexo);
+    poe('q-height', 'rc32-altura-nota', MT32T.PARA_QUE_SERVE.altura);
+    poe('q-whats', 'rc32-whats-nota', MT32T.PARA_QUE_SERVE.whatsapp);
+    poe('q-goal', 'rc32-goal-nota', '');
+    poe('q-level', 'rc32-qnivel-nota', '');
+    const atualiza = () => {
+      const g = typeof readOpt === 'function' ? readOpt('q-goal') : null;
+      const ob = MT32T.explicacaoObjetivo(g);
+      const elG = document.getElementById('rc32-goal-nota');
+      if(elG) elG.textContent = ob
+        ? `No plano de musculação, isso parte como ${ob.rotulo} — já vem pré-selecionado no setup, você só confirma ou troca.`
+        : '';
+      const l = typeof readOpt === 'function' ? readOpt('q-level') : null;
+      const nv = MT32T.explicacaoNivel(l);
+      const elL = document.getElementById('rc32-qnivel-nota');
+      if(elL) elL.textContent = nv ? `No setup do treino, isso parte como ${nv.rotulo} — pré-selecionado, sem responder de novo.` : '';
+    };
+    ['q-goal', 'q-level'].forEach(id => {
+      const g = document.getElementById(id);
+      if(g && !g._rc32Bound){ g._rc32Bound = true; g.addEventListener('click', () => setTimeout(atualiza, 30)); }
+    });
+    atualiza();
+  }
+
+  // ==========================================================================
+  // VOLUME / DELOAD / RETOMADA — proposta, aceite, recusa, volta
+  // ==========================================================================
+  function progressaoCargas(){
+    let subiram = 0;
+    try{
+      Object.values(state.progress || {}).forEach(arr => {
+        const logs = (arr || []).filter(x => x && x.sets && x.sets.length).sort((a, b) => a.date - b.date);
+        if(logs.length < 3) return;
+        const ult = logs[logs.length - 1];
+        if(Date.now() - ult.date > 28 * DIA) return;
+        const peso = l => Math.max(...l.sets.map(s => +s.peso || 0));
+        if(peso(ult) > peso(logs[logs.length - 3]) && peso(logs[logs.length - 3]) > 0) subiram++;
+      });
+    }catch(e){}
+    return { subiram };
+  }
+  function propostaAtual(mod){
+    return MT32T.propostaVolume({
+      history: mod.history || [], setup: mod.setup, agora: Date.now(),
+      diasPlano: +mod.setup.days || 4, progressao: progressaoCargas()
+    });
+  }
+  function reaplicaERenderiza(msg){
+    const mod = modLift(); if(!mod) return;
+    try{ if(typeof regenLiftExercises === 'function') regenLiftExercises(); }catch(e){ console.log('rc32 regen:', e); }
+    if(typeof saveData === 'function') saveData();
+    if(msg && typeof toast === 'function') toast(msg, 4200);
+    const tab = (state.ui && state.ui.tab) || 'sessions';
+    if(typeof goTab === 'function') goTab(tab === 'plan' ? 'plan' : 'sessions');
+  }
+
+  window.rc32AceitarVolume = function(){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    const prop = propostaAtual(mod);
+    if(!prop.delta){ if(typeof toast === 'function') toast('Sem proposta de volume no momento.'); return; }
+    mod.setup = MT32T.aplicarProposta(mod.setup, prop);
+    reaplicaERenderiza(prop.delta > 0
+      ? `Volume aceito: +1 série por exercício em ${prop.grupos.join(' e ')}. O plano já reflete.`
+      : `Volume aceito: −1 série por exercício em ${prop.grupos.join(', ')}. Recuperar também é progredir.`);
+  };
+  window.rc32RecusarVolume = function(){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    mod.setup = MT32T.recusarProposta(mod.setup);
+    if(typeof saveData === 'function') saveData();
+    if(typeof toast === 'function') toast('Tudo bem — volume mantido. Não proponho de novo por 14 dias.');
+    reaplicaERenderiza(null);
+  };
+  window.rc32ZerarVolume = function(){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    mod.setup = MT32T.zerarVolume(mod.setup);
+    reaplicaERenderiza('Ajustes de volume removidos: séries de volta ao padrão do seu nível e objetivo.');
+  };
+  window.rc32AtivarLeve = function(tipo){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    mod.setup = MT32T.ativarLeve(mod.setup, tipo === 'retomada' ? 'retomada' : 'deload');
+    reaplicaERenderiza(tipo === 'retomada'
+      ? 'Semana de retomada ativa: 1 série a menos por exercício por 7 dias. Dá para encerrar quando quiser, em Treinos ou Meu plano.'
+      : 'Semana leve (deload) ativa: 1 série a menos por exercício por 7 dias, já no plano. Dá para encerrar quando quiser.');
+  };
+  window.rc32RecusarLeve = function(tipo){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    if(tipo === 'retomada') mod.setup.retomadaRecusadaEm = Date.now();
+    else mod.setup.deloadRecusadaEm = Date.now();
+    if(typeof saveData === 'function') saveData();
+    if(typeof toast === 'function') toast('Combinado — plano mantido como está.');
+    reaplicaERenderiza(null);
+  };
+  window.rc32EncerrarLeve = function(){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    mod.setup = MT32T.encerrarLeve(mod.setup);
+    reaplicaERenderiza('Semana leve encerrada: séries de volta ao volume normal.');
+  };
+  window.rc32TrocarDivisao = function(val){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    const dias = +mod.setup.days || 4;
+    const aplicar = () => {
+      if(dias === 4) mod.setup.split4 = val === 'upperlower' ? 'upperlower' : undefined;
+      if(dias === 5) mod.setup.split5 = val === 'ulppl' ? 'ulppl' : undefined;
+      mod.plan = generatePlan('lift', mod.setup);
+      reaplicaERenderiza(`Divisão trocada: ${MT32T.nomeDivisao(mod.setup)}. Histórico mantido.`);
+    };
+    if(typeof appConfirm === 'function'){
+      appConfirm('Trocar a divisão remonta os treinos da semana (exercícios fixados manualmente podem sair). Seu histórico, cargas e volume aceito ficam. Continuar?',
+        aplicar, { title:'Trocar divisão?', okLabel:'Trocar' });
+    } else aplicar();
+  };
+  window.rc32AlternarEnfase = function(){
+    const mod = modLift(); if(!ehMusculacao(mod)) return;
+    const ligar = !mod.setup.enfaseInferiores;
+    const aplicar = () => {
+      mod.setup.enfaseInferiores = ligar ? true : undefined;
+      mod.plan = generatePlan('lift', mod.setup);
+      reaplicaERenderiza(ligar
+        ? 'Ênfase em pernas e glúteos ligada: abrem o treino e ganham volume.'
+        : 'Ênfase desligada: volume distribuído igual entre os grupos.');
+    };
+    if(typeof appConfirm === 'function'){
+      appConfirm((ligar ? 'Ligar' : 'Desligar') + ' a ênfase remonta os treinos da semana (exercícios fixados manualmente podem sair). Histórico e cargas ficam. Continuar?',
+        aplicar, { title:'Ênfase em pernas e glúteos', okLabel: ligar ? 'Ligar ênfase' : 'Desligar' });
+    } else aplicar();
+  };
+
+  // cartão acionável (Treinos) — só aparece quando há decisão ou estado ativo
+  function cartaoAcaoHtml(mod){
+    const setup = mod.setup, agora = Date.now();
+    const leve = MT32T.modoLeve(setup, agora);
+    if(leve){
+      const nome = leve.tipo === 'deload' ? 'Semana leve (deload) ativa' : 'Semana de retomada ativa';
+      return `<div class="rc32-card"><h3>${nome}</h3>
+        <p>As séries do plano estão reduzidas de verdade (1 a menos por exercício) até <b>${fmtData(leve.ate)}</b>. É parte do treino: o corpo consolida os ganhos agora.</p>
+        <div class="rc32-acoes"><button type="button" class="btn btn-ghost" onclick="rc32EncerrarLeve()">Encerrar e voltar ao volume normal</button></div></div>`;
+    }
+    const leveVencida = Math.max(+setup.deloadAte || 0, +setup.retomadaAte || 0);
+    if(leveVencida && leveVencida <= agora){
+      return `<div class="rc32-card"><h3>Sua semana leve terminou</h3>
+        <p>Se as séries ainda estiverem reduzidas na ficha, toque para restaurar o volume normal agora.</p>
+        <div class="rc32-acoes"><button type="button" class="btn btn-primary" onclick="rc32EncerrarLeve()">Voltar ao volume normal</button></div></div>`;
+    }
+    const ret = MT32T.retomada(mod.history || [], agora);
+    if(ret.propor && !(+setup.retomadaRecusadaEm > ret.ultimoEm)){
+      return `<div class="rc32-card"><h3>Bem-vindo(a) de volta — ${ret.diasSemTreinar} dias sem musculação</h3>
+        <p>Depois de uma pausa assim, a primeira semana rende mais com volume reduzido: proponho <b>1 série a menos por exercício por 7 dias</b>, e depois o plano volta sozinho ao normal. Você confirma ou recusa.</p>
+        <div class="rc32-acoes">
+          <button type="button" class="btn btn-primary" onclick="rc32AtivarLeve('retomada')">Aceitar semana de retomada</button>
+          <button type="button" class="btn btn-ghost" onclick="rc32RecusarLeve('retomada')">Agora não</button>
+        </div></div>`;
+    }
+    const cic = (typeof cicloAtual === 'function') ? cicloAtual() : null;
+    if(cic && cic.nome === 'Deload' && !(+setup.deloadRecusadaEm && agora - setup.deloadRecusadaEm < 14 * DIA)){
+      return `<div class="rc32-card"><h3>Semana de recuperação do ciclo (deload)</h3>
+        <p>Você fechou 3 semanas de carga. Proponho aplicar o deload de verdade: <b>1 série a menos por exercício por 7 dias</b>, já refletido na ficha — e reversível quando quiser. Sem aceitar, nada muda.</p>
+        <div class="rc32-acoes">
+          <button type="button" class="btn btn-primary" onclick="rc32AtivarLeve('deload')">Aceitar semana leve</button>
+          <button type="button" class="btn btn-ghost" onclick="rc32RecusarLeve('deload')">Agora não</button>
+        </div></div>`;
+    }
+    const prop = propostaAtual(mod);
+    if(prop.delta){
+      return `<div class="rc32-card"><h3>${prop.delta > 0 ? 'Cabe mais volume' : 'Vale aliviar o volume'}</h3>
+        <p>${esc(prop.motivo)}</p>
+        <div class="rc32-acoes">
+          <button type="button" class="btn btn-primary" onclick="rc32AceitarVolume()">Aceitar (${prop.delta > 0 ? '+1' : '−1'} série em ${esc(prop.grupos.join(', '))})</button>
+          <button type="button" class="btn btn-ghost" onclick="rc32RecusarVolume()">Recusar</button>
+        </div></div>`;
+    }
+    return '';
+  }
+
+  // cartão completo (Meu plano): estado atual + controles
+  function cartaoPlanoHtml(mod){
+    const setup = mod.setup;
+    const ajustes = Object.entries(setup.volumeAjuste || {}).filter(([, v]) => v);
+    const prop = propostaAtual(mod);
+    const dias = +setup.days || 4;
+    const alt = dias === 4 ? { val:'upperlower', rot:'Superior/Inferior (2x)', atual: setup.split4 === 'upperlower' }
+      : dias === 5 ? { val:'ulppl', rot:'Superior/Inferior + Empurrar/Puxar/Pernas', atual: setup.split5 === 'ulppl' } : null;
+    return `<div class="rc32-card"><h3>Divisão e volume</h3>
+      <div class="rc32-linha"><span>Divisão atual</span><b>${esc(MT32T.nomeDivisao(setup))}</b></div>
+      <div class="rc32-linha"><span>Ênfase em pernas e glúteos</span><b>${setup.enfaseInferiores ? 'Ligada' : 'Desligada'}</b></div>
+      <div class="rc32-linha"><span>Ajuste de volume aceito</span><b>${ajustes.length ? ajustes.map(([g, v]) => `${esc(g)} ${v > 0 ? '+' : ''}${v}`).join(' · ') : 'Nenhum (padrão do nível)'}</b></div>
+      ${prop.delta ? '' : `<p style="margin-top:8px">${esc(prop.motivo)}</p>`}
+      <div class="rc32-acoes">
+        ${alt ? `<button type="button" class="btn btn-ghost" onclick="rc32TrocarDivisao('${alt.atual ? 'padrao' : alt.val}')">${alt.atual ? 'Voltar à divisão clássica' : 'Trocar para ' + alt.rot}</button>` : ''}
+        <button type="button" class="btn btn-ghost" onclick="rc32AlternarEnfase()">${setup.enfaseInferiores ? 'Desligar ênfase' : 'Ligar ênfase em pernas e glúteos'}</button>
+      </div>
+      <div class="rc32-acoes">
+        ${ajustes.length ? '<button type="button" class="btn btn-ghost" onclick="rc32ZerarVolume()">Zerar ajuste de volume</button>' : ''}
+        ${MT32T.modoLeve(setup) ? '' : '<button type="button" class="btn btn-ghost" onclick="rc32AtivarLeve(\'deload\')">Fazer semana leve (deload)</button>'}
+      </div></div>`;
+  }
+
+  function poeCartao(idAncora, html, depois){
+    const ancora = document.getElementById(idAncora); if(!ancora) return;
+    let box = document.getElementById('rc32-cartao-' + idAncora);
+    if(!box){
+      box = document.createElement('div'); box.id = 'rc32-cartao-' + idAncora;
+      if(depois && ancora.nextSibling) ancora.parentNode.insertBefore(box, ancora.nextSibling);
+      else ancora.parentNode.insertBefore(box, ancora);
+    }
+    box.innerHTML = html;
+  }
+
+  // ==========================================================================
+  // GANCHOS
+  // ==========================================================================
+  if(typeof mtGancho === 'function'){
+    // injeta ANTES de abrir o setup (o pré-preenchimento do app.js já encontra as opções)
+    mtGancho('openSetupScreen', { antes(m){ if(m === 'lift'){ injetaSetup(); } },
+                                  depois(m){ if(m === 'lift') setTimeout(sincronizaSetup, 40); } });
+    mtGancho('showScreen', { depois(id){
+      if(id === 'scr-quiz') injetaQuiz();
+      if(id === 'scr-setup-lift'){ injetaSetup(); setTimeout(sincronizaSetup, 40); }
+    } });
+    mtGancho('renderSessions', { depois(){
+      const mod = modLift();
+      const html = (ehMusculacao(mod) && state.active === 'lift') ? cartaoAcaoHtml(mod) : '';
+      poeCartao('sess-prestart', html, true);
+    } });
+    mtGancho('renderPlan', { depois(){
+      const mod = modLift();
+      if(!ehMusculacao(mod) || state.active !== 'lift'){ poeCartao('plan-details', '', true); return; }
+      poeCartao('plan-details', cartaoAcaoHtml(mod) + cartaoPlanoHtml(mod), true);
+    } });
+    // logout: as opções injetadas voltam ao padrão (o cadastro restaura as .opt dele)
+    mtGancho('doLogout', { depois(){
+      document.querySelectorAll('#lift-days .rc32-opt').forEach(o => o.classList.remove('on'));
+      document.querySelectorAll('#lift-split .rc32-opt').forEach(o => o.classList.toggle('on', o.dataset.val === 'padrao'));
+      document.querySelectorAll('#lift-enfase .rc32-opt').forEach(o => o.classList.toggle('on', o.dataset.val === 'nao'));
+    } });
+  }
+  // telas já estão no DOM: injeta uma vez (os ganchos mantêm sincronizado depois)
+  try{ injetaSetup(); injetaQuiz(); sincronizaSetup(); }catch(e){ console.log('rc32-c:', e); }
+})();
+// ============================================================================================
+// RC 32 (parte D) — HOME ENXUTA + VISUAL: padrão novo para quem nunca personalizou
+// (saudação + treino de hoje + semana + 1 cartão do Vetor; o resto recolhido atrás de
+// "ver mais"), botão da semana de corrida na aba Treinos, lembrete espaçado de foto de
+// evolução, lembrete do treino remarcado, FAB que não cobre o CTA e encolhe durante o
+// treino, e escala tipográfica/raios mais fechada numa camada escopada (temas intactos).
+//
+// Quem já personalizou (ocultou/mostrou blocos, ordem própria, modo essencial/completo)
+// mantém a tela exatamente como salvou — a decisão é pura e testável:
+// MT32_VETOR.homeEnxuta(state) em 99999-rc32-b-vetor.js.
+// O cartão do Vetor da RC31 (#vetor-card, só aparecia com observação) é substituído por
+// este, que inclui a observação quando existe — dois cartões do mesmo treinador, não.
+// ============================================================================================
+(function(){
+  if(typeof document === 'undefined') return;
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  function uid(){ try{ return (typeof uidDados === 'function' && uidDados()) || ''; }catch(e){ return ''; } }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+
+  // ---------- cartão do Vetor na Home (1 só, dispensável por 7 dias) ----------
+  function vetorCardHome32(){
+    try{
+      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
+      const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
+      const dispensado = +lsGet('mt_vetor_card32_' + uid()) || 0;
+      let card = document.getElementById('rc32-vetor-card');
+      if(dispensado && Date.now() - dispensado < 7 * 86400000){ if(card) card.remove(); return; }
+      // texto: prontidão real > observação do histórico > resumo curto. Sem dado inventado.
+      let linha = 'Seu treinador no aparelho: pergunte, registre por texto (“supino 40 por 10”) ou peça o resumo da semana.';
+      try{
+        const P = typeof mtProntidao === 'function' ? mtProntidao() : null;
+        const A = (typeof MT31 !== 'undefined' && typeof mtHist === 'function') ? MT31.analisar(mtHist()) : null;
+        const obs = A && (A.observacoes || [])[0];
+        if(P && P.tem) linha = `Prontidão de hoje: <b>${esc(P.titulo.toLowerCase())}</b>. ${esc(P.txt)}`;
+        else if(obs) linha = esc(obs.txt);
+        else if(typeof vetor32DadosResumo === 'function'){
+          const R = vetor32DadosResumo();
+          if(R.total) linha = `Semana: <b>${R.dias7} dia(s) ativo(s)</b>, consistência de ${R.consistencia}% em 28 dias. Toque em “Resumo da semana” para conquista e ajuste.`;
+        }
+      }catch(e){}
+      if(!card){
+        card = document.createElement('div');
+        card.id = 'rc32-vetor-card'; card.className = 'card rc32-vetor-card';
+        wrap.appendChild(card);
+      }
+      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span>
+          <b>Vetor</b><button type="button" class="rc32-x" aria-label="Dispensar por uma semana">✕</button></div>
+        <p>${linha}</p>
+        <div class="rc32-vetor-btns">
+          <button type="button" class="btn btn-ghost" onclick="openAssistant()">Conversar</button>
+          <button type="button" class="btn btn-ghost" onclick="vetor32Resumo()">Resumo da semana</button>
+          <button type="button" class="btn btn-ghost" onclick="vetor32SemanaCorrida()">Semana de corrida</button>
+        </div>`;
+      card.querySelector('.rc32-x').onclick = () => { lsSet('mt_vetor_card32_' + uid(), String(Date.now())); card.remove(); };
+    }catch(e){}
+  }
+
+  // ---------- lembrete do treino remarcado pelo Vetor (fecha o ciclo do "remarcar") ----------
+  function remarcarLembreteHome(){
+    try{
+      const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
+      let card = document.getElementById('rc32-remarcado');
+      const marca = state.ui && state.ui.vetorRemarcado;
+      const hoje = new Date();
+      const hojeStr = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2,'0') + '-' + String(hoje.getDate()).padStart(2,'0');
+      if(!marca || marca.para !== hojeStr){ if(card) card.remove(); return; }
+      if(!card){
+        card = document.createElement('div');
+        card.id = 'rc32-remarcado'; card.className = 'card rc32-vetor-card';
+        wrap.appendChild(card);
+      }
+      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span><b>Vetor</b></div>
+        <p>Você remarcou o treino de ontem para hoje. O treino do plano de hoje continua valendo — quer abrir?</p>
+        <div class="rc32-vetor-btns">
+          <button type="button" class="btn btn-ghost" onclick="vetor32AbrirTreinoHoje()">Abrir o treino de hoje</button>
+          <button type="button" class="btn btn-ghost" id="rc32-remarcado-x">Dispensar</button>
+        </div>`;
+      card.querySelector('#rc32-remarcado-x').onclick = () => {
+        try{ delete state.ui.vetorRemarcado; if(typeof saveData === 'function') saveData(); }catch(e){}
+        card.remove();
+      };
+    }catch(e){}
+  }
+
+  // ---------- lembrete espaçado de foto de evolução (60+ dias, dispensável 30 dias) ----------
+  let _fotoChecando = false;
+  function fotoLembreteHome(){
+    try{
+      if(_fotoChecando || typeof fotoListar !== 'function') return;
+      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
+      if(document.getElementById('rc32-foto-card')) return;
+      _fotoChecando = true;
+      fotoListar().then(lista => {
+        _fotoChecando = false;
+        const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
+        if(document.getElementById('rc32-foto-card')) return;
+        const ultima = lista && lista.length ? Math.max(...lista.map(f => +f.data || 0)) : 0;
+        let primeiro = 0;
+        try{
+          const hist = typeof mtHist === 'function' ? mtHist() : [];
+          if(hist.length) primeiro = Math.min(...hist.map(x => +x.at || Infinity));
+          const criados = ['lift','run'].map(m => (state.modules[m] || {}).createdAt).filter(Boolean);
+          if(criados.length) primeiro = primeiro ? Math.min(primeiro, ...criados) : Math.min(...criados);
+        }catch(e){}
+        const decisao = (typeof MT32_VETOR !== 'undefined')
+          ? MT32_VETOR.fotoLembrete(ultima || null, primeiro || null, Date.now(),
+              +lsGet('mt_vetor_foto_' + uid()) || null)
+          : { mostrar:false };
+        if(!decisao.mostrar) return;
+        const card = document.createElement('div');
+        card.id = 'rc32-foto-card'; card.className = 'card rc32-vetor-card';
+        card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span>
+            <b>Vetor</b><button type="button" class="rc32-x" aria-label="Dispensar por 30 dias">✕</button></div>
+          <p>${decisao.motivo === 'foto-antiga'
+            ? `Sua última foto de evolução foi há <b>${decisao.dias} dias</b>. Uma nova, no mesmo local e luz, mostra o que a balança não mostra.`
+            : 'Você treina há um bom tempo e ainda não tem foto de evolução. A primeira foto é a que mais vale depois.'}
+            As fotos ficam só neste aparelho.</p>
+          <div class="rc32-vetor-btns">
+            <button type="button" class="btn btn-ghost" onclick="openFotos()">Fotos de evolução</button>
+          </div>`;
+        wrap.appendChild(card);
+        card.querySelector('.rc32-x').onclick = () => { lsSet('mt_vetor_foto_' + uid(), String(Date.now())); card.remove(); };
+      }).catch(() => { _fotoChecando = false; });
+    }catch(e){ _fotoChecando = false; }
+  }
+
+  // ---------- Home enxuta para quem nunca personalizou ----------
+  function homeEnxutaAplica(){
+    try{
+      const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
+      const enxuta = typeof MT32_VETOR !== 'undefined' && MT32_VETOR.homeEnxuta(state);
+      let btn = document.getElementById('rc32-ver-mais');
+      if(!enxuta){
+        wrap.classList.remove('rc32-enxuto');
+        if(btn) btn.remove();
+        return;
+      }
+      const expandido = lsGet('mt_home_expandido_' + uid()) === '1';
+      wrap.classList.toggle('rc32-enxuto', !expandido);
+      if(!btn){
+        btn = document.createElement('button');
+        btn.type = 'button'; btn.id = 'rc32-ver-mais'; btn.className = 'btn btn-ghost btn-block rc32-ver-mais';
+        wrap.appendChild(btn);
+      }
+      btn.textContent = expandido ? 'Ver menos' : 'Ver mais da tela inicial';
+      btn.onclick = () => {
+        lsSet('mt_home_expandido_' + uid(), expandido ? '0' : '1');
+        homeEnxutaAplica();
+      };
+    }catch(e){}
+  }
+
+  // saudação sem emoji-ícone estrutural (o texto vem do app.js; aqui só sai o 👋 final)
+  function saudacaoSemEmoji(){
+    try{
+      ['home-hi','hero-hi'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el && el.textContent.includes('👋')) el.textContent = el.textContent.replace(/\s*👋\s*$/, '');
+      });
+    }catch(e){}
+  }
+
+  // ---------- botão semana de corrida na aba Treinos (sem duplicar a cada render) ----------
+  function semanaCorridaBotao(){
+    try{
+      const box = document.getElementById('sess-qlinks'); if(!box) return;
+      if(document.getElementById('rc32-semana-corrida')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'rc32-semana-corrida'; b.className = 'qlink';
+      b.innerHTML = '<span class="ql-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Semana de corrida';
+      b.onclick = () => { if(typeof vetor32SemanaCorrida === 'function') vetor32SemanaCorrida();
+        else if(typeof rc31SemanaCorrida === 'function') rc31SemanaCorrida(); };
+      box.appendChild(b);
+    }catch(e){}
+  }
+
+  // ---------- FAB: reduzido durante a execução do treino ----------
+  function fabEstado(){
+    try{
+      const fab = document.getElementById('ma-fab'); if(!fab) return;
+      let ativo = false;
+      try{ ativo = typeof treinoAtivo !== 'undefined' && !!treinoAtivo; }catch(e){}
+      fab.classList.toggle('rc32-fab-mini', ativo);
+      fab.setAttribute('aria-label', 'Vetor');
+      fab.setAttribute('title', 'Vetor');
+    }catch(e){}
+  }
+
+  if(typeof mtGancho === 'function'){
+    mtGancho('renderHome', { depois(){
+      saudacaoSemEmoji();
+      vetorCardHome32();
+      remarcarLembreteHome();
+      homeEnxutaAplica();
+      fabEstado();
+      setTimeout(fotoLembreteHome, 600);
+    }});
+    mtGancho('renderSessions', { depois(){ semanaCorridaBotao(); fabEstado(); } });
+    mtGancho('goTab', { depois(){ fabEstado(); } });
+  }
+  setInterval(fabEstado, 5000);
+
+  // ---------- camada visual escopada (escala mais fechada, temas via variáveis) ----------
+  const css = document.createElement('style'); css.id = 'rc32-visual-css';
+  css.textContent = `
+/* cartão do Vetor (substitui o da RC31 para não duplicar) */
+#vetor-card{display:none!important}
+#rc32-vetor-card{order:21}
+#rc32-remarcado{order:19}
+#rc32-foto-card{order:22}
+.rc32-vetor-card{padding:14px 16px;margin:0 0 4px;border-radius:16px}
+.rc32-vetor-h{display:flex;align-items:center;gap:9px}
+.rc32-vetor-h b{flex:1;font-size:14px}
+.rc32-vetor-card p{margin:8px 0 10px;font-size:13.5px;line-height:1.5;color:var(--text)}
+.rc32-x{width:32px;height:32px;color:var(--text-dim);background:none;border:none;cursor:pointer}
+.rc32-vetor-btns{display:flex;flex-wrap:wrap;gap:6px}
+.rc32-vetor-btns .btn{padding:8px 13px;font-size:12.5px;min-height:38px}
+/* Home enxuta: resto recolhido atrás de "ver mais" (avisos e treino de hoje nunca somem) */
+#scr-home .wrap.rc32-enxuto > #home-quick,
+#scr-home .wrap.rc32-enxuto > #home-metrics,
+#scr-home .wrap.rc32-enxuto > .quote,
+#scr-home .wrap.rc32-enxuto > .plan-card,
+#scr-home .wrap.rc32-enxuto > #card-monthly,
+#scr-home .wrap.rc32-enxuto > .section-head,
+#scr-home .wrap.rc32-enxuto > #your-list,
+#scr-home .wrap.rc32-enxuto > #home-trofeus,
+#scr-home .wrap.rc32-enxuto > #card-access-info,
+#scr-home .wrap.rc32-enxuto > .note,
+#scr-home .wrap.rc32-enxuto > #card-weekrecap,
+#scr-home .wrap.rc32-enxuto > #card-weight-reminder,
+#scr-home .wrap.rc32-enxuto > #card-install,
+#scr-home .wrap.rc32-enxuto > #home-smart,
+#scr-home .wrap.rc32-enxuto > #cc-card{display:none!important}
+.rc32-ver-mais{order:70;margin:6px 0 2px;font-size:13px;min-height:44px}
+/* FAB nunca cobre o CTA principal: respiro no fim das telas + mini durante o treino */
+@media (max-width:1023px){
+  .screen .wrap{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+}
+#ma-fab.rc32-fab-mini{transform:scale(.8);opacity:.75}
+#ma-fab svg{display:block}
+/* escala tipográfica e raios mais fechados, só onde esta camada toca */
+#scr-home .card{border-radius:16px}
+#scr-home .card-title{font-size:15px;letter-spacing:-.1px}
+#scr-home .card-sub{font-size:13px;line-height:1.45}
+#scr-home .greet h1{font-size:25px;letter-spacing:-.4px}
+#scr-sessions .qlink{border-radius:14px;font-size:12.5px}
+#scr-sessions .qlink .ql-ico svg{width:20px;height:20px;display:block;margin:0 auto}
+@media (prefers-reduced-motion:reduce){
+  #ma-fab{transition:none}
+}`;
+  document.head.appendChild(css);
+
+  Object.assign(window, { rc32VetorCardHome: vetorCardHome32, rc32HomeEnxutaAplica: homeEnxutaAplica });
+})();
