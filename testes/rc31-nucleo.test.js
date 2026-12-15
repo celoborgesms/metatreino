@@ -97,7 +97,7 @@ conf('sexo é fator pequeno; experiência/limitações pesam mais', () => {
   assert.strictEqual(MT31.personalizacao({ diasDisponiveis:2 }).frequencia, 2);
 });
 
-console.log('Vetor (motor local)');
+console.log('Meta Assistente (motor local)');
 conf('intenções reconhecidas sem acento', () => {
   assert.strictEqual(MT31.intencao('posso aumentar a carga?'), 'progressao');
   assert.strictEqual(MT31.intencao('como estou indo?'), 'analise');
@@ -112,7 +112,7 @@ conf('análise usa só dados reais e percebe fadiga/pausa', () => {
   assert.ok(a.observacoes.some(o => o.tipo === 'fadiga'));
   const pausa = MT31.analisar([{ _t:'corrida', at: T0 - 10*D, distance: 5 }], T0);
   assert.ok(pausa.observacoes.some(o => o.tipo === 'pausa'));
-  assert.match(MT31.resposta('identidade', {}), /Vetor/);
+  assert.match(MT31.resposta('identidade', {}), /Meta Assistente/); // RC33: nome voltou
   assert.match(MT31.resposta('identidade', {}), /100% no seu aparelho/);
 });
 conf('memória contextual sem duplicar e com teto', () => {

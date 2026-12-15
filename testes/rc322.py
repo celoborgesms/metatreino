@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# RC 32.2 — personagem do Vetor em navegador real (Chrome headless) + Firebase
-# SIMULADO (testes/rc18-kit). NÃO é Android físico: a voz de verdade e o avatar
+# RC 32.2/RC33 — personagem do Meta Assistente em navegador real (Chrome headless) + Firebase
+# SIMULADO (testes/rc18-kit). NÃO é Android físico: o avatar
 # no aparelho do Marcelo só se confirmam lá.
 # Uso: python3 testes/rc18-kit/monta_site.py . /tmp/mt-site322
 #      (cd /tmp/mt-site322 && python3 -m http.server 8767 &)
@@ -28,9 +28,9 @@ async def main():
 
         print('[Avatar do personagem]')
         fab = await js(pg, "(()=>{const f=document.getElementById('ma-fab');const i=f&&f.querySelector('img.mt322-fab-img');return {src:i?i.getAttribute('src'):'',aria:f?f.getAttribute('aria-label'):''}})()")
-        conf('FAB é o personagem com aria-label do Vetor', 'img/vetor/' in (fab or {}).get('src','') and 'Vetor' in (fab or {}).get('aria',''), fab)
-        card = await js(pg, "(()=>{const i=document.querySelector('#rc32-vetor-card img.mt322-avatar');return i?i.getAttribute('src'):''})()")
-        conf('cartão do Vetor na Home com avatar', 'img/vetor/' in (card or ''), card)
+        conf('FAB é o personagem com aria-label Meta Assistente', 'img/vetor/' in (fab or {}).get('src','') and 'Meta Assistente' in (fab or {}).get('aria',''), fab)
+        card = await js(pg, "!!document.getElementById('rc32-vetor-card')")
+        conf('sem cartão duplicado na Home (RC33)', card is False, card)
         await js(pg, "setTheme('ametista'); 1", 800)
         fab2 = await js(pg, "document.querySelector('#ma-fab img.mt322-fab-img').getAttribute('src')")
         conf('trocar para ametista troca o uniforme para roxo na hora', fab2 == 'img/vetor/roxo.webp', fab2)
@@ -43,25 +43,18 @@ async def main():
         print('[Avatar no chat]')
         await js(pg, "openAssistant(); 1", 1200)
         await js(pg, "vetorPergunta('como estou indo?'); 1", 4000)
-        chat = await js(pg, "document.querySelectorAll('#ma-thread img.mt322-chat-avatar').length")
-        conf('respostas do Vetor têm avatar do personagem', (chat or 0) >= 1, chat)
+        chat = await js(pg, "document.querySelectorAll('#ma-thread img[data-ma-avatar]').length")
+        conf('respostas têm avatar do personagem ao lado (RC33)', (chat or 0) >= 1, chat)
+        ouvir = await js(pg, "document.getElementById('modal-inner').innerText.includes('Ouvir')")
+        conf('sem botão Ouvir no chat (RC33)', ouvir is False, ouvir)
         await js(pg, "closeAssistant(); 1", 500)
 
-        print('[Voz do Vetor nas configurações]')
+        print('[Sem voz nas configurações (RC33)]')
         await js(pg, "openSomFim(); 1", 900)
         som = await js(pg, "document.getElementById('modal-inner').innerText")
-        conf('tela de som tem Voz do Vetor masculina/feminina + testar',
-             'voz do vetor' in som.lower() and 'Masculina' in som and 'Feminina' in som and 'Testar a voz' in som, som[-600:])
-        padrao = await js(pg, "vetor322GeneroVoz()")
-        conf('padrão é voz masculina', padrao == 'masculina', padrao)
-        await js(pg, "vetor322DefinirGenero('feminina'); 1", 500)
-        salvo = await js(pg, "localStorage.getItem('mt_vetor_voz_genero')")
-        conf('escolha feminina persiste no aparelho', salvo == 'feminina', salvo)
-        await pg.reload(); await pg.clock.run_for(6000)
-        for _ in range(2): await pg.evaluate("try{closeAwards()}catch(e){}; try{closeModal()}catch(e){}; 1"); await pg.clock.run_for(300)
-        depois = await js(pg, "vetor322GeneroVoz()")
-        conf('após recarregar, a escolha continua feminina', depois == 'feminina', depois)
-        await js(pg, "vetor322DefinirGenero('masculina'); 1", 300)
+        conf('tela de som sem configuração de voz',
+             'Voz do' not in som and 'Testar a voz' not in som and 'Masculina' not in som, som[-600:])
+        conf('diagnóstico de vibração presente (RC33)', 'diagnóstico de vibração' in som.lower(), som[-600:])
 
         conf('zero erros de página', not err, err)
         await b.close()

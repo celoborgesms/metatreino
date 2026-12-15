@@ -179,12 +179,12 @@ confAsync('registro antigo "não senti" sem data: desarma e oferece reteste', as
   assert.strictEqual(sb.mtVibEstado(), 'nao-testado');
   assert.strictEqual(sb.mtVibOferecer(), true);
 });
-confAsync('responder ao teste grava validade e liga/desliga o descanso junto', async () => {
+confAsync('responder ao teste grava validade; não senti NÃO desliga (RC33)', async () => {
   const { sb, store } = ambiente();
   sb.mtVibResposta(false);
   assert.strictEqual(store.get('mt_vib_ok'), '0');
   assert.ok(+store.get('mt_vib_ok_em') > 0, 'sem instante do teste');
-  assert.strictEqual(store.get('mt_descanso_vibrar'), '0');
+  assert.notStrictEqual(store.get('mt_descanso_vibrar'), '0'); // RC33: sem trava
   assert.strictEqual(sb.mtVibEstado(), 'nao-sentiu');
   sb.mtVibResposta(true);
   assert.strictEqual(store.get('mt_vib_ok'), '1');
