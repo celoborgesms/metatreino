@@ -107,7 +107,7 @@
           <span>Valor total<b>${brl(total)}</b></span>
           ${meses > 1 ? `<span>Equivalente por mês<b>${brl(eq)}</b></span><span>No mensal seria<b>${brl(cheio)}</b></span>` : ''}
         </div>
-        <ul class="lista-ok"><li>Tudo do Básico</li><li>Análises e avisos do Meta Assistente</li><li>Ficha assistida e previsão das metas</li><li>Biblioteca completa, PDFs e relatório</li><li>Todos os temas e personalização</li></ul>
+        <ul class="lista-ok"><li>Tudo do Básico</li><li>Análises e avisos do Vetor</li><li>Ficha assistida e previsão das metas</li><li>Biblioteca completa, PDFs e relatório</li><li>Todos os temas e personalização</li></ul>
         <a class="btn btn-pri btn-bloco desligado" aria-disabled="true" data-assinar="${txtPlano.replace(/"/g, '&quot;')}" href="#perguntas">Quero assinar</a>
         <small class="canal nota-pequena" style="margin:0"></small>`;
       L.appendChild(el);
