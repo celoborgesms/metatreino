@@ -1,10 +1,14 @@
-const APP_VERSION = '2027-rc.32';
+const APP_VERSION = '2027-rc.32.2';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
 // recebia a versão antiga e o ícone nunca atualizava sozinho.
 const CRITICAL = ['./index.html', './app.js', './app-plus.js', './manifest.json']; // network-first
-const STATIC = ['./icon.svg', './icon-512.png']; // cache-first
+const STATIC = ['./icon.svg', './icon-512.png',
+  // RC32.2: avatar do Vetor por família de tema (~7 KB cada) — offline desde a instalação
+  './img/vetor/verde.webp', './img/vetor/roxo.webp', './img/vetor/azul.webp',
+  './img/vetor/laranja.webp', './img/vetor/vermelho.webp', './img/vetor/dourado.webp',
+  './img/vetor/lima.webp']; // cache-first
 // Beta 49: o gerador de PDF entra no cache já na instalação (antes só depois do primeiro PDF feito com internet:
 // quem nunca tinha gerado um PDF não conseguia gerar offline). Fica fora do addAll para não travar a instalação.
 const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js'];
