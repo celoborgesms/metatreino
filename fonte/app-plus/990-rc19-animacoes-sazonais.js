@@ -4,7 +4,7 @@
 // A) REGRAS DO TEMA (valem para alunos novos e antigos; datas de Brasília, como os temas — parte 87)
 //    • O tema Natal continua disponível de 1º/11 a 26/12 e o Ano Novo de 27/12 a 2/1 (nada mudou nas datas dos
 //      temas; quem nunca escolheu tema continua com o Natal desde 1º/11, parte 89).
-//    • AVISO uns dias antes (cartão no Início + mensagem do Meta Assistente, uma vez): de 26 a 30/11 para o Natal
+//    • AVISO uns dias antes (cartão no Início + mensagem do Vetor, uma vez): de 26 a 30/11 para o Natal
 //      (com "Aplicar agora") e de 23 a 26/12 para o Ano Novo. Botão "Manter meu tema" = não trocar nesta temporada.
 //    • NO DIA EM QUE COMEÇA, o tema é aplicado sozinho para todos: Natal em 1º/12 (início da época de Natal do app,
 //      a mesma da abertura de Natal) e Ano Novo em 27/12. O tema de antes fica guardado e volta em 3/1.
@@ -124,7 +124,7 @@ function _ttCartao(){
     const q = wrap.querySelector('.quote'); if(q) q.after(el); else wrap.prepend(el);
   }catch(e){}
 }
-// o mesmo aviso chega pelo Meta Assistente (uma vez por dia enquanto não respondido; parte 98)
+// o mesmo aviso chega pelo Vetor (uma vez por dia enquanto não respondido; parte 98)
 if(typeof window.mtAvisoImportante === 'function'){
   const _mtAvisoImpTT = window.mtAvisoImportante;
   window.mtAvisoImportante = function(){

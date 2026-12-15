@@ -1,5 +1,5 @@
 // =====================================================================
-// 993. RC 20 (Etapa 2) — Meta Assistente: voz de cada personalidade, cumprimento por período e iniciativa
+// 993. RC 20 (Etapa 2) — Vetor: voz de cada personalidade, cumprimento por período e iniciativa
 // ---------------------------------------------------------------------
 // Tudo local, sem servidor e sem custo. Nada aqui muda plano, cargas ou histórico: o assistente OBSERVA os
 // registros e OFERECE caminhos; quem decide é o aluno (botões).

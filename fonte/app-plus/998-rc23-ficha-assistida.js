@@ -14,7 +14,7 @@
 //                uma variação. Os principais ficam.
 //   • equilibrio— a ficha tem Peito mas não Costas (ou o contrário), ou não tem Pernas: aponta o que falta e
 //                abre a ficha (não escolhe por você).
-// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Meta Assistente (observação
+// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Vetor (observação
 // "ficha", que respeita a Iniciativa do assistente). No Básico, o cartão mostra QUANTAS sugestões existem e
 // o que é o recurso (sem aplicar).
 // =====================================================================
@@ -199,7 +199,7 @@ if(typeof window._fcTela === 'function'){
     }catch(e){} return r; };
   window.__fcTelaOrig = _fcTelaFA;
 }
-// ---------- Meta Assistente: observação "ficha" (Premium), respeitando a Iniciativa ----------
+// ---------- Vetor: observação "ficha" (Premium), respeitando a Iniciativa ----------
 try{
   MA_OBS_ORDEM.splice(1, 0, ['ficha', ()=>{ if(!mtTem('fichaAssistida')) return null; const s = mtFichaSugestoes()[0]; return s ? { tipo:'ficha', id:'ficha_' + s.id, s } : null; }]);
   MA_PRO_ITENS.splice(2, 0, ['ficha', 'Sugestões para a Minha ficha', 'Trocas, semana de recuperação e renovação, sempre com o antes e o depois (Premium).']);
