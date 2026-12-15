@@ -89,6 +89,8 @@ p{margin:0}
 .mod:hover{transform:translateY(-3px);border-color:rgba(169,156,255,.35);background:var(--sup2)}
 .mod-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:linear-gradient(140deg,rgba(124,108,255,.25),rgba(255,122,89,.15));color:#fff;margin-bottom:18px;border:1px solid rgba(169,156,255,.25)}
 .mod-assist .mod-ic{background:linear-gradient(140deg,rgba(56,189,248,.35),rgba(124,108,255,.25))}
+.mod-vetor{width:72px;height:72px;border-radius:50%;overflow:hidden;padding:0}
+.mod-vetor img{width:100%;height:100%;object-fit:cover;display:block}
 .mod h3{margin-bottom:8px}
 .mod p{color:var(--dim);font-size:15.5px}
 
