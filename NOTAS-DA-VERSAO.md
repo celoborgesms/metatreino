@@ -1,3 +1,15 @@
+# MetaTreino 2027 RC 33 — correções do Marcelo (nome, voz, espaçamento, vibração, mapa)
+
+Parte nova `99999-rc33-correcoes.js` (+ ajustes na fonte). Regras: as mesmas da RC31 (`firestore-regras-completas-rc31.rules`, ainda pendente de publicação para os recursos sociais; nada novo a republicar). Detalhes: `RELATORIO-RC33.md`.
+1. **Meta Assistente**: o assistente volta a se chamar Meta Assistente em todo o app e na página conheca; o símbolo do boné/peito do personagem vira a letra **M** dourada em todas as variantes de tema.
+2. **Sem voz**: botão "Ouvir" e configuração de voz removidos (a voz do aparelho continuava feminina/robótica).
+3. **Espaçamento**: removida a reserva extra no fim das telas (vazio medido de 108px para ~16px até a barra inferior); cartão do assistente que duplicava a prontidão saiu da Home.
+4. **Personalização**: "Padrão" (enxuto), "Tudo" (todos os cartões) e "Personalizado" agora são distintos de verdade e persistem.
+5. **Vibração**: o resultado do teste não desliga mais a vibração; interruptor governa, teste forte com resultado visível, pulso ao iniciar o descanso, alerta visual no fim e diagnóstico honesto (Motorola/Xiaomi).
+6. **Mapa muscular**: sem flash de outras cores ao clicar; seleção evidente e alvo de toque maior.
+
+---
+
 # MetaTreino 2027 RC 32 — pacote completo pós-auditoria
 
 Partes novas `99999-rc32-a-vibracao.js` a `99999-rc32-d-visual-home.js`. Regras: as mesmas da RC31 (`firestore-regras-completas-rc31.rules`, ainda pendente de publicação para os recursos sociais). Detalhes: `RELATORIO-RC32.md`.

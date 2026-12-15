@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 32.2 =====
-const APP_VERSION = '2027-rc.32.2';
+// ===== MetaTreino 2027 RC 33 =====
+const APP_VERSION = '2027-rc.33';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -871,7 +871,7 @@ function doRestart(){
     saveData(); syncToCloud();
     $('tabbar').classList.add('hidden');
     try{ if(typeof cadastroRecomecar === 'function') cadastroRecomecar(); }catch(e){}   // formulários limpos, volta para a 1ª etapa
-    // Beta 39: a conversa do Vetor também recomeça (só a conversa e os avisos já mostrados —
+    // Beta 39: a conversa do Meta Assistente também recomeça (só a conversa e os avisos já mostrados —
     // nada além do que "Começar do zero" já apagava). Em outro aparelho, maLoadThread descarta pela marca zeradoEm.
     try{
       clearTimeout(maTypingT); maThread = []; maNudgeAtivo = null;
@@ -8276,7 +8276,7 @@ const MA_SOCIAL = {
   _boatarde(){ return `Boa tarde, ${maName()}! 💪 Como posso ajudar? Quer saber como está sua evolução?`; },
   _boanoite(){ return `Boa noite, ${maName()}! 🌙 Vamos fechar o dia com chave de ouro? Me pergunte o que quiser sobre seus treinos.`; },
   _tchau(){ return `Até a próxima, ${maName()}! 👊 Continue firme — a constância é o que transforma. Bons treinos!`; },
-  _quemsou(){ return 'Sou o Vetor 💬 — seu apoio dentro do MetaTreino. Não sou uma IA da internet: eu leio seus dados reais de treino e um bom conhecimento de treino/saúde para te responder na hora, de graça e até offline. Pergunte sobre sua evolução, treinos, nutrição, conceitos, sua meta e muito mais! 💪'; },
+  _quemsou(){ return 'Sou o Meta Assistente 💬 — seu apoio dentro do MetaTreino. Não sou uma IA da internet: eu leio seus dados reais de treino e um bom conhecimento de treino/saúde para te responder na hora, de graça e até offline. Pergunte sobre sua evolução, treinos, nutrição, conceitos, sua meta e muito mais! 💪'; },
   _comovai(){ return `Tô ótimo e pronto para te ajudar! 😄 Mas o que importa é como VOCÊ está. Quer que eu mostre sua evolução recente, ${maName()}?`; },
   _comandos(){ return `📋 <b>O que você pode me perguntar ou dizer:</b><br><br>
 <b>📊 Como estou indo</b><br>• "como estou me saindo?" • "me avalia"<br>• "tenho corrido bem?" • "tenho treinado bem?"<br>• "minha evolução" • "como foi meu treino?"<br>• "quantos treinos essa semana?" • "meus conquistas"<br><br>
@@ -8869,11 +8869,13 @@ function openAssistant(){
 }
 // Avatar do assistente — dá cara de atendimento de verdade
 function maAvatar(tam){
+  // RC33: o avatar é sempre o personagem (uniforme por tema, trocado em
+  // 99999-rc322-personagem.js) — cabeçalho e bolhas iguais, sem letra solta.
   const t = tam || 30;
-  return `<div style="width:${t}px;height:${t}px;border-radius:50%;flex-shrink:0;
-    background:linear-gradient(135deg,var(--primary),var(--primary-dark));display:flex;align-items:center;justify-content:center;
-    font-weight:900;font-size:${Math.round(t*0.46)}px;color:var(--on-primary);letter-spacing:-.5px;
-    box-shadow:0 2px 8px rgba(var(--primary-rgb),.35)">M</div>`;
+  return `<img data-ma-avatar class="ma-avatar-img" src="img/vetor/verde.webp" alt="" aria-hidden="true"
+    width="${t}" height="${t}" loading="lazy" decoding="async"
+    style="width:${t}px;height:${t}px;border-radius:50%;flex-shrink:0;object-fit:cover;
+    box-shadow:0 2px 8px rgba(var(--primary-rgb),.35)">`;
 }
 function maBubblesHTML(){
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -8935,22 +8937,22 @@ function renderAssistant(){
     <div style="display:flex;gap:11px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border)">
       ${maAvatar(42)}
       <div style="flex:1;min-width:0">
-        <div style="font-weight:800;font-size:16px;letter-spacing:-.2px">Vetor</div>
-        <div style="font-size:11.5px;color:var(--primary-2);display:flex;align-items:center;gap:5px;margin-top:2px">
+        <div style="font-weight:800;font-size:16px;letter-spacing:-.2px">Meta Assistente</div>
+        <div style="font-size:11.5px;color:var(--primary-2);display:flex;align-items:center;gap:5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
           <span style="width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span>
           online · responde na hora
         </div>
       </div>
     </div>
-    <div id="ma-thread" style="max-height:min(42vh,340px);overflow-y:auto;margin:10px 0;display:flex;flex-direction:column">${maBubblesHTML()}</div>
-    <div id="ma-sugs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px">${maSugsHTML()}</div>
+    <div id="ma-thread" style="max-height:min(46vh,380px);overflow-y:auto;margin:10px 0;display:flex;flex-direction:column;scrollbar-width:thin">${maBubblesHTML()}</div>
+    <div id="ma-sugs" class="ma-sugs" style="display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch">${maSugsHTML()}</div>
     <div class="row" style="gap:6px">
       <input class="input" id="ma-input" placeholder="Pergunte ou registre algo..." style="flex:1" autocomplete="off" enterkeyhint="send" onkeydown="if(event.key==='Enter')maAskText()">
       <button class="btn btn-primary" style="padding:11px 16px" onclick="maAskText()" aria-label="Enviar">➤</button>
     </div>
     <div class="row" style="gap:6px;margin-top:10px">
       <button class="btn btn-ghost" style="flex:1" onclick="closeAssistant()">Fechar</button>
-      <button class="btn btn-ghost" id="ma-clear" style="padding:11px 14px;font-size:12.5px" onclick="maClearThread()" title="Limpar conversa">🧹</button>
+      <button class="btn btn-ghost" id="ma-clear" style="padding:11px 14px;font-size:12.5px" onclick="maClearThread()" title="Limpar conversa" aria-label="Limpar conversa">Limpar</button>
     </div>`;
   $('modal-back').classList.add('on');
   const th=$('ma-thread'); if(th) th.scrollTop=th.scrollHeight;
@@ -9584,7 +9586,7 @@ function regenRunPlan(){
         { name:'Desaquecimento', exs:[{ name:'Caminhada bem leve', desc:'Normalize a respiração', min:5 }] }
       ];
       w.targetPace = null;
-      if(w.originalMotor) w.motor = Object.assign({}, w.originalMotor, { tipo:'caminhada', int:'Leve', alvo:'Ritmo de conversa, sem dor', porque:'Treino adaptado: caminhada sem impacto no lugar da corrida enquanto a dor não passa.', orient:['Pare se a dor aumentar.','Volta para a corrida assim que você tirar a dor no Perfil ou no Vetor.'], nota:'' });
+      if(w.originalMotor) w.motor = Object.assign({}, w.originalMotor, { tipo:'caminhada', int:'Leve', alvo:'Ritmo de conversa, sem dor', porque:'Treino adaptado: caminhada sem impacto no lugar da corrida enquanto a dor não passa.', orient:['Pare se a dor aumentar.','Volta para a corrida assim que você tirar a dor no Perfil ou no Meta Assistente.'], nota:'' });
       // troca corrida por caminhada/bike de baixo impacto
       w.name = '🚶 Caminhada leve (adaptado)';
       w.duration = Math.max(20, Math.round((w.originalDuration||30)*0.7));
@@ -13239,7 +13241,7 @@ function openSomFim(){
   const seg = (lista, ativo, fn)=>`<div class="mod-toggle" style="margin:6px 0 0">${lista.map((x,i)=>`<button class="seg ${i===ativo?'on':''}" style="font-size:12px;padding:10px 4px" onclick="${fn}(${i})">${x.nome}</button>`).join('')}</div>`;
   $('modal-inner').innerHTML = `<h3>🔔 Som do cronômetro</h3>
     <p style="color:var(--text-dim);font-size:13px;line-height:1.55">Toca quando o descanso entre as séries termina.</p>
-    ${Object.keys(SONS_FIM).map(k=>`<div class="list-row" style="${k===cur?'border:1px solid var(--primary)':''}"><span onclick="setSomFim('${k}')" style="flex:1;display:flex;gap:10px;align-items:center"><span>${SONS_FIM[k].emo}</span><span>${SONS_FIM[k].nome}${k===cur?' ✓':''}</span></span><button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="unlockRestAudio();tocaSomFim('${k}')">▶ Ouvir</button></div>`).join('')}
+    ${Object.keys(SONS_FIM).map(k=>`<div class="list-row" style="${k===cur?'border:1px solid var(--primary)':''}"><span onclick="setSomFim('${k}')" style="flex:1;display:flex;gap:10px;align-items:center"><span>${SONS_FIM[k].emo}</span><span>${SONS_FIM[k].nome}${k===cur?' ✓':''}</span></span><button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="unlockRestAudio();tocaSomFim('${k}')">Testar som</button></div>`).join('')}
     <div class="section-lbl" style="margin:14px 0 0">Duração</div>${seg(SOM_DURS,cfg.d,'setSomDur')}
     <div class="section-lbl" style="margin:12px 0 0">Volume</div>${seg(SOM_VOLS,cfg.v,'setSomVol')}
     <div class="section-lbl" style="margin:12px 0 0">No fim do descanso</div>

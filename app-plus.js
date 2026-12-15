@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 32.2 — app-plus.js
+// MetaTreino 2027 RC 33 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.32.2' };
+const MTP = { versao: '2027-rc.33' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -338,7 +338,7 @@ function openExerciseSheet(name, idKey, opts){
 }
 function openExercise(name){ openExerciseSheet(name); }
 // Sem vídeo: aviso discreto + busca no YouTube SÓ se o aluno tocar no botão. As instruções em texto
-// continuam logo abaixo. Uma única função serve Treinos, Biblioteca e Vetor.
+// continuam logo abaixo. Uma única função serve Treinos, Biblioteca e Meta Assistente.
 function exBuscaYoutube(nome){ return 'https://www.youtube.com/results?search_query=' + encodeURIComponent(String(nome||'').trim() + ' como fazer execução correta'); }
 function exSemVideoHtml(ex, grupo, v){
   const outro = v && v.url && !v.id;   // o treinador cadastrou um link que não é vídeo do YouTube
@@ -3108,7 +3108,7 @@ window.openVideoAdmin = async function(){
   finally{ const i = EX_BANK.indexOf(extra); if(i>=0) EX_BANK.splice(i,1); }
 };
 
-// ---- Vetor ----
+// ---- Meta Assistente ----
 function caliAnalise(){
   if(!temCali()) return 'Você está na musculação tradicional. Se quiser treinar calistenia, troque em Perfil → Modalidade (seu histórico continua). 🤸';
   const st = state.modules.lift.setup; const nr = caliNivelReal();
@@ -3452,7 +3452,7 @@ window.addSet = function(){
   }catch(e){}
   return r;
 };
-// Vetor: plano de retomada usa o mesmo estado
+// Meta Assistente: plano de retomada usa o mesmo estado
 analiseRetomada = function(){
   const est = estadoTreino();
   const c = contextoAluno();
@@ -3538,7 +3538,7 @@ renderHomeSmart = function(){
 
 // =====================================================================
 // 20. FEEDBACK DOS ALUNOS (Beta 13)
-// Verificado: os alunos enviam mensagens pelo Vetor (“quero mandar uma sugestão”,
+// Verificado: os alunos enviam mensagens pelo Meta Assistente (“quero mandar uma sugestão”,
 // frases como “seria legal se…”, e perguntas que o assistente não soube responder). A seção
 // do painel mostra essas mensagens — então foi mantida, com nome e explicação claros, e o
 // atalho “Enviar sugestão” ficou visível no assistente (sem formulário novo).
@@ -3550,7 +3550,7 @@ MA_ANSWERS.enviar_sugestao = function(){
 if(!MA_SUGGESTIONS.some(s=>s.key==='enviar_sugestao')) MA_SUGGESTIONS.push({lbl:'✉️ Enviar sugestão', key:'enviar_sugestao'});
 (function(){
   const row = [...document.querySelectorAll('#scr-admin .list-row')].find(r=>/Feedback dos alunos/.test(r.textContent));
-  if(row){ const sp = row.querySelector('span'); if(sp) sp.textContent = 'Mensagens dos alunos'; row.title = 'Sugestões, problemas e perguntas enviadas pelo Vetor'; }
+  if(row){ const sp = row.querySelector('span'); if(sp) sp.textContent = 'Mensagens dos alunos'; row.title = 'Sugestões, problemas e perguntas enviadas pelo Meta Assistente'; }
 })();
 const _openSuggestionsB13 = openSuggestions;
 window.openSuggestions = async function(){
@@ -3559,7 +3559,7 @@ window.openSuggestions = async function(){
     const h3 = document.querySelector('#modal-inner h3');
     if(h3 && /Feedback/.test(h3.textContent)){
       h3.textContent = '💬 Mensagens dos alunos';
-      h3.insertAdjacentHTML('afterend', `<p class="mt-muted" style="margin:4px 0 10px;font-size:12px">Chegam pelo Vetor: sugestões (“quero mandar uma sugestão” ou o atalho ✉️), relatos de problema e perguntas que ele não soube responder.</p>`);
+      h3.insertAdjacentHTML('afterend', `<p class="mt-muted" style="margin:4px 0 10px;font-size:12px">Chegam pelo Meta Assistente: sugestões (“quero mandar uma sugestão” ou o atalho ✉️), relatos de problema e perguntas que ele não soube responder.</p>`);
     }
   }catch(e){}
   return r;
@@ -4365,7 +4365,7 @@ function rOfertaNivel(motor, para, res, motivo){
   if(motor.ofertaNivel === para) return;
   if(typeof evoPodeOferecer === 'function' && !evoPodeOferecer('run', para)){ res.motivo = (res.motivo?res.motivo+'; ':'') + 'próximo nível disponível, mas você preferiu continuar como está'; return; }
   motor.ofertaNivel = para; motor.ofertaMotivo = motivo || ''; motor.ofertaEm = Date.now();
-  res.mudou = (res.mudou?res.mudou+'; ':'') + `pronto para ${RN_NOME[para]} — o Vetor vai perguntar se você quer avançar`;
+  res.mudou = (res.mudou?res.mudou+'; ':'') + `pronto para ${RN_NOME[para]} — o Meta Assistente vai perguntar se você quer avançar`;
 }
 // aplica a subida (mesmas mudanças que o motor fazia sozinho), a partir de "desde" (início da semana seguinte)
 function rAplicarNivel(motor, para, desde){
@@ -4376,7 +4376,7 @@ function rAplicarNivel(motor, para, desde){
   delete motor.ofertaNivel; delete motor.ofertaMotivo; delete motor.ofertaEm;
 }
 function rEstagioTxt(i){ const e = RUN_EST[i]; return !e ? '' : e.rep ? `${e.rep}× (${e.corre} min correndo + ${e.anda} min caminhando)` : `${e.cam} min de caminhada ativa`; }
-// critérios para subir de nível (também usados pelo Vetor para explicar "quando avançar")
+// critérios para subir de nível (também usados pelo Meta Assistente para explicar "quando avançar")
 function rCriteriosNivel(ctx, motor){
   const nv = motor.nivel; const p = rPerfil(ctx); const ref = rReferencia(ctx);
   const runs8 = rCorridas(ctx).filter(r=>r.at >= ctx.agora - 56*DIA_MS);
@@ -5891,12 +5891,12 @@ Object.assign(window, { openSpecialTrophy, saReviverHistoria, openMinhaConquista
 
 // =====================================================================
 // 29. AJUSTES DA BETA 18
-//   a. balão do Vetor: cada aviso aparece uma vez, por alguns segundos
+//   a. balão do Meta Assistente: cada aviso aparece uma vez, por alguns segundos
 //   b. mural e logo: enquadramento, prévias no tamanho real e proporções recomendadas
 //   c. anotações automáticas do dia no calendário (calculadas, sem gravar nada novo)
 // =====================================================================
 
-// ---------- a. balão do Vetor ----------
+// ---------- a. balão do Meta Assistente ----------
 // Antes: o balão voltava a cada troca de aba (a função roda em toda navegação), ficando quase fixo.
 // Agora: cada aviso aparece UMA vez por alguns segundos e some; o botão continua colorido e, ao tocar,
 // o assistente abre começando pelo aviso.
@@ -7403,7 +7403,7 @@ function pfGruposStatus(){
 mtGancho('renderProfile', { depois(){
   try{ pfGruposInit(); pfGruposStatus(); }catch(e){ console.log('perfil grupos', e); }
 }});
-// abrir um item do Perfil por outro caminho (ex.: Vetor) abre o grupo dele
+// abrir um item do Perfil por outro caminho (ex.: Meta Assistente) abre o grupo dele
 function pfAbrirGrupoDe(id){ const el = $(id); const d = el && el.closest('details.pf-grp'); if(d) d.open = true; }
 Object.assign(window, { pfGruposInit, pfAbrirGrupoDe });
 
@@ -9656,7 +9656,7 @@ setTimeout(()=>a11yVarrer(), 1500);
 Object.assign(window, { a11yVarrer });
 // ---------- 33. PRIMEIRO ACESSO: CONTROLE DE ACESSO, CADASTRO EM ETAPAS, TEMA, ÍCONES (Beta 38) ----------
 // 1. Controle de acesso. O cadastro inicial só termina com o questionário respondido E o primeiro plano
-//    criado. Até lá nenhuma aba, atalho ou comando do Vetor leva para dentro do app. A checagem
+//    criado. Até lá nenhuma aba, atalho ou comando do Meta Assistente leva para dentro do app. A checagem
 //    fica na lógica (goTab, showScreen, openAssistant, maAsk, maAskText, maTryCommand), não só no botão:
 //    um chamado direto pelo console ou por um link interno também esbarra nela.
 //    Continua livre antes de terminar: escolher o tema, o Painel ADM (admin) e sair da conta.
@@ -9673,7 +9673,7 @@ Object.assign(window, { a11yVarrer });
 
 const CAD_TELAS_APP = ['scr-home','scr-sessions','scr-library','scr-plan','scr-challenges','scr-perf','scr-history','scr-profile','scr-runlog'];
 const CAD_TELAS = ['scr-quiz','scr-pick','scr-setup-lift','scr-setup-run'];
-const CAD_MSG = 'O Vetor fica disponível assim que você concluir o cadastro inicial. Ele usa as suas respostas e o seu plano para responder.';
+const CAD_MSG = 'O Meta Assistente fica disponível assim que você concluir o cadastro inicial. Ele usa as suas respostas e o seu plano para responder.';
 
 function cadastroPronto(){
   try{
@@ -9726,7 +9726,7 @@ mtGancho('showScreen', { depois(id){
 const _openAssistantCad = window.openAssistant;
 window.openAssistant = function(){
   if(cadBloqueado()){
-    $('modal-inner').innerHTML = `<h3>Vetor</h3><p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 16px">${CAD_MSG}</p><button class="btn btn-primary btn-block" onclick="closeModal()">Continuar o cadastro</button>`;
+    $('modal-inner').innerHTML = `<h3>Meta Assistente</h3><p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 16px">${CAD_MSG}</p><button class="btn btn-primary btn-block" onclick="closeModal()">Continuar o cadastro</button>`;
     $('modal-back').classList.add('on');
     return;
   }
@@ -10625,7 +10625,7 @@ document.addEventListener('input', e=>{ if(e.target && e.target.classList && e.t
 mtGancho('showScreen', { depois(){ setTimeout(()=>document.querySelectorAll('.nr-wrap > input').forEach(nrCampoVazio), 0); }});
 Object.assign(window, { nrAbrir, nrFechar, nrConfirmar, nrLimpar, nrDigitar, nrRegua, nrConfig });
 // ---------- 35. META ASSISTENTE: EVOLUÇÃO DE NÍVEL, PREPARAÇÃO PARA PROVAS E BOAS-VINDAS (Beta 39) ----------
-// 1. Evolução de nível. O app não sobe o nível sozinho: quando os critérios são cumpridos, o Vetor
+// 1. Evolução de nível. O app não sobe o nível sozinho: quando os critérios são cumpridos, o Meta Assistente
 //    pergunta (balão + cartão no Início + conversa). "Aceitar" aplica pela lógica real do app; "Continuar como
 //    está" mantém tudo e a mesma oferta só volta depois de um tempo (6 semanas; 12 na segunda recusa...).
 //    Dá para mudar de ideia pedindo ao assistente ("quero subir de nível").
@@ -10997,7 +10997,7 @@ function maBoasVindasTexto(){
     planos.push(`<b>${nome}</b>${nivel?` (nível ${nivel})`:''}${dias?`, ${st.days} dias por semana (${dias})`:''}`);
   });
   const prova = ((state.modules.run||{}).setup||{}).raceDate;
-  return `Olá, <b>${maName()}</b>! 👋 Eu sou o Vetor e vou te acompanhar a partir de agora.<br><br>`
+  return `Olá, <b>${maName()}</b>! 👋 Eu sou o Meta Assistente e vou te acompanhar a partir de agora.<br><br>`
     + `Vi que seu objetivo é <b>${G[p.goal] || 'evoluir com constância'}</b> e montamos seu plano de ${planos.join(' e ') || 'treino'}.${prova?` Também anotei sua prova em ${new Date(prova+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'})}: vou te orientando conforme ela chegar.`:''}<br><br>`
     + `O que eu faço por você: acompanho cada treino registrado, ajusto o plano quando algo pesa ou fica fácil, aviso quando for hora de subir de nível (a decisão é sempre sua) e respondo dúvidas. Também dá para registrar coisas por aqui, como "pesei 70 kg".<br><br>`
     + `Para começar: registre o primeiro treino com calma, cargas leves e foco na técnica. 💪`;
@@ -11005,7 +11005,7 @@ function maBoasVindasTexto(){
 const _maNudgeEvo = window.maNudge;
 window.maNudge = function(){
   try{
-    if(maPrecisaBoasVindas()) return { text:`👋 Olá, ${maName()}! Sou o Vetor. Toque para conhecer seu plano.`, tone:'curio', dica:{ completa: maBoasVindasTexto(), boasVindas:true } };
+    if(maPrecisaBoasVindas()) return { text:`👋 Olá, ${maName()}! Sou o Meta Assistente. Toque para conhecer seu plano.`, tone:'curio', dica:{ completa: maBoasVindasTexto(), boasVindas:true } };
     const pa = provaAviso(); if(pa) return pa;
     const pp = provaPosAviso(); if(pp) return pp;
     evoAtualizar();
@@ -11095,7 +11095,7 @@ const MT_RECURSOS = {
   relatorio:      { nome:'Relatório completo de evolução', txt:'Relatório em PDF com gráficos de volume, cargas, quilômetros, ritmo, peso e conquistas.' },
   inicioCompleto: { nome:'Personalização completa do Início e do Progresso', txt:'Escolher bloco por bloco o que aparece no Início e em Progresso e arrastar para mudar a ordem.' },
   temas:          { nome:'Todos os temas', txt:'Os 10 temas do app. No Básico ficam Brasa (escuro) e Areia (claro).' },
-  assistente:     { nome:'Vetor completo', txt:'Análises da sua evolução, aviso de subir de nível, sugestões no dia a dia, orientação para as provas e comandos que ajustam o plano.' },
+  assistente:     { nome:'Meta Assistente completo', txt:'Análises da sua evolução, aviso de subir de nível, sugestões no dia a dia, orientação para as provas e comandos que ajustam o plano.' },
   clima:          { nome:'Cenário e dicas pelo clima', txt:'O desenho do Início e as dicas de treino acompanham o tempo de agora (usa sua localização).' }
 };
 const TEMAS_GRATIS = ['zepp', 'areia'];   // um escuro e um claro
@@ -11155,7 +11155,7 @@ function openPlanos(){
       ${L('Troca inteligente de exercícios e favoritos', true, true)}
       ${L('Histórico de treinos e evolução', true, true)}
       ${L('Desafios, conquistas, metas e provas', true, true)}
-      ${L('Vetor', 'dúvidas e treino do dia', 'análises e avisos proativos')}
+      ${L('Meta Assistente', 'dúvidas e treino do dia', 'análises e avisos proativos')}
       ${L('Biblioteca completa de exercícios', false, true)}
       ${L('Plano alimentar personalizado (com PDF)', false, true)}
       ${L('PDF dos treinos e relatório detalhado de evolução', false, true)}
@@ -11404,11 +11404,11 @@ window.loadWeather = function(){
 const _cenaClimaB40 = window._cenaClima;
 window._cenaClima = function(){ if(!mtTem('clima')) return null; return _cenaClimaB40.apply(this, arguments); };
 
-// ---------- 10. Vetor: o mesmo assistente, com recursos conforme o plano ----------
+// ---------- 10. Meta Assistente: o mesmo assistente, com recursos conforme o plano ----------
 const MA_KEYS_PREMIUM = new Set(['analise_mes','cargas','consistencia','corrida_analise','retomada','evolucao','analise_semana','_correndobem','_treinandobem',
   'plano_alimentar','run_desenvolve','run_carga','run_avancar','run_ritmos','cali_analise','prova','calorias']);
 function maRespostaPremium(oQue){
-  return `⭐ ${oQue || 'Essa análise'} faz parte do <b>Vetor completo</b>, do plano Premium.<br><br>`
+  return `⭐ ${oQue || 'Essa análise'} faz parte do <b>Meta Assistente completo</b>, do plano Premium.<br><br>`
     + `No plano Básico eu continuo te ajudando com: dúvidas sobre o app, o seu treino de hoje e o plano da semana, como fazer os exercícios do seu treino, registrar peso, atividades e dores, e orientações básicas.<br><br>`
     + `<button class="btn btn-primary" style="padding:9px 16px;font-size:13px" onclick="closeAssistant();setTimeout(()=>mtPremiumAviso('assistente'),220)">Conhecer o Premium</button>`;
 }
@@ -16537,7 +16537,7 @@ window._cenaHora = function(){ const h = new Date().getHours(); return h>=5 && h
 // 4) tempo da atividade avulsa usa o seletor do app (números), não o teclado de texto
 try{ if(typeof NR_CAMPOS !== 'undefined') NR_CAMPOS['act-min'] = { tipo:'dur', tit:'Tempo', h:false, maxMin:600 }; }catch(e){}
 
-// 5) resposta atrasada do Vetor não passa por cima de outra janela (ex.: "Limpar a conversa?")
+// 5) resposta atrasada do Meta Assistente não passa por cima de outra janela (ex.: "Limpar a conversa?")
 const _maRefreshB48 = window.maRefreshThread;
 window.maRefreshThread = function(){
   const mb = $('modal-back');
@@ -18241,7 +18241,7 @@ Object.assign(window, { nutriDiaEnergia, enSessoesDoDia, enSessaoKcal, enResumoH
 // Como entra no app (nada de sistema paralelo):
 //   • corrida, caminhada e bike → state.modules.run.history (o mesmo lugar do registro manual), com os
 //     campos de sempre (duration, distance, pace, activity) + "imp" com o que o arquivo trouxe a mais;
-//     daí seguem para histórico, gráficos, recordes, conquistas, calorias do dia e Vetor.
+//     daí seguem para histórico, gráficos, recordes, conquistas, calorias do dia e Meta Assistente.
 //   • musculação → state.modules.lift.history + state.progress (as séries confirmadas pelo aluno), com
 //     recordes pelas mesmas regras do registro manual. Sem séries no arquivo, só duração, FC e calorias.
 // Privacidade e armazenamento: na nuvem vão só números (resumo, parciais e uma série resumida de ~80
@@ -18545,7 +18545,7 @@ function openIntegracoes(){
   const log = (state.importLog || []).slice(-8).reverse();
   const ESP = { corrida:'🏃', caminhada:'🚶', bike:'🚴', musculacao:'🏋️', outro:'⌚' };
   mi.innerHTML = `<div id="integ-tela"><h3>⌚ Integrações e atividades</h3>
-    <p class="integ-p">Traga treinos do relógio, do ciclocomputador ou de outros apps. Eles entram no seu histórico, nos gráficos, nos recordes, nas calorias do dia e nas análises do Vetor.</p>
+    <p class="integ-p">Traga treinos do relógio, do ciclocomputador ou de outros apps. Eles entram no seu histórico, nos gráficos, nos recordes, nas calorias do dia e nas análises do Meta Assistente.</p>
     <label class="btn btn-primary btn-block integ-up"><input type="file" id="integ-arq" multiple hidden onchange="atvEscolheu(this)">📥 Importar atividade (GPX, TCX ou FIT)</label>
     <p class="integ-mini">Você não precisa saber o formato: o app reconhece sozinho. Até ${ATV_MAX_MB} MB por arquivo.</p>
     <details class="integ-sec"><summary>O que cada formato traz</summary>
@@ -19000,7 +19000,7 @@ mtGancho('renderPerf', { depois(){ cdRenderEntrada(); } });
 mtGancho('goTab', { depois(t){ if(t === 'perf') cdRenderEntrada(); } });
 try{ if(typeof PERF_BLOCOS !== 'undefined' && !PERF_BLOCOS.some(b=>b.k === 'cardio')){ PERF_BLOCOS.splice(PERF_BLOCOS.findIndex(b=>b.k === 'calendario'), 0, { k:'cardio', nome:'Cardio: corrida, caminhada e bike', desc:'gráficos das atividades (inclui as importadas)', sel:['#cd-entrada'] }); PERF_PADRAO.splice(0, PERF_PADRAO.length, ...PERF_BLOCOS.map(b=>b.k)); } }catch(e){}
 
-// ---------- 12. Vetor ----------
+// ---------- 12. Meta Assistente ----------
 function maAtividades(){
   try{
     if(typeof mtTem === 'function' && !mtTem('assistente')) return maRespostaPremium('A análise das suas atividades');
@@ -19731,7 +19731,7 @@ Object.assign(window, { _gfPainel, mtDiasChips });
 //     - mtVoltaReal(min): conquista "A Volta por Cima" (app.js chama esta função).
 //     - mtVoltaNoDia(dia, min): destaque "Voltou a treinar" do calendário (parte 14).
 //     - contextoAluno() ganha planFuturo, semanaInicio, pausaReal e diasSem da modalidade ativa:
-//       o card do Início, os avisos do Vetor (retorno_*) e o "Plano de retomada" deixam
+//       o card do Início, os avisos do Meta Assistente (retorno_*) e o "Plano de retomada" deixam
 //       de falar em pausa para conta nova, plano que ainda não começou ou registro antigo isolado.
 //     A base é a MESMA da retomada de cargas (estadoTreino / estadoTreinoCorrida / _retBase, parte 10):
 //     2+ dias com treino nas 6 semanas que terminaram na pausa. Nenhum sistema paralelo.
@@ -19803,7 +19803,7 @@ function mtVoltaNoDia(ini, minDias){
   }
   return null;
 }
-// o contexto do Início e do Vetor passa a saber da modalidade e da agenda
+// o contexto do Início e do Meta Assistente passa a saber da modalidade e da agenda
 (function(){
   const _ctx = window.contextoAluno; if(typeof _ctx !== 'function') return;
   window.contextoAluno = function(){
@@ -23020,7 +23020,7 @@ function piBasicoPadrao(){ state.inicioBasico = 'padrao'; saveData(); aplicaInic
 // 1. Isolamento entre contas no mesmo aparelho (tema, preferências locais, conversa, telas)
 //    CAUSA: o tema ficava numa chave única do aparelho (metatreino_theme) e a regra da Beta 38 dizia
 //    "o tema do aparelho nunca é trocado pelo da conta". Quem entrava com outro login herdava o tema
-//    de quem saiu. A conversa do Vetor também ficava numa chave única (corrigido no app.js:
+//    de quem saiu. A conversa do Meta Assistente também ficava numa chave única (corrigido no app.js:
 //    maThreadChave). Várias marcas locais (cartão do dia fechado, seções recolhidas, preferências do
 //    card de compartilhar, "nome no card") também eram do aparelho e não da pessoa.
 //    AGORA: o aparelho guarda de QUEM é cada preferência local (mt_conta_local). Mudou a conta → as
@@ -23079,7 +23079,7 @@ Object.assign(window, { mtLimpaLocalPessoal, mtContaLocalSaiu });
 //    7–8 virava "cansado". A conquista secreta "Nem a Preguiça" exigia só 3 dias seguidos e QUALQUER
 //    treino do histórico com esse "cansado" — então bastava marcar esforço 7 uma vez. Não era dado antigo
 //    nem mistura de contas: era a interpretação errada do esforço.
-//    AGORA: relato de cansaço é só o que a pessoa disse — "estou cansado(a)" ao Vetor
+//    AGORA: relato de cansaço é só o que a pessoa disse — "estou cansado(a)" ao Meta Assistente
 //    (state.relatosCansaco), "acordei cansado(a)" no sono, ou o "cansado/exausto" escolhido no registro
 //    antigo (antes da régua de esforço, sem rpe). E os 3 dias seguidos têm que vir DEPOIS do relato.
 // ===================================================================================================
@@ -24639,7 +24639,7 @@ Object.assign(window, { mtEdicaoEntra, mtEdicaoSai, mtEdicaoRemove, mtEdicaoDesf
 // 86. RC 11 — Atualização 3: motor de orientações (local, determinístico, sem API)
 // ---------------------------------------------------------------------
 // Não é uma IA de conversa: são regras explícitas e contas simples sobre os registros do aluno.
-// Uma fonte única — mtMotor() — usada pelo Início (cartão de sugestão), pelo Vetor
+// Uma fonte única — mtMotor() — usada pelo Início (cartão de sugestão), pelo Meta Assistente
 // ("Recuperação e treino", "Análise da corrida") e pela semana (extras). Assim as telas não se contradizem.
 //
 // O que ele REAPROVEITA (não recalcula de outro jeito):
@@ -24848,7 +24848,7 @@ function mtMotorCorrida(){
   return { km7, km3, volumePico, ritmo, n: runs.length };
 }
 
-// ---------- respostas (Vetor) ----------
+// ---------- respostas (Meta Assistente) ----------
 const MOT_ICO = { atencao:'⚠️', info:'ℹ️', positivo:'📈' };
 function mtMotorHTML(filtro){
   const M = mtMotor(); const L = M.sinais.filter(filtro || (()=>true));
@@ -25646,7 +25646,7 @@ Object.assign(window, { anoDaVirada, mtAnoNovoEnfeites, temporadaAtual, anoNovoT
 //    alinhamento (a regra .tg-t é do CSS da página, que não vale dentro da imagem) e saía torto, fora do
 //    visor. O 11:11 virou desenho de relógio digital (sem depender de fonte); os outros ganharam alinhamento,
 //    largura fixa (textLength) e cor dentro do próprio SVG.
-// 6) Vetor: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
+// 6) Meta Assistente: recomendação de carga num dia sem musculação. fatigueInsight agora lê o dia inteiro
 //    (mtContextoHoje): musculação, corrida, caminhada/bike, descanso de uma modalidade × descanso geral.
 // =====================================================================
 
@@ -25874,7 +25874,7 @@ if(typeof window._mtsMedalhaImg === 'function'){
   };
 }
 
-// ---------- 6. Vetor: o dia inteiro antes de falar de carga ----------
+// ---------- 6. Meta Assistente: o dia inteiro antes de falar de carga ----------
 const MT_GRUPO_PERNA = /perna|gl[uú]teo|panturr|quadr|posterior/i;
 function mtContextoHoje(){
   const h0 = mtDia0(), agora = Date.now();
@@ -26776,14 +26776,14 @@ s.textContent = `
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalidadeAbertura, mtModAutoLigar });
 // =====================================================================
-// 98. RC 18 — Etapa 4: personalidades e integração do Vetor (RC 22: sem sono e alimentação)
+// 98. RC 18 — Etapa 4: personalidades e integração do Meta Assistente (RC 22: sem sono e alimentação)
 // ---------------------------------------------------------------------
 // 1) (RC 22: saiu) Sono: "Registrar outra noite" no histórico do sono (noites sem registro dos últimos 14 dias + qualquer data
 //    até 180 dias atrás). A noite é guardada no dia em que a pessoa ACORDOU (o mesmo critério de sempre, parte 76),
 //    e o formulário diz "noite de domingo (29/11) para segunda (30/11)". Usa o mesmo formulário e a mesma gravação
 //    (sonoRegistrar/sonoRegSalva, parte 81): não duplica noite, não mexe em outros dias, entra na junção entre
 //    aparelhos pelo campo "em" e atualiza médias, gráficos e o motor do assistente na hora. Data futura é recusada.
-// 2) Personalidade do Vetor (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
+// 2) Personalidade do Meta Assistente (state.prefs.maPersona, na conta): Parceiro e motivador (padrão, o jeito de
 //    sempre), Direto e exigente, Calmo e equilibrado, Analítico e técnico. Muda SÓ a redação, num ponto único
 //    (maReply e o balão): abertura, fecho, emojis, frases de incentivo e, conforme o estilo, uma linha com os dados
 //    reais (analítico) ou a cobrança do plano da semana (direto). Frases de segurança (dor, médico, profissional,
@@ -26795,7 +26795,7 @@ Object.assign(window, { mtAbertura, mtEtapasAbrir, mtModalidadeDoDia, mtModalida
 //    registrado, estimado ou sem registro. A abertura do assistente não chama mais de "dia de descanso" o dia em que
 //    só a outra modalidade descansa.
 // 4) Avisos importantes (orientação de recuperação "atenção" de hoje e atividade com dados inconsistentes) vão para o
-//    Vetor — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
+//    Meta Assistente — balão e primeira mensagem ao abrir — em vez de um cartão a mais no Início. O resto segue igual.
 // 5) Frases do dia revisadas: sem culpa, sem "preguiça", menos clichê; alternam motivação, reflexão e constância
 //    (lista intercalada: dias seguidos trocam o tipo) e só repetem depois de passar por todas.
 // =====================================================================
@@ -26884,12 +26884,12 @@ if(typeof window.maNudge === 'function'){
 }
 function mtPersonaEscolher(k){
   if(!MA_PERSONAS[k]) return; state.prefs = state.prefs || {}; state.prefs.maPersona = k; saveData();
-  toast('Vetor: ' + MA_PERSONAS[k].nome);
+  toast('Meta Assistente: ' + MA_PERSONAS[k].nome);
   try{ openAssistant(); setTimeout(()=>maReply(`Combinado. A partir de agora eu falo no estilo <b>${MA_PERSONAS[k].nome.toLowerCase()}</b>. As orientações, os cálculos e os cuidados de segurança continuam os mesmos.`), 300); }catch(e){}
 }
 function mtPersonaTela(){
   const atual = mtPersona(); const mi = $('modal-inner');
-  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Vetor</h3>
+  mi.innerHTML = `<div id="ma-persona"><h3>Personalidade do Meta Assistente</h3>
     <p class="integ-mini">Muda só o jeito de falar. Cálculos, segurança, limites de treino e recomendações técnicas são os mesmos em todas.</p>
     ${Object.entries(MA_PERSONAS).map(([k,v])=>`<button type="button" class="ma-pers ${k===atual?'on':''}" aria-pressed="${k===atual}" onclick="mtPersonaEscolher('${k}')"><b>${v.nome}${k==='parceiro'?' <small>padrão</small>':''}</b><span>${v.desc}</span><i>“${v.ex}”</i></button>`).join('')}
     <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openAssistant()">‹ Voltar ao assistente</button></div>`;
@@ -26979,7 +26979,7 @@ if(typeof window.maOpeningSummary === 'function'){
   };
 }
 
-// ---------- 4. avisos importantes pelo Vetor ----------
+// ---------- 4. avisos importantes pelo Meta Assistente ----------
 function mtAvisoImportante(){
   try{
     const M = mtMotor(); const s = M.sinais.find(x=>x.hoje && x.nivel === 'atencao'); if(s) return { id:'mot_' + s.id, titulo:s.titulo, html: mtMotorHTML(x=>x === s) };
@@ -27150,7 +27150,7 @@ Object.assign(window, { mtCargaInfo });
 // A) REGRAS DO TEMA (valem para alunos novos e antigos; datas de Brasília, como os temas — parte 87)
 //    • O tema Natal continua disponível de 1º/11 a 26/12 e o Ano Novo de 27/12 a 2/1 (nada mudou nas datas dos
 //      temas; quem nunca escolheu tema continua com o Natal desde 1º/11, parte 89).
-//    • AVISO uns dias antes (cartão no Início + mensagem do Vetor, uma vez): de 26 a 30/11 para o Natal
+//    • AVISO uns dias antes (cartão no Início + mensagem do Meta Assistente, uma vez): de 26 a 30/11 para o Natal
 //      (com "Aplicar agora") e de 23 a 26/12 para o Ano Novo. Botão "Manter meu tema" = não trocar nesta temporada.
 //    • NO DIA EM QUE COMEÇA, o tema é aplicado sozinho para todos: Natal em 1º/12 (início da época de Natal do app,
 //      a mesma da abertura de Natal) e Ano Novo em 27/12. O tema de antes fica guardado e volta em 3/1.
@@ -27270,7 +27270,7 @@ function _ttCartao(){
     const q = wrap.querySelector('.quote'); if(q) q.after(el); else wrap.prepend(el);
   }catch(e){}
 }
-// o mesmo aviso chega pelo Vetor (uma vez por dia enquanto não respondido; parte 98)
+// o mesmo aviso chega pelo Meta Assistente (uma vez por dia enquanto não respondido; parte 98)
 if(typeof window.mtAvisoImportante === 'function'){
   const _mtAvisoImpTT = window.mtAvisoImportante;
   window.mtAvisoImportante = function(){
@@ -28095,7 +28095,7 @@ s.textContent = `
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtTreinoGrupos, mtTreinoOrdenado, mtSessao, mtSessaoIniciar, mtSessaoTempos, mtSessaoPausar, mtSessaoContinuar, mtSessaoComecar, mtTreinoOrganizar, mtTreinoOrdemPadrao, mtTreinoAvancoPref, mtTsEscolhe });
 // =====================================================================
-// 993. RC 20 (Etapa 2) — Vetor: voz de cada personalidade, cumprimento por período e iniciativa
+// 993. RC 20 (Etapa 2) — Meta Assistente: voz de cada personalidade, cumprimento por período e iniciativa
 // ---------------------------------------------------------------------
 // Tudo local, sem servidor e sem custo. Nada aqui muda plano, cargas ou histórico: o assistente OBSERVA os
 // registros e OFERECE caminhos; quem decide é o aluno (botões).
@@ -29297,7 +29297,7 @@ Object.assign(window, { mtFichaAtiva, mtFichaAbrir, mtFichaFechar, mtFichaNome, 
 //                uma variação. Os principais ficam.
 //   • equilibrio— a ficha tem Peito mas não Costas (ou o contrário), ou não tem Pernas: aponta o que falta e
 //                abre a ficha (não escolhe por você).
-// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Vetor (observação
+// Onde aparece: Treinos › Meu plano (cartão "Sugestões para a sua ficha") e o Meta Assistente (observação
 // "ficha", que respeita a Iniciativa do assistente). No Básico, o cartão mostra QUANTAS sugestões existem e
 // o que é o recurso (sem aplicar).
 // =====================================================================
@@ -29482,7 +29482,7 @@ if(typeof window._fcTela === 'function'){
     }catch(e){} return r; };
   window.__fcTelaOrig = _fcTelaFA;
 }
-// ---------- Vetor: observação "ficha" (Premium), respeitando a Iniciativa ----------
+// ---------- Meta Assistente: observação "ficha" (Premium), respeitando a Iniciativa ----------
 try{
   MA_OBS_ORDEM.splice(1, 0, ['ficha', ()=>{ if(!mtTem('fichaAssistida')) return null; const s = mtFichaSugestoes()[0]; return s ? { tipo:'ficha', id:'ficha_' + s.id, s } : null; }]);
   MA_PRO_ITENS.splice(2, 0, ['ficha', 'Sugestões para a Minha ficha', 'Trocas, semana de recuperação e renovação, sempre com o antes e o depois (Premium).']);
@@ -29752,7 +29752,7 @@ Object.assign(window, { mtEvFonte, mtEvCarregarArquivo, mtPesoCartao, mtPesoCurv
 //   • treino no limite = das 3 últimas sessões daquele treino (A, B…) com esforço informado, 2+ com 9 ou 10 e a
 //     mais recente 8+. Uma resposta isolada NÃO conta.
 //   • a dica "suba a carga" dos exercícios desse treino vira "mantenha a carga hoje", com os números;
-//   • o Vetor comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
+//   • o Meta Assistente comenta uma vez por semana (observação "limite"; chave própria na Iniciativa).
 // Nada muda no plano nem na ficha.
 // =====================================================================
 function _lmHist(){ return ((((state.modules||{}).lift)||{}).history||[]).filter(h=>h && +h.at).slice().sort((a,b)=>a.at - b.at); }
@@ -29781,7 +29781,7 @@ if(typeof window.smartProgressionHint === 'function'){
     }catch(e){ return h; }
   };
 }
-// ---------- Vetor ----------
+// ---------- Meta Assistente ----------
 try{
   if(typeof MA_OBS_ORDEM !== 'undefined' && !MA_OBS_ORDEM.some(x=>x[0] === 'limite')){
     const i = MA_OBS_ORDEM.findIndex(x=>x[0] === 'parado');
@@ -30508,7 +30508,9 @@ document.head.appendChild(s); })();
 //   fazia "26 h 00 min" quebrar linha; agora a mesma fonte do app, com algarismos de largura fixa (alinham igual).
 // • Evolução (Progresso): as 6 opções de gráfico ocupavam 4 linhas; agora uma linha que rola para o lado.
 // • Desafios: o subtítulo "Missões" no mesmo estilo dos outros títulos de seção.
-// • Fim das telas: espaço para o botão do assistente não cobrir a última linha.
+// • Fim das telas: (RC33) a reserva de 56px para o botão do assistente foi REMOVIDA —
+//   ela somava com o padding do body e criava um vazio enorme no fim da rolagem
+//   (relato do Marcelo; ele aceita o botão flutuante sobre o cartão).
 (function(){ if(document.getElementById('rc251-vis-css')) return; const s = document.createElement('style'); s.id = 'rc251-vis-css';
 s.textContent = `
 .mono,.chip.mono,.stat-val,.stat-mini-val,.rec-val,.qs-v,.ev-mv,.ex-meta{font-family:Outfit,system-ui,-apple-system,sans-serif!important;font-variant-numeric:tabular-nums;letter-spacing:0}
@@ -30518,7 +30520,6 @@ s.textContent = `
 #perf-evo .evo-chips::-webkit-scrollbar{display:none}
 #perf-evo .evo-chips .nxchip{flex:0 0 auto;white-space:nowrap}
 #scr-challenges .chal-sub{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 2px 8px}
-.screen.active .wrap::after{content:"";display:block;order:9999;height:56px}
 `; document.head.appendChild(s); })();
 
 Object.assign(window, { mtTemaMigra, mtChalMarcaVisto, mtConqPendLimpa, mtDesafiosNovidades, mtAniversarioFechar, mtTemaEsperado, mtTemaResolve, MT_TEMA_SAIU });
@@ -33009,7 +33010,7 @@ let _rc29TemaDe = null;
 try{ mtTemaMigra(); }catch(e){}
 Object.assign(window, { RC29_TEMAS_SAIRAM });
 // ============================================================================================
-// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Vetor.
+// RC 29.1 — Inteligência: coerência da progressão, prontidão e respostas do Meta Assistente.
 // Auditoria com 13 alunos simulados (testes/rc291-auditoria.py) mostrou, no código real da RC 29:
 //  P1. "Posso aumentar a carga?" respondia sempre a mesma regra de livro, sem olhar os registros — inclusive para
 //      quem estava exausto, estagnado, em retomada ou com prontidão baixa (contradizia a janela de registro).
@@ -33218,7 +33219,7 @@ Object.assign(window, { rc291RespostaCarga, rc291EsforcoEx });
 //  • aviso de segurança quando o ritmo OBSERVADO passa de 1% do peso por semana (além do aviso antigo do ritmo
 //    EXIGIDO pelo prazo).
 // Metas de desempenho (RC 26): a regressão semanal continua; ganha a faixa de datas (± erro da inclinação).
-// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Vetor. Nenhum dado novo é gravado.
+// O mesmo cálculo alimenta o Perfil, o Início, a lista de metas e o Meta Assistente. Nenhum dado novo é gravado.
 // ============================================================================================
 const MP_DIA = 86400000, MP_SEM = 7 * MP_DIA;
 function _mpQuantil(arr, q){ const a = arr.slice().sort((x,y)=>x - y); if(!a.length) return 0; const p = (a.length - 1) * q, i = Math.floor(p), f = p - i; return a[i] + ((a[i+1] != null ? a[i+1] : a[i]) - a[i]) * f; }
@@ -33355,7 +33356,7 @@ const _mpMesAno = t=>{ const d = new Date(t); return d.toLocaleDateString('pt-BR
   };
 })();
 
-// ---------- Vetor: "minha meta" inclui peso e desempenho ----------
+// ---------- Meta Assistente: "minha meta" inclui peso e desempenho ----------
 function rc291MetasTexto(){
   const L = [];
   try{
@@ -33437,7 +33438,7 @@ function evoXpAte(n){ n = Math.max(1, n); return 200*(n-1) + 25*(n-1)*(n-2); }
 // RC 29.2: sem teto de nível (antes o laço parava no 200). Inversa da fórmula: 25n² + 125n − 150 ≤ xp
 function evoNivelDe(xp){ xp = Math.max(0, +xp || 0); let n = Math.max(1, Math.floor((-125 + Math.sqrt(125*125 + 100*(xp + 150))) / 50)); while(evoXpAte(n+1) <= xp) n++; while(n > 1 && evoXpAte(n) > xp) n--; return n; }
 const EVO_NOMES = [[100,'Eterno'],[75,'Imortal'],[60,'Titã'],[50,'Mítico'],[40,'Lenda'],[30,'Elite'],[25,'Veterano'],[20,'Atleta'],[15,'Determinado'],[10,'Focado'],[5,'Constante'],[1,'Novato']];
-// RC 30.1: nome próprio — evoNomeNivel(m, n) é o nome do nível do PLANO (Vetor); com o mesmo nome, esta
+// RC 30.1: nome próprio — evoNomeNivel(m, n) é o nome do nível do PLANO (Meta Assistente); com o mesmo nome, esta
 // substituía aquela e a oferta de evolução dizia "nível Novato"
 function evoTituloNivel(n){ return (EVO_NOMES.find(([a])=>n >= a) || [0,'Novato'])[1]; }
 function evoAtrNivel(k, pts){ const d = EVO_ATR[k].div; const L = 1 + Math.floor(Math.sqrt(Math.max(0, pts) / d)); const ini = d*(L-1)*(L-1), fim = d*L*L; return { nivel:L, pct: Math.round((pts - ini) / (fim - ini) * 100), falta: Math.ceil(fim - pts) }; }
@@ -33885,7 +33886,7 @@ const CFG_SECOES = [
   { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
   { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
   { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
-  { k:'assistente',  t:'Vetor',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
+  { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
   { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
   { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão',  g:3, cor:'#475569' },
   { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade, termos e versão', g:4, cor:'#b45309' },
@@ -35177,7 +35178,7 @@ Object.assign(window, { socImgValida, socFotosLigadas, socReduzFoto, socFotoHTML
   socAvatarFoto, socFotoPerfilLigar, socFotoPerfilSincroniza, socUiFotoOp, socUiFotoEscolher, socUiFotoPronta, socUiFotoTirar, socUiFotoPerfil, socUiFotoPerfilLinha, socFotoGuardaLocal });
 // ============================================================================================
 // RC 31 (parte A) — NÚCLEO DE LÓGICA PURA: expiração 48 h, notificações, comentários,
-// progressão de carga, corrida, personalização e o motor local do assistente "Vetor".
+// progressão de carga, corrida, personalização e o motor local do assistente "Meta Assistente".
 //
 // Tudo aqui é função pura (sem DOM, sem Firebase, sem rede): recebe dados, devolve decisão.
 // É o que permite testar de verdade em testes/rc31-nucleo.test.js (Node, sem navegador).
@@ -35271,7 +35272,7 @@ function mt31NotifTexto(n){
 }
 function mt31NaoLidas(lista){ return (lista || []).filter(n => n && !n.lida).length; }
 
-// ---------- análise do histórico (motor do Vetor) ----------
+// ---------- análise do histórico (motor do Meta Assistente) ----------
 // hist: itens de mtHist() — {at, _t:'musculacao'|'corrida'|..., duration, distance, rpe, feel}
 function mt31Analisar(hist, agora){
   const t = agora == null ? Date.now() : agora;
@@ -35397,7 +35398,7 @@ function mt31PlanoCorrida(hist, agora){
   ], nota:`Teto de ${String(teto).replace('.', ',')} km (+10%). A cada 3–4 semanas, uma semana leve com ~70% do volume.` };
 }
 
-// ---------- Vetor: intenções e respostas (regras locais, sem IA externa) ----------
+// ---------- Meta Assistente: intenções e respostas (regras locais, sem IA externa) ----------
 function mt31Norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 function mt31Intencao(texto){
   const t = mt31Norm(texto);
@@ -35416,7 +35417,7 @@ function mt31Resposta(intencao, ctx){
   const nome = ctx.nome ? `, ${ctx.nome}` : '';
   switch(intencao){
     case 'identidade':
-      return `Sou o <b>Vetor</b>${nome} — direção e intensidade, como no treino. Trabalho 100% no seu aparelho, com regras e o seu histórico: sem internet, sem custo por mensagem e sem enviar suas conversas para fora. Não sou uma IA generativa; sou um treinador de regras que conhece os seus registros. E nunca mudo plano ou carga sem você confirmar.`;
+      return `Sou o <b>Meta Assistente</b>${nome} — seu treinador dentro do MetaTreino. Trabalho 100% no seu aparelho, com regras e o seu histórico: sem internet, sem custo por mensagem e sem enviar suas conversas para fora. Não sou uma IA generativa; sou um treinador de regras que conhece os seus registros. E nunca mudo plano ou carga sem você confirmar.`;
     case 'analise': {
       if(!A.total) return 'Ainda não tenho registros seus para analisar. Registre o primeiro treino e eu passo a acompanhar frequência, cargas e corrida de verdade.';
       const partes = [`Nos últimos 7 dias: <b>${A.dias7} dia(s) ativo(s)</b> (${A.musc7} musculação, ${A.corrida7} corrida${A.km7 ? `, ${String(A.km7).replace('.', ',')} km` : ''}). Consistência de 28 dias: <b>${A.consistencia}%</b> dos dias.`];
@@ -35464,19 +35465,19 @@ const MT31 = { VIDA_MS: MT31_VIDA_MS, postExpiraEm: mt31PostExpiraEm, postExpira
 if(typeof window !== 'undefined') Object.assign(window, { MT31 });
 if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
 // ============================================================================================
-// RC 31 (parte B) — VETOR: nova identidade do assistente do MetaTreino.
+// RC 31 (parte B) — META ASSISTENTE: nova identidade do assistente do MetaTreino.
 //
-// "Vetor" = direção + intensidade: curto, moderno e ligado a desempenho. Substitui o nome antigo do assistente na interface SEM quebrar referências internas (funções ma*, chaves de
+// "Meta Assistente" = direção + intensidade: curto, moderno e ligado a desempenho. Substitui o nome antigo do assistente na interface SEM quebrar referências internas (funções ma*, chaves de
 // localStorage e configurações continuam as mesmas; só o nome visível muda).
 // Inteligência: 100% local e gratuita — regras + histórico do aluno (parte A), sem API
-// externa, sem download de modelo, sem custo por mensagem, funciona offline. O Vetor é
+// externa, sem download de modelo, sem custo por mensagem, funciona offline. O Meta Assistente é
 // transparente sobre isso e nunca altera plano/carga sem confirmação do aluno.
-// O assistente proativo existente (RC20/RC29.1) continua valendo; o Vetor acrescenta
+// O assistente proativo existente (RC20/RC29.1) continua valendo; o Meta Assistente acrescenta
 // análise contextual, plano de corrida pela base real, personalização e memória local.
 // ============================================================================================
 (function(){
   if(typeof MT31 === 'undefined') return;
-  const NOME = 'Vetor';
+  const NOME = 'Meta Assistente';
 
   // ---------- contexto real do aluno ----------
   function vetorCtx(){
@@ -35513,7 +35514,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   const _ask0 = typeof maAskText === 'function' ? maAskText : null;
   const INTERCEPTA = ['identidade', 'corrida', 'musculacao', 'comunidade'];
   // 'analise' generica ("como estou indo?") ja tem resposta rica (RC29.1: evolucao das
-  // cargas + ritmo) — o Vetor so assume o resumo de consistencia/frequencia, sem regredir.
+  // cargas + ritmo) — o Meta Assistente so assume o resumo de consistencia/frequencia, sem regredir.
   function _intercepta(texto){
     const i = MT31.intencao(texto);
     if(!i) return false;
@@ -35547,7 +35548,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
     setTimeout(()=>{ if(!vetorResponder(texto) && _ask0){ const i = $('ma-input'); if(i){ i.value = texto; maAskText(); } } }, 60);
   }
 
-  // ---------- identidade visual: nome, subtítulo honesto e atalhos do Vetor ----------
+  // ---------- identidade visual: nome, subtítulo honesto e atalhos do Meta Assistente ----------
   const _render0 = typeof renderAssistant === 'function' ? renderAssistant : null;
   if(_render0){
     renderAssistant = function(){
@@ -35555,8 +35556,12 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
       try{
         const box = $('modal-inner'); if(!box) return r;
         box.querySelectorAll('div').forEach(d=>{
-          if(d.textContent.trim() === 'online · responde na hora')
-            d.innerHTML = '<span style="width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span> seu treinador · 100% no aparelho, sem custo';
+          if(d.textContent.trim() === 'online · responde na hora'){
+            // RC33 acabamento: sem flex:0 0 o flex espremia a bolinha (0,8x7px, um traço);
+            // a fonte cai p/ 11px p/ bolinha + texto caberem sem truncar ao lado do seletor.
+            d.style.fontSize = '11px';
+            d.innerHTML = '<span style="flex:0 0 7px;width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 3px rgba(var(--primary-rgb),.18)"></span><span style="overflow:hidden;text-overflow:ellipsis">no aparelho · sem custo</span>';
+          }
         });
         const sugs = $('ma-sugs');
         if(sugs && !sugs.querySelector('.vetor-chip')){
@@ -35573,31 +35578,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   // RC32: nome corrigido na fonte em todo o app e na página conheca; o MutationObserver
   // de troca em runtime da RC31 foi removido (varredura da árvore a cada render, sem uso).
 
-  // ---------- proatividade na Home: 1 observação real, dispensável, sem insistir ----------
-  function vetorCardHome(){
-    try{
-      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
-      if(document.getElementById('vetor-card')) return;
-      const A = MT31.analisar(typeof mtHist === 'function' ? mtHist() : []);
-      const obs = (A.observacoes || [])[0];
-      if(!obs) return;
-      const chave = 'mt_vetor_dispensado_' + obs.tipo;
-      if(localStorage.getItem(chave) && Date.now() - +localStorage.getItem(chave) < 7 * 86400000) return;
-      const ancora = document.querySelector('#scr-home .card, .home-card, #home-content .card');
-      if(!ancora) return;
-      const card = document.createElement('div');
-      card.id = 'vetor-card'; card.className = 'card vetor-card';
-      card.innerHTML = `<div class="vetor-card-h"><span class="vetor-avatar" aria-hidden="true">V</span>
-          <b>${NOME}</b><button type="button" class="soc-ib vetor-x" aria-label="Dispensar por uma semana">✕</button></div>
-        <p>${obs.txt}</p>
-        <button type="button" class="btn btn-ghost vetor-mais">Conversar com o ${NOME}</button>`;
-      ancora.parentNode.insertBefore(card, ancora.nextSibling);
-      card.querySelector('.vetor-x').onclick = ()=>{ try{ localStorage.setItem(chave, String(Date.now())); }catch(e){} card.remove(); };
-      card.querySelector('.vetor-mais').onclick = ()=>vetorPergunta('Resumo da minha semana e consistência');
-    }catch(e){}
-  }
-  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ setTimeout(vetorCardHome, 350); } });
-
+  // RC33: o cartão de observação na Home saiu (duplicava a prontidão do topo
+  // e já estava oculto por CSS desde a RC32). Acesso pelo botão flutuante.
   const css = document.createElement('style'); css.id = 'rc31-vetor-css';
   css.textContent = `
 .vetor-card{padding:14px 16px;margin:10px 0}
@@ -35610,7 +35592,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
 .vetor-mais{padding:8px 14px;font-size:12.5px}`;
   document.head.appendChild(css);
 
-  Object.assign(window, { vetorPergunta, vetorCtx, vetorMemoria, vetorLembrar, vetorCardHome, VETOR_NOME: NOME });
+  Object.assign(window, { vetorPergunta, vetorCtx, vetorMemoria, vetorLembrar, VETOR_NOME: NOME });
 })();
 // ============================================================================================
 // RC 31 (parte C) — COMUNIDADE: publicação livre, expiração de 48 h da PUBLICAÇÃO inteira,
@@ -36012,7 +35994,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
 // Musculação/corrida já tinham planos, progressão e importação GPX/TCX/FIT sólidos
 // (RC18–RC29.1): aqui a lógica pura da parte A ganha superfície na interface — a sugestão
 // de progressão com o motivo, dentro da evolução do exercício, e a semana de corrida
-// calculada da base real, acessível pelo Vetor e pelo cartão abaixo. Nada muda plano ou
+// calculada da base real, acessível pelo Meta Assistente e pelo cartão abaixo. Nada muda plano ou
 // carga sozinho: é sugestão com justificativa, o aluno decide.
 // Visual: camada CSS escopada e discreta (hierarquia, toque, foco, movimento reduzido,
 // telas pequenas) sobre os temas existentes — sem reescrever telas nem quebrar
@@ -36036,13 +36018,13 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
       const div = document.createElement('div');
       div.className = 'rc31-prog';
       div.innerHTML = `<b>${rotulo}${R.cargaSugerida ? ` · ${String(R.cargaSugerida).replace('.', ',')} kg` : ''}</b>
-        <p>${R.motivo}</p><small>Sugestão do Vetor a partir dos seus registros — você confirma na hora de treinar.</small>`;
+        <p>${R.motivo}</p><small>Sugestão do Meta Assistente a partir dos seus registros — você confirma na hora de treinar.</small>`;
       const h3 = box.querySelector('h3');
       if(h3 && h3.nextSibling) box.insertBefore(div, h3.nextSibling); else box.prepend(div);
     }catch(e){}
   } });
 
-  // ---------- semana de corrida (modal acessível pelo Vetor/Home) ----------
+  // ---------- semana de corrida (modal acessível pelo Meta Assistente/Home) ----------
   function rc31SemanaCorrida(){
     const hist = typeof mtHist === 'function' ? mtHist() : [];
     const P = MT31.planoCorrida(hist);
@@ -36262,7 +36244,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       if(small){
         const est = estado();
         small.textContent = est === 'nao-sentiu'
-          ? 'No teste, este aparelho não vibrou pelo navegador. Toque para testar de novo.'
+          ? 'No último teste você não sentiu a vibração — ela continua ligada aqui; confira o diagnóstico em Som do cronômetro.'
           : est === 'sem-api'
             ? 'Este navegador não oferece vibração. O fim do descanso avisa pelo som e pela tela.'
             : 'O celular vibra quando o descanso entre as séries acaba.';
@@ -36271,24 +36253,8 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   }
   if(typeof mtGancho === 'function') mtGancho('renderProfile', { depois(){ setTimeout(sincronizaPerfil, 0); } });
 
-  // ligar a vibração (Perfil, tela de som ou cronômetro): se o estado real impede,
-  // diz o motivo e oferece o reteste na tela de som que o próprio setRestVibrar abre.
-  const _setRestVibrar = window.setRestVibrar;
-  if(typeof _setRestVibrar === 'function'){
-    window.setRestVibrar = function(on){
-      const est = estado(), exp = expirado();
-      const r = _setRestVibrar.apply(this, arguments);
-      sincronizaPerfil();
-      if(on && est === 'nao-sentiu')
-        avisa('No último teste este aparelho não vibrou. Teste de novo aqui embaixo — se vibrar, ela volta a valer.');
-      else if(on && exp)
-        avisa('O teste antigo de vibração venceu. Faça o teste de novo aqui embaixo para confirmar.');
-      else if(on && est === 'sem-api')
-        avisa('Este navegador não oferece vibração. O fim do descanso avisa pelo som e pela tela.');
-      return r;
-    };
-  }
-
+  // RC33: quem governa a vibração é o interruptor (mt_descanso_vibrar), sem
+  // trava do teste — ver 99999-rc33-correcoes.js (setRestVibrar/restVibrarLigado).
   // ---------- teste de vibração: sempre acessível, resposta com validade ----------
   function statusTeste(html){
     ['mt32-vib-status', 'mt-vib-status'].forEach(id=>{ const s = el(id); if(s) s.innerHTML = html; });
@@ -36316,11 +36282,11 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.mtVibResposta = function(sentiu){
     ls('mt_vib_ok', sentiu ? '1' : '0');
     ls('mt_vib_ok_em', String(Date.now()));              // validade: '0' dura 30 dias, não para sempre
-    ls('mt_descanso_vibrar', sentiu ? '1' : '0');       // confirmou vibrando: já fica ligada
+    if(sentiu) ls('mt_descanso_vibrar', '1');           // RC33: 'não senti' NÃO desliga o interruptor
     try{ if(typeof restDesenha === 'function' && typeof restTimerInt !== 'undefined' && restTimerInt) restDesenha(); }catch(e){}
     sincronizaPerfil();
     avisa(sentiu ? 'Vibração confirmada neste aparelho e ligada no fim do descanso.'
-                 : 'Entendido: por enquanto o fim do descanso avisa pelo som e pela tela. Você pode testar de novo quando quiser — e o app oferece de novo em 30 dias.');
+                 : 'Registrado. A vibração continua ligada no interruptor — confira o diagnóstico aqui embaixo (silencioso, intensidade do sistema, bateria).');
     try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
   };
   // "Testar de novo" não apaga mais o registro: testa na hora, com o estado à vista.
@@ -36362,7 +36328,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     const est = estado(), r = registro(), perm = permissao();
     const ultimo = r.em
       ? (r.v === '1' ? `Último teste em ${fmtData(r.em)}: você sentiu a vibração.`
-         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. ${est === 'nao-sentiu' ? 'O app oferece o reteste de novo em até 30 dias — ou agora, no botão acima.' : 'Esse resultado já venceu: vale testar de novo.'}` : '')
+         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. Isso não desliga a vibração — o interruptor acima continua valendo; teste de novo quando quiser.` : '')
       : (r.v === '0' ? 'Havia um teste antigo sem data registrado como "não senti" — ele não bloqueia mais nada. Faça o teste para confirmar como está hoje.' : 'Você ainda não fez o teste de vibração neste aparelho.');
     const permTxt = {
       'granted': '<b>Notificações permitidas.</b> O fim do descanso e as novidades da comunidade chegam como notificação do sistema, com o app aberto ou em segundo plano.',
@@ -36512,10 +36478,11 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   sincronizaPerfil();
 })();
 // ============================================================================================
-// RC 32 (parte B) — VETOR LIGADO DE VERDADE: memória que grava E é usada, compreensão
+// RC 32 (parte B) — META ASSISTENTE LIGADO DE VERDADE: memória que grava E é usada, compreensão
 // tolerante (sinônimos PT-BR + erro de digitação), contexto de 2–3 turnos, ações novas com
 // confirmação (iniciar / registrar série por texto / pular / remarcar), prontidão real no
-// contexto, resumo semanal e botão "ouvir" (speechSynthesis, quando o aparelho oferece).
+// contexto e resumo semanal. (RC33: a opção de ouvir voz foi removida a pedido do
+// Marcelo — a voz do aparelho continuava feminina/robótica; sem TTS no app.)
 //
 // O que estava morto na RC31 e aqui ganha chamador real:
 //  • vetorLembrar()/vetorMemoria() existiam e ninguém chamava → agora cada mensagem do chat
@@ -37313,54 +37280,6 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
       responderDireto('Tudo bem, deixei como estava. Se mudar de ideia, é só falar.'); }
   }
 
-  // ----- ouvir a resposta (TTS do aparelho, sem promessa: só se existir) -----
-  // RC32.1: a voz padrão do aparelho costuma ser a mais robótica. Escolhe a melhor
-  // voz pt-BR disponível (Google/Microsoft natural primeiro), limpa marcações do
-  // texto e lê frase a frase, com pausa natural entre elas.
-  function vetor32MelhorVoz(){
-    // RC32.2: voz masculina por padrão (combina com o personagem), feminina opcional
-    // nas configurações de som — seleção em 99999-rc322-personagem.js (MT322).
-    try{
-      if(typeof window.vetor322EscolherVoz === 'function')
-        return window.vetor322EscolherVoz().voz;
-      const pt = (window.speechSynthesis.getVoices() || [])
-        .filter(v => /^pt[-_]BR/i.test(v.lang || ''));
-      return pt[0] || null;
-    }catch(e){ return null; }
-  }
-  function vetor32Ouvir(btn){
-    try{
-      if(!('speechSynthesis' in window)) return;
-      if(window.speechSynthesis.speaking){ window.speechSynthesis.cancel(); return; }
-      const bolha = btn && btn.closest('div');
-      const texto = (bolha ? bolha.textContent : '').replace(/Ouvir|Parar/g, '')
-        .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, '')
-        .replace(/\*\*|__|`/g, '').replace(/https?:\/\/\S+/g, '')
-        .replace(/\s+/g, ' ').trim();
-      if(!texto) return;
-      const falar = () => {
-        const voz = vetor32MelhorVoz();
-        const frases = texto.slice(0, 900).match(/[^.!?…]+[.!?…]*/g) || [texto];
-        frases.map(f => f.trim()).filter(Boolean).forEach(f => {
-          const u = new SpeechSynthesisUtterance(f);
-          u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1;
-          if(voz) u.voice = voz;
-          window.speechSynthesis.speak(u);
-        });
-      };
-      // em alguns aparelhos a lista de vozes só chega depois do primeiro pedido
-      if(!(window.speechSynthesis.getVoices() || []).length){
-        let feito = false;
-        const aoChegar = () => { if(!feito){ feito = true; falar(); } };
-        window.speechSynthesis.addEventListener('voiceschanged', aoChegar, { once: true });
-        setTimeout(aoChegar, 400);
-      } else falar();
-    }catch(e){}
-  }
-  // STT (falar com o Vetor) NÃO foi implementado: SpeechRecognition no Android/PWA é
-  // inconsistente e pede permissão de microfone sem fallback confiável. Fica documentado
-  // como não feito em vez de prometer o que a plataforma não entrega.
-
   // ----- prontidão real + memória no vetorCtx (sem editar a parte B da RC31) -----
   if(typeof vetorCtx === 'function'){
     const _ctx0 = vetorCtx;
@@ -37471,13 +37390,10 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     window.maAskText = maAskText;
   }
 
-  // ----- acabamento do chat: avatar V, chips sem emoji-ícone, chips novos, botão ouvir -----
+  // ----- acabamento do chat: chips sem emoji-ícone e chips novos -----
   function posProcessoChat(){
     try{
       const box = $('modal-inner'); if(!box) return;
-      box.querySelectorAll('div').forEach(d => {
-        if(d.children.length === 0 && d.textContent.trim() === 'M' && d.style.borderRadius === '50%') d.textContent = 'V';
-      });
       const sugs = $('ma-sugs');
       if(sugs){
         sugs.querySelectorAll('button').forEach(b => {
@@ -37495,17 +37411,6 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
             `<button class="btn btn-ghost v32-chip" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="vetor32SemanaCorrida()">Semana de corrida</button>`);
         }
       }
-      if('speechSynthesis' in window){
-        const th = $('ma-thread');
-        if(th) th.querySelectorAll('div[style*="tint-primary"]').forEach(bolha => {
-          if(bolha.querySelector('.v32-ouvir') || bolha.textContent.trim().length < 25) return;
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'v32-ouvir'; b.textContent = 'Ouvir';
-          b.setAttribute('aria-label', 'Ouvir esta resposta');
-          b.onclick = () => vetor32Ouvir(b);
-          bolha.appendChild(b);
-        });
-      }
     }catch(e){}
   }
   if(typeof renderAssistant === 'function'){
@@ -37522,14 +37427,12 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   const css = document.createElement('style'); css.id = 'rc32-vetor-css';
   css.textContent = `
 .v32-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.v32-btn{padding:8px 13px;font-size:12.5px;min-height:38px;border-color:var(--primary)}
-.v32-ouvir{display:block;margin-top:8px;padding:4px 10px;font-size:11.5px;font-weight:700;color:var(--primary-2,var(--primary));
-  border:1px solid var(--line-primary,var(--border));border-radius:999px;background:transparent;cursor:pointer;min-height:28px}`;
+.v32-btn{padding:8px 13px;font-size:12.5px;min-height:38px;border-color:var(--primary)}`;
   document.head.appendChild(css);
 
   Object.assign(window, { vetor32Resumo, vetor32DadosResumo, vetor32Acao, vetor32Sim, vetor32Nao,
     vetor32SerieEscolher, vetor32DesfazerSerie, vetor32DesfazerPular, vetor32ReativarEAbrir,
-    vetor32Ouvir, vetor32AbrirTreinoHoje, vetor32SemanaCorrida, vetor32CtxExercicio,
+    vetor32AbrirTreinoHoje, vetor32SemanaCorrida, vetor32CtxExercicio,
     vetor32Memoria, vetor32Lembrar });
 })();
 // ============================================================================================
@@ -37970,7 +37873,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
 })();
 // ============================================================================================
 // RC 32 (parte D) — HOME ENXUTA + VISUAL: padrão novo para quem nunca personalizou
-// (saudação + treino de hoje + semana + 1 cartão do Vetor; o resto recolhido atrás de
+// (saudação + treino de hoje + semana + 1 cartão do Meta Assistente; o resto recolhido atrás de
 // "ver mais"), botão da semana de corrida na aba Treinos, lembrete espaçado de foto de
 // evolução, lembrete do treino remarcado, FAB que não cobre o CTA e encolhe durante o
 // treino, e escala tipográfica/raios mais fechada numa camada escopada (temas intactos).
@@ -37978,7 +37881,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
 // Quem já personalizou (ocultou/mostrou blocos, ordem própria, modo essencial/completo)
 // mantém a tela exatamente como salvou — a decisão é pura e testável:
 // MT32_VETOR.homeEnxuta(state) em 99999-rc32-b-vetor.js.
-// O cartão do Vetor da RC31 (#vetor-card, só aparecia com observação) é substituído por
+// O cartão do Meta Assistente da RC31 (#vetor-card, só aparecia com observação) é substituído por
 // este, que inclui a observação quando existe — dois cartões do mesmo treinador, não.
 // ============================================================================================
 (function(){
@@ -37988,45 +37891,12 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 
-  // ---------- cartão do Vetor na Home (1 só, dispensável por 7 dias) ----------
-  function vetorCardHome32(){
-    try{
-      if(!state.user || (state.ui && state.ui.tab && state.ui.tab !== 'home')) return;
-      const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
-      const dispensado = +lsGet('mt_vetor_card32_' + uid()) || 0;
-      let card = document.getElementById('rc32-vetor-card');
-      if(dispensado && Date.now() - dispensado < 7 * 86400000){ if(card) card.remove(); return; }
-      // texto: prontidão real > observação do histórico > resumo curto. Sem dado inventado.
-      let linha = 'Seu treinador no aparelho: pergunte, registre por texto (“supino 40 por 10”) ou peça o resumo da semana.';
-      try{
-        const P = typeof mtProntidao === 'function' ? mtProntidao() : null;
-        const A = (typeof MT31 !== 'undefined' && typeof mtHist === 'function') ? MT31.analisar(mtHist()) : null;
-        const obs = A && (A.observacoes || [])[0];
-        if(P && P.tem) linha = `Prontidão de hoje: <b>${esc(P.titulo.toLowerCase())}</b>. ${esc(P.txt)}`;
-        else if(obs) linha = esc(obs.txt);
-        else if(typeof vetor32DadosResumo === 'function'){
-          const R = vetor32DadosResumo();
-          if(R.total) linha = `Semana: <b>${R.dias7} dia(s) ativo(s)</b>, consistência de ${R.consistencia}% em 28 dias. Toque em “Resumo da semana” para conquista e ajuste.`;
-        }
-      }catch(e){}
-      if(!card){
-        card = document.createElement('div');
-        card.id = 'rc32-vetor-card'; card.className = 'card rc32-vetor-card';
-        wrap.appendChild(card);
-      }
-      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span>
-          <b>Vetor</b><button type="button" class="rc32-x" aria-label="Dispensar por uma semana">✕</button></div>
-        <p>${linha}</p>
-        <div class="rc32-vetor-btns">
-          <button type="button" class="btn btn-ghost" onclick="openAssistant()">Conversar</button>
-          <button type="button" class="btn btn-ghost" onclick="vetor32Resumo()">Resumo da semana</button>
-          <button type="button" class="btn btn-ghost" onclick="vetor32SemanaCorrida()">Semana de corrida</button>
-        </div>`;
-      card.querySelector('.rc32-x').onclick = () => { lsSet('mt_vetor_card32_' + uid(), String(Date.now())); card.remove(); };
-    }catch(e){}
-  }
-
-  // ---------- lembrete do treino remarcado pelo Vetor (fecha o ciclo do "remarcar") ----------
+  // RC33: o cartão do Meta Assistente na Home foi REMOVIDO — ele repetia a
+  // prontidão que já está no topo (#home-pront), relato direto do Marcelo.
+  // O acesso continua pelo botão flutuante e pelo botão dentro do cartão de
+  // prontidão (99999-rc33-correcoes.js). Sem buraco no lugar: o cartão some
+  // do fluxo e a Home encolhe.
+  // ---------- lembrete do treino remarcado pelo Meta Assistente (fecha o ciclo do "remarcar") ----------
   function remarcarLembreteHome(){
     try{
       const wrap = document.querySelector('#scr-home .wrap'); if(!wrap) return;
@@ -38040,7 +37910,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
         card.id = 'rc32-remarcado'; card.className = 'card rc32-vetor-card';
         wrap.appendChild(card);
       }
-      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span><b>Vetor</b></div>
+      card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span><b>Meta Assistente</b></div>
         <p>Você remarcou o treino de ontem para hoje. O treino do plano de hoje continua valendo — quer abrir?</p>
         <div class="rc32-vetor-btns">
           <button type="button" class="btn btn-ghost" onclick="vetor32AbrirTreinoHoje()">Abrir o treino de hoje</button>
@@ -38081,7 +37951,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
         const card = document.createElement('div');
         card.id = 'rc32-foto-card'; card.className = 'card rc32-vetor-card';
         card.innerHTML = `<div class="rc32-vetor-h"><span class="vetor-avatar" aria-hidden="true">V</span>
-            <b>Vetor</b><button type="button" class="rc32-x" aria-label="Dispensar por 30 dias">✕</button></div>
+            <b>Meta Assistente</b><button type="button" class="rc32-x" aria-label="Dispensar por 30 dias">✕</button></div>
           <p>${decisao.motivo === 'foto-antiga'
             ? `Sua última foto de evolução foi há <b>${decisao.dias} dias</b>. Uma nova, no mesmo local e luz, mostra o que a balança não mostra.`
             : 'Você treina há um bom tempo e ainda não tem foto de evolução. A primeira foto é a que mais vale depois.'}
@@ -38152,15 +38022,14 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
       let ativo = false;
       try{ ativo = typeof treinoAtivo !== 'undefined' && !!treinoAtivo; }catch(e){}
       fab.classList.toggle('rc32-fab-mini', ativo);
-      fab.setAttribute('aria-label', 'Vetor');
-      fab.setAttribute('title', 'Vetor');
+      fab.setAttribute('aria-label', 'Meta Assistente');
+      fab.setAttribute('title', 'Meta Assistente');
     }catch(e){}
   }
 
   if(typeof mtGancho === 'function'){
     mtGancho('renderHome', { depois(){
       saudacaoSemEmoji();
-      vetorCardHome32();
       remarcarLembreteHome();
       homeEnxutaAplica();
       fabEstado();
@@ -38174,9 +38043,8 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   // ---------- camada visual escopada (escala mais fechada, temas via variáveis) ----------
   const css = document.createElement('style'); css.id = 'rc32-visual-css';
   css.textContent = `
-/* cartão do Vetor (substitui o da RC31 para não duplicar) */
+/* cartões de lembrete do Meta Assistente (remarcado/foto) */
 #vetor-card{display:none!important}
-#rc32-vetor-card{order:21}
 #rc32-remarcado{order:19}
 #rc32-foto-card{order:22}
 .rc32-vetor-card{padding:14px 16px;margin:0 0 4px;border-radius:16px}
@@ -38220,17 +38088,16 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
 }`;
   document.head.appendChild(css);
 
-  Object.assign(window, { rc32VetorCardHome: vetorCardHome32, rc32HomeEnxutaAplica: homeEnxutaAplica });
+  Object.assign(window, { rc32HomeEnxutaAplica: homeEnxutaAplica });
 })();
 // ============================================================================================
-// RC 32.2 — PERSONAGEM DO VETOR + VOZ MASCULINA
+// RC 32.2 — PERSONAGEM DO META ASSISTENTE (RC33: sem voz; símbolo do boné/peito = M dourado)
 // Personagem aprovado pelo Marcelo: treinador de boné com apito (sem seta na orelha).
-// Uniforme acompanha o tema do app; rosto, apito e símbolo V são sempre os mesmos.
+// Uniforme acompanha o tema do app; rosto, apito e símbolo M são sempre os mesmos.
 // Variantes geradas por fonte/gerar-vetor.py em img/vetor/*.webp (~7 KB cada, cache
 // offline no service worker). Na página conheca ele é verde/dourado fixo (marca).
-// Voz: masculina por padrão (combina com o personagem), feminina opcional nas
-// configurações de som, persistida no aparelho, com teste e aviso honesto quando o
-// aparelho não tem voz do gênero escolhido.
+// RC33: a voz (botão Ouvir + configuração) foi removida a pedido do Marcelo; a
+// preferência antiga mt_vetor_voz_genero, se existir no aparelho, é só ignorada.
 // ============================================================================================
 (function(){
   'use strict';
@@ -38257,138 +38124,10 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     return 'img/vetor/' + varianteDoTema(tema) + '.webp';
   }
 
-  const VOZES_MASC = ['antônio', 'antonio', 'daniel', 'ricardo', 'felipe', 'thiago',
-    'rafael', 'bruno', 'carlos', 'paulo', 'marcos', 'lucas', 'male', 'masculin'];
-  const VOZES_FEM = ['francisca', 'maria', 'luciana', 'fernanda', 'camila', 'vitória',
-    'vitoria', 'juliana', 'ana', 'beatriz', 'larissa', 'female', 'feminin'];
-  function generoDaVoz(nome){
-    const n = String(nome || '').toLowerCase();
-    if(VOZES_MASC.some(k => n.includes(k))) return 'masculina';
-    if(VOZES_FEM.some(k => n.includes(k))) return 'feminina';
-    return null; // nome não diz o gênero (ex.: "Google português do Brasil")
-  }
-  // Escolhe a melhor voz pt-BR para o gênero pedido. Retorna {voz, generoOk}:
-  // generoOk=false quando nenhuma voz identificável do gênero existe no aparelho
-  // (aí usa a melhor pt-BR qualquer, e a tela de configuração avisa).
-  function escolherVoz(vozes, genero){
-    const pt = (vozes || []).filter(v => /^pt[-_]BR/i.test((v && v.lang) || ''));
-    if(!pt.length) return { voz: null, generoOk: false };
-    const nota = v => {
-      const n = String(v.name || '').toLowerCase(); let s = 0;
-      if(/natural|neural|online/.test(n)) s += 50;
-      if(/google/.test(n)) s += 40;
-      if(/microsoft/.test(n)) s += 20;
-      if(v.default) s += 1;
-      const g = generoDaVoz(n);
-      if(g === genero) s += 100;
-      else if(g) s -= 100;
-      return s;
-    };
-    const ordenadas = pt.slice().sort((a, b) => nota(b) - nota(a));
-    const voz = ordenadas[0];
-    return { voz, generoOk: generoDaVoz(voz.name) === genero };
-  }
-
-  const MT322 = { MAPA_TEMA, varianteDoTema, caminhoAvatar, generoDaVoz, escolherVoz };
+  const MT322 = { MAPA_TEMA, varianteDoTema, caminhoAvatar };
   if(typeof module !== 'undefined' && module.exports) module.exports = MT322;
   if(typeof window !== 'undefined') window.MT322 = MT322;
   if(typeof document === 'undefined') return;
-
-  // ---------- preferência de voz (aparelho) ----------
-  const VOZ_KEY = 'mt_vetor_voz_genero';
-  function generoVoz(){
-    try{ return localStorage.getItem(VOZ_KEY) === 'feminina' ? 'feminina' : 'masculina'; }
-    catch(e){ return 'masculina'; }
-  }
-  window.vetor322GeneroVoz = generoVoz;
-  window.vetor322EscolherVoz = function(){
-    try{
-      if(!('speechSynthesis' in window)) return { voz: null, generoOk: false };
-      return escolherVoz(window.speechSynthesis.getVoices() || [], generoVoz());
-    }catch(e){ return { voz: null, generoOk: false }; }
-  };
-  window.vetor322DefinirGenero = function(g){
-    try{ localStorage.setItem(VOZ_KEY, g === 'feminina' ? 'feminina' : 'masculina'); }catch(e){}
-    const bloco = document.getElementById('mt322-voz');
-    if(bloco) bloco.outerHTML = blocoVozHTML();
-  };
-  window.vetor322TestarVoz = function(){
-    try{
-      if(!('speechSynthesis' in window)){
-        if(typeof toast === 'function') toast('Este aparelho não oferece voz para o Vetor.');
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const falar = () => {
-        const { voz } = window.vetor322EscolherVoz();
-        const u = new SpeechSynthesisUtterance(
-          'Olá, eu sou o Vetor, seu treinador. Bora treinar com direção e intensidade?');
-        u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1;
-        if(voz) u.voice = voz;
-        window.speechSynthesis.speak(u);
-      };
-      if(!(window.speechSynthesis.getVoices() || []).length){
-        let feito = false;
-        const aoChegar = () => { if(!feito){ feito = true; falar(); } };
-        window.speechSynthesis.addEventListener('voiceschanged', aoChegar, { once: true });
-        setTimeout(aoChegar, 400);
-      } else falar();
-    }catch(e){}
-  };
-
-  function blocoVozHTML(){
-    const g = generoVoz();
-    let aviso = '';
-    try{
-      if(!('speechSynthesis' in window)){
-        aviso = 'Este aparelho não oferece voz: o botão Ouvir do Vetor fica indisponível aqui.';
-      } else {
-        const vozes = window.speechSynthesis.getVoices() || [];
-        if(vozes.length){
-          const { voz, generoOk } = escolherVoz(vozes, g);
-          aviso = !voz
-            ? 'Nenhuma voz em português encontrada neste aparelho. Instale uma voz pt-BR nas configurações de texto para voz do Android.'
-            : generoOk
-              ? `Voz atual: <b>${String(voz.name).replace(/</g, '&lt;')}</b>.`
-              : `Este aparelho não tem uma voz ${g} em português identificável, então o Vetor usa a melhor voz pt-BR disponível (<b>${String(voz.name).replace(/</g, '&lt;')}</b>). Instalar uma voz ${g} nas configurações de texto para voz do Android resolve.`;
-        } else {
-          aviso = 'Toque em "Testar a voz" para carregar as vozes do aparelho.';
-        }
-      }
-    }catch(e){}
-    const seg = (valor, rotulo) =>
-      `<button type="button" class="seg${g === valor ? ' on' : ''}" aria-pressed="${g === valor}"
-        onclick="vetor322DefinirGenero('${valor}')">${rotulo}</button>`;
-    return `<div id="mt322-voz" style="margin:14px 0 4px">
-      <div class="section-lbl" style="margin:0 0 6px">Voz do Vetor</div>
-      <div class="seg-row" role="group" aria-label="Voz do Vetor" style="display:flex;gap:8px">
-        ${seg('masculina', 'Masculina')}${seg('feminina', 'Feminina')}
-      </div>
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px"
-        onclick="vetor322TestarVoz()">Testar a voz</button>
-      <p class="mt-muted" style="font-size:12.5px;line-height:1.5;margin:8px 0 0">${aviso}</p>
-    </div>`;
-  }
-  if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
-    try{
-      const mi = document.getElementById('modal-inner');
-      if(!mi || document.getElementById('mt322-voz')) return;
-      const extra = document.getElementById('mt32-som-extra');
-      if(extra) extra.insertAdjacentHTML('afterend', blocoVozHTML());
-      else {
-        const fechar = [...mi.querySelectorAll('button')].find(b => /^\s*Fechar\s*$/.test(b.textContent));
-        if(fechar) fechar.insertAdjacentHTML('beforebegin', blocoVozHTML());
-        else mi.insertAdjacentHTML('beforeend', blocoVozHTML());
-      }
-      // a lista de vozes pode chegar depois da abertura da tela: atualiza o aviso
-      if('speechSynthesis' in window && !(window.speechSynthesis.getVoices() || []).length){
-        window.speechSynthesis.addEventListener('voiceschanged', () => {
-          const bloco = document.getElementById('mt322-voz');
-          if(bloco) bloco.outerHTML = blocoVozHTML();
-        }, { once: true });
-      }
-    }catch(e){ console.log('rc322 voz:', e); }
-  }});
 
   // ---------- avatar do personagem ----------
   function temaAtual(){
@@ -38427,21 +38166,15 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
           fab.appendChild(img);
         }
         if(img.getAttribute('src') !== caminho) img.src = caminho;
-        fab.setAttribute('aria-label', 'Vetor');
-        fab.setAttribute('title', 'Vetor');
+        fab.setAttribute('aria-label', 'Meta Assistente');
+        fab.setAttribute('title', 'Meta Assistente');
       }
-      // respostas do chat: avatar pequeno no início da bolha do Vetor
-      const th = document.getElementById('ma-thread');
-      if(th){
-        th.querySelectorAll('div[style*="tint-primary"]').forEach(bolha => {
-          let img = bolha.querySelector(':scope > img.mt322-chat-avatar');
-          if(!img){
-            img = imgAvatar('mt322-chat-avatar');
-            bolha.insertBefore(img, bolha.firstChild);
-          }
-          if(img.getAttribute('src') !== caminho) img.src = caminho;
-        });
-      }
+      // chat (cabeçalho e bolhas): o maAvatar do app.js já é a imagem do
+      // personagem; aqui só o uniforme acompanha o tema, sem duplicar avatar
+      // dentro da bolha (era o que acontecia até a RC32.2).
+      document.querySelectorAll('img[data-ma-avatar]').forEach(img => {
+        if(img.getAttribute('src') !== caminho) img.src = caminho;
+      });
     }catch(e){}
   }
 
@@ -38451,8 +38184,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
 .vetor-avatar .mt322-avatar{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
 #ma-fab{overflow:hidden;padding:0}
 #ma-fab .mt322-fab-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
-.mt322-chat-avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;
-  vertical-align:-8px;margin-right:8px;border:1.5px solid var(--primary)}`;
+.ma-avatar-img{object-fit:cover;display:block;border:1.5px solid var(--primary)}`;
   document.head.appendChild(css);
 
   // troca de tema troca o uniforme na hora; cartões/bolhas novos ganham avatar
@@ -38466,4 +38198,435 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
   aplicarAvatares();
   window.vetor322AplicarAvatares = aplicarAvatares;
+})();
+// ============================================================================================
+// RC 33 — CORREÇÕES DO MARCELO (relato com capturas do aparelho, 2026-12-15):
+//  1. Voz removida (botão Ouvir + configuração) — feito na fonte (rc32-b/rc322).
+//  2. Espaçamento inferior: reserva de 56px do assistente removida (9994) e
+//     paddings enxugados (index.html). O botão flutuante pode sobrepor o cartão.
+//  3. Personagem consistente no chat (app.js maAvatar + rc322 sem duplicar).
+//  4. Cartão do assistente duplicando a prontidão removido da Home (rc32-d);
+//     aqui entra só um botão "Conversar" dentro do cartão de prontidão.
+//  5. Personalização: "Tudo" e "Padrão" eram a mesma coisa (Premium: os dois
+//     gravavam ocultos=[]; Básico: Padrão escondia blocos que nem existem mais,
+//     e a Home enxuta da RC32 escondia o resto por cima). Agora são distintos.
+//  6. Vibração: o resultado do teste ("não senti") NÃO desliga mais nada; quem
+//     governa é o interruptor. Teste síncrono forte com retorno visível,
+//     priming no toque que inicia o descanso e diagnóstico honesto.
+//  7. Mapa muscular sem flash de outras cores ao clicar + visual.
+//  8. Nome: Meta Assistente (varredura na fonte; chaves internas "vetor" ficam).
+//  9. Polimento: chat, vídeo do exercício, treino e configurações.
+// Núcleo puro (MT33) testável em Node: testes/rc33-correcoes.test.js.
+// ============================================================================================
+
+// ---------- núcleo puro ----------
+// Blocos que o Padrão (enxuto) esconde. Só chaves que existem em INICIO_BLOCOS
+// hoje (agua/semana/sono saíram em versões anteriores e não entram mais).
+const MT33_PADRAO_OCULTOS = ['frase', 'plano', 'sugestao', 'calistenia', 'acesso', 'ajuste', 'evolucao'];
+function mt33OcultosDoPreset(preset, chavesExistentes){
+  const existentes = Array.isArray(chavesExistentes) ? chavesExistentes : null;
+  const filtra = lista => existentes ? lista.filter(k => existentes.includes(k)) : lista.slice();
+  if(preset === 'padrao') return filtra(MT33_PADRAO_OCULTOS);
+  if(preset === 'tudo') return [];
+  return null; // personalizado: quem manda é a lista salva do aluno
+}
+// Qual preset está valendo, a partir do estado salvo (inclui estados antigos).
+function mt33PresetDeEstado(st, chavesExistentes){
+  if(!st) return 'personalizado';
+  if(st.inicioPreset === 'padrao' || st.inicioPreset === 'tudo' || st.inicioPreset === 'personalizado')
+    return st.inicioPreset;
+  if(st.inicioBasico === 'padrao' || st.inicioBasico === 'essencial') return 'padrao';
+  if(st.inicioBasico === 'completo') return 'tudo';
+  const oc = Array.isArray(st.inicioOcultos) ? st.inicioOcultos : null;
+  if(oc && oc.length === 0 && !st.inicioOrdem && !st.inicioOrdemInd) return 'tudo';
+  const padrao = mt33OcultosDoPreset('padrao', chavesExistentes);
+  if(oc && padrao && oc.length === padrao.length && padrao.every(k => oc.includes(k))) return 'padrao';
+  return 'personalizado';
+}
+// Vibração: quem governa é a preferência do interruptor. O resultado do teste
+// (mt_vib_ok) é só diagnóstico — nunca trava (era a armadilha até a RC32.2).
+function mt33VibrarLigado(prefSalva){ return prefSalva !== '0'; }
+const MT33_PADRAO_TESTE = [500, 150, 500, 150, 700];   // forte e inconfundível
+const MT33_PADRAO_FIM = [400, 150, 400, 150, 600];
+function mt33DiagResumo(d){
+  d = d || {};
+  return {
+    api: !!d.api,
+    ligado: mt33VibrarLigado(d.pref),
+    permissao: d.permissao || 'default',
+    instalado: !!d.instalado,
+    ultimo: d.ultimo || null,   // {ret, em, sentiu} | null
+  };
+}
+const MT33 = { PADRAO_OCULTOS: MT33_PADRAO_OCULTOS, ocultosDoPreset: mt33OcultosDoPreset,
+  presetAtual: mt33PresetDeEstado, vibrarLigado: mt33VibrarLigado,
+  PADRAO_TESTE: MT33_PADRAO_TESTE, PADRAO_FIM: MT33_PADRAO_FIM, diagResumo: mt33DiagResumo };
+if(typeof window !== 'undefined') window.MT33 = MT33;
+if(typeof module !== 'undefined' && module.exports) module.exports = MT33;
+
+// ---------- interface (só no navegador) ----------
+if(typeof document !== 'undefined' && typeof window !== 'undefined') (function(){
+  const ls = (k, v)=>{ try{ if(v === undefined) return localStorage.getItem(k); if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(e){ return null; } };
+  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const avisa = t=>{ try{ if(typeof toast === 'function') toast(t); }catch(e){} };
+  function uid(){ try{ return (typeof uidDados === 'function' && uidDados()) || ''; }catch(e){ return ''; } }
+
+  // ==========================================================================
+  // 5. PERSONALIZAÇÃO: Padrão (enxuto) × Tudo (todos) × Personalizado
+  // ==========================================================================
+  function chavesBlocos(){
+    try{ return (typeof INICIO_BLOCOS !== 'undefined' ? INICIO_BLOCOS : []).map(b => b.k); }catch(e){ return []; }
+  }
+  function presetAtualLocal(){ return mt33PresetDeEstado(typeof state !== 'undefined' ? state : null, chavesBlocos()); }
+  function aplicarPreset(preset){
+    if(preset !== 'padrao' && preset !== 'tudo') return false;
+    state.inicioPreset = preset;
+    state.inicioBasico = preset === 'padrao' ? 'padrao' : 'completo';
+    state.inicioOcultos = mt33OcultosDoPreset(preset, chavesBlocos());
+    if(typeof saveData === 'function') saveData();
+    // a Home enxuta da RC32 não pode esconder por cima do preset escolhido
+    ls('mt_home_expandido_' + uid(), '1');
+    if(typeof aplicaInicio === 'function') aplicaInicio();
+    if(typeof rc32HomeEnxutaAplica === 'function') rc32HomeEnxutaAplica();
+    document.querySelectorAll('#modal-inner .pi-sw').forEach(i=>{
+      i.checked = !state.inicioOcultos.includes(i.dataset.k);
+    });
+    desenhaPresets();
+    avisa(preset === 'padrao'
+      ? 'Tela inicial no Padrão: só o essencial do dia a dia.'
+      : 'Tela inicial com Tudo: todos os cartões visíveis.');
+    return true;
+  }
+  function marcarPersonalizado(){
+    if(!state || state.inicioPreset === 'personalizado') { desenhaPresets(); return; }
+    state.inicioPreset = 'personalizado';
+    if(typeof saveData === 'function') saveData();
+    desenhaPresets();
+  }
+  // Home enxuta só para quem nunca escolheu preset nem personalizou
+  try{
+    if(typeof MT32_VETOR !== 'undefined' && MT32_VETOR.homeEnxuta){
+      const _enxuta = MT32_VETOR.homeEnxuta;
+      MT32_VETOR.homeEnxuta = function(st){
+        if(st && st.inicioPreset) return false;
+        return _enxuta(st);
+      };
+    }
+  }catch(e){}
+  // Básico: o preset manda na lista de ocultos (antes: Padrão escondia
+  // agua/frase/plano — agua nem existe mais — e "Tudo" caía no mesmo visual).
+  try{
+    const _oc = window.inicioOcultos;
+    if(typeof _oc === 'function') window.inicioOcultos = function(){
+      try{
+        const gratis = typeof _planoConhecido === 'function' && _planoConhecido() &&
+          typeof mtTem === 'function' && !mtTem('inicioCompleto');
+        if(gratis && state){
+          const preset = presetAtualLocal();
+          if(preset === 'padrao' || preset === 'tudo'){
+            let oc = mt33OcultosDoPreset(preset, chavesBlocos());
+            if(!mtTem('alimentacao') && !oc.includes('alimentacao')) oc = oc.concat('alimentacao');
+            return oc;
+          }
+        }
+      }catch(e){}
+      return _oc.apply(this, arguments);
+    };
+  }catch(e){}
+  // botões antigos passam a aplicar os presets novos
+  window.piPreset = function(p){ aplicarPreset(p === 'essencial' || p === 'padrao' ? 'padrao' : 'tudo'); };
+  window.piBasico = function(k){ aplicarPreset(k === 'essencial' || k === 'padrao' ? 'padrao' : 'tudo'); };
+  window.piBasicoPadrao = function(){ aplicarPreset('padrao'); };
+  window.inicioVoltarPadrao = function(){ aplicarPreset('padrao'); };
+  window.mt33AplicarPreset = aplicarPreset;
+  // mexer num interruptor = personalizado
+  try{
+    const _piAlterar = window.piAlterar;
+    if(typeof _piAlterar === 'function') window.piAlterar = function(el){
+      const r = _piAlterar.apply(this, arguments);
+      marcarPersonalizado();
+      return r;
+    };
+  }catch(e){}
+  function desenhaPresets(){
+    try{
+      const mi = document.getElementById('modal-inner'); if(!mi) return;
+      const atual = presetAtualLocal();
+      const btn = (preset, titulo, desc) =>
+        `<button type="button" class="pl-op mt33-preset ${atual === preset ? 'on' : ''}" data-preset="${preset}"
+           aria-pressed="${atual === preset}" onclick="mt33AplicarPreset('${preset}')">
+           <b>${titulo}</b><small>${desc}</small></button>`;
+      const html = btn('padrao', 'Padrão', 'enxuto: prontidão, treino de hoje, semana, seus treinos e desafio')
+        + btn('tudo', 'Tudo', 'todos os cartões da tela inicial')
+        + (atual === 'personalizado'
+            ? '<div class="pl-op mt33-preset on" aria-current="true"><b>Personalizado</b><small>do seu jeito — você mexeu nos blocos ou na ordem</small></div>'
+            : '<div class="pl-op mt33-preset mt33-preset-dica"><b>Personalizado</b><small>ligue/desligue blocos abaixo (Premium) e vira personalizado</small></div>');
+      let box = mi.querySelector('.mt33-presets');
+      if(!box){
+        const alvo = mi.querySelector('.pi-presets') || mi.querySelector('.pl-opcoes');
+        if(!alvo) return;
+        box = document.createElement('div');
+        box.className = 'pl-opcoes mt33-presets';
+        alvo.replaceWith(box);
+      }
+      box.innerHTML = html;
+      const voltar = mi.querySelector('#pi-padrao');
+      if(voltar) voltar.remove();   // o preset Padrão acima já faz isso, sem duplicar
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function') mtGancho('openPersonalizarInicio', { depois(){
+    desenhaPresets();
+    // arrastar para mudar a ordem também vira personalizado
+    try{
+      const mi = document.getElementById('modal-inner'); if(!mi || mi._mt33Ordem) return;
+      mi._mt33Ordem = true;
+      let antes = '';
+      mi.addEventListener('pointerdown', ()=>{ antes = JSON.stringify([state.inicioOrdem, state.inicioOrdemInd]); }, true);
+      mi.addEventListener('pointerup', ()=>{
+        setTimeout(()=>{
+          if(JSON.stringify([state.inicioOrdem, state.inicioOrdemInd]) !== antes) marcarPersonalizado();
+        }, 350);
+      }, true);
+    }catch(e){}
+  }});
+
+  // ==========================================================================
+  // 4. Home: botão de conversar dentro do cartão de prontidão (sem duplicar)
+  // ==========================================================================
+  function botaoProntidao(){
+    try{
+      const card = document.getElementById('home-pront'); if(!card) return;
+      if(card.querySelector('.mt33-pront-btn')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn btn-ghost mt33-pront-btn';
+      b.textContent = 'Conversar com o Meta Assistente';
+      b.onclick = ()=>{ if(typeof openAssistant === 'function') openAssistant(); };
+      card.appendChild(b);
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ setTimeout(botaoProntidao, 60); } });
+
+  // ==========================================================================
+  // 6. VIBRAÇÃO: interruptor governa; teste forte síncrono; diagnóstico
+  // ==========================================================================
+  window.restVibrarLigado = function(){ return mt33VibrarLigado(ls('mt_descanso_vibrar')); };
+  window.mtVibOferecer = function(){ return 'vibrate' in navigator; };
+  function sincronizaInterruptor(){
+    try{
+      const row = document.getElementById('cfg-vibrar-row');
+      if(row){ const i = row.querySelector('input'); if(i) i.checked = window.restVibrarLigado(); }
+    }catch(e){}
+  }
+  window.setRestVibrar = function(on){
+    ls('mt_descanso_vibrar', on ? '1' : '0');
+    if(on){ try{ navigator.vibrate && navigator.vibrate([200, 80, 200]); }catch(e){} }
+    sincronizaInterruptor();
+    try{ if(typeof restDesenha === 'function' && typeof restTimerInt !== 'undefined' && restTimerInt) restDesenha(); }catch(e){}
+    try{ if(typeof openSomFim === 'function' && document.getElementById('mt32-som-extra')) openSomFim(); }catch(e){}
+  };
+  function statusTeste(html){
+    ['mt32-vib-status', 'mt-vib-status'].forEach(id=>{
+      const s = document.getElementById(id); if(s) s.innerHTML = html;
+    });
+  }
+  window.mtTestarVibracao = function(){
+    if(!('vibrate' in navigator)){
+      statusTeste('Este navegador <b>não oferece vibração</b> (iPhone no navegador e alguns outros). O fim do descanso avisa pelo som, pela tela e — se você permitir — por notificação.');
+      return 'sem-api';
+    }
+    // síncrono, dentro do toque: é o caminho que o Chrome Android aceita
+    let ret = false;
+    try{ ret = !!navigator.vibrate(MT33_PADRAO_TESTE); }catch(e){ ret = false; }
+    const ativo = navigator.userActivation ? !!navigator.userActivation.hasBeenActive : true;
+    ls('mt_vib_ultimo', JSON.stringify({ ret, em: Date.now(), ativo, vis: document.visibilityState }));
+    statusTeste(ret
+      ? `Enviei três pulsos fortes agora (o navegador <b>aceitou</b> o pedido). <b>Sentiu o celular vibrar?</b>
+         <span style="gap:8px;margin-top:8px;display:flex">
+           <button type="button" class="btn btn-ghost btn-block" onclick="mtVibResposta(true)">Sim, vibrou</button>
+           <button type="button" class="btn btn-ghost btn-block" onclick="mtVibResposta(false)">Não senti</button>
+         </span>
+         <span style="display:block;margin-top:6px">Se não sentiu mesmo com o pedido aceito, quem segurou foi o aparelho/sistema — confira o diagnóstico aqui embaixo.</span>`
+      : `<b>O navegador recusou a vibração</b> (a chamada voltou negada${ativo ? '' : '; ainda não houve toque liberando'}). Toque em qualquer lugar do app, saia do modo silencioso e teste de novo.`);
+    desenhaDiagnostico();
+    return ret ? 'enviado' : 'recusado';
+  };
+  window.mtVibResposta = function(sentiu){
+    ls('mt_vib_ok', sentiu ? '1' : '0');
+    ls('mt_vib_ok_em', String(Date.now()));
+    if(sentiu) ls('mt_descanso_vibrar', '1');
+    // "não senti" NÃO desliga o interruptor (era a trava até a RC32.2)
+    sincronizaInterruptor();
+    avisa(sentiu
+      ? 'Vibração confirmada neste aparelho e ligada no fim do descanso.'
+      : 'Registrado. A vibração continua ligada — confira o diagnóstico (silencioso, intensidade do sistema, bateria).');
+    try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
+  };
+  window.mtVibTestarDeNovo = function(){
+    try{ if(typeof openSomFim === 'function' && !document.getElementById('mt32-vib-status')) openSomFim(); }catch(e){}
+    return window.mtTestarVibracao();
+  };
+  // priming: pulso curto no toque que inicia o descanso (confirma e "acorda" o motor)
+  if(typeof mtGancho === 'function') mtGancho('startRestTimer', { depois(){
+    try{ if(window.restVibrarLigado() && navigator.vibrate) navigator.vibrate(30); }catch(e){}
+  }});
+  // fim do descanso: padrão forte + alerta visual (som e notificação já existem)
+  if(typeof mtGancho === 'function') mtGancho('restTermina', { depois(){
+    try{
+      if(window.restVibrarLigado() && navigator.vibrate) navigator.vibrate(MT33_PADRAO_FIM);
+      const flash = document.createElement('div');
+      flash.className = 'mt33-fim-flash'; flash.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(flash);
+      setTimeout(()=>flash.remove(), 1600);
+    }catch(e){}
+  }});
+  function dadosDiag(){
+    let ultimo = null;
+    try{ ultimo = JSON.parse(ls('mt_vib_ultimo') || 'null'); }catch(e){}
+    const sentiu = ls('mt_vib_ok');
+    if(ultimo) ultimo.sentiu = sentiu === '1' ? true : sentiu === '0' ? false : null;
+    return mt33DiagResumo({
+      api: 'vibrate' in navigator,
+      pref: ls('mt_descanso_vibrar'),
+      permissao: ('Notification' in window && 'serviceWorker' in navigator)
+        ? (Notification.permission || 'default') : 'sem-suporte',
+      instalado: (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ||
+        navigator.standalone === true,
+      ultimo,
+    });
+  }
+  function fmtQuando(ts){
+    try{ return new Date(ts).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); }
+    catch(e){ return ''; }
+  }
+  function diagnosticoHTML(){
+    const d = dadosDiag();
+    const linha = (rotulo, valor) =>
+      `<div class="mt33-diag-linha"><span>${rotulo}</span><b>${valor}</b></div>`;
+    const permTxt = { granted:'permitida', denied:'bloqueada', default:'ainda não pedida', 'sem-suporte':'sem suporte neste navegador' }[d.permissao] || d.permissao;
+    const ultimoTxt = d.ultimo
+      ? `${fmtQuando(d.ultimo.em)} — navegador ${d.ultimo.ret ? 'aceitou' : 'recusou'}${d.ultimo.sentiu === true ? '; você sentiu' : d.ultimo.sentiu === false ? '; você não sentiu' : ''}`
+      : 'ainda não testado nesta versão';
+    return `<div id="mt33-diag">
+      <div class="section-lbl" style="margin:16px 0 6px">Diagnóstico de vibração</div>
+      ${linha('Vibração no navegador', d.api ? 'disponível' : 'não disponível')}
+      ${linha('Interruptor', d.ligado ? 'ligado' : 'desligado')}
+      ${linha('Último teste', esc(ultimoTxt))}
+      ${linha('Notificação do sistema', permTxt)}
+      ${linha('Como o app está aberto', d.instalado ? 'app instalado (atalho)' : 'navegador')}
+      <p class="mt-muted" style="font-size:12px;line-height:1.55;margin:8px 0 0">
+        O navegador aceita o pedido mas <b>não confirma se o motor girou</b> — por isso o teste pergunta se você sentiu.
+        Se aceitou e não vibrou: saia do <b>silencioso/Não Perturbe</b>; no <b>Motorola</b>, Configurações › Som e vibração ›
+        intensidade da vibração acima do mínimo; no <b>Xiaomi</b>, Configurações › Apps › Chrome/MetaTreino › Notificações
+        (permitir vibração) e tire o Chrome da economia de bateria agressiva; confira também a <b>economia de bateria</b>
+        e a permissão de notificações do site (cadeado ao lado do endereço).</p>
+    </div>`;
+  }
+  function desenhaDiagnostico(){
+    try{
+      const mi = document.getElementById('modal-inner'); if(!mi) return;
+      const velho = document.getElementById('mt33-diag');
+      if(velho){ velho.outerHTML = diagnosticoHTML(); return; }
+      const extra = document.getElementById('mt32-som-extra');
+      if(extra) extra.insertAdjacentHTML('beforeend', diagnosticoHTML());
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
+    setTimeout(desenhaDiagnostico, 30);
+    sincronizaInterruptor();
+  }});
+
+  // ==========================================================================
+  // 7. MAPA MUSCULAR: sem flash, seleção clara
+  // ==========================================================================
+  // mmSel redesenhava o SVG inteiro a cada toque; com transition de fill e a
+  // pintura em duas camadas (cor por músculo → escala), outras cores piscavam.
+  // Agora: sem redesenho quando a vista não muda e sem transition de fill (CSS).
+  try{
+    if(typeof window.mmSel === 'function') window.mmSel = function(k){
+      try{
+        const vistaAntes = _mm.vista;
+        _mm.sel = (k && _mm.sel !== k) ? k : null;
+        if(_mm.sel && typeof MM_INFO !== 'undefined' && MM_INFO[_mm.sel] &&
+           MM_INFO[_mm.sel].vista !== _mm.vista &&
+           !document.querySelector(`#mm-palco [data-m="${_mm.sel}"]`))
+          _mm.vista = MM_INFO[_mm.sel].vista;
+        mmPintar(_mm.vista !== vistaAntes);
+      }catch(e){ /* mapa fechado */ }
+    };
+    if(typeof window.mmToque === 'function') window.mmToque = function(ev){
+      let el = ev.target.closest && ev.target.closest('.mm-m');
+      if(!el && document.elementsFromPoint){
+        for(const r of [6, 12, 18, 24]){
+          for(let a = 0; a < 8 && !el; a++){
+            const x = ev.clientX + r * Math.cos(a * Math.PI / 4);
+            const y = ev.clientY + r * Math.sin(a * Math.PI / 4);
+            el = document.elementsFromPoint(x, y)
+              .find(n => n.classList && n.classList.contains('mm-m')) || null;
+          }
+          if(el) break;
+        }
+      }
+      if(el) window.mmSel(el.dataset.m);
+    };
+  }catch(e){}
+  // Explorar: só o selecionado fica colorido (antes os outros guardavam a cor)
+  if(typeof mtGancho === 'function') mtGancho('mmPintar', { depois(){
+    try{
+      const palco = document.getElementById('mm-palco'); if(!palco) return;
+      if(typeof _mm !== 'undefined' && _mm.modo === 'livre'){
+        palco.querySelectorAll('.mm-m').forEach(el=>{
+          if(el.dataset.m !== _mm.sel){ el.style.fill = ''; el.style.fillOpacity = ''; el.style.stroke = ''; }
+        });
+      }
+    }catch(e){}
+  }});
+
+  // ==========================================================================
+  // 9. POLIMENTO (CSS escopado, temas via variáveis)
+  // ==========================================================================
+  const css = document.createElement('style'); css.id = 'rc33-css';
+  css.textContent = `
+/* presets da tela inicial */
+.mt33-presets{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.mt33-preset{text-align:left}
+.mt33-preset-dica{opacity:.75}
+/* botão conversar no cartão de prontidão */
+.mt33-pront-btn{margin-top:10px;padding:8px 14px;font-size:12.5px;min-height:38px;border-color:var(--primary)}
+/* diagnóstico de vibração */
+.mt33-diag-linha{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;
+  border-bottom:1px solid var(--border);font-size:13px}
+.mt33-diag-linha span{color:var(--text-dim)}
+.mt33-diag-linha b{text-align:right;color:var(--text)}
+/* alerta visual do fim do descanso */
+.mt33-fim-flash{position:fixed;inset:0;pointer-events:none;z-index:400;
+  box-shadow:inset 0 0 0 4px var(--primary);animation:mt33flash 1.6s ease-out forwards}
+@keyframes mt33flash{0%{opacity:0}12%{opacity:1}35%{opacity:.25}55%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.mt33-fim-flash{animation:none;opacity:0}}
+/* chat: chips com respiro no fim da rolagem lateral, sem scrollbar */
+#ma-sugs{mask-image:linear-gradient(90deg,#000 92%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent)}
+#ma-sugs button{min-height:36px}
+#ma-thread{scrollbar-width:thin}
+/* mapa muscular: sem transition de fill (era o flash), seleção evidente */
+.mm-svg .mm-m{transition:opacity .15s!important}
+.mm-palco{background:radial-gradient(ellipse at 50% 38%,var(--surface-2),transparent 72%);
+  border-radius:18px;padding:8px 0 2px}
+.mm-palco.tem-sel .mm-m:not(.sel){opacity:.45}
+.mm-svg .mm-m.sel{stroke:var(--primary)!important;stroke-width:2.4!important;
+  filter:drop-shadow(0 0 5px rgba(var(--primary-rgb),.65))}
+.mm-chip{min-height:38px}
+.mm-chip.sel{border-color:var(--primary)!important;background:var(--tint-primary)}
+.mm-vistas button{min-height:36px;padding:6px 22px}
+.mm-modos button{min-height:38px}
+.mm-x{width:40px;height:40px}
+/* vídeo do exercício: palco e ferramentas com alvo de toque confortável */
+.ex-stage{border-radius:0 0 4px 4px}
+.ex-tools .btn{min-height:40px;padding:9px 14px}
+.ex-x{width:42px;height:42px}
+.ex-head h3{font-size:20px;letter-spacing:-.2px}
+/* configurações: linhas com alvo maior e respiro consistente */
+.pf-toggle-row{min-height:52px}
+.list-row{min-height:48px}`;
+  document.head.appendChild(css);
+
+  Object.assign(window, { mt33PresetAtual: presetAtualLocal, mt33Diagnostico: dadosDiag });
 })();

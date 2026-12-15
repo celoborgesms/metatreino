@@ -1,11 +1,11 @@
-const APP_VERSION = '2027-rc.32.2';
+const APP_VERSION = '2027-rc.33';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
 // recebia a versão antiga e o ícone nunca atualizava sozinho.
 const CRITICAL = ['./index.html', './app.js', './app-plus.js', './manifest.json']; // network-first
 const STATIC = ['./icon.svg', './icon-512.png',
-  // RC32.2: avatar do Vetor por família de tema (~7 KB cada) — offline desde a instalação
+  // Avatar do Meta Assistente por família de tema, símbolo M (RC33); cache é da versão: o V antigo sai no activate
   './img/vetor/verde.webp', './img/vetor/roxo.webp', './img/vetor/azul.webp',
   './img/vetor/laranja.webp', './img/vetor/vermelho.webp', './img/vetor/dourado.webp',
   './img/vetor/lima.webp']; // cache-first
