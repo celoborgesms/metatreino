@@ -1,14 +1,10 @@
-const APP_VERSION = '2027-rc.35';
+const APP_VERSION = '2027-rc.35.3';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
 // recebia a versão antiga e o ícone nunca atualizava sozinho.
 const CRITICAL = ['./index.html', './app.js', './app-plus.js', './manifest.json']; // network-first
-const STATIC = ['./icon.svg', './icon-512.png',
-  // Avatar do Meta Assistente por família de tema, símbolo M (RC33); cache é da versão: o V antigo sai no activate
-  './img/vetor/verde.webp', './img/vetor/roxo.webp', './img/vetor/azul.webp',
-  './img/vetor/laranja.webp', './img/vetor/vermelho.webp', './img/vetor/dourado.webp',
-  './img/vetor/lima.webp']; // cache-first
+const STATIC = ['./icon.svg', './icon-512.png']; // cache-first
 // Beta 49: o gerador de PDF entra no cache já na instalação (antes só depois do primeiro PDF feito com internet:
 // quem nunca tinha gerado um PDF não conseguia gerar offline). Fica fora do addAll para não travar a instalação.
 const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js'];
@@ -42,9 +38,39 @@ self.addEventListener('message', (e) => {
 // RC 32: toque na notificação local (fim do descanso / comunidade) abre o app na raiz.
 // Notificação local é gerada pela página viva (showNotification) — não há push de servidor:
 // com o app totalmente fechado, nenhum aviso novo é criado aqui.
+// RC 35.1: ações da notificação do cronômetro. "abrir" foca/abre; "+30s" e "pular"
+// falam com a página viva por postMessage, sem roubar o foco; sem página viva,
+// abrem a raiz com uma intenção segura na URL (a página consome uma única vez e
+// só se o descanso exato ainda estiver válido). A persistente não é fechada aqui:
+// quem atualiza/fecha é a página, conforme o cronômetro anda.
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close();
+  const dados = (e.notification && e.notification.data) || {};
+  const acao = e.action || 'abrir';
+  const persistente = dados.tipo === 'descanso-cronometro';
+  if (!persistente) e.notification.close();
   const raiz = new URL('./', self.registration.scope).href;
+  const clientesApp = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((lista) => lista.filter((c) => {
+      try {
+        const u = new URL(c.url);
+        return u.origin === self.location.origin && !/^\/conheca(\/|$)/.test(u.pathname);
+      } catch (err) { return false; }
+    }));
+  if ((acao === 'mais30' || acao === 'pular') && persistente) {
+    e.waitUntil(clientesApp().then((lista) => {
+      if (lista.length) {
+        lista.forEach((c) => {
+          try { c.postMessage({ type: 'mt351-descanso-acao', action: acao, fimEm: +dados.fimEm || 0 }); } catch (err) {}
+        });
+        return undefined;
+      }
+      const destino = new URL('./', self.registration.scope);
+      destino.searchParams.set('mt351', acao);
+      destino.searchParams.set('fim', String(+dados.fimEm || 0));
+      return self.clients.openWindow(destino.href);
+    }));
+    return;
+  }
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
       for (const c of lista) {

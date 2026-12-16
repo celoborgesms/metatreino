@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 35 — app-plus.js
+// MetaTreino 2027 RC 35.3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.35' };
+const MTP = { versao: '2027-rc.35.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -40217,4 +40217,2672 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT35A;
     const _vista = window.mmVista;
     window.mmVista = function(v){ return _vista.call(this, mt35VistaValida(v)); };
   }
+})();
+
+// ============================================================================================
+// RC 35.1 — descanso: notificação do sistema como caminho principal de vibração.
+//
+// Evidência no Moto Edge 60 Fusion do Marcelo: navigator.vibrate é aceito pelo
+// navegador, mas ele não sente; já "Enviar notificação de teste" aparece na barra
+// e vibra. Na RC35, porém, o fim real com o app visível mandava a notificação
+// silenciosa (mt32DecisaoFim: notifVibrar só escondido) e dependia justamente do
+// navigator.vibrate. Esta camada substitui EXPLICITAMENTE o fim do descanso
+// (window.restTermina) para não deixar RC32/RC33 e RC35.1 competindo: som,
+// toast, flash visual e parada do cronômetro são preservados aqui; a decisão
+// antiga de notificação não roda mais neste caminho. Comunidade continua na RC32.
+//
+// Também cria a notificação persistente silenciosa do cronômetro (tag própria,
+// horário exato de término, ações Abrir/+30s/Pular quando o aparelho suporta) e,
+// só com feature detection real, agenda a final com Notification Triggers ao
+// minimizar. Sem servidor de push: app removido dos recentes/reiniciado não tem
+// garantia — a tela de som e o relatório dizem isso em linguagem simples.
+// Núcleo puro (MT351) testável em Node: testes/rc351-descanso.test.js.
+// ============================================================================================
+const MT351_PADRAO_VIBRACAO = [450, 150, 450, 150, 650];
+const MT351_JANELA_VOLTA_MS = 5 * 60000;      // voltou até 5 min depois: ainda avisa uma vez
+const MT351_SOM_RECENTE_MS = 15000;           // som imediato só se não voltou muito depois
+const MT351_ATUALIZA_CRONO_MS = 15000;        // persistente: marcos de 15 s, nunca a cada segundo
+const MT351_TAG_CRONO = 'mt-descanso-cronometro';
+
+function mt351FmtRestante(seg){
+  const s = Math.max(0, Math.ceil(+seg || 0));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function mt351HoraTermino(fimEm){
+  const d = new Date(+fimEm || 0);
+  const p = n => String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function mt351Acoes(maxActions, tipo){
+  const todas = tipo === 'cronometro'
+    ? [{ action:'abrir', title:'Abrir' }, { action:'mais30', title:'+30s' }, { action:'pular', title:'Pular' }]
+    : [{ action:'abrir', title:'Abrir' }];
+  const max = Math.max(0, Math.floor(+maxActions || 0));
+  return todas.slice(0, max);
+}
+function mt351TagFinal(fimEm, teste){
+  return teste ? 'mt-descanso-teste' : 'mt-descanso-fim-' + String(Math.round(+fimEm || 0));
+}
+// Payload essencial único do fim real e do teste: é o caminho que vibrou no aparelho.
+function mt351PayloadFinal(o){
+  o = o || {};
+  const nome = String(o.nome || '').trim();
+  const serie = +o.proximaSerie > 0 ? Math.floor(+o.proximaSerie) : 0;
+  const corpo = o.teste
+    ? 'Notificação de teste do MetaTreino — é assim que o fim do descanso chega, com vibração forte.'
+    : (nome
+        ? 'Hora da próxima série' + (serie ? ' (' + serie + 'ª)' : '') + ' de ' + nome + '.'
+        : 'Hora da próxima série.');
+  const opcoes = {
+    body: corpo,
+    tag: mt351TagFinal(o.fimEm, !!o.teste),
+    renotify: o.renotify == null ? true : !!o.renotify,
+    silent: false,
+    vibrate: MT351_PADRAO_VIBRACAO.slice(),
+    requireInteraction: true,
+    timestamp: +o.fimEm || Date.now(),
+    data: { url:'./', tipo: o.teste ? 'descanso-teste' : 'descanso-fim',
+            fimEm:+o.fimEm || 0, nome:nome }
+  };
+  if(o.icone){ opcoes.icon = o.icone; opcoes.badge = o.icone; }
+  const acoes = mt351Acoes(o.maxActions, 'fim');
+  if(acoes.length) opcoes.actions = acoes;
+  return { titulo:'Descanso acabou', opcoes };
+}
+function mt351PayloadCronometro(o){
+  o = o || {};
+  const nome = String(o.nome || '').trim();
+  const restante = mt351FmtRestante(o.restanteSeg);
+  const corpo = o.pausado
+    ? 'Pausado com ' + restante + ' restantes' + (nome ? ' · ' + nome : '') + '. Toque para abrir o MetaTreino.'
+    : 'Faltam ' + restante + ' · termina às ' + mt351HoraTermino(o.fimEm) +
+      (nome ? ' · ' + nome : '') + '. Toque para abrir o MetaTreino.';
+  const opcoes = {
+    body: corpo,
+    tag: MT351_TAG_CRONO,
+    renotify: false,
+    silent: true,
+    requireInteraction: true,
+    timestamp: +o.agora || Date.now(),
+    data: { url:'./', tipo:'descanso-cronometro', fimEm:+o.fimEm || 0, nome:nome,
+            pausado:!!o.pausado }
+  };
+  if(o.icone){ opcoes.icon = o.icone; opcoes.badge = o.icone; }
+  const acoes = mt351Acoes(o.maxActions, 'cronometro');
+  if(acoes.length) opcoes.actions = acoes;
+  return { titulo: o.pausado ? 'Descanso pausado' : 'Descanso em andamento', opcoes };
+}
+// Decisão do fim: com permissão e "Vibrar" ligado, a notificação vibra SEMPRE,
+// visível ou escondido. navigator.vibrate vira reserva (sem permissão/falha),
+// para não duplicar o buzz onde ele já funciona.
+function mt351DecisaoFim(o){
+  const nao = { notificar:false, vibrarReserva:false, guardarPendente:false, motivo:'' };
+  if(!o || !o.ligado) return Object.assign(nao, { motivo:'vibracao-desligada' });
+  const atraso = +o.atrasoMs;
+  if(!(atraso >= 0)) return Object.assign(nao, { motivo:'ainda-nao-acabou' });
+  if(+o.jaAvisadoFimEm && +o.jaAvisadoFimEm === +o.fimEm)
+    return Object.assign(nao, { motivo:'ja-avisado' });
+  if(atraso >= MT351_JANELA_VOLTA_MS) return Object.assign(nao, { motivo:'tarde-demais' });
+  const perm = o.permissao === 'granted';
+  return { notificar:perm, vibrarReserva:!perm,
+           guardarPendente:!perm && !o.visivel,
+           motivo: perm ? 'notificacao-vibrante' : 'sem-permissao' };
+}
+function mt351DeveAvisarAoVoltar(fimEm, agora, jaAvisadoFimEm, ligado){
+  if(!ligado || !fimEm) return false;
+  if(+jaAvisadoFimEm === +fimEm) return false;
+  const atraso = (agora == null ? Date.now() : agora) - fimEm;
+  return atraso >= 0 && atraso < MT351_JANELA_VOLTA_MS;
+}
+function mt351DeveAtualizarCronometro(ultimaEm, agora, forcar){
+  if(forcar) return true;
+  return (agora == null ? Date.now() : agora) - (+ultimaEm || 0) >= MT351_ATUALIZA_CRONO_MS;
+}
+function mt351CronometroLigado(registro){ return registro !== '0'; }   // padrão: ligado
+function mt351SuporteTrigger(env){
+  return !!(env && env.timestampTrigger && env.showTrigger);
+}
+// Intenção vinda da notificação sem página viva: só vale para o descanso exato
+// que gerou a notificação e ainda válido (rodando ou pausado).
+function mt351IntencaoValida(acao, fimIntencao, guardado, agora){
+  if(acao !== 'mais30' && acao !== 'pular') return false;
+  if(!guardado || +guardado.fim !== +fimIntencao) return false;
+  if(guardado.pausa != null) return +guardado.pausa > 0;
+  return +guardado.fim > (agora == null ? Date.now() : agora);
+}
+
+const MT351 = { PADRAO_VIBRACAO:MT351_PADRAO_VIBRACAO, JANELA_VOLTA_MS:MT351_JANELA_VOLTA_MS,
+  SOM_RECENTE_MS:MT351_SOM_RECENTE_MS, ATUALIZA_CRONO_MS:MT351_ATUALIZA_CRONO_MS,
+  TAG_CRONO:MT351_TAG_CRONO, fmtRestante:mt351FmtRestante, horaTermino:mt351HoraTermino,
+  acoes:mt351Acoes, tagFinal:mt351TagFinal, payloadFinal:mt351PayloadFinal,
+  payloadCronometro:mt351PayloadCronometro, decisaoFim:mt351DecisaoFim,
+  deveAvisarAoVoltar:mt351DeveAvisarAoVoltar,
+  deveAtualizarCronometro:mt351DeveAtualizarCronometro,
+  cronometroLigado:mt351CronometroLigado, suporteTrigger:mt351SuporteTrigger,
+  intencaoValida:mt351IntencaoValida };
+if(typeof window !== 'undefined') window.MT351 = MT351;
+if(typeof module !== 'undefined' && module.exports) module.exports = MT351;
+
+// ============================================================================================
+// Ligação com o app (só no navegador). Em Node, nada abaixo roda.
+// ============================================================================================
+if(typeof window !== 'undefined' && typeof document !== 'undefined') (function(){
+  const ls = (k, v)=>{ try{
+    if(v === undefined) return localStorage.getItem(k);
+    if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+  }catch(e){ return null; } };
+  const esc = s=> (typeof mtEsc === 'function') ? mtEsc(s) : String(s == null ? '' : s);
+  const avisa = t=>{ try{ if(typeof toast === 'function') toast(t); }catch(e){} };
+  const el = id=> document.getElementById(id);
+
+  function permissao(){
+    if(!('Notification' in window) || !('serviceWorker' in navigator)) return 'sem-suporte';
+    return Notification.permission || 'default';
+  }
+  function vibrarLigado(){
+    try{ return typeof restVibrarLigado === 'function' ? !!restVibrarLigado()
+      : ls('mt_descanso_vibrar') !== '0'; }catch(e){ return true; }
+  }
+  function cronoLigado(){ return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
+  function icone(){ try{ return new URL('./icon-512.png', document.baseURI).href; }
+    catch(e){ return 'icon-512.png'; } }
+  function suporteTrigger(){
+    return mt351SuporteTrigger({
+      timestampTrigger: typeof window.TimestampTrigger === 'function',
+      showTrigger: ('Notification' in window) && !!window.Notification.prototype &&
+        ('showTrigger' in window.Notification.prototype)
+    });
+  }
+  function rodando(){ return typeof restTimerInt !== 'undefined' && !!restTimerInt; }
+  function pausado(){ return typeof restPausaRestante !== 'undefined' && restPausaRestante != null; }
+  function fimAtual(){ return typeof restFimEm !== 'undefined' ? +restFimEm || 0 : 0; }
+  function nomeAtual(){ return typeof restNomeEx !== 'undefined' ? String(restNomeEx || '') : ''; }
+  function proximaSerie(nome){
+    try{
+      if(typeof curLog === 'undefined' || !curLog || !curLog.entry) return 0;
+      if(nome && curLog.exName && curLog.exName !== nome) return 0;
+      const feitas = Array.isArray(curLog.feitas) ? curLog.feitas : [];
+      const i = (curLog.entry.sets || []).findIndex((_, k)=> !feitas[k]);
+      return i >= 0 ? i + 1 : 0;
+    }catch(e){ return 0; }
+  }
+
+  // ---------- envio serializado + diagnóstico honesto ----------
+  let regCache = null, fila = Promise.resolve();
+  function enfileira(fn){
+    const p = fila.then(fn, fn);
+    fila = p.catch(()=>{});
+    return p;
+  }
+  async function registroSW(){
+    if(regCache) return regCache;
+    if(!('serviceWorker' in navigator)) throw new Error('sem service worker');
+    regCache = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise((_, rej)=> setTimeout(()=> rej(new Error('service worker demorou')), 3000))
+    ]);
+    return regCache;
+  }
+  function registraEnvio(tipo, ok, erro){
+    ls('mt351_notif_ultimo', JSON.stringify({ tipo:tipo, ok:!!ok, em:Date.now(),
+      erro: erro ? String((erro && erro.message) || erro).slice(0, 120) : '' }));
+  }
+  async function mostrar(titulo, opcoes, tipo){
+    if(permissao() !== 'granted'){ registraEnvio(tipo, false, 'sem permissão'); return false; }
+    return enfileira(async ()=>{
+      try{
+        const reg = await registroSW();
+        await reg.showNotification(titulo, opcoes);
+        registraEnvio(tipo, true);
+        return true;
+      }catch(e){ registraEnvio(tipo, false, e); return false; }
+    });
+  }
+  async function fecharTag(tag, tipo, incluirAgendada){
+    if(!('serviceWorker' in navigator)) return false;
+    return enfileira(async ()=>{
+      try{
+        const reg = await registroSW();
+        if(typeof reg.getNotifications !== 'function') return false;
+        let lista = [];
+        try{ lista = await reg.getNotifications(incluirAgendada ? { tag:tag, includeTriggered:true } : { tag:tag }); }
+        catch(e){ lista = await reg.getNotifications({ tag:tag }); }
+        (lista || []).forEach(n=>{ try{ n.close(); }catch(e){} });
+        return true;
+      }catch(e){ if(tipo) registraEnvio(tipo, false, e); return false; }
+    });
+  }
+  async function payloadComAcoes(monta){
+    let max = 0;
+    try{ const reg = await registroSW(); max = +reg.maxActions || 0; }catch(e){}
+    return monta(max);
+  }
+
+  // ---------- notificação persistente do cronômetro ----------
+  let cronoUltimaEm = 0, cronoUltimoFim = 0, cronoUltimoPausado = null;
+  async function sincronizaCronometro(motivo, forcar){
+    try{
+      if(!rodando() || !cronoLigado()){
+        cronoUltimaEm = 0; cronoUltimoFim = 0; cronoUltimoPausado = null;
+        if(!cronoLigado() || !rodando()) await fecharTag(MT351_TAG_CRONO);
+        return false;
+      }
+      if(permissao() !== 'granted') return false;
+      const fim = fimAtual(), pz = pausado();
+      const mudou = fim !== cronoUltimoFim || pz !== cronoUltimoPausado;
+      if(!mt351DeveAtualizarCronometro(cronoUltimaEm, Date.now(), !!(forcar || mudou))) return false;
+      const p = await payloadComAcoes(max => mt351PayloadCronometro({
+        nome:nomeAtual(), fimEm:fim, restanteSeg:restRestante(), pausado:pz,
+        maxActions:max, icone:icone(), agora:Date.now() }));
+      const ok = await mostrar(p.titulo, p.opcoes, 'cronometro');
+      if(ok){ cronoUltimaEm = Date.now(); cronoUltimoFim = fim; cronoUltimoPausado = pz; }
+      return ok;
+    }catch(e){ registraEnvio('cronometro', false, e); return false; }
+  }
+  function fechaCronometro(){
+    cronoUltimaEm = 0; cronoUltimoFim = 0; cronoUltimoPausado = null;
+    return fecharTag(MT351_TAG_CRONO);   // fechar não é envio: não polui o diagnóstico
+  }
+
+  // ---------- Notification Triggers (só com suporte real, ao minimizar) ----------
+  let triggerFim = 0, triggerPossivelFim = 0;
+  async function agendaTrigger(motivo){
+    try{
+      if(!suporteTrigger() || permissao() !== 'granted' || !vibrarLigado()) return false;
+      if(!rodando() || pausado() || document.visibilityState === 'visible') return false;
+      const fim = fimAtual();
+      if(!fim || fim <= Date.now() + 1000 || triggerFim === fim) return false;
+      const p = await payloadComAcoes(max => mt351PayloadFinal({
+        nome:nomeAtual(), proximaSerie:proximaSerie(nomeAtual()), fimEm:fim,
+        maxActions:max, icone:icone(), renotify:false }));
+      p.opcoes.showTrigger = new window.TimestampTrigger(fim);
+      const ok = await mostrar(p.titulo, p.opcoes, 'agendamento');
+      if(ok){ triggerFim = fim; triggerPossivelFim = fim; }
+      return ok;
+    }catch(e){ registraEnvio('agendamento', false, e); return false; }
+  }
+  async function cancelaTrigger(fim){
+    const alvo = +fim || triggerFim;
+    if(!alvo) return false;
+    if(triggerFim === alvo) triggerFim = 0;
+    // triggerPossivelFim fica: se o cancelamento não alcançar a agendada, a
+    // final da página usa renotify=false e não vibra duas vezes.
+    if(alvo <= Date.now()) return false;
+    return fecharTag(mt351TagFinal(alvo, false), 'agendamento-cancelar', true);
+  }
+
+  // ---------- fim do descanso (substitui RC32/RC33 neste caminho) ----------
+  let finalizando = false;
+  async function enviaFinal(c, opcoesExtra){
+    const p = await payloadComAcoes(max => mt351PayloadFinal(Object.assign({
+      nome:c.nome, proximaSerie:c.proximaSerie || 0, fimEm:c.fimEm, teste:!!c.teste,
+      maxActions:max, icone:icone() }, opcoesExtra || {})));
+    return mostrar(p.titulo, p.opcoes, c.teste ? 'teste' : 'fim');
+  }
+  function vibraReserva(){
+    try{ if(navigator.vibrate) navigator.vibrate(MT351_PADRAO_VIBRACAO.slice()); }catch(e){}
+  }
+  window.restTermina = function(){
+    const fimEm = fimAtual(), nome = nomeAtual();
+    const atrasoMs = fimEm ? Date.now() - fimEm : -1;
+    const ligado = vibrarLigado(), visivel = document.visibilityState === 'visible';
+    const serie = proximaSerie(nome);
+    const jaAgendado = !!(typeof restSomAgendado !== 'undefined' && restSomAgendado &&
+      typeof restAudioCtx !== 'undefined' && restAudioCtx && restAudioCtx.state === 'running' &&
+      Math.abs(restSomAgendado.fim - fimEm) < 50);
+    try{ restSomAgendado = null; }catch(e){}   // som agendado continua tocando
+    finalizando = true;
+    try{ stopRestTimer(); } finally { finalizando = false; }
+    const recenteSom = atrasoMs >= 0 && atrasoMs < MT351_SOM_RECENTE_MS;
+    if(recenteSom && !(typeof restMuted !== 'undefined' && restMuted) && !jaAgendado){
+      try{ playRestBeep(true); }catch(e){}
+    }
+    try{
+      const flash = document.createElement('div');
+      flash.className = 'mt33-fim-flash'; flash.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(flash);
+      setTimeout(()=>flash.remove(), 1600);
+    }catch(e){}
+    avisa(atrasoMs < MT351_JANELA_VOLTA_MS
+      ? 'Descanso acabou — próxima série!'
+      : 'O descanso já terminou. Vamos para a próxima série!');
+    fechaCronometro();
+    const d = mt351DecisaoFim({ atrasoMs:atrasoMs, ligado:ligado, permissao:permissao(),
+      visivel:visivel, fimEm:fimEm, jaAvisadoFimEm:+ls('mt351_descanso_avisado') || 0 });
+    if(d.motivo === 'tarde-demais' || d.motivo === 'vibracao-desligada' || d.motivo === 'ja-avisado'){
+      ls('mt351_descanso_pendente', null); ls('mt32_descanso_pendente', null);
+      triggerFim = 0; triggerPossivelFim = 0;
+      return;
+    }
+    if(d.guardarPendente)
+      ls('mt351_descanso_pendente', JSON.stringify({ fimEm:fimEm, nome:nome, proximaSerie:serie }));
+    if(d.vibrarReserva) vibraReserva();
+    if(d.notificar){
+      const renotify = triggerPossivelFim !== fimEm;
+      enviaFinal({ fimEm:fimEm, nome:nome, proximaSerie:serie }, { renotify:renotify }).then(ok=>{
+        if(ok){
+          ls('mt351_descanso_avisado', String(fimEm));
+          ls('mt351_descanso_pendente', null); ls('mt32_descanso_pendente', null);
+        }else{
+          vibraReserva();   // notificação falhou: reserva imediata
+          if(document.visibilityState !== 'visible')
+            ls('mt351_descanso_pendente', JSON.stringify({ fimEm:fimEm, nome:nome, proximaSerie:serie }));
+        }
+      });
+    }
+    triggerFim = 0; triggerPossivelFim = 0;
+  };
+
+  // voltou/reabriu com um fim que ninguém avisou: avisa uma vez, até 5 min depois.
+  let avisandoPendente = false;
+  async function avisarPendente(){
+    if(avisandoPendente) return;
+    avisandoPendente = true;
+    try{
+      let bruto = ls('mt351_descanso_pendente');
+      if(!bruto && ls('mt32_descanso_pendente')){
+        bruto = ls('mt32_descanso_pendente');       // migra o pendente da RC35
+        ls('mt351_descanso_pendente', bruto); ls('mt32_descanso_pendente', null);
+      }
+      if(!bruto) return;
+      const p = JSON.parse(bruto);
+      const fimEm = +p.fimEm || 0;
+      if(rodando() && fimAtual() === fimEm && fimEm > Date.now()) return;   // ainda não acabou
+      if(!mt351DeveAvisarAoVoltar(fimEm, Date.now(), +ls('mt351_descanso_avisado') || 0, vibrarLigado())){
+        if(Date.now() - fimEm >= MT351_JANELA_VOLTA_MS || !vibrarLigado()){
+          ls('mt351_descanso_pendente', null); fechaCronometro();
+        }
+        return;
+      }
+      ls('mt351_descanso_pendente', null);
+      fechaCronometro();
+      avisa('Descanso acabou — próxima série!');
+      let ok = false;
+      if(permissao() === 'granted')
+        ok = await enviaFinal({ fimEm:fimEm, nome:p.nome || '', proximaSerie:p.proximaSerie || 0 });
+      if(ok) ls('mt351_descanso_avisado', String(fimEm));
+      else vibraReserva();
+    }catch(e){} finally { avisandoPendente = false; }
+  }
+
+  // ---------- teste e permissão: mesmo payload essencial do fim real ----------
+  window.mt32TestarNotificacao = async function(){
+    const ok = await enviaFinal({ fimEm:Date.now(), nome:'', teste:true });
+    avisa(ok ? 'Notificação de teste enviada — ela vibra do mesmo jeito que o fim do descanso.'
+             : 'Não consegui enviar. Confira a permissão de notificações do MetaTreino.');
+    try{ if(typeof openSomFim === 'function' && el('mt32-som-extra')) openSomFim(); }catch(e){}
+    return ok;
+  };
+  window.mt32PedirPermissao = async function(){
+    const p = permissao();
+    if(p === 'sem-suporte'){ avisa('Este navegador não oferece notificações do sistema para o MetaTreino.'); return p; }
+    if(p === 'denied'){
+      avisa('As notificações estão bloqueadas para o MetaTreino. Libere nas configurações do navegador (cadeado ao lado do endereço › Notificações) e volte aqui.');
+      return p;
+    }
+    let r = p;
+    try{ r = await Notification.requestPermission(); }catch(e){ r = permissao(); }
+    if(r === 'granted'){
+      await window.mt32TestarNotificacao();
+      if(rodando()) sincronizaCronometro('permissao', true);
+      try{ if(typeof window.mt32ComunidadeChecar === 'function') window.mt32ComunidadeChecar('permissao'); }catch(e){}
+    }else if(r === 'denied'){
+      avisa('Notificações bloqueadas. O fim do descanso continua avisando pelo som, pela vibração do navegador e pela tela.');
+    }
+    try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
+    return r;
+  };
+  window.mt351SetCronometroNotif = function(on){
+    ls('mt_descanso_notif_cronometro', on ? '1' : '0');
+    if(on && rodando()) sincronizaCronometro('interruptor', true);
+    if(!on) fechaCronometro();
+    try{ if(typeof openSomFim === 'function' && el('mt32-som-extra')) openSomFim(); }catch(e){}
+  };
+
+  // ---------- ações da notificação ----------
+  function aplicaAcao(acao, fimIntencao){
+    try{
+      if(acao === 'abrir') return true;
+      if(!rodando()) return false;
+      const guardado = { fim:fimAtual(), pausa:pausado() ? restPausaRestante : null };
+      if(!mt351IntencaoValida(acao, fimIntencao, guardado, Date.now())) return false;
+      if(acao === 'mais30'){ restAjusta(30); avisa('Descanso +30s.'); return true; }
+      if(acao === 'pular'){ stopRestTimer(); avisa('Descanso encerrado. Bora para a próxima série!'); return true; }
+    }catch(e){ console.log('rc35.1 ação:', e); }
+    return false;
+  }
+  window.mt351AplicaAcao = aplicaAcao;
+  if('serviceWorker' in navigator && navigator.serviceWorker.addEventListener){
+    navigator.serviceWorker.addEventListener('message', e=>{
+      const d = e && e.data;
+      if(d && d.type === 'mt351-descanso-acao') aplicaAcao(d.action, +d.fimEm || 0);
+    });
+  }
+  // intenção sem página viva: veio na URL, fica guardada na sessão e é consumida
+  // uma única vez, só se o descanso exato ainda estiver válido.
+  function guardaIntencaoURL(){
+    try{
+      const u = new URL(location.href);
+      const acao = u.searchParams.get('mt351');
+      if(acao !== 'mais30' && acao !== 'pular') return;
+      sessionStorage.setItem('mt351_intencao', JSON.stringify({
+        acao:acao, fimEm:+u.searchParams.get('fim') || 0, em:Date.now() }));
+      u.searchParams.delete('mt351'); u.searchParams.delete('fim');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }catch(e){}
+  }
+  function consomeIntencao(){
+    try{
+      const bruto = sessionStorage.getItem('mt351_intencao'); if(!bruto) return;
+      const i = JSON.parse(bruto);
+      if(Date.now() - (+i.em || 0) > 10 * 60000){ sessionStorage.removeItem('mt351_intencao'); return; }
+      if(!rodando()){
+        let guardado = null;
+        try{ guardado = JSON.parse(ls('mt_descanso') || 'null'); }catch(e){}
+        if(guardado && mt351IntencaoValida(i.acao, i.fimEm, guardado, Date.now()) &&
+           typeof restRetomar === 'function') restRetomar();
+      }
+      if(rodando() && aplicaAcao(i.acao, i.fimEm)) sessionStorage.removeItem('mt351_intencao');
+      else if(!rodando()){
+        let guardado = null;
+        try{ guardado = JSON.parse(ls('mt_descanso') || 'null'); }catch(e){}
+        if(!mt351IntencaoValida(i.acao, i.fimEm, guardado, Date.now()))
+          sessionStorage.removeItem('mt351_intencao');
+      }
+    }catch(e){}
+  }
+
+  // ---------- ganchos no cronômetro existente ----------
+  if(typeof mtGancho === 'function'){
+    mtGancho('startRestTimer', { depois(){
+      sincronizaCronometro('inicio', true);
+      agendaTrigger('inicio-escondido');
+    }});
+    mtGancho('stopRestTimer', { depois(){
+      if(finalizando) return;   // o fim fecha a persistente e manda a final vibrante
+      fechaCronometro();
+      cancelaTrigger(triggerFim || fimAtual());
+      triggerPossivelFim = 0;
+    }});
+    let fimAntesAjuste = 0;
+    mtGancho('restAjusta', {
+      antes(){ fimAntesAjuste = fimAtual(); },
+      depois(){
+        if(fimAntesAjuste && fimAntesAjuste !== fimAtual()) cancelaTrigger(fimAntesAjuste);
+        sincronizaCronometro('ajuste', true);
+        agendaTrigger('ajuste-escondido');
+      }
+    });
+    mtGancho('restPausa', { depois(){
+      if(pausado()) cancelaTrigger(triggerFim || fimAtual());
+      sincronizaCronometro('pausa', true);
+      agendaTrigger('retomada-escondida');
+    }});
+  }
+  setInterval(()=>{
+    if(rodando()) sincronizaCronometro('marco-15s', false);
+  }, 5000);
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState === 'hidden'){
+      sincronizaCronometro('minimizou', true);
+      agendaTrigger('minimizou');
+    }else{
+      cancelaTrigger(triggerFim);
+      avisarPendente();
+      consomeIntencao();
+      if(rodando()) sincronizaCronometro('voltou', true);
+    }
+  });
+  window.addEventListener('pagehide', ()=>{
+    sincronizaCronometro('pagehide', true);
+    agendaTrigger('pagehide');
+  });
+
+  // ---------- tela de som/vibração ----------
+  function fmtQuando(ts){
+    try{ return new Date(ts).toLocaleString('pt-BR',
+      { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' }); }
+    catch(e){ return ''; }
+  }
+  function bloco351HTML(){
+    const perm = permissao(), ligado = cronoLigado(), vib = vibrarLigado();
+    let ultimo = null;
+    try{ ultimo = JSON.parse(ls('mt351_notif_ultimo') || 'null'); }catch(e){}
+    const tipos = { fim:'fim do descanso', teste:'teste', cronometro:'cronômetro',
+      'cronometro-fechar':'fechar cronômetro', agendamento:'agendamento do fim',
+      'agendamento-cancelar':'cancelar agendamento' };
+    const ultimoTxt = ultimo
+      ? fmtQuando(ultimo.em) + ' — ' + (tipos[ultimo.tipo] || ultimo.tipo) + ': ' +
+        (ultimo.ok ? 'envio aceito pelo navegador' : 'falhou' + (ultimo.erro ? ' (' + ultimo.erro + ')' : ''))
+      : 'nenhum envio registrado nesta versão';
+    const permTxt = { granted:'permitida', denied:'bloqueada',
+      default:'ainda não pedida', 'sem-suporte':'sem suporte neste navegador' }[perm] || perm;
+    return `<div id="mt351-som-extra" class="mt351-bloco">
+      <div class="section-lbl" style="margin:14px 0 6px">Vibração pela notificação (RC 35.1)</div>
+      <p class="mt-muted mt351-txt">Em alguns celulares o navegador aceita o pedido de vibração, mas o aparelho não vibra.
+      A <b>notificação do sistema</b> é o caminho que vibrou no teste: agora o fim do descanso usa essa mesma
+      notificação, com padrão forte e repetido, com o app aberto ou minimizado — desde que as notificações estejam permitidas
+      e “Vibrar” esteja ligado.</p>
+      <label class="mt351-toggle">
+        <input type="checkbox" ${ligado ? 'checked' : ''} onchange="mt351SetCronometroNotif(this.checked)">
+        <span><b>Notificação do cronômetro</b><small>Silenciosa durante o descanso, com o horário exato de término e ações Abrir, +30s e Pular quando o aparelho oferece. Ao minimizar, ela continua na barra de notificações.</small></span>
+      </label>
+      <p class="mt-muted mt351-txt">${vib
+        ? 'Com “Vibrar” ligado, o fim manda a notificação vibrante. A notificação do cronômetro, durante a contagem, nunca vibra.'
+        : '“Vibrar” está desligado: o fim <b>não</b> manda notificação vibrante. A notificação silenciosa do cronômetro continua só se o interruptor acima estiver ligado.'}</p>
+      <div class="mt351-diag">
+        <div><span>Permissão de notificação</span><b>${esc(permTxt)}</b></div>
+        <div><span>Cronômetro na barra</span><b>${ligado ? 'ligado' : 'desligado'}</b></div>
+        <div><span>Agendamento pelo sistema</span><b>${suporteTrigger() ? 'disponível neste navegador' : 'não disponível neste navegador'}</b></div>
+        <div><span>Último envio de notificação</span><b>${esc(ultimoTxt)}</b></div>
+      </div>
+      <p class="mt-muted mt351-txt">O envio aceito <b>não confirma que o motor vibrou</b> — quem confirma é você sentindo o aparelho.
+      Limite real: se o app for removido dos recentes ou o celular reiniciar, o navegador pode não entregar o fim;
+      o MetaTreino não usa servidor de push. Com o app aberto ou minimizado, o aviso é pelo caminho da notificação de teste.</p>
+    </div>`;
+  }
+  function desenhaBloco351(){
+    try{
+      const extra = el('mt32-som-extra'); if(!extra) return;
+      const velho = el('mt351-som-extra');
+      if(velho) velho.outerHTML = bloco351HTML();
+      else extra.insertAdjacentHTML('beforeend', bloco351HTML());
+      // corrige o texto antigo que dizia que "Sem vibrar" desliga toda notificação:
+      // desliga a final vibrante; a silenciosa segue o interruptor próprio.
+      [...extra.querySelectorAll('p')].forEach(p=>{
+        if(p.textContent.includes('Limite real:') && p.textContent.includes('também desliga'))
+          p.innerHTML = 'Limite real: com o app <b>totalmente fechado</b> (removido dos recentes ou celular reiniciado), ' +
+            'o navegador pode não entregar o aviso — o MetaTreino não usa servidor de push. Com o app aberto ou minimizado, ' +
+            'o fim chega pela notificação do sistema. “Sem vibrar” desliga a notificação vibrante do fim; a silenciosa do ' +
+            'cronômetro segue o interruptor próprio aqui embaixo.';
+      });
+    }catch(e){ console.log('rc35.1 som:', e); }
+  }
+  if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
+    setTimeout(desenhaBloco351, 90);   // depois dos blocos RC32/RC33
+  }});
+
+  // ---------- abertura: pendente, intenção, persistente órfã ----------
+  guardaIntencaoURL();
+  try{
+    const guardado = JSON.parse(ls('mt_descanso') || 'null');
+    if(guardado && guardado.pausa == null && +guardado.fim > 0 && +guardado.fim <= Date.now()){
+      // terminou com o app fechado/minimizado e ninguém avisou: pendente p/ avisar ao abrir
+      if(mt351DeveAvisarAoVoltar(+guardado.fim, Date.now(),
+           +ls('mt351_descanso_avisado') || 0, vibrarLigado()) && !ls('mt351_descanso_pendente'))
+        ls('mt351_descanso_pendente', JSON.stringify(
+          { fimEm:+guardado.fim, nome:guardado.nome || '', proximaSerie:0 }));
+      ls('mt_descanso', null);
+      fechaCronometro();
+    }else if(!guardado && !rodando()){
+      fechaCronometro();   // persistente órfã de um descanso que já acabou
+    }
+  }catch(e){}
+  setTimeout(()=>{ avisarPendente(); consomeIntencao(); }, 1200);
+  setTimeout(consomeIntencao, 3500);
+  window.mt351SincronizaCronometro = sincronizaCronometro;
+  window.mt351AvisarPendente = avisarPendente;
+})();
+// ============================================================================================
+// RC 35.2 — prontidão legível, Meta Assistente contextual e musculação mais honesta.
+// Sem IA paga: regras locais + registros do próprio aluno. Nada altera plano/carga sozinho.
+// P5 equipamentos reais de casa/halteres; P6 deltoide em 3 partes só como leitura derivada;
+// P8 progressão em casa nomeada, sempre como proposta com aceite/recusa/desfazer.
+// ============================================================================================
+
+function mt352Norm(s){
+  return String(s == null ? '' : s).toLowerCase().normalize('NFD')
+    .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function mt352Slug(s){ return mt352Norm(s).replace(/\s+/g, '-'); }
+function mt352Hash(s){
+  let h = 2166136261; const t = String(s || '');
+  for(let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+function mt352Dia0(t){
+  const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime();
+}
+function mt352ProntidaoId(P, dia, treinoNome){
+  P = P || {};
+  return 'prontidao-' + mt352Dia0(dia) + '-' + mt352Hash([
+    P.nivel || '', P.titulo || '', (P.motivos || []).join('|'), treinoNome || ''
+  ].join('::'));
+}
+function mt352AtalhosProntidao(P){
+  const nivel = (P && P.nivel) || 'boa';
+  const lista = [
+    { id:'porque', rotulo: nivel === 'boa' ? 'Por que está boa?' : 'Por que manter?' },
+    { id:'subir', rotulo:'Posso subir a carga?' },
+    { id:'adaptar', rotulo:'Como adapto hoje?' },
+    { id:'cansado_dor', rotulo:'Estou cansado ou com dor' },
+    { id:'carga_semana', rotulo:'Ver carga da semana' }
+  ];
+  return lista;
+}
+// Classifica só lacunas reais e continuações ancoradas. O restante volta null e o fluxo
+// antigo responde intacto (inclusive sim/não de pendências que esta camada não enxerga).
+function mt352Classificar(txt, ctx){
+  const t = mt352Norm(txt);
+  if(!t) return null;
+  if(/^(sim|nao|ok|pode|claro|beleza|isso|quero|manda|confirma|aceito|deixa|cancela|nem)$/.test(t)) return null;
+  if(/\b(dor|doendo|doi|machuquei|lesao)\b.*\b(peito|coracao)\b|\b(peito|coracao)\b.*\b(dor|doendo|doi)\b/.test(t)) return null;
+
+  const resolucao =
+    /^(nao estou cansado|nao estou cansada|nao to cansado|nao to cansada|sem cansaco hoje|passei do cansaco|cansaco passou)$/.test(t) ? 'cansaco' :
+    /^(sem dor hoje|nao estou com dor|nao to com dor|a dor passou|passou a dor|dor passou|hoje passou a dor|melhorei da dor)$/.test(t) ? 'dor' :
+    /\bdor\b.*\b(ontem|antes)\b.*\b(hoje passou|passou|melhorou|sumiu)\b/.test(t) ? 'dor' : null;
+  if(resolucao) return { tipo:'resolucao', fato:resolucao };
+
+  if(/^(desfaz|desfazer|volta atras|cancela isso|desfaz isso|desfaca|reverte isso)$/.test(t))
+    return { tipo:'desfazer' };
+  if(/^(explica a decisao|explicar a decisao|por que essa decisao|qual a base disso|base da decisao|explica melhor|por que|porque|nao entendi)$/.test(t))
+    return { tipo: ctx && ctx.topico ? 'explicar' : 'explicar_sem_contexto' };
+  if(/^(resumo do treinador|resumo acionavel|resumo da semana do treinador|diagnostico da musculacao|diagnostico do treino|como esta meu treino|analisa meu treino|analise meu treino)$/.test(t))
+    return { tipo:'resumo_treinador' };
+  if(/\b(deltoide|ombro anterior|ombro lateral|ombro posterior|parte de tras do ombro)\b/.test(t) &&
+     /\b(como|volume|diagnostico|equilibrio|treinando|falta|zerado|pouco)\b/.test(t))
+    return { tipo:'deltoide' };
+  if(/\b(equipamentos? (de|em) casa|sem barra fixa|nao tenho barra|nao tenho banco|nao tenho paralelas)\b/.test(t))
+    return { tipo:'equipamentos' };
+  if(/\b(progressao em casa|variacao mais dificil|exercicio mais dificil em casa|como progredir em casa)\b/.test(t))
+    return { tipo:'progressao_casa' };
+
+  if(/^(quero treinar hoje|posso treinar hoje|o que eu faco hoje|o que faco hoje|abre o treino|abrir treino|comecar|comecar treino|treino de hoje)$/.test(t))
+    return { tipo:'treino_hoje' };
+  if(/^(hoje nao|pula hoje|pular hoje|nao vou treinar hoje)$/.test(t)) return { tipo:'pular_hoje' };
+  if(/^(adiar pra amanha|adiar para amanha|joga pra amanha|joga para amanha|remarcar pra amanha|remarcar para amanha)$/.test(t))
+    return { tipo:'remarcar_amanha' };
+
+  const regioes = ['joelho','ombro','lombar','coluna','tornozelo','cotovelo','punho','pescoco','quadril','perna','coxa'];
+  const regiao = regioes.find(r => new RegExp('\\b' + r + '\\b').test(t));
+  if(regiao && /\b(doi|doendo|dor|machuquei|incomodando)\b/.test(t) &&
+     !/^(estou|to|tou) com dor\b/.test(t))
+    return { tipo:'dor_regiao', regiao };
+  if(/^(to|tou|estou) (morto|morta|quebrado|quebrada|exausto|exausta|sem folego)$/.test(t))
+    return { tipo:'cansado_slang' };
+
+  const fresco = !!(ctx && ctx.topico && Date.now() - (+ctx.em || 0) < 3 * 3600000);
+  if(fresco){
+    if(/^(e se eu subir so no ultimo|e se subir so no ultimo|so no ultimo|e no ultimo exercicio|subir so no ultimo)$/.test(t))
+      return { tipo:'subir_ultimo' };
+    if(/^(e amanha|e o de amanha|amanha|e depois|depois|qual o proximo|quando e o proximo|proximo treino)$/.test(t))
+      return { tipo:'amanha' };
+    if(/^(troca esse|troca esse ai|troca ele|troca ele por outro|quero outro|outro exercicio|trocar esse)$/.test(t))
+      return { tipo:'trocar_contexto' };
+    if(/^(posso subir|e a carga|subo a carga|aumento a carga|sobe quanto|quanto subo)$/.test(t))
+      return { tipo:'subir_contexto' };
+    if(/^(quantas series|e quantas series|quantas repeticoes|e quantas repeticoes|quantas reps|e as reps)$/.test(t))
+      return { tipo:'series_reps' };
+    if(/^(e peito|e costas|e pernas|e ombro|e bracos)$/.test(t))
+      return { tipo:'grupo_contexto', grupo:t.replace(/^e\s+/, '') };
+    if(/^(como adapto|como adaptar|adapto como|e se eu adaptar)$/.test(t))
+      return { tipo:'adaptar_contexto' };
+  }
+  return null;
+}
+function mt352PropostaExpirada(p, agora){
+  return !p || !p.id || (+p.expiraEm || 0) <= (agora == null ? Date.now() : agora);
+}
+
+// ---------- P5: requisito real escondido atrás da tag genérica "casa" ----------
+function mt352RequisitoCasa(ex){
+  const n = mt352Norm(ex && (ex.name || ex.nome || ex.id));
+  const req = { barra:false, banco:false, paralelas:false, qualquer:[] };
+  if(/^(barra fixa|chin up)\b/.test(n)) req.barra = true;
+  if(/^mergulho nas paralelas\b/.test(n)) req.paralelas = true;
+  if(/^remada invertida\b/.test(n)) req.qualquer = ['banco', 'barra'];
+  if(/^(mergulho no banco|step up no banco|agachamento bulgaro|flexao inclinada|flexao pike elevada)\b/.test(n)) req.banco = true;
+  if(/^(supino reto com halteres|supino inclinado com halteres|crucifixo com halteres|pullover com halter|rosca spider|elevacao pelvica)\b/.test(n)) req.banco = true;
+  return req;
+}
+function mt352TemRequisito(ex, casaEquip){
+  if(casaEquip === undefined || casaEquip === null) return true; // plano antigo: nada muda sozinho
+  const req = mt352RequisitoCasa(ex);
+  if(req.qualquer.length && !req.qualquer.some(k => !!casaEquip[k])) return false;
+  return (!req.barra || !!casaEquip.barra) && (!req.banco || !!casaEquip.banco) &&
+    (!req.paralelas || !!casaEquip.paralelas);
+}
+function mt352PermitidoSetup(ex, setup){
+  setup = setup || {};
+  const equip = setup.equip || 'academia';
+  if(equip === 'academia') return true;
+  if(equip === 'custom'){
+    const lista = setup.equipList || [];
+    const req = mt352RequisitoCasa(ex);
+    if(req.barra && !lista.includes('barrafixa')) return false;
+    if(req.banco && !lista.includes('banco')) return false;
+    if(req.paralelas && !lista.includes('paralelas')) return false;
+    if(req.qualquer.length && !lista.includes('banco') && !lista.includes('barrafixa')) return false;
+    return true;
+  }
+  if(setup.casaEquip === undefined || setup.casaEquip === null) return true;
+  return mt352TemRequisito(ex, setup.casaEquip);
+}
+function mt352TagsSetup(setup){
+  const equip = (setup && setup.equip) || 'academia';
+  return equip === 'basico' ? ['casa','halteres'] : equip === 'academia' ? ['academia','halteres','casa'] :
+    equip === 'halteres' ? ['halteres','casa'] : ['casa'];
+}
+function mt352CandidatoCasa(atual, banco, setup, usadosDia, usadosSemana, op){
+  op = op || {};
+  const cat = (banco || []).find(c => c.name === atual.part) ||
+    (banco || []).find(c => (c.items || []).some(x => mt352Slug(x.name) === atual.id));
+  if(!cat) return null;
+  const tags = mt352TagsSetup(setup);
+  const papelAtual = op.papelDe ? (op.papelDe(atual) || {}).id : null;
+  const avancado = /arqueiro|nordic|pike elevada|paralelas|jump/;
+  const candidatos = (cat.items || []).filter(x => {
+    const id = mt352Slug(x.name);
+    if(id === atual.id || usadosDia.has(id)) return false;
+    if(!mt352PermitidoSetup(x, setup)) return false;
+    if(setup.equip === 'custom'){
+      if(op.podeFazerCom && !op.podeFazerCom(x, setup.equipList || [])) return false;
+    } else {
+      if(!(x.equip || []).some(e => tags.includes(e))) return false;
+      if(setup.equip !== 'casa' && x.improv) return false;
+    }
+    if(setup.level === 'iniciante' && avancado.test(mt352Norm(x.name))) return false;
+    if(op.limOk && !op.limOk(x)) return false;
+    return true;
+  }).map(x => {
+    const id = mt352Slug(x.name);
+    let pontos = 0;
+    if(papelAtual && op.papelDe && (op.papelDe(x) || {}).id === papelAtual) pontos += 8;
+    if(!(usadosSemana && usadosSemana.has(id))) pontos += 4;
+    if(!!x.iso === (atual.unit === 'tempo')) pontos += 3;
+    if(!x.improv) pontos += 1;
+    if(mt352Norm(x.sub) === mt352Norm(atual.sub)) pontos += 2;
+    return { x, id, pontos };
+  }).sort((a, b) => b.pontos - a.pontos);
+  return candidatos.length ? candidatos[0].x : null;
+}
+// Pós-filtro do dia gerado: substitui o proibido preservando séries/reps/descanso.
+// Sem alternativa no grupo, remove e soma 1 série a outro exercício do mesmo grupo.
+function mt352FiltrarDia(dia, banco, setup, op){
+  op = op || {};
+  if(!Array.isArray(dia) || !setup) return dia;
+  if(setup.equip !== 'custom' && (setup.casaEquip === undefined || setup.casaEquip === null)) return dia;
+  const usadosDia = new Set(dia.map(e => e.id));
+  const out = [];
+  dia.forEach(e => {
+    if(mt352PermitidoSetup(e, setup)){ out.push(e); return; }
+    usadosDia.delete(e.id);
+    const alt = mt352CandidatoCasa(e, banco, setup, usadosDia, op.usadosSemana, op);
+    if(alt){
+      const novo = Object.assign({}, e, {
+        id:mt352Slug(alt.name), name:alt.name, sub:alt.sub, equip:alt.equip,
+        unit:alt.iso ? 'tempo' : 'reps',
+        reps:alt.iso ? (e.unit === 'tempo' ? e.reps : '20-30s') : (e.unit === 'tempo' ? '10-12' : e.reps),
+        rc352EquipSubstituiu:e.name
+      });
+      delete novo.pinned; delete novo.troca;
+      usadosDia.add(novo.id); out.push(novo);
+    } else {
+      const mesmoGrupo = out.filter(x => x.part === e.part).sort((a, b) => (+a.sets || 0) - (+b.sets || 0))[0];
+      if(mesmoGrupo) mesmoGrupo.sets = Math.min(6, (+mesmoGrupo.sets || 0) + 1);
+    }
+  });
+  return out;
+}
+
+// ---------- P6: deltoide em três partes, só leitura derivada ----------
+function mt352DeltoidePartes(ex){
+  const n = mt352Norm(ex && (ex.name || ex.nome || ex.id));
+  const r = { anterior:null, lateral:null, posterior:null };
+  if(/elevacao frontal|flexao de braco|flexao inclinada|flexao com maos elevadas|flexao arqueiro|supino|mergulho/.test(n)) r.anterior = 'sec';
+  if(/desenvolvimento|pike/.test(n)){ r.anterior = 'prim'; r.lateral = 'sec'; }
+  if(/desenvolvimento arnold/.test(n)){ r.anterior = 'prim'; r.lateral = 'prim'; }
+  if(/elevacao lateral/.test(n)) r.lateral = 'prim';
+  if(/elevacao frontal/.test(n)) r.anterior = 'prim';
+  if(/elevacao posterior|face pull/.test(n)) r.posterior = 'prim';
+  if(/elevacao y/.test(n)) r.posterior = 'sec';
+  if(/^remada|barra fixa|chin up|puxada|pulldown/.test(n)) r.posterior = r.posterior || 'sec';
+  return r;
+}
+function mt352DeltoideVolume(workouts){
+  const v = { anterior:0, lateral:0, posterior:0 };
+  (workouts || []).forEach(w => (w.exercises || []).forEach(e => {
+    const p = mt352DeltoidePartes(e), sets = +e.sets || 0;
+    Object.keys(v).forEach(k => { if(p[k] === 'prim') v[k] += sets; else if(p[k] === 'sec') v[k] += sets * 0.5; });
+  }));
+  Object.keys(v).forEach(k => { v[k] = Math.round(v[k] * 10) / 10; });
+  return v;
+}
+
+// ---------- P8: progressão em casa nomeada (só exercícios que já existem no banco) ----------
+const MT352_PROGRESSAO = {
+  'flexao-com-maos-elevadas':[{ para:'flexao-de-braco', nome:'Flexão de Braço', reps:'6-12' }],
+  'flexao-de-braco':[
+    { para:'flexao-inclinada-pes-elevados', nome:'Flexão Inclinada (pés elevados)', reps:'6-12', precisa:'banco' },
+    { para:'flexao-diamante', nome:'Flexão Diamante', reps:'6-12' }
+  ],
+  'flexao-inclinada-pes-elevados':[{ para:'flexao-arqueiro', nome:'Flexão Arqueiro', reps:'3-8' }],
+  'pike-push-up':[{ para:'flexao-pike-elevada', nome:'Flexão Pike Elevada', reps:'4-10', precisa:'banco' }],
+  'ponte-de-gluteo':[{ para:'ponte-com-uma-perna', nome:'Ponte com uma perna', reps:'8-15' }],
+  'agachamento-livre-peso-corporal':[{ para:'afundo-alternado', nome:'Afundo Alternado', reps:'8-15' }],
+  'afundo-alternado':[{ para:'agachamento-bulgaro', nome:'Agachamento Búlgaro', reps:'6-12', precisa:'banco' }],
+  'remada-com-toalha-na-porta':[{ para:'remada-invertida-mesa-barra-baixa', nome:'Remada Invertida (mesa/barra baixa)', reps:'8-15', precisaQualquer:['banco','barra'] }],
+  'remada-invertida-mesa-barra-baixa':[{ para:'barra-fixa', nome:'Barra Fixa', reps:'3-8', precisa:'barra' }],
+  'panturrilha-em-pe-peso-corporal':[{ para:'panturrilha-unilateral-em-degrau', nome:'Panturrilha unilateral em degrau', reps:'8-15' }],
+  'mergulho-no-banco':[{ para:'mergulho-nas-paralelas', nome:'Mergulho nas Paralelas', reps:'5-12', precisa:'paralelas' }]
+};
+function mt352ProximaVariacao(exId, setup){
+  const opcoes = MT352_PROGRESSAO[exId] || [];
+  return opcoes.find(o => {
+    if(!setup || setup.equip === 'academia') return true;
+    if(setup.equip === 'custom'){
+      const lista = setup.equipList || [];
+      if(o.precisa === 'barra') return lista.includes('barrafixa');
+      if(o.precisa === 'banco') return lista.includes('banco');
+      if(o.precisa === 'paralelas') return lista.includes('paralelas');
+      if(o.precisaQualquer) return lista.includes('banco') || lista.includes('barrafixa');
+      return true;
+    }
+    if(setup.casaEquip === undefined || setup.casaEquip === null) return !o.precisa && !o.precisaQualquer;
+    if(o.precisa) return !!setup.casaEquip[o.precisa];
+    if(o.precisaQualquer) return o.precisaQualquer.some(k => !!setup.casaEquip[k]);
+    return true;
+  }) || null;
+}
+function mt352Faixa(reps){
+  const nums = String(reps || '').match(/\d+/g);
+  if(!nums || !nums.length) return null;
+  const vals = nums.map(Number);
+  return { min:Math.min(...vals), max:Math.max(...vals) };
+}
+function mt352Dominio(registros, faixaReps, seriesPlanejadas, agora){
+  const faixa = mt352Faixa(faixaReps); if(!faixa) return false;
+  const limite = (agora == null ? Date.now() : agora) - 28 * 86400000;
+  const ult = (registros || []).filter(r => r && +r.date >= limite && Array.isArray(r.sets) && r.sets.length)
+    .sort((a, b) => b.date - a.date).slice(0, 2);
+  if(ult.length < 2) return false;
+  return ult.every(r => {
+    if(r.qual === 'ajuste') return false;
+    if(seriesPlanejadas && r.sets.length < seriesPlanejadas) return false;
+    return r.sets.every(s => s && s.qual !== 'ajuste' && (+s.reps || 0) >= faixa.max);
+  });
+}
+function mt352Regressao(registros, faixaReps, agora){
+  const faixa = mt352Faixa(faixaReps); if(!faixa) return false;
+  const limite = (agora == null ? Date.now() : agora) - 28 * 86400000;
+  const ult = (registros || []).filter(r => r && +r.date >= limite && Array.isArray(r.sets) && r.sets.length)
+    .sort((a, b) => b.date - a.date).slice(0, 2);
+  if(ult.length < 2) return false;
+  return ult.every(r => r.sets.some(s => (+s.reps || 0) < faixa.min));
+}
+function mt352AnteriorVariacao(exId){
+  for(const de of Object.keys(MT352_PROGRESSAO)){
+    const achou = MT352_PROGRESSAO[de].find(o => o.para === exId);
+    if(achou) return { para:de, reps:'8-15' };
+  }
+  return null;
+}
+const MT352 = {
+  norm:mt352Norm, slug:mt352Slug, hash:mt352Hash, prontidaoId:mt352ProntidaoId,
+  atalhosProntidao:mt352AtalhosProntidao, classificar:mt352Classificar,
+  propostaExpirada:mt352PropostaExpirada, requisitoCasa:mt352RequisitoCasa,
+  temRequisito:mt352TemRequisito, permitidoSetup:mt352PermitidoSetup,
+  filtrarDia:mt352FiltrarDia, deltoidePartes:mt352DeltoidePartes,
+  deltoideVolume:mt352DeltoideVolume, progressao:MT352_PROGRESSAO,
+  proximaVariacao:mt352ProximaVariacao, dominio:mt352Dominio,
+  regressao:mt352Regressao, anteriorVariacao:mt352AnteriorVariacao
+};
+if(typeof module !== 'undefined' && module.exports) module.exports = MT352;
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'));
+  const js = s => String(s == null ? '' : s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")
+    .replace(/</g,'\\x3c').replace(/>/g,'\\x3e').replace(/&/g,'\\x26');
+  const liftMod = () => (typeof state !== 'undefined' && state.modules && state.modules.lift) || null;
+  const liftSetup = () => { const m = liftMod(); return (m && m.setup) || null; };
+  const uid = () => { try{ return (typeof uidDados === 'function' && uidDados()) || ''; }catch(e){ return ''; } };
+  const fmt = n => String(Math.round((+n || 0) * 10) / 10).replace('.', ',');
+  let ultimaAcao352 = null;
+  let pendenteCasaEquip = null;
+
+  function exBanco(id){
+    if(typeof EX_BANK === 'undefined') return null;
+    for(const c of EX_BANK){ const it = (c.items || []).find(x => mt352Slug(x.name) === id); if(it) return { ex:it, grupo:c.name }; }
+    return null;
+  }
+  function exPlano(id){
+    const mod = liftMod(); if(!mod || !mod.plan) return null;
+    for(const w of (mod.plan.workouts || [])){
+      const ex = (w.exercises || []).find(e => e.id === id);
+      if(ex) return { w, ex };
+    }
+    return null;
+  }
+  function ctxChave(){ const u = uid(); return u ? 'mt352_ctx_' + u : ''; }
+  function ctxLer(){
+    try{ const k = ctxChave(); return k ? JSON.parse(localStorage.getItem(k) || 'null') : null; }catch(e){ return null; }
+  }
+  function ctxGravar(ctx){
+    try{
+      const k = ctxChave(); if(!k) return;
+      localStorage.setItem(k, JSON.stringify(Object.assign({}, ctx, { em:Date.now() })));
+    }catch(e){}
+  }
+  function botoes(lista){
+    return `<div class="mt352-acoes">${lista.map(b =>
+      `<button type="button" class="btn ${b.primario ? 'btn-primary' : 'btn-ghost'}" onclick="${b.onclick}">${esc(b.rotulo)}</button>`).join('')}</div>`;
+  }
+  function responder(html, op){
+    op = op || {};
+    if(op.direto){
+      const texto = (typeof mtPersonaRedige === 'function' && !op.semPersona)
+        ? mtPersonaRedige(html, { curto:!!op.curto }) : html;
+      maThread.push({ who:'bot', txt:texto, ctxId:op.ctxId || undefined });
+      if(typeof maRefreshThread === 'function') maRefreshThread(); else if(typeof renderAssistant === 'function') renderAssistant();
+      return;
+    }
+    if(typeof maReply === 'function') maReply(html);
+  }
+  function perguntaUsuario(txt){
+    maThread.push({ who:'user', txt });
+    if(typeof maRefreshThread === 'function') maRefreshThread();
+  }
+
+  // ---------- 1. Card de prontidão: um rodapé só, sem botão injetado por cima ----------
+  if(typeof window.mtProntidaoHTML === 'function'){
+    window.mtProntidaoHTML = function(P){
+      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
+      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
+      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
+      const cor = cores[P.nivel] || cores.boa;
+      const rotulo = rotulos[P.nivel] || '';
+      const titulo = String(P.titulo || rotulo);
+      const seloRedundante = mt352Norm(titulo).includes(mt352Norm(rotulo));
+      const motivos = (P.motivos || []).filter(Boolean);
+      const principais = motivos.slice(0, 2);
+      const restantes = motivos.slice(2);
+      return `<div class="mt352-pront" data-nivel="${esc(P.nivel)}">
+        <div class="mt352-pront-cab">
+          <span class="mt352-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
+          <span class="mt352-pront-titulos"><small>Prontidão de hoje</small><b>${esc(titulo)}</b></span>
+          ${seloRedundante ? '' : `<span class="mt352-pront-selo" style="--mt352-cor:${cor}">${esc(rotulo)}</span>`}
+        </div>
+        <p class="mt352-pront-txt">${esc(P.txt || '')}</p>
+        ${principais.length ? `<div class="mt352-pront-porque"><b>Por quê</b><ul>${principais.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+        <details class="mt352-pront-det">
+          <summary>${restantes.length ? `Ver todos os motivos (${motivos.length})` : 'Como esta leitura é feita'}</summary>
+          ${restantes.length ? `<ul>${restantes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+          <p>Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p>
+        </details>
+        <div class="mt352-pront-rodape">
+          <button type="button" class="btn btn-ghost" onclick="mt352CargaSemana()">Carga da semana</button>
+          <button type="button" class="btn btn-primary" onclick="mt352ConversarProntidao()">Conversar sobre hoje</button>
+        </div>
+      </div>`;
+    };
+  }
+  if(typeof mtGancho === 'function'){
+    mtGancho('renderHome', { depois(){
+      setTimeout(() => {
+        document.querySelectorAll('#home-pront .mt33-pront-btn, #home-pront > .cc-link.pt-cc')
+          .forEach(el => el.remove());
+      }, 90);
+    }});
+  }
+  window.mt352CargaSemana = function(){
+    if(typeof ccAnalise === 'function') ccAnalise();
+    else if(typeof toast === 'function') toast('A análise da semana ainda não tem registros suficientes.');
+  };
+
+  function prontidaoNivel(){
+    try{ return (typeof mtProntidao === 'function' && mtProntidao().nivel) || 'boa'; }
+    catch(e){ return 'boa'; }
+  }
+  function dadosHoje(){
+    let P = { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
+    try{ if(typeof mtProntidao === 'function') P = mtProntidao(); }catch(e){}
+    let th = null; try{ if(typeof _maTreinoHoje === 'function') th = _maTreinoHoje(); }catch(e){}
+    let ciclo = null; try{ if(typeof cicloAtual === 'function') ciclo = cicloAtual(); }catch(e){}
+    let motor = null; try{ if(typeof mtMotor === 'function') motor = mtMotor(); }catch(e){}
+    let propostas = [];
+    try{
+      if(typeof ccPropostas === 'function') propostas = ccPropostas()
+        .map(p => ({ p, estado:typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta' }))
+        .filter(x => x.estado === 'proposta' || x.estado === 'aplicado');
+    }catch(e){}
+    let prog = null; try{ if(typeof mtProgResumo === 'function') prog = mtProgResumo(); }catch(e){}
+    return { P, th, ciclo, motor, propostas, prog };
+  }
+  function treinoTexto(th){
+    if(!th || !th.w) return '';
+    const w = th.w;
+    const nome = w.name || (w.parts || []).join(' + ') || (th.mod === 'run' ? 'Corrida de hoje' : 'Musculação de hoje');
+    const detalhes = [];
+    if(th.mod === 'lift' && (w.exercises || []).length) detalhes.push(`${w.exercises.length} exercícios`);
+    if(w.duration) detalhes.push(`${w.duration} min`);
+    if(w.distance && w.distance !== '—') detalhes.push(`${w.distance} km`);
+    return nome + (detalhes.length ? ` (${detalhes.join(' · ')})` : '');
+  }
+  function cicloSemana(ciclo){
+    const sem = Math.max(1, parseInt(ciclo && ciclo.sem, 10) || 1);
+    return ((sem - 1) % 4) + 1;
+  }
+  function cargaTexto(motor){
+    const c = motor && motor.carga;
+    if(!c || !c.ok || c.razao == null) return '';
+    const pct = Math.round(c.razao * 100);
+    return `carga dos últimos 7 dias em ${pct}% do seu normal${c.estimada ? ' (parte estimada, por falta de esforço registrado)' : ''}`;
+  }
+  function htmlContextoProntidao(d){
+    const P = d.P, motivos = (P.motivos || []).slice(0, 4);
+    const linhas = [];
+    if(d.ciclo) linhas.push(`Ciclo: <b>${esc(d.ciclo.nome)}</b>, semana ${cicloSemana(d.ciclo)} de 4.`);
+    const treino = treinoTexto(d.th);
+    if(treino) linhas.push(`Hoje: <b>${esc(treino)}</b>.`);
+    const carga = cargaTexto(d.motor);
+    if(carga) linhas.push(`Semana: ${esc(carga)}.`);
+    const prop = d.propostas[0];
+    let propostaHtml = '';
+    if(prop){
+      propostaHtml = `<br><br><b>Proposta para hoje:</b> ${esc(prop.p.para)}.` +
+        (prop.estado === 'aplicado'
+          ? botoes([{ rotulo:'Desfazer ajuste de hoje', onclick:`mt352DecidirCarga('${js(prop.p.id)}','desfazer')` }])
+          : botoes([
+              { rotulo:'Aplicar ajuste de hoje', primario:true, onclick:`mt352DecidirCarga('${js(prop.p.id)}','aplicar')` },
+              { rotulo:'Agora não', onclick:`mt352DecidirCarga('${js(prop.p.id)}','ignorar')` }
+            ]));
+    }
+    return `Sobre hoje: <b>${esc(P.titulo)}</b>. ${esc(P.txt)}` +
+      (motivos.length ? `<br><br><b>Base nos seus registros:</b><br>${motivos.map(m => `• ${esc(m)}`).join('<br>')}` : '') +
+      (linhas.length ? `<br><br>${linhas.join('<br>')}` : '') +
+      propostaHtml +
+      `<br><br>Quer que eu explique, adapte ou só confirme a carga?` +
+      botoes(mt352AtalhosProntidao(P).map(a => ({ rotulo:a.rotulo, onclick:`mt352Atalho('${a.id}')` })));
+  }
+  function esperarAssentar(inicio, pronto){
+    const modal = document.getElementById('modal-back');
+    if(!modal || !modal.classList.contains('on')) return;
+    const digitando = (typeof maThread !== 'undefined' && maThread || []).some(m => m.typing || m.working);
+    const passou = Date.now() - inicio;
+    if((!digitando && passou >= 1650) || passou >= 8000){ pronto(); return; }
+    setTimeout(() => esperarAssentar(inicio, pronto), 120);
+  }
+  window.mt352ConversarProntidao = function(){
+    const d = dadosHoje();
+    const id = mt352ProntidaoId(d.P, Date.now(), treinoTexto(d.th));
+    ctxGravar({ topico:'prontidao', nivel:d.P.nivel, titulo:d.P.titulo, motivos:d.P.motivos || [] });
+    let anterior = null;
+    try{ if(typeof maLoadThread === 'function') anterior = maLoadThread(); }catch(e){}
+    if(typeof openAssistant === 'function') openAssistant();
+    esperarAssentar(Date.now(), () => {
+      // Aviso proativo pendente faz openAssistant zerar a thread; pelo card, a conversa
+      // anterior volta na frente do aviso em vez de sumir.
+      if(anterior && anterior.length){
+        const chave = m => `${m.who}|${m.txt || ''}|${m.ctxId || ''}`;
+        const atuais = new Set((maThread || []).map(chave));
+        const faltando = anterior.filter(m => !atuais.has(chave(m)));
+        if(faltando.length) maThread = [...faltando, ...(maThread || [])];
+      }
+      if((maThread || []).some(m => m.ctxId === id)){
+        if(typeof maRefreshThread === 'function') maRefreshThread();
+        return;
+      }
+      perguntaUsuario('Quero conversar sobre a prontidão de hoje');
+      responder(htmlContextoProntidao(dadosHoje()), { direto:true, ctxId:id });
+    });
+  };
+  window.mt352DecidirCarga = function(id, acao){
+    let atual = null;
+    try{ atual = (typeof ccPropostas === 'function' ? ccPropostas() : []).find(p => p.id === id); }catch(e){}
+    if(!atual){ responder('Essa proposta não vale mais para o treino de hoje, então não alterei nada.'); return; }
+    if(typeof ccDecide === 'function') ccDecide(id, acao);
+    if(acao === 'aplicar') ultimaAcao352 = { tipo:'carga', id, em:Date.now(), expiraEm:Date.now() + 12 * 3600000 };
+    if(acao === 'desfazer') ultimaAcao352 = null;
+    responder(acao === 'aplicar'
+      ? 'Ajuste aplicado só para hoje. Se mudar de ideia, diga <b>desfazer</b> ou use o botão do cartão.'
+      : acao === 'desfazer' ? 'Desfeito: o treino de hoje voltou ao plano original.'
+      : 'Combinado: mantive o treino como estava.');
+  };
+
+  // ---------- 2/3. Assistente contextual, explicação e resumo acionável ----------
+  function progNomes(prog, chave){
+    return ((prog && prog.lista) || []).filter(x => x.k === chave).map(x => x.nome || x.name || x.id).filter(Boolean);
+  }
+  function respostaPorque(d){
+    const motivos = (d.P.motivos || []);
+    return `<b>${esc(d.P.titulo)}</b> porque ` +
+      (motivos.length ? motivos.map(m => esc(m)).join('; ') + '.' : 'nenhum registro recente pede cautela.') +
+      (d.ciclo ? `<br><br>O ciclo está em <b>${esc(d.ciclo.nome)}</b> (semana ${cicloSemana(d.ciclo)} de 4).` : '') +
+      `<br><br>Isso é leitura dos registros. Se o corpo disser outra coisa hoje, ele manda mais que a regra.`;
+  }
+  function respostaSubir(d, soUltimo){
+    const prontos = progNomes(d.prog, 'subir');
+    if(d.P.nivel !== 'boa'){
+      return `Hoje eu <b>não subiria</b>${soUltimo ? ', nem só no último exercício' : ''}. A prontidão está em <b>${esc(d.P.titulo)}</b>` +
+        ((d.P.motivos || [])[0] ? ` (${esc(d.P.motivos[0])})` : '') +
+        `. Mantenha a carga, busque execução limpa e deixe a subida para o próximo treino em que a prontidão estiver boa.`;
+    }
+    if(prontos.length){
+      return `Pode subir nos exercícios que fecharam o critério: <b>${esc(prontos.slice(0, 4).join(', '))}</b>. ` +
+        `Suba o menor incremento disponível e mantenha a faixa de repetições; a janela de registro mostra o valor sugerido de cada um.` +
+        botoes([{ rotulo:'Ver progressão das cargas', onclick:'mt352AbrirProgressao()' }]);
+    }
+    return 'A prontidão está boa, mas nenhum exercício fechou ainda o critério de subida nos registros. Faça o treino normal e tente fechar o topo da faixa com boa execução; quando fechar, eu nomeio onde subir.';
+  }
+  function respostaAdaptar(d){
+    const prop = d.propostas[0];
+    if(prop && prop.estado === 'proposta'){
+      return `Minha proposta para hoje é: <b>${esc(prop.p.para)}</b>.<br><br>Motivo: ${esc(prop.p.titulo || '')}. ` +
+        `Nada muda sem você aceitar, e dá para desfazer depois.` +
+        botoes([
+          { rotulo:'Aplicar ajuste de hoje', primario:true, onclick:`mt352DecidirCarga('${js(prop.p.id)}','aplicar')` },
+          { rotulo:'Agora não', onclick:`mt352DecidirCarga('${js(prop.p.id)}','ignorar')` }
+        ]);
+    }
+    if(prop && prop.estado === 'aplicado')
+      return `O ajuste de hoje já está aplicado: <b>${esc(prop.p.para)}</b>.` +
+        botoes([{ rotulo:'Desfazer ajuste', onclick:`mt352DecidirCarga('${js(prop.p.id)}','desfazer')` }]);
+    if(d.P.nivel === 'leve')
+      return 'Para hoje: use o esforço mais baixo da faixa, pare 2–3 repetições antes da falha e corte a última série dos acessórios se o corpo pedir. Descansar também é escolha válida. Se for cansaço ou dor novos, registre para o plano se adaptar de verdade.' +
+        botoes([
+          { rotulo:'Registrar cansaço', onclick:"mt352Registrar('cansado')" },
+          { rotulo:'Registrar dor', onclick:"mt352Registrar('dor')" }
+        ]);
+    if(d.P.nivel === 'manter')
+      return 'Adaptação de hoje é simples: mesmo treino, mesmas cargas, sem tentar recorde. Se as primeiras séries pesarem mais que o normal, reduza cerca de 5% e priorize execução. Na semana leve do ciclo, isso é o objetivo — consolidar, não provar força.';
+    return 'Hoje não precisa adaptar: siga o plano. Se algum exercício estiver fácil no topo da faixa, a progressão aparece na janela de registro.';
+  }
+  window.mt352AbrirProgressao = function(){
+    if(typeof openProgressaoCargas === 'function') openProgressaoCargas();
+  };
+  window.mt352Registrar = function(tipo){
+    perguntaUsuario(tipo === 'dor' ? 'Estou com dor' : 'Estou cansado');
+    let r = null;
+    try{ r = (typeof maTryCommand === 'function') ? maTryCommand(tipo === 'dor' ? 'estou com dor' : 'estou cansado') : null; }catch(e){}
+    responder((r && r.msg) || 'Registrado. Se persistir, procure um profissional de saúde.');
+  };
+  window.mt352Atalho = function(id){
+    const rotulos = {
+      porque:'Por que manter?', subir:'Posso subir a carga?', adaptar:'Como adapto hoje?',
+      cansado_dor:'Estou cansado ou com dor', carga_semana:'Ver carga da semana',
+      treino_hoje:'O que eu faço hoje?', resumo:'Resumo do treinador', explicar:'Explica a decisão'
+    };
+    if(id === 'carga_semana'){ window.mt352CargaSemana(); return; }
+    perguntaUsuario(rotulos[id] || id);
+    const d = dadosHoje();
+    ctxGravar({ topico:'prontidao', nivel:d.P.nivel, titulo:d.P.titulo, motivos:d.P.motivos || [] });
+    if(id === 'porque') responder(respostaPorque(d));
+    else if(id === 'subir') responder(respostaSubir(d, false));
+    else if(id === 'adaptar') responder(respostaAdaptar(d));
+    else if(id === 'cansado_dor'){
+      responder('Sinto muito. Para adaptar do jeito certo, me diga qual dos dois é — dor muda o plano de outro jeito que cansaço, e dor persistente pede profissional de saúde.' +
+        botoes([
+          { rotulo:'É cansaço', onclick:"mt352Registrar('cansado')" },
+          { rotulo:'É dor', onclick:"mt352Registrar('dor')" }
+        ]), { direto:true });
+    }
+    else if(id === 'treino_hoje') responder(respostaTreinoHoje(d));
+    else if(id === 'resumo') responder(htmlResumoTreinador(), { direto:true });
+    else if(id === 'explicar') responder(htmlExplicarDecisao(d), { direto:true });
+  };
+  function respostaTreinoHoje(d){
+    const treino = treinoTexto(d.th);
+    if(!treino) return 'Hoje não há treino no plano — é dia de descanso. Se quiser se mexer, uma caminhada leve conta sem atrapalhar a recuperação.';
+    return `Hoje é <b>${esc(treino)}</b>. Prontidão: <b>${esc(d.P.titulo)}</b>. ${esc(d.P.txt)}` +
+      botoes([
+        { rotulo:'Abrir treino de hoje', primario:true, onclick:"mt352AbrirTreinoHoje()" },
+        { rotulo:'Como adapto hoje?', onclick:"mt352Atalho('adaptar')" }
+      ]);
+  }
+  window.mt352AbrirTreinoHoje = function(){
+    if(typeof closeAssistant === 'function') closeAssistant();
+    if(typeof goTab === 'function') goTab('sessions');
+  };
+  function diagnosticoMusculacao(){
+    const mod = liftMod();
+    let diag = null;
+    try{ if(typeof mt34DiagnosticoPlano === 'function') diag = mt34DiagnosticoPlano(); }catch(e){}
+    const delt = mod && mod.plan ? mt352DeltoideVolume(mod.plan.workouts) : { anterior:0, lateral:0, posterior:0 };
+    const falhas = (typeof state !== 'undefined' && state.exFalhas || [])
+      .filter(f => +f.at >= Date.now() - 28 * 86400000);
+    const porMotivo = {};
+    falhas.forEach(f => { const k = f.motivo || 'sem motivo'; porMotivo[k] = (porMotivo[k] || 0) + 1; });
+    let prog = null; try{ if(typeof mtProgResumo === 'function') prog = mtProgResumo(); }catch(e){}
+    const hist7 = mod ? (mod.history || []).filter(h => +h.at >= Date.now() - 7 * 86400000).length : 0;
+    const hist28 = mod ? (mod.history || []).filter(h => +h.at >= Date.now() - 28 * 86400000).length : 0;
+    const diasPlano = mod && mod.setup ? (+mod.setup.days || 0) : 0;
+    return { mod, diag, delt, falhas, porMotivo, prog, hist7, hist28, diasPlano };
+  }
+  function candidatoProgressaoCasa(){
+    const mod = liftMod(), setup = liftSetup();
+    if(!mod || !mod.plan || !setup || setup.equip === 'academia') return null;
+    if(prontidaoNivel() !== 'boa') return null;
+    for(const w of (mod.plan.workouts || [])){
+      for(const ex of (w.exercises || [])){
+        const prox = mt352ProximaVariacao(ex.id, setup);
+        if(!prox) continue;
+        const recusas = (state.rc352ProgRecusas || {})[ex.id + '>' + prox.para] || 0;
+        if(Date.now() < recusas) continue;
+        const dorRecente = (state.exFalhas || []).some(f => f.exId === ex.id && f.motivo === 'dor' &&
+          +f.at >= Date.now() - 14 * 86400000);
+        if(dorRecente) continue;
+        const registros = (state.progress || {})[ex.id] || [];
+        if(mt352Dominio(registros, ex.reps, +ex.sets || 0)) return { ex, prox };
+      }
+    }
+    return null;
+  }
+  function htmlResumoTreinador(){
+    const x = diagnosticoMusculacao(), d = dadosHoje();
+    if(!x.mod || !x.mod.plan)
+      return 'Ainda não há plano de musculação para resumir. Quando você montar o plano e registrar treinos, eu passo a acompanhar aderência, equilíbrio e progressão daqui.';
+    const linhas = [];
+    linhas.push(`Aderência: <b>${x.hist7}</b> musculação(ões) nos últimos 7 dias` +
+      (x.diasPlano ? ` para um plano de <b>${x.diasPlano}x/semana</b>` : '') +
+      ` · <b>${x.hist28}</b> em 28 dias.`);
+    if(x.diag){
+      if(x.diag.razaoEmpurrarPuxar != null)
+        linhas.push(`Equilíbrio do plano: empurrar:puxar em <b>${fmt(x.diag.razaoEmpurrarPuxar)}</b> ` +
+          `(${fmt(x.diag.empurrar)} × ${fmt(x.diag.puxar)} séries ponderadas).`);
+      if(x.diag.razaoQuadPost != null)
+        linhas.push(`Quadríceps:posteriores em <b>${fmt(x.diag.razaoQuadPost)}</b> ` +
+          `(${fmt(x.diag.quadriceps)} × ${fmt(x.diag.posteriores)}).`);
+      if((x.diag.zerados || []).length)
+        linhas.push(`Sem volume direto no plano: <b>${esc(x.diag.zerados.join(', '))}</b>.`);
+    }
+    linhas.push(`Deltoide no plano (leitura separada, sem mudar a contagem do mapa): anterior <b>${fmt(x.delt.anterior)}</b>, ` +
+      `lateral <b>${fmt(x.delt.lateral)}</b>, posterior <b>${fmt(x.delt.posterior)}</b> séries ponderadas.`);
+    const subir = progNomes(x.prog, 'subir'), rever = progNomes(x.prog, 'rever'), aliviar = progNomes(x.prog, 'aliviar');
+    if(subir.length) linhas.push(`Prontos para subir: <b>${esc(subir.slice(0, 4).join(', '))}</b>.`);
+    if(rever.length) linhas.push(`Parados há semanas: <b>${esc(rever.slice(0, 4).join(', '))}</b>.`);
+    if(aliviar.length) linhas.push(`Para segurar hoje: <b>${esc(aliviar.slice(0, 4).join(', '))}</b>.`);
+    if(x.falhas.length){
+      const motivos = Object.entries(x.porMotivo).sort((a, b) => b[1] - a[1])
+        .map(([k, n]) => `${k}: ${n}`).join(' · ');
+      linhas.push(`Falhas/pulados em 28 dias: <b>${x.falhas.length}</b> (${esc(motivos)}).`);
+    }
+    const carga = cargaTexto(d.motor);
+    if(carga) linhas.push(`Semana: ${esc(carga)}.`);
+    // Um ajuste principal por vez, na ordem: dor > carga do dia > progressão em casa > equilíbrio > estagnação.
+    let ajuste = '', botoesAjuste = [];
+    const dorN = x.porMotivo.dor || 0;
+    const cand = candidatoProgressaoCasa();
+    if(dorN >= 2){
+      ajuste = `Próximo ajuste: tratar a dor repetida (${dorN} registros em 28 dias) antes de pensar em carga. ` +
+        `A proposta de troca segura aparece no treino; se a dor persistir, procure um profissional de saúde.`;
+      botoesAjuste = [{ rotulo:'Abrir treino', onclick:'mt352AbrirTreinoHoje()' }];
+    } else if(d.propostas[0] && d.propostas[0].estado === 'proposta'){
+      ajuste = `Próximo ajuste: ${esc(d.propostas[0].p.para)}.`;
+      botoesAjuste = [
+        { rotulo:'Aplicar ajuste de hoje', primario:true, onclick:`mt352DecidirCarga('${js(d.propostas[0].p.id)}','aplicar')` },
+        { rotulo:'Agora não', onclick:`mt352DecidirCarga('${js(d.propostas[0].p.id)}','ignorar')` }
+      ];
+    } else if(cand){
+      ajuste = `Próximo ajuste: <b>${esc(cand.ex.name)}</b> fechou o topo da faixa em 2 sessões. ` +
+        `Proponho progredir para <b>${esc(cand.prox.nome)}</b> (${esc(cand.prox.reps)} repetições), mantendo séries e descanso.`;
+      botoesAjuste = [
+        { rotulo:'Aceitar progressão', primario:true, onclick:`mt352ProgAceitar('${js(cand.ex.id)}','${js(cand.prox.para)}')` },
+        { rotulo:'Agora não', onclick:`mt352ProgRecusar('${js(cand.ex.id)}','${js(cand.prox.para)}')` }
+      ];
+    } else if(x.diag && ((x.diag.razaoEmpurrarPuxar || 0) >= 1.4 || (x.diag.razaoQuadPost || 0) >= 1.7)){
+      ajuste = 'Próximo ajuste: equilibrar o plano com uma troca concreta. A proposta com aceite/recusa fica no topo da tela de Treinos; nada muda sem você aceitar.';
+      botoesAjuste = [{ rotulo:'Ver proposta em Treinos', onclick:'mt352AbrirTreinoHoje()' }];
+    } else if(rever.length){
+      ajuste = `Próximo ajuste: rever <b>${esc(rever[0])}</b>, parado há semanas — carga, execução ou troca de variação.`;
+      botoesAjuste = [{ rotulo:'Ver progressão das cargas', onclick:'mt352AbrirProgressao()' }];
+    } else {
+      ajuste = 'Próximo ajuste: nenhum agora. Mantenha o plano e registre esforço e séries; é isso que deixa a próxima decisão precisa.';
+    }
+    ctxGravar({ topico:'semana' });
+    return `<b>Resumo do treinador</b><br><br>${linhas.map(l => `• ${l}`).join('<br>')}` +
+      `<br><br>${ajuste}` + (botoesAjuste.length ? botoes(botoesAjuste) : '') +
+      `<br><br><i>Leitura por regras locais dos seus registros — não é IA generativa nem avaliação médica.</i>`;
+  }
+  window.mt352ResumoTreinador = function(comPergunta){
+    if(comPergunta) perguntaUsuario('Resumo do treinador');
+    responder(htmlResumoTreinador(), { direto:true });
+  };
+  function htmlExplicarDecisao(d){
+    const x = diagnosticoMusculacao();
+    const dados = [];
+    dados.push(`Prontidão: <b>${esc(d.P.titulo)}</b>` +
+      ((d.P.motivos || []).length ? ` — ${d.P.motivos.map(m => esc(m)).join('; ')}` : ''));
+    if(d.ciclo) dados.push(`Ciclo: ${esc(d.ciclo.nome)}, semana ${cicloSemana(d.ciclo)} de 4.`);
+    const carga = cargaTexto(d.motor); if(carga) dados.push(`Semana: ${esc(carga)}.`);
+    if(x.diag && x.diag.razaoEmpurrarPuxar != null)
+      dados.push(`Plano: empurrar:puxar ${fmt(x.diag.razaoEmpurrarPuxar)}; quadríceps:posteriores ${x.diag.razaoQuadPost == null ? 'sem posterior direto' : fmt(x.diag.razaoQuadPost)}.`);
+    if(x.falhas.length) dados.push(`Falhas/pulados em 28 dias: ${x.falhas.length}.`);
+    const subir = progNomes(x.prog, 'subir'), rever = progNomes(x.prog, 'rever');
+    if(subir.length) dados.push(`Prontos para subir: ${esc(subir.slice(0, 3).join(', '))}.`);
+    if(rever.length) dados.push(`Parados: ${esc(rever.slice(0, 3).join(', '))}.`);
+    return `<b>Dado real</b><br>${dados.map(l => `• ${l}`).join('<br>')}` +
+      `<br><br><b>Recomendação</b><br>${esc(d.P.txt)}` +
+      (d.propostas[0] ? `<br>Proposta do dia: ${esc(d.propostas[0].p.para)} (só com seu aceite).` : '') +
+      `<br><br>Se um dado estiver faltando ou errado no registro, a decisão muda — me conte o que o app não sabe.`;
+  }
+  function limparFato(tipo){
+    try{
+      const u = uid(); if(!u) return;
+      const k = 'mt_vetor_mem_' + u;
+      const lista = JSON.parse(localStorage.getItem(k) || '[]');
+      if(Array.isArray(lista))
+        localStorage.setItem(k, JSON.stringify(lista.filter(f => f && f.tipo !== tipo)));
+    }catch(e){}
+  }
+  function respostaAmanha(){
+    const di = ((typeof getDayIdx === 'function' ? getDayIdx() : 1) % 7) + 1;
+    const achados = [];
+    ['lift','run'].forEach(m => {
+      const mod = state.modules[m];
+      const w = mod && mod.plan && (mod.plan.workouts || []).find(x => x.dayIdx === di);
+      if(w) achados.push(treinoTexto({ mod:m, w }));
+    });
+    return achados.length
+      ? `Amanhã no plano: <b>${esc(achados.join(' + '))}</b>. A prontidão de amanhã eu leio com os registros até lá — hoje vale a de hoje.`
+      : 'Amanhã é descanso no plano. Se hoje for dia de treino, capriche no registro: é ele que alimenta a leitura de amanhã.';
+  }
+  function respostaTrocarContexto(ctx){
+    const exId = ctx && ctx.exercicioId;
+    const achado = exId ? exPlano(exId) : null;
+    if(!achado)
+      return 'Trocar qual exercício? Me diga o nome (ex.: “trocar o supino”) ou abra o treino e use o botão de troca no cartão — lá eu mostro alternativas do mesmo grupo e equipamento.' +
+        botoes([{ rotulo:'Abrir treino de hoje', onclick:'mt352AbrirTreinoHoje()' }]);
+    return `Para trocar <b>${esc(achado.ex.name)}</b> sem perder séries e descanso, abra a troca no cartão dele: eu listo alternativas do mesmo grupo, padrão e equipamento que você tem.` +
+      botoes([{ rotulo:'Abrir treino', onclick:'mt352AbrirTreinoHoje()' }]);
+  }
+  function desfazerUltima(){
+    if(mt352PropostaExpirada(ultimaAcao352))
+      return 'Não tenho uma ação recente minha para desfazer aqui. Ajustes do dia também têm botão Desfazer no cartão da tela inicial.';
+    if(ultimaAcao352.tipo === 'carga'){
+      const id = ultimaAcao352.id; ultimaAcao352 = null;
+      if(typeof ccDecide === 'function') ccDecide(id, 'desfazer');
+      return 'Desfeito: o ajuste de hoje saiu e o treino voltou ao plano original.';
+    }
+    if(ultimaAcao352.tipo === 'progressao'){
+      const a = ultimaAcao352; ultimaAcao352 = null;
+      if(typeof unpinExercise === 'function') unpinExercise(a.paraId);
+      const volta = exPlano(a.deId);
+      if(volta && a.repsAntigas) volta.ex.reps = a.repsAntigas;
+      if(typeof saveData === 'function') saveData();
+      return `Desfeito: voltei para <b>${esc(a.deNome)}</b> na faixa anterior.`;
+    }
+    return 'Não tenho uma ação recente minha para desfazer aqui.';
+  }
+
+  function reconhecidoAntigo(txt){
+    try{ if(typeof maInterpret === 'function' && maInterpret(txt)) return true; }catch(e){}
+    try{ if(typeof MT31 !== 'undefined' && MT31.intencao(txt)) return true; }catch(e){}
+    try{ if(typeof MT32_VETOR !== 'undefined' && MT32_VETOR.followUp(txt, {})) return true; }catch(e){}
+    try{ if(typeof MT32_VETOR !== 'undefined' && MT32_VETOR.parseSerie(txt)) return true; }catch(e){}
+    try{ if(typeof maSmallTalk === 'function' && maSmallTalk(txt)) return true; }catch(e){}
+    const t = mt352Norm(txt);
+    // Comandos que o fluxo antigo executa e esta camada não deve roubar.
+    if(/\b(kg|km|min|minutos|peso|corri|caminhei|pedalei|natacao|sugestao|equipamento|cronograma|prova|voltar ao normal|como fazer|video|registrar|anota|marquei|fiz)\b/.test(t)) return true;
+    if(/\d/.test(t)) return true;
+    return false;
+  }
+  if(typeof maAskText === 'function'){
+    const _ask352 = maAskText;
+    window.maAskText = maAskText = function(){
+      const inp = document.getElementById('ma-input');
+      const txt = inp ? inp.value.trim() : '';
+      if(!txt) return _ask352.apply(this, arguments);
+      let legadoPendente = false;
+      try{ legadoPendente = typeof maPending !== 'undefined' && !!maPending; }catch(e){}
+      if(legadoPendente) return _ask352.apply(this, arguments);
+      const ctx = ctxLer();
+      const c = mt352Classificar(txt, ctx);
+      const consumir = () => { inp.value = ''; perguntaUsuario(txt); };
+      if(c){
+        if(c.tipo === 'dor_regiao' || c.tipo === 'cansado_slang'){
+          inp.value = c.tipo === 'dor_regiao' ? `estou com dor no ${c.regiao}` : 'estou cansado';
+          return _ask352.apply(this, arguments);
+        }
+        if(c.tipo === 'pular_hoje' || c.tipo === 'remarcar_amanha'){
+          inp.value = c.tipo === 'pular_hoje' ? 'pular o treino de hoje' : 'remarcar o treino de hoje para amanhã';
+          return _ask352.apply(this, arguments);
+        }
+        consumir();
+        const d = dadosHoje();
+        if(c.tipo === 'resolucao'){
+          limparFato(c.fato);
+          responder(c.fato === 'dor'
+            ? 'Que bom que passou. Apaguei o fato de dor da minha memória local para não renovar o alerta. Se voltar, me conte na hora e a gente adapta.'
+            : 'Ótimo — apaguei o fato de cansaço da minha memória local. A prontidão passa a ler só os registros recentes.');
+        }
+        else if(c.tipo === 'desfazer') responder(desfazerUltima(), { direto:true });
+        else if(c.tipo === 'explicar') responder(htmlExplicarDecisao(d), { direto:true });
+        else if(c.tipo === 'explicar_sem_contexto')
+          responder('Explicar o quê, exatamente? Posso abrir a base da prontidão de hoje, do resumo da semana ou de uma carga específica.' +
+            botoes([
+              { rotulo:'Prontidão de hoje', onclick:"mt352Atalho('explicar')" },
+              { rotulo:'Resumo do treinador', onclick:"mt352Atalho('resumo')" },
+              { rotulo:'Posso subir a carga?', onclick:"mt352Atalho('subir')" }
+            ]), { direto:true });
+        else if(c.tipo === 'resumo_treinador') responder(htmlResumoTreinador(), { direto:true });
+        else if(c.tipo === 'deltoide'){
+          const x = diagnosticoMusculacao();
+          ctxGravar({ topico:'deltoide' });
+          responder(`No plano da semana, o deltoide fica assim (leitura separada; o mapa continua contando o deltoide inteiro): ` +
+            `anterior <b>${fmt(x.delt.anterior)}</b>, lateral <b>${fmt(x.delt.lateral)}</b>, posterior <b>${fmt(x.delt.posterior)}</b> séries ponderadas.` +
+            (x.delt.posterior === 0
+              ? '<br><br>Posterior está zerado: é a parte que mais costuma faltar. Face pull, elevação posterior ou remada entram como proposta de equilíbrio em Treinos, sem trocar nada sozinho.'
+              : '<br><br>As três partes têm algum volume. Desenvolvimento conta anterior como principal e lateral como secundário; elevação Y conta só como apoio do posterior.'));
+        }
+        else if(c.tipo === 'equipamentos'){
+          const setup = liftSetup();
+          const ce = setup && setup.casaEquip;
+          responder(ce
+            ? `Seu cadastro de casa/halteres está assim: barra fixa <b>${ce.barra ? 'sim' : 'não'}</b>, banco/mesa firme <b>${ce.banco ? 'sim' : 'não'}</b>, paralelas <b>${ce.paralelas ? 'sim' : 'não'}</b>. Plano novo, troca e proposta respeitam isso. Para mudar, recrie o plano em Perfil ou aceite o cartão de equipamentos em Treinos.`
+            : 'Ainda não tenho seu cadastro de barra fixa, banco/mesa e paralelas. Sem essa resposta, não mudo seu plano atual. Ao recriar o plano em casa/halteres, a pergunta aparece; em Treinos também pode surgir um cartão opcional para informar e remontar com seu aceite.');
+        }
+        else if(c.tipo === 'progressao_casa'){
+          const cand = candidatoProgressaoCasa();
+          responder(cand
+            ? `<b>${esc(cand.ex.name)}</b> fechou o topo da faixa em 2 sessões. Proponho <b>${esc(cand.prox.nome)}</b> (${esc(cand.prox.reps)} repetições), mantendo séries e descanso.` +
+              botoes([
+                { rotulo:'Aceitar progressão', primario:true, onclick:`mt352ProgAceitar('${js(cand.ex.id)}','${js(cand.prox.para)}')` },
+                { rotulo:'Agora não', onclick:`mt352ProgRecusar('${js(cand.ex.id)}','${js(cand.prox.para)}')` }
+              ])
+            : 'Progressão em casa aqui é por variação nomeada: quando você fecha o topo da faixa em 2 sessões com boa execução, eu proponho o próximo degrau que seu equipamento permite (ex.: flexão com mãos elevadas → flexão → pés elevados → arqueiro). Hoje nenhum exercício do plano fechou esse critério, ou a prontidão pede segurar.', { direto:!!cand });
+        }
+        else if(c.tipo === 'treino_hoje'){
+          ctxGravar({ topico:'prontidao', nivel:d.P.nivel, titulo:d.P.titulo, motivos:d.P.motivos || [] });
+          responder(respostaTreinoHoje(d), { direto:true });
+        }
+        else if(c.tipo === 'subir_ultimo') responder(respostaSubir(d, true));
+        else if(c.tipo === 'subir_contexto') responder(respostaSubir(d, false));
+        else if(c.tipo === 'amanha') responder(respostaAmanha());
+        else if(c.tipo === 'trocar_contexto') responder(respostaTrocarContexto(ctx), { direto:true });
+        else if(c.tipo === 'adaptar_contexto') responder(respostaAdaptar(d), { direto:true });
+        else if(c.tipo === 'series_reps'){
+          const treino = treinoTexto(d.th);
+          responder(treino
+            ? `No treino de hoje (${esc(treino)}), séries e repetições estão no cartão de cada exercício. Regra prática: feche a faixa com 1–2 repetições de reserva; se fechar o topo em 2 sessões, é sinal de subir carga ou variação.`
+            : 'Hoje é descanso no plano. Nos dias de treino, séries e faixa de repetições ficam no cartão de cada exercício.');
+        }
+        else if(c.tipo === 'grupo_contexto'){
+          const x = diagnosticoMusculacao();
+          responder(`Sobre <b>${esc(c.grupo)}</b>: no diagnóstico do plano eu olho volume semanal, equilíbrio empurrar:puxar e quadríceps:posteriores, falhas e estagnação juntos — um grupo isolado engana. Quer o resumo completo?` +
+            botoes([{ rotulo:'Resumo do treinador', onclick:"mt352Atalho('resumo')" }]), { direto:true });
+        }
+        return;
+      }
+      if(!reconhecidoAntigo(txt) && mt352Norm(txt).split(' ').length >= 3){
+        consumir();
+        responder('Essa eu ainda não sei responder direito — sou regras e contexto local, não uma IA generativa. Para não te deixar no vazio, um destes caminhos resolve a maioria dos casos:' +
+          botoes([
+            { rotulo:'Treino de hoje', onclick:"mt352Atalho('treino_hoje')" },
+            { rotulo:'Posso subir a carga?', onclick:"mt352Atalho('subir')" },
+            { rotulo:'Resumo do treinador', onclick:"mt352Atalho('resumo')" }
+          ]), { direto:true });
+        return;
+      }
+      return _ask352.apply(this, arguments);
+    };
+  }
+  function posProcesso352(){
+    try{
+      const sugs = document.getElementById('ma-sugs'); if(!sugs) return;
+      const resumos = [...sugs.querySelectorAll('button')]
+        .filter(b => b.textContent.trim() === 'Resumo da semana');
+      if(resumos.length > 1){
+        const manter = resumos.find(b => /vetor32Acao/.test(b.getAttribute('onclick') || '')) || resumos[resumos.length - 1];
+        resumos.forEach(b => { if(b !== manter) b.remove(); });
+      }
+      const temSimNao = [...sugs.querySelectorAll('button')]
+        .some(b => /^(Sim|Não)/.test(b.textContent.trim()));
+      if(!temSimNao && !sugs.querySelector('.mt352-chip')){
+        sugs.insertAdjacentHTML('afterbegin',
+          `<button class="btn btn-ghost mt352-chip" style="padding:7px 12px;font-size:12px;white-space:nowrap;flex-shrink:0;border-color:var(--primary)" onclick="mt352ResumoTreinador(true)">Resumo do treinador</button>`);
+      }
+    }catch(e){}
+  }
+  ['renderAssistant','maRefreshThread'].forEach(nome => {
+    if(typeof window[nome] === 'function'){
+      const _f = window[nome];
+      window[nome] = function(){ const r = _f.apply(this, arguments); posProcesso352(); return r; };
+      if(nome === 'renderAssistant') renderAssistant = window[nome];
+      if(nome === 'maRefreshThread') maRefreshThread = window[nome];
+    }
+  });
+
+  // ---------- P5: pergunta de equipamentos, filtro e propostas compatíveis ----------
+  function equipSelecionadoSetup(){
+    return (typeof readOpt === 'function' && readOpt('lift-equip')) || 'academia';
+  }
+  function injetaCasaEquip(){
+    const grid = document.getElementById('lift-equip');
+    if(!grid || document.getElementById('mt352-casa-equip')) { sincronizaCasaEquip(); return; }
+    const campo = grid.closest('.field'); if(!campo) return;
+    campo.insertAdjacentHTML('beforeend', `
+      <div id="mt352-casa-equip" class="mt352-casa" data-wz="2">
+        <b>Em casa, o que você realmente tem?</b>
+        <p>Marque só o que existe. Sem marcar, o plano não pressupõe barra fixa, banco/mesa nem paralelas.</p>
+        <label><input type="checkbox" data-casa="barra"> Barra fixa</label>
+        <label><input type="checkbox" data-casa="banco"> Banco, mesa ou cadeira firme</label>
+        <label><input type="checkbox" data-casa="paralelas"> Paralelas</label>
+        <small id="mt352-casa-nota"></small>
+      </div>`);
+    sincronizaCasaEquip();
+  }
+  function sincronizaCasaEquip(){
+    const box = document.getElementById('mt352-casa-equip'); if(!box) return;
+    const equip = equipSelecionadoSetup();
+    const modalidade = (typeof readOpt === 'function' && readOpt('lift-modalidade')) || 'musculacao';
+    const mostra = (equip === 'casa' || equip === 'halteres' || equip === 'basico') && modalidade !== 'calistenia';
+    box.style.display = mostra ? '' : 'none';
+    if(!mostra) return;
+    if(!box._mt352Preenchido){
+      const setup = liftSetup();
+      const nota = document.getElementById('mt352-casa-nota');
+      if(setup && setup.casaEquip){
+        box.querySelectorAll('input[data-casa]').forEach(i => { i.checked = !!setup.casaEquip[i.dataset.casa]; });
+      } else if(setup && (setup.equip === 'casa' || setup.equip === 'halteres' || setup.equip === 'basico')){
+        box.querySelectorAll('input[data-casa]').forEach(i => { i.checked = true; });
+        if(nota) nota.textContent = 'Marcamos como estava no plano antigo. Desmarque o que você não tem antes de recriar.';
+      } else if(nota) {
+        nota.textContent = 'Sem barra fixa, puxar vertical fica limitado: remada com toalha/mochila e superman seguram as costas, sem inventar equipamento.';
+      }
+      box._mt352Preenchido = true;
+    }
+  }
+  function lerCasaEquip(){
+    const box = document.getElementById('mt352-casa-equip');
+    if(!box) return null;
+    const out = { barra:false, banco:false, paralelas:false };
+    box.querySelectorAll('input[data-casa]').forEach(i => { out[i.dataset.casa] = !!i.checked; });
+    return out;
+  }
+  if(typeof mtGancho === 'function'){
+    mtGancho('openSetupScreen', {
+      antes(m){ if(m === 'lift') injetaCasaEquip(); },
+      depois(m){ if(m === 'lift') setTimeout(() => { injetaCasaEquip(); sincronizaCasaEquip(); }, 80); }
+    });
+    mtGancho('showScreen', { depois(id){
+      if(id === 'scr-setup-lift') setTimeout(() => { injetaCasaEquip(); sincronizaCasaEquip(); }, 40);
+    }});
+  }
+  document.addEventListener('click', ev => {
+    if(ev.target.closest && ev.target.closest('#lift-equip, #lift-modalidade'))
+      setTimeout(sincronizaCasaEquip, 40);
+  }, true);
+  try{ injetaCasaEquip(); }catch(e){}
+
+  if(typeof window.generatePlan === 'function'){
+    const _gen352 = window.generatePlan;
+    window.generatePlan = function(module, setup){
+      try{
+        if(module === 'lift' && setup && (setup.equip === 'casa' || setup.equip === 'halteres' || setup.equip === 'basico')){
+          if(pendenteCasaEquip) setup.casaEquip = pendenteCasaEquip;
+          if(setup.casaEquip) setup.rc352Treino = true;
+        }
+      }catch(e){}
+      return _gen352.apply(this, arguments);
+    };
+  }
+  if(typeof window.finishSetup === 'function'){
+    const _finish352 = window.finishSetup;
+    window.finishSetup = function(m){
+      pendenteCasaEquip = null;
+      try{
+        if(m === 'lift'){
+          const equip = equipSelecionadoSetup();
+          if(equip === 'casa' || equip === 'halteres' || equip === 'basico')
+            pendenteCasaEquip = lerCasaEquip();
+        }
+      }catch(e){}
+      try{ return _finish352.apply(this, arguments); }
+      finally{
+        try{
+          const setup = liftSetup();
+          if(m === 'lift' && setup && pendenteCasaEquip){
+            setup.casaEquip = pendenteCasaEquip; setup.rc352Treino = true;
+            const mod = liftMod(); if(mod) delete mod.antesAdapt;
+            if(typeof saveData === 'function') saveData();
+          }
+        }catch(e){}
+        pendenteCasaEquip = null;
+      }
+    };
+  }
+  if(typeof window.buildLiftExercises === 'function'){
+    const _build352 = window.buildLiftExercises;
+    window.buildLiftExercises = function(parts, setup, opts){
+      const lista = _build352.apply(this, arguments);
+      try{
+        return mt352FiltrarDia(lista, EX_BANK, setup, {
+          usadosSemana: opts && opts.usadosSemana,
+          papelDe: typeof exPapel === 'function' ? (e => exPapel(e, e.part)) : null,
+          podeFazerCom: typeof podeFazerCom === 'function' ? podeFazerCom : null
+        });
+      }catch(e){ return lista; }
+    };
+  }
+  if(typeof window.podeFazerCom === 'function'){
+    const _pode352 = window.podeFazerCom;
+    window.podeFazerCom = function(ex, lista){
+      lista = lista || [];
+      const req = mt352RequisitoCasa(ex);
+      if(req.barra && !lista.includes('barrafixa')) return false;
+      if(req.banco && !lista.includes('banco')) return false;
+      if(req.paralelas && !lista.includes('paralelas')) return false;
+      if(req.qualquer.length && !lista.includes('banco') && !lista.includes('barrafixa')) return false;
+      return _pode352.apply(this, arguments);
+    };
+    podeFazerCom = window.podeFazerCom;
+  }
+  if(typeof window.mtSetupTemEquip === 'function'){
+    const _tem352 = window.mtSetupTemEquip;
+    window.mtSetupTemEquip = function(e){
+      const setup = liftSetup();
+      if(setup && setup.casaEquip && (setup.equip === 'casa' || setup.equip === 'halteres' || setup.equip === 'basico')){
+        if(e === 'barrafixa') return !!setup.casaEquip.barra;
+        if(e === 'banco') return !!setup.casaEquip.banco;
+        if(e === 'paralelas') return !!setup.casaEquip.paralelas;
+        if(e === 'halteres') return setup.equip === 'halteres' || setup.equip === 'basico';
+        return false;
+      }
+      return _tem352.apply(this, arguments);
+    };
+  }
+  if(typeof window.mtCandidatosTroca === 'function'){
+    const _cand352 = window.mtCandidatosTroca;
+    window.mtCandidatosTroca = function(w, cur, motivo, setup){
+      const r = _cand352.apply(this, arguments);
+      try{
+        const su = setup || liftSetup();
+        if(r && su) Object.keys(r).forEach(k => {
+          if(Array.isArray(r[k])) r[k] = r[k].filter(item => mt352PermitidoSetup(item.ex || item, su));
+        });
+      }catch(e){}
+      return r;
+    };
+  }
+  if(typeof window.applyPins === 'function'){
+    const _pins352 = window.applyPins;
+    window.applyPins = function(w, setup){
+      setup = setup || liftSetup() || {};
+      const originais = (w && w.pins || []).slice();
+      const precisa = originais.some(p => p.reps) || setup.equip === 'custom' || !!setup.casaEquip;
+      if(!precisa) return _pins352.apply(this, arguments);
+      const aplicaveis = originais.filter(p => {
+        const achado = exBanco(p.id);
+        return achado && mt352PermitidoSetup(achado.ex, setup) &&
+          (setup.equip !== 'custom' || (typeof podeFazerCom === 'function' && podeFazerCom(achado.ex, setup.equipList || [])));
+      });
+      w.pins = aplicaveis;
+      const r = _pins352.call(this, w, setup);
+      w.pins = originais.filter(p => !!exBanco(p.id)); // incompatível fica guardado, só não aplica
+      aplicaveis.forEach(p => {
+        const ex = (w.exercises || []).find(e => e.id === p.id);
+        if(ex){ ex.pinned = true; if(p.reps) ex.reps = p.reps; }
+      });
+      (w.exercises || []).forEach(e => {
+        if(!aplicaveis.some(p => p.id === e.id) && originais.some(p => p.id === e.id)) e.pinned = false;
+      });
+      return r;
+    };
+    applyPins = window.applyPins;
+  }
+  function propostaProibidaNaTela(){
+    const setup = liftSetup();
+    if(!setup || (setup.equip !== 'custom' && !setup.casaEquip)) return;
+    const proibidos = [];
+    if(typeof EX_BANK !== 'undefined') EX_BANK.forEach(c => (c.items || []).forEach(x => {
+      if(!mt352PermitidoSetup(x, setup)) proibidos.push(x.name);
+    }));
+    document.querySelectorAll('#mt34-equilibrio, #mt34-proposta').forEach(card => {
+      if(proibidos.some(nome => card.textContent.includes(nome))) card.remove();
+    });
+  }
+  ['mt34AceitarTroca','mt34AceitarEquilibrio'].forEach(nome => {
+    if(typeof window[nome] === 'function'){
+      const _f = window[nome];
+      window[nome] = function(deId, paraId){
+        const destinoId = nome === 'mt34AceitarEquilibrio'
+          ? (window.__mt34Proposta && window.__mt34Proposta.paraId) : paraId;
+        const achado = destinoId ? exBanco(destinoId) : null;
+        const setup = liftSetup();
+        if(achado && setup && !mt352PermitidoSetup(achado.ex, setup)){
+          if(typeof toast === 'function') toast('Essa troca pede equipamento que você disse não ter. Não apliquei.');
+          propostaProibidaNaTela();
+          return;
+        }
+        return _f.apply(this, arguments);
+      };
+    }
+  });
+  window.mt352AplicarCasaEquip = function(){
+    const mod = liftMod(), setup = liftSetup();
+    if(!mod || !setup) return;
+    const ce = { barra:false, banco:false, paralelas:false };
+    document.querySelectorAll('#mt352-migracao input[data-casa]').forEach(i => { ce[i.dataset.casa] = !!i.checked; });
+    setup.casaEquip = ce; setup.rc352Treino = true;
+    delete mod.antesAdapt;
+    if(typeof regenLiftExercises === 'function') regenLiftExercises();
+    if(typeof saveData === 'function') saveData();
+    if(typeof toast === 'function')
+      toast(ce.barra ? 'Equipamentos salvos e plano remontado com o que você tem.'
+        : 'Equipamentos salvos. Sem barra fixa, costas usa remada com toalha/mochila e superman.', 4600);
+    if(typeof renderSessions === 'function') renderSessions();
+  };
+  window.mt352RecusarCasaEquip = function(){
+    state.rc352CasaMigracaoAte = Date.now() + 30 * 86400000;
+    if(typeof saveData === 'function') saveData();
+    const el = document.getElementById('mt352-migracao'); if(el) el.remove();
+  };
+  function cartaoMigracaoCasa(){
+    try{
+      const mod = liftMod(), setup = liftSetup();
+      if(!mod || !setup || state.active !== 'lift') return;
+      if(!(setup.equip === 'casa' || setup.equip === 'halteres' || setup.equip === 'basico')) return;
+      if(setup.casaEquip !== undefined && setup.casaEquip !== null) return;
+      if(Date.now() < (+state.rc352CasaMigracaoAte || 0)) return;
+      if(document.getElementById('mt352-migracao')) return;
+      if(document.querySelector('#mt34-equilibrio, #mt34-proposta, .rc32-card')) return;
+      const slot = document.getElementById('sess-prestart'); if(!slot) return;
+      slot.insertAdjacentHTML('afterend', `
+        <div class="card mt352-migracao" id="mt352-migracao">
+          <b>Seu treino em casa pressupõe algum equipamento?</b>
+          <p>Até aqui, casa/halteres podia incluir barra fixa, banco e paralelas sem perguntar. Marque o que você tem; só remontamos se você confirmar. Sem responder, seu plano atual fica como está.</p>
+          <label><input type="checkbox" data-casa="barra" checked> Barra fixa</label>
+          <label><input type="checkbox" data-casa="banco" checked> Banco, mesa ou cadeira firme</label>
+          <label><input type="checkbox" data-casa="paralelas" checked> Paralelas</label>
+          <div class="mt352-acoes">
+            <button type="button" class="btn btn-primary" onclick="mt352AplicarCasaEquip()">Salvar e remontar</button>
+            <button type="button" class="btn btn-ghost" onclick="mt352RecusarCasaEquip()">Agora não</button>
+          </div>
+        </div>`);
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function'){
+    mtGancho('renderSessions', { depois(){
+      setTimeout(() => { propostaProibidaNaTela(); cartaoMigracaoCasa(); }, 90);
+    }});
+  }
+
+  // ---------- P6: leitura do deltoide sem tocar placas, toque ou contagens antigas ----------
+  if(typeof window.mmMusculosDe === 'function'){
+    const _mm352 = window.mmMusculosDe;
+    window.mmMusculosDe = function(ex){
+      const r = _mm352.apply(this, arguments) || { prim:[], sec:[], est:[] };
+      try{ r.deltoides = mt352DeltoidePartes(ex); }catch(e){}
+      return r;
+    };
+    mmMusculosDe = window.mmMusculosDe;
+  }
+  if(typeof mtGancho === 'function'){
+    mtGancho('mmFicha', { depois(){
+      try{
+        const ficha = document.getElementById('mm-ficha');
+        if(!ficha || ficha.querySelector('.mt352-delt')) return;
+        if(!/deltoide/i.test(ficha.textContent || '')) return;
+        const mod = liftMod();
+        const v = mod && mod.plan ? mt352DeltoideVolume(mod.plan.workouts) : null;
+        ficha.insertAdjacentHTML('beforeend', `
+          <div class="mt352-delt">
+            <b>Deltoide em três partes</b>
+            <p>Anterior empurra, lateral dá largura e posterior segura postura/puxada. Esta leitura é separada: o mapa e as séries semanais continuam contando o deltoide inteiro, sem placa nova.</p>
+            ${v ? `<div><span>Anterior <b>${fmt(v.anterior)}</b></span><span>Lateral <b>${fmt(v.lateral)}</b></span><span>Posterior <b>${fmt(v.posterior)}</b></span></div>
+            <small>Séries ponderadas do plano: principal ×1, secundário ×0,5.</small>` : ''}
+          </div>`);
+      }catch(e){}
+    }});
+  }
+
+  // ---------- P8: proposta nomeada na dica, aceite/recusa/desfazer ----------
+  function propostaProgressao(exId){
+    const setup = liftSetup(), achado = exPlano(exId);
+    if(!setup || !achado || setup.equip === 'academia') return null;
+    if(prontidaoNivel() !== 'boa') return null;
+    const prox = mt352ProximaVariacao(exId, setup);
+    if(!prox) return null;
+    if(Date.now() < ((state.rc352ProgRecusas || {})[exId + '>' + prox.para] || 0)) return null;
+    const dorRecente = (state.exFalhas || []).some(f => f.exId === exId && f.motivo === 'dor' &&
+      +f.at >= Date.now() - 14 * 86400000);
+    if(dorRecente) return null;
+    const registros = (state.progress || {})[exId] || [];
+    if(!mt352Dominio(registros, achado.ex.reps, +achado.ex.sets || 0)) return null;
+    return { ex:achado.ex, prox };
+  }
+  window.mt352ProgAceitar = function(deId, paraId){
+    const achado = exPlano(deId), destino = exBanco(paraId), setup = liftSetup();
+    if(!achado || !destino || !setup){ if(typeof toast === 'function') toast('O plano mudou; proposta não aplicada.'); return; }
+    if(!mt352PermitidoSetup(destino.ex, setup)){
+      if(typeof toast === 'function') toast('A variação pede equipamento que você disse não ter. Não apliquei.');
+      return;
+    }
+    const repsAntigas = achado.ex.reps, deNome = achado.ex.name;
+    const opcao = (MT352_PROGRESSAO[deId] || []).find(o => o.para === paraId);
+    const repsNovas = opcao ? opcao.reps : achado.ex.reps;
+    if(typeof doSwapExercise === 'function') doSwapExercise(deId, paraId, destino.ex.name, destino.ex.sub);
+    const novo = exPlano(paraId);
+    if(novo){
+      novo.ex.reps = repsNovas;
+      const pin = (novo.w.pins || []).find(p => p.id === paraId);
+      if(pin) pin.reps = repsNovas;
+    }
+    ultimaAcao352 = { id:`prog-${deId}-${paraId}`, tipo:'progressao', deId, paraId, deNome, repsAntigas,
+      em:Date.now(), expiraEm:Date.now() + 7 * 86400000 };
+    ctxGravar({ topico:'progressao', exercicioId:paraId, exercicio:destino.ex.name });
+    if(typeof saveData === 'function') saveData();
+    if(typeof toast === 'function') toast(`Progressão aceita: ${destino.ex.name}, ${repsNovas} repetições. Dá para desfazer com o assistente.`, 4600);
+    if(state.ui && state.ui.tab === 'sessions' && typeof renderSessions === 'function') renderSessions();
+  };
+  window.mt352ProgRecusar = function(deId, paraId){
+    state.rc352ProgRecusas = state.rc352ProgRecusas || {};
+    state.rc352ProgRecusas[deId + '>' + paraId] = Date.now() + 14 * 86400000;
+    if(typeof saveData === 'function') saveData();
+    if(typeof toast === 'function') toast('Combinado — mantenho a variação atual e não proponho essa de novo por 14 dias.');
+    document.querySelectorAll('.mt352-prog').forEach(el => {
+      el.innerHTML = '<p>Progressão recusada por agora. O exercício atual fica como está.</p>';
+    });
+  };
+  if(typeof window.smartProgressionHint === 'function'){
+    const _hint352 = window.smartProgressionHint;
+    window.smartProgressionHint = function(exId){
+      const h = _hint352.apply(this, arguments);
+      try{
+        if(!h || typeof h.txt !== 'string') return h;
+        const texto = mt352Norm(h.txt.replace(/<[^>]+>/g, ' '));
+        if(!/(subir|dificultar|variacao mais dificil|pronto para subir)/.test(texto)) return h;
+        const p = propostaProgressao(exId);
+        if(!p) return h;
+        return Object.assign({}, h, { txt:h.txt + `
+          <div class="mt352-prog">
+            <p><b>Próximo degrau em casa:</b> ${esc(p.prox.nome)} (${esc(p.prox.reps)} repetições), mantendo ${esc(p.ex.sets)} séries e o descanso. Você fechou o topo da faixa em 2 sessões; nada muda sem aceitar.</p>
+            <div class="mt352-acoes">
+              <button type="button" class="btn btn-primary" onclick="mt352ProgAceitar('${js(exId)}','${js(p.prox.para)}')">Aceitar progressão</button>
+              <button type="button" class="btn btn-ghost" onclick="mt352ProgRecusar('${js(exId)}','${js(p.prox.para)}')">Agora não</button>
+            </div>
+          </div>` });
+      }catch(e){ return h; }
+    };
+    smartProgressionHint = window.smartProgressionHint;
+  }
+
+  Object.assign(window, {
+    MT352, mt352DiagnosticoMusculacao:diagnosticoMusculacao,
+    mt352CandidatoProgressaoCasa:candidatoProgressaoCasa,
+    mt352ResumoTreinadorHtml:htmlResumoTreinador
+  });
+})();
+// ============================================================================================
+// RC 35.3 — treinador silencioso: sem chat, sem escrita para o assistente, sem personagem.
+// A inteligência local continua em avisos neutros e botões guiados. Dados antigos de
+// conversa/persona não são apagados; apenas deixam de ser exibidos/usados.
+// Comunidade: contador denormalizado de comentários, best-effort até a regra nova entrar.
+// ============================================================================================
+
+function mt353Dia0(t){
+  const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime();
+}
+function mt353AvisoId(tipo, contexto, agora){
+  return String(tipo || 'aviso') + '-' + mt353Dia0(agora) + '-' + String(contexto || '');
+}
+function mt353SelecionarAvisos(lista, dispensados, agora){
+  const dia = mt353Dia0(agora);
+  const disp = dispensados || {};
+  return (lista || []).filter(a => a && a.id && !(disp[a.id] >= dia))
+    .slice().sort((a, b) => (b.prioridade || 0) - (a.prioridade || 0));
+}
+function mt353PropostaCansaco(nivel, exercicios){
+  const exs = exercicios || [];
+  if(nivel === 'leve') return { tipo:'cansaco-leve', seriesMenos:0, omitir:[], esforcoMax:7,
+    titulo:'Manter o treino, sem forçar', texto:'Mesmas séries, esforço até 7/10 e nada de tentar subir carga hoje.' };
+  if(nivel === 'moderado'){
+    const afetados = exs.filter(e => (+e.sets || 0) >= 3).map(e => e.id);
+    return { tipo:'cansaco-moderado', seriesMenos:1, afetados, omitir:[], esforcoMax:8,
+      titulo:'Tirar 1 série dos exercícios maiores',
+      texto: afetados.length ? `Hoje, ${afetados.length} exercício(s) de 3+ séries ficam com 1 série a menos. O plano dos outros dias não muda.` : 'Hoje o treino fica com esforço controlado, sem subir carga.' };
+  }
+  if(nivel === 'muito'){
+    const afetados = exs.filter(e => (+e.sets || 0) >= 2).map(e => e.id);
+    return { tipo:'cansaco-muito', seriesMenos:1, afetados, omitir:[], esforcoMax:6, descanso:true,
+      titulo:'Versão bem leve ou descanso',
+      texto:'A proposta é tirar 1 série de cada exercício com 2+ séries e trabalhar até 6/10. Descansar hoje também é uma escolha válida.' };
+  }
+  return null;
+}
+function mt353PropostaTempo(minutos, exercicios, duracaoTotal){
+  const exs = (exercicios || []).filter(Boolean);
+  const alvo = Math.max(10, +minutos || 0);
+  const total = Math.max(1, +duracaoTotal || exs.reduce((s, e) => s + (+e.sets || 0) * 4, 0) || alvo);
+  if(!exs.length || alvo >= total) return { tipo:'tempo', minutos:alvo, manter:exs.map(e => e.id), omitir:[],
+    titulo:'Cabe no tempo', texto:`O treino estimado (${Math.round(total)} min) cabe nos ${alvo} min informados.` };
+  const custo = e => total * ((+e.sets || 1) / Math.max(1, exs.reduce((s, x) => s + (+x.sets || 1), 0)));
+  const manter = [], omitir = []; let usado = 0;
+  exs.forEach((e, i) => {
+    const c = custo(e);
+    // Os primeiros exercícios do plano são os principais; acessório só entra se couber.
+    if(i < 2 || usado + c <= alvo){ manter.push(e.id); usado += c; }
+    else omitir.push(e.id);
+  });
+  return { tipo:'tempo', minutos:alvo, manter, omitir, estimado:Math.round(usado),
+    titulo:`Versão de cerca de ${alvo} min`,
+    texto:`Manter ${manter.length} exercício(s) principal(is) e deixar ${omitir.length} acessório(s) para outro dia. Nada é cortado sem aceite.` };
+}
+function mt353DorDecisao(regiao, intensidade){
+  if(regiao === 'Peito' || intensidade === 'forte') return { tipo:'seguranca', adaptar:false,
+    titulo:'Pare e procure ajuda',
+    texto:'Dor no peito ou dor forte não é ajuste de treino. Pare a atividade e procure atendimento médico. Em emergência, ligue 192 (SAMU).' };
+  if(!regiao) return { tipo:'escolher-regiao', adaptar:false, titulo:'Onde dói?', texto:'Escolha a região para ver uma proposta segura.' };
+  return { tipo:'adaptar', adaptar:true, regiao, intensidade:intensidade || 'leve',
+    titulo:`Proteger ${regiao}`,
+    texto:'A proposta usa a adaptação existente do plano para evitar o que sobrecarrega essa região. Dá para desfazer. Se persistir, procure um profissional de saúde.' };
+}
+function mt353ContadorValor(post, cache){
+  if(post && Number.isFinite(+post.comentariosTotal) && post.comentariosTotal !== null && post.comentariosTotal !== undefined)
+    return { valor:Math.max(0, Math.floor(+post.comentariosTotal)), conhecido:true, fonte:'post' };
+  const c = cache && post ? cache[post.id] : null;
+  if(c && Number.isFinite(+c.n)) return { valor:Math.max(0, Math.floor(+c.n)), conhecido:true, fonte:'local', teto:!!c.teto };
+  return { valor:null, conhecido:false, fonte:'desconhecido' };
+}
+function mt353ContadorAjuste(atual, delta){
+  if(atual === null || atual === undefined || !Number.isFinite(+atual)) return null;
+  return Math.max(0, Math.floor(+atual) + (+delta || 0));
+}
+const MT353 = { dia0:mt353Dia0, avisoId:mt353AvisoId, selecionarAvisos:mt353SelecionarAvisos,
+  propostaCansaco:mt353PropostaCansaco, propostaTempo:mt353PropostaTempo,
+  dorDecisao:mt353DorDecisao, contadorValor:mt353ContadorValor, contadorAjuste:mt353ContadorAjuste };
+if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
+
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'));
+  const js = s => String(s == null ? '' : s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")
+    .replace(/</g,'\\x3c').replace(/>/g,'\\x3e').replace(/&/g,'\\x26');
+  const uid = () => { try{ return (typeof uidDados === 'function' && uidDados()) || (typeof socUid === 'function' && socUid()) || ''; }catch(e){ return ''; } };
+  const hoje = () => mt353Dia0();
+  let snapshotDor = null;
+  let ultimaProgressao353 = null;
+
+  function lsGet(k, padrao){ try{ const v = localStorage.getItem(k); return v == null ? padrao : JSON.parse(v); }catch(e){ return padrao; } }
+  function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function chaveDisp(){ return 'mt353_avisos_dispensados_' + (uid() || 'local'); }
+  function dispensados(){ const d = lsGet(chaveDisp(), {}); return d && typeof d === 'object' ? d : {}; }
+  function dispensar(id){ const d = dispensados(); d[id] = Date.now(); lsSet(chaveDisp(), d); atualizarSino(); }
+  function botoes(lista){
+    return `<div class="mt353-acoes">${(lista || []).map(b =>
+      `<button type="button" class="btn ${b.primario ? 'btn-primary' : 'btn-ghost'}" onclick="${b.onclick}">${esc(b.rotulo)}</button>`).join('')}</div>`;
+  }
+  function folha(titulo, html, kicker){
+    const mi = document.getElementById('modal-inner'), mb = document.getElementById('modal-back');
+    if(!mi || !mb) return;
+    mi.innerHTML = `<div class="mt353-folha" data-mt353-folha>
+      <div class="mt353-kicker">${esc(kicker || 'Aviso do treino')}</div>
+      <h3>${esc(titulo)}</h3><div class="mt353-corpo">${html}</div>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button></div>`;
+    mb.classList.add('on');
+    limparInterface();
+  }
+  function neutro(html){
+    return String(html || '')
+      .replace(/Resumo do treinador/g, 'Resumo da semana')
+      .replace(/eu passo a acompanhar/g, 'o app passa a acompanhar')
+      .replace(/Proponho progredir/g, 'Proposta: progredir')
+      .replace(/me conte o que o app não sabe/g, 'registre cansaço, dor ou pouco tempo pelos botões do aviso')
+      .replace(/diga <b>desfazer<\/b> ou use o botão do cartão/g, 'use o botão Desfazer')
+      .replace(/Dá para desfazer com o assistente/g, 'Dá para desfazer no aviso')
+      .replace(/Meta Assistente/g, 'avisos do treino')
+      .replace(/Conversar sobre hoje/g, 'Ver ajuste')
+      .replace(/Conversar com o Meta Assistente/g, 'Ver aviso do treino');
+  }
+
+  // ---------- dados de hoje / ajuste só de hoje ----------
+  function liftMod(){ return (typeof state !== 'undefined' && state.modules && state.modules.lift) || null; }
+  function treinoHoje(){
+    try{ if(typeof _maTreinoHoje === 'function'){ const th = _maTreinoHoje(); if(th && th.w) return th; } }catch(e){}
+    const mod = liftMod(); if(!mod || !mod.plan) return null;
+    const di = typeof getDayIdx === 'function' ? getDayIdx() : null;
+    const w = (mod.plan.workouts || []).find(x => x.dayIdx === di);
+    return w ? { mod:'lift', w } : null;
+  }
+  function ajusteHoje(){
+    const a = typeof state !== 'undefined' && state.rc353Hoje;
+    return a && a.dia === hoje() ? a : null;
+  }
+  function salvarAjuste(a){
+    if(typeof state === 'undefined') return;
+    if(a) state.rc353Hoje = Object.assign({ dia:hoje(), em:Date.now() }, a);
+    else delete state.rc353Hoje;
+    if(typeof saveData === 'function') saveData();
+    if(typeof renderHome === 'function') try{ renderHome(); }catch(e){}
+    if(typeof renderSessions === 'function') try{ renderSessions(); }catch(e){}
+    atualizarSino();
+  }
+  function registrarCansaco(){
+    try{
+      state.relatosCansaco = (state.relatosCansaco || []).filter(t => Date.now() - t < 120 * 86400000)
+        .concat([Date.now()]).slice(-30);
+    }catch(e){}
+  }
+
+  // Efeitos do ajuste de hoje: séries e exercícios omitidos só nesta data.
+  if(typeof window.seriesPlanejadas === 'function'){
+    const _sp353 = window.seriesPlanejadas;
+    window.seriesPlanejadas = function(exId){
+      const n = _sp353.apply(this, arguments);
+      const a = ajusteHoje(); if(!a || typeof n !== 'number') return n;
+      if((a.omitir || []).includes(exId)) return 0;
+      if(a.seriesMenos && (!a.afetados || a.afetados.includes(exId))) return Math.max(1, n - a.seriesMenos);
+      return n;
+    };
+    seriesPlanejadas = window.seriesPlanejadas;
+  }
+  if(typeof window.renderExerciseCard === 'function'){
+    const _rex353 = window.renderExerciseCard;
+    window.renderExerciseCard = function(ex){
+      const a = ajusteHoje();
+      if(a && ex && (a.omitir || []).includes(ex.id)) return '';
+      if(a && ex && a.seriesMenos && (!a.afetados || a.afetados.includes(ex.id)) && (+ex.sets || 0) > 1){
+        const args = [...arguments]; args[0] = Object.assign({}, ex, { sets:+ex.sets - a.seriesMenos });
+        return _rex353.apply(this, args);
+      }
+      return _rex353.apply(this, arguments);
+    };
+    renderExerciseCard = window.renderExerciseCard;
+  }
+  if(typeof window.smartProgressionHint === 'function'){
+    const _hint353 = window.smartProgressionHint;
+    window.smartProgressionHint = function(exId){
+      const h = _hint353.apply(this, arguments);
+      const a = ajusteHoje();
+      if(a && h && h.cls === 'card-ok') return { cls:'card-info', ajuste:true,
+        txt:`Ajuste de hoje aplicado: mantenha a carga${a.esforcoMax ? ` e trabalhe até ${a.esforcoMax}/10` : ''}. A dica de subir volta no próximo treino.` };
+      return h;
+    };
+    smartProgressionHint = window.smartProgressionHint;
+  }
+
+  // ---------- prontidão: aviso neutro, sem conversa ----------
+  if(typeof window.mtProntidaoHTML === 'function'){
+    window.mtProntidaoHTML = function(P){
+      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
+      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
+      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
+      const cor = cores[P.nivel] || cores.boa, rotulo = rotulos[P.nivel] || '';
+      const titulo = String(P.titulo || rotulo);
+      const seloRedundante = titulo.toLowerCase().includes(rotulo.toLowerCase());
+      const motivos = (P.motivos || []).filter(Boolean);
+      const a = ajusteHoje();
+      return `<div class="mt353-pront" data-nivel="${esc(P.nivel)}">
+        <div class="mt352-pront-cab">
+          <span class="mt352-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
+          <span class="mt352-pront-titulos"><small>Prontidão de hoje</small><b>${esc(titulo)}</b></span>
+          ${seloRedundante ? '' : `<span class="mt352-pront-selo" style="--mt352-cor:${cor}">${esc(rotulo)}</span>`}
+        </div>
+        <p class="mt352-pront-txt">${esc(P.txt || '')}</p>
+        ${motivos.length ? `<div class="mt352-pront-porque"><b>Por quê</b><ul>${motivos.slice(0, 2).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
+        <details class="mt352-pront-det"><summary>${motivos.length > 2 ? `Ver todos os motivos (${motivos.length})` : 'Como esta leitura é feita'}</summary>
+          ${motivos.length > 2 ? `<ul>${motivos.slice(2).map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+          <p>Regra simples com os registros de esforço, dias seguidos, recuperação e cansaço informado pelos botões. Não é avaliação médica.</p>
+        </details>
+        ${a ? `<div class="mt353-aplicado"><b>Ajuste de hoje aplicado:</b> ${esc(a.rotulo || a.tipo)}
+          <button type="button" class="btn btn-ghost" onclick="mt353DesfazerAjuste()">Desfazer</button></div>` : ''}
+        <div class="mt353-acoes mt353-pront-acoes">
+          <button type="button" class="btn btn-primary" onclick="mt353VerAjuste()">Ver ajuste</button>
+          <button type="button" class="btn btn-ghost" onclick="mt353Entendi()">Entendi</button>
+          <button type="button" class="btn btn-ghost" onclick="mt353Porque()">Por quê?</button>
+          <button type="button" class="btn btn-ghost" onclick="mt353CargaSemana()">Carga da semana</button>
+        </div>
+        <div class="mt353-chips" aria-label="Informar como você está hoje">
+          <button type="button" onclick="mt353FluxoCansaco()">Estou cansado</button>
+          <button type="button" onclick="mt353FluxoTempo()">Pouco tempo</button>
+          <button type="button" onclick="mt353FluxoDor()">Estou com dor</button>
+          <button type="button" onclick="mt353ResumoSemana()">Resumo da semana</button>
+        </div>
+      </div>`;
+    };
+  }
+  window.mt353CargaSemana = function(){
+    if(typeof ccAnalise === 'function') ccAnalise();
+    else if(typeof toast === 'function') toast('A análise da semana ainda não tem registros suficientes.');
+  };
+  window.mt353Entendi = function(){
+    let P = {}; try{ P = mtProntidao(); }catch(e){}
+    dispensar(mt353AvisoId('prontidao', (P.nivel || '') + '-' + (P.titulo || '')));
+    if(typeof toast === 'function') toast('Aviso marcado como visto por hoje.');
+    const card = document.getElementById('home-pront');
+    if(card) card.querySelectorAll('.mt353-chips,.mt353-pront-acoes').forEach(el => el.remove());
+  };
+  function dadosProntidao(){
+    let P = { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
+    try{ if(typeof mtProntidao === 'function') P = mtProntidao(); }catch(e){}
+    let ciclo = null; try{ if(typeof cicloAtual === 'function') ciclo = cicloAtual(); }catch(e){}
+    let propostas = [];
+    try{
+      if(typeof ccPropostas === 'function') propostas = ccPropostas()
+        .map(p => ({ p, estado:typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta' }))
+        .filter(x => x.estado === 'proposta' || x.estado === 'aplicado');
+    }catch(e){}
+    return { P, ciclo, propostas, th:treinoHoje() };
+  }
+  window.mt353Porque = function(){
+    const d = dadosProntidao(), motivos = d.P.motivos || [];
+    folha('Por que esta leitura?', `<p><b>${esc(d.P.titulo)}</b></p>` +
+      (motivos.length ? `<ul>${motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : '<p>Nenhum registro recente pede cautela.</p>') +
+      (d.ciclo ? `<p>Ciclo: <b>${esc(d.ciclo.nome)}</b>, semana ${((Math.max(1, parseInt(d.ciclo.sem, 10) || 1) - 1) % 4) + 1} de 4.</p>` : '') +
+      `<p class="mt353-nota">Leitura por regras locais dos registros. Não é avaliação médica. Se o corpo disser outra coisa hoje, use Estou cansado, Pouco tempo ou Estou com dor.</p>` +
+      botoes([{ rotulo:'Ver ajuste', primario:true, onclick:'mt353VerAjuste()' },
+              { rotulo:'Carga da semana', onclick:'mt353CargaSemana()' }]), 'Prontidão de hoje');
+  };
+  window.mt353VerAjuste = function(){
+    const d = dadosProntidao(), prop = d.propostas[0], a = ajusteHoje();
+    if(a){
+      folha('Ajuste de hoje', `<p><b>Aplicado:</b> ${esc(a.rotulo || a.tipo)}.</p><p>${esc(a.texto || '')}</p>` +
+        botoes([{ rotulo:'Desfazer ajuste', primario:true, onclick:'mt353DesfazerAjuste()' },
+                { rotulo:'Abrir treino', onclick:'mt353AbrirTreino()' }]), 'Proposta de ajuste');
+      return;
+    }
+    if(prop){
+      folha('Proposta de ajuste', `<p><b>${esc(prop.p.titulo || 'Ajuste sugerido para hoje')}</b></p>
+        <p><b>Programado:</b> ${esc(prop.p.de || '')}</p><p><b>Sugestão:</b> ${esc(prop.p.para || '')}</p>
+        ${(prop.p.motivos || []).length ? `<ul>${prop.p.motivos.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+        <p class="mt353-nota">Nada muda sem aceite. Depois de aplicar, dá para desfazer.</p>` +
+        (prop.estado === 'aplicado'
+          ? botoes([{ rotulo:'Desfazer ajuste', primario:true, onclick:`mt353DecidirCarga('${js(prop.p.id)}','desfazer')` }])
+          : botoes([{ rotulo:'Aplicar ajuste de hoje', primario:true, onclick:`mt353DecidirCarga('${js(prop.p.id)}','aplicar')` },
+                    { rotulo:'Agora não', onclick:`mt353DecidirCarga('${js(prop.p.id)}','ignorar')` }])),
+        'Proposta de ajuste');
+      return;
+    }
+    const texto = d.P.nivel === 'leve'
+      ? 'Use o esforço mais baixo da faixa, pare 2–3 repetições antes da falha e reduza acessórios se o corpo pedir.'
+      : d.P.nivel === 'manter'
+        ? 'Mesmo treino e mesmas cargas, sem tentar recorde. Se as primeiras séries pesarem mais que o normal, reduza cerca de 5% e priorize a execução.'
+        : 'Nenhum ajuste é necessário: siga o plano. Se um exercício fechar o topo da faixa com boa execução, a progressão aparece no treino.';
+    folha('Ajuste de hoje', `<p><b>${esc(d.P.titulo)}</b></p><p>${esc(texto)}</p>` +
+      botoes([{ rotulo:'Estou cansado', onclick:'mt353FluxoCansaco()' },
+              { rotulo:'Pouco tempo', onclick:'mt353FluxoTempo()' },
+              { rotulo:'Estou com dor', onclick:'mt353FluxoDor()' },
+              { rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Prontidão de hoje');
+  };
+  window.mt353DecidirCarga = function(id, acao){
+    if(typeof ccDecide === 'function') ccDecide(id, acao);
+    folha(acao === 'aplicar' ? 'Ajuste aplicado' : acao === 'desfazer' ? 'Ajuste desfeito' : 'Treino mantido',
+      `<p>${acao === 'aplicar' ? 'O ajuste vale só para hoje.' : acao === 'desfazer' ? 'O treino de hoje voltou ao plano original.' : 'Nada foi alterado.'}</p>` +
+      botoes(acao === 'aplicar'
+        ? [{ rotulo:'Desfazer', onclick:`mt353DecidirCarga('${js(id)}','desfazer')` }, { rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]
+        : [{ rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Proposta de ajuste');
+    atualizarSino();
+  };
+  // Compatibilidade: botões antigos do resumo da 35.2 chamam este nome.
+  window.mt352DecidirCarga = window.mt353DecidirCarga;
+  window.mt353AbrirTreino = function(){
+    if(typeof closeModal === 'function') closeModal();
+    if(typeof goTab === 'function') goTab('sessions');
+  };
+  window.mt353DesfazerAjuste = function(){
+    salvarAjuste(null);
+    folha('Ajuste desfeito', '<p>O treino de hoje voltou ao plano original.</p>' +
+      botoes([{ rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Aviso do treino');
+  };
+
+  // ---------- fluxos guiados ----------
+  window.mt353FluxoCansaco = function(){
+    folha('Como está o cansaço?', '<p>Escolha o nível. A proposta aparece antes de qualquer mudança.</p>' +
+      botoes([{ rotulo:'Leve', onclick:"mt353CansacoNivel('leve')" },
+              { rotulo:'Moderado', onclick:"mt353CansacoNivel('moderado')" },
+              { rotulo:'Muito cansado', onclick:"mt353CansacoNivel('muito')" }]), 'Aviso do treino');
+  };
+  window.mt353CansacoNivel = function(nivel){
+    const th = treinoHoje(), exs = th && th.w ? (th.w.exercises || []) : [];
+    const p = mt353PropostaCansaco(nivel, exs);
+    folha(p.titulo, `<p>${esc(p.texto)}</p><p class="mt353-nota">Vale só para hoje e pode ser desfeito.</p>` +
+      botoes([{ rotulo:'Aceitar ajuste', primario:true, onclick:`mt353AceitarCansaco('${nivel}')` },
+              { rotulo:'Agora não', onclick:'closeModal()' },
+              ...(p.descanso ? [{ rotulo:'Descansar hoje', onclick:'mt353DescansarHoje()' }] : [])]), 'Proposta de ajuste');
+  };
+  window.mt353AceitarCansaco = function(nivel){
+    const th = treinoHoje(), exs = th && th.w ? (th.w.exercises || []) : [];
+    const p = mt353PropostaCansaco(nivel, exs);
+    registrarCansaco();
+    salvarAjuste({ tipo:p.tipo, rotulo:p.titulo, texto:p.texto, seriesMenos:p.seriesMenos,
+      afetados:p.afetados || null, omitir:[], esforcoMax:p.esforcoMax });
+    folha('Ajuste aplicado', `<p>${esc(p.texto)}</p>` +
+      botoes([{ rotulo:'Desfazer', onclick:'mt353DesfazerAjuste()' },
+              { rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Aviso do treino');
+  };
+  window.mt353DescansarHoje = function(){
+    registrarCansaco();
+    if(typeof skipWorkout === 'function'){
+      const th = treinoHoje();
+      try{ skipWorkout(th && th.w ? (th.w.k || th.w.dayIdx) : ''); }catch(e){}
+    }
+    folha('Descanso de hoje', '<p>Descanso registrado sem cobrança. O plano continua amanhã.</p>', 'Aviso do treino');
+  };
+  window.mt353FluxoTempo = function(){
+    folha('Quanto tempo há hoje?', '<p>Escolha o tempo disponível. A versão curta é proposta antes de cortar qualquer exercício.</p>' +
+      botoes([20, 30, 45, 60].map(m => ({ rotulo:`${m} min`, onclick:`mt353TempoNivel(${m})` }))), 'Aviso do treino');
+  };
+  window.mt353TempoNivel = function(minutos){
+    const th = treinoHoje(), w = th && th.w;
+    const p = mt353PropostaTempo(minutos, w ? (w.exercises || []) : [], w ? w.duration : 0);
+    const nomes = id => { const e = ((w && w.exercises) || []).find(x => x.id === id); return e ? e.name : id; };
+    folha(p.titulo, `<p>${esc(p.texto)}</p>` +
+      (p.omitir.length ? `<p><b>Fica para outro dia:</b> ${esc(p.omitir.map(nomes).join(', '))}.</p>` : '') +
+      `<p class="mt353-nota">Vale só para hoje. Exercícios omitidos entram como pulados por falta de tempo e o ajuste pode ser desfeito.</p>` +
+      botoes(p.omitir.length
+        ? [{ rotulo:'Aceitar versão curta', primario:true, onclick:`mt353AceitarTempo(${minutos})` }, { rotulo:'Agora não', onclick:'closeModal()' }]
+        : [{ rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Proposta de ajuste');
+  };
+  window.mt353AceitarTempo = function(minutos){
+    const th = treinoHoje(), w = th && th.w;
+    const p = mt353PropostaTempo(minutos, w ? (w.exercises || []) : [], w ? w.duration : 0);
+    const falhasAntes = JSON.parse(JSON.stringify((typeof state !== 'undefined' && state.exFalhas) || []));
+    try{
+      state.exFalhas = state.exFalhas || [];
+      p.omitir.forEach(id => {
+        const ex = ((w && w.exercises) || []).find(e => e.id === id);
+        const ja = state.exFalhas.some(f => f.exId === id && mt353Dia0(f.at) === hoje());
+        if(ex && !ja) state.exFalhas.push({ exId:id, nome:ex.name, tipo:'pulado', motivo:'sem-tempo',
+          seriesFeitas:0, seriesPlanejadas:+ex.sets || null, at:Date.now(), rc353:true });
+      });
+      state.exFalhas = state.exFalhas.slice(-200);
+    }catch(e){}
+    salvarAjuste({ tipo:'tempo', rotulo:p.titulo, texto:p.texto, omitir:p.omitir, falhasAntes });
+    folha('Versão curta aplicada', `<p>${esc(p.texto)}</p>` +
+      botoes([{ rotulo:'Desfazer', onclick:'mt353DesfazerTempo()' },
+              { rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Aviso do treino');
+  };
+  window.mt353DesfazerTempo = function(){
+    const a = ajusteHoje();
+    try{ if(a && Array.isArray(a.falhasAntes)) state.exFalhas = a.falhasAntes; }catch(e){}
+    salvarAjuste(null);
+    folha('Ajuste desfeito', '<p>Todos os exercícios de hoje voltaram.</p>', 'Aviso do treino');
+  };
+  window.mt353FluxoDor = function(){
+    const regioes = ['Ombro','Lombar','Joelho','Punho/Cotovelo','Tornozelo','Pescoço','Peito'];
+    folha('Onde dói?', '<p>Escolha a região. Dor forte ou no peito segue orientação de segurança, sem ajuste de treino.</p>' +
+      botoes(regioes.map(r => ({ rotulo:r, onclick:`mt353DorRegiao('${js(r)}')` }))), 'Aviso do treino');
+  };
+  window.mt353DorRegiao = function(regiao){
+    if(regiao === 'Peito'){ const d = mt353DorDecisao(regiao, 'forte');
+      folha(d.titulo, `<p>${esc(d.texto)}</p>`, 'Segurança'); return; }
+    folha(`Dor em ${regiao}`, '<p>Qual é a intensidade agora?</p>' +
+      botoes([{ rotulo:'Leve', onclick:`mt353DorNivel('${js(regiao)}','leve')` },
+              { rotulo:'Moderada', onclick:`mt353DorNivel('${js(regiao)}','moderada')` },
+              { rotulo:'Forte', onclick:`mt353DorNivel('${js(regiao)}','forte')` }]), 'Aviso do treino');
+  };
+  window.mt353DorNivel = function(regiao, intensidade){
+    const d = mt353DorDecisao(regiao, intensidade);
+    if(!d.adaptar){ folha(d.titulo, `<p>${esc(d.texto)}</p>`, 'Segurança'); return; }
+    folha(d.titulo, `<p>${esc(d.texto)}</p>` +
+      botoes([{ rotulo:'Aceitar adaptação', primario:true, onclick:`mt353AceitarDor('${js(regiao)}')` },
+              { rotulo:'Agora não', onclick:'closeModal()' },
+              { rotulo:'Abrir treino sem adaptar', onclick:'mt353AbrirTreino()' }]), 'Proposta de ajuste');
+  };
+  window.mt353AceitarDor = function(regiao){
+    try{
+      snapshotDor = {
+        pain:JSON.parse(JSON.stringify((state.user && state.user.pain) || [])),
+        lightMode:!!(state.user && state.user.lightMode),
+        tpmMode:!!(state.user && state.user.tpmMode),
+        crampMode:!!(state.user && state.user.crampMode)
+      };
+    }catch(e){ snapshotDor = null; }
+    let msg = 'Treinos adaptados para proteger ' + regiao + '.';
+    try{ if(typeof maApplyPain === 'function'){ const r = maApplyPain(regiao); if(r && r.msg) msg = neutro(r.msg).replace(/Quando melhorar[^<]*/g, 'Quando melhorar, use Desfazer neste aviso ou volte ao normal no Perfil.'); } }catch(e){}
+    folha('Adaptação aplicada', `<p>${msg}</p><p class="mt353-nota">Se a dor for forte, piorar ou persistir, procure um profissional de saúde.</p>` +
+      botoes([{ rotulo:'Desfazer adaptação', onclick:'mt353DesfazerDor()' },
+              { rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Aviso do treino');
+    if(typeof renderHome === 'function') try{ renderHome(); }catch(e){}
+    if(typeof renderSessions === 'function') try{ renderSessions(); }catch(e){}
+  };
+  window.mt353DesfazerDor = function(){
+    try{
+      if(snapshotDor && state.user){
+        state.user.pain = snapshotDor.pain;
+        state.user.lightMode = snapshotDor.lightMode;
+        state.user.tpmMode = snapshotDor.tpmMode;
+        state.user.crampMode = snapshotDor.crampMode;
+        if(typeof regenAllPlans === 'function') regenAllPlans();
+        if(typeof saveData === 'function') saveData();
+      } else if(typeof clearPain === 'function') clearPain();
+    }catch(e){}
+    snapshotDor = null;
+    folha('Adaptação desfeita', '<p>O plano voltou ao estado anterior a esta adaptação.</p>', 'Aviso do treino');
+    if(typeof renderHome === 'function') try{ renderHome(); }catch(e){}
+    if(typeof renderSessions === 'function') try{ renderSessions(); }catch(e){}
+  };
+  window.mt353ResumoSemana = function(){
+    let html = '';
+    try{ if(typeof mt352ResumoTreinadorHtml === 'function') html = mt352ResumoTreinadorHtml(); }catch(e){}
+    if(!html) html = '<p>Ainda não há registros suficientes para o resumo da semana.</p>';
+    folha('Resumo da semana', neutro(html).replace(/<b>Resumo da semana<\/b><br><br>/, ''), 'Resumo da semana');
+  };
+
+  // Progressão: aceite continua, desfazer fica em botão neutro.
+  if(typeof window.mt352ProgAceitar === 'function'){
+    const _progAceitar = window.mt352ProgAceitar;
+    window.mt352ProgAceitar = function(deId, paraId){
+      const r = _progAceitar.apply(this, arguments);
+      ultimaProgressao353 = { deId, paraId };
+      folha('Progressão aplicada', '<p>A variação mais difícil entrou no plano com a faixa proposta.</p>' +
+        botoes([{ rotulo:'Desfazer progressão', onclick:'mt353DesfazerProgressao()' },
+                { rotulo:'Abrir treino', primario:true, onclick:'mt353AbrirTreino()' }]), 'Proposta de ajuste');
+      return r;
+    };
+  }
+  window.mt353DesfazerProgressao = function(){
+    if(ultimaProgressao353 && typeof unpinExercise === 'function'){
+      try{ unpinExercise(ultimaProgressao353.paraId); }catch(e){}
+    }
+    ultimaProgressao353 = null;
+    folha('Progressão desfeita', '<p>O exercício anterior voltou ao plano.</p>', 'Aviso do treino');
+  };
+
+  // ---------- central de avisos (sino) ----------
+  function avisosAtuais(){
+    const lista = [];
+    const d = dadosProntidao();
+    lista.push({ id:mt353AvisoId('prontidao', (d.P.nivel || '') + '-' + (d.P.titulo || '')),
+      prioridade:50, titulo:'Prontidão de hoje', texto:d.P.titulo + (d.P.txt ? ' — ' + d.P.txt : ''),
+      acao:'mt353VerAjuste()', rotulo:'Ver ajuste' });
+    if(d.propostas[0]) lista.push({ id:mt353AvisoId('carga', d.propostas[0].p.id), prioridade:80,
+      titulo:'Proposta de ajuste', texto:d.propostas[0].p.para || d.propostas[0].p.titulo || '',
+      acao:'mt353VerAjuste()', rotulo:'Ver proposta' });
+    try{
+      if(typeof mtMaObservacao === 'function'){
+        const o = mtMaObservacao();
+        if(o) lista.push({ id:mt353AvisoId('obs', o.tipo || o.id || ''), prioridade:60,
+          titulo:'Aviso do treino', texto:String(o.texto || o.msg || o.titulo || 'Há uma observação dos registros para revisar.').replace(/<[^>]+>/g, ''),
+          acao:'mt353ResumoSemana()', rotulo:'Ver resumo' });
+      }
+    }catch(e){}
+    if(document.getElementById('rc32-remarcado')) lista.push({ id:mt353AvisoId('remarcado', ''), prioridade:70,
+      titulo:'Treino remarcado', texto:'O treino remarcado para hoje continua no plano.', acao:'mt353AbrirTreino()', rotulo:'Abrir treino' });
+    if(document.getElementById('rc32-foto-card')) lista.push({ id:mt353AvisoId('foto', ''), prioridade:20,
+      titulo:'Foto de evolução', texto:'Uma nova foto no mesmo local e luz ajuda a comparar a evolução.', acao:"openFotos()", rotulo:'Ver fotos' });
+    lista.push({ id:mt353AvisoId('resumo', 'semana'), prioridade:10, titulo:'Resumo da semana',
+      texto:'Aderência, equilíbrio, estagnação, falhas e próximo ajuste.', acao:'mt353ResumoSemana()', rotulo:'Abrir resumo' });
+    return mt353SelecionarAvisos(lista, dispensados());
+  }
+  function atualizarSino(){
+    const sino = document.getElementById('mt353-sino'); if(!sino) return;
+    const n = avisosAtuais().filter(a => a.prioridade >= 50).length;
+    const badge = sino.querySelector('i');
+    if(badge){ badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = !n; }
+    sino.setAttribute('aria-label', n ? `Avisos do treino (${n})` : 'Avisos do treino');
+  }
+  window.mt353Avisos = function(){
+    const lista = avisosAtuais();
+    folha('Avisos do treino', lista.length ? lista.map(a => `
+      <div class="mt353-aviso"><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p>
+      <div class="mt353-acoes"><button type="button" class="btn btn-primary" onclick="${a.acao}">${esc(a.rotulo)}</button>
+      <button type="button" class="btn btn-ghost" onclick="mt353Dispensar('${js(a.id)}')">Entendi</button></div></div>`).join('')
+      : '<p>Nenhum aviso novo hoje.</p>', 'Avisos do treino');
+  };
+  window.mt353Dispensar = function(id){ dispensar(id); window.mt353Avisos(); };
+  function garantirSino(){
+    const brand = document.getElementById('home-brand-row'); if(!brand) return;
+    if(!document.getElementById('mt353-sino')){
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'mt353-sino'; b.className = 'mt353-sino';
+      b.setAttribute('aria-label', 'Avisos do treino');
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i hidden></i>';
+      b.onclick = window.mt353Avisos;
+      brand.appendChild(b);
+    }
+    atualizarSino();
+  }
+
+  // ---------- neutralizar chat/persona/personagem ----------
+  function removerChat(){
+    ['ma-fab','fab-bubble','ma-thread','ma-input','ma-sugs','ma-clear','ma-pers-bt'].forEach(id => {
+      const el = document.getElementById(id); if(el) el.remove();
+    });
+    document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.ma-avatar-img,.mt322-avatar,.mt322-fab-img')
+      .forEach(el => el.remove());
+  }
+  window.openAssistant = function(){ removerChat(); window.mt353Avisos(); };
+  window.renderAssistant = function(){ removerChat(); };
+  window.maAsk = function(){ removerChat(); window.mt353Avisos(); };
+  window.maAskText = function(){ removerChat(); window.mt353Avisos(); };
+  window.vetorPergunta = function(){ removerChat(); window.mt353Avisos(); };
+  window.maClearThread = function(){ removerChat(); };
+  window.closeAssistant = function(){ if(typeof closeModal === 'function') closeModal(); };
+  window.updateFab = function(){ removerChat(); };
+  window.updateFabNudge = function(){ removerChat(); atualizarSino(); };
+  window.maNudge = function(){ return null; };
+  window.mtPersonaTela = function(){ window.mt353ConfigAvisos(); };
+  window.mtPersonaEscolher = function(){ window.mt353ConfigAvisos(); };
+  window.mtMaAcao = function(acao){
+    if(acao === 'cansado') return window.mt353FluxoCansaco();
+    if(acao === 'evolucao') return window.mt353ResumoSemana();
+    if(acao === 'desliga'){ if(typeof toast === 'function') toast('Aviso dispensado.'); return; }
+    return window.mt353AbrirTreino();
+  };
+  window.mt353ConfigAvisos = function(){
+    let cfg = { nada:false, off:{} };
+    try{ cfg = (state.prefs && state.prefs.maProativo) || cfg; }catch(e){}
+    const itens = [
+      ['tudo','Avisos do treino','Mostrar avisos quando os registros pedirem atenção.', !cfg.nada],
+      ['falta','Treinos que ficaram para trás','Avisar quando um treino planejado não foi registrado.', !cfg.nada && !(cfg.off || {}).falta],
+      ['descanso','Recuperação','Avisar depois de descanso ou relato de cansaço.', !cfg.nada && !(cfg.off || {}).descanso],
+      ['parado','Dias sem registro','Avisar depois de alguns dias sem treino registrado.', !cfg.nada && !(cfg.off || {}).parado],
+      ['cargas','Cargas paradas','Avisar quando um exercício repetir a melhor série por vários treinos.', !cfg.nada && !(cfg.off || {}).cargas],
+      ['semana','Semana completa','Avisar quando os treinos da semana forem concluídos.', !cfg.nada && !(cfg.off || {}).semana]
+    ];
+    folha('Avisos do treino', '<p>Avisos curtos, por botões, sem conversa escrita. Nenhum ajuste é aplicado sem aceite.</p>' +
+      itens.map(([k, t, s, on]) => `<button type="button" class="mt353-switch${on ? ' on' : ''}" role="switch" aria-checked="${!!on}" onclick="mt353AlternarAviso('${k}')">
+        <span><b>${esc(t)}</b><small>${esc(s)}</small></span><i aria-hidden="true"></i></button>`).join(''),
+      'Configurações');
+  };
+  window.mt353AlternarAviso = function(k){
+    try{
+      if(typeof mtMaProDefine === 'function'){
+        const cfg = (state.prefs && state.prefs.maProativo) || { nada:false, off:{} };
+        const atual = k === 'tudo' ? !cfg.nada : !(cfg.off || {})[k];
+        mtMaProDefine(k, !atual);
+      }
+    }catch(e){}
+    window.mt353ConfigAvisos();
+  };
+
+  function limparInterface(){
+    removerChat();
+    // Textos internos que prometiam conversa/personagem.
+    document.querySelectorAll('.auth-desk li span').forEach(el => {
+      if(/Meta Assistente/i.test(el.textContent)) el.innerHTML = '<b>Desafios e conquistas</b>Metas do mês, medalhas e avisos do treino baseados nos seus registros.';
+    });
+    document.querySelectorAll('#cfg-menu [data-k="assistente"] .cfg-txt').forEach(el => {
+      el.innerHTML = '<b>Avisos do treino</b><small>avisos curtos e propostas com aceite</small>';
+    });
+    document.querySelectorAll('#cfg-s-assistente .cfg-t span').forEach(el => { el.textContent = 'Avisos do treino'; });
+    const cfgTitulo = document.getElementById('cfg-titulo');
+    if(cfgTitulo && /Meta Assistente/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Avisos do treino';
+    document.querySelectorAll('#cfg-menu [data-k="assistente"] svg, #cfg-s-assistente .cfg-t svg').forEach(svg => {
+      svg.innerHTML = '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
+    });
+    const personaRow = document.getElementById('cfg-persona-row');
+    if(personaRow){
+      personaRow.setAttribute('onclick', 'mt353ConfigAvisos()');
+      personaRow.innerHTML = '<span aria-hidden="true">◔</span> <span>Avisos do treino</span><span class="cfg-val">›</span>';
+    }
+    const iniciativa = document.getElementById('cfg-iniciativa-row');
+    if(iniciativa) iniciativa.textContent = 'Avisos curtos aparecem no Início e no sino. A comunicação é por botões: aceitar, recusar, desfazer ou informar cansaço, tempo e dor.';
+    // Lembretes antigos: sem avatar/personagem e sem nome de pessoa.
+    [['rc32-remarcado','Aviso do treino'], ['rc32-foto-card','Aviso do treino']].forEach(([id, titulo]) => {
+      const card = document.getElementById(id); if(!card) return;
+      card.querySelectorAll('.vetor-avatar').forEach(el => el.remove());
+      const b = card.querySelector('.rc32-vetor-h b'); if(b) b.textContent = titulo;
+    });
+    // Um aviso principal na Home: a proposta de carga fica dentro de Ver ajuste/sino.
+    const cc = document.getElementById('cc-card'); if(cc) cc.remove();
+    const foto = document.getElementById('rc32-foto-card'), rem = document.getElementById('rc32-remarcado');
+    if(foto && rem) foto.remove();
+    // Admin: mensagens continuam existindo, mas não chegam por conversa com assistente.
+    document.querySelectorAll('#scr-admin p, #scr-admin .mt-muted, #scr-admin [title]').forEach(el => {
+      if(el.title && /Meta Assistente/i.test(el.title)) el.title = 'Sugestões e relatos enviados pelo app';
+      if(el.children.length === 0 && /Meta Assistente|assistente não soube/i.test(el.textContent))
+        el.textContent = el.textContent
+          .replace(/Chegam pelo Meta Assistente: sugestões \(“quero mandar uma sugestão” ou o atalho ✉️\), relatos de problema e perguntas que ele não soube responder\./g,
+            'Chegam pelo app: sugestões, relatos de problema e registros de suporte.')
+          .replace(/ou o assistente não souber responder algo/g, 'ou houver um registro de suporte');
+    });
+    garantirSino();
+  }
+  try{
+    if(typeof MT_RECURSOS !== 'undefined' && MT_RECURSOS.assistente){
+      MT_RECURSOS.assistente.nome = 'Avisos e análises do treino';
+      MT_RECURSOS.assistente.txt = 'Análises da evolução, avisos de recuperação e carga, resumo da semana e propostas de ajuste com aceite.';
+    }
+  }catch(e){}
+
+  // Barra guiada na tela de Treinos, sem empilhar cartão de personagem.
+  function barraTreino(){
+    const wrap = document.querySelector('#scr-sessions .wrap'); if(!wrap) return;
+    let bar = document.getElementById('mt353-treino-barra');
+    if(!bar){
+      bar = document.createElement('section');
+      bar.id = 'mt353-treino-barra'; bar.className = 'card mt353-treino-barra';
+      const ref = document.getElementById('cc-treinos') || document.getElementById('sessions-chips');
+      if(ref && ref.parentNode === wrap) ref.after(bar); else wrap.prepend(bar);
+    }
+    const a = ajusteHoje();
+    bar.innerHTML = `<div class="mt353-kicker">Aviso do treino</div>
+      <p>${a ? `<b>Ajuste de hoje aplicado:</b> ${esc(a.rotulo || a.tipo)}.` : 'Informe cansaço, pouco tempo ou dor pelos botões. Propostas só entram com aceite.'}</p>
+      <div class="mt353-chips">
+        <button type="button" onclick="mt353FluxoCansaco()">Estou cansado</button>
+        <button type="button" onclick="mt353FluxoTempo()">Pouco tempo</button>
+        <button type="button" onclick="mt353FluxoDor()">Estou com dor</button>
+        <button type="button" onclick="mt353ResumoSemana()">Resumo da semana</button>
+        ${a ? '<button type="button" onclick="mt353DesfazerAjuste()">Desfazer ajuste</button>' : ''}
+      </div>`;
+  }
+
+  // ---------- Comunidade: contador de comentários ----------
+  function cacheContadores(){ const c = lsGet('mt353_comentarios_cache', {}); return c && typeof c === 'object' ? c : {}; }
+  function gravarContadorLocal(pid, n, teto){
+    const c = cacheContadores();
+    c[pid] = { n:Math.max(0, Math.floor(+n || 0)), teto:!!teto, em:Date.now() };
+    const ids = Object.keys(c).sort((a, b) => (c[b].em || 0) - (c[a].em || 0));
+    ids.slice(300).forEach(id => delete c[id]);
+    lsSet('mt353_comentarios_cache', c);
+    atualizarCartaoContador(pid, c[pid].n, c[pid].teto);
+  }
+  function atualizarCartaoContador(pid, n, teto){
+    document.querySelectorAll(`.soc-post[data-id="${CSS.escape(String(pid))}"] .mt353-com-count`)
+      .forEach(el => { el.textContent = String(n) + (teto ? '+' : ''); el.title = `${n} comentário(s) e resposta(s)`; });
+  }
+  async function contadorServidor(pid, delta, exato){
+    try{
+      if(typeof db === 'undefined') return false;
+      const ref = db.collection('posts').doc(pid);
+      if(exato !== undefined && exato !== null) await ref.update({ comentariosTotal:Math.max(0, Math.floor(+exato || 0)) });
+      else await ref.update({ comentariosTotal:_socFV().increment(delta) });
+      return true;
+    }catch(e){ return false; } // regra atual pode negar: comentar/apagar já valeu
+  }
+  if(typeof window._socPostHTML === 'function'){
+    const _post353 = window._socPostHTML;
+    window._socPostHTML = function(p){
+      let html = _post353.apply(this, arguments);
+      if(!html) return html;
+      const likes = (p.curtidas || []).length;
+      const cont = mt353ContadorValor(p, cacheContadores());
+      const rotuloCom = cont.conhecido ? String(cont.valor) + (cont.teto ? '+' : '') : '—';
+      const tituloCom = cont.conhecido ? `${cont.valor} comentário(s) e resposta(s)` : 'Quantidade ainda não sincronizada; toque para ver os comentários';
+      html = html
+        .replace(/(onclick="socUiCurtir\([^"]*"[^>]*>[\s\S]*?<span>)([^<]*)(<\/span>)/,
+          `$1<span class="mt353-like-count" title="${likes} curtida(s)">${likes}</span>$3`)
+        .replace(/(onclick="socUiComentarios\([^"]*"[^>]*>[\s\S]*?<span>)(Comentar)(<\/span>)/,
+          `$1<span class="mt353-com-count" title="${tituloCom}">${rotuloCom}</span><span class="mt353-com-txt">Comentar</span>$3`);
+      return html;
+    };
+    _socPostHTML = window._socPostHTML;
+  }
+  if(typeof window.socUiCurtir === 'function'){
+    const _curtirUi353 = window.socUiCurtir;
+    window.socUiCurtir = async function(pid, el){
+      const r = await _curtirUi353.apply(this, arguments);
+      const n = el && el.querySelector('.mt353-like-count, span');
+      if(n && !n.textContent.trim()) n.textContent = '0';
+      return r;
+    };
+    socUiCurtir = window.socUiCurtir;
+  }
+  if(typeof window.socUiComentarios === 'function'){
+    const _coms353 = window.socUiComentarios;
+    window.socUiComentarios = async function(pid, destacar){
+      const r = await _coms353.apply(this, arguments);
+      try{
+        const lista = document.querySelectorAll('#modal-inner .soc-com');
+        const n = lista.length;
+        gravarContadorLocal(pid, n, n >= 100);
+        if(n < 100) contadorServidor(pid, 0, n); // sincroniza antigo; best-effort
+      }catch(e){}
+      return r;
+    };
+    socUiComentarios = window.socUiComentarios;
+  }
+  if(typeof window.socUiComentar31 === 'function'){
+    const _comentarUi353 = window.socUiComentar31;
+    window.socUiComentar31 = async function(pid){
+      const antes = document.querySelectorAll('#modal-inner .soc-com').length;
+      const r = await _comentarUi353.apply(this, arguments);
+      // A tela reaberta sincroniza o total exato; o incremento cobre o cartão na hora
+      // e mantém o contador do servidor andando quando a regra nova estiver ativa.
+      contadorServidor(pid, 1);
+      const depois = document.querySelectorAll('#modal-inner .soc-com').length;
+      if(depois > antes) gravarContadorLocal(pid, depois, depois >= 100);
+      return r;
+    };
+    socUiComentar31 = window.socUiComentar31;
+  }
+  if(typeof window.socApagarComentario === 'function'){
+    const _apagarCom353 = window.socApagarComentario;
+    window.socApagarComentario = async function(pid, cid){
+      const r = await _apagarCom353.apply(this, arguments);
+      const cache = cacheContadores()[pid];
+      if(cache) gravarContadorLocal(pid, mt353ContadorAjuste(cache.n, -1), false);
+      contadorServidor(pid, -1);
+      return r;
+    };
+    socApagarComentario = window.socApagarComentario;
+  }
+  ['socCompartilhar','soc31PublicarLivre'].forEach(nome => {
+    if(typeof window[nome] !== 'function') return;
+    const _f = window[nome];
+    window[nome] = async function(){
+      const post = await _f.apply(this, arguments);
+      if(post && post.id){
+        gravarContadorLocal(post.id, 0, false);
+        contadorServidor(post.id, 0, 0); // sem regra nova, falha em silêncio e não quebra publicar
+      }
+      return post;
+    };
+    if(nome === 'socCompartilhar') socCompartilhar = window[nome];
+    if(nome === 'soc31PublicarLivre') soc31PublicarLivre = window[nome];
+  });
+
+  if(typeof mtGancho === 'function'){
+    mtGancho('renderHome', { depois(){ setTimeout(limparInterface, 0); setTimeout(limparInterface, 160); } });
+    mtGancho('renderSessions', { depois(){ setTimeout(() => { barraTreino(); limparInterface(); }, 0); } });
+    mtGancho('renderProfile', { depois(){ setTimeout(limparInterface, 0); setTimeout(limparInterface, 160); } });
+    mtGancho('goTab', { depois(){ setTimeout(limparInterface, 0); } });
+    mtGancho('openModal', { depois(k){
+      setTimeout(() => {
+        limparInterface();
+        if(k === 'faq'){
+          const mi = document.getElementById('modal-inner');
+          if(mi && !mi.querySelector('.mt353-faq')){
+            const p = document.createElement('p');
+            p.className = 'mt353-faq';
+            p.innerHTML = '<b>Avisos do treino:</b> o app mostra avisos curtos de prontidão, carga e resumo da semana. A comunicação é por botões — aceitar, recusar, desfazer, informar cansaço, pouco tempo ou dor. Não há conversa escrita com assistente.';
+            const bt = mi.querySelector('button'); if(bt) bt.before(p); else mi.appendChild(p);
+          }
+        }
+      }, 0);
+    }});
+  }
+  // Camadas antigas podem recriar FAB/balão/persona depois de renders; limpeza leve e idempotente.
+  setInterval(limparInterface, 2500);
+  limparInterface();
+
+  Object.assign(window, { MT353, mt353Avisos:window.mt353Avisos, mt353LimparInterface:limparInterface,
+    mt353ContadorServidor:contadorServidor, mt353GravarContadorLocal:gravarContadorLocal });
 })();

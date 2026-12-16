@@ -3057,6 +3057,103 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
 .mt34-contexto p{overflow-wrap:break-word}
 @media (prefers-reduced-motion:reduce){.mm-vistas button:active{transform:none}}
 </style>
+<style id="rc351">
+/* RC 35.1 — vibração/notificação do descanso. Só acréscimo no fim do head;
+   cores pelas variáveis do tema (claro/escuro), sem remodelação visual. */
+.mt351-bloco{min-width:0}
+.mt351-txt{font-size:12.5px;line-height:1.55;margin:8px 0 0;overflow-wrap:break-word}
+.mt351-toggle{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface-2,transparent);cursor:pointer}
+.mt351-toggle input{flex:0 0 auto;width:22px;height:22px;margin:2px 0 0;accent-color:var(--primary)}
+.mt351-toggle span{min-width:0}
+.mt351-toggle b{display:block;font-size:14px;line-height:1.3;color:var(--text)}
+.mt351-toggle small{display:block;margin-top:4px;font-size:12.5px;line-height:1.5;color:var(--text-mute);overflow-wrap:break-word}
+.mt351-diag{margin:12px 0 0;border-top:1px solid var(--border)}
+.mt351-diag div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12.5px;line-height:1.45}
+.mt351-diag span{color:var(--text-mute);overflow-wrap:break-word}
+.mt351-diag b{text-align:right;color:var(--text);overflow-wrap:break-word}
+@media (max-width:340px){.mt351-diag div{grid-template-columns:1fr}.mt351-diag b{text-align:left}}
+</style>
+<style id="rc352">
+/* RC 35.2 — prontidão, assistente contextual, equipamentos de casa e progressão.
+   Só acréscimo no fim do head; visual atual preservado, cores por variáveis do tema. */
+.mt33-pront-btn{display:none!important}
+.mt352-pront{display:grid;gap:.625rem;min-width:0}
+.mt352-pront-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.625rem;min-width:0}
+.mt352-pront-ponto{width:.75rem;height:.75rem;border-radius:50%;box-shadow:0 0 0 4px rgba(127,127,127,.14)}
+.mt352-pront-titulos{min-width:0}
+.mt352-pront-titulos small{display:block;font-size:.6875rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);overflow-wrap:break-word}
+.mt352-pront-titulos b{display:block;font-size:1rem;line-height:1.3;color:var(--text-strong,var(--text));overflow-wrap:break-word}
+.mt352-pront-selo{font-size:.75rem;font-weight:800;line-height:1.2;padding:.3rem .6rem;border-radius:99px;color:var(--mt352-cor);border:1px solid var(--mt352-cor);text-align:center;overflow-wrap:break-word}
+.mt352-pront-txt{margin:0;font-size:.875rem;line-height:1.5;color:var(--text-dim);overflow-wrap:break-word}
+.mt352-pront-porque{border-top:1px solid var(--border);padding-top:.5rem;min-width:0}
+.mt352-pront-porque b{font-size:.8125rem;color:var(--text)}
+.mt352-pront-porque ul,.mt352-pront-det ul{margin:.3rem 0 0 1.125rem;padding:0;font-size:.8125rem;line-height:1.5;color:var(--text);overflow-wrap:break-word}
+.mt352-pront-det{border-top:1px solid var(--border);padding-top:.25rem;min-width:0}
+.mt352-pront-det summary{font-size:.8125rem;font-weight:700;color:var(--primary);cursor:pointer;min-height:2.25rem;display:flex;align-items:center;overflow-wrap:break-word}
+.mt352-pront-det p{margin:.35rem 0 0;font-size:.75rem;line-height:1.45;color:var(--text-mute);overflow-wrap:break-word}
+.mt352-pront-rodape{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem;min-width:0}
+.mt352-pront-rodape .btn{min-width:0;min-height:3rem;padding:.65rem .5rem;white-space:normal;line-height:1.25;overflow-wrap:break-word}
+.mt352-acoes{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem;min-width:0}
+.mt352-acoes .btn{flex:1 1 7rem;min-width:0;min-height:2.75rem;white-space:normal;line-height:1.25;overflow-wrap:break-word}
+.mt352-casa,.mt352-migracao{margin-top:.75rem;padding:.75rem;border:1px solid var(--border);border-radius:14px;background:var(--surface-2,transparent);min-width:0}
+.mt352-casa b,.mt352-migracao>b{display:block;font-size:.875rem;line-height:1.35;color:var(--text);overflow-wrap:break-word}
+.mt352-casa p,.mt352-migracao p{margin:.35rem 0 .6rem;font-size:.8125rem;line-height:1.5;color:var(--text-dim);overflow-wrap:break-word}
+.mt352-casa label,.mt352-migracao label{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-size:.875rem;color:var(--text);cursor:pointer;overflow-wrap:break-word}
+.mt352-casa input,.mt352-migracao input{flex:0 0 auto;width:1.375rem;height:1.375rem;accent-color:var(--primary)}
+.mt352-casa small{display:block;margin-top:.45rem;font-size:.75rem;line-height:1.45;color:var(--text-mute);overflow-wrap:break-word}
+.mt352-delt{margin-top:.75rem;padding:.75rem;border:1px solid var(--border);border-radius:14px;background:var(--surface-2,transparent);min-width:0}
+.mt352-delt b{color:var(--text)}
+.mt352-delt p{margin:.35rem 0;font-size:.8125rem;line-height:1.5;color:var(--text-dim);overflow-wrap:break-word}
+.mt352-delt div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;margin:.55rem 0}
+.mt352-delt span{padding:.5rem;border:1px solid var(--border);border-radius:10px;font-size:.75rem;color:var(--text-mute);text-align:center;overflow-wrap:break-word}
+.mt352-delt span b{display:block;font-size:1rem;color:var(--text)}
+.mt352-delt small{font-size:.75rem;color:var(--text-mute)}
+.mt352-prog{margin-top:.65rem;padding-top:.65rem;border-top:1px solid var(--border);min-width:0}
+.mt352-prog p{margin:0;font-size:.8125rem;line-height:1.5;color:var(--text);overflow-wrap:break-word}
+@media (max-width:340px){
+  .mt352-pront-cab{grid-template-columns:auto minmax(0,1fr)}
+  .mt352-pront-selo{grid-column:2;justify-self:start}
+  .mt352-pront-rodape{grid-template-columns:1fr}
+  .mt352-delt div{grid-template-columns:1fr}
+}
+
+/* RC 35.3 — treinador silencioso: sem chat, sem FAB, sem personagem */
+#ma-fab,#fab-bubble,#ma-thread,#ma-input,#ma-sugs,#ma-clear,#ma-pers-bt,.vetor-avatar,[data-ma-avatar],.ma-avatar-img,.mt322-avatar,.mt322-fab-img{display:none!important}
+.mt353-pront{display:grid;gap:.625rem;min-width:0}
+.mt353-acoes{display:flex;flex-wrap:wrap;gap:.5rem;min-width:0}
+.mt353-acoes .btn{flex:1 1 7rem;min-width:0;min-height:2.75rem;white-space:normal;line-height:1.25;overflow-wrap:break-word}
+.mt353-chips{display:flex;flex-wrap:wrap;gap:.45rem;min-width:0}
+.mt353-chips button{flex:1 1 6.5rem;min-width:0;min-height:2.5rem;padding:.5rem .65rem;border:1px solid var(--border);border-radius:99px;background:var(--surface-2,transparent);color:var(--text);font:inherit;font-size:.8125rem;font-weight:700;cursor:pointer;overflow-wrap:break-word}
+.mt353-aplicado{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding:.65rem .75rem;border:1px solid var(--border);border-radius:12px;background:var(--surface-2,transparent);font-size:.8125rem;color:var(--text)}
+.mt353-aplicado .btn{min-height:2.25rem;padding:.35rem .7rem}
+.mt353-folha{min-width:0}
+.mt353-folha h3{margin:.15rem 0 .65rem;overflow-wrap:break-word}
+.mt353-kicker{font-size:.6875rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-mute)}
+.mt353-corpo{min-width:0;font-size:.9rem;line-height:1.55;color:var(--text)}
+.mt353-corpo p{margin:.45rem 0;overflow-wrap:break-word}
+.mt353-corpo ul{margin:.4rem 0 .4rem 1.15rem;padding:0}
+.mt353-nota{font-size:.78rem;color:var(--text-mute)}
+.mt353-aviso{padding:.8rem 0;border-bottom:1px solid var(--border);min-width:0}
+.mt353-aviso:last-child{border-bottom:0}
+.mt353-aviso p{color:var(--text-dim)}
+.mt353-switch{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;min-height:3.5rem;padding:.7rem 0;border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mt353-switch span{min-width:0}.mt353-switch b,.mt353-switch small{display:block;overflow-wrap:break-word}
+.mt353-switch small{color:var(--text-mute);font-size:.78rem;margin-top:.15rem}
+.mt353-switch i{flex:0 0 auto;width:2.6rem;height:1.45rem;border-radius:99px;background:var(--border);position:relative}
+.mt353-switch i::after{content:"";position:absolute;top:.18rem;left:.18rem;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--surface,#fff);transition:transform .18s}
+.mt353-switch.on i{background:var(--primary)}
+.mt353-switch.on i::after{transform:translateX(1.14rem)}
+.mt353-sino{position:relative;flex:0 0 auto;width:2.75rem;height:2.75rem;margin-left:.35rem;border:1px solid var(--border);border-radius:50%;background:var(--surface-2,transparent);color:var(--text);display:grid;place-items:center;cursor:pointer}
+.mt353-sino svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mt353-sino i{position:absolute;top:-.25rem;right:-.25rem;min-width:1.15rem;height:1.15rem;padding:0 .25rem;border-radius:99px;background:var(--danger,#e2557a);color:#fff;font-size:.68rem;font-style:normal;font-weight:800;display:grid;place-items:center}
+.mt353-sino i[hidden]{display:none}
+.mt353-treino-barra p{margin:.35rem 0 .65rem;font-size:.875rem;line-height:1.45;color:var(--text-dim);overflow-wrap:break-word}
+.mt353-like-count,.mt353-com-count{font-variant-numeric:tabular-nums;font-weight:800}
+.mt353-com-txt{font-weight:700;margin-left:.3rem}
+.soc-post-f .soc-acao{gap:.35rem}
+@media (max-width:340px){.mt353-acoes .btn,.mt353-chips button{flex-basis:100%}}
+
+</style>
 </head>
 <body>
 <div id="app-deco" aria-hidden="true"></div>
@@ -3976,7 +4073,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.3</span>
     </div>
   </div>
 </div>
@@ -4074,8 +4171,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.35"></script>
-<script src="./app-plus.js?v=2027-rc.35"></script>
+<script src="./app.js?v=2027-rc.35.3"></script>
+<script src="./app-plus.js?v=2027-rc.35.3"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
