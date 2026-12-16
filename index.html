@@ -3010,28 +3010,16 @@ html[data-theme="natal"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180de
 html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-color:var(--border-strong,var(--border))}
 </style>
 <style id="rc34">
-/* RC34 — mapa 360, falhas/substituição, prontidão refeita, vídeos/adm, treinos.
-   Só acréscimo no fim do head; temas claro/escuro usam as variáveis do app. */
-/* item 1: palco 360 (3 camadas sobrepostas, sem flash) */
-.mm34-palco{position:relative;display:flex;justify-content:center;touch-action:pan-y;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-.mm34-palco:active{cursor:grabbing}
-.mm34-camada{position:absolute;inset:0;display:flex;justify-content:center;pointer-events:none;will-change:opacity,transform}
-.mm34-camada:first-child{position:relative}
-.mm34-camada .mm-svg{height:min(56vh,480px);width:auto;max-width:100%}
-.mm34-camada .mm-m{pointer-events:none}
-.mm-svg .mm-m.mm34-bloq{fill-opacity:.35!important;stroke-opacity:.4;filter:grayscale(1);cursor:not-allowed}
-.mm-svg .mm-m.mm34-deixou{stroke:#f5a623!important;stroke-width:2.2;stroke-dasharray:5 3}
-.mm-svg .mm-m.mm34-sub{fill:transparent;stroke:none}
-.mm34-giro{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
-#mm-jan .mm-vistas{width:auto;max-width:100%;background:transparent;padding:0}
-#mm-jan .mm-vistas button.mm34-seta{width:44px;height:44px;min-width:44px;padding:0 0 4px;border-radius:50%;border:1px solid var(--border);background:var(--card,var(--surface,#222));color:var(--text);font-size:28px;line-height:1;letter-spacing:0;cursor:pointer}
-#mm-jan .mm-vistas button.mm34-seta:active{transform:scale(.96)}
-.mm34-rotulo{min-width:104px;text-align:center;font-size:13px;font-weight:700;color:var(--text)}
-.mm34-dica{flex-basis:100%;text-align:center;font-size:11.5px;color:var(--text-mute)}
-.mm34-lg-bloq{background:#9aa3b2;opacity:.45}
-.mm34-lg-deixou{background:transparent;border:2px dashed #f5a623;box-sizing:border-box}
-.mm-chip.mm34-chip-deixou{border-color:#f5a623;color:#f5a623}
-.mm34-deixou-lista{margin:4px 0 0 18px;padding:0;font-size:13px;line-height:1.5}
+/* RC34/RC35 — falhas/substituição, prontidão refeita, vídeos/adm, treinos e
+   correção do mapa para Frente/Costas. Só acréscimo no fim do head; temas
+   claro/escuro usam as variáveis do app. */
+/* mapa original Frente/Costas: somente bloqueio e "deixou de treinar" */
+.mm-svg .mm-m.mm35-bloq{fill-opacity:.35!important;stroke-opacity:.4;filter:grayscale(1);cursor:not-allowed}
+.mm-svg .mm-m.mm35-deixou{stroke:#f5a623;stroke-width:2.2;stroke-dasharray:5 3}
+.mm35-lg-bloq{background:#9aa3b2;opacity:.45}
+.mm35-lg-deixou{background:transparent;border:2px dashed #f5a623;box-sizing:border-box}
+.mm-chip.mm35-chip-deixou{border-color:#f5a623;color:#f5a623}
+.mm35-deixou-lista{margin:4px 0 0 18px;padding:0;font-size:13px;line-height:1.5}
 /* item 2/7: motivos, proposta de troca e de equilíbrio */
 .mt34-motivos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .mt34-motivos .btn{min-height:48px;white-space:normal;line-height:1.25}
@@ -3067,7 +3055,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
 .mt34-auto-acoes .btn{padding:8px 12px;font-size:12px;min-height:38px}
 .mt34-busca-auto{margin-top:10px;font-size:12.5px;color:var(--text-mute)}
 .mt34-contexto p{overflow-wrap:break-word}
-@media (prefers-reduced-motion:reduce){.mm34-seta:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.mm-vistas button:active{transform:none}}
 </style>
 </head>
 <body>
@@ -3988,7 +3976,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 34</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35</span>
     </div>
   </div>
 </div>
@@ -4086,8 +4074,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.34"></script>
-<script src="./app-plus.js?v=2027-rc.34"></script>
+<script src="./app.js?v=2027-rc.35"></script>
+<script src="./app-plus.js?v=2027-rc.35"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
