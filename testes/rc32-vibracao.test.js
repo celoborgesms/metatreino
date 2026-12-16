@@ -3,6 +3,9 @@
 // Uso: node testes/rc32-vibracao.test.js   (código de saída 0 = tudo passou)
 // A parte de navegador (showNotification, permissão, DOM) não roda aqui: o que se prova
 // é a decisão — validade do "não senti", janela de volta, dedupe/tag da comunidade.
+// NOTA RC35.1: a decisão antiga (notificação silenciosa com app visível) foi
+// substituída no caminho real do descanso pela camada RC35.1; este teste
+// preserva o contrato histórico da RC32 e o espelho da comunidade.
 'use strict';
 const assert = require('assert');
 const fs = require('fs');

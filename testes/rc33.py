@@ -35,7 +35,7 @@ async def main():
         conf('sem cartão do assistente duplicando a prontidão', card is False, card)
         pront = await js(pg, "(()=>{const c=document.getElementById('home-pront');return c?c.innerText.slice(0,200):''})()")
         conf('prontidão continua no topo, uma vez', 'PRONTIDÃO' in (pront or '').upper(), pront)
-        btn = await js(pg, "!!document.querySelector('#home-pront .mt33-pront-btn')")
+        btn = await js(pg, "(()=>{const c=document.getElementById('home-pront');return !!c&&c.innerText.includes('Conversar sobre hoje')&&!c.querySelector('.mt33-pront-btn')})()")
         conf('botão Conversar dentro do cartão de prontidão', btn is True, btn)
         corpo = await js(pg, "document.body.innerText")
         conf('sem "Vetor" visível na Home', 'Vetor' not in (corpo or ''))

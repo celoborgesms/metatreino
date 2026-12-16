@@ -34,11 +34,11 @@ async def main():
 
         print('[Item 3: prontidão refeita + prints antes/depois]')
         pront = await js(pg, """(()=>{const c=document.getElementById('home-pront'); if(!c) return null;
-          const cab=c.querySelector('.pt34-cab'), tit=c.querySelector('.pt34-titulos b'), niv=c.querySelector('.pt34-nivel');
+          const cab=c.querySelector('.mt352-pront-cab'), tit=c.querySelector('.mt352-pront-titulos b'), niv=c.querySelector('.mt352-pront-selo')||tit;
           return {grid: cab&&getComputedStyle(cab).display, titulo: tit&&tit.textContent, nivel: niv&&niv.textContent,
-                  conversar: !!c.querySelector('.mt33-pront-btn'), carga: c.innerText.includes('Carga da semana'),
+                  conversar: c.innerText.includes('Conversar sobre hoje') && !c.querySelector('.mt33-pront-btn'), carga: c.innerText.includes('Carga da semana'),
                   txt: c.innerText.slice(0,240)};})()""")
-        conf('card em grid com selo de nível', pront and pront['grid'] == 'grid' and pront['nivel'], pront)
+        conf('card em grid com título de nível (RC35.2 sem selo duplicado)', pront and pront['grid'] == 'grid' and pront['nivel'], pront)
         conf('botão Conversar e Carga da semana preservados', pront and pront['conversar'] and pront['carga'], pront)
         # prints antes/depois: mesmo conteúdo, 360px, fonte ampliada (125%)
         await pg.set_viewport_size({'width':360,'height':800}); await pg.clock.run_for(400)
