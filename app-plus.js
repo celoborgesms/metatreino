@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 33 — app-plus.js
+// MetaTreino 2027 RC 34 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.33' };
+const MTP = { versao: '2027-rc.34' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -38629,4 +38629,1748 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   document.head.appendChild(css);
 
   Object.assign(window, { mt33PresetAtual: presetAtualLocal, mt33Diagnostico: dadosDiag });
+})();
+// ============================================================================================
+// RC 34 · Item 1 — MAPA MUSCULAR 360°
+//  a) Rotação contínua: arrastar gira frente → lado → costas → lado → frente, com botões
+//     ◀ ▶ e inércia suave. O toque no músculo funciona em qualquer ângulo (a camada visível
+//     recebe o toque; vista lateral tem placas próprias com data-m).
+//  b) Visual: placas separadas com gradiente e sombreamento; deltoide dividido em anterior,
+//     lateral e posterior (subzonas tocáveis, a ficha diz qual cabeça foi tocada). Os demais
+//     grupos pedidos já eram placas próprias (peitoral, bíceps, tríceps, antebraço, abdômen,
+//     oblíquos, serrátil, trapézio, dorsal, lombar, glúteo, quadríceps, posterior, adutores,
+//     panturrilha) — ganham gradiente/volume aqui.
+//  c) "Treino de hoje" e "Últimos 7 dias": músculo NÃO treinado fica bloqueado (cinza, opaco,
+//     sem clique — pointer-events:none + trava no mmSel/mmToque). Na RC33 isso NÃO existia:
+//     os chips só listavam treinados, mas o corpo inteiro respondia ao toque.
+//  d) Músculo com exercício pulado/incompleto (state.exFalhas, item 2) ganha contorno de
+//     alerta + legenda "deixou de treinar"; ao tocar, a ficha lista o que ficou de fora.
+//     Esse músculo continua tocável mesmo se não foi treinado (é a exceção do bloqueio).
+// Núcleo puro (MT34A) testável em Node: testes/rc34-mapa.test.js.
+// ============================================================================================
+
+// ---------- núcleo puro ----------
+function mt34NormAngulo(a){ a = (+a || 0) % 360; return a < 0 ? a + 360 : a; }
+function mt34Setor(a){
+  const x = mt34NormAngulo(a);
+  if(x < 45 || x >= 315) return 'frente';
+  if(x < 135) return 'lado-direito';
+  if(x < 225) return 'costas';
+  return 'lado-esquerdo';
+}
+const MT34_SETOR_ROT = { 'frente':'Frente', 'lado-direito':'Lado', 'costas':'Costas', 'lado-esquerdo':'Lado' };
+// pesos das 3 camadas (frente/lado/costas) + largura aparente em cada ângulo.
+// Em 0° só frente; 90° só lado; 180° só costas; 270° lado de novo. Frente/costas
+// estreitam ao girar; a vista lateral já é um perfil estreito no desenho, então
+// ela alarga um pouco no ângulo cheio (senão vira um palito — conferido no render).
+function mt34Camadas(a){
+  const rad = mt34NormAngulo(a) * Math.PI / 180;
+  const c = Math.cos(rad), s = Math.abs(Math.sin(rad));
+  const cl = v => { const x = Math.max(0, Math.min(1, v)); return x < 0.001 ? 0 : x; };
+  return {
+    frente: cl(c * 1.6), costas: cl(-c * 1.6), lado: cl(s * 1.6),
+    escalaX: 0.5 + 0.5 * Math.abs(c),
+    escalaLado: 0.8 + 0.55 * s,
+    vista: (mt34NormAngulo(a) > 90 && mt34NormAngulo(a) < 270) ? 'costas' : 'frente',
+    setor: mt34Setor(a)
+  };
+}
+// inércia: um passo da animação (vel em graus/frame); para quando fica imperceptível
+function mt34Inercia(angulo, vel){
+  const v = vel * 0.94;
+  return { angulo: mt34NormAngulo(angulo + v), vel: Math.abs(v) < 0.05 ? 0 : v };
+}
+// quem pode ser tocado: fora de hoje/semana, todos; nesses modos, treinados + "deixou de treinar"
+function mt34Permitido(modo, k, papeis, deixou){
+  if(modo !== 'hoje' && modo !== 'semana') return true;
+  if(papeis && papeis[k]) return true;
+  if(deixou && deixou[k] && deixou[k].length) return true;
+  return false;
+}
+// agrega falhas (state.exFalhas) por músculo principal, dentro do período
+function mt34DeixouPorMusculo(falhas, desde){
+  const out = {};
+  (falhas || []).forEach(f=>{
+    if(!f || !f.at || f.at < desde) return;
+    (f.musculos || []).forEach(k=>{ (out[k] = out[k] || []).push(f); });
+  });
+  return out;
+}
+const MT34A = { normAngulo: mt34NormAngulo, setor: mt34Setor, camadas: mt34Camadas,
+  inercia: mt34Inercia, permitido: mt34Permitido, deixouPorMusculo: mt34DeixouPorMusculo,
+  SETOR_ROT: MT34_SETOR_ROT };
+if(typeof module !== 'undefined' && module.exports) module.exports = MT34A;
+
+// ---------- vista lateral (placas próprias, mesmo viewBox do atlas) ----------
+const MT34_LADO_PLACAS = [
+  ['trapezio',   'M78 78 L96 72 L100 92 L82 100 Z'],
+  ['dorsal',     'M74 100 L92 96 L95 150 L80 160 L73 128 Z'],
+  ['lombar',     'M80 160 L96 157 L97 188 L83 191 Z'],
+  ['gluteos',    'M72 190 L96 187 L99 222 L80 233 L71 212 Z'],
+  ['posteriores','M77 232 L94 229 L95 300 L84 313 L75 270 Z'],
+  ['panturrilha','M79 317 L96 315 L94 372 L86 399 L77 365 Z'],
+  ['peito',      'M104 84 L121 90 L120 117 L105 124 L100 103 Z'],
+  ['serratil',   'M99 110 L111 115 L107 133 L98 128 Z'],
+  ['abdomen',    'M103 126 L118 128 L116 169 L103 171 Z'],
+  ['obliquos',   'M92 127 L103 126 L103 171 L92 167 Z'],
+  ['adutores',   'M93 231 L102 235 L100 287 L93 301 Z'],
+  ['quadriceps', 'M97 195 L117 199 L115 262 L101 311 L91 262 L91 219 Z'],
+  ['tibial',     'M97 319 L108 323 L104 387 L96 391 Z'],
+  ['triceps',    'M81 110 L94 108 L94 149 L83 151 L79 129 Z'],
+  ['biceps',     'M95 110 L108 112 L106 147 L95 151 L91 129 Z'],
+  ['antebraco',  'M87 152 L100 151 L98 197 L87 199 L84 174 Z'],
+  ['deltoide',   'M90 80 L108 77 L113 96 L101 113 L89 101 Z']
+];
+function mt34LadoSVG(){
+  const placas = MT34_LADO_PLACAS.map(([k, d])=>`<path class="mm-m" data-m="${k}" d="${d}"/>`).join('');
+  return `<svg class="mm-svg mm34-lado" viewBox="12 2 176 434" role="img" aria-label="Corpo de lado">` +
+    `<ellipse class="mm-sil" cx="101" cy="30" rx="16" ry="19"/>` +
+    `<path class="mm-sil" d="M92 48 L110 48 L116 84 L119 128 L114 190 L116 262 L108 400 L96 400 L90 300 L84 400 L72 400 L76 262 L72 190 L76 110 L84 70 Z"/>` +
+    placas + `</svg>`;
+}
+// subzonas do deltoide (anterior/lateral na frente; posterior/lateral nas costas; lateral no lado)
+function mt34DeltoideSub(vista){
+  const esp = d => d.replace(/(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g, (_, x, y)=> (200 - (+x)) + ' ' + y);
+  let zonas;
+  if(vista === 'frente') zonas = [
+    ['anterior', 'M53 86 L64 82 L66 99 L57 113 L50 103 Z'],
+    ['lateral',  'M45 94 L53 86 L57 113 L50 123 L44 111 Z']];
+  else if(vista === 'costas') zonas = [
+    ['posterior','M53 86 L64 82 L66 99 L57 113 L50 103 Z'],
+    ['lateral',  'M45 94 L53 86 L57 113 L50 123 L44 111 Z']];
+  else zonas = [['lateral', 'M90 80 L108 77 L113 96 L101 113 L89 101 Z']];
+  return zonas.flatMap(([sub, d])=> vista === 'lado'
+    ? [`<path class="mm-m mm34-sub" data-m="deltoide" data-sub="${sub}" d="${d}"/>`]
+    : [`<path class="mm-m mm34-sub" data-m="deltoide" data-sub="${sub}" d="${d}"/>`,
+       `<path class="mm-m mm34-sub" data-m="deltoide" data-sub="${sub}" d="${esp(d)}"/>`]).join('');
+}
+const MT34_SUB_TXT = {
+  anterior: 'Parte anterior do deltoide: eleva o braço à frente e ajuda nos supinos e desenvolvimentos.',
+  lateral: 'Parte lateral do deltoide: eleva o braço ao lado do corpo (elevação lateral) e dá largura ao ombro.',
+  posterior: 'Parte posterior do deltoide: leva o braço para trás e equilibra o ombro (face pull, elevação posterior).'
+};
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  let angulo = 0, vel = 0, raf = null, arrastou = false, subTocada = null;
+
+  const falhas = ()=> (typeof state !== 'undefined' && state && state.exFalhas) || [];
+  function deixouAtual(){
+    if(typeof _mm === 'undefined') return {};
+    const desde = _mm.modo === 'hoje' ? mtDia0() : Date.now() - 7 * 86400000;
+    return mt34DeixouPorMusculo(falhas(), desde);
+  }
+  function papeis(){ try{ return _mmPapeis() || {}; }catch(e){ return {}; } }
+
+  function gradientes(id){
+    const g = (nome, c1, c2)=>`<linearGradient id="${id}-${nome}" x1="0" y1="0" x2="0.7" y2="1">` +
+      `<stop offset="0" stop-color="${c1}"/><stop offset="0.55" stop-color="${c2}"/><stop offset="1" stop-color="${c2}" stop-opacity="0.82"/></linearGradient>`;
+    return '<defs>' + g('prim', '#ff9a5c', '#d63d1e') + g('sec', '#f2b183', '#c96a3f') +
+      g('s1', '#e8a58f', '#b5513f') + g('s2', '#f08a6b', '#c9452c') + g('s3', '#ff7a52', '#a82e18') +
+      g('base', '#6a6a76', '#4a4a54') + '</defs>';
+  }
+  function camadaHTML(nome, svg){
+    const id = 'mm34g-' + nome;
+    let s = svg.replace(/^(<svg[^>]*>)/, '$1' + gradientes(id));
+    const sub = mt34DeltoideSub(nome === 'lado' ? 'lado' : nome);
+    s = s.replace(/<\/svg>\s*$/, sub + '</svg>');
+    return `<div class="mm34-camada" data-camada="${nome}" data-grad="${id}">${s}</div>`;
+  }
+
+  function aplicarAngulo(){
+    const palco = document.getElementById('mm-palco'); if(!palco) return;
+    const C = mt34Camadas(angulo);
+    palco.querySelectorAll('.mm34-camada').forEach(el=>{
+      const nome = el.dataset.camada;
+      const op = nome === 'frente' ? C.frente : nome === 'costas' ? C.costas : C.lado;
+      el.style.opacity = op;
+      el.style.transform = `scaleX(${(nome === 'lado' ? C.escalaLado : C.escalaX).toFixed(3)})`;
+      el.style.pointerEvents = op > 0.55 ? 'auto' : 'none';
+      el.style.zIndex = op > 0.55 ? 3 : op > 0.1 ? 2 : 1;
+      el.setAttribute('aria-hidden', op > 0.55 ? 'false' : 'true');
+    });
+    const rot = document.getElementById('mm34-rotulo');
+    if(rot) rot.textContent = MT34_SETOR_ROT[C.setor] + ' · ' + Math.round(mt34NormAngulo(angulo)) + '°';
+    if(typeof _mm !== 'undefined' && _mm.vista !== C.vista) _mm.vista = C.vista;
+  }
+  function girarPara(alvo){
+    cancelAnimationFrame(raf);
+    const passo = ()=>{
+      let d = mt34NormAngulo(alvo) - mt34NormAngulo(angulo);
+      if(d > 180) d -= 360; if(d < -180) d += 360;
+      if(Math.abs(d) < 0.6){ angulo = mt34NormAngulo(alvo); aplicarAngulo(); return; }
+      angulo = mt34NormAngulo(angulo + d * 0.16); aplicarAngulo();
+      raf = requestAnimationFrame(passo);
+    };
+    passo();
+  }
+  function inercia(){
+    cancelAnimationFrame(raf);
+    const passo = ()=>{
+      const r = mt34Inercia(angulo, vel); angulo = r.angulo; vel = r.vel;
+      aplicarAngulo();
+      if(vel) raf = requestAnimationFrame(passo);
+    };
+    if(vel) passo();
+  }
+  window.mm34Girar = delta => girarPara(angulo + delta);
+
+  function pintarCamadas(){
+    const palco = document.getElementById('mm-palco'); if(!palco) return;
+    const sexo = (typeof _mmSexo === 'function') ? _mmSexo() : null;
+    palco.innerHTML = '<div class="mm34-palco">' +
+      camadaHTML('frente', mmCorpoSVG('frente', sexo)) +
+      camadaHTML('lado', mt34LadoSVG()) +
+      camadaHTML('costas', mmCorpoSVG('costas', sexo)) + '</div>';
+    const P = papeis(), deixou = deixouAtual();
+    const modo = (typeof _mm !== 'undefined') ? _mm.modo : 'livre';
+    const S = modo === 'semana' && typeof mmSeriesSemana === 'function' ? mmSeriesSemana() : null;
+    const R = modo === 'recup' && typeof rc29MmRecuperacao === 'function' ? rc29MmRecuperacao() : null;
+    palco.querySelectorAll('.mm34-camada').forEach(camada=>{
+      const grad = camada.dataset.grad;
+      camada.querySelectorAll('.mm-m').forEach(el=>{
+        const k = el.dataset.m;
+        const papel = P[k];
+        const permitido = mt34Permitido(modo, k, P, deixou);
+        el.classList.toggle('mm34-bloq', !permitido);
+        el.classList.toggle('mm34-deixou', !!(deixou[k] && deixou[k].length && (modo === 'hoje' || modo === 'semana')));
+        el.classList.toggle('sel', typeof _mm !== 'undefined' && _mm.sel === k && !el.dataset.sub);
+        el.style.pointerEvents = permitido ? '' : 'none';
+        el.style.strokeDasharray = '';
+        if(el.dataset.sub){ el.style.fill = 'transparent'; el.style.fillOpacity = ''; return; }
+        if(!permitido){ el.style.fill = `url(#${grad}-base)`; el.style.fillOpacity = '0.4'; el.style.stroke = ''; return; }
+        if(R){ const x = R[k] || { st:'sem' };
+          el.style.fill = x.st === 'sem' ? `url(#${grad}-base)` : (typeof RC29_MM_REC !== 'undefined' ? RC29_MM_REC[x.st] : '');
+          el.style.fillOpacity = x.st === 'sem' ? '0.45' : '1'; return; }
+        if(modo === 'livre'){
+          el.style.fill = (typeof _mm !== 'undefined' && _mm.sel === k) ? `url(#${grad}-prim)` : `url(#${grad}-base)`;
+          el.style.fillOpacity = (typeof _mm !== 'undefined' && _mm.sel === k) ? '1' : '0.75'; return;
+        }
+        if(papel === 'prim'){ el.style.fill = `url(#${grad}-${S ? ((S[k]||0) >= 12 ? 's3' : (S[k]||0) >= 6 ? 's2' : 's1') : 'prim'})`; el.style.fillOpacity = '1'; }
+        else if(papel === 'sec'){ el.style.fill = `url(#${grad}-${S ? ((S[k]||0) >= 12 ? 's3' : (S[k]||0) >= 6 ? 's2' : 's1') : 'sec'})`; el.style.fillOpacity = S ? '1' : '0.85'; }
+        else if(papel === 'est'){ el.style.fill = `url(#${grad}-base)`; el.style.fillOpacity = '0.55'; el.style.stroke = '#e8684c'; el.style.strokeDasharray = '3 2'; }
+        else { el.style.fill = `url(#${grad}-base)`; el.style.fillOpacity = '0.75'; }
+        if(deixou[k] && deixou[k].length && (modo === 'hoje' || modo === 'semana')){
+          el.style.stroke = '#f5a623'; el.style.strokeWidth = '2.4'; el.style.strokeDasharray = '5 2.5';
+        } else if(papel !== 'est'){ el.style.stroke = ''; el.style.strokeWidth = ''; }
+      });
+    });
+    // legenda: bloqueio + deixou de treinar
+    const leg = document.getElementById('mm-leg');
+    if(leg && (modo === 'hoje' || modo === 'semana')){
+      if(!leg.querySelector('.mm34-leg-bloq'))
+        leg.insertAdjacentHTML('beforeend',
+          '<span class="mm34-leg-bloq"><i class="lg mm34-lg-bloq"></i>não treinado (bloqueado)</span>');
+      const temDeixou = Object.keys(deixou).length > 0;
+      const legD = leg.querySelector('.mm34-leg-deixou');
+      if(temDeixou && !legD)
+        leg.insertAdjacentHTML('beforeend',
+          '<span class="mm34-leg-deixou"><i class="lg mm34-lg-deixou"></i>deixou de treinar</span>');
+      if(!temDeixou && legD) legD.remove();
+    }
+    // chips dos músculos deixados de treinar que ainda não estão na lista
+    const chips = document.getElementById('mm-chips');
+    if(chips && (modo === 'hoje' || modo === 'semana')){
+      Object.keys(deixou).forEach(k=>{
+        if(!MM_INFO[k] || chips.querySelector(`[data-mm34-chip="${k}"]`)) return;
+        if(chips.querySelector(`button[onclick="mmSel('${k}')"]`)) return;
+        const nome = (typeof _mmCurto === 'function' ? _mmCurto(k) : k).replace(/^./, c=>c.toUpperCase());
+        chips.insertAdjacentHTML('beforeend',
+          `<button type="button" class="mm-chip mm34-chip-deixou" data-mm34-chip="${k}" onclick="mmSel('${k}')">⚠ ${mtEsc(nome)} <small>deixou de treinar</small></button>`);
+      });
+    }
+    aplicarAngulo();
+  }
+
+  // controles de rotação no lugar dos botões Frente/Costas (mmVista continua funcionando)
+  function controles(){
+    const jan = document.getElementById('mm-jan'); if(!jan) return;
+    const vistas = jan.querySelector('.mm-vistas');
+    if(vistas && !jan.querySelector('.mm34-giro')){
+      vistas.innerHTML =
+        '<div class="mm34-giro" role="group" aria-label="Girar o corpo">' +
+        '<button type="button" class="mm34-seta" onclick="mm34Girar(-45)" aria-label="Girar para a esquerda">‹</button>' +
+        '<span class="mm34-rotulo" id="mm34-rotulo">Frente · 0°</span>' +
+        '<button type="button" class="mm34-seta" onclick="mm34Girar(45)" aria-label="Girar para a direita">›</button>' +
+        '<span class="mm34-dica">arraste para girar 360°</span></div>';
+    }
+    const palco = document.getElementById('mm-palco');
+    if(palco && !palco.dataset.mm34){
+      palco.dataset.mm34 = '1';
+      palco.style.touchAction = 'pan-y';
+      let x0 = null, a0 = 0, ultimoX = null, ultimoT = 0;
+      palco.addEventListener('pointerdown', ev=>{
+        x0 = ev.clientX; a0 = angulo; ultimoX = ev.clientX; ultimoT = performance.now();
+        vel = 0; arrastou = false; cancelAnimationFrame(raf);
+      });
+      palco.addEventListener('pointermove', ev=>{
+        if(x0 == null) return;
+        const dx = ev.clientX - x0;
+        if(Math.abs(dx) > 6) arrastou = true;
+        if(arrastou){
+          angulo = mt34NormAngulo(a0 + dx * 0.55);
+          const agora = performance.now();
+          if(agora > ultimoT) vel = (ev.clientX - ultimoX) * 0.55 * (16 / Math.max(1, agora - ultimoT));
+          ultimoX = ev.clientX; ultimoT = agora;
+          aplicarAngulo();
+        }
+      });
+      const solta = ()=>{ if(x0 != null && arrastou) inercia(); x0 = null; };
+      palco.addEventListener('pointerup', solta);
+      palco.addEventListener('pointercancel', solta);
+      palco.addEventListener('click', ev=>{
+        if(arrastou){ ev.stopPropagation(); ev.preventDefault(); arrastou = false; }
+      }, true);
+    }
+  }
+
+  if(typeof mtGancho === 'function'){
+    mtGancho('mmAbrir', { depois(){
+      angulo = (typeof _mm !== 'undefined' && _mm.vista === 'costas') ? 180 : 0;
+      vel = 0; controles();
+    }});
+    mtGancho('mmPintar', { depois(){ controles(); pintarCamadas(); } });
+    mtGancho('mmFicha', { depois(){
+      try{
+        const box = document.getElementById('mm-ficha');
+        if(!box || box.hidden || typeof _mm === 'undefined' || !_mm.sel) return;
+        if(_mm.sel === 'deltoide' && subTocada && MT34_SUB_TXT[subTocada] && !box.querySelector('.mm34-sub-txt'))
+          box.insertAdjacentHTML('beforeend', `<div class="mm-f-sec mm34-sub-txt"><h5>Parte tocada</h5><p>${MT34_SUB_TXT[subTocada]}</p></div>`);
+        if(_mm.modo !== 'hoje' && _mm.modo !== 'semana') return;
+        const lista = deixouAtual()[_mm.sel] || [];
+        if(!lista.length || box.querySelector('.mm34-deixou-sec')) return;
+        const rot = { dor:'dor', equipamento:'sem equipamento', dificil:'difícil demais',
+          tempo:'sem tempo', gosto:'não gosto', outro:'outro motivo' };
+        const itens = lista.map(f=>{
+          const quando = _mm.modo === 'semana'
+            ? ' · ' + new Date(f.at).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }) : '';
+          const det = f.tipo === 'incompleto'
+            ? `incompleto (${f.seriesFeitas || 0} de ${f.seriesPlanejadas || '?'} séries)`
+            : 'pulado' + (f.motivo ? ' — ' + (rot[f.motivo] || f.motivo) : '');
+          return `<li><b>${mtEsc(f.nome || f.exId)}</b> — ${det}${quando}</li>`;
+        }).join('');
+        box.insertAdjacentHTML('beforeend',
+          `<div class="mm-f-sec mm34-deixou-sec"><h5>⚠ Deixou de treinar</h5><ul class="mm34-deixou-lista">${itens}</ul></div>`);
+      }catch(e){ console.log('mapa rc34 (ficha):', e); }
+    }});
+  }
+  // trava de seleção/toque nos bloqueados + compatibilidade mmVista
+  if(typeof window.mmSel === 'function'){
+    const _sel = window.mmSel;
+    window.mmSel = function(k){
+      try{
+        if(k && typeof _mm !== 'undefined' && !mt34Permitido(_mm.modo, k, papeis(), deixouAtual())) return;
+      }catch(e){}
+      const r = _sel.apply(this, arguments);
+      try{ // chip de músculo das costas com o corpo de frente (ou o contrário): gira até ele
+        if(k && typeof MM_INFO !== 'undefined' && MM_INFO[k]){
+          const setor = mt34Setor(angulo);
+          if(MM_INFO[k].vista === 'costas' && setor === 'frente') girarPara(180);
+          else if(MM_INFO[k].vista === 'frente' && setor === 'costas') girarPara(0);
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+  if(typeof window.mmToque === 'function'){
+    const _toque = window.mmToque;
+    window.mmToque = function(ev){
+      const el = ev.target && ev.target.closest && ev.target.closest('.mm-m');
+      subTocada = el && el.dataset ? (el.dataset.sub || null) : null;
+      if(el && el.classList.contains('mm34-bloq')) return;
+      return _toque.apply(this, arguments);
+    };
+  }
+  window.mmVista = function(v){ girarPara(v === 'costas' ? 180 : 0); };
+  Object.assign(window, { mt34MapaAngulo: ()=>angulo, mt34MapaGirarPara: girarPara });
+})();
+// ============================================================================================
+// RC 34 · Item 2 — FALHAS E SUBSTITUIÇÃO
+// Na RC33 NÃO havia registro de exercício pulado/incompleto (state.skips é o treino inteiro).
+//  a) Botão "Pular" no cartão do exercício → motivo com um toque (dor, sem equipamento,
+//     difícil demais, sem tempo, não gosto, outro) salvo em state.exFalhas (histórico da
+//     conta, sincroniza com o resto do estado). Ao salvar o treino, exercício com séries a
+//     menos vira "incompleto" e com zero série vira "pulado" (sem duplicar o já registrado).
+//  b) Padrão: 2+ falhas no mesmo exercício OU 2+ com o mesmo motivo (60 dias) → proposta de
+//     troca por exercício do MESMO grupo/músculo e equipamento compatível, da biblioteca.
+//     O aluno aceita ou recusa; nunca troca sozinho. Recusa silencia aquele par por 30 dias.
+//  c) Depois da troca (state.exTrocas): completou o novo → "adaptou"; falhou de novo →
+//     propõe outra opção (excluindo a que falhou). Motivo dor → alternativa mais segura
+//     (máquina/cabo/guiado primeiro), nunca "tente de novo".
+// Núcleo puro (MT34B) testável em Node: testes/rc34-falhas.test.js.
+// ============================================================================================
+
+const MT34_MOTIVOS = [
+  { id:'dor',         rotulo:'Dor ou desconforto' },
+  { id:'equipamento', rotulo:'Sem equipamento' },
+  { id:'dificil',     rotulo:'Difícil demais' },
+  { id:'tempo',       rotulo:'Sem tempo' },
+  { id:'gosto',       rotulo:'Não gosto' },
+  { id:'outro',       rotulo:'Outro' }
+];
+const MT34_DIA = 86400000;
+function mt34Dia0Puro(t){ const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
+
+// registra (ou atualiza, no mesmo dia) uma falha; lista limitada a 200
+function mt34RegistrarFalha(lista, rec){
+  const out = Array.isArray(lista) ? lista.slice() : [];
+  if(!rec || !rec.exId) return out;
+  const dia = mt34Dia0Puro(rec.at || Date.now());
+  const i = out.findIndex(f=> f.exId === rec.exId && mt34Dia0Puro(f.at) === dia && f.tipo === rec.tipo);
+  const novo = Object.assign({}, i >= 0 ? out[i] : {}, rec, { at: rec.at || Date.now() });
+  if(i >= 0) out[i] = novo; else out.push(novo);
+  return out.slice(-200);
+}
+// padrão: 2+ no mesmo exercício ou 2+ com o mesmo motivo, nos últimos 60 dias
+function mt34Padroes(falhas, agora){
+  agora = agora || Date.now();
+  const recentes = (falhas || []).filter(f=> f && f.at >= agora - 60 * MT34_DIA);
+  const porEx = {}, porMotivo = {};
+  recentes.forEach(f=>{
+    (porEx[f.exId] = porEx[f.exId] || []).push(f);
+    if(f.motivo) (porMotivo[f.motivo] = porMotivo[f.motivo] || []).push(f);
+  });
+  const out = [];
+  Object.entries(porEx).forEach(([exId, fs])=>{
+    if(fs.length < 2) return;
+    const ult = fs[fs.length - 1];
+    out.push({ exId, nome: ult.nome, part: ult.part, sub: ult.sub, motivo: ult.motivo || null,
+      vezes: fs.length, tipoPadrao:'exercicio', ultimoEm: ult.at });
+  });
+  Object.entries(porMotivo).forEach(([motivo, fs])=>{
+    if(fs.length < 2) return;
+    const ult = fs[fs.length - 1];
+    if(out.some(p=> p.exId === ult.exId)) return; // já coberto pelo padrão do exercício
+    out.push({ exId: ult.exId, nome: ult.nome, part: ult.part, sub: ult.sub, motivo,
+      vezes: fs.length, tipoPadrao:'motivo', ultimoEm: ult.at });
+  });
+  return out.sort((a, b)=> b.ultimoEm - a.ultimoEm);
+}
+const MT34_SEGURO = /m[áa]quina|cabo|polia|guiado|smith|voador|peck|cadeira|mesa flexora|leg press/i;
+const MT34_RISCO = /terra|jump|salto|arqueiro|nordic|pistol|muscle|livre com barra|avan[çc]ado/i;
+function mt34NormPuro(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+// candidatos da biblioteca: mesmo grupo, equipamento compatível, fora os usados/excluídos.
+// Pontua: mesma ênfase, músculos principais em comum e o motivo (dor → mais seguro primeiro).
+function mt34Candidatos(ex, banco, opts){
+  opts = opts || {};
+  const equipOk = opts.equipOk || null;               // lista de equipamentos do aluno
+  const excluir = new Set(opts.excluir || []);
+  const muscDe = opts.musculosDe || null;
+  const primEx = muscDe ? (muscDe(ex).prim || []) : [];
+  const cat = (banco || []).find(c=> c.name === ex.part) ||
+              (banco || []).find(c=> (c.items || []).some(it=> mt34SlugPuro(it.name) === ex.id));
+  if(!cat) return [];
+  return (cat.items || [])
+    .filter(it=>{
+      const id = mt34SlugPuro(it.name);
+      if(id === ex.id || excluir.has(id)) return false;
+      if(equipOk && !(it.equip || []).some(e=> equipOk.includes(e))) return false;
+      if(opts.semImprovisado && it.improv) return false;
+      return true;
+    })
+    .map(it=>{
+      let pontos = 0; const razoes = [];
+      if(mt34NormPuro(it.sub) === mt34NormPuro(ex.sub)){ pontos += 3; razoes.push('mesma ênfase (' + it.sub + ')'); }
+      if(muscDe && primEx.length){
+        const prim = muscDe(Object.assign({ part: cat.name }, it)).prim || [];
+        const comum = prim.filter(k=> primEx.includes(k));
+        if(comum.length){ pontos += comum.length * 2; razoes.push('mesmo músculo principal'); }
+      }
+      if(opts.motivo === 'dor'){
+        if(MT34_SEGURO.test(it.name)){ pontos += 4; razoes.push('movimento guiado, mais seguro para dor'); }
+        if(MT34_RISCO.test(it.name)) pontos -= 6;
+      }
+      if(opts.motivo === 'dificil'){
+        if(MT34_SEGURO.test(it.name) || /iniciante|assistid|elevad/i.test(it.name + ' ' + it.sub)){ pontos += 3; razoes.push('versão mais acessível'); }
+        if(MT34_RISCO.test(it.name)) pontos -= 4;
+      }
+      if(opts.motivo === 'equipamento' && (it.equip || []).includes('casa')){ pontos += 3; razoes.push('dá para fazer sem equipamento'); }
+      if(opts.motivo === 'tempo' && !/isolador/i.test(it.sub || '')){ pontos += 2; razoes.push('trabalha mais músculo por série'); }
+      if(opts.motivo === 'gosto' && mt34NormPuro(it.name).split(' ')[0] !== mt34NormPuro(ex.nome || ex.name).split(' ')[0]){
+        pontos += 1; razoes.push('estímulo diferente do que você não gosta');
+      }
+      return { id: mt34SlugPuro(it.name), nome: it.name, sub: it.sub, part: cat.name,
+        equip: it.equip || [], pontos, razoes };
+    })
+    .sort((a, b)=> b.pontos - a.pontos || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+function mt34SlugPuro(s){
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+// adaptação depois da troca: completou o novo exercício ou falhou de novo nele?
+function mt34Adaptacao(troca, falhas, progresso){
+  if(!troca || !troca.paraId) return 'acompanhando';
+  const falhou = (falhas || []).some(f=> f.exId === troca.paraId && f.at > troca.at);
+  if(falhou) return 'falhou-de-novo';
+  const fez = ((progresso || {})[troca.paraId] || []).some(p=> p.date > troca.at && (p.sets || []).length);
+  return fez ? 'adaptou' : 'acompanhando';
+}
+// proposta recusada silencia o par (exercício → substituto) por 30 dias
+function mt34RecusadaRecente(recusadas, exId, paraId, agora){
+  return (recusadas || []).some(r=> r.exId === exId && r.paraId === paraId &&
+    (agora || Date.now()) - r.at < 30 * MT34_DIA);
+}
+const MT34B = { MOTIVOS: MT34_MOTIVOS, registrarFalha: mt34RegistrarFalha, padroes: mt34Padroes,
+  candidatos: mt34Candidatos, adaptacao: mt34Adaptacao, recusadaRecente: mt34RecusadaRecente,
+  slug: mt34SlugPuro };
+if(typeof module !== 'undefined' && module.exports) module.exports = MT34B;
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
+  const js = s => (typeof mtJsStr === 'function' ? mtJsStr(s) : String(s).replace(/'/g, "\\'"));
+
+  function acharEx(exId){
+    try{
+      const mod = state.modules.lift;
+      for(const w of (mod.plan.workouts || [])){
+        const ex = (w.exercises || []).find(e=> e.id === exId);
+        if(ex) return { ex, treino: w };
+      }
+      const extra = (typeof extrasDeHoje === 'function' ? extrasDeHoje() : []).find(e=> e.id === exId);
+      if(extra) return { ex: extra, treino: null };
+    }catch(e){}
+    return null;
+  }
+  function equipDoAluno(){
+    try{
+      const setup = state.modules.lift.setup || {};
+      const equip = setup.equip || 'academia';
+      if(equip === 'custom') return ['academia', 'halteres', 'casa'];
+      return equip === 'basico' ? ['casa', 'halteres']
+        : equip === 'academia' ? ['academia', 'halteres', 'casa']
+        : equip === 'halteres' ? ['halteres', 'casa'] : ['casa'];
+    }catch(e){ return ['academia', 'halteres', 'casa']; }
+  }
+  function musculosPrim(ex){
+    try{ return (typeof mmMusculosDe === 'function') ? mmMusculosDe(ex).prim : []; }catch(e){ return []; }
+  }
+  function gravar(rec){
+    state.exFalhas = mt34RegistrarFalha(state.exFalhas || [], rec);
+    try{ saveData(); }catch(e){}
+  }
+  function registroDe(ex, tipo, motivo, feitas, planejadas){
+    return { exId: ex.id, nome: ex.name, part: ex.part, sub: ex.sub, tipo,
+      motivo: motivo || null, seriesFeitas: feitas == null ? 0 : feitas,
+      seriesPlanejadas: planejadas == null ? (parseInt(ex.sets, 10) || null) : planejadas,
+      musculos: musculosPrim(ex), at: Date.now() };
+  }
+
+  // proposta atual (padrão + candidato válido + exercício ainda no plano)
+  function propostaAtual(){
+    try{
+      const padroes = mt34Padroes(state.exFalhas || []);
+      for(const p of padroes){
+        const achado = acharEx(p.exId);
+        if(!achado) continue;
+        const usados = (achado.treino ? achado.treino.exercises : []).map(e=> e.id);
+        const jaTrocados = (state.exTrocas || []).filter(t=> t.deId === p.exId).map(t=> t.paraId);
+        const cands = mt34Candidatos(achado.ex, EX_BANK, {
+          equipOk: equipDoAluno(), motivo: p.motivo, excluir: [...usados, ...jaTrocados],
+          musculosDe: (typeof mmMusculosDe === 'function') ? mmMusculosDe : null,
+          semImprovisado: equipDoAluno().includes('academia') && !equipDoAluno().includes('casa') ? false : false
+        }).filter(c=> !mt34RecusadaRecente(state.exPropostasRecusadas || [], p.exId, c.id));
+        if(cands.length) return { padrao: p, ex: achado.ex, candidato: cands[0], alternativas: cands.slice(1, 4) };
+      }
+    }catch(e){ console.log('falhas rc34 (proposta):', e); }
+    return null;
+  }
+  function textoProposta(prop){
+    const p = prop.padrao, c = prop.candidato;
+    const base = p.tipoPadrao === 'exercicio'
+      ? `Você deixou <b>${esc(p.nome)}</b> de fora ${p.vezes} vezes nos últimos 60 dias.`
+      : `O motivo “${esc((MT34_MOTIVOS.find(m=> m.id === p.motivo) || {}).rotulo || p.motivo)}” já tirou ${p.vezes} exercícios do seu treino.`;
+    const dor = p.motivo === 'dor'
+      ? ' Como o motivo é dor, a sugestão é uma alternativa mais segura — não é para insistir no mesmo movimento. Se a dor persistir, procure um profissional de saúde.'
+      : '';
+    return `${base} Que tal trocar por <b>${esc(c.nome)}</b> (${esc(c.sub)})? Mesmo grupo (${esc(c.part)})` +
+      (c.razoes.length ? ', ' + esc(c.razoes.join(', ')) : '') + '.' + dor +
+      ' Nada muda sem você aceitar.';
+  }
+  function abrirProposta(prop){
+    const mi = document.getElementById('modal-inner'); if(!mi) return;
+    mi.innerHTML = `<h3>Trocar exercício?</h3>
+      <p style="color:var(--text-dim);font-size:13.5px;line-height:1.55">${textoProposta(prop)}</p>
+      <div class="mt34-motivos">
+        <button type="button" class="btn btn-primary" onclick="mt34AceitarTroca('${js(prop.ex.id)}','${js(prop.candidato.id)}')">Aceitar: ${esc(prop.candidato.nome)}</button>
+        ${prop.alternativas.map(c=>`<button type="button" class="btn btn-ghost" onclick="mt34AceitarTroca('${js(prop.ex.id)}','${js(c.id)}')">Prefiro: ${esc(c.nome)}</button>`).join('')}
+        <button type="button" class="btn btn-ghost" onclick="mt34RecusarTroca('${js(prop.ex.id)}','${js(prop.candidato.id)}')">Não, manter ${esc(prop.ex.name)}</button>
+      </div>`;
+    document.getElementById('modal-back').classList.add('on');
+  }
+  window.mt34AceitarTroca = function(deId, paraId){
+    const achado = acharEx(deId); if(!achado) return;
+    let novo = null;
+    EX_BANK.forEach(c=> (c.items || []).forEach(it=>{ if(mt34SlugPuro(it.name) === paraId) novo = { nome: it.name, sub: it.sub }; }));
+    if(!novo) return;
+    const padrao = mt34Padroes(state.exFalhas || []).find(p=> p.exId === deId);
+    state.exTrocas = [...(state.exTrocas || []), { deId, deNome: achado.ex.name, paraId,
+      paraNome: novo.nome, motivo: padrao ? padrao.motivo : null, at: Date.now(), estado:'acompanhando' }].slice(-60);
+    try{ saveData(); }catch(e){}
+    if(typeof doSwapExercise === 'function') doSwapExercise(deId, paraId, novo.nome, novo.sub);
+    else { try{ closeModal(); }catch(e){} }
+  };
+  window.mt34RecusarTroca = function(deId, paraId){
+    state.exPropostasRecusadas = [...(state.exPropostasRecusadas || []),
+      { exId: deId, paraId, at: Date.now() }].slice(-60);
+    try{ saveData(); }catch(e){}
+    try{ closeModal(); }catch(e){}
+    if(typeof toast === 'function') toast('Tudo bem — mantive o exercício e não insisto nesta troca por um tempo.');
+  };
+
+  // pular com motivo em um toque
+  window.mt34Pular = function(exId){
+    const achado = acharEx(exId); if(!achado) return;
+    const mi = document.getElementById('modal-inner'); if(!mi) return;
+    mi.innerHTML = `<h3>Pular ${esc(achado.ex.name)} hoje?</h3>
+      <p style="color:var(--text-dim);font-size:13.5px;line-height:1.55">Toque no motivo. Fica no seu histórico e ajuda o app a propor uma troca melhor se isso se repetir — sem cobrança.</p>
+      <div class="mt34-motivos">
+        ${MT34_MOTIVOS.map(m=>`<button type="button" class="btn btn-ghost" onclick="mt34PularMotivo('${js(exId)}','${m.id}')">${m.rotulo}</button>`).join('')}
+        <button type="button" class="btn btn-ghost" onclick="closeModal()">Voltar, vou fazer</button>
+      </div>`;
+    document.getElementById('modal-back').classList.add('on');
+  };
+  window.mt34PularMotivo = function(exId, motivo){
+    const achado = acharEx(exId); if(!achado) return;
+    gravar(registroDe(achado.ex, 'pulado', motivo, 0));
+    try{ closeModal(); }catch(e){}
+    if(typeof toast === 'function')
+      toast(motivo === 'dor' ? 'Registrado. Dor é sinal para respeitar — se persistir, procure um profissional.'
+                             : 'Registrado, sem cobrança. O resto do treino continua valendo.');
+    try{ if(state.ui && state.ui.tab === 'sessions' && typeof renderSessions === 'function') renderSessions(); }catch(e){}
+    const prop = propostaAtual();
+    if(prop && prop.ex.id === exId) setTimeout(()=> abrirProposta(prop), 350);
+  };
+
+  // botão Pular + selo "pulado hoje" nos cartões; cartão de proposta no topo da sessão
+  function enfeitarSessao(){
+    try{
+      document.querySelectorAll('button[onclick^="openSwapExercise("]').forEach(btn=>{
+        const m = /openSwapExercise\('([^']+)'\)/.exec(btn.getAttribute('onclick') || '');
+        if(!m) return;
+        const exId = m[1];
+        const linha = btn.parentElement;
+        if(linha && !linha.querySelector('[data-mt34-pular]')){
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn btn-ghost'; b.dataset.mt34Pular = exId;
+          b.style.cssText = 'padding:8px 14px;font-size:13px';
+          b.textContent = '⏭ Pular';
+          b.setAttribute('onclick', `mt34Pular('${js(exId)}')`);
+          btn.after(b);
+        }
+        const pulouHoje = (state.exFalhas || []).some(f=> f.exId === exId && f.tipo === 'pulado' &&
+          mt34Dia0Puro(f.at) === mt34Dia0Puro(Date.now()));
+        const cartao = btn.closest('.ex');
+        if(cartao && pulouHoje && !cartao.querySelector('.mt34-pulado-selo')){
+          const nome = cartao.querySelector('.ex-name');
+          if(nome) nome.insertAdjacentHTML('beforeend',
+            ' <span class="pr-badge mt34-pulado-selo" style="background:rgba(245,166,35,.16);color:#f5a623">pulado hoje</span>');
+        }
+      });
+      // adaptação das trocas já feitas
+      let mudou = false;
+      (state.exTrocas || []).forEach(t=>{
+        if(t.estado !== 'acompanhando') return;
+        const est = mt34Adaptacao(t, state.exFalhas || [], state.progress || {});
+        if(est !== 'acompanhando'){ t.estado = est; t.estadoEm = Date.now(); mudou = true;
+          if(est === 'adaptou' && typeof toast === 'function')
+            setTimeout(()=> toast(`✅ Você se adaptou a ${t.paraNome}. Boa troca!`), 400);
+        }
+      });
+      if(mudou) try{ saveData(); }catch(e){}
+      // proposta pendente como cartão (não modal: não interrompe o treino)
+      const slot = document.getElementById('session-detail-slot');
+      const velho = document.getElementById('mt34-proposta');
+      const prop = propostaAtual();
+      if(slot && prop){
+        const html = `<div class="card mt34-proposta" id="mt34-proposta">
+          <div class="card-title">💡 Sugestão de troca</div>
+          <p style="color:var(--text-dim);font-size:13.5px;line-height:1.55;margin:6px 0 10px">${textoProposta(prop)}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-primary" onclick="mt34AceitarTroca('${js(prop.ex.id)}','${js(prop.candidato.id)}')">Aceitar troca</button>
+            <button type="button" class="btn btn-ghost" onclick="mt34RecusarTroca('${js(prop.ex.id)}','${js(prop.candidato.id)}')">Manter o atual</button>
+          </div></div>`;
+        if(velho) velho.outerHTML = html; else slot.insertAdjacentHTML('afterbegin', html);
+      } else if(velho) velho.remove();
+    }catch(e){ console.log('falhas rc34 (sessão):', e); }
+  }
+  if(typeof mtGancho === 'function') mtGancho('renderSessions', { depois: enfeitarSessao });
+
+  // ao salvar o treino: incompleto (séries a menos) e pulado (zero série) entram no histórico
+  let pendentes = null;
+  if(typeof mtGancho === 'function'){
+    mtGancho('confirmLiftWorkout', {
+      antes(k){
+        try{
+          const mod = state.modules.lift;
+          const w = (mod.plan.workouts || []).find(x=> x.k === k);
+          if(!w){ pendentes = null; return; }
+          const hoje = mt34Dia0Puro(Date.now());
+          pendentes = (w.exercises || []).map(ex=>{
+            const entry = (state.progress[ex.id] || []).find(p=> mt34Dia0Puro(p.date) === hoje && (p.sets || []).length);
+            const feitas = entry ? entry.sets.length : 0;
+            const planejadas = parseInt(ex.sets, 10) || 0;
+            if(feitas >= planejadas && planejadas) return null;
+            return registroDe(ex, feitas ? 'incompleto' : 'pulado', null, feitas, planejadas || null);
+          }).filter(Boolean);
+        }catch(e){ pendentes = null; }
+      },
+      depois(){
+        try{
+          if(!pendentes || !pendentes.length) return;
+          const hoje = mt34Dia0Puro(Date.now());
+          pendentes.forEach(rec=>{
+            const jaTem = (state.exFalhas || []).some(f=> f.exId === rec.exId && mt34Dia0Puro(f.at) === hoje);
+            if(!jaTem) state.exFalhas = mt34RegistrarFalha(state.exFalhas || [], rec);
+          });
+          pendentes = null;
+          try{ saveData(); }catch(e){}
+          const prop = propostaAtual();
+          if(prop) setTimeout(()=> abrirProposta(prop), 1600); // depois do convite de compartilhar
+        }catch(e){ console.log('falhas rc34 (salvar):', e); }
+      }
+    });
+  }
+  Object.assign(window, { mt34PropostaAtual: propostaAtual });
+})();
+// ============================================================================================
+// RC 34 · Item 3 — CARD "PRONTIDÃO DE HOJE" refeito
+// Layout em grid/flex, sem position absoluto, quebra de linha correta, fontes em rem
+// (acompanha a fonte ampliada do sistema) e min-width:0 em tudo (nada sobrepõe em 320px).
+// O cálculo (mtProntidao) e os textos não mudam; só a apresentação. Prints antes/depois:
+// previa-rc34-prontidao-antes.png / previa-rc34-prontidao-depois.png.
+//
+// RC 34 · Item 4 — PERSONALIDADE DO META ASSISTENTE com voz própria
+// Antes, mtPersonaRedige só reescrevia por cima (parceiro = texto original; as outras tiravam
+// emoji/enfeite) e as quatro soavam quase iguais. Agora cada persona tem vocabulário, tamanho
+// de frase, emoji, nível de cobrança, abertura e fechamento próprios, com banco de variações
+// por categoria de resposta (progresso, carga, cansaço, falta, treino de hoje, geral).
+// Números, cargas e dados NUNCA mudam (aberturas/fechos não contêm dígitos); frases de
+// segurança (dor, médico, diagnóstico…) passam intactas, sem abertura nem fecho.
+// Núcleo puro (MT34C) testável em Node: testes/rc34-prontidao-personas.test.js.
+// ============================================================================================
+
+// ---------- item 4: banco de vozes ----------
+const MT34_VOZES = {
+  parceiro: {
+    emoji: '💪',
+    aberturas: {
+      progresso: ['Boa, olha isso:', 'Que evolução bonita:', 'Tá rendendo, viu?'],
+      carga: ['Boa notícia nas cargas:', 'Olha esse progresso:'],
+      cansaco: ['Ei, respira comigo:', 'Tô do seu lado nessa:'],
+      falta: ['Sem drama, parceiro:', 'Acontece com todo mundo:'],
+      hoje: ['Bora pro dia de hoje:', 'Hoje tem treino, e eu tô junto:'],
+      geral: ['Boa pergunta!', 'Vamos juntos nessa:', 'Deixa comigo:']
+    },
+    fechos: {
+      progresso: ['Segue assim que o hábito se firma. Tô acompanhando com você. 💪',
+                  'Constância é isso. Orgulho do caminho, sem pressa.'],
+      carga: ['Registra a próxima série que eu cuido das contas com você.',
+              'Um degrau de cada vez, do jeito certo.'],
+      cansaco: ['Descansar também é treinar. Amanhã a gente retoma juntos.',
+                'Cuida de você hoje; o plano espera.'],
+      falta: ['Um dia não apaga o caminho. Próximo treino, a gente volta.',
+              'Sem culpa: o que conta é voltar.'],
+      hoje: ['Aquecimento feito, primeira série leve e o resto flui. Bora! 💪',
+             'Você só precisa começar; eu acompanho o resto.'],
+      geral: ['Qualquer dúvida, chama aqui. 💪', 'Tô por aqui para o próximo passo.']
+    }
+  },
+  direto: {
+    emoji: '',
+    aberturas: {
+      progresso: ['Números:', 'Resultado registrado:'],
+      carga: ['Carga:', 'Progressão:'],
+      cansaco: ['Recuperação:', 'Sinal claro:'],
+      falta: ['Falta registrada:', 'Sem rodeio:'],
+      hoje: ['Treino de hoje:', 'Plano do dia:'],
+      geral: ['Direto ao ponto:', 'Resposta objetiva:']
+    },
+    fechos: {
+      progresso: ['Mantenha o ritmo. Sem desculpa para quebrar a sequência.',
+                  'Continue. O plano cobra constância, não perfeição.'],
+      carga: ['Execute e registre. Sem registro, sem progressão.',
+              'Suba só o combinado. Técnica primeiro, ego depois.'],
+      cansaco: ['Hoje é leve ou descanso. Amanhã, plano normal.',
+                'Recupere. Treinar exausto não é disciplina, é teimosia.'],
+      falta: ['Recupere no próximo dia livre. Não acumule duas faltas.',
+              'Faltou. Volte no próximo treino e siga o plano.'],
+      hoje: ['Aquecimento, séries, registro. Sem enrolação.',
+             'Comece pela primeira série. O resto é execução.'],
+      geral: ['Entendido? Execute.', 'Sem atalho: constância e registro.']
+    }
+  },
+  calmo: {
+    emoji: '',
+    aberturas: {
+      progresso: ['Com calma, olhando o conjunto:', 'Um passo de cada vez:'],
+      carga: ['Sem pressa, o que os registros mostram:', 'Respirando e olhando os dados:'],
+      cansaco: ['Tudo bem desacelerar:', 'Seu corpo está falando, e vale ouvir:'],
+      falta: ['Sem culpa, de verdade:', 'Dias assim fazem parte:'],
+      hoje: ['Para hoje, com tranquilidade:', 'No seu ritmo de hoje:'],
+      geral: ['Vamos com calma:', 'Pensando junto, sem pressa:']
+    },
+    fechos: {
+      progresso: ['O conjunto das semanas é o que importa, não um dia isolado.',
+                  'Continue no seu ritmo; ele está funcionando.'],
+      carga: ['Subir devagar também é progredir. Sem pressa e sem dor.',
+              'Quando estiver pronto, o próximo degrau aparece.'],
+      cansaco: ['Descansar hoje protege os treinos das próximas semanas.',
+                'Se hoje não for um bom dia, tudo bem. Amanhã é outro dia.'],
+      falta: ['Um dia perdido não desfaz o caminho. Volte quando der, sem compensar tudo de uma vez.',
+              'Acolha o dia difícil e retome com leveza.'],
+      hoje: ['Comece leve, sinta o corpo e ajuste sem se cobrar perfeição.',
+             'Faça o que couber hoje, com presença e sem pressa.'],
+      geral: ['Estou aqui, no seu tempo.', 'Qualquer dúvida, a gente olha junto, com calma.']
+    }
+  },
+  analitico: {
+    emoji: '',
+    aberturas: {
+      progresso: ['Analisando seus registros:', 'Leitura dos dados:'],
+      carga: ['Progressão de carga, pelos registros:', 'Dados de carga:'],
+      cansaco: ['Sinais de recuperação nos registros:', 'Análise de recuperação:'],
+      falta: ['Aderência ao plano, em números:', 'Registro de aderência:'],
+      hoje: ['Contexto do treino de hoje:', 'Variáveis de hoje:'],
+      geral: ['Com base nos seus dados:', 'Análise objetiva:']
+    },
+    fechos: {
+      progresso: ['Conclusão: tendência de evolução consistente nos registros.',
+                  'Interpretação: o volume atual está sendo absorvido.'],
+      carga: ['Critério: progredir só com técnica e faixa de repetições fechada.',
+              'Observação: a progressão segue o degrau proporcional à carga atual.'],
+      cansaco: ['Recomendação técnica: reduzir intensidade hoje e reavaliar amanhã.',
+                'Critério: esforço alto repetido pede ajuste de volume, não insistência.'],
+      falta: ['Impacto: uma sessão a menos na semana; o plano segue válido sem compensação.',
+              'Recomendação: retomar na próxima sessão prevista, sem dobrar volume.'],
+      hoje: ['Parâmetros de hoje definidos pelos registros recentes, sem estimativa inventada.',
+             'Execução: seguir séries, repetições e descansos prescritos.'],
+      geral: ['Sem dado registrado, não há conclusão: registre e a análise melhora.',
+              'Método: regra simples sobre os seus registros, sem caixa-preta.']
+    }
+  }
+};
+const MT34_SEGURANCA = /profissional|m[ée]dic|\bdor\b|dores|les[ãa]o|procure|diagn[óo]stic|n[ãa]o substitui|emerg|tontura|falta de ar|gesta|desmai|sangr/i;
+const MT34_ENFEITE = /(continue assim|continue firme|bora\b|vamos nessa|arrasou|mandou bem|isso a[íi]|baita|\bshow\b|incr[íi]vel|orgulho|voc[êe] consegue|vai com tudo|voc[êe] [ée] fera|m[áa]quina de)/i;
+function mt34Categoria(texto){
+  const t = String(texto || '').toLowerCase();
+  if(/cansad|exausto|recupera|descans|pegue leve|manter cargas/.test(t)) return 'cansaco';
+  if(/faltou|não treinou|nao treinou|perdeu o treino|sem treinar|pulou/.test(t)) return 'falta';
+  if(/carga|kg|subir|progressão de carga|repetiç/.test(t)) return 'carga';
+  if(/evolu|progresso|sequência|sequencia|constância|constancia|recorde/.test(t)) return 'progresso';
+  if(/treino de hoje|hoje é dia|hoje tem/.test(t)) return 'hoje';
+  return 'geral';
+}
+function mt34Hash(s){ let h = 0; const t = String(s || ''); for(let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h); }
+function mt34SemEmoji(t){
+  return String(t).replace(/(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}](?:️)?(?:‍[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}](?:️)?)*)/gu,
+    m => /⚠/.test(m) ? m : '').replace(/\s{2,}/g, ' ').replace(/^\s+/, '');
+}
+// reescreve com a voz da persona. ctx: {curto, dados:[...]}. Números do texto são preservados.
+function mt34Redige(html, persona, ctx){
+  ctx = ctx || {};
+  const voz = MT34_VOZES[persona] || MT34_VOZES.parceiro;
+  if(!html) return html;
+  const original = String(html);
+  const textoPuro = original.replace(/<[^>]+>/g, '');
+  if(MT34_SEGURANCA.test(textoPuro)) return original;               // segurança: intacto
+  if(/<button|<input|<select|onclick=/.test(original) && !/<br>\s*<br>/.test(original))
+    return (persona === 'direto' || persona === 'analitico') ? mt34SemEmoji(original) : original;
+  const cat = mt34Categoria(textoPuro);
+  const semente = mt34Hash(textoPuro + '|' + persona);
+  const escolhe = lista => lista[semente % lista.length];
+  let blocos = original.split(/<br>\s*<br>/).map(b=>{
+    if(/<button|<input|<select/.test(b))
+      return (persona === 'direto' || persona === 'analitico') ? mt34SemEmoji(b) : b;
+    let g = b;
+    if(persona === 'direto' || persona === 'analitico' || persona === 'calmo'){
+      g = mt34SemEmoji(g).replace(/!+/g, '.').replace(/\.\s*\./g, '.');
+      // tira frases só de enfeite (sem número) nas vozes secas
+      if(persona !== 'calmo'){
+        // sem lookbehind (iOS antigo): marca fim de frase e corta, como o restante do app
+        g = g.replace(/([.!?])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9<])/g, '$1\u0001').split('\u0001')
+             .filter(f=> !(MT34_ENFEITE.test(f.replace(/<[^>]+>/g, '')) && !/\d/.test(f))).join(' ');
+      }
+    }
+    if(persona === 'calmo') g = g.replace(/Não quebre a corrente/gi, 'Se der, mantenha o ritmo')
+                                 .replace(/sem desculpa/gi, 'sem se cobrar demais');
+    if(persona === 'direto') g = g.replace(/\bpor favor\b/gi, '').replace(/\s{2,}/g, ' ');
+    return g.trim();
+  }).filter(Boolean);
+  let out = blocos.join('<br><br>');
+  if(ctx.curto) return out;
+  const abertura = escolhe(voz.aberturas[cat] || voz.aberturas.geral);
+  const fecho = escolhe(voz.fechos[cat] || voz.fechos.geral);
+  // não duplica abertura se o texto já começa com saudação/abertura parecida
+  if(!/^(boa|ol[áa]|oi|direto|com calma|analisando|com base|n[úu]meros|sem drama|sem culpa|tudo bem)/i.test(textoPuro.trim()))
+    out = abertura + ' ' + out.charAt(0).toLowerCase() + out.slice(1);
+  if(persona === 'analitico' && ctx.dados && ctx.dados.length)
+    out += `<br><br><span style="font-size:12px;opacity:.85">Base: ${ctx.dados.join(' · ')}.</span>`;
+  out += '<br><br>' + fecho;
+  return out;
+}
+const MT34C = { VOZES: MT34_VOZES, categoria: mt34Categoria, redige: mt34Redige, hash: mt34Hash };
+if(typeof module !== 'undefined' && module.exports) module.exports = MT34C;
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  // item 3: HTML novo do card de prontidão (mesmo conteúdo, layout em grid)
+  if(typeof window.mtProntidaoHTML === 'function'){
+    window.mtProntidaoHTML = function(P){
+      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
+      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
+      const cor = cores[P.nivel] || cores.boa;
+      const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
+      let html = `<div class="pt34">
+        <div class="pt34-cab">
+          <span class="pt34-ponto" style="background:${cor}" aria-hidden="true"></span>
+          <span class="pt34-titulos"><small>Prontidão de hoje</small><b>${esc(P.titulo)}</b></span>
+          <span class="pt34-nivel" style="--pt34-cor:${cor}">${esc(rotulos[P.nivel] || '')}</span>
+        </div>
+        <p class="pt34-txt">${esc(P.txt)}</p>
+        <details class="pt34-det"><summary>Por quê</summary>
+          <ul>${(P.motivos || []).map(m=>`<li>${esc(m)}</li>`).join('')}</ul>
+          <p class="pt34-nota">Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p>
+        </details>
+      </div>`;
+      if(typeof ccAnalise === 'function')
+        html += `<button type="button" class="cc-link pt-cc" onclick="ccAnalise()">Carga da semana ›</button>`;
+      return html;
+    };
+  }
+
+  // item 4: a redação passa a ser a voz própria de cada persona (inclusive o parceiro)
+  window.mtPersonaRedige = function(html, ctx){
+    let persona = 'parceiro';
+    try{ persona = (typeof mtPersona === 'function') ? mtPersona() : 'parceiro'; }catch(e){}
+    const dados = [];
+    if(persona === 'analitico' && !(ctx && ctx.curto)){
+      try{ if(typeof mtPersonaDados === 'function') dados.push(...mtPersonaDados()); }catch(e){}
+    }
+    return mt34Redige(html, persona, Object.assign({}, ctx, { dados }));
+  };
+  // exemplos da tela de escolha refletem a voz real de cada uma
+  try{
+    if(typeof MA_PERSONAS !== 'undefined'){
+      MA_PERSONAS.parceiro.ex = 'Boa, olha isso: mais uma semana registrada. Segue assim que o hábito se firma. Tô acompanhando com você. 💪';
+      MA_PERSONAS.direto.ex = 'Números: plano da semana em andamento. Execute e registre. Sem registro, sem progressão.';
+      MA_PERSONAS.calmo.ex = 'Com calma, olhando o conjunto: se hoje não for um bom dia, tudo bem. O que conta é o conjunto das semanas.';
+      MA_PERSONAS.analitico.ex = 'Analisando seus registros: tendência de evolução consistente. Base: treinos do plano até hoje nesta semana.';
+    }
+  }catch(e){}
+})();
+// ============================================================================================
+// RC 34 · Itens 5 e 6 — VÍDEOS AUTOMÁTICOS (YouTube Data API v3) + BUSCA NO PAINEL ADM
+//
+// Item 5: exercício sem vídeo do admin → ao abrir a ficha, busca automática com
+// search.list (videoEmbeddable=true, videoSyndicated=true, relevanceLanguage=pt,
+// "<exercício> como fazer execução"), pontuação por título contendo o nome, duração
+// entre 20 s e 6 min (videos.list) e inscritos do canal (channels.list). O videoId
+// escolhido é salvo no Firestore em videosAutomaticos/{id} marcado automatico:true
+// para nunca buscar de novo; vídeo do admin (videosExercicios) SEMPRE vence.
+// Cota: cada search.list custa 100 unidades (10 mil/dia no plano grátis da API);
+// limite diário por aparelho (padrão 40 buscas = ~4 mil unidades), fila sequencial
+// (uma busca por vez) e, sem chave/cota/resultado bom, fica o botão de busca manual
+// atual — nunca redireciona sozinho para fora do app. Variações de consulta (sem
+// parênteses, nome em inglês dos termos comuns) só se a primeira não render vídeo bom.
+//
+// Chave da API: fica em config/youtube no Firestore (leitura p/ logados, escrita só
+// admin pelas regras atuais de config), cadastrada pelo próprio painel de vídeos —
+// NENHUMA chave vai no código. Crie a chave restrita por referrer (metatreino.app/*)
+// e restrita à YouTube Data API v3: passo a passo em YOUTUBE-API-RC34.md.
+// A coleção videosAutomaticos precisa da regra separada em
+// firestore-regras-rc34-videos.rules (entregue à parte, NÃO publicada por esta camada);
+// enquanto ela não for publicada, o vídeo automático fica em cache no aparelho
+// (localStorage) e o admin pode aprovar para virar vídeo oficial.
+//
+// Item 6: painel adm de vídeos ganha busca por nome (sem acento/maiúscula, tempo
+// real), contador de resultados e filtro "sem vídeo" — inclusive a categoria
+// Calistenia do wrapper. Automáticos aparecem marcados, com Aprovar/Remover;
+// trocar é colar o link próprio e salvar (o do admin sempre vence).
+// Núcleo puro (MT34D) testável em Node: testes/rc34-videos.test.js.
+// ============================================================================================
+
+// ---------- núcleo puro ----------
+function mt34NormVideo(s){
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function mt34DuracaoISO(iso){
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(iso || ''));
+  if(!m) return null;
+  return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+}
+const MT34_INGLES = [
+  [/supino reto/g, 'bench press'], [/supino inclinado/g, 'incline bench press'],
+  [/supino/g, 'bench press'], [/agachamento/g, 'squat'], [/levantamento terra/g, 'deadlift'],
+  [/remada/g, 'row'], [/puxada/g, 'lat pulldown'], [/barra fixa/g, 'pull up'],
+  [/rosca/g, 'curl'], [/triceps/g, 'triceps'], [/desenvolvimento/g, 'shoulder press'],
+  [/elevacao lateral/g, 'lateral raise'], [/flexao de braco/g, 'push up'],
+  [/crucifixo/g, 'chest fly'], [/panturrilha/g, 'calf raise'], [/stiff/g, 'romanian deadlift'],
+  [/afundo/g, 'lunge'], [/prancha/g, 'plank'], [/abdominal/g, 'crunch'],
+  [/cadeira extensora/g, 'leg extension'], [/mesa flexora/g, 'leg curl'],
+  [/leg press/g, 'leg press'], [/encolhimento/g, 'shrug'], [/mergulho/g, 'dip']
+];
+function mt34Consultas(nome){
+  const limpo = String(nome || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const out = [limpo + ' como fazer execução'];
+  const semEquip = limpo.replace(/\b(com|no|na|em)\s+(barra|halteres?|maquina|máquina|cabo|polia|smith|banco)\b/gi, '').replace(/\s+/g, ' ').trim();
+  if(semEquip && semEquip !== limpo) out.push(semEquip + ' execução correta');
+  let ingles = mt34NormVideo(limpo);
+  let mudou = false;
+  MT34_INGLES.forEach(([re, en])=>{ if(re.test(ingles)){ ingles = ingles.replace(re, en); mudou = true; } });
+  if(mudou) out.push(ingles + ' proper form');
+  return [...new Set(out)].slice(0, 3);
+}
+// pontuação: título com o nome manda; duração fora de 20 s–6 min elimina;
+// inscritos e visualizações desempatam (log, para canal gigante não esmagar relevância)
+function mt34PontuarVideo(video, nomeExercicio){
+  if(!video || !video.videoId) return -Infinity;
+  const dur = video.duracaoSeg;
+  if(dur != null && (dur < 20 || dur > 360)) return -Infinity;
+  const titulo = mt34NormVideo(video.titulo);
+  const nome = mt34NormVideo(String(nomeExercicio || '').replace(/\([^)]*\)/g, ''));
+  const tokens = nome.split(' ').filter(t=> t.length > 2);
+  let pontos = 0;
+  if(titulo.includes(nome)) pontos += 50;
+  const presentes = tokens.filter(t=> titulo.includes(t)).length;
+  pontos += tokens.length ? (presentes / tokens.length) * 40 : 0;
+  if(/como fazer|execucao|tecnica|tutorial|proper form|how to/.test(titulo)) pontos += 10;
+  if(dur != null) pontos += dur >= 40 && dur <= 240 ? 8 : 3;
+  if(video.inscritos) pontos += Math.min(15, Math.log10(video.inscritos + 1) * 2.2);
+  if(video.visualizacoes) pontos += Math.min(8, Math.log10(video.visualizacoes + 1) * 1.2);
+  return Math.round(pontos * 10) / 10;
+}
+function mt34EscolherVideo(videos, nomeExercicio){
+  const bons = (videos || []).map(v=> Object.assign({}, v, { pontos: mt34PontuarVideo(v, nomeExercicio) }))
+    .filter(v=> v.pontos > 0)
+    .sort((a, b)=> b.pontos - a.pontos);
+  return bons.length ? bons[0] : null;
+}
+// "bom o bastante" para não gastar outra busca (100 unidades) numa variação
+function mt34VideoBom(video){ return !!video && video.pontos >= 55; }
+// cota diária por aparelho: contador {dia:'AAAA-MM-DD', buscas:n}
+function mt34PodeBuscar(contador, limite, hoje){
+  const lim = Math.max(0, +limite || 0);
+  if(!contador || contador.dia !== hoje) return lim > 0;
+  return (contador.buscas || 0) < lim;
+}
+function mt34RegistraBusca(contador, hoje){
+  if(!contador || contador.dia !== hoje) return { dia: hoje, buscas: 1 };
+  return { dia: hoje, buscas: (contador.buscas || 0) + 1 };
+}
+// admin sempre vence o automático; removido pelo admin não volta
+function mt34MesclarVideos(admin, automaticos){
+  const out = {};
+  Object.entries(automaticos || {}).forEach(([id, a])=>{
+    if(a && a.videoId && !a.removido) out[id] = 'https://www.youtube.com/watch?v=' + a.videoId;
+  });
+  Object.entries(admin || {}).forEach(([id, url])=>{ if(url) out[id] = url; });
+  return out;
+}
+// item 6: filtro do painel (sem acento/maiúscula, "sem vídeo")
+function mt34FiltrarAdmin(nome, temVideo, busca, soSemVideo){
+  if(soSemVideo && temVideo) return false;
+  const q = mt34NormVideo(busca);
+  if(!q) return true;
+  return mt34NormVideo(nome).includes(q);
+}
+const MT34D = { norm: mt34NormVideo, duracaoISO: mt34DuracaoISO, consultas: mt34Consultas,
+  pontuar: mt34PontuarVideo, escolher: mt34EscolherVideo, videoBom: mt34VideoBom,
+  podeBuscar: mt34PodeBuscar, registraBusca: mt34RegistraBusca,
+  mesclar: mt34MesclarVideos, filtrarAdmin: mt34FiltrarAdmin };
+if(typeof module !== 'undefined' && module.exports) module.exports = MT34D;
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
+  const js = s => (typeof mtJsStr === 'function' ? mtJsStr(s) : String(s).replace(/'/g, "\\'"));
+  const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+  const lsSet = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
+  const hoje = ()=> new Date().toISOString().slice(0, 10);
+
+  let automaticos = {};
+  try{ automaticos = JSON.parse(lsGet('mt34_videos_auto') || '{}') || {}; }catch(e){ automaticos = {}; }
+  let configYT = null;         // {apiKey, limiteDiario} de config/youtube (cache 7 dias)
+  let fila = Promise.resolve(); // uma busca por vez
+  const buscando = new Set();
+
+  function aplicarAutomaticos(){
+    try{
+      const mesclado = mt34MesclarVideos(videoLinks, automaticos);
+      Object.keys(mesclado).forEach(id=>{ if(!videoLinks[id]) videoLinks[id] = mesclado[id]; });
+    }catch(e){}
+  }
+  function salvarCacheAuto(){ lsSet('mt34_videos_auto', JSON.stringify(automaticos)); }
+
+  async function carregarAutomaticos(){
+    try{
+      const snap = await db.collection('videosAutomaticos').get();
+      const novos = {};
+      snap.forEach(doc=>{ const d = doc.data(); if(d) novos[doc.id] = d; });
+      automaticos = novos; salvarCacheAuto(); aplicarAutomaticos();
+    }catch(e){ aplicarAutomaticos(); /* regra ainda não publicada: vale o cache do aparelho */ }
+  }
+  if(typeof loadVideoLinks === 'function'){
+    const _load = loadVideoLinks;
+    window.loadVideoLinks = async function(){
+      const r = await _load.apply(this, arguments);
+      await carregarAutomaticos();
+      return r;
+    };
+  }
+
+  async function obterConfigYT(){
+    if(configYT) return configYT;
+    try{
+      const cache = JSON.parse(lsGet('mt34_yt_config') || 'null');
+      if(cache && cache.em && Date.now() - cache.em < 7 * 86400000 && cache.apiKey){
+        configYT = cache; return configYT;
+      }
+    }catch(e){}
+    try{
+      const doc = await db.collection('config').doc('youtube').get();
+      const d = doc.exists ? (doc.data() || {}) : {};
+      configYT = { apiKey: d.apiKey || '', limiteDiario: +d.limiteDiario || 40, em: Date.now() };
+      if(configYT.apiKey) lsSet('mt34_yt_config', JSON.stringify(configYT));
+    }catch(e){ configYT = { apiKey: '', limiteDiario: 40, em: Date.now() }; }
+    return configYT;
+  }
+  function contadorCota(){
+    try{ return JSON.parse(lsGet('mt34_yt_cota') || 'null'); }catch(e){ return null; }
+  }
+  async function apiYT(caminho, params, apiKey){
+    const q = new URLSearchParams(Object.assign({}, params, { key: apiKey }));
+    const r = await fetch('https://www.googleapis.com/youtube/v3/' + caminho + '?' + q.toString());
+    if(!r.ok) throw new Error('YouTube API ' + r.status);
+    return r.json();
+  }
+  async function buscarNaAPI(nome, cfg){
+    for(const consulta of mt34Consultas(nome)){
+      if(!mt34PodeBuscar(contadorCota(), cfg.limiteDiario, hoje())) return null; // cota do dia: cai no manual
+      lsSet('mt34_yt_cota', JSON.stringify(mt34RegistraBusca(contadorCota(), hoje())));
+      const busca = await apiYT('search', {
+        part: 'snippet', type: 'video', maxResults: 8, q: consulta,
+        videoEmbeddable: 'true', videoSyndicated: 'true', relevanceLanguage: 'pt', regionCode: 'BR'
+      }, cfg.apiKey);
+      const itens = (busca.items || []).filter(i=> i.id && i.id.videoId);
+      if(!itens.length) continue;
+      const ids = itens.map(i=> i.id.videoId).join(',');
+      const detalhes = await apiYT('videos', { part: 'contentDetails,statistics', id: ids }, cfg.apiKey);
+      const porId = {};
+      (detalhes.items || []).forEach(v=>{ porId[v.id] = v; });
+      const canais = [...new Set(itens.map(i=> i.snippet.channelId).filter(Boolean))].join(',');
+      const inscritos = {};
+      if(canais){
+        try{
+          const ch = await apiYT('channels', { part: 'statistics', id: canais }, cfg.apiKey);
+          (ch.items || []).forEach(c=>{ inscritos[c.id] = +((c.statistics || {}).subscriberCount) || 0; });
+        }catch(e){}
+      }
+      const videos = itens.map(i=>{
+        const d = porId[i.id.videoId] || {};
+        return { videoId: i.id.videoId, titulo: i.snippet.title, canal: i.snippet.channelTitle,
+          canalId: i.snippet.channelId, inscritos: inscritos[i.snippet.channelId] || 0,
+          duracaoSeg: mt34DuracaoISO((d.contentDetails || {}).duration),
+          visualizacoes: +((d.statistics || {}).viewCount) || 0 };
+      });
+      const escolhido = mt34EscolherVideo(videos, nome);
+      if(escolhido && mt34VideoBom(escolhido)) return escolhido;
+      if(escolhido && consulta === mt34Consultas(nome).slice(-1)[0]) return escolhido;
+    }
+    return null;
+  }
+  async function buscarAutomatico(nome, id){
+    if(buscando.has(id)) return null;
+    buscando.add(id);
+    try{
+      const cfg = await obterConfigYT();
+      if(!cfg.apiKey) return null;                       // sem chave: botão manual atual
+      if(!mt34PodeBuscar(contadorCota(), cfg.limiteDiario, hoje())) return null;
+      const v = await buscarNaAPI(nome, cfg);
+      if(!v) return null;
+      const registro = { nome, videoId: v.videoId, titulo: v.titulo, canal: v.canal,
+        inscritos: v.inscritos || 0, duracaoSeg: v.duracaoSeg, pontos: v.pontos,
+        automatico: true, criadoEm: Date.now() };
+      automaticos[id] = registro; salvarCacheAuto(); aplicarAutomaticos();
+      try{ await db.collection('videosAutomaticos').doc(id).set(registro); }
+      catch(e){ /* regra separada ainda não publicada: fica no aparelho */ }
+      return registro;
+    }catch(e){ console.log('vídeo automático:', e); return null; }
+    finally{ buscando.delete(id); }
+  }
+  window.mt34BuscarVideoAuto = function(nome, id){
+    const tarefa = fila.then(()=> buscarAutomatico(nome, id));
+    fila = tarefa.catch(()=> null);
+    return tarefa;
+  };
+
+  // ficha sem vídeo: busca automática discreta; achou → reabre a ficha com o player
+  if(typeof mtGancho === 'function') mtGancho('openExerciseSheet', { depois(name, idKey){
+    try{
+      const mi = document.getElementById('modal-inner');
+      const palco = mi && mi.querySelector('.ex-noVideo');
+      if(!palco) return;
+      const id = idKey || (typeof slug === 'function' ? slug(name) : '');
+      if(!id || (automaticos[id] && automaticos[id].removido)) return;
+      if(automaticos[id] && automaticos[id].videoId){ aplicarAutomaticos(); return; }
+      const aviso = document.createElement('div');
+      aviso.className = 'mt34-busca-auto';
+      aviso.textContent = 'Buscando uma demonstração para este exercício…';
+      palco.appendChild(aviso);
+      window.mt34BuscarVideoAuto(name, id).then(registro=>{
+        if(!registro){ aviso.remove(); return; }        // fica o aviso + botão manual de sempre
+        const aindaAberta = document.getElementById('modal-inner');
+        if(aindaAberta && aindaAberta.querySelector('.ex-noVideo') &&
+           typeof openExerciseSheet === 'function') openExerciseSheet(name, idKey);
+      });
+    }catch(e){ console.log('vídeo automático (ficha):', e); }
+  }});
+
+  // ---------- item 6 + automáticos no painel adm ----------
+  function enfeitarPainel(){
+    const mi = document.getElementById('modal-inner');
+    if(!mi || mi.querySelector('#mt34-adm-busca')) return;
+    const titulo = mi.querySelector('h3');
+    if(!titulo || !/Vídeos dos exercícios/.test(titulo.textContent)) return;
+    // marca cada linha de exercício (inclusive Calistenia e mobilidade)
+    const linhas = [];
+    mi.querySelectorAll('input[id^="vid-"]').forEach(inp=>{
+      if(inp.id.startsWith('vidc-')) return;
+      const linha = inp.closest('div[style*="border-bottom"]') || inp.parentElement.parentElement;
+      if(!linha || linha.dataset.mt34) return;
+      const id = inp.id.slice(4);
+      const nomeEl = linha.querySelector('div');
+      const nome = nomeEl ? nomeEl.textContent.replace(/●.*$/, '').trim() : id;
+      linha.dataset.mt34 = '1'; linha.dataset.mt34Nome = nome; linha.dataset.mt34Id = id;
+      const temAdmin = !!(typeof videoLinks !== 'undefined' && videoLinks[id] &&
+        !(automaticos[id] && automaticos[id].videoId &&
+          videoLinks[id].includes(automaticos[id].videoId)));
+      linha.dataset.mt34TemVideo = (temAdmin || (automaticos[id] && automaticos[id].videoId && !automaticos[id].removido)) ? '1' : '';
+      linhas.push(linha);
+      // selo do automático + aprovar/remover
+      const auto = automaticos[id];
+      if(auto && auto.videoId && !auto.removido && nomeEl && !linha.querySelector('.mt34-auto-selo')){
+        nomeEl.insertAdjacentHTML('beforeend',
+          ` <span class="mt34-auto-selo">automático</span>`);
+        linha.insertAdjacentHTML('beforeend',
+          `<div class="mt34-auto-acoes"><span>${esc(auto.titulo || '')} · ${esc(auto.canal || '')}</span>
+             <button type="button" class="btn btn-ghost" onclick="mt34AprovarAuto('${js(id)}','${js(nome)}')">Aprovar</button>
+             <button type="button" class="btn btn-ghost hl-danger" onclick="mt34RemoverAuto('${js(id)}')">Remover automático</button></div>`);
+      }
+    });
+    const barra = document.createElement('div');
+    barra.className = 'mt34-adm-barra';
+    barra.innerHTML =
+      `<input class="input" id="mt34-adm-busca" type="search" placeholder="Buscar exercício pelo nome…" aria-label="Buscar exercício pelo nome">
+       <label class="mt34-adm-check"><input type="checkbox" id="mt34-adm-sem"> Sem vídeo</label>
+       <span class="mt34-adm-conta" id="mt34-adm-conta" aria-live="polite"></span>
+       <div class="mt34-adm-chave">
+         <input class="input" id="mt34-yt-chave" type="password" placeholder="Chave da YouTube Data API v3 (restrita por referrer)" aria-label="Chave da YouTube Data API">
+         <button type="button" class="btn btn-ghost" onclick="mt34SalvarChaveYT()">Salvar chave</button>
+         <span id="mt34-yt-status"></span>
+       </div>`;
+    const lista = mi.querySelector('div[style*="overflow-y"]');
+    if(lista) lista.before(barra); else titulo.after(barra);
+    const filtrar = ()=>{
+      const busca = document.getElementById('mt34-adm-busca').value;
+      const soSem = document.getElementById('mt34-adm-sem').checked;
+      let visiveis = 0;
+      linhas.forEach(l=>{
+        const mostra = mt34FiltrarAdmin(l.dataset.mt34Nome, !!l.dataset.mt34TemVideo, busca, soSem);
+        l.style.display = mostra ? '' : 'none';
+        if(mostra) visiveis++;
+      });
+      // esconde cabeçalho de grupo sem nenhum exercício visível
+      mi.querySelectorAll('.section-lbl').forEach(h=>{
+        let n = h.nextElementSibling, algum = false;
+        while(n && !n.classList.contains('section-lbl')){
+          if(n.dataset && n.dataset.mt34 && n.style.display !== 'none') algum = true;
+          n = n.nextElementSibling;
+        }
+        h.style.display = algum ? '' : 'none';
+      });
+      document.getElementById('mt34-adm-conta').textContent =
+        visiveis + (visiveis === 1 ? ' exercício' : ' exercícios');
+    };
+    document.getElementById('mt34-adm-busca').addEventListener('input', filtrar);
+    document.getElementById('mt34-adm-sem').addEventListener('change', filtrar);
+    filtrar();
+    obterConfigYT().then(cfg=>{
+      const st = document.getElementById('mt34-yt-status');
+      if(st) st.textContent = cfg.apiKey
+        ? `Chave configurada · limite ${cfg.limiteDiario} buscas/dia por aparelho`
+        : 'Sem chave: vídeos automáticos desligados (fica a busca manual). Veja YOUTUBE-API-RC34.md.';
+    });
+  }
+  if(typeof mtGancho === 'function') mtGancho('openVideoAdmin', { depois(){ setTimeout(enfeitarPainel, 30); } });
+
+  window.mt34SalvarChaveYT = async function(){
+    const inp = document.getElementById('mt34-yt-chave');
+    const chave = inp ? inp.value.trim() : '';
+    if(!chave){ if(typeof toast === 'function') toast('Cole a chave da API primeiro.'); return; }
+    try{
+      await db.collection('config').doc('youtube').set(
+        { apiKey: chave, limiteDiario: 40, atualizadoEm: Date.now() }, { merge: true });
+      configYT = { apiKey: chave, limiteDiario: 40, em: Date.now() };
+      lsSet('mt34_yt_config', JSON.stringify(configYT));
+      if(inp) inp.value = '';
+      const st = document.getElementById('mt34-yt-status');
+      if(st) st.textContent = 'Chave configurada · limite 40 buscas/dia por aparelho';
+      if(typeof toast === 'function') toast('✅ Chave salva. Vídeos automáticos ligados.');
+    }catch(e){
+      if(typeof toast === 'function') toast('⚠️ Não foi possível salvar a chave. Confira se você está como administrador.');
+    }
+  };
+  window.mt34AprovarAuto = async function(id, nome){
+    const auto = automaticos[id]; if(!auto || !auto.videoId) return;
+    try{
+      const url = 'https://www.youtube.com/watch?v=' + auto.videoId;
+      await db.collection('videosExercicios').doc(id).set(
+        { nome, url, atualizadoEm: Date.now(), automaticoAprovado: true }, { merge: true });
+      videoLinks[id] = url;
+      try{ localStorage.setItem('metatreino_videos', JSON.stringify(videoLinks)); }catch(e){}
+      if(typeof toast === 'function') toast('✅ Vídeo automático aprovado como oficial: ' + nome);
+      if(typeof openVideoAdmin === 'function') openVideoAdmin();
+    }catch(e){ if(typeof toast === 'function') toast('⚠️ Não foi possível aprovar agora.'); }
+  };
+  window.mt34RemoverAuto = async function(id){
+    const auto = automaticos[id] || {};
+    automaticos[id] = Object.assign({}, auto, { removido: true, automatico: true, removidoEm: Date.now() });
+    salvarCacheAuto();
+    if(videoLinks[id] && auto.videoId && videoLinks[id].includes(auto.videoId)) delete videoLinks[id];
+    try{ await db.collection('videosAutomaticos').doc(id).set(automaticos[id]); }
+    catch(e){ if(typeof toast === 'function') toast('Removido neste aparelho. Para valer para todos, publique firestore-regras-rc34-videos.rules.'); }
+    if(typeof openVideoAdmin === 'function') openVideoAdmin();
+  };
+  Object.assign(window, { mt34VideosAutomaticos: ()=> automaticos });
+})();
+// ============================================================================================
+// RC 34 · Item 7 — MELHORIA NOS TREINOS (auditoria AUDITORIA-TREINOS-RC34.md, 90 planos simulados)
+// Achados: halteres/casa repetem o mesmo exercício na semana em 100% dos planos de
+// 2/3/5/6 dias; 34/123 exercícios nunca são gerados (rotação de core/oblíquos,
+// flexora, extensora… volume 0); 20 exercícios com sub genérico, 44 sem ênfase e
+// 9 sem movimento na ficha; todo plano empurra mais do que puxa (1,17–1,70).
+//
+// P1 Contexto completo de exibição: ênfase/movimento para todos, sub de exibição
+//    enriquecido na Biblioteca, ficha própria da Cadeira Adutora, papel da
+//    Cadeira Abdutora corrigido (abdução ≠ adução). Só exibição/classificação.
+// P2 Anti-repetição + rodízio (SÓ plano novo/regenerado pelo aluno ou aceite da
+//    proposta — flag setup.rc34Treino; plano de quem já treina não muda sozinho):
+//    exercício já usado na semana troca por papel vizinho do mesmo grupo e
+//    equipamento; em semanas alternadas o 2º core vira rotação (oblíquos entram)
+//    e o 3º de pernas vira flexora/extensora. Séries/reps/descanso preservados.
+// P3 Diagnóstico de equilíbrio com proposta: empurrar:puxar, quadríceps:posteriores
+//    e músculos zerados do plano atual; fora da faixa, propõe UMA troca concreta
+//    no cartão do treino — aceitar aplica, recusar silencia por 14 dias.
+// Núcleo puro (MT34E) testável em Node: testes/rc34-treinos.test.js.
+// ============================================================================================
+
+// ---------- P1: contexto ----------
+const MT34_CONTEXTO = [
+  [/cadeira adutora/, { enf:'Adutores (parte interna da coxa)', mov:'adução do quadril', sub:'Adutores (isolador)' }],
+  [/abdutora|abducao lateral|concha/, { enf:'Glúteo médio (lateral do quadril)', mov:'abdução do quadril' }],
+  [/panturrilha sentada/, { enf:'Sóleo (joelho dobrado)', mov:'flexão plantar' }],
+  [/panturrilha donkey/, { enf:'Gastrocnêmio alongado (quadril flexionado)', mov:'flexão plantar' }],
+  [/panturrilha/, { enf:'Gastrocnêmio (joelho estendido)', mov:'flexão plantar' }],
+  [/crucifixo|voador|peck deck|crossover/, { enf:'Isolador de peito: tríceps quase não participa', mov:'adução horizontal do ombro' }],
+  [/supino.*inclinad|flexao inclinada/, { enf:'Porção superior (clavicular) do peito e deltoide anterior', mov:'empurrar inclinado' }],
+  [/supino pegada fechada/, { enf:'Tríceps como motor, peito ajuda', mov:'empurrar horizontal (pegada fechada)' }],
+  [/supino|flexao de braco|flexao arqueiro|flexao com maos elevadas/, { enf:'Peitoral maior, deltoide anterior e tríceps', mov:'empurrar horizontal' }],
+  [/flexao diamante|flexao fechada/, { enf:'Mãos próximas: tríceps quase tanto quanto o peito', mov:'empurrar horizontal' }],
+  [/pullover/, { enf:'Dorsal e peitoral com braço estendido (sem bíceps)', mov:'extensão do ombro' }],
+  [/puxada|pulldown|barra fixa|chin-up/, { enf:'Dorsal (largura das costas) e bíceps', mov:'puxar vertical' }],
+  [/remada/, { enf:'Meio das costas (espessura): romboides e trapézio médio', mov:'puxar horizontal' }],
+  [/levantamento terra/, { enf:'Cadeia posterior inteira com carga alta', mov:'dobradiça de quadril' }],
+  [/superman/, { enf:'Lombar e glúteos (extensores da coluna)', mov:'extensão do tronco' }],
+  [/face pull/, { enf:'Deltoide posterior e rotadores externos (postura)', mov:'puxar para o rosto com rotação externa' }],
+  [/elevacao y/, { enf:'Trapézio inferior e saúde do ombro', mov:'elevação em Y' }],
+  [/elevacao posterior/, { enf:'Deltoide posterior (parte de trás do ombro)', mov:'abdução horizontal do ombro' }],
+  [/elevacao lateral/, { enf:'Deltoide lateral (largura dos ombros)', mov:'abdução do ombro' }],
+  [/elevacao frontal/, { enf:'Deltoide anterior (frente do ombro)', mov:'flexão do ombro' }],
+  [/desenvolvimento arnold/, { enf:'Deltoide completo com rotação', mov:'empurrar vertical com rotação' }],
+  [/desenvolvimento|pike/, { enf:'Deltoide anterior/lateral e tríceps', mov:'empurrar vertical' }],
+  [/rosca martelo/, { enf:'Braquial e antebraço (pegada neutra)', mov:'flexão do cotovelo' }],
+  [/rosca scott|rosca spider|rosca concentrada/, { enf:'Pico do bíceps, sem roubo', mov:'flexão do cotovelo (braço apoiado)' }],
+  [/rosca isometrica/, { enf:'Bíceps em isometria (segurar a contração)', mov:'flexão do cotovelo isométrica' }],
+  [/rosca/, { enf:'Bíceps braquial', mov:'flexão do cotovelo' }],
+  [/triceps corda|triceps na polia/, { enf:'Cabeça lateral do tríceps', mov:'extensão do cotovelo' }],
+  [/testa|frances|acima da cabeca/, { enf:'Cabeça longa do tríceps (alongada)', mov:'extensão do cotovelo acima da cabeça' }],
+  [/coice com haltere/, { enf:'Tríceps na contração final', mov:'extensão do cotovelo' }],
+  [/mergulho/, { enf:'Tríceps com o peso do corpo, peito ajuda', mov:'extensão do cotovelo e do ombro' }],
+  [/triceps/, { enf:'Tríceps braquial (três cabeças)', mov:'extensão do cotovelo' }],
+  [/extensora/, { enf:'Isolador de quadríceps', mov:'extensão do joelho' }],
+  [/flexora|nordic/, { enf:'Isolador de posterior de coxa', mov:'flexão do joelho' }],
+  [/stiff/, { enf:'Posterior de coxa alongado; glúteo ajuda', mov:'dobradiça de quadril' }],
+  [/sumo/, { enf:'Adutores e glúteos com base larga', mov:'agachar (base larga)' }],
+  [/contra parede/, { enf:'Quadríceps em isometria (resistência)', mov:'agachar isométrico' }],
+  [/jump/, { enf:'Potência de pernas (explosão)', mov:'agachar com salto' }],
+  [/bulgaro|afundo|step-up/, { enf:'Quadríceps e glúteos, uma perna de cada vez', mov:'agachar unilateral' }],
+  [/agachamento|leg press|hack/, { enf:'Quadríceps e glúteos', mov:'agachar / empurrar com as pernas' }],
+  [/hip thrust|elevacao pelvica|ponte/, { enf:'Glúteo máximo no encurtamento', mov:'extensão do quadril' }],
+  [/coice|kickback/, { enf:'Glúteo máximo, uma perna de cada vez', mov:'extensão do quadril' }],
+  [/encolhimento/, { enf:'Trapézio superior', mov:'elevação das escápulas' }],
+  [/prancha lateral/, { enf:'Oblíquos e quadrado lombar', mov:'estabilidade lateral' }],
+  [/prancha|hollow|dead bug|pallof/, { enf:'Estabilidade: o core segura o corpo parado', mov:'anti-movimento' }],
+  [/russian|bicicleta|mountain/, { enf:'Oblíquos e reto do abdômen (rotação)', mov:'rotação do tronco' }],
+  [/crunch|abdominal|elevacao de pernas/, { enf:'Reto do abdômen', mov:'flexão do tronco / do quadril' }],
+  [/farmer/, { enf:'Pegada, trapézio e core segurando a carga', mov:'transporte de carga' }]
+];
+const MT34_SUB_EXIBICAO = {
+  'Supino na Máquina (Hammer)': 'Peito (trajeto guiado)',
+  'Supino Reto com Halteres': 'Peito (maior amplitude)',
+  'Remada com Toalha na Porta': 'Costas (improvisado em casa)',
+  'Desenvolvimento na Máquina': 'Ombro (trajeto guiado)',
+  'Desenvolvimento com Halteres': 'Ombro (livre, estabiliza)',
+  'Pike Push-up': 'Ombro (peso do corpo)',
+  'Rosca Direta com Barra': 'Bíceps (barra, carga alta)',
+  'Rosca Alternada com Halteres': 'Bíceps (alternada)',
+  'Rosca com Mochila/Bolsa': 'Bíceps (improvisado em casa)',
+  'Tríceps na Polia com Barra': 'Tríceps (cabeça lateral)',
+  'Tríceps Coice com Haltere': 'Tríceps (contração final)',
+  'Mergulho no Banco': 'Tríceps (peso do corpo)',
+  'Flexão Fechada (diamante)': 'Tríceps (peso do corpo)',
+  'Tríceps Testa com Garrafa': 'Tríceps (improvisado em casa)',
+  'Ponte de Glúteo': 'Glúteos (peso do corpo)',
+  'Panturrilha no Leg Press': 'Panturrilha (gastrocnêmio)',
+  'Panturrilha Donkey': 'Panturrilha (alongada)',
+  'Panturrilha em pé (peso corporal)': 'Panturrilha (gastrocnêmio)',
+  'Encolhimento com Barra': 'Trapézio (barra)',
+  'Encolhimento com Halteres': 'Trapézio (halteres)',
+  'Encolhimento com Mochila/Bolsa': 'Trapézio (improvisado em casa)'
+};
+function mt34NormTreino(s){
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+function mt34Contexto(nome, sub, grupo){
+  const n = mt34NormTreino(nome);
+  const regra = MT34_CONTEXTO.find(([re])=> re.test(n));
+  const base = regra ? regra[1] : {};
+  return {
+    enf: base.enf || ('Ênfase: ' + (sub || grupo || 'grupo principal')),
+    mov: base.mov || 'movimento controlado do grupo',
+    subExibicao: MT34_SUB_EXIBICAO[nome] || base.sub || sub || grupo || ''
+  };
+}
+const MT34_FICHA_ADUTORA = {
+  m: 'Adutores da coxa (parte interna)',
+  ex: ['Sente-se com as costas apoiadas e ajuste os apoios na parte interna dos joelhos.',
+       'Feche as pernas contra a resistência, contraindo a parte interna da coxa.',
+       'Segure um segundo fechado e volte devagar, sem deixar os pesos baterem.'],
+  d: ['Amplitude confortável: não force a abertura além do alongamento leve.',
+      'Tronco firme no encosto; quem trabalha é a coxa, não o quadril balançando.'],
+  e: 'Abrir demais forçando a virilha ou usar impulso para fechar.'
+};
+
+// ---------- P2/P3: núcleo puro ----------
+function mt34EquipCompativel(ex, equip, podeFazerCom, equipList){
+  if(equip === 'custom' && typeof podeFazerCom === 'function') return podeFazerCom(ex, equipList || []);
+  const filtro = equip === 'academia' ? ['academia', 'halteres', 'casa']
+    : equip === 'halteres' || equip === 'basico' ? ['halteres', 'casa'] : ['casa'];
+  return (ex.equip || []).some(e=> filtro.includes(e)) && (equip === 'casa' || !ex.improv);
+}
+const MT34_AVANCADO = /arqueiro|nordic|jump|hollow|pike elevada|\(avançado\)|levantamento terra|spider|pistol|muscle/i;
+const MT34_PESO_CORPO = /flexão|pike|peso corporal|mochila|garrafa|toalha|superman|contra parede/i;
+// alternativa do mesmo grupo/equipamento, fora da semana e do dia; papel vizinho primeiro
+function mt34Alternativa(exAtual, banco, op){
+  op = op || {};
+  const cat = (banco || []).find(c=> c.name === exAtual.part);
+  if(!cat) return null;
+  const papelAtual = typeof op.papelDe === 'function' ? op.papelDe(exAtual).id : null;
+  const cands = cat.items.filter(it =>
+    it.name !== exAtual.name && !it.iso &&
+    mt34EquipCompativel(it, op.equip || 'academia', op.podeFazerCom, op.equipList) &&
+    !(op.usadosSemana && op.usadosSemana.has(op.slugDe(it.name))) &&
+    !(op.noDia && op.noDia.has(op.slugDe(it.name))) &&
+    !(op.level === 'iniciante' && MT34_AVANCADO.test(it.name)) &&
+    (!op.papeis || op.papeis.includes(typeof op.papelDe === 'function' ? op.papelDe(it).id : '')));
+  if(!cands.length) return null;
+  const pontos = it => {
+    let p = 0;
+    const papel = typeof op.papelDe === 'function' ? op.papelDe(it).id : '';
+    if(op.papeis && op.papeis.includes(papel)) p += 10;
+    else if(papelAtual && papel !== papelAtual) p += 5;      // estímulo vizinho, não o mesmo
+    if((op.equip || 'academia') !== 'casa' && exAtual.part !== 'Core' && !MT34_PESO_CORPO.test(it.name)) p += 3;
+    if(it.custom) p += 2;
+    return p;
+  };
+  return cands.slice().sort((a, b)=> pontos(b) - pontos(a))[0];
+}
+function mt34TrocarPreservando(atual, candidato, slugDe){
+  return Object.assign({}, atual, {
+    id: slugDe(candidato.name), name: candidato.name, sub: candidato.sub,
+    part: candidato.part || atual.part, equip: candidato.equip, unit: 'reps'
+  });
+}
+// P2: anti-repetição + rodízio sobre a lista de um dia (não muda nº de exercícios/séries)
+function mt34AjustarDia(lista, banco, op){
+  op = op || {};
+  const slugDe = op.slugDe;
+  let out = (lista || []).map(e=> Object.assign({}, e));
+  const noDia = ()=> new Set(out.map(e=> e.id));
+  // rodízio em semanas alternadas: estímulos que nunca entravam
+  if(op.semanaPar === false){
+    const core = out.map((e, i)=> e.part === 'Core' ? i : -1).filter(i=> i >= 0);
+    if(core.length >= 2 && !out.some(e=> e.part === 'Core' && op.papelDe(e).id === 'rotacao')){
+      const alt = mt34Alternativa(out[core[1]], banco, Object.assign({}, op, { noDia: noDia(), papeis: ['rotacao'] }));
+      if(alt) out[core[1]] = mt34TrocarPreservando(out[core[1]], alt, slugDe);
+    }
+    const pernas = out.map((e, i)=> e.part === 'Pernas' ? i : -1).filter(i=> i >= 0);
+    if(pernas.length >= 3){
+      const alvo = pernas[2];
+      const papelAlvo = op.indice % 2 === 0 ? 'posterior' : 'quadriceps';
+      if(op.papelDe(out[alvo]).id !== papelAlvo){
+        const alt = mt34Alternativa(out[alvo], banco, Object.assign({}, op, { noDia: noDia(), papeis: [papelAlvo] }));
+        if(alt) out[alvo] = mt34TrocarPreservando(out[alvo], alt, slugDe);
+      }
+    }
+  }
+  // anti-repetição: já usado na semana (ou duplicado no próprio dia) → papel vizinho
+  // do mesmo grupo/equipamento. O conjunto do dia é atualizado a cada troca, senão
+  // duas trocas podem cair no mesmo exercício (crucifixo 2× no dia — pego no navegador).
+  const jaNoDia = new Set();
+  out = out.map(e=>{
+    const repetido = jaNoDia.has(e.id) || (op.usadosSemana && op.usadosSemana.has(e.id));
+    if(!repetido){ jaNoDia.add(e.id); return e; }
+    const alt = mt34Alternativa(e, banco, Object.assign({}, op,
+      { noDia: new Set([...noDia(), ...jaNoDia]) }));
+    const novo = alt ? mt34TrocarPreservando(e, alt, slugDe) : e;
+    jaNoDia.add(novo.id);
+    return novo;
+  });
+  return out;
+}
+// P3: diagnóstico de equilíbrio do plano (volume = principal ×1 + secundário ×0,5)
+function mt34Diagnostico(workouts, musculosDe){
+  const volume = {}, repetidos = [], vistos = {};
+  (workouts || []).forEach(w=> (w.exercises || []).forEach(e=>{
+    const sets = +e.sets || 0;
+    const m = musculosDe(e) || { prim: [], sec: [] };
+    (m.prim || []).forEach(k=>{ volume[k] = (volume[k] || 0) + sets; });
+    (m.sec || []).forEach(k=>{ volume[k] = (volume[k] || 0) + sets * 0.5; });
+    if(vistos[e.id]) repetidos.push(e.id); else vistos[e.id] = 1;
+  }));
+  const empurrar = (volume.peito || 0) + (volume.deltoide || 0) + (volume.triceps || 0);
+  const puxar = (volume.dorsal || 0) + (volume.costas || 0) + (volume.biceps || 0);
+  const quad = volume.quadriceps || 0, post = volume.posteriores || 0;
+  const zerados = ['obliquos', 'serratil', 'lombar', 'adutores'].filter(k=> !volume[k]);
+  return { volume, empurrar, puxar, razaoEmpurrarPuxar: puxar ? empurrar / puxar : null,
+    quadriceps: quad, posteriores: post, razaoQuadPost: post ? quad / post : null,
+    zerados, repetidos: [...new Set(repetidos)] };
+}
+// proposta concreta (uma troca) ou null; nunca aplica sozinha
+function mt34PropostaEquilibrio(workouts, banco, op){
+  op = op || {};
+  const d = mt34Diagnostico(workouts, op.musculosDe);
+  const slugDe = op.slugDe;
+  const achaExercicio = (filtro, pularPrimeiro)=>{
+    const ocorrencias = [];
+    (workouts || []).forEach((w, wi)=> (w.exercises || []).forEach((e, ei)=>{
+      if(filtro(e)) ocorrencias.push({ e, wi, ei });
+    }));
+    return ocorrencias[pularPrimeiro && ocorrencias.length > 1 ? 1 : 0] || null;
+  };
+  const monta = (oc, alt, motivo)=>{
+    if(!oc || !alt) return null;
+    return { deId: oc.e.id, deNome: oc.e.name, workoutIdx: oc.wi, exIdx: oc.ei,
+      paraId: slugDe(alt.name), paraNome: alt.name, paraSub: alt.sub,
+      paraPart: alt.part || oc.e.part, paraEquip: alt.equip, motivo,
+      diagnostico: { razaoEmpurrarPuxar: d.razaoEmpurrarPuxar, razaoQuadPost: d.razaoQuadPost, zerados: d.zerados } };
+  };
+  if(d.razaoQuadPost != null && d.razaoQuadPost >= 1.7){
+    const oc = achaExercicio(e=> e.part === 'Pernas' && ['quadriceps', 'unilateral'].includes(op.papelDe(e).id), true);
+    if(oc){
+      const alt = mt34Alternativa(oc.e, banco, Object.assign({}, op, { papeis: ['posterior', 'dobradica'] }));
+      const p = monta(oc, alt, `Quadríceps está com ${Math.round(d.quadriceps)} séries semanais contra ${Math.round(d.posteriores)} de posterior de coxa. Trocar um exercício repetido de quadríceps por posterior equilibra a perna sem aumentar o treino.`);
+      if(p) return p;
+    }
+  }
+  if(d.razaoEmpurrarPuxar != null && d.razaoEmpurrarPuxar >= 1.4){
+    const oc = achaExercicio(e=> e.part === 'Ombro' && ['desenvolvimento', 'lateral'].includes(op.papelDe(e).id), true)
+      || achaExercicio(e=> e.part === 'Tríceps', true);
+    if(oc){
+      // face pull (ombro posterior) ou remada: puxar no lugar de empurrar repetido
+      const catOmbro = (banco || []).find(c=> c.name === 'Ombro');
+      const facePull = catOmbro && catOmbro.items.find(it=> /face pull/i.test(it.name) &&
+        mt34EquipCompativel(it, op.equip || 'academia', op.podeFazerCom, op.equipList));
+      const alt = facePull ? Object.assign({ part: 'Ombro' }, facePull)
+        : (()=>{ const cat = (banco || []).find(c=> c.name === 'Costas');
+            const it = cat && cat.items.find(x=> /remada/i.test(x.name) &&
+              mt34EquipCompativel(x, op.equip || 'academia', op.podeFazerCom, op.equipList));
+            return it ? Object.assign({ part: 'Costas' }, it) : null; })();
+      const p = monta(oc, alt, `Seu plano empurra mais do que puxa (${d.razaoEmpurrarPuxar.toFixed(2).replace('.', ',')}×). Trocar um exercício repetido de empurrar por um de puxar ajuda postura e ombro, sem mudar séries nem tempo.`);
+      if(p) return p;
+    }
+  }
+  if(d.zerados.includes('obliquos')){
+    const oc = achaExercicio(e=> e.part === 'Core' && op.papelDe(e).id === 'flexao', true);
+    if(oc){
+      const alt = mt34Alternativa(oc.e, banco, Object.assign({}, op, { papeis: ['rotacao'] }));
+      const p = monta(oc, alt, 'Os oblíquos (lateral do abdômen) não entram no seu plano atual. Trocar o segundo exercício de abdômen por um de rotação cobre esse músculo sem aumentar o treino.');
+      if(p) return p;
+    }
+  }
+  return null;
+}
+const MT34E = { contexto: mt34Contexto, fichaAdutora: MT34_FICHA_ADUTORA,
+  alternativa: mt34Alternativa, ajustarDia: mt34AjustarDia,
+  diagnostico: mt34Diagnostico, propostaEquilibrio: mt34PropostaEquilibrio,
+  equipCompativel: mt34EquipCompativel };
+if(typeof module !== 'undefined' && module.exports) module.exports = MT34E;
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
+
+  // P1a: ênfase/movimento completos via mmMusculosDe (ficha do mapa e do exercício)
+  if(typeof window.mmMusculosDe === 'function'){
+    const _mm = window.mmMusculosDe;
+    window.mmMusculosDe = function(ex){
+      const r = _mm.apply(this, arguments) || { prim: [], sec: [], est: [] };
+      try{
+        const c = mt34Contexto(ex && ex.name, ex && ex.sub, ex && ex.part);
+        if(!r.enf) r.enf = c.enf;
+        if(!r.mov) r.mov = c.mov;
+      }catch(e){}
+      return r;
+    };
+  }
+  // P1b: ficha própria da Cadeira Adutora (era a única genérica)
+  if(typeof window.fichaExercicio === 'function'){
+    const _f = window.fichaExercicio;
+    window.fichaExercicio = function(ex, grupo){
+      if(/cadeira adutora/i.test((ex && ex.name) || '')) return MT34_FICHA_ADUTORA;
+      return _f.apply(this, arguments);
+    };
+  }
+  // P1c: papel da abdutora é abdução (glúteo médio), não adução
+  if(typeof window.exPapel === 'function'){
+    const _p = window.exPapel;
+    window.exPapel = function(ex, grupo){
+      if(/abdutora|abdução lateral|concha/i.test((ex && ex.name) || '')) return { id: 'abducao', tier: 'acessorio' };
+      return _p.apply(this, arguments);
+    };
+  }
+  // P1d: sub de exibição enriquecido na Biblioteca + contexto na ficha
+  if(typeof mtGancho === 'function'){
+    mtGancho('renderLibrary', { depois(){
+      document.querySelectorAll('.lx-item').forEach(item=>{
+        const nomeEl = item.querySelector('.lx-name'), subEl = item.querySelector('.lx-sub');
+        if(!nomeEl || !subEl) return;
+        const c = mt34Contexto(nomeEl.textContent.trim(), subEl.textContent.trim(), '');
+        if(c.subExibicao) subEl.textContent = c.subExibicao;
+      });
+    }});
+    mtGancho('openExerciseSheet', { depois(name){
+      try{
+        const mi = document.getElementById('modal-inner');
+        if(!mi || mi.querySelector('.mt34-contexto')) return;
+        const achado = typeof exPorNome === 'function' ? exPorNome(name) : null;
+        const ex = achado ? achado.ex : { name };
+        const c = mt34Contexto(name, ex.sub, achado && achado.grupo);
+        const papel = achado && typeof exPapel === 'function' ? exPapel(ex, achado.grupo).id : '';
+        const papelLbl = { press:'empurrar principal', inclinado:'empurrar inclinado', crucifixo:'isolador de peito',
+          puxada:'puxada principal', remada:'remada principal', terra:'dobradiça pesada', desenvolvimento:'empurrar acima da cabeça',
+          lateral:'isolador lateral', posterior:'posterior (isolador)', agachar:'agachar principal', dobradica:'dobradiça de quadril',
+          unilateral:'unilateral de perna', quadriceps:'isolador de quadríceps',
+          flexao:'flexão de tronco', rotacao:'rotação de tronco', estabilidade:'estabilidade de core' }[papel] || papel;
+        const sec = mi.querySelector('.ex-sec');
+        if(sec) sec.insertAdjacentHTML('afterend',
+          `<div class="ex-sec mt34-contexto"><h4>Contexto no treino</h4>
+             <p><b>Movimento:</b> ${esc(c.mov)} · <b>Ênfase:</b> ${esc(c.enf)}${papelLbl ? ` · <b>Papel no dia:</b> ${esc(papelLbl)}` : ''}</p></div>`);
+      }catch(e){}
+    }});
+  }
+
+  // P2: flag em plano novo/regenerado pelo aluno; ajuste só com a flag
+  const opcoes = (setup, opts)=> ({
+    equip: (setup && setup.equip) || 'academia', equipList: setup && setup.equipList,
+    level: (setup && setup.level) || 'iniciante',
+    usadosSemana: opts && opts.usadosSemana, indice: (opts && opts.indice) || 0,
+    semanaPar: typeof semanaLocalId === 'function' ? semanaLocalId() % 2 === 0 : true,
+    slugDe: n => (typeof slug === 'function' ? slug(n) : String(n).toLowerCase()),
+    papelDe: e => (typeof exPapel === 'function' ? exPapel(e, e.part) : { id: 'outro' }),
+    podeFazerCom: typeof podeFazerCom === 'function' ? podeFazerCom : null
+  });
+  if(typeof window.generatePlan === 'function'){
+    const _g = window.generatePlan;
+    window.generatePlan = function(module, setup){
+      if(module === 'lift' && setup) setup.rc34Treino = true;
+      return _g.apply(this, arguments);
+    };
+  }
+  if(typeof window.buildLiftExercises === 'function'){
+    const _b = window.buildLiftExercises;
+    window.buildLiftExercises = function(parts, setup, opts){
+      const lista = _b.apply(this, arguments);
+      if(!setup || !setup.rc34Treino || typeof EX_BANK === 'undefined') return lista;
+      try{ return mt34AjustarDia(lista, EX_BANK, opcoes(setup, opts)); }
+      catch(e){ console.log('RC34 treinos (ajuste):', e); return lista; }
+    };
+  }
+
+  // P3: cartão de proposta de equilíbrio no topo do treino (aceitar/recusar)
+  function propostaAtual(){
+    try{
+      const mod = state.modules && state.modules.lift;
+      if(!mod || !mod.plan || !Array.isArray(mod.plan.workouts) || typeof EX_BANK === 'undefined') return null;
+      const ate = state.rc34EquilibrioAte || 0;
+      if(Date.now() < ate) return null;
+      return mt34PropostaEquilibrio(mod.plan.workouts, EX_BANK, Object.assign(
+        opcoes(mod.setup, {}), { musculosDe: e => mmMusculosDe(e) }));
+    }catch(e){ return null; }
+  }
+  if(typeof mtGancho === 'function') mtGancho('renderSessions', { depois(){
+    try{
+      const slot = document.getElementById('session-detail-slot');
+      if(!slot || document.getElementById('mt34-equilibrio')) return;
+      const p = propostaAtual();
+      if(!p) return;
+      window.__mt34Proposta = p;
+      slot.insertAdjacentHTML('afterbegin',
+        `<div class="mt34-proposta" id="mt34-equilibrio">
+           <b>Equilíbrio do plano</b>
+           <p>${esc(p.motivo)}</p>
+           <p>Troca proposta: <b>${esc(p.deNome)}</b> → <b>${esc(p.paraNome)}</b> (mesmas séries e descanso). Nada muda sem você aceitar.</p>
+           <div class="mt34-proposta-acoes">
+             <button type="button" class="btn btn-primary" onclick="mt34AceitarEquilibrio()">Aceitar troca</button>
+             <button type="button" class="btn btn-ghost" onclick="mt34RecusarEquilibrio()">Agora não</button>
+           </div>
+         </div>`);
+    }catch(e){ console.log('RC34 equilíbrio:', e); }
+  }});
+  window.mt34AceitarEquilibrio = function(){
+    const p = window.__mt34Proposta; if(!p) return;
+    try{
+      const mod = state.modules.lift;
+      const w = mod.plan.workouts[p.workoutIdx];
+      const atual = w && w.exercises[p.exIdx];
+      if(!atual || atual.id !== p.deId){ if(typeof toast === 'function') toast('O plano mudou; proposta refeita na próxima abertura.'); return; }
+      w.exercises[p.exIdx] = Object.assign({}, atual, {
+        id: p.paraId, name: p.paraNome, sub: p.paraSub, part: p.paraPart, equip: p.paraEquip, unit: 'reps' });
+      if(mod.setup) mod.setup.rc34Treino = true;      // aceite liga o anti-repetição/rodízio
+      state.rc34EquilibrioAte = Date.now() + 14 * 86400000;
+      if(typeof saveData === 'function') saveData();
+      if(typeof toast === 'function') toast('✅ Troca aplicada: ' + p.paraNome + ' no lugar de ' + p.deNome + '.');
+      if(typeof renderSessions === 'function') renderSessions();
+    }catch(e){ console.log('RC34 equilíbrio (aceite):', e); }
+  };
+  window.mt34RecusarEquilibrio = function(){
+    state.rc34EquilibrioAte = Date.now() + 14 * 86400000;
+    if(typeof saveData === 'function') saveData();
+    const el = document.getElementById('mt34-equilibrio');
+    if(el) el.remove();
+    if(typeof toast === 'function') toast('Tudo bem — não proponho de novo por 14 dias.');
+  };
+  Object.assign(window, { mt34DiagnosticoPlano: ()=>{
+    const mod = state.modules && state.modules.lift;
+    return mod && mod.plan ? mt34Diagnostico(mod.plan.workouts, e => mmMusculosDe(e)) : null;
+  }});
 })();

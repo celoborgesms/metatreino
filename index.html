@@ -3009,6 +3009,66 @@ html[data-theme="natal"]{--t-rc:22px;--t-rb:14px;--card-bg:linear-gradient(180de
 [data-theme="anonovo"]{ --run:#a9b8ff; }                                       /* corrida lavanda: separada do dourado */
 html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-color:var(--border-strong,var(--border))}
 </style>
+<style id="rc34">
+/* RC34 — mapa 360, falhas/substituição, prontidão refeita, vídeos/adm, treinos.
+   Só acréscimo no fim do head; temas claro/escuro usam as variáveis do app. */
+/* item 1: palco 360 (3 camadas sobrepostas, sem flash) */
+.mm34-palco{position:relative;display:flex;justify-content:center;touch-action:pan-y;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.mm34-palco:active{cursor:grabbing}
+.mm34-camada{position:absolute;inset:0;display:flex;justify-content:center;pointer-events:none;will-change:opacity,transform}
+.mm34-camada:first-child{position:relative}
+.mm34-camada .mm-svg{height:min(56vh,480px);width:auto;max-width:100%}
+.mm34-camada .mm-m{pointer-events:none}
+.mm-svg .mm-m.mm34-bloq{fill-opacity:.35!important;stroke-opacity:.4;filter:grayscale(1);cursor:not-allowed}
+.mm-svg .mm-m.mm34-deixou{stroke:#f5a623!important;stroke-width:2.2;stroke-dasharray:5 3}
+.mm-svg .mm-m.mm34-sub{fill:transparent;stroke:none}
+.mm34-giro{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0 2px}
+#mm-jan .mm-vistas{width:auto;max-width:100%;background:transparent;padding:0}
+#mm-jan .mm-vistas button.mm34-seta{width:44px;height:44px;min-width:44px;padding:0 0 4px;border-radius:50%;border:1px solid var(--border);background:var(--card,var(--surface,#222));color:var(--text);font-size:28px;line-height:1;letter-spacing:0;cursor:pointer}
+#mm-jan .mm-vistas button.mm34-seta:active{transform:scale(.96)}
+.mm34-rotulo{min-width:104px;text-align:center;font-size:13px;font-weight:700;color:var(--text)}
+.mm34-dica{flex-basis:100%;text-align:center;font-size:11.5px;color:var(--text-mute)}
+.mm34-lg-bloq{background:#9aa3b2;opacity:.45}
+.mm34-lg-deixou{background:transparent;border:2px dashed #f5a623;box-sizing:border-box}
+.mm-chip.mm34-chip-deixou{border-color:#f5a623;color:#f5a623}
+.mm34-deixou-lista{margin:4px 0 0 18px;padding:0;font-size:13px;line-height:1.5}
+/* item 2/7: motivos, proposta de troca e de equilíbrio */
+.mt34-motivos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.mt34-motivos .btn{min-height:48px;white-space:normal;line-height:1.25}
+@media (max-width:340px){.mt34-motivos{grid-template-columns:1fr}}
+.mt34-proposta{margin:0 0 12px;padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--card,var(--surface,#222));color:var(--text)}
+.mt34-proposta p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:var(--text-dim);overflow-wrap:break-word}
+.mt34-proposta-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mt34-proposta-acoes .btn{flex:1 1 140px;min-height:44px}
+.mt34-pulado-selo{vertical-align:middle}
+/* item 3: prontidão em grid, sem absoluto, fonte em rem (fonte ampliada ok) */
+.pt34{display:grid;gap:.5rem;min-width:0}
+.pt34-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.625rem;min-width:0}
+.pt34-ponto{width:.75rem;height:.75rem;border-radius:50%;box-shadow:0 0 0 4px rgba(127,127,127,.14)}
+.pt34-titulos{min-width:0}
+.pt34-titulos small{display:block;font-size:.6875rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);overflow-wrap:break-word}
+.pt34-titulos b{display:block;font-size:.9375rem;line-height:1.3;color:var(--text-strong,var(--text));overflow-wrap:break-word}
+.pt34-nivel{font-size:.75rem;font-weight:800;line-height:1.2;padding:.3rem .6rem;border-radius:99px;color:var(--pt34-cor);border:1px solid var(--pt34-cor);text-align:center;overflow-wrap:break-word}
+.pt34-txt{margin:0;font-size:.8125rem;line-height:1.5;color:var(--text-dim);overflow-wrap:break-word}
+.pt34-det summary{font-size:.8125rem;font-weight:700;color:var(--primary);cursor:pointer;min-height:2rem;display:flex;align-items:center}
+.pt34-det ul{margin:.25rem 0 0 1.125rem;padding:0;font-size:.8125rem;line-height:1.55;color:var(--text);overflow-wrap:break-word}
+.pt34-nota{margin:.5rem 0 0;font-size:.75rem;line-height:1.45;color:var(--text-mute);overflow-wrap:break-word}
+@media (max-width:340px){.pt34-cab{grid-template-columns:auto minmax(0,1fr)}.pt34-nivel{grid-column:2;justify-self:start}}
+/* itens 5-6: busca do painel adm, selo automático, busca na ficha */
+.mt34-adm-barra{display:grid;gap:8px;margin:10px 0}
+.mt34-adm-barra .input{width:100%;min-width:0}
+.mt34-adm-check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);min-height:36px}
+.mt34-adm-conta{font-size:12px;color:var(--text-mute)}
+.mt34-adm-chave{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.mt34-adm-chave span{grid-column:1/-1;font-size:12px;line-height:1.45;color:var(--text-mute);overflow-wrap:break-word}
+.mt34-auto-selo{font-size:10.5px;font-weight:800;color:#f5a623;border:1px solid #f5a623;border-radius:99px;padding:1px 7px;vertical-align:middle}
+.mt34-auto-acoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--text-dim)}
+.mt34-auto-acoes span{flex:1 1 160px;min-width:0;overflow-wrap:break-word}
+.mt34-auto-acoes .btn{padding:8px 12px;font-size:12px;min-height:38px}
+.mt34-busca-auto{margin-top:10px;font-size:12.5px;color:var(--text-mute)}
+.mt34-contexto p{overflow-wrap:break-word}
+@media (prefers-reduced-motion:reduce){.mm34-seta:active{transform:none}}
+</style>
 </head>
 <body>
 <div id="app-deco" aria-hidden="true"></div>
@@ -3928,7 +3988,7 @@ html.tema-claro .card,html.tema-claro .week,html.tema-claro .list-row{border-col
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 33</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 34</span>
     </div>
   </div>
 </div>
@@ -4026,8 +4086,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.33"></script>
-<script src="./app-plus.js?v=2027-rc.33"></script>
+<script src="./app.js?v=2027-rc.34"></script>
+<script src="./app-plus.js?v=2027-rc.34"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga

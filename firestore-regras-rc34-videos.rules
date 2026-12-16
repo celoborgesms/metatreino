@@ -1,0 +1,28 @@
+// ============================================================================
+// RC34 — regra SEPARADA para os vídeos automáticos (item 5).
+// NÃO foi publicada por esta entrega. Para ativar a gravação compartilhada:
+// Firebase Console → Firestore → Regras → cole o bloco abaixo DENTRO do
+// match /databases/{database}/documents { ... } existente, junto dos outros
+// match, e publique. Sem isso, o vídeo automático fica só no cache do
+// aparelho de quem buscou (o app continua funcionando, com a busca manual).
+//
+// O que a regra permite:
+// - aluno logado LÊ os automáticos;
+// - aluno logado CRIA um automático (só os campos esperados, marcado
+//   automatico:true, videoId de 11 caracteres);
+// - aluno NÃO altera nem apaga; quem aprova/remove/troca é o admin
+//   (aprovar copia para videosExercicios, que já é só-admin nas regras atuais).
+// Pressupõe as funções signedIn() e isAdmin() já existentes nas regras do app.
+// ============================================================================
+
+    match /videosAutomaticos/{exercicioDoc} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.automatico == true
+        && request.resource.data.videoId is string
+        && request.resource.data.videoId.size() == 11
+        && request.resource.data.keys().hasOnly(
+             ['nome', 'videoId', 'titulo', 'canal', 'inscritos',
+              'duracaoSeg', 'pontos', 'automatico', 'criadoEm']);
+      allow update, delete: if isAdmin();
+    }
