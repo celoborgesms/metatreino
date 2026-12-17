@@ -48,17 +48,17 @@ const cfg353 = fs.readFileSync(base + '999999-rc353-treinador-silencioso.js', 'u
 const cfg355 = fs.readFileSync(base + '999999-rc355-graficos-perfil-semana-videos.js', 'utf8');
 const cfg359 = fs.readFileSync(base + '999999-rc359-ficha-avisos.js', 'utf8');
 conf('RC35.3 normaliza menu e título para Notificações',
-  /<b>Notificações<\\/b>/.test(cfg353) &&
-  /cfgTitulo[^\\n]*Avisos do treino[^\\n]*Notificações/.test(cfg353));
+  /<b>Notificações<\/b>/.test(cfg353) &&
+  /cfgTitulo[^\n]*Avisos do treino[^\n]*Notificações/.test(cfg353));
 conf('RC35.3 abre as preferências atuais de notificações',
-  /personaRow\\.setAttribute\\('onclick', 'mt359ConfigNotificacoes\\(\\)'\\)/.test(cfg353));
+  /personaRow\.setAttribute\('onclick', 'mt359ConfigNotificacoes\(\)'\)/.test(cfg353));
 conf('RC35.5 não reintroduz o rótulo Avisos do treino na categoria',
-  /s\\.t = 'Notificações'/.test(cfg355) &&
-  /replace\\(/.test(cfg355) &&
-  !/t\\.replace\\(\\/Meta Assistente\\/g, 'Avisos do treino'/.test(cfg355));
+  /s\.t = 'Notificações'/.test(cfg355) &&
+  /replace\(/.test(cfg355) &&
+  !/t\.replace\(\/Meta Assistente\/g, 'Avisos do treino'/.test(cfg355));
 conf('RC35.9 mantém Notificações como rótulo canônico',
-  /el\\.innerHTML = '<b>Notificações<\\/b>/.test(cfg359) &&
-  /el\\.textContent = 'Notificações'/.test(cfg359));
+  /el\.innerHTML = '<b>Notificações<\/b>/.test(cfg359) &&
+  /el\.textContent = 'Notificações'/.test(cfg359));
 
 console.log(`RC35.3 lógica: ${ok} ok / ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);
