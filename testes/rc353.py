@@ -170,13 +170,14 @@ async def main():
           })()""", 0))
           await pg.clock.run_for(1000)
         perfil = rotulos[rotulos.length - 1]
-        estavel = rotulos.every(x => x.menu === rotulos[0].menu && x.sec === rotulos[0].sec
-          && x.titulo === rotulos[0].titulo && x.persona === rotulos[0].persona)
+        estavel = all(x['menu'] == rotulos[0]['menu'] and x['sec'] == rotulos[0]['sec']
+                       and x['titulo'] == rotulos[0]['titulo'] and x['persona'] == rotulos[0]['persona']
+                       for x in rotulos)
         conf('perfil/configuração mantém rótulo e atalho estáveis por 6 amostras', estavel
-             and perfil && perfil.aviso && /Notificações/.test(perfil.menu)
-             and /Notificações/.test(perfil.sec) and /Notificações/.test(perfil.titulo)
-             and /mt359ConfigNotificacoes/.test(perfil.persona)
-             and !perfil.pessoa && !perfil.fab, { rotulos, estavel })
+             and perfil and perfil['aviso'] and 'Notificações' in perfil['menu']
+             and 'Notificações' in perfil['sec'] and 'Notificações' in perfil['titulo']
+             and 'mt359ConfigNotificacoes' in perfil['persona']
+             and not perfil['pessoa'] and not perfil['fab'], { 'rotulos': rotulos, 'estavel': estavel })
         await js(pg, "mt359ConfigNotificacoes(); 1", 700)
         cfg = await js(pg, "document.getElementById('modal-inner').innerText")
         conf('preferências de notificações sem persona', 'Notificações' in cfg
