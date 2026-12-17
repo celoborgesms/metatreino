@@ -1,0 +1,145 @@
+// =====================================================================================================
+// MetaTreino RC 19 — Regras do Firestore para os CUPONS PROMOCIONAIS (bloco para ACRESCENTAR)
+// -----------------------------------------------------------------------------------------------------
+// COMO USAR (Console do Firebase › Firestore › Regras):
+//  1. NÃO apague nada das suas regras atuais. Cole as FUNÇÕES abaixo dentro de
+//     "match /databases/{database}/documents {", junto das outras funções.
+//  2. Cole os blocos "match /cuponsPromo/..." e "match /usuariosAutorizados/{email}" (o segundo é um bloco
+//     ADICIONAL: no Firestore, quando dois blocos pegam o mesmo documento, basta UM permitir — o seu bloco
+//     atual de usuariosAutorizados continua valendo igual, este só acrescenta o caso do cupom promocional).
+//  3. Em cpAdmin(), troque COLOQUE_AQUI_O_EMAIL_PRINCIPAL pelo e-mail da conta principal (minúsculo) — ou, se
+//     as suas regras já têm uma função de administrador (ex.: isAdmin()), use ela no lugar de cpAdmin().
+//  4. Publique. Teste no Simulador de regras ou no emulador (testes/rc19-regras-cupons.emulador.test.js).
+//
+// O QUE ESTAS REGRAS GARANTEM (mesmo que alguém altere o JavaScript do app):
+//  • só administrador cria, lista, edita, cancela, arquiva ou apaga cupom promocional e vê quem usou;
+//  • aluno só consegue usar um cupom numa gravação ÚNICA com 3 partes: contador +1, registro de uso com o
+//    PRÓPRIO e-mail verificado (vem do token de login, não do app) e o Premium na PRÓPRIA conta;
+//  • cada e-mail usa o mesmo código uma vez (o registro usos/{email} não pode existir antes e nunca é
+//    alterado/apagado); limite de pessoas, início, encerramento e status são conferidos pela hora do servidor;
+//  • duas pessoas ao mesmo tempo: o contador precisa ir de N para N+1 exatamente; a segunda gravação é
+//    refeita pelo SDK com o valor novo (e recusada se o limite acabou);
+//  • o prazo do Premium nunca passa de "prazo atual (ou agora) + dias do cupom" (+5 min de folga de relógio);
+//  • quem tem Premium sem prazo, conta bloqueada ou conta criada pelo treinador (@aluno.metatreino.app) não usa.
+// =====================================================================================================
+
+    // ---------- funções (RC 19 — cupons promocionais) ----------
+    function cpLogado() {
+      return request.auth != null && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function cpEmail() { return request.auth.token.email.lower(); }
+    function cpAdmin() {
+      return cpLogado() && (
+        cpEmail() == 'COLOQUE_AQUI_O_EMAIL_PRINCIPAL'
+        || (exists(/databases/$(database)/documents/admins/$(cpEmail()))
+            && get(/databases/$(database)/documents/admins/$(cpEmail())).data.get('ativo', false) == true));
+    }
+    function cpCupom(cod) { return /databases/$(database)/documents/cuponsPromo/$(cod); }
+    function cpUso(cod, email) { return /databases/$(database)/documents/cuponsPromo/$(cod)/usos/$(email); }
+    function cpConta(email) { return /databases/$(database)/documents/usuariosAutorizados/$(email); }
+    function cpAgora() { return request.time.toMillis(); }
+    // cupom aceita uso agora? (c = dados do cupom ANTES desta gravação)
+    function cpValido(c) {
+      return c.status == 'ativo'
+        && cpAgora() >= c.inicio
+        && (c.fim == null || cpAgora() <= c.fim);
+    }
+    function cpMs(v) { return v is int ? v : (v is float ? int(v) : (v is timestamp ? v.toMillis() : 0)); }
+    // prazo atual da conta (igual ao app): maior entre agora, Premium com prazo e fim do teste de 30 dias
+    function cpBase(a) {
+      let agora = cpAgora();
+      let prem = (a.get('plano', '') == 'premium' && a.get('premiumAte', null) != null) ? cpMs(a.premiumAte) : 0;
+      let ini = a.get('testeInicio', null) != null ? cpMs(a.testeInicio) : (a.get('addedAt', null) != null ? cpMs(a.addedAt) : 0);
+      let teste = (a.get('plano', '') == 'teste' && ini > 0) ? ini + 30 * 86400000 : 0;
+      let m1 = prem > agora ? prem : agora;
+      return teste > m1 ? teste : m1;
+    }
+    // conta que NÃO pode usar cupom: Premium sem prazo (inclui o formato antigo active/expiresAt) ou bloqueada
+    function cpContaImpede(a) {
+      return a.get('bloqueado', false) == true
+        || (a.get('plano', '') == 'premium' && a.get('premiumAte', null) == null)
+        || (a.get('plano', null) == null && a.get('active', false) == true && a.get('expiresAt', null) == null);
+    }
+    // o Premium gravado na conta está certo para este cupom? (a = conta ANTES; vale para criar e atualizar)
+    function cpBeneficioOk(email, a) {
+      let cod = request.resource.data.cupomPromo;
+      let c = get(cpCupom(cod)).data;
+      return cod is string
+        && request.resource.data.plano == 'premium'
+        && request.resource.data.cupomPromoEm == request.time
+        && request.resource.data.premiumAte is int
+        && request.resource.data.premiumAte > cpAgora()
+        && request.resource.data.premiumAte <= cpBase(a) + c.dias * 86400000 + 300000
+        && !exists(cpUso(cod, email))
+        && existsAfter(cpUso(cod, email))
+        && !cpContaImpede(a)
+        && !email.matches('.*@aluno[.]metatreino[.]app$');
+    }
+
+    // ---------- cupons promocionais ----------
+    match /cuponsPromo/{cod} {
+      // aluno logado consegue LER UM cupom pelo código (não há dado de aluno nele); listar, só administrador
+      allow get: if cpLogado();
+      allow list: if cpAdmin();
+      allow create: if cpAdmin()
+        && cod.matches('^[A-Z0-9]{3,20}$')
+        && request.resource.data.keys().hasOnly(['codigo', 'dias', 'limite', 'usos', 'inicio', 'fim', 'status', 'criadoEm'])
+        && request.resource.data.codigo == cod
+        && request.resource.data.dias is int && request.resource.data.dias >= 1 && request.resource.data.dias <= 365
+        && (request.resource.data.limite == null || (request.resource.data.limite is int && request.resource.data.limite >= 1 && request.resource.data.limite <= 100000))
+        && request.resource.data.usos == 0
+        && request.resource.data.inicio is int
+        && (request.resource.data.fim == null || (request.resource.data.fim is int && request.resource.data.fim > request.resource.data.inicio))
+        && request.resource.data.status == 'ativo'
+        && request.resource.data.criadoEm == request.time;
+      // administrador: cancelar / reativar / arquivar (exclusão lógica) / mudar encerramento e limite.
+      // Nunca mexe no contador, nos dias, no início nem no código; arquivado não volta.
+      allow update: if (cpAdmin()
+          && resource.data.status != 'arquivado'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'fim', 'limite', 'atualizadoEm', 'arquivadoEm'])
+          && request.resource.data.status in ['ativo', 'cancelado', 'arquivado']
+          && (request.resource.data.fim == null || (request.resource.data.fim is int && request.resource.data.fim > resource.data.inicio))
+          && (request.resource.data.limite == null || (request.resource.data.limite is int && request.resource.data.limite >= resource.data.usos && request.resource.data.limite <= 100000)))
+        // aluno: só o contador, +1, junto com o próprio registro de uso
+        || (cpLogado()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usos'])
+          && request.resource.data.usos == resource.data.usos + 1
+          && cpValido(resource.data)
+          && (resource.data.limite == null || request.resource.data.usos <= resource.data.limite)
+          && !exists(cpUso(cod, cpEmail()))
+          && existsAfter(cpUso(cod, cpEmail()))
+          && getAfter(cpConta(cpEmail())).data.get('cupomPromo', '') == cod);
+      // apagar de verdade só cupom que ninguém usou (com usos, o app arquiva)
+      allow delete: if cpAdmin() && resource.data.usos == 0;
+
+      match /usos/{email} {
+        allow get: if cpAdmin() || (cpLogado() && email == cpEmail());
+        allow list: if cpAdmin();
+        allow create: if cpLogado()
+          && email == cpEmail()
+          && request.resource.data.keys().hasOnly(['email', 'uid', 'codigo', 'dias', 'premiumAte', 'em'])
+          && request.resource.data.email == email
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.codigo == cod
+          && request.resource.data.dias == get(cpCupom(cod)).data.dias
+          && request.resource.data.em == request.time
+          && cpValido(get(cpCupom(cod)).data)
+          && getAfter(cpCupom(cod)).data.usos == get(cpCupom(cod)).data.usos + 1
+          && getAfter(cpConta(email)).data.get('cupomPromo', '') == cod
+          && getAfter(cpConta(email)).data.premiumAte == request.resource.data.premiumAte;
+        // registro de uso é permanente: ninguém altera nem apaga pelo app
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- bloco ADICIONAL para usuariosAutorizados (o seu bloco atual continua igual) ----------
+    match /usuariosAutorizados/{email} {
+      allow update: if cpLogado() && email == cpEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plano', 'premiumAte', 'cupomPromo', 'cupomPromoEm'])
+        && cpBeneficioOk(email, resource.data);
+      allow create: if cpLogado() && email == cpEmail()
+        && request.resource.data.keys().hasOnly(['name', 'plano', 'premiumAte', 'cupomPromo', 'cupomPromoEm'])
+        && (request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 60)
+        && cpBeneficioOk(email, {});
+    }

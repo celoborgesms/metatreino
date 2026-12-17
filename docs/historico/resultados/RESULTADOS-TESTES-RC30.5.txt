@@ -1,0 +1,28 @@
+MetaTreino 2027 RC 30.5 — página de apresentação metatreino.app/conheca (dezembro de 2026)
+
+ONDE RODOU: Chrome sem tela (Playwright), site montado localmente; Firebase SIMULADO nos testes do app;
+resposta do Firestore (config/contato) SIMULADA no teste de contato da página.
+NÃO RODOU: celular real, Firebase real, Google Fonts (bloqueado no ambiente), prévia real do WhatsApp.
+
+BATERIA NOVA — testes/conheca.py ........ 33 ok / 0
+  R1–R5 9 tamanhos (360–1920 px): sem rolagem lateral, imagens ok, toque ≥ 40 px, texto ≥ 12 px, sem erros
+  L1–L5 âncoras, botões de cadastro → app, texto público sem nomes técnicos/versões/lojas/depoimentos,
+        sem Alimentação e sem sazonais, "30 dias" vindo da configuração
+  P1–P8 publicado: só Básico + Premium Mensal R$ 29,99; exemplo (só no teste): trimestral 79,90 → 26,63/mês,
+        economia 10,07 (11%); anual 299,00 → 24,92/mês, economia 60,88 (17%), "Mais vantajoso"; pacote sem
+        valor some; WhatsApp do config com mensagem do plano; contato do Painel Admin; e-mail reserva;
+        Comunidade só quando ligada
+  D1–D7 galeria (toque e teclado), simulação Android e iPhone, ícone = o que o celular instala, menu, perguntas,
+        iPhone abre no passo a passo do iPhone
+  A1–A3 estrutura de títulos, alt, nomes de botões, pt-BR, contraste AA, reduzir movimento
+  S1–S3 SEO/OG/Twitter/JSON-LD, imagem 1200×630 (87 KB), primeira tela 131 KB
+  V1–V2 com o service worker do app ativo, /conheca abre a página e não entra no cache; app segue abrindo em "/"
+
+BATERIAS DO APP NA 30.5
+  rc304-fotos 30/0 · rc30 51/0 · rc302-config 13/0 · rc301-sessao 10/0 · rc301-nomes 8/0 · rc301-importacao 12/0 ·
+  rc292 78/0 · rc291 64/0 · rc29 82/0 · navegador: 0 páginas largas, 0 janelas falhando, 0 ids repetidos,
+  0 contrastes baixos (3 erros de console = endereços bloqueados no ambiente)
+  A regressão completa das 21 baterias antigas não foi repetida: a única mudança no app é uma linha do
+  service worker (que só desvia /conheca) + o número da versão.
+
+MONTAGEM: python3 fonte/montar.py --versao 30.5 → versões 2027-rc.30.5; --conferir app-plus.js idêntico byte a byte.
