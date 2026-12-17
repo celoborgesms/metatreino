@@ -1,0 +1,75 @@
+name: RC35.12 — validação do treinador silencioso
+
+on:
+  push:
+    branches:
+      - limpeza-treinador-silencioso-rc3512
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar Playwright e Chromium
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Conferir montagem e sintaxe
+        run: |
+          python fonte/montar.py --conferir app-plus.js
+          node --check app.js
+          node --check app-plus.js
+          node --check service-worker.js
+
+      - name: Rodar testes JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arquivo in testes/*.test.js; do
+            echo "== $arquivo =="
+            node "$arquivo"
+          done
+
+      - name: Montar site com Firebase simulado
+        run: python testes/rc18-kit/monta_site.py . /tmp/mt-site
+
+      - name: Executar teste visual e funcional em Chromium
+        shell: bash
+        run: |
+          python -m http.server 8774 --directory /tmp/mt-site > /tmp/mt-http.log 2>&1 &
+          echo $! > /tmp/mt-http.pid
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8774/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          python testes/rc353.py http://127.0.0.1:8774/index.html /tmp/rc353-shots
+
+      - name: Guardar capturas do teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rc353-browser-shots
+          path: /tmp/rc353-shots/
+          if-no-files-found: ignore
