@@ -3403,6 +3403,27 @@ html:not(.mt-desk) .tab-dot{box-shadow:0 0 0 2px var(--bg-2)}
   #scr-sessions .mt3510-ex .ex-acoes .ex-sec{font-size:11.5px!important;padding:8px 1px!important;letter-spacing:-.01em}
 }
 .mt3510-registro h3{margin-bottom:10px;overflow-wrap:break-word}
+/* RC 35.11: boneco legível. A base não é silhueta preta: grafite/cinza com
+   contorno claro nos temas escuros e cinza claro com contorno médio nos
+   claros. Principal continua na cor dele; secundário fica discreto. */
+.mm-jan,.mm-entrada,.mt359-corpo{--mm-corpo:#59616d;--mm-base:#78818d;--mm-linha:#aeb6c2;--mm-cabelo:#343a44}
+html.tema-claro .mm-jan,html.tema-claro .mm-entrada,html.tema-claro .mt359-corpo,
+[data-theme="claro"] .mm-jan,[data-theme="claro"] .mm-entrada,[data-theme="claro"] .mt359-corpo,
+[data-theme="areia"] .mm-jan,[data-theme="areia"] .mm-entrada,[data-theme="areia"] .mt359-corpo{
+  --mm-corpo:#c7ccd4;--mm-base:#d8dde5;--mm-linha:#7d8794;--mm-cabelo:#9aa3af}
+.mt359-corpo .mm-sil,.mt359-corpo .mm-ext,.mt359-corpo .mm-est{fill:var(--mm-corpo);stroke:var(--mm-linha);stroke-width:1}
+.mt359-corpo .mm-cab{fill:var(--mm-cabelo);stroke:var(--mm-linha);stroke-width:.9}
+.mt359-corpo .mm-lin{fill:none;stroke:var(--mm-linha);stroke-width:.7}
+.mt359-corpo .mm-m{fill:var(--mm-base);stroke:var(--mm-linha);stroke-width:.9}
+.mm-svg .mm-m{stroke:var(--mm-linha)}
+.mm-palco.mm-restrito .mm-m.mm-off{fill-opacity:.32!important;stroke-opacity:.55}
+.mt3511-toast{position:fixed;left:50%;bottom:calc(5.25rem + env(safe-area-inset-bottom));z-index:9999;
+  transform:translate(-50%,.75rem);max-width:calc(100vw - 2rem);padding:.7rem 1rem;border-radius:99px;
+  background:var(--bg-2);color:var(--text);border:1px solid var(--border-strong);
+  box-shadow:0 .75rem 2rem rgba(0,0,0,.35);font-size:.9rem;font-weight:800;text-align:center;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;overflow-wrap:break-word}
+.mt3511-toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.mt3511-toast{transition:none}}
 .mt3510-registro .set-row{grid-template-columns:34px 1fr 1fr 40px 34px;gap:8px;padding:8px 0}
 .mt3510-registro .set-row.sem-peso{grid-template-columns:34px 1fr 40px 34px}
 .mt3510-registro .set-in{min-height:0;padding:10px 12px;font-size:14px;border-radius:10px;min-width:0}
@@ -3412,6 +3433,19 @@ html:not(.mt-desk) .tab-dot{box-shadow:0 0 0 2px var(--bg-2)}
   .mt3510-registro .set-row.sem-peso{grid-template-columns:30px 1fr 38px 32px}
   .mt3510-registro .set-row .set-num{width:30px;height:30px}
 }
+/* RC 35.12: overlay invisível nunca intercepta toque/rolagem. Se o timer
+   de remoção congelar com a tela bloqueada, a tela por baixo continua viva.
+   Overlay visível (.on) mantém os cliques normalmente. */
+#building-ov.mt-build:not(.on),#mt-monta-ov:not(.on),#mt-etapas-ov:not(.on),
+.sa-stage:not(.on),.sa-intro:not(.on),.cq-aviso:not(.on),
+#mt-monta-ov.mf-sai,.sa-intro.saindo{pointer-events:none!important}
+html:not(.nr-aberta) body{overflow-y:visible}
+#toast-wrap,.mt3511-toast{pointer-events:none!important}
+.screen.active{pointer-events:auto}
+html:not(.mt-editando) #tabbar:not(.hidden){pointer-events:auto}
+/* dica de progressão do registro: mesmo visual do card-info, sem a classe
+   que a manutenção antiga removia a cada 5 s (ciclo inserir/remover) */
+.card.mt3512-dica{border-color:rgba(56,189,248,0.28);background:linear-gradient(135deg,rgba(56,189,248,0.06),rgba(56,189,248,0.01))}
 </style>
 </head>
 <body>
@@ -4332,7 +4366,7 @@ html:not(.mt-desk) .tab-dot{box-shadow:0 0 0 2px var(--bg-2)}
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.10</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.12</span>
     </div>
   </div>
 </div>
@@ -4430,8 +4464,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.35.10"></script>
-<script src="./app-plus.js?v=2027-rc.35.10"></script>
+<script src="./app.js?v=2027-rc.35.12"></script>
+<script src="./app-plus.js?v=2027-rc.35.12"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
