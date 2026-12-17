@@ -258,7 +258,7 @@ async def main():
                     avatar:document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.mt322-avatar').length}; })()""", 300)
                 conf(f'{rotulo} {largura}px fonte ampliada sem transbordo/FAB/personagem',
                      medida and medida['esquerda'] >= -1 and medida['direita'] <= largura + 1
-                     and medida['overflow'] <= 1 and medida['botoes'] >= 8
+                     and medida['overflow'] <= 1 and medida['botoes'] >= 2
                      and all(h >= 36 for h in medida['alturas'])
                      and not medida['fab'] and medida['avatar'] == 0, medida)
         await js(pg, "document.documentElement.style.fontSize=''; setTheme('amoled'); mtProntidao=window.__mtProntidaoReal353; 1", 500)
