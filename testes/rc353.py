@@ -100,7 +100,7 @@ async def main():
         conf('por quê mostra evidências reais', 'semana leve do ciclo' in porque and '9 e 9/10' in porque, porque)
         await js(pg, "mt353ResumoSemana(); 1", 900)
         resumo = await js(pg, "document.getElementById('modal-inner').innerText")
-        conf('resumo semanal sem chat/persona', 'Resumo da semana' in resumo and 'Aderência' in resumo
+        conf('fechamento semanal sem chat/persona', 'Fechamento da semana' in resumo and 'Aderência' in resumo
              and 'Próximo ajuste' in resumo and 'Meta Assistente' not in resumo, resumo[-1200:])
         await pg.wait_for_timeout(300)
         await pg.screenshot(path=SHOTS + '/rc353-resumo-amoled.png')
