@@ -163,9 +163,10 @@ async def main():
         conf('perfil/configuração com rótulo estável', perfil && perfil['avisos']
              and /Notificações/.test(perfil['rotulo']) and /Notificações/.test(perfil['titulo'])
              and not perfil['persona'] and not perfil['fab'], perfil)
-        await js(pg, "mt353ConfigAvisos(); 1", 700)
+        await js(pg, "mt359ConfigNotificacoes(); 1", 700)
         cfg = await js(pg, "document.getElementById('modal-inner').innerText")
-        conf('configuração de avisos sem persona', 'Avisos do treino' in cfg and 'sem conversa escrita' in cfg
+        conf('preferências de notificações sem persona', 'Notificações' in cfg
+             and all(x in cfg for x in ['Fim do descanso', 'Treino do dia', 'Comunidade', 'Conquistas'])
              and 'personalidade' not in cfg.lower(), cfg)
         await js(pg, "closeModal(); openModal('faq'); 1", 900)
         faq = await js(pg, "document.getElementById('modal-inner').innerText")
