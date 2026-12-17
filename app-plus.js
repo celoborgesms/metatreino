@@ -42689,18 +42689,18 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
       if(/Meta Assistente/i.test(el.textContent)) el.innerHTML = '<b>Desafios e conquistas</b>Metas do mês, medalhas e avisos do treino baseados nos seus registros.';
     });
     document.querySelectorAll('#cfg-menu [data-k="assistente"] .cfg-txt').forEach(el => {
-      el.innerHTML = '<b>Avisos do treino</b><small>avisos curtos e propostas com aceite</small>';
+      el.innerHTML = '<b>Notificações</b><small>avisos de treino, comunidade e conquistas</small>';
     });
-    document.querySelectorAll('#cfg-s-assistente .cfg-t span').forEach(el => { el.textContent = 'Avisos do treino'; });
+    document.querySelectorAll('#cfg-s-assistente .cfg-t span').forEach(el => { el.textContent = 'Notificações'; });
     const cfgTitulo = document.getElementById('cfg-titulo');
-    if(cfgTitulo && /Meta Assistente/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Avisos do treino';
+    if(cfgTitulo && /Meta Assistente/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Notificações';
     document.querySelectorAll('#cfg-menu [data-k="assistente"] svg, #cfg-s-assistente .cfg-t svg').forEach(svg => {
       svg.innerHTML = '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
     });
     const personaRow = document.getElementById('cfg-persona-row');
     if(personaRow){
-      personaRow.setAttribute('onclick', 'mt353ConfigAvisos()');
-      personaRow.innerHTML = '<span aria-hidden="true">◔</span> <span>Avisos do treino</span><span class="cfg-val">›</span>';
+      personaRow.setAttribute('onclick', 'mt359ConfigNotificacoes()');
+      personaRow.innerHTML = '<span aria-hidden="true">◔</span> <span>Notificações</span><span class="cfg-val">›</span>';
     }
     const iniciativa = document.getElementById('cfg-iniciativa-row');
     if(iniciativa) iniciativa.textContent = 'Avisos curtos aparecem no Início e no sino. A comunicação é por botões: aceitar, recusar, desfazer ou informar cansaço, tempo e dor.';
@@ -43906,7 +43906,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
   try{
     if(typeof CFG_SECOES !== 'undefined'){
       const s = CFG_SECOES.find(x => x.k === 'assistente');
-      if(s){ s.t = 'Avisos do treino'; s.d = 'quando avisar e propostas com aceite'; }
+      if(s){ s.t = 'Notificações'; s.d = 'avisos de treino, comunidade e conquistas'; }
     }
   }catch(e){}
   function limparResiduo(raiz){
