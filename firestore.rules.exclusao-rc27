@@ -1,0 +1,30 @@
+// MetaTreino 2027 RC 27.1 — regra NOVA (opcional) para a pesquisa de saída
+// ------------------------------------------------------------------------------------------------
+// Por que existe: a pesquisa "Podemos saber por que você está saindo?" grava uma resposta ANÔNIMA na
+// coleção nova feedbackSaida. Sem esta regra, o Firestore recusa a gravação (regra padrão: nega tudo)
+// — e a exclusão da conta continua funcionando normalmente; só a resposta da pesquisa não fica guardada.
+// A exclusão em si NÃO depende de nenhuma mudança de regra.
+//
+// Como aplicar: Console do Firebase → Firestore Database → Regras. Cole o bloco "match /feedbackSaida/..."
+// abaixo DENTRO de "match /databases/{database}/documents { ... }", junto dos outros blocos. Não apague nada
+// do que já existe. Publique e teste com uma conta de teste (veja ROTEIRO-DE-TESTES.md, item E8).
+//
+// O que a regra permite:
+//   • qualquer pessoa LOGADA cria UMA resposta com exatamente estes 4 campos:
+//     motivo (um dos 8 códigos), comentario (texto até 300 caracteres), mes ("AAAA-MM"), versao (até 30)
+//   • ninguém lê, altera ou apaga pelo app (você lê no Console do Firebase).
+// Riscos: uma pessoa logada poderia criar várias respostas (spam). Impacto: só nesta coleção, sem acesso a
+// dados de ninguém; cada documento tem no máximo ~400 bytes. Se incomodar, é só remover este bloco.
+// Nenhum campo identifica a pessoa (sem uid, e-mail, nome ou horário exato).
+
+    match /feedbackSaida/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['motivo', 'comentario', 'mes', 'versao'])
+        && request.resource.data.keys().hasAll(['motivo', 'comentario', 'mes', 'versao'])
+        && request.resource.data.motivo in ['parou', 'outro-app', 'experiencia', 'funcionalidades',
+                                            'dificuldade', 'nao-quero', 'outro', 'nao-informado']
+        && request.resource.data.comentario is string && request.resource.data.comentario.size() <= 300
+        && request.resource.data.mes is string && request.resource.data.mes.matches('^20[0-9]{2}-[01][0-9]$')
+        && request.resource.data.versao is string && request.resource.data.versao.size() <= 30;
+      allow read, update, delete: if false;
+    }
