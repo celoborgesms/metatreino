@@ -68,3 +68,27 @@ Na auditoria da RC35.12 foi localizado o conflito visual relatado: a camada RC35
 Na branch desta PR, o nome da categoria foi padronizado como “Notificações” nas camadas RC35.3 e RC35.5, alinhado à RC35.9. O atalho abre diretamente `mt359ConfigNotificacoes()`. Os textos do sino e dos avisos contextuais continuam como “Avisos do treino”; não foram removidos nem alterados os motores de treino, recuperação ou notificações.
 
 Foi acrescentada uma verificação de regressão em `testes/rc353.py`, que aguarda mais de 5 segundos e confere se o título permanece estável. A verificação automatizada de navegador ainda precisa ser executada antes de integrar esta branch à `main`.
+
+
+## Separação estrutural do motor RC11
+
+O bloco determinístico RC11 foi extraído de `01-94-legado-extraido-rc28.1.js` para `86-rc11-motor.js`. O arquivo legado deixou de declarar esse motor; a montagem alfabética coloca o módulo novo depois do legado e antes das partes RC18+, mantendo as declarações disponíveis aos consumidores posteriores.
+
+Foram preservados sem alteração funcional:
+- `mtMotor`, `mtMotorRpe`, `mtExtrasEntre` e os cálculos auxiliares;
+- `mtMotorCorrida`, `mtMotorHTML`, `respostaRecuperacao` e `mtMotorHojeHome`;
+- a exportação global usada pelas partes seguintes.
+
+Foram retiradas somente do módulo do motor as pontes exclusivas do chat antigo: registro de resposta em `MA_ANSWERS`, sugestão de conversa, classificação textual de recuperação, `maNudge` proativo e gancho de abertura do chat. Os avisos atuais usam a central RC35.3/RC35.9 e as configurações atuais; não precisam dessas pontes.
+
+O motor continua sendo consumido pela análise de observações/proatividade interna, pela prontidão RC35.2 e pelos cálculos RC35.5. A auditoria ainda identificou outros módulos antigos de conversa e wrappers de compatibilidade em `app.js` e nas partes RC18–RC34; eles foram mantidos porque há referências cruzadas e não foram removidos sem migração e teste próprios.
+
+## Verificações desta revisão
+
+- Montagem local com 70 partes e conferência byte a byte de `app-plus.js`: idêntica.
+- Sintaxe Node de `app.js`, `app-plus.js` e `service-worker.js`: aprovada.
+- 24 testes JavaScript: todos passaram, sem falhas.
+- Teste estático novo `testes/rc11-motor-separacao.test.js`: confirma isolamento, ordem de carregamento e consumidores.
+- Teste de navegador `testes/rc353.py`: atualizado para aguardar 5,5 segundos e verificar o rótulo estável e os quatro interruptores da central de notificações. Não foi executado neste ambiente; precisa ser confirmado em navegador antes de publicar.
+- Nenhuma regra Firebase, dado de aluno, histórico, treino, carga, corrida ou notificação do sistema foi alterada.
+- A branch segue separada da `main`; nenhuma publicação foi feita.
