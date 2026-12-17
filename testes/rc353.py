@@ -74,13 +74,14 @@ async def main():
             personaPreservada:state.prefs.maPersona,
             overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth };
         })()""")
-        conf('versão 35.3 e Home sem FAB/chat/personagem', home and home['versao'] == '2027-rc.35.3'
-             and home['perfil'] == '2027 RC 35.3' and home['card'] and home['sino']
+        conf('versão 35.12 e Home sem FAB/chat/personagem', home and home['versao'] == '2027-rc.35.12'
+             and home['perfil'] == '2027 RC 35.12' and home['card'] and home['sino']
              and not home['fab'] and not home['bubble'] and not home['input'] and not home['thread']
              and home['avatar'] == 0 and not home['conversar'] and home['overflow'] <= 1, home)
-        conf('prontidão guiada por botões e dados antigos preservados', home
-             and 'Ver ajuste' in home['botoes'] and 'Estou cansado' in home['botoes']
-             and 'Pouco tempo' in home['botoes'] and 'Estou com dor' in home['botoes']
+        conf('prontidão RC35.12 mantém orientação e controle do aluno', home
+             and 'Manter cargas — semana leve' in home['cardTexto']
+             and 'semana leve do ciclo' in home['cardTexto']
+             and 'Ajustar hoje' in home['botoes'] and 'Entendi' in home['botoes']
              and home['threadPreservada'] and home['personaPreservada'] == 'direto', home)
         await js(pg, "(()=>{document.getElementById('home-pront').scrollIntoView({block:'center'}); return 1;})()", 500)
         await pg.wait_for_timeout(350)
@@ -91,8 +92,9 @@ async def main():
         central = await js(pg, """(() => ({texto:document.getElementById('modal-inner').innerText,
           avatar:document.querySelectorAll('#modal-inner .vetor-avatar,#modal-inner [data-ma-avatar]').length,
           input:document.querySelectorAll('#modal-inner input,#modal-inner textarea').length}))()""")
-        conf('central neutra sem escrita/personagem', central and 'Avisos do treino' in central['texto']
-             and 'Prontidão de hoje' in central['texto'] and central['avatar'] == 0 and central['input'] == 0, central)
+        conf('central de notificações sem escrita/personagem', central and 'Notificações' in central['texto']
+             and 'Nenhum aviso novo' in central['texto'] and 'Configurar notificações' in central['texto']
+             and central['avatar'] == 0 and central['input'] == 0, central)
         await js(pg, "mt353Porque(); 1", 700)
         porque = await js(pg, "document.getElementById('modal-inner').innerText")
         conf('por quê mostra evidências reais', 'semana leve do ciclo' in porque and '9 e 9/10' in porque, porque)
@@ -136,12 +138,12 @@ async def main():
 
         print('[Treino/proposta e mapa]')
         await js(pg, "goTab('sessions'); renderSessions(); 1", 1400)
-        treino = await js(pg, """(() => ({barra:!!document.getElementById('mt353-treino-barra'),
-          texto:(document.getElementById('mt353-treino-barra')||{}).innerText||'',
+        treino = await js(pg, """(() => ({barraAntiga:!!document.getElementById('mt353-treino-barra'),
+          acoes:!!document.getElementById('mt358-treinos-acoes'),
           fab:!!document.getElementById('ma-fab'),
           avatar:document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.mt322-avatar').length}))()""")
-        conf('treino tem barra guiada sem FAB/personagem', treino and treino['barra']
-             and 'Estou cansado' in treino['texto'] and not treino['fab'] and treino['avatar'] == 0, treino)
+        conf('Treinos usa ações compactas atuais, sem barra antiga/FAB/personagem', treino
+             and not treino['barraAntiga'] and treino['acoes'] and not treino['fab'] and treino['avatar'] == 0, treino)
         await pg.wait_for_timeout(300)
         await pg.screenshot(path=SHOTS + '/rc353-treino-amoled.png')
         await js(pg, "mmAbrir({modo:'livre'}); 1", 1100)
@@ -169,7 +171,7 @@ async def main():
               fab:!!document.getElementById('ma-fab') };
           })()"""))
           await pg.clock.run_for(1000)
-        perfil = rotulos[rotulos.length - 1]
+        perfil = rotulos[len(rotulos) - 1]
         estavel = all(x['menu'] == rotulos[0]['menu'] and x['sec'] == rotulos[0]['sec']
                        and x['titulo'] == rotulos[0]['titulo'] and x['persona'] == rotulos[0]['persona']
                        for x in rotulos)
