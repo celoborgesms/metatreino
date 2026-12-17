@@ -156,7 +156,7 @@ async def main():
         await pg.clock.run_for(2000)  # deixa a primeira normalização RC35.3 acontecer
         rotulos = []
         for _ in range(6):
-          rotulos.append(await js(pg, """(() => {
+          rotulos.append(await pg.evaluate("""(() => {
             const item=document.querySelector('#cfg-menu [data-k="assistente"] .cfg-txt');
             const sec=document.querySelector('#cfg-s-assistente .cfg-t span');
             const titulo=document.getElementById('cfg-titulo');
@@ -167,7 +167,7 @@ async def main():
               persona:persona ? persona.innerText + '|' + persona.getAttribute('onclick') : '',
               aviso:/Notificações/.test(t), pessoa:/Personalidade e iniciativa|Meta Assistente/.test(t),
               fab:!!document.getElementById('ma-fab') };
-          })()""", 0))
+          })()"""))
           await pg.clock.run_for(1000)
         perfil = rotulos[rotulos.length - 1]
         estavel = all(x['menu'] == rotulos[0]['menu'] and x['sec'] == rotulos[0]['sec']
