@@ -584,7 +584,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     });
     document.querySelectorAll('#cfg-s-assistente .cfg-t span').forEach(el => { el.textContent = 'Notificações'; });
     const cfgTitulo = document.getElementById('cfg-titulo');
-    if(cfgTitulo && /Meta Assistente/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Notificações';
+    if(cfgTitulo && /Meta Assistente|Avisos do treino/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Notificações';
     document.querySelectorAll('#cfg-menu [data-k="assistente"] svg, #cfg-s-assistente .cfg-t svg').forEach(svg => {
       svg.innerHTML = '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
     });
