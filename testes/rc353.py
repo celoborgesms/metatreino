@@ -152,17 +152,30 @@ async def main():
 
         print('[Configurações/ajuda sem persona/chat]')
         await js(pg, "goTab('profile'); renderProfile(); pfVista('cfg'); cfgIr('assistente', true); 1", 1400)
-        # RC35.12: a categoria tem nome único; a limpeza periódica não pode alternar o rótulo.
-        await pg.wait_for_timeout(5500)
-        perfil = await js(pg, """(() => { const t=document.body.innerText;
-          const item=document.querySelector('#cfg-menu [data-k="assistente"] .cfg-txt');
-          const titulo=document.getElementById('cfg-titulo');
-          return { avisos:/Notificações/.test(t), rotulo:item ? item.innerText : '',
-            titulo:titulo ? titulo.textContent : '', persona:/Personalidade e iniciativa|Meta Assistente/.test(t),
-            fab:!!document.getElementById('ma-fab')}; })()""")
-        conf('perfil/configuração com rótulo estável', perfil && perfil['avisos']
-             and /Notificações/.test(perfil['rotulo']) and /Notificações/.test(perfil['titulo'])
-             and not perfil['persona'] and not perfil['fab'], perfil)
+        # RC35.12: avança o relógio virtual e amostra durante os dois intervalos (2,5 s e 5 s).
+        rotulos = []
+        for _ in range(6):
+          rotulos.append(await js(pg, """(() => {
+            const item=document.querySelector('#cfg-menu [data-k="assistente"] .cfg-txt');
+            const sec=document.querySelector('#cfg-s-assistente .cfg-t span');
+            const titulo=document.getElementById('cfg-titulo');
+            const persona=document.getElementById('cfg-persona-row');
+            const t=document.body.innerText;
+            return { menu:item ? item.innerText : '', sec:sec ? sec.textContent : '',
+              titulo:titulo ? titulo.textContent : '',
+              persona:persona ? persona.innerText + '|' + persona.getAttribute('onclick') : '',
+              aviso:/Notificações/.test(t), pessoa:/Personalidade e iniciativa|Meta Assistente/.test(t),
+              fab:!!document.getElementById('ma-fab') };
+          })()""", 0))
+          await pg.clock.run_for(1000)
+        perfil = rotulos[rotulos.length - 1]
+        estavel = rotulos.every(x => x.menu === rotulos[0].menu && x.sec === rotulos[0].sec
+          && x.titulo === rotulos[0].titulo && x.persona === rotulos[0].persona)
+        conf('perfil/configuração mantém rótulo e atalho estáveis por 6 amostras', estavel
+             and perfil && perfil.aviso && /Notificações/.test(perfil.menu)
+             and /Notificações/.test(perfil.sec) and /Notificações/.test(perfil.titulo)
+             and /mt359ConfigNotificacoes/.test(perfil.persona)
+             and !perfil.pessoa && !perfil.fab, { rotulos, estavel })
         await js(pg, "mt359ConfigNotificacoes(); 1", 700)
         cfg = await js(pg, "document.getElementById('modal-inner').innerText")
         conf('preferências de notificações sem persona', 'Notificações' in cfg
