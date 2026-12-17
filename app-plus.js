@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 35.5 — app-plus.js
+// MetaTreino 2027 RC 35.7 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.35.5' };
+const MTP = { versao: '2027-rc.35.7' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -44365,4 +44365,5856 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
   }
   const obs = new MutationObserver(() => injetarDiag());
   obs.observe(document.documentElement, { childList:true, subtree:true });
+})();
+// =====================================================================
+// RC 35.6 — correções do teste no aparelho (sobre a 35.5, sem remodelação)
+// Personalizar discreto; sessão com estados explícitos e Encerrar;
+// descanso só com aviso final (sem persistente competindo); organizar
+// equipamentos/dupla nunca move treino feito nem inventa falta;
+// Acesso rápido sem duplicar na engrenagem; cliques no destino certo;
+// configurações sem sair para o Início; menos piscada; diagnóstico de
+// vídeos classificado e em largura total. Nada muda plano/carga sozinho:
+// organizar mostra prévia e só aplica com aceite.
+// =====================================================================
+const MT356 = (function(){
+  // ---- sessão: parado / rodando / pausado / encerrado ----
+  function sessaoEstado(s, encerradaDia, hoje){
+    if(s && s.inicio > 0) return s.pausadoDesde ? 'pausado' : 'rodando';
+    if(encerradaDia && hoje && encerradaDia === hoje) return 'encerrado';
+    return 'parado';
+  }
+  // Só ação explícita do aluno muda o estado. Render, aba, voltar ao app,
+  // abrir exercício e reiniciar nunca ligam/retomam a contagem.
+  function sessaoTransicao(estado, acao){
+    const fica = motivo => ({ estado, permitido:false, motivo });
+    switch(acao){
+      case 'comecar-manual':
+        return estado === 'rodando' || estado === 'pausado'
+          ? fica('ja-existe') : { estado:'rodando', permitido:true, motivo:'manual' };
+      case 'registrar-primeiro':
+        // salvar a primeira série é ação de treino; mas depois de Encerrar,
+        // registrar não religa sozinho (só "Começar agora" religa).
+        if(estado === 'encerrado') return fica('encerrado-nao-religa');
+        return estado === 'parado'
+          ? { estado:'rodando', permitido:true, motivo:'primeiro-registro' } : fica('ja-existe');
+      case 'pausar':
+        return estado === 'rodando'
+          ? { estado:'pausado', permitido:true, motivo:'manual' } : fica('nao-rodando');
+      case 'continuar-manual':
+        return estado === 'pausado'
+          ? { estado:'rodando', permitido:true, motivo:'manual' } : fica('nao-pausado');
+      case 'reiniciar':
+        // zera o relógio mantendo o estado: pausado continua pausado.
+        return (estado === 'rodando' || estado === 'pausado')
+          ? { estado, permitido:true, motivo:'zera-sem-ligar' } : fica('sem-sessao');
+      case 'encerrar':
+        return (estado === 'rodando' || estado === 'pausado')
+          ? { estado:'encerrado', permitido:true, motivo:'manual' } : fica('sem-sessao');
+      default: // render, trocar-aba, voltar-app, abrir-exercicio, minimizar
+        return fica('sem-acao-explicita');
+    }
+  }
+  function sessaoNotifica(estado){ return estado === 'rodando'; }
+
+  // ---- organizar sem mover o passado ----
+  const DIA = 86400000;
+  function diaIdxDe(ts){ const d = new Date(ts).getDay(); return d === 0 ? 7 : d; }
+  function inicioSemana(ts){
+    const d = new Date(ts); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (diaIdxDe(ts) - 1)); return d.getTime();
+  }
+  // Treinos travados: dia que já passou nesta semana, hoje já treinado, ou
+  // treino (k) já concluído em qualquer dia desta semana. Histórico manda.
+  function diasTravados(workouts, history, agora){
+    const ini = inicioSemana(agora), hoje = diaIdxDe(agora);
+    const feitosK = new Set(), diasFeitos = new Set();
+    (history || []).forEach(h => {
+      if(!h || !(+h.at >= ini && +h.at < ini + 7 * DIA)) return;
+      if(h.id != null) feitosK.add(String(h.id));
+      diasFeitos.add(diaIdxDe(+h.at));
+    });
+    return (workouts || []).filter(w =>
+      w && ((+w.dayIdx >= 1 && +w.dayIdx < hoje) ||
+            diasFeitos.has(+w.dayIdx) || feitosK.has(String(w.k))))
+      .map(w => String(w.k != null ? w.k : w.dayIdx));
+  }
+  // Aplica a proposta só no futuro: travado fica no dia (e com os exercícios)
+  // de antes; os demais ocupam os dias restantes na ordem da proposta.
+  function organizarSeguro(antes, proposta, travados){
+    const trav = new Set((travados || []).map(String));
+    const chave = w => String(w.k != null ? w.k : w.dayIdx);
+    const antesPorK = {}; (antes || []).forEach(w => { antesPorK[chave(w)] = w; });
+    const diasLivres = (antes || []).filter(w => !trav.has(chave(w)))
+      .map(w => +w.dayIdx).sort((a, b) => a - b);
+    const livres = (proposta || []).filter(w => !trav.has(chave(w)))
+      .slice().sort((a, b) => (+a.dayIdx) - (+b.dayIdx));
+    const diaNovo = {};
+    livres.forEach((w, i) => { diaNovo[chave(w)] = diasLivres[i]; });
+    const DN = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+    return (proposta || []).map(w => {
+      const k = chave(w), copia = JSON.parse(JSON.stringify(w));
+      if(trav.has(k) && antesPorK[k]){
+        copia.dayIdx = antesPorK[k].dayIdx;
+        copia.dayName = antesPorK[k].dayName;
+        copia.exercises = JSON.parse(JSON.stringify(antesPorK[k].exercises || []));
+      } else if(diaNovo[k] != null){
+        copia.dayIdx = diaNovo[k]; copia.dayName = DN[diaNovo[k]] || copia.dayName;
+      }
+      return copia;
+    }).sort((a, b) => (+a.dayIdx || 9) - (+b.dayIdx || 9));
+  }
+  function mudancasOrganizar(antes, depois){
+    const chave = w => String(w.k != null ? w.k : w.dayIdx);
+    const a = {}; (antes || []).forEach(w => { a[chave(w)] = w; });
+    const out = [];
+    (depois || []).forEach(w => {
+      const o = a[chave(w)]; if(!o) return;
+      if(+o.dayIdx !== +w.dayIdx)
+        out.push({ k:chave(w), nome:w.name || ('Treino ' + chave(w)),
+          de:o.dayName || o.dayIdx, para:w.dayName || w.dayIdx });
+      const exA = (o.exercises || []).map(e => e.id).join('|');
+      const exD = (w.exercises || []).map(e => e.id).join('|');
+      if(exA !== exD) out.push({ k:chave(w), nome:w.name || ('Treino ' + chave(w)),
+        trocaExercicio:true, dia:w.dayName || w.dayIdx });
+    });
+    return out;
+  }
+  // Falta lê o histórico real: treinou naquele dia (qualquer treino) ou fez
+  // aquele treino (k) em outro dia da semana = não faltou. Reconcilia o
+  // estado já deslocado por organizar antigo, sem apagar histórico.
+  function faltasReais(workouts, history, agora, criadoEm, pulados){
+    const ini = inicioSemana(agora), hoje = diaIdxDe(agora);
+    const feitosK = new Set(), diasFeitos = new Set();
+    (history || []).forEach(h => {
+      if(!h || !(+h.at >= ini && +h.at < ini + 7 * DIA)) return;
+      if(h.id != null) feitosK.add(String(h.id));
+      if(h.dayIdx != null) diasFeitos.add(+h.dayIdx);
+      diasFeitos.add(diaIdxDe(+h.at));
+    });
+    return (workouts || []).filter(w => {
+      if(!w || !(+w.dayIdx >= 1 && +w.dayIdx < hoje)) return false;
+      const fimDia = ini + (+w.dayIdx) * DIA;
+      if(criadoEm && fimDia <= criadoEm) return false;
+      if((pulados || []).some(s => s && String(s.k) === String(w.k))) return false;
+      if(feitosK.has(String(w.k))) return false;
+      if(diasFeitos.has(+w.dayIdx)) return false;
+      return true;
+    });
+  }
+
+  // ---- cliques: cada botão no seu destino (nunca "Avisos" genérico) ----
+  function cliqueDestino(key){
+    return { cargas:'cargas', recuperacao:'resumo', consistencia:'resumo',
+      analise_semana:'resumo', corrida_analise:'corrida', retomada:'ajuste' }[key] || 'resumo';
+  }
+  // ---- engrenagem sem repetir o Acesso rápido ----
+  function cfgOcultasNoMenu(){ return ['conta', 'aparencia', 'sons']; }
+
+  // ---- diagnóstico de vídeos: cota diária ≠ limite temporário ≠ restrição ----
+  function videoStatus(o){
+    o = o || {};
+    const bruto = [o.code, o.reason, o.status, o.message].filter(Boolean).join(' ');
+    const t = bruto.toLowerCase();
+    const R = (id, titulo, proximo) => ({ id, titulo, proximo });
+    if(/sem[-_ ]?chave|no[-_ ]?key|missing.*key/.test(t))
+      return R('sem-chave', 'Nenhuma chave salva foi encontrada.',
+        'Cole a chave no painel e salve de novo.');
+    if(/service_disabled|accessnotconfigured|api.*not.*enabled|has not been used/.test(t))
+      return R('api-nao-ativada', 'A YouTube Data API v3 não está ativada no projeto da chave.',
+        'Ative a YouTube Data API v3 no mesmo projeto Google da chave.');
+    if(/referer|referrer|http_referrer|api_key_http|api_key_service_blocked|blocked|restriction/.test(t))
+      return R('restricao', 'O Google recusou pelo endereço do site ou pelo serviço (restrição da chave).',
+        'Confira a restrição: sites metatreino.app/* e só a YouTube Data API v3. Isso não é cota.');
+    if(/quotaexceeded|dailylimitexceeded|quota.*exceed|daily.*limit/.test(t))
+      return R('cota-diaria', 'A cota diária do projeto no YouTube acabou (limite do Google, somando todos os alunos).',
+        'Ela renova à meia-noite no horário do Pacífico (EUA) — no Brasil, de madrugada. Vídeos já encontrados continuam funcionando; não precisa mexer na chave.');
+    if(/ratelimitexceeded|userratelimit|rate.*limit|429/.test(t))
+      return R('limite-temporario', 'O Google limitou por excesso de pedidos em pouco tempo (não é a cota diária).',
+        'Espere alguns minutos e teste de novo. Vídeos já encontrados continuam funcionando.');
+    if(/keyinvalid|api_key_invalid|invalid.*key/.test(t))
+      return R('chave-recusada', 'O Google recusou a chave salva.',
+        'Confira se a chave foi copiada inteira e se é do projeto certo.');
+    if(/permission-denied|permission_denied|insufficient permissions/.test(t))
+      return R('firestore-negado', 'O Firestore negou a leitura/escrita dos vídeos automáticos.',
+        'Confira se as regras completas vigentes estão publicadas.');
+    if(/sem[-_ ]?video|no[-_ ]?result|nenhum/.test(t))
+      return R('sem-video-bom', 'A busca respondeu, mas nenhum vídeo passou no filtro de qualidade/duração.',
+        'Cadastre um vídeo manual para esse exercício ou tente outro exercício.');
+    if(/limite[-_ ]?aparelho|local[-_ ]?limit/.test(t))
+      return R('limite-aparelho', 'Este aparelho atingiu o limite diário de buscas automáticas do app.',
+        'Amanhã volta sozinho, ou cadastre o vídeo manualmente.');
+    if(/network|failed to fetch|offline|timeout/.test(t))
+      return R('rede', 'Sem conexão para falar com o YouTube/Firestore.', 'Tente de novo com internet.');
+    if(/^(ok|funcionando|success)\b/.test(t.trim()))
+      return R('funcionando', 'Vídeos automáticos funcionando.',
+        'Abra um exercício sem vídeo e confira o selo “automático” no painel.');
+    return R('desconhecido', 'Não deu para identificar o erro com segurança (pode ser cota, restrição ou chave).',
+      'Use “Testar vídeos automáticos”: ele separa chave, API e Firestore sem gastar busca.');
+  }
+  return { sessaoEstado, sessaoTransicao, sessaoNotifica, diaIdxDe, inicioSemana,
+    diasTravados, organizarSeguro, mudancasOrganizar, faltasReais,
+    cliqueDestino, cfgOcultasNoMenu, videoStatus };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
+
+(function(){
+  if(typeof document === 'undefined') return;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+    c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const ls = (k, v) => { try{
+    if(v === undefined) return localStorage.getItem(k);
+    if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+  }catch(e){ return null; } };
+
+  // ---------- toasts sem repetir em loop ----------
+  if(typeof window.toast === 'function'){
+    const _toast = window.toast; let ultimo = '', ultimoEm = 0;
+    window.toast = function(msg){
+      const t = String(msg || '');
+      // aviso antigo de "retomado" sem a sessão ter retomado: não mostra
+      if(/Tempo do treino retomado/.test(t)){
+        try{ const s = typeof mtSessao === 'function' ? mtSessao() : null;
+          if(!s || s.pausadoDesde) return; }catch(e){}
+      }
+      const agora = Date.now();
+      if(t && t === ultimo && agora - ultimoEm < 3500) return;
+      ultimo = t; ultimoEm = agora;
+      return _toast.apply(this, arguments);
+    };
+    try{ toast = window.toast; }catch(e){}
+  }
+
+  // ---------- sessão: estados explícitos + Encerrar ----------
+  function hojeChave(){ try{ return chaveDia(new Date()); }
+    catch(e){ const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); } }
+  function estadoSessao(){
+    let s = null; try{ s = typeof mtSessao === 'function' ? mtSessao() : null; }catch(e){}
+    return MT356.sessaoEstado(s, state && state.rc356SessaoEncerradaDia, hojeChave());
+  }
+  window.mt356EstadoSessao = estadoSessao;
+  async function fechaNotifSessao(){
+    try{
+      if(!('serviceWorker' in navigator)) return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      if(reg && reg.getNotifications)
+        (await reg.getNotifications({ tag:'mt-sessao-treino' })).forEach(n => n.close());
+    }catch(e){}
+  }
+  if(typeof window.mtSessaoContinuar === 'function'){
+    const _cont = window.mtSessaoContinuar;
+    window.mtSessaoContinuar = function(silencioso){
+      // chamada automática antiga (abrir exercício) não retoma mais
+      if(silencioso === true) return false;
+      if(!MT356.sessaoTransicao(estadoSessao(), 'continuar-manual').permitido) return false;
+      return _cont.call(this, false);
+    };
+    try{ mtSessaoContinuar = window.mtSessaoContinuar; }catch(e){}
+  }
+  if(typeof window.mtSessaoIniciar === 'function'){
+    const _ini = window.mtSessaoIniciar;
+    window.mtSessaoIniciar = function(wk, inicio, origem){
+      const manual = origem === 'manual';
+      const tr = MT356.sessaoTransicao(estadoSessao(),
+        manual ? 'comecar-manual' : 'registrar-primeiro');
+      if(!tr.permitido){
+        try{ return typeof mtSessao === 'function' ? mtSessao() : null; }catch(e){ return null; }
+      }
+      if(manual && state) delete state.rc356SessaoEncerradaDia;
+      return _ini.apply(this, arguments);
+    };
+    try{ mtSessaoIniciar = window.mtSessaoIniciar; }catch(e){}
+  }
+  if(typeof window.mt354SessaoReiniciar === 'function'){
+    const _rein = window.mt354SessaoReiniciar;
+    window.mt354SessaoReiniciar = function(btn){
+      if(!MT356.sessaoTransicao(estadoSessao(), 'reiniciar').permitido){
+        if(typeof toast === 'function')
+          toast('Não há tempo de sessão para reiniciar. Use “Começar agora” se quiser contar.');
+        return;
+      }
+      const r = _rein.apply(this, arguments);
+      // pausado continua pausado e sem notificação competindo
+      if(estadoSessao() !== 'rodando') setTimeout(fechaNotifSessao, 150);
+      return r;
+    };
+  }
+  window.mt356EncerrarSessao = function(){
+    const est = estadoSessao();
+    if(!MT356.sessaoTransicao(est, 'encerrar').permitido) return;
+    const fazer = () => {
+      state.liftSessao = null;
+      state.rc356SessaoEncerradaDia = hojeChave();
+      try{ saveData(); }catch(e){}
+      fechaNotifSessao();
+      try{ if(typeof _tsAtualiza === 'function') _tsAtualiza(); }catch(e){}
+      try{ if(state.ui && state.ui.tab === 'sessions' && typeof renderSessions === 'function') renderSessions(); }catch(e){}
+      setTimeout(garantirSessaoUI, 80);
+      if(typeof toast === 'function')
+        toast('Sessão encerrada. As séries já registradas continuam salvas.');
+    };
+    if(typeof appConfirm === 'function')
+      appConfirm('Parar totalmente o cronômetro da sessão? As séries já registradas continuam salvas; só o tempo para de contar e a notificação some.',
+        fazer, { title:'Encerrar sessão?', okLabel:'Encerrar sessão' });
+    else fazer();
+  };
+  function garantirSessaoUI(){
+    const trc = document.getElementById('trc'); if(!trc) return;
+    const est = estadoSessao();
+    if((est === 'rodando' || est === 'pausado') && !trc.querySelector('.mt356-encerrar')){
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'trc-b mt356-encerrar';
+      b.textContent = 'Encerrar sessão';
+      b.setAttribute('aria-label', 'Parar totalmente o cronômetro da sessão sem apagar séries');
+      b.onclick = function(){ window.mt356EncerrarSessao(); };
+      trc.appendChild(b);
+    }
+    if(est === 'encerrado'){
+      const small = trc.querySelector('.trc-t small');
+      if(small && !/encerrada/.test(small.textContent))
+        small.textContent = 'sessão encerrada · toque em Começar agora para contar de novo';
+    }
+    if(!MT356.sessaoNotifica(est)) fechaNotifSessao();
+    // um único estado fonte: tempo, botão e selo contam a mesma história
+    const rotulo = { rodando:'Em andamento', pausado:'Pausado' }[est];
+    document.querySelectorAll('#scr-sessions .tr-anda-st, #scr-sessions .badge, #scr-sessions [class*="selo"]')
+      .forEach(el => {
+        const t = el.textContent.trim();
+        if(!/^(pausado|em andamento|não iniciado)$/i.test(t)) return; // Concluído fica
+        if(rotulo) el.textContent = rotulo;
+        else if(/^pausado$/i.test(t)){
+          const linha = el.closest('.tr-anda-l');
+          const feitos = linha ? parseInt(linha.textContent, 10) || 0 : 0;
+          el.textContent = feitos ? 'Em andamento' : 'Não iniciado';
+        }
+      });
+  }
+  // "▶ Ver execução" na folha de registro (mesmo 0 séries), pill no cabeçalho;
+  // "Como fazer" sai do fluxo de treino/registro (fica na Biblioteca/ficha).
+  function garantirVideoRegistro(){
+    try{
+      document.querySelectorAll('#scr-sessions button').forEach(b => {
+        if(/^(▶\s*)?(Ver )?Como fazer$/.test(b.textContent.trim())) b.remove();
+      });
+      const mi = document.getElementById('modal-inner');
+      const mb = document.getElementById('modal-back');
+      if(!mi || !mb || !mb.classList.contains('on')) return;
+      const txt = mi.innerText || '';
+      const ehRegistro = /Registre a carga/.test(txt) ||
+        (/séries/.test(txt) && /Salvar/.test(txt) && /Registrar a/.test(txt));
+      if(!ehRegistro) return;
+      mi.querySelectorAll('button').forEach(b => {
+        if(/^(▶\s*)?(Ver )?Como fazer$/.test(b.textContent.trim())) b.remove();
+      });
+      if(mi.querySelector('.mt354-video-bt, .mt356-video-bt')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'mt354-video-bt mt356-video-bt';
+      b.innerHTML = '▶ Ver execução';
+      b.setAttribute('aria-label', 'Ver vídeo de execução sem sair do registro');
+      b.onclick = function(){ if(typeof window.mt354VideoExecucao === 'function') window.mt354VideoExecucao(); };
+      const selo = [...mi.querySelectorAll('*')].find(el =>
+        el.children.length === 0 && /^\d+ de \d+ séries$/.test(el.textContent.trim()));
+      const h3 = mi.querySelector('h3');
+      if(selo && selo.parentNode) selo.parentNode.insertBefore(b, selo.nextSibling);
+      else if(h3) h3.after(b);
+      else mi.prepend(b);
+    }catch(e){}
+  }
+  window.mt356GarantirVideoRegistro = garantirVideoRegistro;
+  // notificação da sessão só rodando: fecha ao pausar/encerrar/voltar
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && estadoSessao() !== 'rodando')
+      setTimeout(fechaNotifSessao, 200);
+  });
+
+  // ---------- descanso: sem persistente; um aviso final só ----------
+  // Marcelo autorizou tirar o que não ficou bom: a persistente do descanso
+  // sai (não compete mais na barra); fica o aviso final pelo sistema.
+  if(ls('mt356_descanso_sem_persistente') !== '1'){
+    ls('mt_descanso_notif_cronometro', '0');
+    ls('mt356_descanso_sem_persistente', '1');
+  }
+  function ajustarTelaSom(){
+    const bloco = document.getElementById('mt351-som-extra'); if(!bloco) return;
+    bloco.querySelectorAll('label').forEach(l => {
+      if(/Notificação do cronômetro/.test(l.textContent)) l.style.display = 'none';
+    });
+    const tit = bloco.querySelector('.section-lbl');
+    if(tit) tit.textContent = 'Vibração no fim do descanso';
+    bloco.querySelectorAll('p').forEach(p => {
+      if(/notificação do cronômetro, durante a contagem/.test(p.textContent))
+        p.innerHTML = 'Durante a contagem <b>não</b> fica notificação na barra. Só chega <b>um aviso no fim</b>, pelo caminho do sistema, com padrão forte e repetido.';
+      if(/silenciosa do/.test(p.textContent) && /Limite real/.test(p.textContent))
+        p.innerHTML = 'Limite real: com o app <b>totalmente fechado</b> (removido dos recentes ou celular reiniciado), o navegador pode não entregar o aviso — o MetaTreino não usa servidor de push. Com o app aberto ou minimizado, o fim chega pela notificação do sistema. “Sem vibrar” desliga esse aviso vibrante; som e tela continuam conforme suas opções. O Android pode agrupar ou atrasar notificações: se não vibrar no seu aparelho, o som e o aviso na tela são a reserva.';
+    });
+    bloco.querySelectorAll('.mt351-diag div').forEach(d => {
+      if(/Cronômetro na barra/.test(d.textContent)) d.style.display = 'none';
+    });
+  }
+
+  // ---------- organizar: prévia + aceite, passado intocável ----------
+  let propostaPendente = null;
+  if(typeof window.mtDuplaOrganizar === 'function'){
+    const _org = window.mtDuplaOrganizar;
+    window.mt356OrganizarPrevia = function(){
+      const mod = state && state.modules && state.modules.lift;
+      if(!mod || !mod.plan) return { ok:false, msg:'Monte o plano de musculação primeiro.' };
+      const antes = JSON.parse(JSON.stringify(mod.plan.workouts || []));
+      const backupAntes = mod.duplaBackup, ultAntes = mod.duplaUlt;
+      const r = _org.apply(this, arguments);
+      if(!r || !r.ok){
+        mod.plan.workouts = antes; mod.duplaBackup = backupAntes; mod.duplaUlt = ultAntes;
+        return r || { ok:false, msg:'Nada para organizar.' };
+      }
+      const propostaBruta = JSON.parse(JSON.stringify(mod.plan.workouts || []));
+      // desfaz no estado: nada muda sem aceite (e sem salvar proposta)
+      mod.plan.workouts = antes; mod.duplaBackup = backupAntes; mod.duplaUlt = ultAntes;
+      try{ saveData(); }catch(e){}
+      const travados = MT356.diasTravados(antes, mod.history || [], Date.now());
+      const proposta = MT356.organizarSeguro(antes, propostaBruta, travados);
+      const mudancas = MT356.mudancasOrganizar(antes, proposta);
+      propostaPendente = { antes, proposta, r, mudancas };
+      return { ok:true, previa:true, mudancas, antes:r.antes, depois:r.depois };
+    };
+    window.mt356OrganizarAplicar = function(){
+      const mod = state && state.modules && state.modules.lift;
+      if(!mod || !propostaPendente) return false;
+      mod.duplaBackup = { em:Date.now(), workouts:propostaPendente.antes };
+      mod.plan.workouts = propostaPendente.proposta;
+      mod.duplaUlt = { em:Date.now(), antes:propostaPendente.r.antes,
+        depois:propostaPendente.r.depois,
+        trocas:(propostaPendente.r.trocas || []), mantidos:(propostaPendente.r.mantidos || []) };
+      propostaPendente = null;
+      try{ saveData(); }catch(e){}
+      try{ if(typeof _duplaPublicaJa === 'function') _duplaPublicaJa(); }catch(e){}
+      if(typeof toast === 'function') toast('Plano organizado só daqui para frente. Treino já feito não mudou de dia.');
+      try{ if(typeof openTreinoDupla === 'function') openTreinoDupla(); }catch(e){}
+      try{ if(typeof renderSessions === 'function') renderSessions(); }catch(e){}
+      return true;
+    };
+    window.mt356OrganizarCancelar = function(){
+      propostaPendente = null;
+      try{ if(typeof openTreinoDupla === 'function') openTreinoDupla(); }catch(e){}
+    };
+    window.duplaOrganizar = function(){
+      const r = window.mt356OrganizarPrevia();
+      if(!r.ok){ if(typeof toast === 'function') toast(r.msg); return; }
+      const mi = document.getElementById('modal-inner'), mb = document.getElementById('modal-back');
+      if(!mi || !mb){ window.mt356OrganizarAplicar(); return; }
+      const lista = r.mudancas.length
+        ? r.mudancas.map(m => m.trocaExercicio
+            ? `<div class="dp-ult">↔ ${esc(m.dia)}: exercício trocado em <b>${esc(m.nome)}</b> (aparelho)</div>`
+            : `<div class="dp-ult">• <b>${esc(m.nome)}</b>: ${esc(m.de)} → ${esc(m.para)}</div>`).join('')
+        : '<p class="fam-p">Nenhuma mudança de dia é necessária sem mexer no que já passou. Os treinos já feitos ficam onde estão.</p>';
+      mi.innerHTML = `<h3>Organizar o meu plano</h3>
+        <p class="fam-p">Prévia do que muda — <b>só daqui para frente</b>. Treino já feito nesta semana não muda de dia e não vira falta. Nada é aplicado sem você confirmar.</p>
+        ${lista}
+        <button type="button" class="btn btn-primary btn-block" style="margin-top:12px" onclick="mt356OrganizarAplicar()">Aplicar organização</button>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt356OrganizarCancelar()">Cancelar</button>`;
+      mb.classList.add('on');
+    };
+    try{ duplaOrganizar = window.duplaOrganizar; }catch(e){}
+  }
+  // falta lê histórico real (reconcilia estado já deslocado)
+  if(typeof window.missedWorkoutsThisWeek === 'function'){
+    window.missedWorkoutsThisWeek = function(mod){
+      try{
+        if(!mod || !mod.plan) return [];
+        if(typeof vacationActive === 'function' && vacationActive()) return [];
+        const ini = MT356.inicioSemana(Date.now());
+        const modKey = (mod === state.modules.lift) ? 'lift'
+          : (mod === state.modules.run) ? 'run' : null;
+        const pulados = (state.skips || [])
+          .filter(s => s && +s.at >= ini && (!modKey || s.module === modKey))
+          .map(s => ({ k:s.k != null ? s.k : s.id }));
+        const criado = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) ||
+          mod.createdAt || 0;
+        return MT356.faltasReais(mod.plan.workouts || [], mod.history || [],
+          Date.now(), criado, pulados);
+      }catch(e){ return []; }
+    };
+    try{ missedWorkoutsThisWeek = window.missedWorkoutsThisWeek; }catch(e){}
+  }
+
+  // ---------- Acesso rápido × engrenagem sem duplicação ----------
+  function deduplicarCfg(){
+    const menu = document.getElementById('cfg-menu'); if(!menu) return;
+    MT356.cfgOcultasNoMenu().forEach(k => {
+      const item = menu.querySelector(`[data-k="${k}"]`);
+      if(item) item.hidden = true;
+    });
+    // Personalizar já está no Acesso rápido: some de dentro de Aparência
+    ['inicio-row', 'cfg-progresso-row'].forEach(id => {
+      const el = document.getElementById(id); if(el) el.style.display = 'none';
+    });
+    // grupos que ficaram vazios somem
+    menu.querySelectorAll('.cfg-grupo').forEach(g => {
+      const visiveis = [...g.querySelectorAll('.cfg-item')].some(i => !i.hidden);
+      g.style.display = visiveis ? '' : 'none';
+    });
+  }
+
+  // ---------- cliques no destino certo ----------
+  window.mtPergunta = function(key){
+    const destino = MT356.cliqueDestino(key);
+    try{
+      if(destino === 'cargas'){
+        const mi = document.getElementById('modal-inner'), mb = document.getElementById('modal-back');
+        const analise = typeof analiseCargas === 'function' ? analiseCargas() : '';
+        if(mi && mb){
+          mi.innerHTML = `<h3>Suas cargas</h3>
+            <div class="mt356-cargas">${analise || '<p class="mt-muted">Ainda sem séries suficientes para analisar.</p>'}</div>
+            <button type="button" class="btn btn-primary btn-block" style="margin-top:12px" onclick="openProgressaoCargas()">Ver progressão das cargas</button>
+            <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`;
+          mb.classList.add('on'); return;
+        }
+        if(typeof openProgressaoCargas === 'function') openProgressaoCargas();
+        return;
+      }
+      if(destino === 'corrida' && typeof openRunPainel === 'function'){ openRunPainel(); return; }
+      if(destino === 'ajuste' && typeof mt353VerAjuste === 'function'){ mt353VerAjuste(); return; }
+      if(typeof mt353ResumoSemana === 'function'){ mt353ResumoSemana(); return; }
+    }catch(e){ console.log('clique destino:', e); }
+  };
+  try{ mtPergunta = window.mtPergunta; }catch(e){}
+  window.mt356Pergunta = window.mtPergunta;
+
+  // ---------- configurações: escolher não sai do contexto ----------
+  function cfgAberta(){
+    const cv = document.getElementById('cfg-vista');
+    return !!(cv && !cv.hidden);
+  }
+  function cfgSecAtual(){
+    const cv = document.getElementById('cfg-vista');
+    return (cv && cv.dataset && cv.dataset.sec) || null;
+  }
+  function restaurarCfg(sec, scrollY){
+    try{
+      if(typeof pfVista === 'function') pfVista('cfg');
+      if(sec && typeof cfgIr === 'function') cfgIr(sec, true);
+      deduplicarCfg();
+      if(scrollY != null) window.scrollTo(0, scrollY);
+    }catch(e){}
+  }
+  let ficarCfg = null; // {sec, scrollY, ate}
+  function armarFicar(){
+    if(cfgAberta()) ficarCfg = { sec:cfgSecAtual(), scrollY:window.scrollY, ate:Date.now() + 12000 };
+  }
+  if(typeof window.switchModule === 'function'){
+    const _sw = window.switchModule;
+    window.switchModule = function(to){
+      if(cfgAberta() && (to === 'lift' || to === 'run')){
+        const sec = cfgSecAtual(), y = window.scrollY;
+        try{
+          state.active = to;
+          state.prefs = state.prefs || {};
+          state.prefs.modManual = to;
+          try{ state.prefs.modManualEm = chaveDia(new Date()); }catch(e){}
+          saveData();
+          if(typeof renderProfile === 'function') renderProfile();
+        }catch(e){}
+        restaurarCfg(sec, y);
+        if(typeof toast === 'function')
+          toast(to === 'run' ? 'Corrida selecionada' : 'Musculação selecionada');
+        return;
+      }
+      return _sw.apply(this, arguments);
+    };
+    try{ switchModule = window.switchModule; }catch(e){}
+  }
+  ['quickChangeEquip', 'quickChangeTerrain', 'savePain', 'clearPain',
+   'setRotina', 'saveProfileEdit', 'cancelRunPlan'].forEach(nome => {
+    if(typeof window[nome] !== 'function') return;
+    const orig = window[nome];
+    window[nome] = function(){ armarFicar(); return orig.apply(this, arguments); };
+  });
+  // toque explícito na barra inferior cancela o "ficar"
+  document.addEventListener('click', e => {
+    if(e.target && e.target.closest && e.target.closest('.tab')) ficarCfg = null;
+  }, true);
+
+  // ---------- piscadas: mesma aba/tela sem flash nem salto ----------
+  if(typeof window.showScreen === 'function'){
+    const _show = window.showScreen;
+    window.showScreen = function(id){
+      const el = document.getElementById(id);
+      if(el && el.classList.contains('active')) return; // já está nela
+      return _show.apply(this, arguments);
+    };
+    try{ showScreen = window.showScreen; }catch(e){}
+  }
+  if(typeof window.goTab === 'function'){
+    const _go = window.goTab;
+    window.goTab = function(tab){
+      // escolha dentro das configurações não joga para o Início/Treinos
+      if(ficarCfg && Date.now() < ficarCfg.ate && cfgAberta() &&
+         ['home', 'sessions', 'profile'].includes(tab)){
+        const f = ficarCfg; ficarCfg = null;
+        try{ if(typeof renderProfile === 'function') renderProfile(); }catch(e){}
+        restaurarCfg(f.sec, f.scrollY);
+        return;
+      }
+      const atual = state && state.ui && state.ui.tab;
+      if(tab === atual){
+        const y = window.scrollY;
+        document.documentElement.classList.add('mt356-sem-anim');
+        const r = _go.apply(this, arguments);
+        requestAnimationFrame(() => {
+          window.scrollTo(0, y);
+          setTimeout(() => document.documentElement.classList.remove('mt356-sem-anim'), 60);
+        });
+        return r;
+      }
+      return _go.apply(this, arguments);
+    };
+    try{ goTab = window.goTab; }catch(e){}
+  }
+  // modal: trocar de conteúdo não fecha antes (corrida do history.back)
+  function corrigirOnclicks(raiz){
+    (raiz || document).querySelectorAll('[onclick]').forEach(el => {
+      const oc = el.getAttribute('onclick') || '';
+      if(/closeModal\(\);\s*(open|mt355|mt356)/.test(oc) && !/closeModal\(\);\s*if\(/.test(oc))
+        el.setAttribute('onclick', oc.replace(/closeModal\(\);\s*/, ''));
+      if(/Personalizar/.test(el.textContent || '') && /goTab\(/.test(oc))
+        el.setAttribute('onclick', 'closeModal()');
+    });
+  }
+
+  // ---------- diagnóstico de vídeos: classificação nova ----------
+  try{
+    if(typeof MT355 !== 'undefined' && MT355.videoStatus){
+      MT355.videoStatus = MT356.videoStatus;
+    }
+  }catch(e){}
+
+  // ---------- manutenção leve (sem interval novo pesado) ----------
+  function manutencao(){
+    try{ garantirSessaoUI(); }catch(e){}
+    try{ deduplicarCfg(); }catch(e){}
+    try{ ajustarTelaSom(); }catch(e){}
+    try{ corrigirOnclicks(document.getElementById('modal-inner')); }catch(e){}
+    try{ garantirVideoRegistro(); }catch(e){}
+    try{ // linha "Semana:" sempre com o fechamento real e o link (sem corrida de render)
+      const el = document.querySelector('.mt354-semana');
+      if(el && !/Fechamento da semana/.test(el.innerText) &&
+         typeof window.mt355Fechamento === 'function'){
+        const f = window.mt355Fechamento();
+        el.innerHTML = '<b>Semana:</b> ' + esc(f.decisao.texto) +
+          ' <button type="button" class="mt355-link" onclick="mt353ResumoSemana()">Fechamento da semana</button>';
+      }
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function'){
+    ['renderSessions', 'renderHome', 'renderProfile', 'renderPerf', 'goTab', 'cfgIr', 'openSomFim',
+     'openSetLog', 'renderSetLogModal', 'selectSession']
+      .forEach(n => { try{ mtGancho(n, { depois(){ setTimeout(manutencao, 90); } }); }catch(e){} });
+  }
+  setTimeout(manutencao, 600);
+  try{ // a linha "Semana:" é reescrita por intervalos antigos: mantém a leitura real
+    const alvo = document.getElementById('scr-sessions');
+    if(alvo && typeof MutationObserver !== 'undefined'){
+      let agendado = false;
+      new MutationObserver(() => {
+        if(agendado) return; agendado = true;
+        setTimeout(() => { agendado = false; manutencao(); }, 250);
+      }).observe(alvo, { childList:true, subtree:true });
+    }
+  }catch(e){}
+  window.MT356 = MT356;
+  window.mt356Manutencao = manutencao;
+})();
+// =====================================================================
+// RC 35.7 (item 1+2) — linhas de configurações sem quebra palavra a
+// palavra e card de falta sem falta falsa.
+//
+// 1) Causa raiz (captura Treino e plano/Natal): a regra antiga das
+//    Configurações tratava `span:first-child` de toda .list-row como
+//    ícone de 20x20px. Nas linhas em que o ícone é texto solto
+//    (🩹 <span>Estou com dor</span>, 👥/➕ idem), o primeiro span é o
+//    RÓTULO: ele ganhava flex 0 0 20px + height 20px, quebrava palavra
+//    por palavra e vazava por cima das linhas seguintes. Linhas com
+//    ícone dentro de span (<span>🌴</span> Modo Férias) não quebravam.
+//    Correção ampla e sem reestruturar o DOM (cliques intactos):
+//    classificar cada filho da linha (ícone/rótulo/valor/ação), CSS
+//    próprio injetado de forma idempotente, rótulo com largura mínima
+//    legível, valor que desce/encurta e altura que cresce.
+//
+// 2) Falta nunca falsa: reconcilia o histórico real da semana —
+//    treinou no dia, fez o treino (k) em outro dia, fez treino
+//    equivalente (partes/nome/exercícios, inclusive manual/importado
+//    e plano reorganizado/deslocado, com o backup da organização),
+//    registrou as séries sem salvar, ou o volume da semana já cobre
+//    os dias passados. Falta verdadeira: card compacto, sem culpa,
+//    impacto pequeno, texto inteiro (sem "ver mais" truncando),
+//    ações Recuperar em outro dia / Deixar para lá (dispensa
+//    definitiva daquela semana, sem repetir).
+//    Nada muda plano, carga, histórico, Firebase, Premium ou mapa.
+// =====================================================================
+const MT357A = (function(){
+  const DIA = 86400000;
+  function diaIdxDe(ts){ const d = new Date(ts).getDay(); return d === 0 ? 7 : d; }
+  function inicioSemana(ts){
+    const d = new Date(ts); d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (diaIdxDe(ts) - 1)); return d.getTime();
+  }
+  function norm(s){
+    return String(s == null ? '' : s).toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  const PARTES = ['pernas', 'gluteos', 'panturrilha', 'peito', 'costas',
+    'ombro', 'ombros', 'biceps', 'triceps', 'core', 'abdomen', 'trapezio',
+    'antebraco', 'lombar', 'quadriceps', 'posterior'];
+  function partesDe(x){
+    const out = new Set();
+    ((x && x.parts) || []).forEach(p => { const n = norm(p); if(n) out.add(n); });
+    if(!out.size && x && x.name){
+      const n = ' ' + norm(x.name) + ' ';
+      PARTES.forEach(p => { if(n.indexOf(' ' + p + ' ') >= 0) out.add(p); });
+    }
+    ((x && x.exercisesDone) || []).forEach(e => {
+      const n = norm(e && e.part); if(n) out.add(n);
+    });
+    return out;
+  }
+  function sobreposicao(a, b){
+    if(!a.size || !b.size) return 0;
+    let inter = 0; a.forEach(v => { if(b.has(v)) inter++; });
+    return inter / Math.min(a.size, b.size); // contenção: feito ⊇ plano conta
+  }
+  function idsExercicios(x, feito){
+    const lista = feito ? ((x && x.exercisesDone) || []) : ((x && x.exercises) || []);
+    return new Set(lista.map(e => e && e.id).filter(Boolean).map(String));
+  }
+  // Equivalência treino planejado × registro real (outro dia, outro k,
+  // manual/importado, plano reorganizado): 0 = não é o mesmo treino.
+  function equivalencia(w, h){
+    if(!w || !h) return 0;
+    const generico = id => !id || ['ma', 'imp', 'manual'].includes(String(id));
+    if(!generico(h.id) && w.k != null && String(h.id) === String(w.k)) return 100;
+    const pw = partesDe(w), ph = partesDe(h);
+    const cont = sobreposicao(pw, ph);
+    if(pw.size >= 2 && cont >= 0.66) return 80 + Math.round(cont * 10);
+    if(pw.size === 1 && ph.size === 1 && cont === 1) return 78;
+    const ew = idsExercicios(w, false), eh = idsExercicios(h, true);
+    if(ew.size >= 2 && eh.size >= 2){
+      let inter = 0; eh.forEach(v => { if(ew.has(v)) inter++; });
+      if(inter >= 2 && inter / ew.size >= 0.5) return 70 + Math.round(inter / ew.size * 10);
+    }
+    // corrida / nome: mesmo tipo ("Corrida Leve") mesmo com S1/S2 trocado
+    const base = s => norm(String(s || '').split('—')[0].replace(/^treino \S+/, ''));
+    const bw = base(w.name), bh = base(h.name);
+    if(bw && bh && bw === bh && bw.split(' ').length >= 2) return 65;
+    return 0;
+  }
+  function puladoDoTreino(s, w){
+    if(!s || !w) return false;
+    if(s.k != null && w.k != null && String(s.k) === String(w.k)) return true;
+    const pd = s.planDay != null ? s.planDay : s.dayIdx;
+    return pd != null && +pd === +w.dayIdx && s.k == null;
+  }
+  // Faltas reais da semana. opts: { criadoEm, pulados, backup, series, modKey }
+  // series: [{ exId, at }] séries registradas (mesmo sem "salvar treino").
+  function faltas(workouts, history, agora, opts){
+    opts = opts || {};
+    const ini = inicioSemana(agora), hoje = diaIdxDe(agora), fim = ini + 7 * DIA;
+    const passados = (workouts || []).filter(w => {
+      if(!w || !(+w.dayIdx >= 1 && +w.dayIdx < hoje)) return false;
+      if(opts.criadoEm && ini + (+w.dayIdx) * DIA <= opts.criadoEm) return false;
+      if((opts.pulados || []).some(s => puladoDoTreino(s, w))) return false;
+      return true;
+    });
+    if(!passados.length) return [];
+    // registros reais da semana (deduplicados por treino/dia)
+    const vistos = new Set(), feitos = [];
+    (history || []).forEach(h => {
+      if(!h || !(+h.at >= ini && +h.at < fim) || +h.at > agora + DIA) return;
+      if(opts.modKey && h.module && h.module !== opts.modKey) return;
+      const chave = String(h.id || norm(h.name)) + '|' + diaIdxDe(+h.at);
+      if(vistos.has(chave)) return; vistos.add(chave); feitos.push(h);
+    });
+    // séries registradas sem salvar: viram um registro sintético por dia
+    const porDia = {};
+    (opts.series || []).forEach(s => {
+      if(!s || !(+s.at >= ini && +s.at < fim)) return;
+      const d = diaIdxDe(+s.at);
+      (porDia[d] = porDia[d] || { at:s.at, exercisesDone:[], _ids:new Set() });
+      if(s.exId && !porDia[d]._ids.has(String(s.exId))){
+        porDia[d]._ids.add(String(s.exId));
+        porDia[d].exercisesDone.push({ id:String(s.exId) });
+      }
+    });
+    Object.values(porDia).forEach(r => {
+      // série do mesmo dia de um treino já salvo não conta em dobro
+      if(r.exercisesDone.length >= 2 &&
+         !feitos.some(h => diaIdxDe(+h.at) === diaIdxDe(+r.at))) feitos.push(r);
+    });
+
+    // atribuição gulosa por melhor equivalência; cada registro cobre
+    // no máximo um treino passado. Treinar no dia planejado também cobre.
+    const pares = [];
+    passados.forEach((w, wi) => feitos.forEach((h, hi) => {
+      let score = equivalencia(w, h);
+      if(diaIdxDe(+h.at) === +w.dayIdx) score = Math.max(score, 90);
+      // plano reorganizado: o backup guarda o treino como era; se o
+      // registro equivale ao backup (mesmo k ou mesmo conteúdo), cobre.
+      (opts.backup || []).forEach(b => {
+        if(!b) return;
+        if(b.k != null && w.k != null && String(b.k) === String(w.k))
+          score = Math.max(score, equivalencia(b, h) ? 85 : 0);
+        else if(equivalencia(w, b) && equivalencia(b, h)) score = Math.max(score, 82);
+      });
+      if(score) pares.push({ wi, hi, score });
+    }));
+    pares.sort((a, b) => b.score - a.score);
+    const wCobertos = new Set(), hUsados = new Set();
+    pares.forEach(p => {
+      if(wCobertos.has(p.wi) || hUsados.has(p.hi)) return;
+      wCobertos.add(p.wi); hUsados.add(p.hi);
+    });
+    let restantes = passados.filter((w, wi) => !wCobertos.has(wi));
+    // volume real da semana: registros que sobraram (outro treino, outro
+    // dia, adicional) cobrem os dias passados restantes — sem falta falsa.
+    const sobra = feitos.length - hUsados.size;
+    if(sobra > 0) restantes = restantes.slice(sobra);
+    return restantes;
+  }
+  function dispensada(rec, semana, modKey, antigo){
+    if(rec && rec[modKey] === semana) return true;
+    // dispensa antiga ("Não quero recuperar") nesta semana também vale
+    // como definitiva: o aviso não volta para repetir a mesma cobrança.
+    if(antigo && antigo[modKey] && antigo[modKey].wk === semana &&
+       (antigo[modKey].count || 0) >= 1) return true;
+    return false;
+  }
+  function nomeCurto(w){
+    return String((w && (w.nomeBase || w.name)) || 'Treino')
+      .replace(/^Treino \S+ — /, '').split(' — ')[0].trim();
+  }
+  function textoCard(pend, temHoje){
+    const nomes = (pend || []).map(nomeCurto);
+    if(!nomes.length) return null;
+    if(nomes.length === 1) return {
+      titulo:'Um treino ficou para trás esta semana',
+      msg:nomes[0] + ' não aconteceu — sem problema, um treino a menos ' +
+        'muda pouco na semana e não precisa compensar. ' +
+        (temHoje ? 'Siga o treino de hoje no ritmo normal.'
+                 : 'Hoje siga o plano normalmente.') };
+    return {
+      titulo:nomes.length + ' treinos ficaram para trás esta semana',
+      msg:nomes.join(' e ') + ' não aconteceram — sem problema, não ' +
+        'precisa compensar nem dobrar. Siga o próximo treino do plano; ' +
+        'na semana que vem o ciclo recomeça equilibrado.' };
+  }
+  // Papel de cada filho de uma linha ícone+rótulo+valor/ação.
+  // filhos: [{ tag, texto, classes, id, marginAuto, temFilhos }]
+  function papeisLinha(filhos){
+    let rotulo = false;
+    return (filhos || []).map((f, i) => {
+      const tag = String(f.tag || '').toUpperCase();
+      const cls = ' ' + String(f.classes || '') + ' ';
+      const texto = String(f.texto || '').trim();
+      if(tag === 'SVG' || / (ico|cfg-ico|row-ico|pf-grp-ic|cfg-bola) /.test(cls))
+        return 'ico';
+      if(['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA'].includes(tag)) return 'acao';
+      if(f.marginAuto || / (cfg-val|pf-grp-st) /.test(cls) ||
+         /(^|[-_])(val|badge|count)$/.test(String(f.id || ''))) return 'valor';
+      // ícone em span: símbolo curto, sem letras/dígitos (emoji, ›, +…),
+      // círculo numerado (lista de pendentes) ou invólucro de svg
+      if(!rotulo && i === 0 && ((texto && texto.length <= 4 &&
+         !/[\p{L}\p{N}]/u.test(texto) && !f.temFilhos) ||
+         (texto.length <= 2 && /border-radius:\s*50%/.test(f.estilo || '')) ||
+         (!texto && f.temFilhos))) return 'ico';
+      if(!rotulo){ rotulo = true; return 'rotulo'; }
+      return 'valor';
+    });
+  }
+  return { diaIdxDe, inicioSemana, norm, partesDe, equivalencia, faltas,
+    dispensada, textoCard, nomeCurto, papeisLinha };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT357A;
+
+(function(){
+  if(typeof document === 'undefined') return;
+
+  // ---------- 1) linhas: CSS autossuficiente + classificação ----------
+  const CSS = `
+/* RC35.7: rótulo nunca em coluna de 20px; valor desce/encurta; altura cresce */
+.list-row,.pf-toggle-row,.pi-row{flex-wrap:wrap!important;row-gap:4px;height:auto!important}
+.list-row>*,.pf-toggle-row>*,.pi-row>*{min-width:0}
+#cfg-vista .cfg-lista .list-row>span:first-child:not(:only-child){flex:0 1 auto;width:auto;height:auto}
+.list-row>.mt357-ico,.pf-toggle-row>.mt357-ico,.pi-row>.mt357-ico,.cfg-lista>.btn>.mt357-ico{flex:0 0 20px!important;width:20px!important;height:20px!important;display:inline-flex;align-items:center;justify-content:center}
+.list-row>.mt357-ico[style*="50%"]{flex-basis:26px!important;width:26px!important;height:26px!important}
+.mt357-ico svg{width:20px!important;height:20px!important;max-width:20px;max-height:20px}
+.list-row>.mt357-rotulo,.pf-toggle-row>.mt357-rotulo,.pi-row>.mt357-rotulo,.cfg-lista>.btn>.mt357-rotulo{
+  flex:1 1 7.5em!important;width:auto!important;height:auto!important;
+  min-width:min(7.5em,100%)!important;color:inherit;line-height:1.3;
+  overflow-wrap:break-word;word-break:normal;white-space:normal}
+.list-row>.mt357-valor,.pf-toggle-row>.mt357-valor,.pi-row>.mt357-valor,.cfg-lista>.btn>.mt357-valor{
+  flex:0 1 auto!important;width:auto!important;height:auto!important;
+  max-width:100%;margin-left:auto;text-align:right;line-height:1.3;
+  overflow-wrap:break-word;word-break:normal;white-space:normal}
+.list-row>.mt357-acao,.pf-toggle-row>.mt357-acao,.pi-row>.mt357-acao,.cfg-lista>.btn>.mt357-acao{flex:0 0 auto!important}
+.list-row.danger>.mt357-rotulo{flex:0 1 auto!important;text-align:center}
+.cfg-item{flex-wrap:wrap;row-gap:4px;height:auto}
+.cfg-item .cfg-txt{flex:1 1 10em;min-width:min(10em,100%)}
+.cfg-item .cfg-txt b,.cfg-item .cfg-txt small{white-space:normal;overflow-wrap:break-word}
+.pf-grp-h{flex-wrap:wrap;row-gap:4px}
+.pf-grp-t{flex:1 1 10em!important;min-width:min(10em,100%)}
+.pf-grp-t small{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.cfg-lista>.btn{flex-wrap:wrap;row-gap:4px;height:auto!important;white-space:normal;line-height:1.3}
+.mod-current{flex-wrap:wrap;row-gap:8px;height:auto}
+.mod-current>*{min-width:0}
+.mod-current .name,.mod-current .goal{overflow-wrap:break-word}
+/* card de falta: explicação inteira, ações claras, sem truncar */
+#card-missed{cursor:default}
+#card-missed .card-sub{display:block!important;-webkit-line-clamp:unset!important;
+  overflow:visible!important;line-height:1.45}
+#card-missed .link-mais{display:none!important}
+#card-missed .mt357-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#card-missed .mt357-acoes .btn{flex:1 1 10em;min-height:40px;padding:8px 12px;
+  font-size:13px;white-space:normal;line-height:1.25}`;
+  function injetarCSS(){
+    if(document.getElementById('mt357a-css')) return;
+    const s = document.createElement('style');
+    s.id = 'mt357a-css'; s.textContent = CSS;
+    document.head.appendChild(s);
+  }
+  function classificarLinhas(raiz){
+    (raiz || document)
+      .querySelectorAll('.list-row,.pf-toggle-row,.pi-row,.cfg-lista>.btn')
+      .forEach(linha => {
+        const filhos = [...linha.children];
+        if(!filhos.length) return;
+        const papeis = MT357A.papeisLinha(filhos.map(el => ({
+          tag:el.tagName, texto:el.textContent, classes:el.className,
+          id:el.id, temFilhos:el.children.length > 0,
+          marginAuto:/margin-left:\s*auto/.test(el.getAttribute('style') || ''),
+          estilo:el.getAttribute('style') || ''
+        })));
+        filhos.forEach((el, i) => {
+          const alvo = 'mt357-' + papeis[i];
+          if(!el.classList.contains(alvo)){
+            el.classList.remove('mt357-ico', 'mt357-rotulo',
+              'mt357-valor', 'mt357-acao');
+            el.classList.add(alvo);
+          }
+        });
+      });
+  }
+
+  // ---------- 2) falta reconciliada + card ----------
+  function seriesDaSemana(){
+    const out = [];
+    try{
+      Object.keys(state.progress || {}).forEach(exId => {
+        (state.progress[exId] || []).forEach(p => {
+          if(p && p.date && p.sets && p.sets.length)
+            out.push({ exId, at:+p.date });
+        });
+      });
+    }catch(e){}
+    return out;
+  }
+  function faltasDoModulo(mod){
+    if(!mod || !mod.plan) return [];
+    if(typeof vacationActive === 'function' && vacationActive()) return [];
+    const modKey = (typeof state !== 'undefined' && state.modules &&
+      mod === state.modules.lift) ? 'lift'
+      : (typeof state !== 'undefined' && state.modules &&
+         mod === state.modules.run) ? 'run' : null;
+    const ini = MT357A.inicioSemana(Date.now());
+    const pulados = ((typeof state !== 'undefined' && state.skips) || [])
+      .filter(s => s && +s.at >= ini && (!modKey || s.module === modKey));
+    const criado = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) ||
+      mod.createdAt || 0;
+    return MT357A.faltas(mod.plan.workouts || [], mod.history || [],
+      Date.now(), { criadoEm:criado, pulados, modKey,
+        backup:(mod.duplaBackup && mod.duplaBackup.workouts) || [],
+        series:modKey === 'lift' ? seriesDaSemana() : [] });
+  }
+  // todos os leitores de falta passam pela reconciliação
+  if(typeof window.missedWorkoutsThisWeek === 'function'){
+    window.missedWorkoutsThisWeek = function(mod){
+      try{ return faltasDoModulo(mod); }catch(e){ return []; }
+    };
+    try{ missedWorkoutsThisWeek = window.missedWorkoutsThisWeek; }catch(e){}
+  }
+  function semanaAtual(){ return MT357A.inicioSemana(Date.now()); }
+  window.mt357DeixarParaLa = function(){
+    try{
+      state.ui = state.ui || {};
+      state.ui.mt357FaltaDispensada = state.ui.mt357FaltaDispensada || {};
+      state.ui.mt357FaltaDispensada[state.active] = semanaAtual();
+      if(typeof saveData === 'function') saveData();
+    }catch(e){}
+    const card = document.getElementById('card-missed');
+    if(card) card.classList.add('hidden');
+    if(typeof toast === 'function')
+      toast('Tudo bem. Não vou repetir esse aviso nesta semana.');
+  };
+  window.mt357Recuperar = function(){
+    try{
+      const mod = state.modules[state.active];
+      const pend = faltasDoModulo(mod);
+      if(!pend.length){
+        const card = document.getElementById('card-missed');
+        if(card) card.classList.add('hidden');
+        return;
+      }
+      // escolher um, sem obrigação e sem dobrar o treino de hoje
+      if(typeof listaPendentes === 'function') listaPendentes(pend);
+    }catch(e){}
+  };
+  function corrigirCardFalta(){
+    const card = document.getElementById('card-missed');
+    if(!card || typeof state === 'undefined' || !state.modules) return;
+    const mod = state.modules[state.active];
+    if(!mod || !mod.plan){ card.classList.add('hidden'); return; }
+    const pend = faltasDoModulo(mod);
+    const dispensada = MT357A.dispensada(
+      state.ui && state.ui.mt357FaltaDispensada, semanaAtual(),
+      state.active, state.ui && state.ui.missedDismiss);
+    if(!pend.length || dispensada){ card.classList.add('hidden'); return; }
+    const hoje = MT357A.diaIdxDe(Date.now());
+    const temHoje = (mod.plan.workouts || []).some(w => +w.dayIdx === hoje);
+    const texto = MT357A.textoCard(pend, temHoje);
+    const titulo = document.getElementById('missed-title');
+    const msg = document.getElementById('missed-msg');
+    if(titulo && titulo.textContent !== texto.titulo)
+      titulo.textContent = texto.titulo;
+    if(msg){
+      msg.classList.remove('clamp2');
+      delete msg.dataset.clamp;
+      if(msg.textContent !== texto.msg) msg.textContent = texto.msg;
+    }
+    card.querySelectorAll('.link-mais').forEach(b => b.remove());
+    card.onclick = null; // só as ações decidem; tocar no card não cobra
+    card.style.cursor = 'default';
+    let acoes = card.querySelector('.mt357-acoes');
+    if(!acoes){
+      acoes = document.createElement('div');
+      acoes.className = 'mt357-acoes';
+      acoes.innerHTML =
+        '<button type="button" class="btn btn-ghost" id="mt357-recuperar" ' +
+          'onclick="mt357Recuperar()">Recuperar em outro dia</button>' +
+        '<button type="button" class="btn btn-ghost" id="mt357-deixar" ' +
+          'onclick="mt357DeixarParaLa()">Deixar para lá</button>';
+      const caixa = msg ? msg.parentNode : card;
+      caixa.appendChild(acoes);
+    }
+    const antigo = document.getElementById('missed-dismiss');
+    if(antigo) antigo.style.display = 'none';
+    card.classList.remove('hidden');
+  }
+
+  // ---------- manutenção leve e idempotente ----------
+  let agendado = false;
+  function manutencao(){
+    try{ injetarCSS(); }catch(e){}
+    try{ classificarLinhas(document); }catch(e){}
+    try{ corrigirCardFalta(); }catch(e){}
+  }
+  function agendar(){
+    if(agendado) return; agendado = true;
+    setTimeout(() => { agendado = false; manutencao(); }, 60);
+  }
+  if(typeof mtGancho === 'function'){
+    ['renderHome', 'renderProfile', 'renderSessions', 'goTab', 'cfgIr',
+     'cfgRender', 'openModal'].forEach(n => {
+      try{ mtGancho(n, { depois(){ agendar(); } }); }catch(e){}
+    });
+  }
+  try{
+    if(typeof MutationObserver !== 'undefined' && document.body)
+      new MutationObserver(agendar)
+        .observe(document.body, { childList:true, subtree:true });
+  }catch(e){}
+  injetarCSS();
+  agendar();
+  setTimeout(manutencao, 500);
+  window.MT357A = MT357A;
+  window.mt357Manutencao = manutencao;
+  window.mt357FaltasDoModulo = faltasDoModulo;
+})();
+// =====================================================================
+// RC 35.7 (item 3) — dupla/grupo: desconectar e sair sem perder nada
+// ---------------------------------------------------------------------
+// Modelo encontrado na RC 35.6 (não há entidade "dupla" separada):
+//  • O vínculo é o GRUPO familias/{código de 6} (até 6 pessoas, campo
+//    "dono" = administrador, membros/nomes/perfis). O código do grupo é
+//    o próprio ID do documento: permanente, quem sabe entra (regra atual).
+//  • "Treino em dupla" é uma chave local (setup.dupla.on) + o que cada um
+//    publica no PRÓPRIO perfil do grupo (perfis.<uid>.tr: dias/aparelhos
+//    por dia, quantidade de aparelhos e, se conquistas ligadas, janelas
+//    de horário). O parceiro é derivado: a 1ª outra pessoa do grupo com
+//    a dupla ligada. Equipamentos (equipList + dupla.qe), plano,
+//    histórico e cargas são de cada conta e nunca foram compartilhados.
+//  • Desligar o interruptor já parava de publicar na sincronização
+//    seguinte, mas sem confirmação, sem apagar ativamente o que estava
+//    publicado, sem data de início e — ao sair do grupo — a chave ficava
+//    ligada e voltava a compartilhar ao entrar em outro grupo.
+//
+// O que esta camada faz (sem tocar em index.html/app-plus.js/versão):
+//  1. Desconectar a dupla COM confirmação: desliga local, apaga o "tr"
+//     publicado com UMA escrita (preserva o resto do perfil, inclusive
+//     desafio juntos) e, se estiver sem conexão, deixa pendente honesto
+//     para a sincronização normal tentar de novo. Plano, histórico,
+//     cargas e equipamentos dos dois ficam intactos.
+//  2. Sair do grupo COM confirmação clara (administrador escolhe quem
+//     fica administrando; sozinho apaga o grupo): desliga dupla e
+//     desafio ANTES, para não compartilhar sozinho num grupo futuro.
+//  3. Administrador remove o parceiro (a regra atual já permite);
+//     quem não é administrador vê o limite e os caminhos que tem
+//     (desconectar a dupla ou sair do grupo).
+//  4. Tela mostra: conectado com quem, desde quando (só data real
+//     registrada; sem registro diz isso, não inventa), o que é
+//     compartilhado, o que é só meu, equipamentos lado a lado
+//     (os do parceiro são só leitura) e cada conflito explicado.
+//  5. Organizar continua com a prévia+aceite da RC 35.6; a prévia ganha
+//     o impacto explícito: muda só o MEU plano, nunca o do parceiro.
+//  6. Convite revogável/renovável (fechar entradas e gerar código novo
+//     invalidando o anterior) exige a regra separada
+//     firestore-regras-rc357-dupla.rules. Sem ela publicada, o app
+//     continua funcionando como hoje e avisa com honestidade que o
+//     código antigo continua válido — nada finge que revogou.
+// =====================================================================
+const MT357B = (function(){
+  const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const MAX_GRUPO = 6;
+  const copia = v => (v == null ? v : JSON.parse(JSON.stringify(v)));
+
+  // Parceiro derivado (mesma regra do código atual): 1ª outra pessoa com
+  // a dupla ligada; se ninguém ligou, a 1ª outra pessoa do grupo.
+  function parceiroAtual(membros, eu, perfis){
+    const outros = (membros || []).filter(u => u && u !== eu);
+    if(!outros.length) return null;
+    const ligado = outros.find(u => {
+      const p = (perfis || {})[u];
+      return !!(p && p.tr && p.tr.on);
+    });
+    const uid = ligado || outros[0];
+    const p = (perfis || {})[uid] || {};
+    return { uid, ligado: !!ligado, desde: dataValida(p.tr && p.tr.desde) };
+  }
+  function outrosLigados(membros, eu, perfis){
+    return (membros || []).filter(u => u && u !== eu &&
+      perfis && perfis[u] && perfis[u].tr && perfis[u].tr.on);
+  }
+
+  // Data só vale se for real e plausível; sem registro = null (não inventa).
+  function dataValida(ts, agora){
+    const n = +ts;
+    if(!isFinite(n) || n < 1577836800000) return null; // antes de 2020: não é registro
+    if(n > (agora || Date.now()) + 86400000) return null;
+    return n;
+  }
+  function desdeTexto(ts, agora){
+    const n = dataValida(ts, agora);
+    if(!n) return 'data não registrada (ligado antes desta versão)';
+    const d = new Date(n), p = v => String(v).padStart(2, '0');
+    return 'desde ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
+  // Desligar a dupla: mexe SÓ na configuração da dupla. Equipamentos
+  // (q/qe), plano, histórico e cargas não são tocados. Conquistas em
+  // dupla desligam junto (senão o app continuaria contando os horários
+  // do parceiro mesmo desconectado).
+  function desligarDuplaCfg(cfg, agora){
+    const novo = copia(cfg || {});
+    novo.on = false;
+    novo.conq = false;
+    novo.desde = null;
+    novo.desconectadoEm = agora || Date.now();
+    novo.pendenteLimpeza = true;
+    return novo;
+  }
+  function ligarDuplaCfg(cfg, agora){
+    const novo = copia(cfg || {});
+    if(!novo.on || !dataValida(novo.desde, agora)) novo.desde = agora || Date.now();
+    novo.on = true;
+    delete novo.pendenteLimpeza;
+    return novo;
+  }
+  // Perfil publicado sem a parte da dupla: preserva todo o resto
+  // (apelido fica fora daqui; desafio juntos, restrições etc. ficam).
+  function perfilSemDupla(perfil){
+    const novo = copia(perfil || {});
+    delete novo.tr;
+    return novo;
+  }
+
+  // Aplica a desconexão/saída num estado (objeto puro, testável):
+  //  - 'dupla': continua no grupo, só para de compartilhar treino;
+  //  - 'grupo': sai do grupo e desliga dupla+desafio para não voltar a
+  //    compartilhar sozinho ao entrar em outro grupo depois.
+  // Nos dois casos plano/histórico/cargas/equipamentos ficam byte a byte.
+  function aplicarDesconexao(state, modo, agora){
+    const st = state || {};
+    const lift = st.modules && st.modules.lift;
+    const setup = lift && lift.setup;
+    if(setup) setup.dupla = desligarDuplaCfg(setup.dupla, agora);
+    if(modo === 'grupo'){
+      if(st.nutri && typeof st.nutri === 'object'){
+        delete st.nutri.familia;
+        delete st.nutri.famFora;
+      }
+      if(st.desafioJuntos && typeof st.desafioJuntos === 'object')
+        st.desafioJuntos.on = false; // meta fica; compartilhar, não
+    }
+    return st;
+  }
+
+  // Quem pode fazer o quê, pelo modelo atual (dono = administrador).
+  function planoSaida(eu, dono, membros){
+    const outros = (membros || []).filter(u => u && u !== eu);
+    if(!eu || !(membros || []).includes(eu))
+      return { acao: 'sem-grupo', outros };
+    if(!outros.length) return { acao: 'apagar-grupo', outros, novoDono: null };
+    if(dono === eu && outros.length > 1)
+      return { acao: 'escolher-administrador', outros, novoDono: null };
+    return { acao: 'sair', outros, novoDono: dono === eu ? outros[0] : dono };
+  }
+  function planoRemocao(eu, dono, alvo, membros){
+    if(!alvo || alvo === eu) return { permitido: false, motivo: 'alvo-invalido' };
+    if(!(membros || []).includes(alvo)) return { permitido: false, motivo: 'fora-do-grupo' };
+    if(dono !== eu) return { permitido: false, motivo: 'so-administrador' };
+    return { permitido: true, motivo: 'administrador' };
+  }
+
+  // Convite: hoje é só o código do grupo (6). Com a regra nova, o
+  // administrador gera um segredo e o convite vira GRUPO-SEGREDO;
+  // gerar outro invalida o anterior. Fechar o convite barra entradas
+  // novas sem tirar quem já está.
+  function parseConvite(texto){
+    const limpo = String(texto || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(limpo.length === 6) return { grupo: limpo, segredo: null };
+    if(limpo.length === 12) return { grupo: limpo.slice(0, 6), segredo: limpo.slice(6) };
+    return null;
+  }
+  function codigoConvite(grupo, segredo){
+    if(!grupo) return '';
+    return segredo ? grupo + '-' + segredo : grupo;
+  }
+  function gerarSegredo(numeros){
+    let s = '';
+    for(let i = 0; i < 6; i++){
+      const n = Math.abs(Math.floor(+((numeros || [])[i]) || 0));
+      s += ALFABETO[n % ALFABETO.length];
+    }
+    return s;
+  }
+  function estadoConvite(doc, eu, membros){
+    const d = doc || {};
+    const aberto = d.conviteAberto !== false;
+    const temSegredo = typeof d.codigoConvite === 'string' && d.codigoConvite.length === 6;
+    return {
+      aberto,
+      legado: !temSegredo && d.conviteAberto === undefined,
+      temSegredo,
+      souAdministrador: !!eu && d.dono === eu,
+      cheio: (membros || []).length >= MAX_GRUPO,
+      podeGerenciar: !!eu && d.dono === eu
+    };
+  }
+
+  // O que vai para o grupo e o que nunca sai da conta (pelo código real:
+  // perfis.<uid> + nomes.<uid>; tr só com a dupla ligada, janelas de
+  // horário só com conquistas ligadas, dj só no desafio juntos).
+  function compartilhamento(cfg, noGrupo, desafioLigado){
+    const c = cfg || {};
+    const compartilha = [], soMeu = [
+      'Seu plano de treino e os exercícios de cada dia',
+      'Suas cargas, séries e recordes',
+      'Seu histórico detalhado de treinos e corridas',
+      'Peso, idade, altura e e-mail',
+      'Sua lista de equipamentos do plano (só a quantidade de cada aparelho vai, e só com a dupla ligada)'
+    ];
+    if(noGrupo){
+      compartilha.push('Seu apelido no grupo');
+      if(c.on){
+        compartilha.push('Quais aparelhos você usa em cada dia da semana (para não disputarem o mesmo)');
+        compartilha.push('Quantos de cada aparelho você tem (0, 1 ou 2+)');
+        compartilha.push('Os grupos musculares de cada dia (ex.: Peito + Tríceps)');
+        if(c.conq !== false)
+          compartilha.push('Dia e horário dos seus treinos das últimas 8 semanas (conquistas em dupla)');
+      }
+      if(desafioLigado)
+        compartilha.push('Sua meta do desafio juntos e quantos dias treinou por semana');
+    }
+    return { compartilha, soMeu };
+  }
+
+  function faseTexto(pos){
+    const p = +pos || 0;
+    return p < 0.34 ? 'no começo do treino' : (p < 0.67 ? 'no meio do treino' : 'no fim do treino');
+  }
+  // Conflito explicado em linguagem simples, com a saída prática.
+  function explicarConflito(c, nomeParceiro, nomeAparelho){
+    const dia = (c && c.w && c.w.dayName) || 'Um dia';
+    const ex = (c && c.e && (c.e.name || c.e.id)) || 'Um exercício';
+    const ap = nomeAparelho || (c && c.st) || 'aparelho';
+    if(c && c.falta)
+      return dia + ': ' + ex + ' usa ' + ap + ', que você marcou que não tem. ' +
+        'Organizar troca por um equivalente com o que você tem, se existir; ' +
+        'se você passou a ter, ajuste em Meus equipamentos.';
+    const nome = nomeParceiro || 'a outra pessoa';
+    const revezar = (+c.delaPos || 0) < 0.5
+      ? 'Se fizer esse exercício no fim do seu treino, vocês revezam sem esperar.'
+      : 'Se fizer esse exercício logo no começo do seu treino, vocês revezam sem esperar.';
+    return dia + ': você e ' + nome + ' precisam de ' + ap + ' na mesma fase do treino ' +
+      '(você ' + faseTexto(c.meuPos) + ', ' + nome + ' ' + faseTexto(c.delaPos) + ') e só há um. ' +
+      revezar + ' Organizar mostra uma prévia e só muda o seu plano, com o seu aceite.';
+  }
+  function impactoOrganizar(nomeParceiro){
+    return 'Organizar muda só o SEU plano (ordem dos seus dias e, se precisar, ' +
+      'um exercício por equivalente do mesmo grupo). O plano de ' +
+      (nomeParceiro || 'quem treina com você') + ' não muda — nada muda no ' +
+      'treino da outra pessoa sem o aceite dela, no aparelho dela. Você vê ' +
+      'a prévia antes, treino já feito não muda de dia e dá para desfazer.';
+  }
+
+  return { ALFABETO, MAX_GRUPO, parceiroAtual, outrosLigados, dataValida,
+    desdeTexto, desligarDuplaCfg, ligarDuplaCfg, perfilSemDupla,
+    aplicarDesconexao, planoSaida, planoRemocao, parseConvite,
+    codigoConvite, gerarSegredo, estadoConvite, compartilhamento,
+    faseTexto, explicarConflito, impactoOrganizar };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT357B;
+
+(function(){
+  if(typeof document === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function') ? mtEsc(s)
+    : String(s == null ? '' : s).replace(/[&<>"']/g,
+        c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const tem = n => typeof window[n] === 'function';
+  const chama = (n, args) => { try{ return tem(n) ? window[n].apply(null, args || []) : undefined; }catch(e){ return undefined; } };
+  const avisa = t => { if(tem('toast')) window.toast(t); };
+
+  // ---------- CSS idempotente ----------
+  if(!document.getElementById('rc357b-css')){
+    const s = document.createElement('style'); s.id = 'rc357b-css';
+    s.textContent = `
+.mt357b{margin:14px 0 4px;padding:12px;border:1px solid var(--border);border-radius:12px}
+.mt357b h4{margin:0 0 8px;font-size:14px}
+.mt357b .l{font-size:13px;line-height:1.5;margin:4px 0;color:var(--text-dim)}
+.mt357b .l b{color:var(--text)}
+.mt357b ul{margin:4px 0 8px;padding-left:18px;font-size:12.5px;line-height:1.55;color:var(--text-dim)}
+.mt357b .tit{font-size:12px;font-weight:700;letter-spacing:.02em;margin:10px 0 2px}
+.mt357b table{width:100%;border-collapse:collapse;font-size:12.5px;margin:4px 0 2px}
+.mt357b td,.mt357b th{padding:4px 2px;text-align:left;border-bottom:1px solid var(--border)}
+.mt357b td.q,.mt357b th.q{text-align:center;width:56px}
+.mt357b .conf{font-size:12.5px;line-height:1.5;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surface-2,transparent);border:1px solid var(--border)}
+.mt357b .btn{margin-top:8px}
+.mt357b .perigo{color:var(--danger,#e5484d)}
+.mt357b .cod{font-size:16px;letter-spacing:.08em;font-weight:800}`;
+    document.head.appendChild(s);
+  }
+
+  // ---------- acesso ao modelo atual ----------
+  const eu = () => chama('_famUid') || null;
+  const cache = () => chama('famCache') || null;
+  const noGrupo = () => !!chama('famAtiva');
+  const grupoId = () => chama('famId') || null;
+  const membros = () => chama('famMembros') || [];
+  const nomeDe = uid => chama('famNome', [uid]) || 'Pessoa do grupo';
+  const cfgDupla = () => {
+    try{ if(typeof _duplaCfg === 'function') return _duplaCfg(); }catch(e){}
+    try{
+      const st = state.modules.lift.setup;
+      st.dupla = st.dupla || { on:false, q:{}, conq:true };
+      return st.dupla;
+    }catch(e){ return { on:false, q:{}, conq:true }; }
+  };
+  const parceiro = () => {
+    try{ if(typeof _duplaParceiro === 'function') return _duplaParceiro(); }catch(e){}
+    const c = cache() || {};
+    const p = MT357B.parceiroAtual(membros(), eu(), c.perfis || {});
+    return p ? { uid:p.uid, nome:nomeDe(p.uid),
+      tr:((c.perfis || {})[p.uid] || {}).tr || null } : null;
+  };
+  const desdeGrupo = () => {
+    try{ return state.nutri && state.nutri.familia && state.nutri.familia.desde; }
+    catch(e){ return null; }
+  };
+  const desafioLigado = () => {
+    try{ return !!(state.desafioJuntos && state.desafioJuntos.on); }catch(e){ return false; }
+  };
+  const fv = () => {
+    try{ return firebase.firestore.FieldValue; }catch(e){ return null; }
+  };
+  // Uma escrita no documento do grupo, com o erro distinguido.
+  async function gravaGrupo(campos){
+    const id = grupoId();
+    if(!id) return { ok:false, code:'sem-grupo' };
+    try{
+      const ref = db.collection('familias').doc(id);
+      const p = campos === null ? ref.delete() : ref.update(campos);
+      if(typeof _famTempo === 'function') await _famTempo(p); else await p;
+      return { ok:true };
+    }catch(e){ return { ok:false, code:(e && e.code) || 'erro' }; }
+  }
+  function guardaCache(c){
+    try{ if(typeof _famGuardaCache === 'function') _famGuardaCache(c); }catch(e){}
+  }
+  function salva(){ try{ if(typeof saveData === 'function') saveData(); }catch(e){} }
+  function cancelaEnvioPendente(){
+    try{ clearTimeout(_famPushT); }catch(e){}
+  }
+  function reabreDupla(){ if(tem('openTreinoDupla')) window.openTreinoDupla(); }
+  function reabreGrupo(){ if(tem('openFamilia')) window.openFamilia(); }
+  function confirma(msg, titulo, okLabel, onOk, onCancel){
+    if(!tem('appConfirm')){ onOk(); return; }
+    window.appConfirm(msg, onOk, { title:titulo, emo:'👥', okLabel,
+      onCancel:onCancel || function(){} });
+  }
+
+  // ---------- 1. desconectar a dupla (continua no grupo) ----------
+  async function executaDesconectar(){
+    const cfg = cfgDupla();
+    const novo = MT357B.desligarDuplaCfg(cfg, Date.now());
+    try{ state.modules.lift.setup.dupla = novo; }catch(e){
+      Object.keys(cfg).forEach(k => { delete cfg[k]; });
+      Object.assign(cfg, novo);
+    }
+    salva();            // agenda sincronização normal (reserva)
+    cancelaEnvioPendente();
+    if(!noGrupo()){
+      novo.pendenteLimpeza = false; salva(); reabreDupla();
+      avisa('Treino em dupla desligado. Seu plano, histórico, cargas e equipamentos continuam iguais.');
+      return;
+    }
+    // Apaga ativamente o que estava publicado (1 escrita), preservando o
+    // resto do meu perfil no grupo (desafio juntos continua, se ligado).
+    let perfil = null;
+    try{ perfil = chama('_famMeuPerfil') || null; }catch(e){}
+    const c = cache() || {};
+    if(!perfil) perfil = MT357B.perfilSemDupla((c.perfis || {})[eu()]);
+    perfil = MT357B.perfilSemDupla(perfil);
+    perfil.em = Date.now();
+    const r = await gravaGrupo({ ['perfis.' + eu()]: perfil });
+    if(r.ok){
+      novo.pendenteLimpeza = false;
+      c.perfis = c.perfis || {}; c.perfis[eu()] = perfil; guardaCache(c);
+      salva(); reabreDupla();
+      avisa('Dupla desconectada: você parou de compartilhar dias, aparelhos e horários. Plano, histórico, cargas e equipamentos intactos.');
+    }else{
+      // Local já desligado (nada novo é compartilhado); a cópia antiga no
+      // grupo sai na próxima sincronização que conseguir gravar.
+      try{ if(typeof famAgendaEnvio === 'function') famAgendaEnvio(3000); }catch(e){}
+      salva(); reabreDupla();
+      avisa('Dupla desligada neste aparelho. Sem conexão para apagar agora o que estava compartilhado no grupo — sai sozinho na próxima sincronização.');
+    }
+  }
+  window.mt357bDesconectar = function(){
+    const P = parceiro();
+    confirma(
+      'Você para de compartilhar com ' + (P ? P.nome : 'o grupo') +
+      ' os dias e aparelhos do seu treino e os horários das conquistas em dupla.\n\n' +
+      'Continuam iguais: seu plano, histórico, cargas e equipamentos — e os de ' +
+      (P ? P.nome : 'quem treina com você') + '. Conquistas já ganhas ficam.\n\n' +
+      'Você continua no grupo (o desafio juntos, se ligado, é separado). ' +
+      (P ? P.nome + ' vê a mudança quando o aparelho dela sincronizar.' : ''),
+      'Desconectar a dupla?', 'Desconectar', executaDesconectar, reabreDupla);
+  };
+
+  // ---------- 2. sair do grupo ----------
+  async function executaSair(novoDono){
+    const id = grupoId(), meu = eu(), c = cache() || {};
+    const plano = MT357B.planoSaida(meu, c.dono, membros());
+    // Desliga dupla e desafio antes: entrar em outro grupo depois não
+    // volta a compartilhar nada sem a pessoa ligar de novo.
+    try{ MT357B.aplicarDesconexao(state, 'grupo', Date.now()); }catch(e){}
+    salva(); cancelaEnvioPendente();
+    let r;
+    if(plano.acao === 'apagar-grupo'){
+      r = await gravaGrupo(null);
+    }else{
+      const F = fv();
+      if(!F){ avisa('Não consegui sair agora. Tente de novo.'); return; }
+      const campos = { membros: F.arrayRemove(meu),
+        ['nomes.' + meu]: F.delete(), ['perfis.' + meu]: F.delete() };
+      if(c.dono === meu) campos.dono = novoDono || plano.novoDono;
+      r = await gravaGrupo(campos);
+    }
+    if(!r.ok){
+      avisa('Não consegui sair do grupo agora (sem conexão?). Você continua no grupo, mas a dupla já está desligada. Tente sair de novo.');
+      reabreGrupo();
+      return;
+    }
+    if(typeof famSaiuLocal === 'function'){ try{ famSaiuLocal('saiu'); }catch(e){} }
+    else {
+      try{ delete state.nutri.familia; delete state.nutri.famFora; }catch(e){}
+      salva();
+    }
+    avisa(plano.acao === 'apagar-grupo'
+      ? 'Grupo apagado. Seu plano, histórico, cargas e equipamentos continuam iguais.'
+      : 'Você saiu do grupo. Seu plano, histórico, cargas e equipamentos continuam iguais.');
+    reabreGrupo();
+    void id;
+  }
+  function confirmaSair(novoDono){
+    const c = cache() || {};
+    const plano = MT357B.planoSaida(eu(), c.dono, membros());
+    const P = parceiro();
+    const extra = plano.acao === 'apagar-grupo'
+      ? 'Você é a única pessoa: o grupo e o código deixam de existir.'
+      : (c.dono === eu()
+          ? nomeDe(novoDono || plano.novoDono) + ' passa a administrar o grupo.'
+          : 'O grupo continua para as outras pessoas.');
+    confirma(
+      'Você sai do grupo' + (P ? ' e para de compartilhar treino com ' + P.nome : '') +
+      '. A dupla e o desafio juntos desligam junto.\n\n' +
+      'Continuam iguais: seu plano, histórico, cargas e equipamentos — e os de cada pessoa do grupo. ' +
+      extra,
+      'Sair do grupo?', 'Sair do grupo',
+      function(){ executaSair(novoDono); }, reabreGrupo);
+  }
+  window.mt357bSairGrupo = function(){
+    if(!noGrupo()){ avisa('Você não está em um grupo.'); return; }
+    const c = cache() || {};
+    const plano = MT357B.planoSaida(eu(), c.dono, membros());
+    if(plano.acao === 'escolher-administrador'){
+      // Escolha própria (cancelar volta para o grupo, não para outra tela).
+      const mi = document.getElementById('modal-inner');
+      if(!mi){ confirmaSair(plano.outros[0]); return; }
+      window.__mt357bSucessores = plano.outros;
+      mi.innerHTML = '<h3>Antes de sair, escolha o novo administrador</h3>' +
+        '<p class="fam-p">Quem fica cuidando do grupo (convite e quem participa)? ' +
+        'O plano e os dados de cada um continuam de cada um.</p>' +
+        plano.outros.map(function(u, i){
+          return '<button type="button" class="btn ' + (i === 0 ? 'btn-primary' : 'btn-ghost') +
+            ' btn-block" style="margin-top:8px" onclick="mt357bEscolheSucessor(' + i + ')">' +
+            esc(nomeDe(u)) + '</button>';
+        }).join('') +
+        '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" ' +
+        'onclick="mt357bCancelaSair()">Cancelar</button>';
+      const mb = document.getElementById('modal-back');
+      if(mb) mb.classList.add('on');
+      return;
+    }
+    confirmaSair(plano.novoDono);
+  };
+  window.mt357bEscolheSucessor = function(i){
+    const u = (window.__mt357bSucessores || [])[i];
+    window.__mt357bSucessores = null;
+    if(u) confirmaSair(u); else reabreGrupo();
+  };
+  window.mt357bCancelaSair = function(){
+    window.__mt357bSucessores = null;
+    reabreGrupo();
+  };
+
+  // ---------- 3. administrador remove o parceiro ----------
+  async function executaRemover(alvo){
+    const F = fv();
+    if(!F){ avisa('Não consegui remover agora. Tente de novo.'); return; }
+    const r = await gravaGrupo({ membros: F.arrayRemove(alvo),
+      ['nomes.' + alvo]: F.delete(), ['perfis.' + alvo]: F.delete() });
+    if(!r.ok){
+      avisa('Não consegui remover agora (sem conexão?). Nada mudou.');
+    }else{
+      const c = cache() || {};
+      c.membros = (c.membros || []).filter(u => u !== alvo);
+      if(c.nomes) delete c.nomes[alvo];
+      if(c.perfis) delete c.perfis[alvo];
+      guardaCache(c);
+      avisa(nomeDe(alvo) + ' saiu do grupo. O plano, histórico, cargas e equipamentos dessa pessoa continuam no aparelho dela.');
+    }
+    const mi = document.getElementById('modal-inner');
+    if(mi && mi.querySelector('#dupla-tela')) reabreDupla(); else reabreGrupo();
+  }
+  window.mt357bRemover = function(alvo){
+    const c = cache() || {};
+    const plano = MT357B.planoRemocao(eu(), c.dono, alvo, membros());
+    if(!plano.permitido){
+      avisa(plano.motivo === 'so-administrador'
+        ? 'Só o administrador do grupo pode remover outra pessoa. Você pode desconectar a dupla ou sair do grupo.'
+        : 'Não dá para remover essa pessoa.');
+      return;
+    }
+    const outros = MT357B.outrosLigados(membros(), eu(), c.perfis || {})
+      .filter(u => u !== alvo);
+    confirma(
+      nomeDe(alvo) + ' sai do grupo e para de ver e compartilhar os dados do grupo.\n\n' +
+      'O plano, histórico, cargas e equipamentos de ' + nomeDe(alvo) +
+      ' continuam iguais no aparelho dessa pessoa — remover não apaga treino de ninguém.' +
+      (outros.length
+        ? '\n\nAtenção: ' + outros.map(nomeDe).join(', ') +
+          ' também está com a dupla ligada neste grupo; a sua dupla passa a olhar para essa pessoa.'
+        : ''),
+      'Remover do grupo?', 'Remover',
+      function(){ executaRemover(alvo); },
+      function(){
+        const mi = document.getElementById('modal-inner');
+        if(mi && mi.querySelector('#dupla-tela')) reabreDupla(); else reabreGrupo();
+      });
+  };
+
+  // ---------- 4. convite: fechar / reabrir / gerar código novo ----------
+  function regraNaoPublicada(){
+    avisa('O servidor ainda não aceita fechar/renovar o convite (regra nova não publicada). O código atual continua válido — nada foi revogado.');
+  }
+  async function gravaConvite(campos, sucesso){
+    const r = await gravaGrupo(campos);
+    if(r.ok){
+      const c = cache() || {};
+      Object.assign(c, campos); guardaCache(c);
+      avisa(sucesso);
+    }else if(r.code === 'permission-denied'){
+      regraNaoPublicada();
+    }else{
+      avisa('Não consegui gravar agora (sem conexão?). Nada mudou.');
+    }
+    reabreGrupo();
+  }
+  window.mt357bConviteAberto = function(abrir){
+    const c = cache() || {};
+    if(c.dono !== eu()){
+      avisa('Só o administrador do grupo fecha ou reabre o convite.');
+      return;
+    }
+    confirma(abrir
+      ? 'Quem tiver o código volta a poder entrar no grupo (até 6 pessoas). Quem já está não muda.'
+      : 'Ninguém novo entra no grupo, mesmo com o código. Quem já está continua, com plano e dados iguais. Dá para reabrir depois.',
+      abrir ? 'Reabrir o convite?' : 'Fechar o convite?',
+      abrir ? 'Reabrir' : 'Fechar convite',
+      function(){
+        gravaConvite({ conviteAberto: !!abrir },
+          abrir ? 'Convite reaberto.' : 'Convite fechado: ninguém novo entra com o código.');
+      }, reabreGrupo);
+  };
+  window.mt357bConviteNovo = function(){
+    const c = cache() || {};
+    if(c.dono !== eu()){
+      avisa('Só o administrador do grupo gera um código novo.');
+      return;
+    }
+    confirma(
+      'Um código de convite novo é gerado e o anterior para de valer para quem ainda não entrou.\n\n' +
+      'Quem já está no grupo continua, sem mudar plano, histórico, cargas ou equipamentos. ' +
+      'Quem for entrar depois precisa do código novo (e do app atualizado).',
+      'Gerar código novo?', 'Gerar código novo',
+      function(){
+        let nums;
+        try{ nums = Array.from(crypto.getRandomValues(new Uint32Array(6))); }
+        catch(e){ nums = Array.from({ length:6 }, () => Math.floor(Math.random() * 1e9)); }
+        const segredo = MT357B.gerarSegredo(nums);
+        gravaConvite({ codigoConvite: segredo, conviteAberto: true },
+          'Código novo: ' + MT357B.codigoConvite(grupoId(), segredo) +
+          '. O código anterior não entra mais.');
+      }, reabreGrupo);
+  };
+  const codigoAtual = () => {
+    const c = cache() || {};
+    return MT357B.codigoConvite(grupoId(),
+      typeof c.codigoConvite === 'string' ? c.codigoConvite : null);
+  };
+
+  // Compartilhar já com o código completo e o caminho certo.
+  if(tem('famCompartilharCodigo')){
+    window.famCompartilharCodigo = function(){
+      const cod = codigoAtual();
+      if(!cod) return;
+      const t = 'Vamos treinar em dupla no MetaTreino? Em Perfil › Meu grupo, ' +
+        'digite o código de convite: ' + cod;
+      if(navigator.share){ navigator.share({ text:t }).catch(function(){}); return; }
+      try{
+        navigator.clipboard.writeText(cod).then(function(){ avisa('Código de convite copiado: ' + cod); });
+      }catch(e){ avisa('Código de convite: ' + cod); }
+    };
+    try{ famCompartilharCodigo = window.famCompartilharCodigo; }catch(e){}
+  }
+
+  // Entrar aceitando o código novo (GRUPO-SEGREDO) e o antigo (só grupo,
+  // enquanto o administrador não gerar um novo). Entrar num grupo nunca
+  // liga a dupla sozinho: se estava ligada de antes, desliga.
+  if(tem('famEntrar')){
+    window.famEntrar = async function(){
+      const meu = eu();
+      if(!meu) return avisa('Entre na sua conta para participar.');
+      const inp = document.getElementById('fam-codigo');
+      const convite = MT357B.parseConvite(inp && inp.value);
+      const msg = t => { const e = document.getElementById('fam-msg'); if(e) e.textContent = t; };
+      if(!convite) return msg('Digite o código de convite completo (ex.: K7M2QX ou K7M2QX-AB3CD4).');
+      if(navigator.onLine === false) return msg('Sem internet agora. Conecte-se para entrar no grupo.');
+      msg('Entrando…');
+      const F = fv();
+      if(!F) return msg('Não consegui entrar agora. Tente de novo.');
+      const apelido = chama('_famMeuApelido') || 'Eu';
+      const campos = { membros: F.arrayUnion(meu), ['nomes.' + meu]: apelido };
+      if(convite.segredo) campos.conviteUsado = convite.segredo;
+      try{
+        const ref = db.collection('familias').doc(convite.grupo);
+        if(typeof _famTempo === 'function') await _famTempo(ref.update(campos));
+        else await ref.update(campos);
+        const s = typeof _famTempo === 'function'
+          ? await _famTempo(ref.get()) : await ref.get();
+        const d = s && s.data();
+        if(!d || !(d.membros || []).includes(meu))
+          return msg('Não consegui entrar. Confira o código completo com quem convidou.');
+        const estavaLigada = !!cfgDupla().on || desafioLigado();
+        try{
+          state.nutri = state.nutri || {};
+          state.nutri.familia = { id: convite.grupo, desde: Date.now() };
+          delete state.nutri.famFora;
+          MT357B.aplicarDesconexao(state, 'dupla', Date.now());
+          if(state.desafioJuntos) state.desafioJuntos.on = false;
+        }catch(e){}
+        guardaCache(d); salva();
+        try{ if(typeof famOuvir === 'function') famOuvir(); }catch(e){}
+        try{ if(typeof famAgendaEnvio === 'function') famAgendaEnvio(300); }catch(e){}
+        avisa(estavaLigada
+          ? 'Você entrou no grupo. A dupla ficou desligada: ligue em Equipamentos e treino em dupla quando quiser compartilhar.'
+          : 'Você entrou no grupo. Ligue o treino em dupla quando quiser compartilhar dias e aparelhos.');
+        reabreGrupo();
+      }catch(e){
+        const code = e && e.code;
+        msg(code === 'not-found'
+          ? 'Código não encontrado. Confira o código completo com quem convidou.'
+          : code === 'permission-denied'
+            ? 'Entrada recusada: o convite pode estar fechado, o código pode ter sido renovado ou o grupo já tem 6 pessoas. Peça o código atual ao administrador.'
+            : 'Sem conexão agora. Tente de novo em instantes.');
+      }
+    };
+    try{ famEntrar = window.famEntrar; }catch(e){}
+  }
+
+  // Criar grupo também não liga a dupla sozinho.
+  if(tem('famCriar')){
+    const _criar = window.famCriar;
+    window.famCriar = function(){
+      if(!noGrupo()){
+        try{
+          MT357B.aplicarDesconexao(state, 'dupla', Date.now());
+          if(state.desafioJuntos) state.desafioJuntos.on = false;
+        }catch(e){}
+      }
+      return _criar.apply(this, arguments);
+    };
+    try{ famCriar = window.famCriar; }catch(e){}
+  }
+
+  // Interruptor da dupla: ligar registra a data; desligar passa pela
+  // confirmação de desconectar (cancelar mantém ligado).
+  if(tem('duplaLiga')){
+    const _liga = window.duplaLiga;
+    window.duplaLiga = function(on){
+      const cfg = cfgDupla();
+      if(on){
+        const novo = MT357B.ligarDuplaCfg(cfg, Date.now());
+        try{ state.modules.lift.setup.dupla = novo; }catch(e){ Object.assign(cfg, novo); }
+        return _liga.call(this, true);
+      }
+      if(cfg.on){ window.mt357bDesconectar(); return; }
+      return _liga.call(this, false);
+    };
+    try{ duplaLiga = window.duplaLiga; }catch(e){}
+  }
+
+  // Publica desde quando a dupla está ligada (só a data, nada a mais).
+  if(tem('mtDuplaPublica')){
+    const _publica = window.mtDuplaPublica;
+    window.mtDuplaPublica = function(){
+      const out = _publica.apply(this, arguments);
+      if(out){
+        const desde = MT357B.dataValida(cfgDupla().desde);
+        if(desde) out.desde = desde;
+      }
+      return out;
+    };
+    try{ mtDuplaPublica = window.mtDuplaPublica; }catch(e){}
+  }
+
+  // Sair/remover pelos botões antigos passam pelos fluxos novos.
+  window.famSair = window.mt357bSairGrupo;
+  try{ famSair = window.famSair; }catch(e){}
+  window.famRemoverMembro = window.mt357bRemover;
+  try{ famRemoverMembro = window.famRemoverMembro; }catch(e){}
+
+  // Prévia do organizar (RC 35.6) ganha o impacto explícito.
+  if(tem('duplaOrganizar')){
+    const _organizar = window.duplaOrganizar;
+    window.duplaOrganizar = function(){
+      const r = _organizar.apply(this, arguments);
+      try{
+        const mi = document.getElementById('modal-inner');
+        if(mi && /Organizar o meu plano/.test(mi.textContent) &&
+           !mi.querySelector('#mt357b-impacto')){
+          const P = parceiro();
+          const p = document.createElement('p');
+          p.id = 'mt357b-impacto'; p.className = 'fam-p';
+          p.textContent = MT357B.impactoOrganizar(P && P.nome);
+          const bt = mi.querySelector('button');
+          if(bt) bt.before(p); else mi.appendChild(p);
+        }
+      }catch(e){}
+      return r;
+    };
+    try{ duplaOrganizar = window.duplaOrganizar; }catch(e){}
+  }
+
+  // ---------- seção na tela Equipamentos e treino em dupla ----------
+  function linhaEquipamentos(P){
+    const nomes = (typeof MT_ESTACOES !== 'undefined') ? MT_ESTACOES : {};
+    const qParceiro = (P && P.tr && P.tr.q) || null;
+    if(!qParceiro)
+      return '<p class="l">Equipamentos são separados: mudar os seus não muda os de ' +
+        esc(P ? P.nome : 'outra pessoa') + ', e vice-versa.</p>';
+    const linhas = Object.keys(nomes).map(function(st){
+      let minha = 1;
+      try{ if(typeof _duplaQtdMinha === 'function') minha = _duplaQtdMinha(st); }catch(e){}
+      let dela = qParceiro[st];
+      dela = dela == null ? (st === 'halteres' ? 2 : 1) : +dela;
+      if(minha === 1 && dela === 1) return '';
+      const fmt = q => q === 0 ? 'não tem' : (q >= 2 ? '2+' : '1');
+      return '<tr><td>' + esc(nomes[st]) + '</td><td class="q">' + fmt(minha) +
+        '</td><td class="q">' + fmt(dela) + '</td></tr>';
+    }).filter(Boolean).join('');
+    return '<div class="tit">Equipamentos separados</div>' +
+      '<p class="l">Os seus você muda acima; os de ' + esc(P.nome) +
+      ' são só leitura aqui — cada um cuida dos próprios.</p>' +
+      (linhas
+        ? '<table><tr><th>Aparelho</th><th class="q">Você</th><th class="q">' +
+          esc(P.nome) + '</th></tr>' + linhas + '</table>' +
+          '<p class="l">Aparelho com 1 dos dois lados é o que pode gerar disputa no mesmo dia.</p>'
+        : '<p class="l">Nenhum aparelho marcado como faltando ou duplicado dos dois lados.</p>');
+  }
+  function secaoDupla(){
+    const cfg = cfgDupla(), c = cache() || {}, P = parceiro();
+    const grupo = noGrupo();
+    const souAdm = grupo && c.dono === eu();
+    const ligados = MT357B.outrosLigados(membros(), eu(), c.perfis || {});
+    const comp = MT357B.compartilhamento(cfg, grupo, desafioLigado());
+    let conflitos = [];
+    try{ if(typeof mtDuplaConflitos === 'function') conflitos = mtDuplaConflitos() || []; }catch(e){}
+    const nomesEst = (typeof MT_ESTACOES !== 'undefined') ? MT_ESTACOES : {};
+
+    let status = '';
+    if(!grupo){
+      status = '<p class="l"><b>Sem grupo.</b> A dupla só funciona com as duas ' +
+        'pessoas no mesmo grupo (Perfil › Meu grupo). Seus equipamentos e seu ' +
+        'plano funcionam normalmente sem grupo.</p>';
+    }else{
+      status = '<p class="l"><b>Grupo:</b> conectado com ' +
+        (membros().length - 1) + (membros().length - 1 === 1 ? ' pessoa' : ' pessoas') +
+        ', ' + MT357B.desdeTexto(desdeGrupo()) + '. ' +
+        (souAdm ? 'Você é o administrador do grupo.'
+                : esc(nomeDe(c.dono)) + ' é o administrador do grupo.') + '</p>';
+      if(P){
+        status += '<p class="l"><b>Dupla:</b> ' + (cfg.on
+          ? 'ligada (' + MT357B.desdeTexto(cfg.desde) + ') com ' + esc(P.nome) +
+            (P.tr && P.tr.on
+              ? ', que também ligou (' + MT357B.desdeTexto(P.tr.desde) + ').'
+              : ', que ainda não ligou a dupla.')
+          : 'desligada. Você não está compartilhando dias, aparelhos nem horários.') + '</p>';
+        if(membros().length > 2)
+          status += '<p class="l">Com mais de 2 pessoas, o parceiro da dupla é ' +
+            'quem ligou a dupla' + (ligados.length > 1
+              ? ' — hoje: ' + ligados.map(u => esc(nomeDe(u))).join(', ') +
+                '; os conflitos olham para ' + esc(P.nome) + '.'
+              : '.') + '</p>';
+      }else{
+        status += '<p class="l"><b>Dupla:</b> ainda sem parceiro no grupo. ' +
+          'Convide alguém em Perfil › Meu grupo.</p>';
+      }
+      if(cfg.pendenteLimpeza)
+        status += '<p class="l"><b>Pendente:</b> a dupla está desligada, mas a ' +
+          'cópia antiga ainda não saiu do grupo (sem conexão). Sai na próxima ' +
+          'sincronização; nada novo está sendo compartilhado.</p>';
+    }
+
+    const listaComp = grupo
+      ? '<div class="tit">O que o grupo vê de você</div><ul>' +
+        comp.compartilha.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'
+      : '';
+    const listaMeu = '<div class="tit">Só seu (nunca vai para o grupo)</div><ul>' +
+      comp.soMeu.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>';
+
+    const confHtml = conflitos.length
+      ? '<div class="tit">Conflitos, um por um</div>' + conflitos.map(function(cf){
+          return '<div class="conf">' + esc(MT357B.explicarConflito(
+            cf, P && P.nome, nomesEst[cf.st] || cf.st)) + '</div>';
+        }).join('') +
+        '<p class="l">' + esc(MT357B.impactoOrganizar(P && P.nome)) + '</p>'
+      : (grupo && cfg.on && P && P.tr && P.tr.on
+          ? '<p class="l">Sem conflito: nenhum aparelho único é necessário ' +
+            'pelos dois na mesma fase do treino.</p>' : '');
+
+    let botoes = '';
+    if(cfg.on)
+      botoes += '<button type="button" class="btn btn-ghost btn-block perigo" ' +
+        'onclick="mt357bDesconectar()">Desconectar treino em dupla</button>';
+    if(grupo && P && souAdm)
+      botoes += '<button type="button" class="btn btn-ghost btn-block perigo" ' +
+        'onclick="mt357bRemover(\'' + String(P.uid).replace(/'/g, '') + '\')">Remover ' +
+        esc(P.nome) + ' do grupo</button>';
+    if(grupo && P && !souAdm)
+      botoes += '<p class="l">Remover ' + esc(P.nome) + ' do grupo só o ' +
+        'administrador (' + esc(nomeDe(c.dono)) + ') pode. Você pode ' +
+        'desconectar a dupla ou sair do grupo quando quiser.</p>';
+    if(grupo)
+      botoes += '<button type="button" class="btn btn-ghost btn-block perigo" ' +
+        'onclick="mt357bSairGrupo()">Sair do grupo</button>';
+
+    return '<div class="mt357b" id="mt357b-dupla"><h4>Dupla e grupo</h4>' +
+      status + listaComp + listaMeu +
+      (grupo ? linhaEquipamentos(P) : '') + confHtml + botoes + '</div>';
+  }
+  function injetaDupla(){
+    try{
+      const tela = document.getElementById('dupla-tela');
+      if(!tela) return;
+      const velha = document.getElementById('mt357b-dupla');
+      if(velha) velha.remove();
+      const fechar = Array.from(tela.querySelectorAll('button'))
+        .find(b => /^Fechar$/.test(b.textContent.trim()));
+      const div = document.createElement('div');
+      div.innerHTML = secaoDupla();
+      const secao = div.firstChild;
+      if(fechar) fechar.before(secao); else tela.appendChild(secao);
+    }catch(e){ console.log('rc357 dupla (tela):', e); }
+  }
+
+  // ---------- seção na tela Meu grupo (convite) ----------
+  function secaoConvite(){
+    const c = cache() || {};
+    const est = MT357B.estadoConvite(c, eu(), membros());
+    const cod = codigoAtual();
+    let html = '<div class="mt357b" id="mt357b-convite"><h4>Convite do grupo</h4>';
+    html += '<p class="l">Código atual: <span class="cod">' + esc(cod) + '</span></p>';
+    html += '<p class="l">' + (est.aberto
+      ? 'Convite <b>aberto</b>: quem tiver o código entra (até 6 pessoas).'
+      : 'Convite <b>fechado</b>: ninguém novo entra, mesmo com o código.') +
+      (est.legado
+        ? ' Este é o código antigo do grupo: enquanto não for renovado, quem ' +
+          'souber dele consegue entrar.'
+        : '') + '</p>';
+    if(est.cheio)
+      html += '<p class="l">O grupo está cheio (6 pessoas): ninguém novo entra ' +
+        'até alguém sair ou ser removido.</p>';
+    if(est.podeGerenciar){
+      html += '<button type="button" class="btn btn-ghost btn-block" ' +
+        'onclick="mt357bConviteNovo()">Gerar código novo (invalida o anterior)</button>';
+      html += est.aberto
+        ? '<button type="button" class="btn btn-ghost btn-block perigo" ' +
+          'onclick="mt357bConviteAberto(false)">Fechar convite (ninguém novo entra)</button>'
+        : '<button type="button" class="btn btn-primary btn-block" ' +
+          'onclick="mt357bConviteAberto(true)">Reabrir convite</button>';
+      html += '<p class="l">Fechar/renovar o convite não tira quem já está e ' +
+        'não muda plano, histórico, cargas nem equipamentos de ninguém.</p>';
+    }else{
+      html += '<p class="l">Fechar ou renovar o convite só o administrador (' +
+        esc(nomeDe(c.dono)) + ') pode. Você pode sair do grupo quando quiser, ' +
+        'mantendo seu plano, histórico, cargas e equipamentos.</p>';
+    }
+    return html + '</div>';
+  }
+  function injetaGrupo(){
+    try{
+      const tela = document.getElementById('fam-tela');
+      if(!tela) return;
+      const velha = document.getElementById('mt357b-convite');
+      if(velha) velha.remove();
+      if(!noGrupo()){
+        // Entrada aceita o código novo completo.
+        const inp = document.getElementById('fam-codigo');
+        if(inp){
+          inp.setAttribute('maxlength', '13');
+          inp.setAttribute('placeholder', 'Ex.: K7M2QX ou K7M2QX-AB3CD4');
+        }
+        return;
+      }
+      const div = document.createElement('div');
+      div.innerHTML = secaoConvite();
+      const sair = tela.querySelector('.fam-sair');
+      if(sair) sair.before(div.firstChild);
+      else tela.appendChild(div.firstChild);
+    }catch(e){ console.log('rc357 grupo (tela):', e); }
+  }
+
+  if(typeof mtGancho === 'function'){
+    try{ mtGancho('openTreinoDupla', { depois(){ injetaDupla(); } }); }catch(e){}
+    try{ mtGancho('openFamilia', { depois(){ injetaGrupo(); setTimeout(injetaGrupo, 80); } }); }catch(e){}
+  }
+  window.MT357B = MT357B;
+  window.mt357bInjetaDupla = injetaDupla;
+  window.mt357bInjetaGrupo = injetaGrupo;
+})();
+// ============================================================================================
+// RC 35.7 (item 4, parte C) — COMUNIDADE: encontrar, não perder rascunho, silenciar e
+// moderar mais rápido, SEM nenhuma leitura/gravação nova no Firestore e sem regra nova.
+//
+// O que já existia e foi PRESERVADO (auditoria RC 35.6): perfil privado/público, seguir/
+// aprovar/remover/bloquear (bloqueio vale nas regras), busca de pessoa pelo @ exato, feed
+// paginado (15 + próprias, "Carregar mais"), compartilhar treino com resumo + rota cortada
+// opcional, publicação livre foto/texto, foto reduzida no aparelho com prévia/remoção,
+// curtidas idempotentes (publicação e comentário), comentários com respostas de 1 nível,
+// contador denormalizado (RC 35.3), temporárias de 48 h (feed oculta vencida, limpeza
+// oportunista, regras), notificações internas com id determinístico anti-duplicação,
+// moderação do admin (apagar publicação/comentário) e sair da comunidade apagando tudo.
+//
+// O que esta camada acrescenta (tudo local, sobre o que já foi carregado):
+//  • filtros Todos/Treinos/Fotos/Seguindo + busca no já carregado (nome/@/título/legenda),
+//    com contagem honesta e estado vazio com saída (limpar/carregar mais);
+//  • estado vazio do feed com ações (publicação livre, compartilhar treino, achar pessoas);
+//  • rascunho preservado ao sair/voltar (texto e foto da publicação livre e do compartilhar
+//    treino; comentário/resposta por publicação) em sessionStorage por conta, com descarte
+//    explícito, contador de caracteres e "quem vê" claro antes de publicar;
+//  • comentários mais legíveis: total no título, @ de quem comentou, selo do autor da
+//    publicação, respostas agrupadas ("ver mais X respostas") e opções por comentário;
+//  • notificações agrupadas na tela (curtidas na mesma publicação/comentário) sem duplicar
+//    (dedupe por id também no retorno usado pelo sino e pelo espelho do sistema);
+//  • silenciar pessoa NESTE APARELHO (local, reversível, sem avisar ninguém) a partir do
+//    cartão, do comentário e do perfil; bloquear continua sendo o bloqueio de verdade;
+//  • opções no cartão (ver perfil, silenciar, bloquear) e moderação do admin mais rápida
+//    (apagar, ou apagar + bloquear, com o mesmo fluxo/regras de sempre);
+//  • privacidade clara: selo "público" no cartão, urgência quando faltam <2 h para sumir,
+//    resumo em Privacidade e comunidade (com silenciados e apagar rascunhos) e correção
+//    dos textos antigos que diziam que "fotos nunca saem do aparelho" (a foto OPCIONAL
+//    escolhida pela pessoa sai, por 48 h — o resto continua não saindo).
+//
+// Denunciar NÃO entrou: não há coleção nem regra de denúncias da comunidade hoje, e um
+// botão que não entrega a denúncia a ninguém seria funcionalidade falsa. Bloquear e
+// silenciar funcionam de verdade; denúncia de verdade pede regra nova + fila do admin.
+// ============================================================================================
+
+const MT357C = (function(){
+  const VIDA_MS = 48 * 3600e3;
+  const FILTROS = ['todos', 'treinos', 'fotos', 'seguindo'];
+  const TIPOS_TREINO = ['musculacao', 'corrida', 'caminhada', 'bike'];
+
+  function normalizar(s){
+    return String(s == null ? '' : s).toLowerCase()
+      .normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  }
+  function expiraEm(p){
+    if(!p) return 0;
+    if(+p.expiraEm > 0) return +p.expiraEm;
+    if(+p.criadoEm > 0) return +p.criadoEm + VIDA_MS;
+    return 0;
+  }
+  function expirado(p, agora){
+    const ex = expiraEm(p);
+    if(!ex) return true;               // sem data não dá para provar a idade: não exibe
+    return (agora == null ? Date.now() : agora) >= ex;
+  }
+  function expiraInfo(p, agora){
+    const t = agora == null ? Date.now() : agora;
+    const ex = expiraEm(p), restanteMs = ex ? ex - t : 0;
+    return { expiraEm:ex, restanteMs, expirado:!ex || restanteMs <= 0,
+      urgente: !!ex && restanteMs > 0 && restanteMs < 2 * 3600e3 };
+  }
+
+  // Classificação só com dado que o post já tem; post antigo sem tipo cai pelo
+  // título/resumo (treino) ou fica como livre — nunca inventa tipo novo.
+  function classificarPost(p, ctx){
+    ctx = ctx || {};
+    const tipo = p && p.tipo;
+    const livre = tipo === 'livre' ||
+      (!TIPOS_TREINO.includes(tipo) && !(p && (p.titulo || (p.resumo && Object.keys(p.resumo).length))));
+    const meu = !!(p && ctx.meuUid && p.autor === ctx.meuUid);
+    const seguindoIds = ctx.seguindoIds == null ? null : new Set([].concat(ctx.seguindoIds).map(String));
+    // Sem a lista de quem sigo, o feed só traz minhas + de quem sou leitor:
+    // "seguindo" = não é minha. Com a lista, vale a lista (mais exata).
+    const seguindo = !meu && !!p && (seguindoIds ? seguindoIds.has(String(p.autor)) : true);
+    return { livre, treino:!livre, foto:!!(p && p.fotoId), meu, seguindo };
+  }
+  function textoBuscavelPost(p){
+    if(!p) return '';
+    const r = p.resumo || {};
+    return normalizar([p.nome, p.usuario ? '@' + p.usuario : '', p.titulo, p.legenda,
+      Array.isArray(r.nomes) ? r.nomes.join(' ') : ''].filter(Boolean).join(' '));
+  }
+  // Filtra SÓ a lista recebida (já carregada): nenhuma leitura nova, sem duplicar id.
+  function filtrarPosts(posts, op){
+    op = op || {};
+    const filtro = FILTROS.includes(op.filtro) ? op.filtro : 'todos';
+    const busca = normalizar(op.busca);
+    const silenciados = new Set([].concat(op.silenciadosIds || []).map(String));
+    const vistos = new Set(), out = [];
+    for(const p of (posts || [])){
+      if(!p || !p.id || vistos.has(String(p.id))) continue;
+      vistos.add(String(p.id));
+      if(op.agora != null && expiraEm(p) && expirado(p, op.agora)) continue;
+      if(!op.mostrarSilenciados && p.autor && silenciados.has(String(p.autor)) &&
+         String(p.autor) !== String(op.meuUid || '')) continue;
+      const c = classificarPost(p, op);
+      if(filtro === 'treinos' && !c.treino) continue;
+      if(filtro === 'fotos' && !c.foto) continue;
+      if(filtro === 'seguindo' && !c.seguindo) continue;
+      if(busca && !textoBuscavelPost(p).includes(busca)) continue;
+      out.push(p);
+    }
+    return out;
+  }
+  function contagensFiltro(posts, op){
+    const base = Object.assign({}, op, { busca:'', filtro:'todos' });
+    const vivos = filtrarPosts(posts, base);
+    const n = { todos:vivos.length, treinos:0, fotos:0, seguindo:0 };
+    vivos.forEach(p => { const c = classificarPost(p, op);
+      if(c.treino) n.treinos++; if(c.foto) n.fotos++; if(c.seguindo) n.seguindo++; });
+    return n;
+  }
+
+  // ---- notificações: dedupe por id + agrupar curtidas (apresentação) ----
+  function dedupeNotificacoes(lista){
+    const vistos = new Set(), out = [];
+    for(const n of (lista || [])){
+      if(!n || !n.id || vistos.has(String(n.id))) continue;
+      vistos.add(String(n.id)); out.push(n);
+    }
+    return out;
+  }
+  function chaveGrupoNotif(n){
+    if(!n) return '';
+    if(n.tipo === 'curtida') return 'curtida|' + String(n.post || '');
+    if(n.tipo === 'curtida-comentario') return 'curtida-comentario|' + String(n.post || '') + '|' + String(n.com || '');
+    return 'unica|' + String(n.id || '');
+  }
+  function rotuloGrupoNotif(grupo){
+    const itens = (grupo && grupo.itens) || [];
+    if(itens.length <= 1) return null;   // individual: vale o texto de sempre (MT31)
+    const nomes = [];
+    itens.forEach(n => { const nome = String(n.deNome || 'Alguém').trim() || 'Alguém';
+      if(!nomes.includes(nome)) nomes.push(nome); });
+    const quem = nomes.length === 1 ? nomes[0]
+      : nomes.length === 2 ? nomes[0] + ' e ' + nomes[1]
+      : nomes[0] + ', ' + nomes[1] + ' e mais ' + (nomes.length - 2);
+    return grupo.tipo === 'curtida-comentario'
+      ? quem + ' curtiram seu comentário'
+      : quem + ' curtiram sua publicação';
+  }
+  function agruparNotificacoes(lista){
+    const grupos = new Map();
+    dedupeNotificacoes(lista).forEach(n => {
+      const chave = chaveGrupoNotif(n);
+      if(!grupos.has(chave)) grupos.set(chave, { chave, tipo:n.tipo, post:n.post || '',
+        com:n.com || '', itens:[], naoLidas:0, emMs:0 });
+      const g = grupos.get(chave);
+      g.itens.push(n);
+      if(!n.lida) g.naoLidas++;
+      g.emMs = Math.max(g.emMs, +n.emMs || 0);
+    });
+    const out = [...grupos.values()];
+    out.forEach(g => { g.rotulo = rotuloGrupoNotif(g); });
+    out.sort((a, b) => b.emMs - a.emMs);
+    return out;
+  }
+
+  // ---- rascunho: sanitiza o que volta do sessionStorage (nunca confia no guardado) ----
+  const FOTO_RE = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+  function sanitizarRascunho(d, op){
+    op = op || {};
+    if(!d || typeof d !== 'object') return null;
+    const agora = op.agora == null ? Date.now() : op.agora;
+    const maxIdade = op.maxIdadeMs == null ? 24 * 3600e3 : op.maxIdadeMs;
+    if(!(+d.em > 0) || agora - (+d.em) > maxIdade || (+d.em) > agora + 60000) return null;
+    const maxTexto = op.maxTexto || 280;
+    const texto = String(d.texto || '').slice(0, maxTexto);
+    const foto = (typeof d.foto === 'string' && d.foto.length <= 90000 && FOTO_RE.test(d.foto))
+      ? d.foto : null;
+    if(!texto.trim() && !foto) return null;
+    return { texto, foto, em:+d.em,
+      parentId: d.parentId ? String(d.parentId).slice(0, 80) : '',
+      parentNome: d.parentNome ? String(d.parentNome).slice(0, 40) : '',
+      rota: !!d.rota, corte: [300, 600, 1000].includes(+d.corte) ? +d.corte : 300 };
+  }
+
+  // ---- silenciados neste aparelho: mapa autor -> {nome, em} ----
+  function alternarSilenciado(mapa, autor, nome, agora){
+    const m = Object.assign({}, mapa || {});
+    const id = String(autor || '');
+    if(!id) return { mapa:m, silenciado:false };
+    if(m[id]){ delete m[id]; return { mapa:m, silenciado:false }; }
+    m[id] = { nome:String(nome || '').slice(0, 40), em: agora == null ? Date.now() : agora };
+    return { mapa:m, silenciado:true };
+  }
+  function listaSilenciados(mapa){
+    return Object.keys(mapa || {}).map(id => ({ autor:id,
+      nome:(mapa[id] && mapa[id].nome) || '', em:(mapa[id] && +mapa[id].em) || 0 }))
+      .sort((a, b) => b.em - a.em);
+  }
+
+  // ---- comentários: resumo e respostas agrupadas ----
+  function resumoComentarios(lista){
+    const vistos = new Set(); let total = 0; const porPai = {};
+    for(const c of (lista || [])){
+      if(!c || !c.id || vistos.has(String(c.id))) continue;
+      vistos.add(String(c.id)); total++;
+      if(c.parentId) porPai[String(c.parentId)] = (porPai[String(c.parentId)] || 0) + 1;
+    }
+    return { total, respostasPorPai:porPai, teto: total >= 100 };
+  }
+  function respostasVisiveis(total, expandido, limite){
+    const lim = limite == null ? 2 : Math.max(0, limite);
+    const n = Math.max(0, Math.floor(+total || 0));
+    const mostrar = expandido ? n : Math.min(n, lim);
+    return { mostrar, ocultas:n - mostrar };
+  }
+
+  function quemVe(privado){
+    return privado
+      ? 'Quem vê: só seus seguidores aprovados · some em 48 horas'
+      : 'Quem vê: qualquer pessoa do app (perfil público) · some em 48 horas';
+  }
+  // Opções do cartão/comentário conforme dono/admin — moderação só para admin,
+  // silenciar/bloquear nunca para si mesmo.
+  function opcoesPessoa(op){
+    op = op || {};
+    if(op.meu) return [];
+    const out = ['ver-perfil', 'silenciar', 'bloquear'];
+    if(op.admin && op.post) out.push('apagar-moderacao', 'apagar-e-bloquear');
+    if(op.admin && op.comentario) out.push('apagar-comentario-moderacao');
+    return out;
+  }
+
+  return { VIDA_MS, FILTROS, normalizar, expiraEm, expirado, expiraInfo,
+    classificarPost, textoBuscavelPost, filtrarPosts, contagensFiltro,
+    dedupeNotificacoes, chaveGrupoNotif, agruparNotificacoes, rotuloGrupoNotif,
+    sanitizarRascunho, alternarSilenciado, listaSilenciados,
+    resumoComentarios, respostasVisiveis, quemVe, opcoesPessoa };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT357C;
+
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  if(typeof socRender !== 'function' || typeof MTC === 'undefined') return;
+  window.MT357C = MT357C;
+
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'));
+  const $id = id => document.getElementById(id);
+  const uidAtual = () => { try{ return (typeof socUid === 'function' && socUid()) || ''; }catch(e){ return ''; } };
+  const ehAdmin = () => { try{ return typeof mtAdmin === 'function' && mtAdmin(); }catch(e){ return false; } };
+  const erroTxt = e => (typeof _socErro === 'function' ? _socErro(e) : 'Não deu certo agora. Tente de novo em instantes.');
+
+  // ---------- estado da sessão (não persiste filtro/busca) ----------
+  let filtro = 'todos', busca = '', mostrarSilenciados = false, ultimoUid = uidAtual();
+  let paiAtual = null;                       // {pid, cid, nome} da resposta em curso
+  let envioComentario = null;                // {pid, texto, em} aguardando confirmar na lista
+  let fotoMexida = false;                    // usuario escolheu/tirou foto neste composer
+  const postsCache = new Map();              // id -> post já carregado (feed/perfil)
+  const comCache = new Map();                // pid -> comentários já carregados
+  let notifCache = [];
+  const respExpandido = new Set(), notifExpandido = new Set();
+
+  function confereConta(){
+    const u = uidAtual();
+    if(u !== ultimoUid){
+      ultimoUid = u; filtro = 'todos'; busca = ''; mostrarSilenciados = false;
+      paiAtual = null; postsCache.clear(); comCache.clear(); notifCache = [];
+      respExpandido.clear(); notifExpandido.clear();
+    }
+  }
+  function guardaPosts(lista){
+    (lista || []).forEach(p => { if(p && p.id) postsCache.set(String(p.id), p); });
+    // teto simples: fora os expirados e os mais antigos de inserção
+    const agora = Date.now();
+    for(const [id, p] of postsCache) if(MT357C.expirado(p, agora)) postsCache.delete(id);
+    while(postsCache.size > 200) postsCache.delete(postsCache.keys().next().value);
+  }
+
+  // ---------- armazenamento local (rascunho: sessão; silenciados: aparelho) ----------
+  function lsGet(store, k, padrao){
+    try{ const v = store.getItem(k); return v == null ? padrao : JSON.parse(v); }catch(e){ return padrao; }
+  }
+  function lsSet(store, k, v){ try{ store.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+  const chaveRasc = (tipo, extra) => 'mt357c_rasc_' + (uidAtual() || 'local') + '_' + tipo + (extra ? '_' + extra : '');
+  function lerRascunho(tipo, extra, maxTexto){
+    const d = MT357C.sanitizarRascunho(lsGet(sessionStorage, chaveRasc(tipo, extra), null), { maxTexto });
+    if(!d){ try{ sessionStorage.removeItem(chaveRasc(tipo, extra)); }catch(e){} }
+    return d;
+  }
+  function gravarRascunho(tipo, extra, dados){
+    const d = MT357C.sanitizarRascunho(Object.assign({}, dados, { em:Date.now() }), { maxTexto:300 });
+    if(!d){ apagarRascunho(tipo, extra); return false; }
+    if(lsSet(sessionStorage, chaveRasc(tipo, extra), d)) return true;
+    if(d.foto) return lsSet(sessionStorage, chaveRasc(tipo, extra),
+      Object.assign({}, d, { foto:null }));
+    return false;
+  }
+  function apagarRascunho(tipo, extra){
+    try{ sessionStorage.removeItem(chaveRasc(tipo, extra)); }catch(e){}
+  }
+  function apagarTodosRascunhos(){
+    const prefixo = 'mt357c_rasc_' + (uidAtual() || 'local') + '_';
+    try{ Object.keys(sessionStorage).filter(k => k.startsWith(prefixo))
+      .forEach(k => sessionStorage.removeItem(k)); }catch(e){}
+  }
+  function contarRascunhos(){
+    const prefixo = 'mt357c_rasc_' + (uidAtual() || 'local') + '_';
+    try{ return Object.keys(sessionStorage).filter(k => k.startsWith(prefixo)).length; }catch(e){ return 0; }
+  }
+  const chaveSil = () => 'mt357c_silenciados_' + (uidAtual() || 'local');
+  function silenciadosMapa(){
+    const m = lsGet(localStorage, chaveSil(), {});
+    return m && typeof m === 'object' && !Array.isArray(m) ? m : {};
+  }
+  function gravarSilenciados(m){ lsSet(localStorage, chaveSil(), m); }
+
+  // ---------- CSS idempotente ----------
+  if(!$id('rc357c-comunidade-css')){
+    const s = document.createElement('style'); s.id = 'rc357c-comunidade-css';
+    s.textContent = `
+.soc-post[hidden],.soc-com[hidden],.soc-notif[hidden]{display:none!important}
+.mt357c-barra{margin:0 0 10px}
+.mt357c-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.mt357c-chips::-webkit-scrollbar{display:none}
+.mt357c-chip{flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font:inherit;font-size:12.5px;font-weight:700;padding:8px 12px;border-radius:99px;cursor:pointer;min-height:36px}
+.mt357c-chip.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.mt357c-busca{display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text-dim)}
+.mt357c-busca input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;padding:11px 0;outline:none}
+.mt357c-conta{font-size:12px;color:var(--text-mute);margin:6px 2px 0}
+.mt357c-sil-linha{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-dim);margin:6px 2px 0;flex-wrap:wrap}
+.mt357c-link{border:0;background:transparent;color:var(--primary);font:inherit;font-size:12.5px;font-weight:700;padding:6px 4px;cursor:pointer;min-height:32px}
+.mt357c-sem{margin-top:10px}
+.mt357c-vazio-ac{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mt357c-opcoes{font-size:18px;line-height:1;letter-spacing:1px}
+.mt357c-publico{font-size:11.5px;color:var(--text-mute);white-space:nowrap}
+.soc-expira.mt357c-urgente{color:var(--danger,#e2557a);font-weight:700}
+.mt357c-quemve{display:inline-block;font-size:12px;font-weight:700;color:var(--text-dim);background:var(--surface-2);border:1px solid var(--border);border-radius:99px;padding:6px 10px;margin:8px 0 2px}
+.mt357c-rasc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-dim);margin:8px 0 0}
+.mt357c-contador{font-size:11.5px;color:var(--text-mute);text-align:right;margin:4px 2px 0}
+.mt357c-foto-trocar{margin-top:8px}
+.mt357c-com-usuario{color:var(--text-mute);font-size:12px}
+.mt357c-selo-autor{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.02em;color:var(--primary);border:1px solid var(--primary);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+.mt357c-resp-total{font-size:12px;color:var(--text-mute);padding:6px 4px}
+.mt357c-mais-resp{margin:2px 0 6px 40px}
+.mt357c-com-sil{font-size:12.5px;color:var(--text-mute);font-style:italic;margin:2px 0 0}
+.mt357c-notif-mais{align-self:flex-start;margin:0 0 6px 44px}
+.mt357c-notif-qtd{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);font-size:11px;line-height:18px;text-align:center;margin-left:6px}
+.mt357c-priv{margin-top:14px}
+.mt357c-priv h4{margin:0 0 6px;font-size:13px}
+.mt357c-priv ul{margin:0;padding-left:18px;color:var(--text-dim);font-size:12.5px;line-height:1.55}
+.mt357c-folha-ac{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mt357c-folha-ac .btn{text-align:left;justify-content:flex-start}
+.mt357c-perigo{color:var(--danger,#e2557a)}`;
+    document.head.appendChild(s);
+  }
+
+  // ---------- textos de privacidade antigos (foto opcional sai, sim, por 48 h) ----------
+  function corrigirTextosPrivacidade(raiz){
+    if(!raiz) return;
+    raiz.querySelectorAll('.soc-ok li, .cfg-nota').forEach(el => {
+      if(el.dataset.mt357cPriv) return;
+      const t = el.textContent || '';
+      if(/Não vai:/.test(t) && /fotos/.test(t)){
+        el.textContent = 'Não vai: peso, medidas, cargas, metas, esforço, e-mail ou qualquer outro dado. Foto só vai se você escolher uma, e some em 48 horas.';
+        el.dataset.mt357cPriv = '1';
+      } else if(/Peso, medidas, fotos, cargas e metas nunca saem/.test(t)){
+        el.textContent = 'Nada é compartilhado sozinho: só o que você escolher (resumo da atividade, texto e foto opcional), e a publicação some em 48 horas. Peso, medidas, cargas e metas nunca saem do seu aparelho.';
+        el.dataset.mt357cPriv = '1';
+      }
+    });
+  }
+
+  // ---------- cartão: opções, selo público, urgência, aria ----------
+  function autorDoCartao(card){
+    const av = card.querySelector('.soc-av[data-av]');
+    return av ? av.dataset.av : '';
+  }
+  function postDoCartao(card){
+    const id = card.dataset.id || '';
+    const cache = postsCache.get(String(id));
+    if(cache) return cache;
+    const nomeEl = card.querySelector('.soc-autor b');
+    const subEl = card.querySelector('.soc-autor small');
+    const tituloEl = card.querySelector('.soc-post-c b');
+    const legEl = card.querySelector('.soc-leg');
+    const sub = subEl ? subEl.textContent : '';
+    const m = sub.match(/@([\w.]+)/);
+    return { id, autor:autorDoCartao(card), nome:nomeEl ? nomeEl.textContent : '',
+      usuario:m ? m[1] : '', titulo:tituloEl ? tituloEl.textContent : '',
+      legenda:legEl ? legEl.textContent : '',
+      tipo:card.classList.contains('soc-livre') ? 'livre' : 'musculacao',
+      fotoId:card.querySelector('.soc-foto') ? 'foto' : null };
+  }
+  function melhorarCartoes(raiz){
+    if(!raiz) return;
+    raiz.querySelectorAll('.soc-post').forEach(card => {
+      const p = postDoCartao(card);
+      const meu = p.autor && p.autor === uidAtual();
+      const cab = card.querySelector('.soc-post-h');
+      if(cab && !meu && p.autor && !cab.querySelector('.mt357c-opcoes')){
+        const bt = document.createElement('button');
+        bt.type = 'button'; bt.className = 'soc-ib mt357c-opcoes';
+        bt.setAttribute('aria-label', 'Opções desta publicação');
+        bt.textContent = '•••';
+        bt.addEventListener('click', () => soc357OpcoesPost(String(p.id)));
+        cab.appendChild(bt);
+      }
+      const rodape = card.querySelector('.soc-post-f');
+      if(rodape){
+        const cache = postsCache.get(String(p.id));
+        if(cache && cache.publico && !rodape.querySelector('.soc-priv, .mt357c-publico')){
+          const selo = document.createElement('span');
+          selo.className = 'mt357c-publico'; selo.textContent = 'público';
+          selo.title = 'Qualquer pessoa do app pode ver (perfil público)';
+          const expira = rodape.querySelector('.soc-expira');
+          if(expira) rodape.insertBefore(selo, expira); else rodape.appendChild(selo);
+        }
+        const expira = rodape.querySelector('.soc-expira');
+        if(expira && cache){
+          const info = MT357C.expiraInfo(cache);
+          if(info.urgente) expira.classList.add('mt357c-urgente');
+          if(info.expiraEm) expira.title = 'Some em ' +
+            new Date(info.expiraEm).toLocaleString('pt-BR', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+        }
+        const btCurtir = rodape.querySelector('[onclick*="socUiCurtir"]');
+        if(btCurtir){
+          const n = btCurtir.querySelector('.mt353-like-count, span');
+          const qtd = n ? (parseInt(n.textContent, 10) || 0) : 0;
+          btCurtir.setAttribute('aria-label',
+            (btCurtir.classList.contains('on') ? 'Descurtir' : 'Curtir') +
+            ' · ' + qtd + (qtd === 1 ? ' curtida' : ' curtidas'));
+        }
+        const btCom = rodape.querySelector('[onclick*="socUiComentarios"]');
+        if(btCom){
+          const n = btCom.querySelector('.mt353-com-count');
+          const rot = n ? n.textContent.trim() : '';
+          btCom.setAttribute('aria-label', rot && rot !== '—'
+            ? 'Comentários · ' + rot : 'Comentários');
+        }
+      }
+    });
+  }
+
+  // ---------- feed: filtros + busca local + vazio útil ----------
+  function ctxFiltro(){
+    const seguindo = (MTC._listas && Array.isArray(MTC._listas.seguindo))
+      ? MTC._listas.seguindo.map(x => x.alvo) : null;
+    return { meuUid:uidAtual(), seguindoIds:seguindo,
+      silenciadosIds:Object.keys(silenciadosMapa()), mostrarSilenciados, agora:Date.now() };
+  }
+  function aplicarFiltro(){
+    const box = $id('com-corpo'); if(!box) return;
+    const feed = box.querySelector('#soc-feed'); if(!feed) return;
+    const cards = [...feed.querySelectorAll(':scope > .soc-post')];
+    const posts = cards.map(postDoCartao);
+    const ctx = ctxFiltro();
+    const visiveis = new Set(MT357C.filtrarPosts(posts,
+      Object.assign({}, ctx, { filtro, busca })).map(p => String(p.id)));
+    cards.forEach((card, i) => { card.hidden = !visiveis.has(String(posts[i].id)); });
+    const conta = box.querySelector('.mt357c-conta');
+    if(conta) conta.textContent = visiveis.size + ' de ' + cards.length +
+      (cards.length === 1 ? ' publicação carregada' : ' publicações carregadas') +
+      ((filtro !== 'todos' || busca) ? ' · filtro e busca só no que já carregou' : '');
+    const contagens = MT357C.contagensFiltro(posts, ctx);
+    box.querySelectorAll('.mt357c-chip').forEach(chip => {
+      const k = chip.dataset.filtro;
+      chip.classList.toggle('on', k === filtro);
+      chip.setAttribute('aria-pressed', String(k === filtro));
+      const rotulo = { todos:'Todos', treinos:'Treinos', fotos:'Fotos', seguindo:'Seguindo' }[k];
+      chip.textContent = rotulo + ' · ' + (contagens[k] || 0);
+    });
+    // silenciados ocultos: linha discreta com saída (ver / gerenciar)
+    const sil = silenciadosMapa();
+    const ocultosSil = mostrarSilenciados ? 0 : posts.filter(p =>
+      p.autor && sil[String(p.autor)] && String(p.autor) !== uidAtual()).length;
+    const linhaSil = box.querySelector('.mt357c-sil-linha');
+    if(linhaSil){
+      if(ocultosSil || mostrarSilenciados){
+        linhaSil.hidden = false;
+        linhaSil.innerHTML = '<span>' + (mostrarSilenciados
+          ? 'Mostrando também quem você silenciou neste aparelho.'
+          : ocultosSil + (ocultosSil === 1 ? ' publicação de pessoa silenciada oculta' :
+              ' publicações de pessoas silenciadas ocultas') + ' neste aparelho.') + '</span>' +
+          '<button type="button" class="mt357c-link" onclick="soc357AlternarSilenciados()">' +
+          (mostrarSilenciados ? 'Ocultar de novo' : 'Ver mesmo assim') + '</button>';
+      } else linhaSil.hidden = true;
+    }
+    let sem = box.querySelector('.mt357c-sem');
+    if(!visiveis.size && cards.length){
+      if(!sem){
+        sem = document.createElement('div');
+        sem.className = 'card soc-vazio mt357c-sem';
+        feed.after(sem);
+      }
+      const temMais = !!box.querySelector('#soc-mais');
+      sem.innerHTML = '<b>Nada neste filtro</b><p>' +
+        (busca ? 'Nenhuma publicação carregada combina com “' + esc(busca) + '”. A busca olha só o que já carregou (nome, @, título e legenda).'
+               : 'Nenhuma publicação carregada entra neste filtro.') +
+        (temMais ? ' Carregar mais pode trazer outras.' : '') + '</p>' +
+        '<div class="mt357c-vazio-ac">' +
+        '<button type="button" class="btn btn-primary btn-block" onclick="soc357LimparFiltro()">Limpar filtro e busca</button>' +
+        (temMais ? '<button type="button" class="btn btn-ghost btn-block" onclick="soc357CarregarMais()">Carregar mais publicações</button>' : '') +
+        '</div>';
+      sem.hidden = false;
+    } else if(sem) sem.hidden = true;
+  }
+  function melhorarFeed(){
+    confereConta();
+    const box = $id('com-corpo'); if(!box) return;
+    corrigirTextosPrivacidade(box);
+    if(!MTC.perfil || !box.querySelector('.soc-comp')) return;   // só na aba Feed
+    const vazio = box.querySelector('.soc-vazio');
+    if(vazio && /Nada por aqui ainda/.test(vazio.textContent) && !vazio.querySelector('.mt357c-vazio-ac')){
+      const ac = document.createElement('div');
+      ac.className = 'mt357c-vazio-ac';
+      ac.innerHTML =
+        '<button type="button" class="btn btn-primary btn-block" onclick="socUiPublicarLivre()">Publicação livre (foto e/ou texto)</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" onclick="socUiEscolherAtividade()">Compartilhar um treino</button>' +
+        '<button type="button" class="btn btn-ghost btn-block" onclick="soc357IrPessoas()">Encontrar pessoas pelo @</button>' +
+        '<p class="soc-p" style="margin:2px 0 0">' + esc(MT357C.quemVe(!!MTC.perfil.privado)) + '.</p>';
+      vazio.appendChild(ac);
+    }
+    const feed = box.querySelector('#soc-feed');
+    if(!feed) return;
+    if(!box.querySelector('.mt357c-barra')){
+      const barra = document.createElement('div');
+      barra.className = 'mt357c-barra';
+      barra.innerHTML =
+        '<div class="mt357c-chips" role="group" aria-label="Filtrar o feed">' +
+        MT357C.FILTROS.map(k => '<button type="button" class="mt357c-chip" data-filtro="' + k +
+          '" aria-pressed="false"></button>').join('') + '</div>' +
+        '<label class="mt357c-busca"><input type="search" class="mt357c-busca-in" ' +
+        'placeholder="Buscar no que já carregou (nome, @, legenda)" aria-label="Buscar nas publicações já carregadas" ' +
+        'autocapitalize="none" spellcheck="false"></label>' +
+        '<p class="mt357c-conta" aria-live="polite"></p>' +
+        '<p class="mt357c-sil-linha" hidden></p>';
+      feed.before(barra);
+      barra.querySelectorAll('.mt357c-chip').forEach(chip => {
+        chip.addEventListener('click', () => { filtro = chip.dataset.filtro; aplicarFiltro(); });
+      });
+      const entrada = barra.querySelector('.mt357c-busca-in');
+      entrada.value = busca;
+      entrada.addEventListener('input', () => { busca = entrada.value; aplicarFiltro(); });
+    }
+    melhorarCartoes(box);
+    aplicarFiltro();
+  }
+
+  // ---------- opções de pessoa (cartão, comentário, perfil) ----------
+  function folhaOpcoes(titulo, subtitulo, acoes, nota){
+    const mi = $id('modal-inner'), mb = $id('modal-back');
+    if(!mi || !mb) return;
+    mi.innerHTML = '<div class="soc-modal"><h3>' + esc(titulo) + '</h3>' +
+      (subtitulo ? '<p class="soc-p" style="margin:0">' + esc(subtitulo) + '</p>' : '') +
+      '<div class="mt357c-folha-ac"></div>' +
+      (nota ? '<p class="soc-p" style="margin-top:10px">' + esc(nota) + '</p>' : '') +
+      '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>';
+    const caixa = mi.querySelector('.mt357c-folha-ac');
+    (acoes || []).forEach(a => {
+      const bt = document.createElement('button');
+      bt.type = 'button';
+      bt.className = 'btn btn-ghost btn-block' + (a.perigo ? ' mt357c-perigo' : '');
+      bt.textContent = a.rotulo;
+      bt.addEventListener('click', a.fazer);
+      caixa.appendChild(bt);
+    });
+    mb.classList.add('on');
+  }
+  function esconderAutor(autor){
+    document.querySelectorAll('.soc-post').forEach(card => {
+      if(autorDoCartao(card) === String(autor)) card.hidden = true;
+    });
+    aplicarFiltro();
+  }
+  function alternarSilenciar(autor, nome){
+    const r = MT357C.alternarSilenciado(silenciadosMapa(), autor, nome);
+    gravarSilenciados(r.mapa);
+    if(typeof toast === 'function') toast(r.silenciado
+      ? 'Silenciado neste aparelho. Dá para desfazer em Privacidade e comunidade.'
+      : 'Silêncio desfeito neste aparelho.');
+    return r.silenciado;
+  }
+  function confirmarBloquear(autor, nome){
+    const msg = 'Bloquear ' + (nome || 'esta pessoa') + '? Ela deixa de te seguir, não vê mais suas publicações para seguidores e não consegue pedir para seguir de novo. Você pode desbloquear em Configurações › Privacidade e comunidade.';
+    const fazer = async () => {
+      try{ await socBloquear(autor); esconderAutor(autor);
+        if(typeof toast === 'function') toast('Pessoa bloqueada');
+      }catch(e){ if(typeof toast === 'function') toast(erroTxt(e)); }
+    };
+    if(typeof appConfirm === 'function')
+      appConfirm(msg, fazer, { title:'Bloquear', okLabel:'Bloquear' });
+    else fazer();
+  }
+  function apagarModeracao(pid){
+    const fazer = async () => {
+      try{
+        await socApagarPost(pid);
+        postsCache.delete(String(pid));
+        document.querySelectorAll('.soc-post[data-id="' + CSS.escape(String(pid)) + '"]')
+          .forEach(card => card.remove());
+        aplicarFiltro();
+        if(typeof toast === 'function') toast('Publicação apagada (moderação)');
+      }catch(e){ if(typeof toast === 'function') toast(erroTxt(e)); }
+    };
+    if(typeof appConfirm === 'function')
+      appConfirm('Apagar esta publicação da comunidade? Ela sai para todo mundo, com foto e comentários. O treino da pessoa continua no histórico dela.',
+        fazer, { title:'Moderação', okLabel:'Apagar', danger:true });
+    else fazer();
+  }
+  function botoesPessoa(autor, nome, op){
+    op = op || {};
+    const silenciado = !!silenciadosMapa()[String(autor)];
+    const acoes = MT357C.opcoesPessoa({ meu:autor === uidAtual(), admin:ehAdmin(),
+      post:!!op.post, comentario:!!op.comentario });
+    const out = [];
+    acoes.forEach(a => {
+      if(a === 'ver-perfil' && !op.semPerfil)
+        out.push({ rotulo:'Ver perfil', fazer:() => socAbrirPerfil(autor) });
+      if(a === 'silenciar')
+        out.push({ rotulo:silenciado ? 'Desilenciar neste aparelho' : 'Silenciar neste aparelho',
+          fazer:() => {
+            alternarSilenciar(autor, nome);
+            if(op.comentario && op.post){ try{ socUiComentarios(op.post); }catch(e){} }
+            else { try{ closeModal(); }catch(e){} aplicarFiltro(); }
+          } });
+      if(a === 'bloquear')
+        out.push({ rotulo:'Bloquear', perigo:true,
+          fazer:() => confirmarBloquear(autor, nome) });
+      if(a === 'apagar-moderacao')
+        out.push({ rotulo:'Apagar publicação (moderação)', perigo:true,
+          fazer:() => apagarModeracao(op.post) });
+      if(a === 'apagar-e-bloquear')
+        out.push({ rotulo:'Apagar e bloquear autor (moderação)', perigo:true,
+          fazer:() => soc357ApagarEBloquear(op.post, autor, nome) });
+      if(a === 'apagar-comentario-moderacao')
+        out.push({ rotulo:'Apagar comentário (moderação)', perigo:true,
+          fazer:() => socUiApagarCom(op.post, op.comentario) });
+    });
+    return out;
+  }
+  function soc357OpcoesPost(pid){
+    confereConta();
+    const card = document.querySelector('.soc-post[data-id="' + CSS.escape(String(pid)) + '"]');
+    const p = postsCache.get(String(pid)) || (card ? postDoCartao(card) : null);
+    if(!p || !p.autor || p.autor === uidAtual()) return;
+    folhaOpcoes(p.nome || 'Publicação', p.usuario ? '@' + p.usuario : '',
+      botoesPessoa(p.autor, p.nome, { post:String(pid) }),
+      'Silenciar vale só neste aparelho e a pessoa não é avisada. Bloquear vale na comunidade inteira.');
+  }
+  function soc357OpcoesComentario(pid, cid){
+    confereConta();
+    const lista = comCache.get(String(pid)) || [];
+    const c = lista.find(x => String(x.id) === String(cid));
+    const el = $id('soc-com-' + cid);
+    const av = el ? el.querySelector('.soc-av[data-av]') : null;
+    const autor = c ? c.autor : (av ? av.dataset.av : '');
+    const nome = c ? c.nome : '';
+    if(!autor || autor === uidAtual()) return;
+    folhaOpcoes(nome || 'Comentário', c && c.usuario ? '@' + c.usuario : '',
+      botoesPessoa(autor, nome, { post:String(pid), comentario:String(cid) }),
+      'Silenciar vale só neste aparelho e a pessoa não é avisada. Bloquear vale na comunidade inteira.');
+  }
+  function soc357Silenciar(autor, nome){
+    alternarSilenciar(autor, nome);
+    try{ closeModal(); }catch(e){}
+    aplicarFiltro();
+  }
+  function soc357Bloquear(autor, nome){ confirmarBloquear(autor, nome); }
+  function soc357ApagarEBloquear(pid, autor, nome){
+    const fazer = async () => {
+      try{
+        await socApagarPost(pid);
+        await socBloquear(autor);
+        postsCache.delete(String(pid));
+        esconderAutor(autor);
+        try{ closeModal(); }catch(e){}
+        if(typeof toast === 'function') toast('Publicação apagada e autor bloqueado');
+      }catch(e){ if(typeof toast === 'function') toast(erroTxt(e)); }
+    };
+    if(typeof appConfirm === 'function')
+      appConfirm('Apagar esta publicação e bloquear ' + (nome || 'o autor') + '? A publicação sai da comunidade e a pessoa não consegue mais te seguir nem ver suas publicações para seguidores.',
+        fazer, { title:'Moderação', okLabel:'Apagar e bloquear' });
+    else fazer();
+  }
+  function soc357AlternarSilenciados(){ mostrarSilenciados = !mostrarSilenciados; aplicarFiltro(); }
+  function soc357LimparFiltro(){
+    filtro = 'todos'; busca = '';
+    const entrada = document.querySelector('.mt357c-busca-in');
+    if(entrada) entrada.value = '';
+    aplicarFiltro();
+  }
+  function soc357CarregarMais(){
+    const bt = $id('soc-mais'); if(bt) bt.click();
+  }
+  function soc357IrPessoas(){
+    try{ _socAba = 'pessoas'; }catch(e){}
+    try{ socRender(); }catch(e){}
+  }
+  function soc357Desilenciar(autor){
+    const mapa = silenciadosMapa(); delete mapa[String(autor)];
+    gravarSilenciados(mapa);
+    if(typeof toast === 'function') toast('Silêncio desfeito neste aparelho.');
+    try{ cfgSocial(); }catch(e){}
+    aplicarFiltro();
+  }
+  function soc357ApagarRascunhos(){
+    apagarTodosRascunhos();
+    if(typeof toast === 'function') toast('Rascunhos apagados deste aparelho.');
+    try{ cfgSocial(); }catch(e){}
+  }
+
+  // ---------- composers: rascunho, contador, quem vê, trocar foto ----------
+  function notaRascunho(ancora, tipo, extra, aoDescartar){
+    if(!ancora || ancora.parentElement.querySelector('.mt357c-rasc')) return;
+    const p = document.createElement('p');
+    p.className = 'mt357c-rasc';
+    p.innerHTML = '<span>Rascunho guardado neste aparelho — sair e voltar não apaga.</span>' +
+      '<button type="button" class="mt357c-link">Descartar rascunho</button>';
+    p.querySelector('button').addEventListener('click', () => {
+      apagarRascunho(tipo, extra); p.remove(); if(aoDescartar) aoDescartar();
+    });
+    ancora.after(p);
+  }
+  function ligarContador(textarea, max){
+    if(!textarea || textarea.dataset.mt357cContador) return;
+    textarea.dataset.mt357cContador = '1';
+    const p = document.createElement('p');
+    p.className = 'mt357c-contador'; p.setAttribute('aria-live', 'off');
+    textarea.after(p);
+    const atualiza = () => { p.textContent = textarea.value.length + ' / ' + max; };
+    textarea.addEventListener('input', atualiza); atualiza();
+  }
+  function seloQuemVe(ancora){
+    if(!ancora || !MTC.perfil) return;
+    if(ancora.parentElement && ancora.parentElement.querySelector('.mt357c-quemve')) return;
+    const s = document.createElement('span');
+    s.className = 'mt357c-quemve';
+    s.textContent = MT357C.quemVe(!!MTC.perfil.privado);
+    ancora.after(s);
+  }
+  function melhorarPreviaFoto(){
+    const prev = $id('soc-foto-prev'); if(!prev) return;
+    const caixa = prev.querySelector('.soc-foto-prev');
+    if(caixa && !prev.querySelector('.mt357c-foto-trocar')){
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.className = 'btn btn-ghost btn-block mt357c-foto-trocar';
+      bt.textContent = 'Trocar a foto';
+      bt.addEventListener('click', () => { try{ socUiFotoEscolher(); }catch(e){} });
+      prev.appendChild(bt);
+      const img = caixa.querySelector('img');
+      if(img) img.alt = 'Foto escolhida para a publicação';
+      const tirar = caixa.querySelector('button');
+      if(tirar) tirar.setAttribute('aria-label', 'Tirar a foto da publicação');
+    }
+  }
+  async function restaurarFotoRascunho(d, tipo){
+    if(!d || !d.foto || window.__socFoto) return;
+    let ligadas = true;
+    try{ if(typeof socFotosLigadas === 'function') ligadas = await socFotosLigadas(); }catch(e){}
+    if(!ligadas){
+      // fotos desligadas no servidor: não restaura (publicar falharia inteiro)
+      const atual = lerRascunho(tipo, '', 280);
+      if(atual) gravarRascunho(tipo, '', Object.assign({}, atual, { foto:null }));
+      return;
+    }
+    if(fotoMexida || !$id('soc-foto-prev')) return;   // mexeu na foto ou composer fechou
+    window.__socFoto = d.foto;
+    try{ socUiFotoOp(); }catch(e){}
+    setTimeout(melhorarPreviaFoto, 60);
+  }
+  function ligarComposer(tipo, textareaId, max, extras){
+    const ta = $id(textareaId); if(!ta) return;
+    confereConta();
+    const d = lerRascunho(tipo, '', max);
+    if(d && !ta.value) ta.value = d.texto || '';
+    if(d && extras) extras(d);
+    const salva = () => {
+      const dados = { texto:ta.value, foto:window.__socFoto || null };
+      if(tipo === 'atividade'){
+        const rota = $id('soc-rota'), corte = $id('soc-corte');
+        dados.rota = !!(rota && rota.checked);
+        dados.corte = corte ? +corte.value : 300;
+      }
+      gravarRascunho(tipo, '', dados);
+    };
+    if(!ta.dataset.mt357cRasc){
+      ta.dataset.mt357cRasc = '1';
+      ta.addEventListener('input', salva);
+      ['soc-rota', 'soc-corte'].forEach(id => {
+        const el = $id(id); if(el) el.addEventListener('change', salva);
+      });
+    }
+    ligarContador(ta, max);
+    if(d && (d.texto || d.foto)) notaRascunho(ta, tipo, '', () => {
+      ta.value = ''; window.__socFoto = null;
+      try{ if(typeof _socUiFotoPrev === 'function') _socUiFotoPrev(); }catch(e){}
+      ta.dispatchEvent(new Event('input'));
+      apagarRascunho(tipo, '');
+    });
+    if(d) restaurarFotoRascunho(d, tipo);
+    setTimeout(melhorarPreviaFoto, 60);
+  }
+  function melhorarComposerLivre(){
+    const ta = $id('soc-livre-txt'); if(!ta) return;
+    fotoMexida = false;
+    const intro = document.querySelector('#modal-inner .soc-modal .soc-p');
+    seloQuemVe(intro || ta);
+    ligarComposer('livre', 'soc-livre-txt', 280, null);
+  }
+  function melhorarComposerAtividade(){
+    const ta = $id('soc-leg'); if(!ta) return;
+    fotoMexida = false;
+    const intro = document.querySelector('#modal-inner .soc-modal .soc-p');
+    seloQuemVe(intro || ta);
+    ligarComposer('atividade', 'soc-leg', 280, d => {
+      const rota = $id('soc-rota'), corte = $id('soc-corte');
+      if(rota && d.rota && !rota.disabled) rota.checked = true;
+      if(corte && d.corte) corte.value = String(d.corte);
+      try{ socUiRotaOp(); }catch(e){}
+      // socUiRotaOp desmarca rota sem GPS; se desmarcou, o rascunho acompanha no próximo input
+    });
+  }
+  function salvarRascunhoComposerAtual(){
+    fotoMexida = true;
+    const tipo = $id('soc-livre-txt') ? 'livre' : ($id('soc-leg') ? 'atividade' : null);
+    if(tipo){
+      const ta = $id(tipo === 'livre' ? 'soc-livre-txt' : 'soc-leg');
+      gravarRascunho(tipo, '', { texto:ta ? ta.value : '', foto:window.__socFoto || null });
+      if(ta && (ta.value || window.__socFoto)) notaRascunho(ta, tipo, '', () => {
+        ta.value = ''; window.__socFoto = null;
+        try{ if(typeof _socUiFotoPrev === 'function') _socUiFotoPrev(); }catch(e){}
+        apagarRascunho(tipo, '');
+      });
+    }
+    setTimeout(melhorarPreviaFoto, 60);
+  }
+
+  // ---------- comentários: total, @, selo autor, respostas agrupadas, rascunho ----------
+  function melhorarComentarios(pid, destacar){
+    confereConta();
+    const modal = document.querySelector('#modal-inner .soc-modal');
+    if(!modal) return;
+    const caixa = modal.querySelector('.soc-coms');
+    const lista = comCache.get(String(pid)) || [];
+    const resumo = MT357C.resumoComentarios(lista);
+    const titulo = modal.querySelector('h3');
+    if(titulo && caixa){
+      const total = lista.length ? resumo.total : caixa.querySelectorAll('.soc-com').length;
+      titulo.textContent = 'Comentários' + (total ? ' · ' + total + (resumo.teto ? '+' : '') : '');
+      if(resumo.teto && !modal.querySelector('.mt357c-teto')){
+        const nota = document.createElement('p');
+        nota.className = 'soc-p mt357c-teto';
+        nota.textContent = 'Mostrando os 100 primeiros (limite da leitura).';
+        titulo.after(nota);
+      }
+    }
+    const post = postsCache.get(String(pid));
+    const sil = silenciadosMapa();
+    const porId = {};
+    lista.forEach(c => { porId[String(c.id)] = c; });
+    modal.querySelectorAll('.soc-com').forEach(el => {
+      const cid = String(el.id || '').replace(/^soc-com-/, '');
+      const c = porId[cid];
+      const av = el.querySelector('.soc-av[data-av]');
+      const autor = c ? c.autor : (av ? av.dataset.av : '');
+      const corpo = el.querySelector(':scope > div');
+      if(corpo && c && c.usuario && !corpo.querySelector('.mt357c-com-usuario')){
+        const nomeEl = corpo.querySelector('b');
+        if(nomeEl){
+          const u = document.createElement('span');
+          u.className = 'mt357c-com-usuario'; u.textContent = ' @' + c.usuario;
+          nomeEl.after(u);
+        }
+      }
+      if(corpo && post && autor && autor === post.autor && !corpo.querySelector('.mt357c-selo-autor')){
+        const nomeEl = corpo.querySelector('b');
+        if(nomeEl){
+          const selo = document.createElement('span');
+          selo.className = 'mt357c-selo-autor'; selo.textContent = 'autor';
+          selo.title = 'Autor da publicação';
+          nomeEl.after(selo);
+        }
+      }
+      if(autor && autor !== uidAtual() && !el.querySelector('.mt357c-opcoes')){
+        const bt = document.createElement('button');
+        bt.type = 'button'; bt.className = 'soc-ib mt357c-opcoes';
+        bt.setAttribute('aria-label', 'Opções deste comentário');
+        bt.textContent = '•••';
+        bt.addEventListener('click', () => soc357OpcoesComentario(String(pid), cid));
+        el.appendChild(bt);
+      }
+      // silenciado neste aparelho: texto recolhido, com Mostrar (nada some de verdade)
+      if(corpo && autor && sil[String(autor)] && autor !== uidAtual() &&
+         !corpo.querySelector('.mt357c-com-sil')){
+        const texto = corpo.querySelector('p');
+        const acoes = corpo.querySelector('.soc-com-ac');
+        if(texto) texto.hidden = true;
+        if(acoes) acoes.hidden = true;
+        const linha = document.createElement('p');
+        linha.className = 'mt357c-com-sil';
+        linha.innerHTML = 'Comentário de pessoa silenciada neste aparelho. ' +
+          '<button type="button" class="mt357c-link">Mostrar</button>';
+        linha.querySelector('button').addEventListener('click', () => {
+          if(texto) texto.hidden = false;
+          if(acoes) acoes.hidden = false;
+          linha.remove();
+        });
+        corpo.appendChild(linha);
+      }
+    });
+    // respostas agrupadas: raízes seguidas das suas respostas (estrutura da RC31)
+    if(caixa){
+      const filhos = [...caixa.children].filter(el => el.classList && el.classList.contains('soc-com'));
+      let raiz = null, respostas = [];
+      const fechaGrupo = () => {
+        if(!raiz || !respostas.length) return;
+        const grupo = respostas.slice();   // fecha sobre a lista deste grupo, nao a variavel
+        const raizId = String(raiz.id || '').replace(/^soc-com-/, '');
+        const acoes = raiz.querySelector('.soc-com-ac');
+        if(acoes && !acoes.querySelector('.mt357c-resp-total')){
+          const rot = document.createElement('span');
+          rot.className = 'mt357c-resp-total';
+          rot.textContent = grupo.length + (grupo.length === 1 ? ' resposta' : ' respostas');
+          acoes.appendChild(rot);
+        }
+        const destacarOculto = destacar && grupo.some(r =>
+          String(r.id || '').replace(/^soc-com-/, '') === String(destacar));
+        const expandido = respExpandido.has(raizId) || destacarOculto;
+        const vis = MT357C.respostasVisiveis(grupo.length, expandido, 2);
+        grupo.forEach((r, i) => { r.hidden = i >= vis.mostrar; });
+        if(vis.ocultas && !caixa.querySelector('[data-mt357c-mais="' + CSS.escape(raizId) + '"]')){
+          const bt = document.createElement('button');
+          bt.type = 'button'; bt.className = 'mt357c-link mt357c-mais-resp';
+          bt.dataset.mt357cMais = raizId;
+          bt.textContent = 'Ver mais ' + vis.ocultas + (vis.ocultas === 1 ? ' resposta' : ' respostas');
+          bt.addEventListener('click', () => {
+            respExpandido.add(raizId);
+            grupo.forEach(r => { r.hidden = false; });
+            bt.remove();
+          });
+          grupo[vis.mostrar - 1].after(bt);
+        }
+      };
+      filhos.forEach(el => {
+        if(el.classList.contains('soc-resp')) respostas.push(el);
+        else { fechaGrupo(); raiz = el; respostas = []; }
+      });
+      fechaGrupo();
+    }
+    // rascunho do comentário/resposta desta publicação
+    const ta = $id('soc-c');
+    if(ta){
+      paiAtual = null;
+      if(envioComentario && envioComentario.pid === String(pid)){
+        const chegou = lista.some(c => c.autor === uidAtual() &&
+          String(c.texto || '').trim() === envioComentario.texto &&
+          (+c.em || 0) >= envioComentario.em - 10000);
+        if(chegou){ apagarRascunho('comentario', String(pid)); envioComentario = null; }
+      }
+      const d = lerRascunho('comentario', String(pid), 300);
+      if(d && !ta.value) ta.value = d.texto || '';
+      if(d && d.parentId && $id('soc-com-' + d.parentId) &&
+         typeof socUiResponder === 'function'){
+        try{ socUiResponder(pid, d.parentId, d.parentNome || ''); }catch(e){}
+      }
+      const salva = () => gravarRascunho('comentario', String(pid), {
+        texto:ta.value,
+        parentId:paiAtual && String(paiAtual.pid) === String(pid) ? paiAtual.cid : '',
+        parentNome:paiAtual && String(paiAtual.pid) === String(pid) ? paiAtual.nome : '' });
+      if(!ta.dataset.mt357cRasc){
+        ta.dataset.mt357cRasc = '1';
+        ta.addEventListener('input', salva);
+      }
+      ligarContador(ta, 300);
+      if(d && d.texto) notaRascunho(ta, 'comentario', String(pid), () => {
+        ta.value = ''; ta.dispatchEvent(new Event('input'));
+        apagarRascunho('comentario', String(pid));
+      });
+    }
+  }
+
+  // ---------- notificações agrupadas na tela ----------
+  function melhorarNotificacoes(){
+    confereConta();
+    const caixa = document.querySelector('#modal-inner .soc-notifs');
+    if(!caixa) return;
+    const itens = [...caixa.querySelectorAll(':scope > .soc-notif')];
+    if(!itens.length) return;
+    // Agrupa a partir do que ja esta na tela (id/post/comentario do onclick e o
+    // texto), sem reler a caixa de notificacoes: a lista interna da RC31 nao
+    // passa pelo wrap de soc31Notificacoes, e reler custaria ate 50 leituras.
+    const daTela = itens.map((el, i) => {
+      if(el.dataset.mt357cDados){
+        try{ return JSON.parse(el.dataset.mt357cDados); }catch(e){}
+      }
+      const m = String(el.getAttribute('onclick') || '')
+        .match(/socUiAbrirNotif\('([^']*)','([^']*)','([^']*)'\)/);
+      const texto = (el.querySelector('b') || {}).textContent || '';
+      const curtida = texto.match(/^(.+?) curtiu (sua publicação|seu comentário)$/);
+      const dado = { id:m ? m[1] : 'item' + i, post:m ? m[2] : '', com:m ? m[3] : '',
+        tipo:curtida ? (curtida[2] === 'seu comentário' ? 'curtida-comentario' : 'curtida')
+                     : 'outra',
+        deNome:curtida ? curtida[1] : '', emMs:-i,
+        lida:!el.classList.contains('nova') };
+      el.dataset.mt357cDados = JSON.stringify(dado);
+      return dado;
+    });
+    const grupos = MT357C.agruparNotificacoes(daTela);
+    const indicePorId = {};
+    daTela.forEach((n, i) => { indicePorId[String(n.id)] = i; });
+    let agrupou = false;
+    grupos.forEach(g => {
+      if(g.itens.length <= 1) return;
+      agrupou = true;
+      const idx = g.itens.map(n => indicePorId[String(n.id)]).filter(i => i != null)
+        .sort((a, b) => a - b);
+      const primeiro = itens[idx[0]];
+      const titulo = primeiro.querySelector('b');
+      if(titulo && g.rotulo && !primeiro.dataset.mt357cGrupo){
+        primeiro.dataset.mt357cGrupo = '1';
+        titulo.textContent = g.rotulo;
+        const qtd = document.createElement('span');
+        qtd.className = 'mt357c-notif-qtd';
+        qtd.textContent = String(g.itens.length);
+        qtd.title = g.itens.length + ' curtidas agrupadas';
+        titulo.appendChild(qtd);
+        if(g.naoLidas && !primeiro.classList.contains('nova')){
+          primeiro.classList.add('nova');
+          if(!primeiro.querySelector('.soc-notif-ponto')){
+            const ponto = document.createElement('i');
+            ponto.className = 'soc-notif-ponto';
+            ponto.setAttribute('aria-label', 'não lida');
+            primeiro.appendChild(ponto);
+          }
+        }
+      }
+      const expandido = notifExpandido.has(g.chave);
+      idx.slice(1).forEach(i => { itens[i].hidden = !expandido; });
+      if(!caixa.querySelector('[data-mt357c-notif="' + CSS.escape(g.chave) + '"]')){
+        const bt = document.createElement('button');
+        bt.type = 'button'; bt.className = 'mt357c-link mt357c-notif-mais';
+        bt.dataset.mt357cNotif = g.chave;
+        bt.textContent = expandido ? 'Ocultar curtidas agrupadas'
+          : 'Ver as ' + g.itens.length + ' curtidas';
+        bt.addEventListener('click', () => {
+          if(notifExpandido.has(g.chave)) notifExpandido.delete(g.chave);
+          else notifExpandido.add(g.chave);
+          melhorarNotificacoes();
+          bt.textContent = notifExpandido.has(g.chave)
+            ? 'Ocultar curtidas agrupadas' : 'Ver as ' + g.itens.length + ' curtidas';
+        });
+        primeiro.after(bt);
+      }
+    });
+    if(agrupou){
+      const modal = caixa.closest('.soc-modal');
+      if(modal && !modal.querySelector('.mt357c-notif-nota')){
+        const nota = document.createElement('p');
+        nota.className = 'soc-p mt357c-notif-nota';
+        nota.textContent = 'Curtidas na mesma publicação vêm agrupadas. Toque no grupo para abrir a publicação.';
+        caixa.before(nota);
+      }
+    }
+  }
+
+  // ---------- perfil de outra pessoa: silenciar + quem vê ----------
+  function melhorarPerfil(alvo){
+    confereConta();
+    const modal = document.querySelector('#modal-inner .soc-modal');
+    if(!modal || !alvo || String(alvo) === uidAtual()) return;
+    melhorarCartoes(modal);
+    const rodape = modal.querySelector('.soc-rodape');
+    if(rodape && !rodape.querySelector('.mt357c-sil-perfil')){
+      const nomeEl = modal.querySelector('.soc-pf h3');
+      const nome = nomeEl ? nomeEl.textContent : '';
+      const silenciado = !!silenciadosMapa()[String(alvo)];
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.className = 'btn btn-ghost mt357c-sil-perfil';
+      bt.textContent = silenciado ? 'Desilenciar' : 'Silenciar neste aparelho';
+      bt.addEventListener('click', () => {
+        alternarSilenciar(alvo, nome);
+        bt.textContent = silenciadosMapa()[String(alvo)]
+          ? 'Desilenciar' : 'Silenciar neste aparelho';
+        aplicarFiltro();
+      });
+      rodape.prepend(bt);
+    }
+    if(!modal.querySelector('.mt357c-perfil-priv')){
+      const privado = !!modal.querySelector('.soc-pf .soc-priv');
+      const nota = document.createElement('p');
+      nota.className = 'soc-p mt357c-perfil-priv';
+      nota.textContent = privado
+        ? 'Perfil privado: as publicações aparecem só para seguidores aprovados e somem em 48 horas.'
+        : 'Perfil público: qualquer pessoa do app pode ver as publicações públicas, que somem em 48 horas.';
+      const cab = modal.querySelector('.soc-pf');
+      if(cab) cab.after(nota);
+    }
+  }
+
+  // ---------- Privacidade e comunidade: resumo, silenciados, rascunhos ----------
+  function melhorarCfgSocial(){
+    confereConta();
+    const box = $id('cfg-social'); if(!box) return;
+    corrigirTextosPrivacidade(box);
+    if(!MTC.perfil || box.querySelector('.mt357c-priv')) return;
+    const sil = MT357C.listaSilenciados(silenciadosMapa());
+    const rasc = contarRascunhos();
+    const div = document.createElement('div');
+    div.className = 'mt357c-priv';
+    div.innerHTML = '<h4>Quem vê o quê</h4><ul>' +
+      '<li>' + esc(MT357C.quemVe(!!MTC.perfil.privado)) + '.</li>' +
+      '<li>Vai só o que você escolher: resumo da atividade, texto e foto opcional. Peso, medidas, cargas e metas nunca saem do aparelho.</li>' +
+      '<li>Bloquear vale na comunidade inteira. Silenciar vale só neste aparelho e a pessoa não é avisada.</li>' +
+      '<li>Rascunhos ficam só neste aparelho, nesta sessão, até você publicar ou descartar.</li></ul>' +
+      (sil.length
+        ? '<h4 style="margin-top:12px">Silenciados neste aparelho · ' + sil.length + '</h4>' +
+          sil.map(x => '<div class="soc-pessoa"><span class="soc-autor"><span><b>' +
+            esc(x.nome || 'Pessoa silenciada') + '</b></span></span>' +
+            '<button type="button" class="btn btn-ghost soc-pq mt357c-desil" data-autor="' +
+            esc(x.autor) + '">Desilenciar</button></div>').join('')
+        : '<p class="soc-p" style="margin-top:10px">Ninguém silenciado neste aparelho. Dá para silenciar pelas opções (•••) de uma publicação ou comentário.</p>') +
+      (rasc
+        ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" ' +
+          'onclick="soc357ApagarRascunhos()">Apagar rascunhos deste aparelho (' + rasc + ')</button>'
+        : '');
+    div.querySelectorAll('.mt357c-desil').forEach(bt =>
+      bt.addEventListener('click', () => soc357Desilenciar(bt.dataset.autor)));
+    const perigo = box.querySelector('.list-row.danger');
+    if(perigo) box.insertBefore(div, perigo); else box.appendChild(div);
+  }
+
+  // ---------- ligações: wraps (retorno) + ganchos (depois da tela) ----------
+  function embrulha(nome, fabrica){
+    if(typeof window[nome] !== 'function') return;
+    const original = window[nome];
+    const novo = fabrica(original);
+    window[nome] = novo;   // função declarada no script clássico: window e ligação são o mesmo
+  }
+  embrulha('socFeed', orig => async function(){
+    confereConta();
+    const r = await orig.apply(this, arguments);
+    guardaPosts(r);
+    return r;
+  });
+  embrulha('socVerPerfil', orig => async function(){
+    confereConta();
+    const r = await orig.apply(this, arguments);
+    if(r && r.posts) guardaPosts(r.posts);
+    return r;
+  });
+  embrulha('socComentarios', orig => async function(pid){
+    confereConta();
+    const r = await orig.apply(this, arguments);
+    comCache.set(String(pid), Array.isArray(r) ? r.slice() : []);
+    return r;
+  });
+  embrulha('soc31Notificacoes', orig => async function(){
+    confereConta();
+    const r = await orig.apply(this, arguments);
+    notifCache = MT357C.dedupeNotificacoes(Array.isArray(r) ? r : []);
+    return notifCache;
+  });
+  embrulha('socUiResponder', orig => function(pid, cid, nome){
+    paiAtual = { pid:String(pid), cid:String(cid), nome:String(nome || '') };
+    const r = orig.apply(this, arguments);
+    const ta = $id('soc-c');
+    if(ta) gravarRascunho('comentario', String(pid), {
+      texto:ta.value, parentId:String(cid), parentNome:String(nome || '') });
+    return r;
+  });
+  embrulha('socUiCancelarResp', orig => function(){
+    const pid = paiAtual ? paiAtual.pid : null;
+    paiAtual = null;
+    const r = orig.apply(this, arguments);
+    const ta = $id('soc-c');
+    if(ta && pid) gravarRascunho('comentario', pid, { texto:ta.value });
+    return r;
+  });
+  // publicar com sucesso fecha o modal: aí o rascunho cumpriu o papel e sai.
+  // Se o modal continua aberto (erro/espera), o rascunho fica.
+  embrulha('socUiPublicarLivreEnviar', orig => async function(){
+    const r = await orig.apply(this, arguments);
+    const mb = $id('modal-back');
+    if(mb && !mb.classList.contains('on')) apagarRascunho('livre', '');
+    return r;
+  });
+  embrulha('socUiPublicar', orig => async function(){
+    const r = await orig.apply(this, arguments);
+    const mb = $id('modal-back');
+    if(mb && !mb.classList.contains('on')) apagarRascunho('atividade', '');
+    return r;
+  });
+  embrulha('socUiComentar31', orig => async function(pid){
+    const antes = $id('soc-c') ? $id('soc-c').value.trim() : '';
+    if(antes) envioComentario = { pid:String(pid), texto:antes, em:Date.now() };
+    const r = await orig.apply(this, arguments);
+    // Se nao chegou na lista (erro/espera), o rascunho fica; melhorarComentarios
+    // apaga quando o comentario enviado aparece na lista recarregada.
+    const envio = envioComentario;
+    setTimeout(() => { if(envioComentario === envio) envioComentario = null; }, 6000);
+    return r;
+  });
+  embrulha('socApagarTudo', orig => async function(){
+    const r = await orig.apply(this, arguments);
+    apagarTodosRascunhos();
+    try{ localStorage.removeItem(chaveSil()); }catch(e){}
+    postsCache.clear(); comCache.clear(); notifCache = [];
+    return r;
+  });
+
+  if(typeof mtGancho === 'function'){
+    mtGancho('socRender', { depois(){ melhorarFeed(); } });
+    mtGancho('socUiMais', { depois(){ melhorarCartoes($id('com-corpo')); aplicarFiltro(); } });
+    mtGancho('socUiPublicarLivre', { depois(){ melhorarComposerLivre(); } });
+    mtGancho('socUiEscolherAtividade', { depois(){ melhorarComposerAtividade(); } });
+    mtGancho('socUiFotoPronta', { depois(){ salvarRascunhoComposerAtual(); } });
+    mtGancho('socUiFotoTirar', { depois(){ salvarRascunhoComposerAtual(); } });
+    mtGancho('socUiComentarios', { depois(pid, destacar){ melhorarComentarios(pid, destacar); } });
+    mtGancho('socUiNotificacoes', { depois(){ melhorarNotificacoes(); } });
+    mtGancho('socAbrirPerfil', { depois(alvo){ melhorarPerfil(alvo); } });
+    mtGancho('cfgSocial', { depois(){ melhorarCfgSocial(); } });
+    mtGancho('doLogout', { antes(){ apagarTodosRascunhos(); } });
+  }
+
+  Object.assign(window, { soc357OpcoesPost, soc357OpcoesComentario, soc357Silenciar,
+    soc357Bloquear, soc357ApagarEBloquear, soc357AlternarSilenciados,
+    soc357LimparFiltro, soc357CarregarMais, soc357IrPessoas,
+    soc357Desilenciar, soc357ApagarRascunhos });
+})();
+// =====================================================================
+// RC 35.7 (item 5) — Premium "plano que se ajusta".
+// Núcleo útil, regras locais, sem IA paga. O que já era do Básico
+// continua do Básico: treino, registro, vídeo do treino, prontidão,
+// avisos de cansaço/tempo/dor, fechamento/resumo da semana, mapa,
+// comunidade, metas e provas. O Premium daqui é a camada combinada:
+// ajuste semanal com uma mudança principal, Plano B do dia,
+// diagnóstico de equilíbrio/estagnação, modo meta/prova e relatório
+// mensal. Nada muda plano, carga ou treino sem aceite; toda aplicação
+// tem Desfazer. Gates: MT_RECURSOS + mtTem() (planoAtual().premium,
+// que já cobre Premium, teste, cupom e admin).
+// =====================================================================
+const MT357D = (function(){
+  const DIA = 86400000;
+  const num = v => { const n = +v; return isFinite(n) ? n : 0; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const fmt = (v, dec) => {
+    const n = Math.round(num(v) * Math.pow(10, dec == null ? 1 : dec)) / Math.pow(10, dec == null ? 1 : dec);
+    return String(n).replace('.', ',');
+  };
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const slug = s => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  // ---------- recursos Premium novos (gate existente: mtTem) ----------
+  const RECURSOS = {
+    ajusteSemanal: { nome:'Plano que se ajusta — ajuste semanal',
+      txt:'Uma mudança principal por semana, juntando fechamento, aderência, esforço (RPE), falhas, dor, corrida + musculação, equipamentos e tempo — com motivo, antes/depois, aceite e desfazer. O fechamento e o resumo da semana continuam no Básico.' },
+    planoB: { nome:'Plano B do dia',
+      txt:'Academia fechada, viagem sem equipamento, 20/30 min, dor leve ou dupla indisponível: o treino de hoje adaptado com o equipamento que você realmente tem, sem destruir o plano principal. Os avisos de cansaço, tempo e dor continuam no Básico.' },
+    diagnosticoPremium: { nome:'Diagnóstico de equilíbrio e estagnação',
+      txt:'Volume por músculo comparado com os seus próprios grupos, empurrar × puxar, quadríceps × posteriores, deltoide anterior/lateral/posterior, corrida × pernas e exercícios parados — com o próximo ajuste sugerido, sem régua universal.' },
+    metaProva: { nome:'Modo meta/prova',
+      txt:'Marcos, semana leve e reta final para a sua meta ou prova, com o ritmo necessário calculado dos seus registros — sem promessa de resultado. Criar metas e provas continua no Básico.' },
+    relatorioMensal: { nome:'Relatório mensal compartilhável',
+      txt:'O mês em uma página: sessões, km, volume, esforço, recordes, falhas e decisões — para compartilhar ou baixar. Seu histórico e gráficos continuam no app no Básico.' }
+  };
+  // o que nunca entra atrás de paywall nesta camada
+  const LIVRES_BASICO = ['treino', 'registro', 'video-do-treino', 'prontidao',
+    'aviso-cansaco', 'aviso-tempo', 'aviso-dor', 'seguranca-dor',
+    'fechamento-semana', 'resumo-semana', 'mapa-muscular', 'comunidade',
+    'metas', 'provas', 'historico', 'troca-de-exercicio', 'equipamentos-de-casa'];
+  function podeUsar(premium, recurso){
+    if(LIVRES_BASICO.includes(recurso)) return true;
+    if(RECURSOS[recurso]) return !!premium;
+    return true; // recurso desconhecido não é bloqueado por esta camada
+  }
+
+  // ---------- tabela Básico × Premium (honesta, sem rebaixar nada) ----------
+  function planosLinhas(){
+    return [
+      ['Musculação, corrida e modalidades (planos, execução e registro)', true, true],
+      ['Prontidão do dia e avisos guiados (cansaço, pouco tempo e dor)', true, true],
+      ['Fechamento e resumo da semana', true, true],
+      ['Vídeos dos exercícios durante o treino', true, true],
+      ['Troca de exercícios, favoritos e equipamentos reais de casa', true, true],
+      ['Mapa muscular, histórico de treinos e evolução', true, true],
+      ['Comunidade, desafios, conquistas, metas e provas', true, true],
+      ['Ajuste semanal inteligente (uma mudança, com antes/depois e desfazer)', false, true],
+      ['Plano B do dia (academia fechada, viagem, 20/30 min, dor leve, sem dupla)', false, true],
+      ['Diagnóstico de equilíbrio e estagnação', false, true],
+      ['Modo meta/prova (marcos, semana leve e reta final)', false, true],
+      ['Relatório mensal compartilhável', false, true],
+      ['Ficha assistida (propostas de troca e recuperação com aceite)', false, true],
+      ['Sua evolução completa (força por exercício e equilíbrio muscular)', false, true],
+      ['Previsão das metas (quando você deve chegar lá)', false, true],
+      ['Biblioteca completa de exercícios', false, true],
+      ['PDF dos treinos e relatório detalhado de evolução', false, true],
+      ['Temas', '4 + temporada', '9 + temporada'],
+      ['Personalização do Início e do Progresso', 'básica', 'completa'],
+      ['Cenário do Início pelo clima', false, true]
+    ];
+  }
+
+  // ---------- ajuste semanal inteligente (uma mudança principal) ----------
+  // Entrada: sinais reais já calculados pela tela (fechamento 35.5,
+  // falhas 28 dias, prontidão, plano). Saída: decisão + no máximo UMA
+  // proposta, com motivo e antes/depois. Nada é aplicado aqui.
+  function volumeAntesDepois(grupos, delta, volumeGrupos, ajusteAtual){
+    const vg = volumeGrupos || {}, aj = ajusteAtual || {};
+    const antes = [], depois = [];
+    (grupos || []).forEach(g => {
+      const info = vg[g] || {};
+      const series = num(info.series), exs = Math.max(1, num(info.exercicios) || 1);
+      const atual = clamp(Math.round(num(aj[g])), -2, 2);
+      const novo = clamp(atual + delta, -2, 2);
+      if(series > 0){
+        antes.push(g + ': ' + fmt(series, 0) + ' séries/semana');
+        depois.push(g + ': ' + fmt(Math.max(exs, series + (novo - atual) * exs), 0) + ' séries/semana');
+      } else {
+        antes.push(g + ': ajuste ' + (atual > 0 ? '+' : '') + atual + ' série/exercício');
+        depois.push(g + ': ajuste ' + (novo > 0 ? '+' : '') + novo + ' série/exercício');
+      }
+    });
+    return { antes:antes.join(' · '), depois:depois.join(' · ') };
+  }
+  function ajusteSemanal(o){
+    o = o || {};
+    const lift = o.lift || null, run = o.run || null;
+    const falhas = o.falhas || {};
+    const dor = Math.max(num(o.dorRepetida), num(falhas.dor));
+    const sinais = {
+      cumprimentoLift: lift ? lift.cumprimento : null,
+      cumprimentoRun: run ? run.cumprimento : null,
+      rpeLift: lift ? lift.rpeMedio : null, rpeRun: run ? run.rpeMedio : null,
+      exaustos: (lift ? num(lift.exaustos) : 0) + (run ? num(run.exaustos) : 0),
+      dor, falhasTempo: num(falhas.tempo) + num(falhas['sem-tempo']),
+      falhasEquipamento: num(falhas.equipamento), falhasDupla: num(falhas.dupla),
+      kmFeito: run ? num(run.kmFeito) : 0, kmPlanejado: run ? num(run.kmPlanejado) : 0
+    };
+    const manter = texto => ({ decisao:'manter', proposta:null, texto, sinais });
+    if(!lift && !run)
+      return { decisao:'sem-dados', proposta:null, sinais,
+        texto:'Ainda não há plano nem registros para ajustar a semana. Nada foi inventado.' };
+    const totalSeries = num(o.totalSeriesSemana), totalEx = num(o.totalExerciciosSemana);
+    const leveAntesDepois = () => ({
+      antes: totalSeries ? 'Semana atual: ' + fmt(totalSeries, 0) + ' séries de musculação' : 'Séries atuais do plano',
+      depois: totalSeries && totalEx
+        ? 'Semana leve (7 dias): cerca de ' + fmt(Math.max(totalEx * 2, totalSeries - totalEx), 0) + ' séries (−1 por exercício, mínimo 2)'
+        : 'Semana leve (7 dias): −1 série por exercício, mínimo 2'
+    });
+    // 1) dor repetida vence qualquer avanço (segurança; o fluxo de dor do Básico continua livre)
+    if(dor >= 2){
+      if(o.temMusculacao === false) return { decisao:'proteger-dor', sinais,
+        texto:'Dor apareceu ' + dor + ' vez(es) nos registros recentes: a mudança da semana é proteger, não avançar.',
+        proposta:{ tipo:'proteger-dor', titulo:'Segurar a corrida nesta semana',
+          motivo:'Dor repetida nos últimos 28 dias. Reduzir a próxima corrida (distância ou ritmo) e usar o aviso “Estou com dor” (grátis, no Básico). Se persistir, procure um profissional de saúde.',
+          antes:'Corrida como planejada', depois:'Próxima corrida mais curta/leve, sem recorde',
+          acao:{ kind:'orientacao' } } };
+      const ad = leveAntesDepois();
+      return { decisao:'proteger-dor', sinais,
+        texto:'Dor apareceu ' + dor + ' vez(es) nos registros recentes: a mudança da semana é proteger, não avançar.',
+        proposta:{ tipo:'proteger-dor', titulo:'Semana leve para proteger a região com dor',
+          motivo:'Dor repetida nos últimos 28 dias. Aliviar o volume por 7 dias e usar o aviso “Estou com dor” (grátis, no Básico) para adaptar o dia. Se persistir, procure um profissional de saúde.',
+          antes:ad.antes, depois:ad.depois, acao:{ kind:'deload' } } };
+    }
+    // 2) deload em curso: não propor avanço por cima
+    if(o.deload) return manter('Semana de recuperação em curso: manter leve, sem propor avanço. O ajuste volta a olhar na próxima semana.');
+    // 3) esforço/carga altos (musculação, corrida ou os dois)
+    const kmPico = sinais.kmPlanejado > 0 && sinais.kmFeito >= sinais.kmPlanejado * 1.3;
+    const rpeAlto = [lift, run].some(x => x && x.rpeMedio != null && x.rpeMedio >= 8.5);
+    if(rpeAlto || sinais.exaustos >= 2 || kmPico){
+      if(o.temMusculacao === false) return { decisao:'recuar', sinais,
+        texto:'Esforço/carga altos nesta semana: a mudança é aliviar a corrida.',
+        proposta:{ tipo:'semana-leve-corrida', titulo:'Semana leve de corrida',
+          motivo:'A carga da semana passou do que a recuperação acompanhou. Cortar cerca de 20–30% da próxima corrida longa e manter os leves leves consolida o ganho.',
+          antes: sinais.kmPlanejado ? 'Planejado: ' + fmt(sinais.kmPlanejado) + ' km na semana' : 'Corrida como planejada',
+          depois:'Cerca de 20–30% a menos na próxima longa, sem recorde',
+          acao:{ kind:'orientacao' } } };
+      const ad = leveAntesDepois();
+      const partes = [];
+      if(sinais.rpeLift != null) partes.push('RPE musculação ' + fmt(sinais.rpeLift));
+      if(sinais.rpeRun != null) partes.push('RPE corrida ' + fmt(sinais.rpeRun));
+      if(sinais.exaustos) partes.push(sinais.exaustos + ' treino(s) exausto(s)');
+      if(kmPico) partes.push('corrida ' + fmt(sinais.kmFeito) + ' km de ' + fmt(sinais.kmPlanejado) + ' km planejados');
+      return { decisao:'recuar', sinais,
+        texto:'Esforço/carga altos nesta semana (' + partes.join(' · ') + '): a mudança é aliviar.',
+        proposta:{ tipo:'semana-leve', titulo:'Semana leve (deload de 7 dias)',
+          motivo:'Juntando musculação e corrida, a carga da semana passou do que a recuperação acompanhou. Uma semana leve consolida o ganho em vez de empilhar cansaço.',
+          antes:ad.antes, depois:ad.depois, acao:{ kind:'deload' } } };
+    }
+    // 4) corrida × pernas: km acima do plano + pernas pesadas na musculação
+    const cp = o.corridaPernas || {};
+    if(sinais.kmPlanejado > 0 && sinais.kmFeito >= sinais.kmPlanejado * 1.15 &&
+       num(cp.sessoesPernas) >= 2 && (num(cp.rpePernas) >= 8 || num(cp.falhasPernas) >= 1)){
+      const grupos = ['Pernas', 'Glúteos'].filter(g =>
+        clamp(Math.round(num((o.ajusteAtual || {})[g])), -2, 2) > -2);
+      if(grupos.length){
+        const ad = volumeAntesDepois(grupos, -1, o.volumeGrupos, o.ajusteAtual);
+        return { decisao:'proteger-pernas', sinais,
+          texto:'Corrida acima do planejado e pernas pesadas na musculação: proteger as pernas nesta semana.',
+          proposta:{ tipo:'proteger-pernas', titulo:'−1 série em ' + grupos.join(' e ') + ' nesta fase',
+            motivo:'Você correu ' + fmt(sinais.kmFeito) + ' km (planejado: ' + fmt(sinais.kmPlanejado) +
+              ' km) e treinou pernas ' + num(cp.sessoesPernas) + ' vez(es) com esforço alto. Tirar 1 série por exercício de pernas/glúteos equilibra corrida e musculação sem cortar nenhum dos dois.',
+            antes:ad.antes, depois:ad.depois, acao:{ kind:'volume', grupos, delta:-1 } } };
+      }
+    }
+    // 5) tempo: falhas por tempo ou tempo declarado curto com cumprimento baixo
+    const cump = lift && lift.cumprimento != null ? lift.cumprimento
+      : run && run.cumprimento != null ? run.cumprimento : null;
+    const tempoCurto = o.tempoMin != null && num(o.tempoMin) > 0 && num(o.tempoMin) <= 30;
+    if(sinais.falhasTempo >= 2 || (tempoCurto && cump != null && cump < 0.75)){
+      const prio = o.prioridades || [];
+      const candidatos = (o.gruposSemana || ['Peito', 'Costas', 'Pernas', 'Ombro'])
+        .filter(g => !prio.includes(g))
+        .filter(g => clamp(Math.round(num((o.ajusteAtual || {})[g])), -2, 2) > -2)
+        .slice(0, 2);
+      const grupos = candidatos.length ? candidatos
+        : (o.gruposSemana || []).filter(g =>
+            clamp(Math.round(num((o.ajusteAtual || {})[g])), -2, 2) > -2).slice(0, 2);
+      if(grupos.length){
+        const ad = volumeAntesDepois(grupos, -1, o.volumeGrupos, o.ajusteAtual);
+        return { decisao:'caber-no-tempo', sinais,
+          texto:'O plano não está cabendo no tempo real: encurtar onde dói menos.',
+          proposta:{ tipo:'versao-curta-semana', titulo:'−1 série em ' + grupos.join(' e ') + ' (grupos não prioritários)',
+            motivo:(sinais.falhasTempo >= 2
+              ? 'Exercícios pulados por falta de tempo ' + sinais.falhasTempo + ' vez(es) em 28 dias. '
+              : 'Tempo declarado de ' + num(o.tempoMin) + ' min com cumprimento de ' + Math.round(cump * 100) + '%. ') +
+              'Encurtar os grupos que não são sua prioridade mantém os principais inteiros. Nos dias corridos, o Plano B de 20/30 min cobre o resto.',
+            antes:ad.antes, depois:ad.depois, acao:{ kind:'volume', grupos, delta:-1 } } };
+      }
+    }
+    // 6) aderência baixa repetida: plano menor que cabe na rotina
+    const aderenciaBaixa = (cump != null && cump < 0.5 && num(o.semanasBaixas) >= 1) ||
+      (o.aderencia4 != null && num(o.aderencia4) < 0.5 && cump != null && cump < 0.75);
+    if(aderenciaBaixa){
+      const grupos = (o.gruposSemana || ['Peito', 'Costas', 'Pernas'])
+        .filter(g => clamp(Math.round(num((o.ajusteAtual || {})[g])), -2, 2) > -2).slice(0, 3);
+      if(grupos.length){
+        const ad = volumeAntesDepois(grupos, -1, o.volumeGrupos, o.ajusteAtual);
+        return { decisao:'recuar', sinais,
+          texto:'Aderência baixa repetida: um plano um pouco menor, cumprido, rende mais que um grande pela metade.',
+          proposta:{ tipo:'volume-menos', titulo:'−1 série em ' + grupos.join(', '),
+            motivo:'Cumprimento recente abaixo da metade do planejado mais de uma vez. O que faltou não se empilha: o plano encolhe um degrau para caber na rotina, e volta a subir quando a aderência firmar.',
+            antes:ad.antes, depois:ad.depois, acao:{ kind:'volume', grupos, delta:-1 } } };
+      }
+    }
+    if(cump != null && cump < 0.5)
+      return manter('Semana abaixo do planejado, mas é a primeira: repetir o plano como está, sem compensar nem encolher ainda.');
+    // 7) equipamento/dupla repetidos: a mudança é ter Plano B pronto, não mexer no plano
+    if(sinais.falhasEquipamento >= 2 || sinais.falhasDupla >= 2){
+      const cenario = sinais.falhasDupla > sinais.falhasEquipamento ? 'dupla-indisponivel' : 'academia-fechada';
+      return { decisao:'plano-b', sinais,
+        texto:'O que está atrapalhando é equipamento/dupla, não o plano: a mudança é deixar o Plano B pronto.',
+        proposta:{ tipo:'plano-b', titulo: cenario === 'dupla-indisponivel'
+            ? 'Deixar o Plano B “sem dupla” pronto para hoje'
+            : 'Deixar o Plano B “academia fechada” pronto para hoje',
+          motivo:'Falhas por ' + (cenario === 'dupla-indisponivel' ? 'dupla indisponível' : 'sem equipamento') +
+            ' repetidas nos registros. O plano principal fica intacto; só o treino de hoje ganha versão adaptada, com desfazer.',
+          antes:'Treino de hoje como está no plano principal',
+          depois:'Treino de hoje adaptado (só hoje); plano principal sem mudança',
+          acao:{ kind:'plano-b', cenario } } };
+    }
+    // 8) equilíbrio fora da faixa: diagnóstico aponta; a troca concreta já existe no Básico
+    const eq = o.equilibrio || {};
+    if((num(eq.razaoEmpurrarPuxar) >= 1.4 || num(eq.razaoQuadPost) >= 1.7) && (cump == null || cump >= 0.5)){
+      return { decisao:'equilibrar', sinais,
+        texto:'O equilíbrio do plano está bem fora do seu próprio padrão: uma troca concreta resolve.',
+        proposta:{ tipo:'equilibrio', titulo:'Ver a troca de equilíbrio proposta em Treinos',
+          motivo:'Empurrar:puxar em ' + fmt(eq.razaoEmpurrarPuxar, 2) + '× e quadríceps:posteriores em ' +
+            fmt(eq.razaoQuadPost, 2) + '× no seu plano. A troca de um exercício repetido já é proposta gratuita em Treinos — o diagnóstico Premium só juntou os sinais; aceitar continua sendo sua decisão lá.',
+          antes:'Plano atual, com o desequilíbrio acima',
+          depois:'Um exercício repetido trocado pelo lado fraco, mesmas séries e descanso',
+          acao:{ kind:'equilibrio' } } };
+    }
+    // 9) avanço: semana cumprida, esforço controlado, sem dor, prontidão ok
+    const rpeOk = [lift, run].every(x => !x || x.rpeMedio == null || x.rpeMedio <= 7.5);
+    if(cump != null && cump >= 0.75 && rpeOk && o.prontidaoNivel !== 'leve' && !kmPico){
+      const prio = (o.prioridades || []).filter(g => (o.gruposSemana || []).includes(g));
+      const alvo = (prio.length ? prio : (o.gruposSemana || []))
+        .filter(g => clamp(Math.round(num((o.ajusteAtual || {})[g])), -2, 2) < 2).slice(0, 1);
+      if(alvo.length){
+        const ad = volumeAntesDepois(alvo, 1, o.volumeGrupos, o.ajusteAtual);
+        return { decisao:'avancar', sinais,
+          texto:'Semana cumprida com esforço controlado: cabe um degrau a mais, em um grupo só.',
+          proposta:{ tipo:'volume-mais', titulo:'+1 série em ' + alvo[0],
+            motivo:'Cumprimento de ' + Math.round(cump * 100) + '% com RPE controlado' +
+              (num(o.estagnados) ? ' e ' + num(o.estagnados) + ' exercício(s) parados pedindo estímulo novo' : '') +
+              '. Um grupo por vez: dá para saber o que funcionou.',
+            antes:ad.antes, depois:ad.depois, acao:{ kind:'volume', grupos:alvo, delta:1 } } };
+      }
+      return manter('Você está respondendo bem, mas o volume já está no teto do ajuste (+2). Daqui, a progressão é carga, técnica e variação.');
+    }
+    return manter('Semana dentro do esperado: manter o plano e seguir registrando. O ajuste reavalia com os próximos registros.');
+  }
+
+  // ---------- Plano B do dia (só hoje; plano principal intacto) ----------
+  // Equipamento real: casa = { barra, banco, paralelas, halteres }.
+  // Sem marcação, nada é pressuposto (nem barra fixa, nem banco).
+  function requisitoCasa(ex){
+    const n = norm(ex && (ex.name || ex.nome || ex.id));
+    const req = { barra:false, banco:false, paralelas:false, qualquer:[] };
+    if(/^(barra fixa|chin up)\b/.test(n)) req.barra = true;
+    if(/^mergulho nas paralelas\b/.test(n)) req.paralelas = true;
+    if(/^remada invertida\b/.test(n)) req.qualquer = ['banco', 'barra'];
+    if(/^(mergulho no banco|step up no banco|agachamento bulgaro|flexao inclinada|flexao pike elevada)\b/.test(n)) req.banco = true;
+    if(/^(supino reto com halteres|supino inclinado com halteres|crucifixo com halteres|pullover com halter|rosca spider|elevacao pelvica)\b/.test(n)) req.banco = true;
+    return req;
+  }
+  function casaOk(ex, casa){
+    casa = casa || {};
+    const req = requisitoCasa(ex);
+    if(req.qualquer.length && !req.qualquer.some(k => !!casa[k])) return false;
+    return (!req.barra || !!casa.barra) && (!req.banco || !!casa.banco) &&
+      (!req.paralelas || !!casa.paralelas);
+  }
+  const AVANCADO = /arqueiro|nordic|jump|salto|pike elevada|pistol|muscle|\(avancado\)/;
+  const DOR_MAPA = {
+    'Ombro': { parts:['Ombro'], nomes:/supino|desenvolvimento|mergulho|flexao|elevacao frontal|elevacao lateral/,
+      seguros:['Pernas', 'Core', 'Glúteos'] },
+    'Lombar': { parts:[], nomes:/terra|stiff|agachamento|remada curvada|cavalinho|hip thrust|elevacao pelvica|superman|good morning/,
+      seguros:['Peito', 'Core', 'Panturrilha'] },
+    'Joelho': { parts:['Pernas', 'Glúteos'], nomes:/agach|afundo|bulgaro|leg press|extensora|hack|step|jump|salto/,
+      seguros:['Peito', 'Costas', 'Core'] },
+    'Punho/Cotovelo': { parts:['Bíceps', 'Tríceps'], nomes:/rosca|triceps|mergulho|flexao|supino/,
+      seguros:['Pernas', 'Core', 'Glúteos'] },
+    'Tornozelo': { parts:['Panturrilha'], nomes:/panturrilha|jump|salto|corrida/,
+      seguros:['Peito', 'Costas', 'Core'] },
+    'Pescoço': { parts:['Trapézio'], nomes:/encolhimento|desenvolvimento/,
+      seguros:['Pernas', 'Core', 'Glúteos'] }
+  };
+  function dorAfeta(ex, regiao){
+    const m = DOR_MAPA[regiao]; if(!m || !ex) return false;
+    return m.parts.includes(ex.part) || m.nomes.test(norm(ex.name));
+  }
+  function candidato(o, atual, usados, filtroExtra){
+    const banco = o.banco || [];
+    const papelDe = o.papelDe || null;
+    const papelAtual = papelDe ? (papelDe(atual) || {}).id : null;
+    const tags = o.tags || ['casa'];
+    let melhor = null;
+    banco.forEach(cat => {
+      (cat.items || []).forEach(it => {
+        const cand = Object.assign({ part:cat.name }, it);
+        const id = slug(it.name);
+        if(id === atual.id || usados.has(id)) return;
+        if(filtroExtra && !filtroExtra(cand, cat)) return;
+        if(!(it.equip || []).some(e => tags.includes(e))) return;
+        if(!casaOk(cand, o.casa)) return;
+        if(o.nivel === 'iniciante' && AVANCADO.test(norm(it.name))) return;
+        let pontos = 0;
+        if(cat.name === atual.part) pontos += 10;
+        if(papelAtual && papelDe && (papelDe(cand) || {}).id === papelAtual) pontos += 8;
+        if(norm(it.sub) === norm(atual.sub)) pontos += 3;
+        if(!it.improv) pontos += 2;
+        if(!!it.iso === (atual.unit === 'tempo')) pontos += 2;
+        if(!melhor || pontos > melhor.pontos) melhor = { cand, id, pontos };
+      });
+    });
+    return melhor;
+  }
+  function itemDe(de, para, sets, motivo){
+    return { deId:de.id, deNome:de.name, paraId:para ? slug(para.name) : de.id,
+      paraNome:para ? para.name : de.name, paraSub:para ? (para.sub || '') : (de.sub || ''),
+      paraPart:para ? para.part : de.part, paraEquip:para ? (para.equip || []) : (de.equip || []),
+      sets:Math.max(1, Math.round(sets)), reps:de.reps || '', rest:de.rest || '',
+      trocou:!!para && slug(para.name) !== de.id, motivo:motivo || '' };
+  }
+  const CENARIOS = {
+    'academia-fechada':'Academia fechada — versão em casa',
+    'viagem':'Viagem / sem equipamento',
+    'tempo20':'Só 20 minutos',
+    'tempo30':'Só 30 minutos',
+    'dor-leve':'Dor leve hoje',
+    'dupla-indisponivel':'Dupla indisponível — treino solo seguro'
+  };
+  function planoB(o){
+    o = o || {};
+    const cenario = CENARIOS[o.cenario] ? o.cenario : 'academia-fechada';
+    const exs = (o.exercicios || []).filter(Boolean);
+    const casa = o.casa || {};
+    const base = { cenario, titulo:CENARIOS[cenario], itens:[], omitir:[],
+      esforcoMax:null, estimadoMin:0, avisos:[], seguranca:false,
+      nota:'Vale só para hoje. O plano principal não muda e dá para desfazer.' };
+    if(!exs.length){ base.avisos.push('Não há treino de musculação hoje para adaptar. Nada foi inventado.'); return base; }
+    // segurança antes de qualquer adaptação (e antes do gate, na tela)
+    if(cenario === 'dor-leve' && (o.regiaoDor === 'Peito' || o.intensidadeDor === 'forte')){
+      base.seguranca = true;
+      base.avisos.push('Dor no peito ou dor forte não é ajuste de treino. Pare a atividade e procure atendimento médico. Em emergência, ligue 192 (SAMU).');
+      return base;
+    }
+    const usados = new Set();
+    const estima = itens => Math.round(itens.reduce((s, i) => s + i.sets, 0) * 2.4 + itens.length);
+    if(cenario === 'tempo20' || cenario === 'tempo30'){
+      const alvo = cenario === 'tempo20' ? 20 : 30;
+      const maxEx = cenario === 'tempo20' ? 4 : 5;
+      const maxSeries = cenario === 'tempo20' ? 7 : 11;
+      // principais primeiro: primeiro exercício de cada grupo, na ordem do plano
+      const vistosPart = new Set();
+      const ordenados = exs.map((e, i) => ({ e, i,
+        principal: !vistosPart.has(e.part) && (vistosPart.add(e.part), true) }))
+        .sort((a, b) => (b.principal - a.principal) || (a.i - b.i));
+      let series = 0;
+      ordenados.forEach(({ e, principal }) => {
+        if(base.itens.length >= maxEx || series >= maxSeries){
+          base.omitir.push({ nome:e.name, motivo:'fica para o próximo treino (tempo de hoje)' }); return;
+        }
+        const sets = Math.min(num(e.sets) || 3, principal ? 3 : 2, maxSeries - series);
+        if(sets < 1){ base.omitir.push({ nome:e.name, motivo:'fica para o próximo treino (tempo de hoje)' }); return; }
+        series += sets;
+        base.itens.push(itemDe(e, null, sets, principal ? 'principal do dia, mantido' : 'acessório reduzido para caber'));
+      });
+      base.itens.sort((a, b) => exs.findIndex(e => e.id === a.deId) - exs.findIndex(e => e.id === b.deId));
+      base.esforcoMax = 8;
+      base.avisos.push('Descanso curto entre séries (cerca de 60–90s) e sem tentar recorde: o objetivo é manter o estímulo em ' + alvo + ' min.');
+    } else if(cenario === 'dor-leve'){
+      const regiao = DOR_MAPA[o.regiaoDor] ? o.regiaoDor : null;
+      if(!regiao){ base.avisos.push('Escolha a região da dor para montar a versão protegida.'); return base; }
+      base.esforcoMax = 6;
+      const seguros = DOR_MAPA[regiao].seguros;
+      exs.forEach(e => {
+        if(!dorAfeta(e, regiao)){
+          usados.add(e.id);
+          base.itens.push(itemDe(e, null, num(e.sets) || 3, 'não sobrecarrega ' + regiao.toLowerCase()));
+          return;
+        }
+        const achado = candidato({ banco:o.banco, casa:{ barra:true, banco:true, paralelas:true, halteres:true },
+            tags:['academia', 'halteres', 'casa'], nivel:o.nivel, papelDe:o.papelDe },
+          e, usados, cand => seguros.includes(cand.part) && !dorAfeta(cand, regiao));
+        if(achado){
+          usados.add(achado.id);
+          base.itens.push(itemDe(e, achado.cand, Math.max(1, (num(e.sets) || 3) - 1),
+            'protege ' + regiao.toLowerCase() + ' hoje, com 1 série a menos'));
+        } else {
+          base.omitir.push({ nome:e.name, motivo:'sobrecarrega ' + regiao.toLowerCase() + ' e não há substituto seguro hoje' });
+        }
+      });
+      base.avisos.push('Esforço até 6/10, sem forçar a região. Se a dor piorar, for forte ou persistir, pare e procure um profissional de saúde. Isto não é avaliação médica.');
+    } else if(cenario === 'dupla-indisponivel'){
+      base.esforcoMax = 8;
+      const riscoSolo = e => /com barra|barra livre/.test(norm(e.name)) &&
+        ['Peito', 'Pernas', 'Ombro'].includes(e.part);
+      exs.forEach(e => {
+        if(!riscoSolo(e)){
+          usados.add(e.id);
+          base.itens.push(itemDe(e, null, num(e.sets) || 3, 'seguro para treinar sozinho(a)'));
+          return;
+        }
+        const achado = candidato({ banco:o.banco, casa:{ barra:true, banco:true, paralelas:true, halteres:true },
+            tags:['academia', 'halteres', 'casa'], nivel:o.nivel, papelDe:o.papelDe },
+          e, usados, cand => cand.part === e.part && !riscoSolo(cand) &&
+            /maquina|hammer|cabo|polia|halter|smith|voador|leg press|flexao|guiado/.test(norm(cand.name)));
+        if(achado){
+          usados.add(achado.id);
+          base.itens.push(itemDe(e, achado.cand, num(e.sets) || 3,
+            'sem dupla para ajudar: versão guiada/com halteres, mesmo grupo'));
+        } else {
+          usados.add(e.id);
+          base.itens.push(itemDe(e, null, num(e.sets) || 3,
+            'mantido sem dupla: carga conservadora, pare 2–3 repetições antes da falha'));
+        }
+      });
+      base.avisos.push('Sem dupla: nada de série até a falha nos exercícios pesados. Esforço até 8/10 e travas de segurança no lugar, se usar barra.');
+    } else { // academia-fechada / viagem: equipamento real de casa
+      const tags = casa.halteres ? ['casa', 'halteres'] : ['casa'];
+      base.esforcoMax = 8;
+      exs.forEach(e => {
+        const jaDa = (e.equip || []).some(t => tags.includes(t)) && casaOk(e, casa) &&
+          !(cenario === 'viagem' && e.improv && !casa.improvOk);
+        if(jaDa){
+          usados.add(e.id);
+          base.itens.push(itemDe(e, null, num(e.sets) || 3, 'já dá para fazer com o que você tem'));
+          return;
+        }
+        const achado = candidato({ banco:o.banco, casa, tags, nivel:o.nivel, papelDe:o.papelDe },
+          e, usados, cand => cand.part === e.part);
+        if(achado){
+          usados.add(achado.id);
+          base.itens.push(itemDe(e, achado.cand, num(e.sets) || 3,
+            'mesmo grupo, com o equipamento que você marcou'));
+        } else {
+          base.omitir.push({ nome:e.name,
+            motivo:'sem substituto do mesmo grupo com o equipamento marcado — não inventamos aparelho' });
+        }
+      });
+      const tem = [casa.barra && 'barra fixa', casa.banco && 'banco/mesa firme',
+        casa.paralelas && 'paralelas', casa.halteres && 'halteres'].filter(Boolean);
+      base.avisos.push(tem.length
+        ? 'Montado só com o que você marcou: ' + tem.join(', ') + ' (além do peso do corpo).'
+        : 'Montado só com peso do corpo, sem pressupor barra fixa, banco ou paralelas.');
+      if(cenario === 'viagem')
+        base.avisos.push('Em viagem, manter o estímulo vale mais que igualar a carga da academia. Registre as séries normalmente.');
+    }
+    base.estimadoMin = estima(base.itens);
+    return base;
+  }
+
+  // ---------- diagnóstico de equilíbrio e estagnação ----------
+  // Sem régua universal: cada leitura compara a pessoa com ela mesma
+  // (seus grupos, seu plano, seu histórico). Limiares só marcam
+  // desequilíbrio bem visível, nunca um "ideal" único.
+  function melhorSerie(sets){
+    let melhor = 0;
+    (sets || []).forEach(s => {
+      const peso = num(s && s.peso), reps = num(s && s.reps);
+      if(reps <= 0) return;
+      const v = peso > 0 ? peso * (1 + Math.min(reps, 12) / 30) : reps;
+      if(v > melhor) melhor = v;
+    });
+    return melhor;
+  }
+  function estagnacao(progress, nomes, agora){
+    agora = agora || Date.now();
+    const out = [];
+    Object.entries(progress || {}).forEach(([id, lista]) => {
+      const sessoes = (lista || []).filter(p => p && p.date && (p.sets || []).length)
+        .map(p => ({ t:num(p.date), v:melhorSerie(p.sets) })).filter(p => p.v > 0)
+        .sort((a, b) => a.t - b.t);
+      if(sessoes.length < 4) return;
+      const span = sessoes[sessoes.length - 1].t - sessoes[0].t;
+      if(span < 21 * DIA) return;
+      if(agora - sessoes[sessoes.length - 1].t > 45 * DIA) return; // parado de treinar ≠ estagnado
+      const melhor = Math.max.apply(null, sessoes.map(s => s.v));
+      const idxMelhor = sessoes.findIndex(s => s.v >= melhor * 0.99);
+      const desdeMelhor = sessoes.length - 1 - idxMelhor;
+      if(desdeMelhor >= 3){
+        out.push({ id, nome:(nomes && nomes[id]) || id, sessoes:sessoes.length,
+          semanas:Math.round(span / (7 * DIA)), melhor:Math.round(melhor * 10) / 10,
+          sessoesDesdeMelhor:desdeMelhor });
+      }
+    });
+    return out.sort((a, b) => b.sessoesDesdeMelhor - a.sessoesDesdeMelhor);
+  }
+  const MUSCULO_NOME = { peito:'Peito', deltoide:'Deltoide', trapezio:'Trapézio',
+    costas:'Meio das costas', dorsal:'Dorsal', lombar:'Lombar', biceps:'Bíceps',
+    triceps:'Tríceps', antebraco:'Antebraço', abdomen:'Abdômen', obliquos:'Oblíquos',
+    serratil:'Serrátil', gluteos:'Glúteos', quadriceps:'Quadríceps', adutores:'Adutores',
+    posteriores:'Posteriores de coxa', panturrilha:'Panturrilha', tibial:'Tibial' };
+  function diagnostico(o){
+    o = o || {};
+    const volume = o.volume || {};
+    const entradas = Object.entries(volume).filter(([, v]) => num(v) > 0)
+      .map(([k, v]) => [k, Math.round(num(v) * 10) / 10])
+      .sort((a, b) => b[1] - a[1]);
+    const achados = [];
+    const add = (prioridade, titulo, texto, proximo) =>
+      achados.push({ prioridade, titulo, texto, proximo });
+    if(!entradas.length && !(o.estagnados || []).length)
+      return { volume:entradas, achados:[], proximoAjuste:null,
+        texto:'Ainda não há plano/registros suficientes para diagnosticar. Nada foi inventado.' };
+    // volume relativo aos próprios grupos (mediana da pessoa)
+    if(entradas.length >= 4){
+      const vals = entradas.map(e => e[1]).slice().sort((a, b) => a - b);
+      const mediana = vals.length % 2 ? vals[(vals.length - 1) / 2]
+        : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2;
+      const baixos = entradas.filter(([, v]) => v < mediana * 0.5);
+      const altos = entradas.filter(([, v]) => v > mediana * 1.8);
+      if(baixos.length) add(40, 'Grupos bem abaixo dos seus outros',
+        baixos.map(([k, v]) => (MUSCULO_NOME[k] || k) + ' ' + fmt(v) + ' séries/semana').join(' · ') +
+        ' — menos da metade da mediana dos seus grupos (' + fmt(mediana) + '). Não existe número ideal único: objetivo, nível, dor e recuperação mudam a leitura.',
+        'Se não for escolha sua (prioridade/dor), o próximo ajuste é dar 1 série ou 1 exercício a ' +
+        (MUSCULO_NOME[baixos[0][0]] || baixos[0][0]) + ' tirando de um grupo alto.');
+      if(altos.length) add(30, 'Grupos bem acima dos seus outros',
+        altos.map(([k, v]) => (MUSCULO_NOME[k] || k) + ' ' + fmt(v) + ' séries/semana').join(' · ') +
+        '. Pode ser prioridade declarada — aí está certo. Sem prioridade, é de onde sai volume para equilibrar.',
+        'Confira se esse volume alto é prioridade sua; se não for, ele financia o equilíbrio sem aumentar o treino.');
+    }
+    const ep = num(o.razaoEmpurrarPuxar), qp = num(o.razaoQuadPost);
+    if(ep >= 1.4) add(70, 'Empurra bem mais do que puxa',
+      'Empurrar:puxar em ' + fmt(ep, 2) + '× no plano (empurrar ' + fmt(o.empurrar, 0) +
+      ' × puxar ' + fmt(o.puxar, 0) + ' séries). Postura e ombro agradecem puxar mais.',
+      'Trocar um exercício repetido de empurrar por um de puxar (a troca concreta já é proposta em Treinos).');
+    else if(ep > 0 && ep <= 0.7) add(50, 'Puxa bem mais do que empurra',
+      'Empurrar:puxar em ' + fmt(ep, 2) + '× no plano. Se não for prioridade de costas, empurrar ficou para trás.',
+      'Dar 1 exercício/série a peito ou ombro tirando de um grupo de puxar repetido.');
+    if(qp >= 1.7) add(65, 'Quadríceps bem acima dos posteriores',
+      'Quadríceps:posteriores em ' + fmt(qp, 2) + '× (' + fmt(o.quadriceps, 0) + ' × ' +
+      fmt(o.posteriores, 0) + ' séries). Posterior forte protege joelho e lombar e ajuda na corrida.',
+      'Trocar um exercício repetido de quadríceps por posterior (flexora, stiff ou similar do seu equipamento).');
+    else if(qp > 0 && qp <= 0.6) add(45, 'Posteriores bem acima dos quadríceps',
+      'Quadríceps:posteriores em ' + fmt(qp, 2) + '×. Se não for ênfase declarada, quadríceps ficou para trás.',
+      'Dar 1 exercício/série a quadríceps no dia de pernas.');
+    const delt = o.deltoide || {};
+    if(num(delt.anterior) >= 4 && num(delt.posterior) < num(delt.anterior) * 0.4)
+      add(60, 'Deltoide posterior para trás',
+        'Anterior/lateral/posterior: ' + fmt(delt.anterior) + '/' + fmt(delt.lateral) + '/' +
+        fmt(delt.posterior) + ' séries. A frente do ombro já recebe muito dos supinos; a parte de trás quase nada.',
+        'Face pull ou elevação posterior no lugar de um exercício repetido de empurrar.');
+    else if(num(delt.anterior) + num(delt.lateral) + num(delt.posterior) > 0 &&
+            num(delt.lateral) === 0)
+      add(35, 'Deltoide lateral sem estímulo direto',
+        'Anterior/lateral/posterior: ' + fmt(delt.anterior) + '/0/' + fmt(delt.posterior) +
+        ' séries. A largura do ombro vem da parte lateral.',
+        'Elevação lateral (halteres, polia ou garrafas, conforme seu equipamento) 2–3 séries/semana.');
+    (o.zerados || []).slice(0, 2).forEach(k => add(25,
+      (MUSCULO_NOME[k] || k) + ' fora do plano',
+      'Nenhuma série semanal chega a ' + (MUSCULO_NOME[k] || k).toLowerCase() + ' no plano atual.',
+      'Rodízio: trocar o segundo exercício do grupo vizinho por um que cubra ' + (MUSCULO_NOME[k] || k).toLowerCase() + ', sem aumentar o treino.'));
+    (o.estagnados || []).slice(0, 3).forEach(e => add(55,
+      'Parado há semanas: ' + e.nome,
+      e.sessoes + ' sessões em ' + e.semanas + ' semanas e a melhor série não passa do recorde de ' +
+      e.sessoesDesdeMelhor + ' sessões atrás. Parar de subir por um tempo é normal; insistir igual por meses, não.',
+      'Um degrau de cada vez: fechar a faixa de repetições com técnica, reduzir ~10% e reconstruir, ou trocar a variação — o ajuste semanal decide com o resto dos sinais.'));
+    const cor = o.corrida || {};
+    if(num(cor.kmPlanejado) > 0 && num(cor.kmFeito) >= num(cor.kmPlanejado) * 1.15 &&
+       num(cor.sessoesPernas) >= 2)
+      add(58, 'Corrida × pernas disputando recuperação',
+        'Corrida em ' + fmt(cor.kmFeito) + ' km (planejado: ' + fmt(cor.kmPlanejado) +
+        ' km) com ' + num(cor.sessoesPernas) + ' treino(s) de pernas na mesma semana' +
+        (num(cor.rpePernas) ? ', RPE de pernas ' + fmt(cor.rpePernas) : '') + '.',
+        'Proteger pernas na musculação (−1 série) ou segurar a próxima corrida longa — não os dois ao mesmo tempo.');
+    achados.sort((a, b) => b.prioridade - a.prioridade);
+    return { volume:entradas, achados,
+      proximoAjuste: achados.length ? achados[0].proximo : null,
+      texto: achados.length
+        ? 'Leitura dos seus registros e do seu plano, comparando você com você — sem régua universal.'
+        : 'Nenhum desequilíbrio bem visível nos registros atuais. Manter e seguir registrando.' };
+  }
+
+  // ---------- modo meta/prova (marcos e reta final, sem promessa) ----------
+  function metaModo(o){
+    o = o || {};
+    const agora = o.agora || Date.now();
+    const atual = o.atual == null ? null : num(o.atual);
+    const alvo = num(o.alvo), inicio = o.inicio == null ? atual : num(o.inicio);
+    const unidade = o.unidade || '';
+    if(atual == null || !alvo || inicio == null || inicio === alvo)
+      return { ok:false, texto:'Faltam registros para montar os marcos desta meta. Nada foi inventado.' };
+    const direcao = alvo > inicio ? 1 : -1;
+    const total = (alvo - inicio) * direcao;
+    const feito = clamp((atual - inicio) * direcao, 0, total);
+    const pct = Math.round(feito / total * 100);
+    const marcos = [25, 50, 75, 100].map(p => {
+      const valor = inicio + (alvo - inicio) * p / 100;
+      return { pct:p, valor:Math.round(valor * 10) / 10,
+        atingido: (atual - valor) * direcao >= 0 };
+    });
+    const prazo = o.prazo ? num(o.prazo) : null;
+    const semanas = prazo ? Math.max(0, (prazo - agora) / (7 * DIA)) : null;
+    const restante = Math.max(0, total - feito);
+    const necessario = semanas && semanas > 0 ? restante / semanas : null;
+    const ritmo = o.ritmoSemanal == null ? null : num(o.ritmoSemanal); // positivo = rumo ao alvo
+    let leitura;
+    if(restante <= 0) leitura = 'Meta alcançada nos registros. Comemore e escolha o próximo alvo com calma.';
+    else if(!prazo) leitura = 'Sem prazo definido: os marcos servem de referência, sem pressa inventada.';
+    else if(semanas <= 0) leitura = 'O prazo passou. Rever o alvo ou o prazo é parte do processo — sem cobrança e sem promessa retroativa.';
+    else if(ritmo == null || ritmo <= 0)
+      leitura = 'Faltam ' + fmt(restante) + unidade + ' em ' + fmt(semanas) +
+        ' semana(s): seriam ' + fmt(necessario) + unidade + '/semana. Ainda não há ritmo recente registrado para comparar.';
+    else if(ritmo >= necessario)
+      leitura = 'No ritmo recente (' + fmt(ritmo) + unidade + '/semana), a conta fecha dentro do prazo (' +
+        fmt(necessario) + unidade + '/semana necessárias). É uma projeção dos registros, não uma promessa: semanas ruins acontecem.';
+    else
+      leitura = 'No ritmo recente (' + fmt(ritmo) + unidade + '/semana), faltaria para o prazo (' +
+        fmt(necessario) + unidade + '/semana necessárias). Opções honestas: estender o prazo, dividir a meta ou aceitar chegar depois — sem heroísmo.';
+    const fases = [];
+    if(prazo && semanas > 6)
+      fases.push({ nome:'Semana leve de meio de caminho',
+        texto:'Por volta de ' + new Date(agora + (prazo - agora) / 2).toLocaleDateString('pt-BR') +
+          ', uma semana leve ajuda a chegar inteiro(a) à reta final.' });
+    if(prazo && semanas > 0 && semanas <= 2)
+      fases.push({ nome:'Reta final',
+        texto:'Últimas 2 semanas: nada de recorde nem exercício novo. Manter o estímulo, dormir bem e chegar descansado(a) vale mais que um treino heroico.' });
+    else if(prazo && semanas > 2)
+      fases.push({ nome:'Reta final (últimos 10 dias)',
+        texto:'A partir de ' + new Date(prazo - 10 * DIA).toLocaleDateString('pt-BR') +
+          ': reduzir volume, manter intensidade moderada e não testar limite.' });
+    return { ok:true, pct, marcos, semanasRestantes:semanas == null ? null : Math.round(semanas * 10) / 10,
+      restante:Math.round(restante * 10) / 10,
+      necessarioPorSemana:necessario == null ? null : Math.round(necessario * 100) / 100,
+      leitura, fases };
+  }
+  function provaModo(o){
+    o = o || {};
+    const agora = o.agora || Date.now();
+    const data = o.data ? num(o.data) : 0;
+    if(!data) return { ok:false, texto:'Nenhuma prova cadastrada. Cadastrar a data continua grátis, no plano de corrida.' };
+    const dias = Math.ceil((data - agora) / DIA);
+    const km = num(o.km), maior = num(o.maiorLonga);
+    const fases = [];
+    const dataFmt = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
+    if(dias < 0) return { ok:true, dias, fases:[],
+      leitura:'A prova cadastrada já passou. Registre como foi e, se houver outra, atualize a data no plano de corrida.' };
+    if(dias > 28) fases.push({ nome:'Base', ate:dataFmt(data - 28 * DIA),
+      texto:'Construir km com calma: a corrida longa cresce pouco por semana, sem pular degrau.' });
+    if(dias > 14) fases.push({ nome:'Construção + semana leve',
+      ate:dataFmt(data - 14 * DIA),
+      texto:'Semanas de carga com uma semana leve no meio (volume menor, mesmo ritmo). É nela que o corpo consolida.' });
+    if(dias > 10) fases.push({ nome:'Último treino longo',
+      ate:dataFmt(data - 10 * DIA),
+      texto:'O longo mais puxado fica até aqui. Depois disso, só manter.' });
+    fases.push({ nome:'Reta final (taper)', ate:dataFmt(data),
+      texto:'Últimos 10 dias: volume cai, trotes leves e sono. Nada de treino heroico — a energia poupada aparece na prova.' });
+    let leitura;
+    if(dias === 0) leitura = 'É hoje. Confie no treino feito, comece conservador(a) e aproveite.';
+    else if(km > 0 && maior > 0 && maior < km * 0.6 && dias <= 14)
+      leitura = 'Sua maior corrida registrada foi ' + fmt(maior) + ' km e a prova tem ' + fmt(km) +
+        ' km, com ' + dias + ' dia(s) pela frente. Intercalar corrida e caminhada na prova é estratégia inteligente, não fracasso — defina os blocos antes e cruze a linha bem.';
+    else if(km > 0 && maior >= km)
+      leitura = 'Você já cobriu ' + fmt(maior) + ' km em treino: a distância da prova está no bolso. O jogo agora é chegar descansado(a).';
+    else
+      leitura = 'Faltam ' + dias + ' dia(s).' + (maior > 0
+        ? ' Maior corrida registrada: ' + fmt(maior) + ' km' + (km ? ' para uma prova de ' + fmt(km) + ' km.' : '.')
+        : ' Registre as corridas para a leitura ficar concreta.');
+    let ritmo = null;
+    if(num(o.ritmoRecente) > 0){
+      const r = num(o.ritmoRecente);
+      const pace = v => { const m = Math.floor(v); let s = Math.round((v - m) * 60);
+        return (s === 60 ? m + 1 : m) + ':' + String(s === 60 ? 0 : s).padStart(2, '0') + '/km'; };
+      ritmo = 'Referência dos seus treinos recentes: cerca de ' + pace(r) +
+        '. Começar a prova um pouco mais devagar que isso (' + pace(r * 1.03) +
+        ') costuma pagar no fim. Referência, não promessa de tempo.';
+    }
+    return { ok:true, dias, fases, leitura, ritmo };
+  }
+
+  // ---------- relatório mensal (dados reais, mesmo trecho) ----------
+  function janelaMes(ano, mes, agora){
+    const ini = new Date(ano, mes, 1).getTime();
+    const fimMes = new Date(ano, mes + 1, 1).getTime();
+    const fim = Math.min(fimMes, agora || Date.now());
+    const iniAnt = new Date(ano, mes - 1, 1).getTime();
+    const fimAnt = iniAnt + Math.max(0, fim - ini);
+    return { ini, fim, fimMes, iniAnt, fimAnt:Math.min(fimAnt, ini), parcial:fim < fimMes };
+  }
+  function relatorioMensal(o){
+    o = o || {};
+    const agora = o.agora || Date.now();
+    const d = new Date(agora);
+    const ano = o.ano == null ? d.getFullYear() : o.ano;
+    const mes = o.mes == null ? d.getMonth() : o.mes;
+    const jan = janelaMes(ano, mes, agora);
+    const noTrecho = (lista, a, b) => (lista || []).filter(x => x && num(x.at) >= a && num(x.at) < b);
+    const lift = noTrecho(o.liftHist, jan.ini, jan.fim);
+    const liftAnt = noTrecho(o.liftHist, jan.iniAnt, jan.fimAnt);
+    const run = noTrecho(o.runHist, jan.ini, jan.fim)
+      .filter(x => !x.activity || x.activity === 'corrida');
+    const runAnt = noTrecho(o.runHist, jan.iniAnt, jan.fimAnt)
+      .filter(x => !x.activity || x.activity === 'corrida');
+    const km = lista => Math.round(lista.reduce((s, x) => s + num(x.distance), 0) * 10) / 10;
+    const rpe = lista => {
+      const v = lista.map(x => num(x.rpe)).filter(x => x > 0);
+      return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 10) / 10 : null;
+    };
+    let volumeKg = 0, series = 0;
+    const recordes = [];
+    Object.entries(o.progress || {}).forEach(([id, lista]) => {
+      let melhorMes = 0, melhorPeso = 0;
+      (lista || []).forEach(p => {
+        if(!p || num(p.date) < jan.ini || num(p.date) >= jan.fim) return;
+        (p.sets || []).forEach(s => {
+          series++;
+          volumeKg += num(s && s.peso) * num(s && s.reps);
+          if(num(s && s.peso) > melhorPeso) melhorPeso = num(s.peso);
+        });
+        const m = melhorSerie(p.sets);
+        if(m > melhorMes) melhorMes = m;
+      });
+      if(melhorMes > 0) recordes.push({ id, nome:(o.nomes && o.nomes[id]) || id,
+        melhor:Math.round(melhorMes * 10) / 10, peso:melhorPeso });
+    });
+    recordes.sort((a, b) => b.melhor - a.melhor);
+    const falhas = {};
+    (o.falhas || []).filter(f => f && num(f.at) >= jan.ini && num(f.at) < jan.fim)
+      .forEach(f => { const m = f.motivo === 'sem-tempo' ? 'tempo' : (f.motivo || 'outro');
+        falhas[m] = (falhas[m] || 0) + 1; });
+    const pesos = (o.weights || []).filter(w => w && num(w.weight) > 0)
+      .slice().sort((a, b) => num(a.date) - num(b.date));
+    const pesoMes = pesos.filter(w => num(w.date) >= jan.ini && num(w.date) < jan.fim);
+    const peso = pesoMes.length ? {
+      inicio:num(pesoMes[0].weight), fim:num(pesoMes[pesoMes.length - 1].weight),
+      delta:Math.round((num(pesoMes[pesoMes.length - 1].weight) - num(pesoMes[0].weight)) * 10) / 10
+    } : null;
+    const diasDecorridos = Math.max(1, Math.round((jan.fim - jan.ini) / DIA));
+    const planejadoLift = num(o.diasPlanoLift) > 0
+      ? Math.round(num(o.diasPlanoLift) * diasDecorridos / 7) : null;
+    const decisoes = (o.decisoes || [])
+      .filter(x => x && num(x.em) >= jan.ini && num(x.em) < jan.fim);
+    const nomeMes = new Date(ano, mes, 1).toLocaleDateString('pt-BR',
+      { month:'long', year:'numeric' });
+    return { ano, mes, nomeMes, parcial:jan.parcial, janela:jan,
+      lift:{ sessoes:lift.length, sessoesAnt:liftAnt.length, rpeMedio:rpe(lift),
+        planejadoEstimado:planejadoLift,
+        aderenciaEstimada: planejadoLift ? Math.min(1, lift.length / planejadoLift) : null },
+      run:{ sessoes:run.length, sessoesAnt:runAnt.length, km:km(run), kmAnt:km(runAnt),
+        rpeMedio:rpe(run) },
+      volumeKg:Math.round(volumeKg), series,
+      recordes:recordes.slice(0, 5), falhas, peso,
+      decisoes:decisoes.map(x => ({ tipo:x.tipo, acao:x.acao, em:x.em })),
+      temDados: !!(lift.length || run.length || series) };
+  }
+  function relatorioTexto(r, nome){
+    r = r || {};
+    const L = [];
+    L.push('MetaTreino — relatório mensal' + (nome ? ' de ' + nome : ''));
+    L.push((r.nomeMes || '') + (r.parcial ? ' (mês em curso; comparação com o mesmo trecho do mês anterior)' : ''));
+    if(!r.temDados){
+      L.push('Sem treinos registrados neste período. Nada foi inventado.');
+      return L.join('\n');
+    }
+    if(r.lift && (r.lift.sessoes || r.lift.planejadoEstimado))
+      L.push('Musculação: ' + r.lift.sessoes + ' sessão(ões)' +
+        (r.lift.planejadoEstimado ? ' de cerca de ' + r.lift.planejadoEstimado + ' planejadas (estimativa pelos dias do plano)' : '') +
+        ' · mesmo trecho do mês anterior: ' + r.lift.sessoesAnt +
+        (r.lift.rpeMedio != null ? ' · RPE médio ' + fmt(r.lift.rpeMedio) : ''));
+    if(r.series) L.push('Séries registradas: ' + r.series +
+      (r.volumeKg ? ' · volume ' + r.volumeKg.toLocaleString('pt-BR') + ' kg (carga × repetições)' : ''));
+    if(r.run && (r.run.sessoes || r.run.km))
+      L.push('Corrida: ' + r.run.sessoes + ' sessão(ões), ' + fmt(r.run.km) + ' km' +
+        ' · mesmo trecho anterior: ' + fmt(r.run.kmAnt) + ' km' +
+        (r.run.rpeMedio != null ? ' · RPE médio ' + fmt(r.run.rpeMedio) : ''));
+    if(r.recordes && r.recordes.length)
+      L.push('Melhores séries do mês: ' + r.recordes.map(x =>
+        x.nome + ' (' + (x.peso ? fmt(x.peso) + ' kg' : 'peso do corpo') + ')').join(' · '));
+    const falhas = Object.entries(r.falhas || {});
+    if(falhas.length) L.push('Exercícios pulados/incompletos por motivo: ' +
+      falhas.map(([m, n]) => m + ' ' + n).join(' · '));
+    if(r.peso) L.push('Peso registrado: ' + fmt(r.peso.inicio) + ' kg → ' + fmt(r.peso.fim) +
+      ' kg (' + (r.peso.delta > 0 ? '+' : '') + fmt(r.peso.delta) + ' kg no mês)');
+    if(r.decisoes && r.decisoes.length)
+      L.push('Ajustes decididos no mês: ' + r.decisoes.map(x => x.tipo + ' (' + x.acao + ')').join(' · '));
+    L.push('Gerado pelo MetaTreino a partir dos registros do aluno. Sem promessa de resultado.');
+    return L.join('\n');
+  }
+
+  return { RECURSOS, LIVRES_BASICO, podeUsar, planosLinhas, ajusteSemanal,
+    planoB, CENARIOS, requisitoCasa, casaOk, dorAfeta, diagnostico, estagnacao,
+    melhorSerie, metaModo, provaModo, relatorioMensal, relatorioTexto, janelaMes,
+    slug, norm, fmt, MUSCULO_NOME };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT357D;
+
+// ---------- ligação com a tela ----------
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+    c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const fmt = MT357D.fmt;
+  const DIA = 86400000;
+
+  // gates: registra os recursos novos no mecanismo existente (mtTem)
+  try{
+    if(typeof MT_RECURSOS !== 'undefined')
+      Object.entries(MT357D.RECURSOS).forEach(([k, v]) => {
+        if(!MT_RECURSOS[k]) MT_RECURSOS[k] = { nome:v.nome, txt:v.txt, desc:v.txt };
+      });
+  }catch(e){}
+  function premium(){
+    try{ return typeof mtPremium === 'function' ? mtPremium() : !!planoAtual().premium; }
+    catch(e){ return false; }
+  }
+  function exigir(rec, extra){
+    try{
+      if(typeof _planoConhecido === 'function' && !_planoConhecido()){
+        if(typeof toast === 'function') toast('Confirmando seu plano… tente de novo em instantes.');
+        return false;
+      }
+      if(typeof mtTem === 'function' && mtTem(rec)) return true;
+      if(typeof mtPremiumAviso === 'function') mtPremiumAviso(rec, extra || '');
+    }catch(e){}
+    return false;
+  }
+
+  // CSS idempotente, só variáveis do tema (claro/escuro/AMOLED/sazonal)
+  if(!document.getElementById('mt357d-css')){
+    const st = document.createElement('style'); st.id = 'mt357d-css';
+    st.textContent = `
+.mt357d-card{border:1px solid var(--border);background:var(--surface);border-radius:16px;padding:14px;margin:12px 0}
+.mt357d-card h3{margin:0 0 4px;font-size:15px}
+.mt357d-card p{margin:0 0 8px;font-size:13px;line-height:1.55;color:var(--text-dim,var(--text))}
+.mt357d-selo{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--primary-2,var(--primary));border:1px solid var(--border);border-radius:99px;padding:2px 8px;margin-bottom:6px}
+.mt357d-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mt357d-acoes .btn{flex:1 1 140px;min-height:44px}
+.mt357d-bloco{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--surface-2,var(--surface))}
+.mt357d-bloco b{display:block;font-size:13.5px;margin-bottom:2px}
+.mt357d-bloco span,.mt357d-bloco p{font-size:12.5px;line-height:1.55;color:var(--text-dim,var(--text));margin:0}
+.mt357d-ad{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+@media (max-width:380px){.mt357d-ad{grid-template-columns:1fr}}
+.mt357d-ad div{border:1px dashed var(--border);border-radius:12px;padding:10px}
+.mt357d-ad small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text-mute,var(--text-dim));margin-bottom:3px}
+.mt357d-ad span{font-size:12.5px;line-height:1.5}
+.mt357d-chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.mt357d-chips button{min-height:40px;padding:8px 12px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:12.5px;font-weight:700;cursor:pointer}
+.mt357d-chips button.on{border-color:var(--primary);color:var(--primary-2,var(--primary))}
+.mt357d-check{display:flex;gap:8px;align-items:center;font-size:13px;padding:7px 0;min-height:40px}
+.mt357d-bar{height:8px;border-radius:99px;background:var(--surface-2,var(--border));overflow:hidden;margin:4px 0 8px}
+.mt357d-bar i{display:block;height:100%;background:var(--primary);border-radius:99px}
+.mt357d-linha{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:3px 0}
+.mt357d-nota{font-size:12px;line-height:1.55;color:var(--text-mute,var(--text-dim))}`;
+    document.head.appendChild(st);
+  }
+
+  function folha(titulo, html, kicker){
+    const mi = document.getElementById('modal-inner'), mb = document.getElementById('modal-back');
+    if(!mi || !mb) return;
+    mi.innerHTML = '<div class="mt357d-folha"><span class="mt357d-selo">' +
+      esc(kicker || 'Plano que se ajusta · Premium') + '</span><h3>' + esc(titulo) + '</h3>' +
+      html + '<button type="button" class="btn btn-ghost btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button></div>';
+    mb.classList.add('on');
+  }
+  const botoes = lista => '<div class="mt357d-acoes">' + (lista || []).map(b =>
+    '<button type="button" class="btn ' + (b.primario ? 'btn-primary' : 'btn-ghost') +
+    '" onclick="' + b.onclick + '">' + esc(b.rotulo) + '</button>').join('') + '</div>';
+  const bloco = (titulo, texto) =>
+    '<div class="mt357d-bloco"><b>' + esc(titulo) + '</b><span>' + esc(texto) + '</span></div>';
+
+  function estado(){
+    if(typeof state === 'undefined') return { decisoes:[] };
+    state.rc357Premium = state.rc357Premium || { decisoes:[] };
+    if(!Array.isArray(state.rc357Premium.decisoes)) state.rc357Premium.decisoes = [];
+    return state.rc357Premium;
+  }
+  function salvar(){ try{ if(typeof saveData === 'function') saveData(); }catch(e){} }
+  function mod(k){ return (typeof state !== 'undefined' && state.modules && state.modules[k]) || null; }
+  function semanaId(){
+    try{ if(typeof MT355 !== 'undefined') return MT355.janelaSemana(Date.now(), 0).id; }catch(e){}
+    const d = new Date(); d.setHours(0, 0, 0, 0);
+    const wd = d.getDay() === 0 ? 7 : d.getDay();
+    d.setDate(d.getDate() - (wd - 1));
+    return d.toISOString().slice(0, 10);
+  }
+  function treinoHoje(){
+    try{ if(typeof _maTreinoHoje === 'function'){ const th = _maTreinoHoje(); if(th && th.w) return th; } }catch(e){}
+    const lift = mod('lift'); if(!lift || !lift.plan) return null;
+    const di = typeof getDayIdx === 'function' ? getDayIdx() : null;
+    const w = (lift.plan.workouts || []).find(x => x.dayIdx === di);
+    return w ? { mod:'lift', w } : null;
+  }
+  function nomesExercicios(){
+    const nomes = {};
+    try{ (EX_BANK || []).forEach(c => (c.items || []).forEach(it =>
+      { nomes[MT357D.slug(it.name)] = it.name; })); }catch(e){}
+    const lift = mod('lift');
+    ((lift && lift.plan && lift.plan.workouts) || []).forEach(w =>
+      (w.exercises || []).forEach(e => { nomes[e.id] = e.name; }));
+    return nomes;
+  }
+  function falhas28(){
+    const corte = Date.now() - 28 * DIA, out = {};
+    ((typeof state !== 'undefined' && state.exFalhas) || [])
+      .filter(f => f && +f.at >= corte)
+      .forEach(f => { const m = f.motivo === 'sem-tempo' ? 'tempo' : (f.motivo || 'outro');
+        out[m] = (out[m] || 0) + 1; });
+    return out;
+  }
+  function dadosAjuste(){
+    const lift = mod('lift'), run = mod('run');
+    let fech = null;
+    try{ if(typeof window.mt355Fechamento === 'function') fech = window.mt355Fechamento(); }catch(e){}
+    const workouts = (lift && lift.plan && lift.plan.workouts) || [];
+    const volumeGrupos = {}; let totalSeries = 0, totalEx = 0;
+    const gruposSemana = [];
+    workouts.forEach(w => (w.exercises || []).forEach(e => {
+      const g = e.part || 'Outros';
+      volumeGrupos[g] = volumeGrupos[g] || { series:0, exercicios:0 };
+      volumeGrupos[g].series += +e.sets || 0;
+      volumeGrupos[g].exercicios++;
+      totalSeries += +e.sets || 0; totalEx++;
+      if(!gruposSemana.includes(g)) gruposSemana.push(g);
+    }));
+    const setup = (lift && lift.setup) || {};
+    const prioridades = [].concat(setup.enfaseInferiores ? ['Pernas', 'Glúteos'] : [],
+      setup.prioridades || []);
+    // corrida × pernas na semana
+    const janIni = (() => { const d = new Date(); d.setHours(0,0,0,0);
+      const wd = d.getDay() === 0 ? 7 : d.getDay(); d.setDate(d.getDate() - (wd - 1));
+      return d.getTime(); })();
+    const histLiftSemana = ((lift && lift.history) || []).filter(h => +h.at >= janIni);
+    const pernas = histLiftSemana.filter(h =>
+      (h.parts || []).some(p => p === 'Pernas' || p === 'Glúteos'));
+    const rpePernas = pernas.map(h => +h.rpe).filter(v => v > 0);
+    let diag = null, prontidaoNivel = null, semanasBaixas = 0;
+    try{ if(typeof mt34DiagnosticoPlano === 'function') diag = mt34DiagnosticoPlano(); }catch(e){}
+    try{ if(typeof mtProntidao === 'function') prontidaoNivel = mtProntidao().nivel; }catch(e){}
+    try{
+      if(typeof MT355 !== 'undefined' && lift){
+        for(let d = -1; d >= -2; d--){
+          const f = MT355.fecharModalidade({ tipo:'lift', workouts,
+            history:lift.history || [], diasPlano:setup.days,
+            janela:MT355.janelaSemana(Date.now(), d) });
+          if(f && f.cumprimento != null && f.cumprimento < 0.5) semanasBaixas++; else break;
+        }
+      }
+    }catch(e){}
+    const diasPlano = +setup.days || workouts.length || 0;
+    const hist28 = ((lift && lift.history) || []).filter(h => +h.at >= Date.now() - 28 * DIA);
+    return {
+      lift: fech ? fech.lift : null, run: fech ? fech.run : null,
+      deload: fech ? !!fech.deload : false,
+      falhas: falhas28(), semanasBaixas,
+      aderencia4: diasPlano ? Math.min(1, hist28.length / (diasPlano * 4)) : null,
+      tempoMin: estado().tempoMin || null, prontidaoNivel,
+      volumeGrupos, totalSeriesSemana:totalSeries, totalExerciciosSemana:totalEx,
+      gruposSemana, prioridades, ajusteAtual: setup.volumeAjuste || {},
+      equilibrio: diag ? { razaoEmpurrarPuxar:diag.razaoEmpurrarPuxar,
+        razaoQuadPost:diag.razaoQuadPost } : {},
+      corridaPernas: { sessoesPernas:pernas.length,
+        rpePernas: rpePernas.length ? rpePernas.reduce((s, v) => s + v, 0) / rpePernas.length : null,
+        falhasPernas: ((typeof state !== 'undefined' && state.exFalhas) || [])
+          .filter(f => +f.at >= Date.now() - 28 * DIA &&
+            (f.part === 'Pernas' || f.part === 'Glúteos')).length },
+      temMusculacao: !!lift,
+      estagnados: MT357D.estagnacao(
+        (typeof state !== 'undefined' && state.progress) || {}, nomesExercicios()).length
+    };
+  }
+  function decisaoDaSemana(tipo){
+    return estado().decisoes.find(d => d.semanaId === semanaId() && d.tipo === tipo);
+  }
+  function registrarDecisao(tipo, acao, snapshot){
+    const st = estado();
+    const item = { semanaId:semanaId(), tipo, acao, em:Date.now() };
+    if(snapshot) item.snapshot = snapshot;
+    st.decisoes = st.decisoes.concat([item]).slice(-30);
+    salvar();
+    return item;
+  }
+  function snapshotSetup(){
+    const lift = mod('lift'), setup = (lift && lift.setup) || {};
+    return { volumeAjuste: setup.volumeAjuste ? JSON.parse(JSON.stringify(setup.volumeAjuste)) : null,
+      deloadAte: setup.deloadAte || null, retomadaAte: setup.retomadaAte || null };
+  }
+  function restaurarSetup(snap){
+    const lift = mod('lift'); if(!lift || !snap) return;
+    lift.setup = lift.setup || {};
+    if(snap.volumeAjuste) lift.setup.volumeAjuste = snap.volumeAjuste;
+    else delete lift.setup.volumeAjuste;
+    if(snap.deloadAte) lift.setup.deloadAte = snap.deloadAte; else delete lift.setup.deloadAte;
+    if(snap.retomadaAte) lift.setup.retomadaAte = snap.retomadaAte; else delete lift.setup.retomadaAte;
+    try{ if(typeof regenLiftExercises === 'function') regenLiftExercises(); }catch(e){}
+    salvar();
+    try{ if(typeof renderSessions === 'function') renderSessions(); }catch(e){}
+    try{ if(typeof renderHome === 'function') renderHome(); }catch(e){}
+  }
+
+  // ---------- hub ----------
+  window.mt357dHub = function(){
+    const prem = premium();
+    const st = estado();
+    const planoBAtivo = st.planoB && st.planoB.dia === new Date().setHours(0,0,0,0);
+    folha('Plano que se ajusta',
+      '<p class="mt357d-nota">Regras locais com os seus registros, sem IA paga. ' +
+      'O Básico continua completo para treinar: prontidão, avisos de cansaço/tempo/dor, ' +
+      'fechamento da semana, mapa e comunidade. O Premium junta os sinais e propõe a adaptação — ' +
+      'nada muda sem o seu aceite, e tudo tem desfazer.</p>' +
+      (planoBAtivo ? bloco('Plano B de hoje aplicado', st.planoB.titulo +
+        ' · estimado ' + st.planoB.estimadoMin + ' min. O plano principal está intacto.') +
+        botoes([{ rotulo:'Desfazer Plano B', onclick:'mt357dDesfazerPlanoB()' },
+                { rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]) : '') +
+      botoes([
+        { rotulo:'Ajuste da semana', primario:true, onclick:'mt357dAjuste()' },
+        { rotulo:'Plano B de hoje', onclick:'mt357dPlanoBTela()' }]) +
+      botoes([
+        { rotulo:'Diagnóstico', onclick:'mt357dDiagnostico()' },
+        { rotulo:'Meta / prova', onclick:'mt357dMetaProva()' }]) +
+      botoes([
+        { rotulo:'Relatório mensal', onclick:'mt357dRelatorio()' },
+        { rotulo: prem ? 'Comparar planos' : 'Conhecer o Premium', onclick:'openPlanos()' }]) +
+      botoes([{ rotulo:'Fechamento da semana (grátis)', onclick:'mt353ResumoSemana()' }]),
+      prem ? 'Plano que se ajusta · Premium' : 'Plano que se ajusta');
+  };
+
+  // ---------- ajuste semanal ----------
+  window.mt357dAjuste = function(){
+    if(!exigir('ajusteSemanal',
+      'O fechamento e o resumo da semana continuam grátis no Básico — o Premium é a proposta combinada, com antes/depois e desfazer.')) return;
+    const dados = dadosAjuste();
+    const r = MT357D.ajusteSemanal(dados);
+    const s = r.sinais;
+    const sinaisTxt = [
+      s.cumprimentoLift != null ? 'musculação ' + Math.round(s.cumprimentoLift * 100) + '%' : null,
+      s.cumprimentoRun != null ? 'corrida ' + Math.round(s.cumprimentoRun * 100) + '%' : null,
+      s.rpeLift != null ? 'RPE musculação ' + fmt(s.rpeLift) : null,
+      s.rpeRun != null ? 'RPE corrida ' + fmt(s.rpeRun) : null,
+      s.dor ? 'dor ' + s.dor + '×' : null,
+      s.falhasTempo ? 'sem tempo ' + s.falhasTempo + '×' : null,
+      s.falhasEquipamento ? 'sem equipamento ' + s.falhasEquipamento + '×' : null
+    ].filter(Boolean).join(' · ');
+    const tempoChips = [20, 30, 45, 60].map(m =>
+      '<button type="button" class="' + (estado().tempoMin === m ? 'on' : '') +
+      '" onclick="mt357dTempo(' + m + ')">' + m + ' min</button>').join('') +
+      '<button type="button" class="' + (!estado().tempoMin ? 'on' : '') +
+      '" onclick="mt357dTempo(0)">Sem limite</button>';
+    let html = '<p class="mt357d-nota">Uma mudança principal por semana, juntando fechamento, ' +
+      'aderência, RPE, falhas, dor, corrida + musculação, equipamentos e tempo.</p>' +
+      (sinaisTxt ? bloco('Sinais desta semana', sinaisTxt) : '') +
+      '<div class="mt357d-bloco"><b>Tempo real por treino (você declara)</b>' +
+      '<div class="mt357d-chips">' + tempoChips + '</div></div>' +
+      bloco('Leitura', r.texto);
+    const p = r.proposta;
+    if(p){
+      const ja = decisaoDaSemana(p.tipo);
+      html += '<div class="mt357d-bloco"><b>' + esc(p.titulo) + '</b><p>' + esc(p.motivo) + '</p>' +
+        '<div class="mt357d-ad"><div><small>Antes</small><span>' + esc(p.antes) + '</span></div>' +
+        '<div><small>Depois</small><span>' + esc(p.depois) + '</span></div></div></div>';
+      if(ja && ja.acao === 'aceitou')
+        html += bloco('Você já aceitou nesta semana', 'Dá para desfazer e voltar ao plano anterior.') +
+          botoes([{ rotulo:'Desfazer ajuste', onclick:'mt357dDesfazerAjuste()' },
+                  { rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]);
+      else if(ja && ja.acao === 'recusou')
+        html += bloco('Você recusou nesta semana', 'Não proponho de novo nesta semana. O plano segue como está.');
+      else
+        html += botoes([
+          { rotulo:'Aceitar', primario:true, onclick:'mt357dAceitarAjuste()' },
+          { rotulo:'Agora não', onclick:'mt357dRecusarAjuste()' }]);
+      window.__mt357dProposta = p;
+    } else {
+      const ultima = estado().decisoes.slice().reverse()
+        .find(d => d.acao === 'aceitou' && d.snapshot);
+      if(ultima) html += botoes([{ rotulo:'Desfazer último ajuste', onclick:'mt357dDesfazerAjuste()' }]);
+    }
+    folha('Ajuste da semana', html);
+  };
+  window.mt357dTempo = function(m){
+    estado().tempoMin = m > 0 ? m : null;
+    salvar();
+    window.mt357dAjuste();
+  };
+  window.mt357dAceitarAjuste = function(){
+    if(!exigir('ajusteSemanal')) return;
+    const p = window.__mt357dProposta; if(!p) return;
+    const lift = mod('lift');
+    const snap = snapshotSetup();
+    try{
+      if(p.acao.kind === 'deload' && lift){
+        lift.setup = lift.setup || {};
+        lift.setup.deloadAte = Date.now() + 7 * DIA;
+        if(typeof regenLiftExercises === 'function') regenLiftExercises();
+      } else if(p.acao.kind === 'volume' && lift){
+        lift.setup = lift.setup || {};
+        lift.setup.volumeAjuste = Object.assign({}, lift.setup.volumeAjuste || {});
+        (p.acao.grupos || []).forEach(g => {
+          const novo = Math.max(-2, Math.min(2,
+            Math.round(+lift.setup.volumeAjuste[g] || 0) + p.acao.delta));
+          if(novo) lift.setup.volumeAjuste[g] = novo;
+          else delete lift.setup.volumeAjuste[g];
+        });
+        lift.setup.volumeDecisaoEm = Date.now();
+        if(typeof regenLiftExercises === 'function') regenLiftExercises();
+      }
+    }catch(e){ console.log('ajuste 35.7:', e); }
+    registrarDecisao(p.tipo, 'aceitou',
+      (p.acao.kind === 'deload' || p.acao.kind === 'volume') ? snap : null);
+    salvar();
+    try{ if(typeof renderSessions === 'function') renderSessions(); }catch(e){}
+    try{ if(typeof renderHome === 'function') renderHome(); }catch(e){}
+    if(p.acao.kind === 'orientacao'){
+      folha('Combinado', bloco(p.titulo, 'Depois: ' + p.depois +
+        '. O plano de corrida recalibra pelos registros; esta decisão fica registrada para o relatório do mês.') +
+        botoes([{ rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]));
+      return;
+    }
+    if(p.acao.kind === 'plano-b'){ window.mt357dPlanoBTela(p.acao.cenario); return; }
+    if(p.acao.kind === 'equilibrio'){
+      folha('Troca de equilíbrio', bloco('Onde aceitar',
+        'A troca concreta está no topo de Treinos, com aceitar/recusar. Nada foi mudado ainda.') +
+        botoes([{ rotulo:'Abrir Treinos', primario:true, onclick:"closeModal();goTab('sessions')" }]));
+      return;
+    }
+    folha('Ajuste aplicado', bloco(p.titulo, 'Depois: ' + p.depois +
+      '. Se não fizer sentido no corpo, desfaça — o plano anterior volta.') +
+      botoes([{ rotulo:'Desfazer', onclick:'mt357dDesfazerAjuste()' },
+              { rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]));
+  };
+  window.mt357dRecusarAjuste = function(){
+    const p = window.__mt357dProposta; if(!p) return;
+    registrarDecisao(p.tipo, 'recusou');
+    folha('Tudo bem', bloco('Nada foi alterado',
+      'Não proponho este ajuste de novo nesta semana. O fechamento da semana continua grátis.') +
+      botoes([{ rotulo:'Fechamento da semana', onclick:'mt353ResumoSemana()' }]));
+  };
+  window.mt357dDesfazerAjuste = function(){
+    const st = estado();
+    const item = st.decisoes.slice().reverse()
+      .find(d => d.acao === 'aceitou' && d.snapshot);
+    if(!item){ if(typeof toast === 'function') toast('Nada para desfazer.'); return; }
+    restaurarSetup(item.snapshot);
+    item.acao = 'desfez';
+    salvar();
+    folha('Ajuste desfeito', bloco('Plano anterior restaurado',
+      'Volume e semana leve voltaram ao estado de antes do aceite. Histórico e registros não mudam.') +
+      botoes([{ rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]));
+  };
+
+  // ---------- Plano B do dia ----------
+  let cenarioAtual = 'academia-fechada', regiaoDorAtual = null, pendentePlanoB = null;
+  function casaPadrao(){
+    const lift = mod('lift'), setup = (lift && lift.setup) || {};
+    const ce = setup.casaEquip || {};
+    return { barra:!!ce.barra, banco:!!ce.banco, paralelas:!!ce.paralelas,
+      halteres: setup.equip === 'halteres' || setup.equip === 'basico' ||
+        (setup.equip === 'custom' && (setup.equipList || []).includes('halteres')) };
+  }
+  window.mt357dPlanoBTela = function(cenario){
+    if(cenario && MT357D.CENARIOS[cenario]) cenarioAtual = cenario;
+    const th = treinoHoje();
+    const casa = casaPadrao();
+    const chips = Object.entries(MT357D.CENARIOS).map(([k, rot]) =>
+      '<button type="button" class="' + (k === cenarioAtual ? 'on' : '') +
+      '" onclick="mt357dPlanoBCenario(\'' + k + '\')">' + esc(rot.split(' — ')[0]) + '</button>').join('');
+    let html = '<p class="mt357d-nota">Adapta só o treino de hoje, com o equipamento que você ' +
+      'realmente tem. O plano principal fica intacto e dá para desfazer. ' +
+      'Os avisos grátis de cansaço, tempo e dor continuam no Básico.</p>' +
+      '<div class="mt357d-chips">' + chips + '</div>';
+    if(!th || th.mod !== 'lift' || !(th.w.exercises || []).length){
+      html += bloco('Sem treino de musculação hoje',
+        'O Plano B adapta o treino de musculação do dia. Hoje não há um no plano — nada foi inventado.') +
+        botoes([{ rotulo:'Abrir Treinos', primario:true, onclick:"closeModal();goTab('sessions')" }]);
+      folha('Plano B de hoje', html);
+      return;
+    }
+    html += bloco('Treino de hoje', (th.w.name || 'Musculação') + ' · ' +
+      (th.w.exercises || []).length + ' exercícios no plano principal.');
+    if(cenarioAtual === 'academia-fechada' || cenarioAtual === 'viagem'){
+      const item = (k, rot) => '<label class="mt357d-check"><input type="checkbox" ' +
+        'class="mt357d-casa" data-k="' + k + '"' + (casa[k] ? ' checked' : '') + '> ' + rot + '</label>';
+      html += '<div class="mt357d-bloco"><b>O que você realmente tem aí?</b>' +
+        item('barra', 'Barra fixa') + item('banco', 'Banco, mesa ou cadeira firme') +
+        item('paralelas', 'Paralelas') + item('halteres', 'Halteres') +
+        '<span>Sem marcar, o Plano B não pressupõe o aparelho.</span></div>';
+    }
+    if(cenarioAtual === 'dor-leve'){
+      const regioes = ['Ombro', 'Lombar', 'Joelho', 'Punho/Cotovelo', 'Tornozelo', 'Pescoço', 'Peito'];
+      html += '<div class="mt357d-bloco"><b>Onde dói? (dor leve)</b><div class="mt357d-chips">' +
+        regioes.map(r => '<button type="button" class="' + (r === regiaoDorAtual ? 'on' : '') +
+          '" onclick="mt357dPlanoBDor(\'' + r + '\')">' + r + '</button>').join('') +
+        '</div><span>Dor forte ou no peito segue orientação de segurança, sem Plano B — e isso é grátis, sempre.</span></div>';
+    }
+    html += botoes([{ rotulo:'Montar Plano B', primario:true, onclick:'mt357dPlanoBGerar()' },
+                    { rotulo:'Agora não', onclick:'closeModal()' }]);
+    folha('Plano B de hoje', html);
+  };
+  window.mt357dPlanoBCenario = function(k){ cenarioAtual = k; window.mt357dPlanoBTela(); };
+  window.mt357dPlanoBDor = function(r){
+    regiaoDorAtual = r;
+    if(r === 'Peito'){
+      // segurança nunca atrás de paywall
+      folha('Pare e procure ajuda',
+        bloco('Segurança', 'Dor no peito não é ajuste de treino. Pare a atividade e procure ' +
+          'atendimento médico. Em emergência, ligue 192 (SAMU).'), 'Segurança');
+      return;
+    }
+    window.mt357dPlanoBTela();
+  };
+  window.mt357dPlanoBGerar = function(){
+    const th = treinoHoje(); if(!th || !th.w) return;
+    const casa = casaPadrao();
+    document.querySelectorAll('.mt357d-casa').forEach(i => { casa[i.dataset.k] = !!i.checked; });
+    const lift = mod('lift');
+    const r = MT357D.planoB({ cenario:cenarioAtual, exercicios:th.w.exercises || [],
+      banco: typeof EX_BANK !== 'undefined' ? EX_BANK : [], casa,
+      nivel: lift && lift.setup ? lift.setup.level : null,
+      regiaoDor: regiaoDorAtual, intensidadeDor:'leve',
+      papelDe: typeof exPapel === 'function' ? (e => exPapel(e, e.part)) : null });
+    if(r.seguranca){
+      folha('Pare e procure ajuda', r.avisos.map(a => bloco('Segurança', a)).join(''), 'Segurança');
+      return;
+    }
+    pendentePlanoB = { resultado:r, treinoK:th.w.k };
+    let html = bloco(r.titulo, 'Estimado ' + r.estimadoMin + ' min' +
+      (r.esforcoMax ? ' · esforço até ' + r.esforcoMax + '/10' : '') + '. ' + r.nota);
+    html += r.itens.map(i => '<div class="mt357d-bloco"><b>' +
+      (i.trocou ? esc(i.deNome) + ' → ' + esc(i.paraNome) : esc(i.paraNome)) +
+      ' · ' + i.sets + ' série(s)' + (i.reps ? ' × ' + esc(i.reps) : '') + '</b><span>' +
+      esc(i.motivo) + '</span></div>').join('');
+    if(r.omitir.length) html += bloco('Fica de fora hoje',
+      r.omitir.map(x => x.nome + ' (' + x.motivo + ')').join(' · '));
+    html += r.avisos.map(a => '<p class="mt357d-nota">' + esc(a) + '</p>').join('');
+    html += botoes([
+      { rotulo:'Aceitar Plano B de hoje', primario:true, onclick:'mt357dPlanoBAceitar()' },
+      { rotulo:'Agora não', onclick:'closeModal()' }]);
+    folha('Plano B de hoje', html);
+  };
+  window.mt357dPlanoBAceitar = function(){
+    if(!exigir('planoB',
+      'Os avisos grátis de cansaço, pouco tempo e dor continuam no Básico, no cartão de prontidão.')) return;
+    if(!pendentePlanoB) return;
+    const r = pendentePlanoB.resultado;
+    const th = treinoHoje();
+    const omitirIds = r.omitir.map(x => {
+      const e = ((th && th.w && th.w.exercises) || []).find(y => y.name === x.nome);
+      return e ? e.id : null;
+    }).filter(Boolean);
+    estado().planoB = { dia:new Date().setHours(0,0,0,0), cenario:r.cenario,
+      titulo:r.titulo, itens:r.itens, omitirIds, esforcoMax:r.esforcoMax,
+      estimadoMin:r.estimadoMin, em:Date.now() };
+    registrarDecisao('plano-b-' + r.cenario, 'aceitou');
+    salvar();
+    try{ if(typeof renderSessions === 'function') renderSessions(); }catch(e){}
+    folha('Plano B aplicado', bloco(r.titulo,
+      'Vale só para hoje. O plano principal continua igual e o registro vai para os exercícios feitos.') +
+      botoes([{ rotulo:'Desfazer Plano B', onclick:'mt357dDesfazerPlanoB()' },
+              { rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]));
+  };
+  window.mt357dDesfazerPlanoB = function(){
+    delete estado().planoB;
+    salvar();
+    try{ if(typeof renderSessions === 'function') renderSessions(); }catch(e){}
+    folha('Plano B desfeito', bloco('Treino de hoje voltou ao plano principal',
+      'Nenhum registro foi apagado.') +
+      botoes([{ rotulo:'Abrir treino', primario:true, onclick:"closeModal();goTab('sessions')" }]));
+  };
+  function planoBHoje(){
+    const p = estado().planoB;
+    return p && p.dia === new Date().setHours(0,0,0,0) ? p : null;
+  }
+  // overlay de hoje: compõe com o ajuste do Básico (rc353), sem tocar no plano
+  if(typeof window.renderExerciseCard === 'function'){
+    const _rex = window.renderExerciseCard;
+    window.renderExerciseCard = function(ex){
+      const p = planoBHoje();
+      if(p && ex){
+        if((p.omitirIds || []).includes(ex.id)) return '';
+        const item = (p.itens || []).find(i => i.deId === ex.id);
+        if(item){
+          const args = Array.prototype.slice.call(arguments);
+          args[0] = Object.assign({}, ex, { id:item.paraId, name:item.paraNome,
+            sub:item.paraSub, part:item.paraPart, equip:item.paraEquip, sets:item.sets });
+          return _rex.apply(this, args);
+        }
+      }
+      return _rex.apply(this, arguments);
+    };
+    try{ renderExerciseCard = window.renderExerciseCard; }catch(e){}
+  }
+  if(typeof window.seriesPlanejadas === 'function'){
+    const _sp = window.seriesPlanejadas;
+    window.seriesPlanejadas = function(exId){
+      const p = planoBHoje();
+      if(p){
+        if((p.omitirIds || []).includes(exId)) return 0;
+        const item = (p.itens || []).find(i => i.paraId === exId || i.deId === exId);
+        if(item) return item.sets;
+      }
+      return _sp.apply(this, arguments);
+    };
+    try{ seriesPlanejadas = window.seriesPlanejadas; }catch(e){}
+  }
+  if(typeof window.smartProgressionHint === 'function'){
+    const _hint = window.smartProgressionHint;
+    window.smartProgressionHint = function(exId){
+      const h = _hint.apply(this, arguments);
+      const p = planoBHoje();
+      if(p && p.esforcoMax && h && h.cls === 'card-ok')
+        return { cls:'card-info', ajuste:true,
+          txt:'Plano B de hoje: mantenha a carga e trabalhe até ' + p.esforcoMax +
+            '/10. A dica de subir volta no próximo treino do plano principal.' };
+      return h;
+    };
+    try{ smartProgressionHint = window.smartProgressionHint; }catch(e){}
+  }
+
+  // ---------- diagnóstico ----------
+  window.mt357dDiagnostico = function(){
+    if(!exigir('diagnosticoPremium',
+      'O mapa muscular e o resumo da semana continuam grátis no Básico.')) return;
+    const lift = mod('lift');
+    let diag = null, delt = null, fech = null;
+    try{ if(typeof mt34DiagnosticoPlano === 'function') diag = mt34DiagnosticoPlano(); }catch(e){}
+    try{
+      if(lift && lift.plan && typeof mt352DeltoideVolume === 'function')
+        delt = mt352DeltoideVolume(lift.plan.workouts);
+    }catch(e){}
+    try{ if(typeof window.mt355Fechamento === 'function') fech = window.mt355Fechamento(); }catch(e){}
+    const dados = dadosAjuste();
+    const r = MT357D.diagnostico({
+      volume: diag ? diag.volume : {}, deltoide:delt || {},
+      empurrar: diag ? diag.empurrar : 0, puxar: diag ? diag.puxar : 0,
+      razaoEmpurrarPuxar: diag ? diag.razaoEmpurrarPuxar : null,
+      quadriceps: diag ? diag.quadriceps : 0, posteriores: diag ? diag.posteriores : 0,
+      razaoQuadPost: diag ? diag.razaoQuadPost : null,
+      zerados: diag ? diag.zerados : [],
+      temMusculacao: !!lift,
+      estagnados: MT357D.estagnacao(
+        (typeof state !== 'undefined' && state.progress) || {}, nomesExercicios()),
+      corrida: { kmFeito: fech && fech.run ? fech.run.kmFeito : 0,
+        kmPlanejado: fech && fech.run ? fech.run.kmPlanejado : 0,
+        sessoesPernas: dados.corridaPernas.sessoesPernas,
+        rpePernas: dados.corridaPernas.rpePernas }
+    });
+    let html = '<p class="mt357d-nota">' + esc(r.texto) + '</p>';
+    if(r.volume.length){
+      const max = Math.max.apply(null, r.volume.map(v => v[1]).concat([1]));
+      html += '<div class="mt357d-bloco"><b>Volume do plano (séries/semana, principal ×1 + secundário ×0,5)</b>' +
+        r.volume.slice(0, 10).map(([k, v]) =>
+          '<div class="mt357d-linha"><span>' + esc(MT357D.MUSCULO_NOME[k] || k) + '</span><b>' + fmt(v) + '</b></div>' +
+          '<div class="mt357d-bar"><i style="width:' + Math.round(v / max * 100) + '%"></i></div>').join('') +
+        '<span>Comparação entre os seus grupos — não há um número ideal único.</span></div>';
+    }
+    if(delt) html += bloco('Deltoide anterior / lateral / posterior',
+      fmt(delt.anterior) + ' / ' + fmt(delt.lateral) + ' / ' + fmt(delt.posterior) + ' séries/semana.');
+    html += r.achados.map(a => '<div class="mt357d-bloco"><b>' + esc(a.titulo) +
+      '</b><p>' + esc(a.texto) + '</p><p><b>Próximo ajuste:</b> ' + esc(a.proximo) + '</p></div>').join('');
+    if(r.proximoAjuste) html += botoes([
+      { rotulo:'Ver ajuste da semana', primario:true, onclick:'mt357dAjuste()' }]);
+    folha('Diagnóstico de equilíbrio e estagnação', html);
+  };
+
+  // ---------- modo meta/prova ----------
+  window.mt357dMetaProva = function(){
+    if(!exigir('metaProva',
+      'Criar metas e provas e acompanhar o progresso continua grátis no Básico.')) return;
+    let html = '<p class="mt357d-nota">Marcos, semana leve e reta final a partir dos seus ' +
+      'registros. Projeção não é promessa de resultado.</p>';
+    let algum = false;
+    try{
+      const metas = ((typeof state !== 'undefined' && state.metasDesempenho) || [])
+        .filter(m => m && !m.concluidaEm);
+      metas.forEach(m => {
+        let atual = null;
+        try{ if(typeof mdAtual === 'function') atual = mdAtual(m); }catch(e){}
+        const inicio = m.ini ? m.ini.v : null;
+        const semanasDesde = m.criadaEm
+          ? Math.max(1, (Date.now() - m.criadaEm) / (7 * DIA)) : null;
+        const ritmo = (atual != null && inicio != null && semanasDesde)
+          ? Math.abs(atual - inicio) / semanasDesde : null;
+        const r = MT357D.metaModo({ atual, alvo:m.alvo, inicio, prazo:m.prazo || null,
+          ritmoSemanal:ritmo, unidade: m.tipo === 'forca' ? ' kg' : ' min' });
+        algum = true;
+        html += '<div class="mt357d-bloco"><b>' +
+          esc(m.tipo === 'forca' ? (m.nome || 'Meta de força') : 'Meta de corrida') +
+          (r.ok ? ' · ' + r.pct + '% do caminho' : '') + '</b>' +
+          (r.ok
+            ? '<p>Marcos: ' + r.marcos.map(x =>
+                x.pct + '% (' + fmt(x.valor) + (x.atingido ? ', atingido' : '') + ')').join(' · ') +
+              '</p><p>' + esc(r.leitura) + '</p>' +
+              r.fases.map(f => '<p><b>' + esc(f.nome) + ':</b> ' + esc(f.texto) + '</p>').join('')
+            : '<p>' + esc(r.texto) + '</p>') + '</div>';
+      });
+    }catch(e){}
+    try{
+      const S = typeof mtMetaPesoStatus === 'function' ? mtMetaPesoStatus() : null;
+      if(S && S.m){
+        algum = true;
+        const r = MT357D.metaModo({ atual:S.atual, alvo:S.m.kg, inicio:S.m.iniKg,
+          prazo:S.m.ate, unidade:' kg' });
+        html += '<div class="mt357d-bloco"><b>Meta de peso' +
+          (r.ok ? ' · ' + r.pct + '% do caminho' : '') + '</b>' +
+          (r.ok ? '<p>' + esc(r.leitura) + '</p>' +
+            r.fases.map(f => '<p><b>' + esc(f.nome) + ':</b> ' + esc(f.texto) + '</p>').join('')
+            : '<p>' + esc(r.texto) + '</p>') + '</div>';
+      }
+    }catch(e){}
+    try{
+      const run = mod('run'), setup = (run && run.setup) || {};
+      if(setup.raceDate){
+        algum = true;
+        const hist = ((run && run.history) || [])
+          .filter(h => !h.activity || h.activity === 'corrida');
+        const maior = hist.reduce((m, h) => Math.max(m, +h.distance || 0), 0);
+        const recentes = hist.filter(h => +h.distance >= 3 && +h.duration > 0).slice(-5)
+          .map(h => +h.duration / +h.distance).sort((a, b) => a - b);
+        const ritmo = recentes.length ? recentes[Math.floor(recentes.length / 2)] : null;
+        const r = MT357D.provaModo({
+          data:new Date(setup.raceDate + 'T12:00:00').getTime(),
+          km: parseFloat(String(setup.goal || '').replace(/[^0-9.]/g, '')) || 0,
+          maiorLonga:maior, ritmoRecente:ritmo });
+        html += '<div class="mt357d-bloco"><b>Prova em ' +
+          esc(new Date(setup.raceDate + 'T12:00:00').toLocaleDateString('pt-BR')) +
+          (r.ok && r.dias >= 0 ? ' · faltam ' + r.dias + ' dia(s)' : '') + '</b>' +
+          '<p>' + esc(r.leitura) + '</p>' +
+          (r.ritmo ? '<p>' + esc(r.ritmo) + '</p>' : '') +
+          (r.fases || []).map(f => '<p><b>' + esc(f.nome) +
+            (f.ate ? ' (até ' + esc(f.ate) + ')' : '') + ':</b> ' + esc(f.texto) + '</p>').join('') +
+          '</div>';
+      }
+    }catch(e){}
+    if(!algum) html += bloco('Nenhuma meta ou prova ativa',
+      'Crie uma meta em Progresso ou cadastre a data da prova no plano de corrida — ' +
+      'isso é grátis. Depois os marcos e a reta final aparecem aqui.');
+    folha('Modo meta/prova', html);
+  };
+
+  // ---------- relatório mensal ----------
+  function dadosRelatorio(){
+    const lift = mod('lift'), run = mod('run');
+    return MT357D.relatorioMensal({
+      liftHist:(lift && lift.history) || [], runHist:(run && run.history) || [],
+      progress:(typeof state !== 'undefined' && state.progress) || {},
+      weights:(typeof state !== 'undefined' && state.weights) || [],
+      falhas:(typeof state !== 'undefined' && state.exFalhas) || [],
+      decisoes:estado().decisoes, nomes:nomesExercicios(),
+      diasPlanoLift: lift && lift.setup ? +lift.setup.days : null
+    });
+  }
+  window.mt357dRelatorio = function(){
+    if(!exigir('relatorioMensal',
+      'Seu histórico e seus gráficos continuam completos no app — só o relatório mensal compartilhável é Premium.')) return;
+    const r = dadosRelatorio();
+    const nome = (typeof state !== 'undefined' && state.user &&
+      (state.user.name || state.user.displayName)) || '';
+    const texto = MT357D.relatorioTexto(r, nome);
+    window.__mt357dRelatorio = { r, texto };
+    folha('Relatório mensal',
+      '<div class="mt357d-bloco"><span style="white-space:pre-line">' + esc(texto) + '</span></div>' +
+      botoes([
+        { rotulo:'Compartilhar', primario:true, onclick:'mt357dRelatorioCompartilhar()' },
+        { rotulo:'Baixar texto', onclick:'mt357dRelatorioBaixar()' }]) +
+      botoes([
+        { rotulo:'PDF do mês', onclick:'mt357dRelatorioPDF()' },
+        { rotulo:'PDF completo existente', onclick:'arqRelatorio()' }]));
+  };
+  window.mt357dRelatorioCompartilhar = async function(){
+    const texto = (window.__mt357dRelatorio || {}).texto || '';
+    try{
+      if(navigator.share){ await navigator.share({ title:'Relatório mensal MetaTreino', text:texto }); return; }
+      throw new Error('sem share');
+    }catch(e){
+      try{ await navigator.clipboard.writeText(texto);
+        if(typeof toast === 'function') toast('Relatório copiado.'); }
+      catch(e2){ if(typeof toast === 'function') toast('Não deu para compartilhar aqui; use Baixar texto.'); }
+    }
+  };
+  window.mt357dRelatorioBaixar = function(){
+    const texto = (window.__mt357dRelatorio || {}).texto || '';
+    const blob = new Blob([texto], { type:'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'metatreino-relatorio-mensal.txt';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 4000);
+  };
+  window.mt357dRelatorioPDF = async function(){
+    if(!exigir('relatorioMensal')) return;
+    const texto = (window.__mt357dRelatorio || {}).texto || '';
+    try{
+      if(typeof _carregaJsPDF !== 'function') throw new Error('sem gerador');
+      const jsPDF = await _carregaJsPDF();
+      const doc = new jsPDF({ unit:'mm', format:'a4', compress:true });
+      const limpo = texto.replace(/[—–]/g, '-').replace(/[^\x00-\xFF]/g, '');
+      doc.setFontSize(13);
+      const linhas = doc.splitTextToSize(limpo, 182);
+      let y = 16;
+      linhas.forEach(l => {
+        if(y > 282){ doc.addPage(); y = 16; }
+        doc.text(l, 14, y); y += 6;
+      });
+      const blob = doc.output('blob');
+      if(typeof _pdfMostrar === 'function') _pdfMostrar(blob, 'metatreino-relatorio-mensal.pdf');
+      else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'metatreino-relatorio-mensal.pdf';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 4000);
+      }
+    }catch(e){
+      if(typeof toast === 'function')
+        toast('Não foi possível gerar o PDF agora; o texto continua disponível para baixar/compartilhar.');
+    }
+  };
+
+  // ---------- cartão de entrada (Treinos e Progresso) ----------
+  function cartaoHtml(){
+    const prem = premium();
+    const p = planoBHoje();
+    return '<span class="mt357d-selo">Plano que se ajusta' + (prem ? ' · Premium' : '') + '</span>' +
+      '<h3>' + (p ? 'Plano B de hoje aplicado' : 'Ajuste da semana, Plano B e diagnóstico') + '</h3>' +
+      '<p>' + (p ? esc(p.titulo) + ' · estimado ' + p.estimadoMin +
+          ' min. Plano principal intacto, com desfazer.'
+        : prem
+          ? 'Uma mudança principal por semana, Plano B para o dia que sai do roteiro, diagnóstico, meta/prova e relatório mensal — sempre com aceite e desfazer.'
+          : 'No Premium: ajuste semanal combinado, Plano B do dia, diagnóstico, modo meta/prova e relatório mensal. Prontidão, avisos e fechamento da semana continuam grátis.') +
+      '</p><div class="mt357d-acoes">' +
+      '<button type="button" class="btn btn-primary" onclick="mt357dHub()">Abrir</button>' +
+      '<button type="button" class="btn btn-ghost" onclick="mt353ResumoSemana()">Fechamento da semana</button></div>';
+  }
+  function porCartao(){
+    try{
+      [['#scr-sessions .wrap', 'session-detail-slot'],
+       ['#scr-perf .wrap', null]].forEach(([sel, antesDe]) => {
+        const wrap = document.querySelector(sel); if(!wrap) return;
+        let card = wrap.querySelector(':scope > .mt357d-card');
+        if(!card){
+          card = document.createElement('section');
+          card.className = 'card mt357d-card';
+          const ref = antesDe ? document.getElementById(antesDe) : null;
+          if(ref && ref.parentNode === wrap) wrap.insertBefore(card, ref);
+          else wrap.appendChild(card);
+        }
+        const html = cartaoHtml();
+        if(card.innerHTML !== html) card.innerHTML = html;
+      });
+    }catch(e){ console.log('cartão 35.7 premium:', e); }
+  }
+  if(typeof mtGancho === 'function'){
+    mtGancho('renderSessions', { depois(){ setTimeout(porCartao, 0); } });
+    mtGancho('renderPerf', { depois(){ setTimeout(porCartao, 0); } });
+    mtGancho('goTab', { depois(){ setTimeout(porCartao, 60); } });
+  }
+
+  // ---------- tabela de planos honesta (sobre a da 35.4, sem remover cupom) ----------
+  if(typeof window.openPlanos === 'function'){
+    const _planos = window.openPlanos;
+    window.openPlanos = function(){
+      const r = _planos.apply(this, arguments);
+      try{
+        const mi = document.getElementById('modal-inner'); if(!mi) return r;
+        const intro = mi.querySelector('.mt354-planos-intro');
+        if(intro) intro.textContent =
+          'O Básico treina completo: plano, registro, vídeo do treino, prontidão, avisos de cansaço/tempo/dor, fechamento da semana, mapa e comunidade. ' +
+          'O Premium é o plano que se ajusta: ajuste semanal com antes/depois, Plano B do dia, diagnóstico, modo meta/prova, relatório mensal, ficha assistida, evolução completa, previsão de metas, biblioteca, PDFs, todos os temas e personalização completa.';
+        const tbody = mi.querySelector('.pl-tabela tbody');
+        if(tbody){
+          const L = (t, g, pr) => '<tr><td>' + esc(t) + '</td><td class="' +
+            (g === true ? 'sim' : g === false ? 'nao' : '') + '">' +
+            (g === true ? '✓' : g === false ? '—' : esc(g)) + '</td><td class="sim">' +
+            (pr === true ? '✓' : esc(pr)) + '</td></tr>';
+          tbody.innerHTML = MT357D.planosLinhas().map(l => L(l[0], l[1], l[2])).join('');
+        }
+      }catch(e){ console.log('planos 35.7:', e); }
+      return r;
+    };
+    try{ openPlanos = window.openPlanos; }catch(e){}
+  }
+
+  Object.assign(window, { MT357D, mt357dDadosAjuste:dadosAjuste,
+    mt357dPlanoBHoje:planoBHoje });
+})();
+// =====================================================================
+// RC 35.7 (E) — conquistas / campo (Desafios) / medalhas mensais / eventos.
+//
+// Auditoria da RC 35.6 (o que já existia e foi MANTIDO):
+//  • Catálogo de 51 conquistas (30 da RC22 + 21 que voltaram na RC29), com
+//    secretas, XP por raridade (40/80/120), detalhe com data/critério/XP e
+//    compartilhar pela central de cards. NENHUMA conquista nova, nenhum XP novo.
+//  • Metas do mês bronze/prata/ouro (17 bases) + selo com 6 níveis; desafios
+//    temáticos mensais + Carnaval/Páscoa/Halloween, meta por dias ativos
+//    calculada da rotina, missões, medalha exclusiva (+120 XP já existente),
+//    resgate em 7 dias e histórico de medalhas por mês.
+//
+// O que estava morto / injusto e esta camada corrige (só aqui, sem editar
+// index.html/app-plus.js/versão; CSS injetado de forma idempotente):
+//  1) "Próximas" não existia como lista alcançável: várias conquistas não
+//     tinham progresso (primeiro PR, 5K/10K, calistenia, híbrido, dupla…),
+//     a sequência mostrava só a atual (zerava) e o filtro era só por estado.
+//     Agora: progresso real de todas as não-secretas, seção "Próximas
+//     alcançáveis" (relevância pela modalidade, 1 por família, quanto falta)
+//     e filtros Musculação/Corrida e cardio/Constância/Comunidade/Secretas.
+//  2) Metas do mês: TODAS as 17 bases apareciam todo mês (o tema só mudava a
+//     ordem) e os alvos escalavam só pelo nível — ouro de musculação pedia
+//     18 treinos de quem treina 3x/semana, "semanas fortes" pedia 3+ dias de
+//     quem tem plano de 2, sequência ouro pedia 7 dias seguidos (punindo o
+//     descanso) e o fator proporcional do 1º mês era descartado pela
+//     sobrescrita de mkDesafio. Agora: rotação de 4 bases/mês sem repetir
+//     base em meses vizinhos, alvos com teto pelo plano real da pessoa,
+//     sequência no máximo 4, fator do 1º mês restaurado e XP de cada degrau
+//     à vista. Degrau já ganho continua ganho (nada é retirado).
+//  3) Medalha mensal de CONSTÂNCIA relativa ao plano (nova, 1 por mês):
+//     bronze/prata/ouro pelos dias ativos contra os dias planejados do mês
+//     (descanso planejado não entra, férias/aniversário saem da conta, dia
+//     pulado sai até 1/3, treino adaptado por dor conta igual, treino extra
+//     compensa um dia trocado mas não passa de 100% — exagero não premia).
+//     Sem XP extra de propósito: o XP continua vindo dos treinos e das metas
+//     (não infla). Histórico por mês em Medalhas, guardado em
+//     state.rc357Constancia (aditivo; só sobe de nível, nunca apaga/desce).
+//  4) Eventos: meta nova nunca passa dos dias planejados no período (+1)
+//     menos férias (participação já aberta mantém a meta congelada);
+//     missões temáticas deixam de repetir a mesma em meses vizinhos e ficam
+//     marcadas como opcionais; período/progresso/recompensa (+XP existente)
+//     e o próximo evento (período, meta prevista, recompensa) à vista.
+//  5) Anti-farm: treino vazio (sem duração/séries), duplicado (mesmo
+//     conteúdo em até 30 min) e ritmo impossível não contam para progresso,
+//     metas do mês, constância nem para destravar conquista de contagem
+//     (a evidência usa o histórico válido; o contador vitalício é ajustado
+//     só pelos registros inválidos ainda visíveis, para não punir quem tem
+//     histórico antigo já limpo). XP já era calculado assim (RC29.1/30).
+//  6) Reconstrução pelo histórico só ACRESCENTA: sequência histórica,
+//     marcos e constância de meses passados entram com a data real da
+//     evidência (ou marcados como aproximados), sem apagar conquista,
+//     medalha ou data existente e sem ressuscitar revogadas.
+// =====================================================================
+const MT357E = (function(){
+  const DIA = 86400000;
+  const num = v => { const n = +v; return isFinite(n) ? n : 0; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function dia0(t){ const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function diaIdx(t){ const d = new Date(t).getDay(); return d === 0 ? 7 : d; }
+  function semanaIni(t){ const d = new Date(dia0(t)); d.setDate(d.getDate() - (diaIdx(t) - 1)); return d.getTime(); }
+  function mesIniDe(t){ const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }
+  function mesFimDe(t){ const d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); }
+  function chaveMes(t){ const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+
+  // ---------- sessão válida / anti-farm ----------
+  function tipoDe(x){
+    if(!x) return '';
+    if(x._t) return x._t;
+    if(x.module === 'lift') return 'musculacao';
+    return x.activity || 'corrida';
+  }
+  function seriesDe(x){
+    if(!x) return 0;
+    if(Array.isArray(x.exercisesDone))
+      return x.exercisesDone.reduce((s, e) => s + (Array.isArray(e && e.sets) ? e.sets.length : Math.max(0, num(e && e.sets))), 0);
+    return Math.max(0, num(x.series));
+  }
+  function exerciciosDe(x){ return x && Array.isArray(x.exercisesDone) ? x.exercisesDone.length : 0; }
+  // Válida = registro que um treino de verdade deixa. Curto conta (turbo é
+  // conquista secreta); vazio, futuro e ritmo impossível, não.
+  function sessaoValida(x, agora){
+    if(!x || !num(x.at)) return false;
+    const now = agora || Date.now();
+    if(num(x.at) > now + DIA) return false;
+    const dur = num(x.duration), tipo = tipoDe(x);
+    if(dur < 0 || dur > 600) return false;
+    if(tipo === 'musculacao'){
+      const s = seriesDe(x), ex = exerciciosDe(x);
+      return dur >= 8 || s >= 4 || (ex >= 2 && s >= 2) || (dur >= 3 && s >= 1);
+    }
+    if(!['corrida', 'caminhada', 'bike'].includes(tipo)) return false;
+    if(dur < 5) return false;
+    const km = num(x.distance);
+    if(km > 0){
+      const pace = dur / km; // min/km, faixas generosas (só barra o impossível)
+      const faixa = { corrida:[2.2, 25], caminhada:[4, 40], bike:[0.8, 12] }[tipo];
+      if(pace < faixa[0] || pace > faixa[1]) return false;
+      if(km > (tipo === 'bike' ? 300 : 120)) return false;
+    }
+    return true;
+  }
+  function assinatura(x){
+    const tipo = tipoDe(x);
+    if(tipo === 'musculacao')
+      return ['L', String(x.name || ''), (x.exercisesDone || []).map(e => e && e.id).join(','), seriesDe(x)].join('|');
+    return ['C', tipo, num(x.distance).toFixed(2), Math.round(num(x.duration))].join('|');
+  }
+  // Dedup: mesmo conteúdo em até 30 min = o mesmo treino salvo/importado duas
+  // vezes (fica o registro mais rico). Teto de 2 sessões por modalidade/dia
+  // para CONTAGEM (dia ativo continua 1); treino de verdade manhã+noite conta.
+  function sessoesValidas(hist, agora){
+    const now = agora || Date.now();
+    const ordenadas = (hist || []).filter(x => sessaoValida(x, now)).slice().sort((a, b) => num(a.at) - num(b.at));
+    const vistas = [];
+    ordenadas.forEach(x => {
+      const sig = assinatura(x);
+      const dup = vistas.find(v => v._sig === sig && Math.abs(num(v.at) - num(x.at)) <= 30 * 60000);
+      if(dup){
+        if(seriesDe(x) > seriesDe(dup) || num(x.duration) > num(dup.duration)){
+          const i = vistas.indexOf(dup);
+          vistas[i] = Object.assign({}, x, { _sig: sig });
+        }
+        return;
+      }
+      vistas.push(Object.assign({}, x, { _sig: sig }));
+    });
+    const porDiaTipo = {}, out = [];
+    vistas.forEach(x => {
+      const k = dia0(x.at) + '|' + tipoDe(x);
+      porDiaTipo[k] = (porDiaTipo[k] || 0) + 1;
+      if(porDiaTipo[k] <= 2) out.push(x);
+    });
+    return out;
+  }
+  function diasAtivosDe(sess, ini, fim){
+    const s = new Set();
+    (sess || []).forEach(x => { if(num(x.at) >= (ini || 0) && num(x.at) < (fim || Infinity)) s.add(dia0(x.at)); });
+    return s;
+  }
+  function melhorSequencia(dias){
+    const ds = [...new Set(dias || [])].sort((a, b) => a - b);
+    let best = 0, cur = 0, prev = null, bestFim = null;
+    ds.forEach(d => {
+      cur = (prev !== null && Math.round((d - prev) / DIA) === 1) ? cur + 1 : 1;
+      if(cur > best){ best = cur; bestFim = d; }
+      prev = d;
+    });
+    return { dias: best, fimEm: bestFim };
+  }
+  function contagens(hist, agora){
+    const sess = sessoesValidas(hist, agora);
+    const por = t => sess.filter(x => tipoDe(x) === t);
+    const km = (arr, teto) => arr.reduce((s, x) => s + clamp(num(x.distance), 0, teto), 0);
+    const best = arr => arr.reduce((m, x) => Math.max(m, num(x.distance)), 0);
+    const dias = diasAtivosDe(sess);
+    const lift = por('musculacao'), run = por('corrida'), walk = por('caminhada'), bike = por('bike');
+    const diasLift = diasAtivosDe(lift), diasRun = diasAtivosDe(run);
+    const seg = melhorSequencia([...dias]);
+    const segundas = new Set([...dias].filter(d => diaIdx(d) === 1));
+    const modalidades = ['musculacao', 'corrida', 'caminhada', 'bike'].filter(t => por(t).length).length;
+    // recorde de distância: uma corrida maior que todas as anteriores
+    let maxKm = null, prDistEm = null;
+    run.slice().sort((a, b) => num(a.at) - num(b.at)).forEach(x => {
+      const k = num(x.distance);
+      if(maxKm !== null && k > maxKm + 0.001 && !prDistEm) prDistEm = num(x.at);
+      if(maxKm === null || k > maxKm) maxKm = k;
+    });
+    return {
+      sess, total: sess.length, dias: dias.size,
+      lift: lift.length, run: run.length, walk: walk.length, bike: bike.length,
+      kmRun: km(run, 100), kmWalk: km(walk, 60), kmBike: km(bike, 250),
+      bestRun: best(run), bestWalk: best(walk), bestBike: best(bike),
+      melhorSeq: seg.dias, melhorSeqFim: seg.fimEm,
+      segundas: segundas.size, modalidades,
+      diasDuplos: [...diasLift].filter(d => diasRun.has(d)).length,
+      prDistEm
+    };
+  }
+
+  // ---------- progresso real por conquista ----------
+  // ctx: { c:contagens, pr, caliDias, caliPrancha, caliSkill, caliMestre,
+  //        hibSemanas, duplaDias, junSessoes, junSemanas, semana:[a,alvo],
+  //        ajustado:{lift,run,walk,bike,kmRun,kmWalk,kmBike,total} }
+  // "ajustado" = contador vitalício menos inválidos visíveis (histórico antigo
+  // já limpo continua contando). Sem ajustado, vale a contagem visível.
+  function progressoConquista(id, ctx){
+    ctx = ctx || {}; const c = ctx.c || {}; const aj = ctx.ajustado || {};
+    const v = (k, vis) => Math.max(num(vis), num(aj[k]));
+    const mapa = {
+      first_workout: [v('total', c.total), 1, 'treino'],
+      week_goal: ctx.semana ? [num(ctx.semana[0]), Math.max(1, num(ctx.semana[1])), 'treinos na semana'] : null,
+      consistent: [v('total', c.total), 12, 'treinos'],
+      century: [v('total', c.total), 100, 'treinos'],
+      streak_7: [num(c.melhorSeq), 7, 'dias seguidos'],
+      streak_30: [num(c.melhorSeq), 30, 'dias seguidos'],
+      lift_10: [v('lift', c.lift), 10, 'treinos de musculação'],
+      lift_50: [v('lift', c.lift), 50, 'treinos de musculação'],
+      lift_100: [v('lift', c.lift), 100, 'treinos de musculação'],
+      first_pr: [num(ctx.pr) > 0 ? 1 : 0, 1, 'recorde pessoal'],
+      pr_20: [num(ctx.pr), 20, 'recordes pessoais'],
+      run_10: [v('run', c.run), 10, 'corridas'],
+      run_50: [v('run', c.run), 50, 'corridas'],
+      run_km_100: [v('kmRun', c.kmRun), 100, 'km corridos'],
+      run_km_500: [v('kmRun', c.kmRun), 500, 'km corridos'],
+      run_5k_run: [num(c.bestRun), 5, 'km numa corrida'],
+      run_10k_run: [num(c.bestRun), 10, 'km numa corrida'],
+      run_21k_run: [num(c.bestRun), 21, 'km numa corrida'],
+      run_42k_run: [num(c.bestRun), 42, 'km numa corrida'],
+      run_pr_distance: [c.prDistEm ? 1 : 0, 1, 'recorde de distância'],
+      run_pr_pace: [ctx.prPace ? 1 : 0, 1, 'recorde de ritmo'],
+      walk_10: [v('walk', c.walk), 10, 'caminhadas'],
+      walk_5k: [num(c.bestWalk), 5, 'km numa caminhada'],
+      bike_10: [v('bike', c.bike), 10, 'pedais'],
+      bike_50k: [num(c.bestBike), 50, 'km num pedal'],
+      bike_km_500: [v('kmBike', c.kmBike), 500, 'km pedalados'],
+      cali_1: [num(ctx.caliDias) > 0 ? 1 : 0, 1, 'treino de calistenia'],
+      cali_prancha: [ctx.caliPrancha ? 1 : 0, 1, 'série de 60 s'],
+      cali_skill: [ctx.caliSkill ? 1 : 0, 1, 'habilidade registrada'],
+      cali_mestre: [ctx.caliMestre ? 1 : 0, 1, 'exercício especialista'],
+      hib_semana: [num(ctx.hibSemanas) > 0 ? 1 : 0, 1, 'semana híbrida'],
+      hib_4sem: [num(ctx.hibSeguidas), 4, 'semanas híbridas seguidas'],
+      hib_12: [num(ctx.hibSemanas), 12, 'semanas híbridas'],
+      dupla_1: [num(ctx.duplaDias) > 0 ? 1 : 0, 1, 'treino junto'],
+      dupla_5: [num(ctx.duplaDias), 5, 'dias treinando junto'],
+      dupla_20: [num(ctx.duplaDias), 20, 'dias treinando junto'],
+      jun_10: [num(ctx.junSessoes), 10, 'sessões no desafio juntos'],
+      jun_4sem: [num(ctx.junSemanas), 4, 'semanas juntos seguidas'],
+      monday: [num(c.segundas), 4, 'segundas-feiras'],
+      double: [num(c.diasDuplos) > 0 ? 1 : 0, 1, 'dia com musculação e corrida'],
+      versatile: [num(c.modalidades), 3, 'modalidades']
+    };
+    const p = mapa[id];
+    return p ? { atual: p[0], alvo: p[1], unidade: p[2] } : null;
+  }
+  function familiaDe(id){ return String(id || '').replace(/_(bronze|prata|ouro)$/, '').replace(/_\d+k?(_run)?$/, '').replace(/_\d+$/, ''); }
+  function filtroDe(t){
+    if(!t) return 'constancia';
+    if(t.secret) return 'secretas';
+    if(['lift', 'cali'].includes(t.cat)) return 'musculacao';
+    if(['run', 'walk', 'bike', 'hibrido'].includes(t.cat)) return 'corrida';
+    if(t.cat === 'dupla') return 'comunidade';
+    return 'constancia'; // streak + geral (sem drama, clube dos 100, meta da semana…)
+  }
+  const FILTROS = [
+    ['todas', 'Todas'], ['musculacao', 'Musculação'], ['corrida', 'Corrida e cardio'],
+    ['constancia', 'Constância'], ['comunidade', 'Comunidade'], ['secretas', 'Secretas']
+  ];
+  const PRIMEIROS_PASSOS = ['first_workout', 'week_goal', 'lift_10', 'run_10', 'cali_1', 'hib_semana', 'dupla_1'];
+  // Próximas alcançáveis: sem secreta bloqueada, sem modalidade que a pessoa
+  // não pratica nem tem no plano, 1 por família, perto antes de longe.
+  function proximas(catalogo, ganhas, progressos, relevante, limite){
+    const tem = new Set(ganhas || []);
+    const cand = [];
+    (catalogo || []).forEach(t => {
+      if(!t || t.secret || tem.has(t.id)) return;
+      if(relevante && relevante(t) === false) return;
+      const p = progressos && progressos[t.id];
+      if(!p || !num(p.alvo)) return;
+      const atual = Math.min(num(p.atual), num(p.alvo));
+      const pct = atual / num(p.alvo);
+      const falta = Math.max(0, num(p.alvo) - atual);
+      const primeiro = PRIMEIROS_PASSOS.includes(t.id);
+      if(pct < 0.2 && !primeiro) return;            // longe demais: lista morta
+      if(pct === 0 && !primeiro) return;
+      cand.push({ id: t.id, nome: t.name, desc: t.desc, cat: t.cat, atual, alvo: num(p.alvo),
+        unidade: p.unidade || '', falta, pct, familia: familiaDe(t.id), primeiro });
+    });
+    cand.sort((a, b) => (b.pct - a.pct) || (a.falta - b.falta) || String(a.nome).localeCompare(String(b.nome)));
+    const out = [], fams = new Set();
+    cand.forEach(x => {
+      if(out.length >= (limite || 3) || fams.has(x.familia)) return;
+      fams.add(x.familia); out.push(x);
+    });
+    return out;
+  }
+
+  // ---------- constância mensal relativa ao plano ----------
+  function tiersConstancia(planejados){
+    const P = Math.max(0, Math.round(num(planejados)));
+    if(P < 4) return null; // plano curto demais no mês: sem medalha, sem cobrança
+    const bronze = Math.max(2, Math.round(P * 0.6));
+    const prata = Math.max(bronze + (P >= 8 ? 1 : 0), Math.round(P * 0.8));
+    const ouro = Math.max(prata, P >= 8 ? P - 1 : P); // ouro tolera ~1 falta; exagero não passa
+    return { bronze, prata: Math.min(prata, ouro), ouro };
+  }
+  // planejados/ativos/ferias/pulados: arrays de timestamps (dia). Férias e
+  // aniversário saem inteiros; pulado (descanso/dor escolhido) sai até 1/3.
+  function constancia(o){
+    o = o || {};
+    const hoje = dia0(o.hoje || Date.now());
+    const planejados = [...new Set((o.planejados || []).map(dia0))].sort((a, b) => a - b);
+    const ferias = new Set((o.ferias || []).map(dia0));
+    const pulados = new Set((o.pulados || []).map(dia0));
+    const semFerias = planejados.filter(d => !ferias.has(d));
+    const tetoPulo = Math.floor(semFerias.length / 3);
+    let pulosUsados = 0;
+    const efetivos = semFerias.filter(d => {
+      if(pulados.has(d) && pulosUsados < tetoPulo){ pulosUsados++; return false; }
+      return true;
+    });
+    const tiers = tiersConstancia(efetivos.length);
+    const ativos = new Set((o.ativos || []).map(dia0));
+    const feitos = [...ativos].filter(d => d >= num(o.mesIni) && d < num(o.mesFim)).length;
+    const ateHoje = efetivos.filter(d => d < hoje || (d === hoje && ativos.has(d))).length;
+    const restantes = efetivos.filter(d => d > hoje || (d === hoje && !ativos.has(d))).length;
+    let nivel = null;
+    if(tiers) ['ouro', 'prata', 'bronze'].forEach(n => { if(!nivel && feitos >= tiers[n]) nivel = n; });
+    let proximo = null;
+    if(tiers){
+      const prox = ['bronze', 'prata', 'ouro'].find(n => feitos < tiers[n]);
+      if(prox) proximo = { nivel: prox, falta: tiers[prox] - feitos, possivel: feitos + restantes >= tiers[prox] };
+    }
+    return {
+      planejados: efetivos.length, planejadosBrutos: planejados.length,
+      feriasFora: planejados.length - semFerias.length, pulosFora: pulosUsados,
+      ateHoje, restantes, feitos, tiers, nivel, proximo,
+      pct: efetivos.length ? Math.min(100, Math.round(feitos / efetivos.length * 100)) : 0
+    };
+  }
+  const ORDEM_NIVEL = { bronze: 1, prata: 2, ouro: 3 };
+  // Só acrescenta/sobe: nível nunca desce, data do nível nunca muda para depois,
+  // mês guardado nunca some (mesmo se o histórico for limpo/editado).
+  function mesclaConstancia(anterior, mk, novo, agora){
+    const out = Object.assign({}, anterior || {});
+    if(!mk || !novo || !novo.nivel) return { mapa: out, mudou: false };
+    const velho = out[mk];
+    if(velho && ORDEM_NIVEL[velho.nivel] > ORDEM_NIVEL[novo.nivel]) return { mapa: out, mudou: false };
+    if(velho && velho.nivel === novo.nivel && num(velho.feitos) >= num(novo.feitos)) return { mapa: out, mudou: false };
+    out[mk] = {
+      nivel: novo.nivel,
+      feitos: Math.max(num(velho && velho.feitos), num(novo.feitos)),
+      planejados: num(novo.planejados) || num(velho && velho.planejados),
+      em: velho && velho.nivel === novo.nivel && velho.em ? velho.em : (agora || Date.now())
+    };
+    return { mapa: out, mudou: true };
+  }
+
+  // ---------- metas do mês: rotação + teto pelo plano ----------
+  const ROTACAO = {
+    1: ['semanas', 'grupos', 'cardio', 'lift'],
+    2: ['series', 'minutos', 'km', 'pernas'],
+    3: ['mix', 'variedade', 'longao', 'bike'],
+    4: ['semanas', 'pernas', 'caminhada', 'series'],
+    5: ['prs', 'km', 'variedade', 'minutos'],
+    6: ['mix', 'grupos', 'cardio', 'dias'],
+    7: ['semanas', 'series', 'longao', 'early'],
+    8: ['prs', 'pernas', 'km', 'variedade'],
+    9: ['dias', 'mix', 'grupos', 'cardio'],
+    10: ['variedade', 'caminhada', 'minutos', 'series'],
+    11: ['semanas', 'lift', 'mix', 'longao'],
+    12: ['dias', 'minutos', 'variedade', 'pernas']
+  };
+  const CAT_BASE = { dias:'geral', seq:'geral', semanas:'geral', minutos:'geral', early:'geral',
+    mix:'ambos', lift:'lift', series:'lift', variedade:'lift', grupos:'lift', prs:'lift', pernas:'lift',
+    km:'run', cardio:'run', longao:'run', caminhada:'run', bike:'run' };
+  function rotacaoMes(mes, temLift, temRun){
+    const m = ((Math.round(num(mes)) - 1) % 12 + 12) % 12 + 1;
+    const serve = b => { const c = CAT_BASE[b]; return c === 'geral' || (c === 'lift' && temLift) || (c === 'run' && temRun) || (c === 'ambos' && temLift && temRun); };
+    const out = (ROTACAO[m] || []).filter(serve);
+    const reserva = ['dias', 'semanas', 'minutos', 'lift', 'cardio', 'grupos', 'series', 'km'];
+    reserva.forEach(b => { if(out.length < 4 && serve(b) && !out.includes(b)) out.push(b); });
+    return out.slice(0, 4);
+  }
+  // Alvos bronze/prata/ouro com teto pelo plano. ctx: {escala, fator (1º mês
+  // proporcional), planejadosMes, liftMes, runMes, kmPlanoMes}
+  function tiersMeta(base, tiers, ctx){
+    ctx = ctx || {};
+    const escala = num(ctx.escala) || 1;
+    const fixo = ['prs', 'longao', 'grupos'].includes(base);
+    const fator = fixo ? 1 : clamp(num(ctx.fator) || 1, 0.25, 1);
+    let alvos = (tiers || []).map(t => Math.max(1, Math.round(num(t) * escala * fator)));
+    const P = num(ctx.planejadosMes), L = num(ctx.liftMes), R = num(ctx.runMes);
+    const teto = (i, max) => { if(max > 0) alvos[i] = Math.min(alvos[i], Math.max(1, Math.round(max))); };
+    if(base === 'seq') alvos = [Math.min(alvos[0], 2), Math.min(alvos[1], 3), Math.min(alvos[2], 4)]; // descanso não é falha
+    if(base === 'early') alvos = [Math.min(alvos[0], 1), Math.min(alvos[1], 2), Math.min(alvos[2], 3)];
+    if(base === 'prs') alvos = [1, Math.min(alvos[1], 2), Math.min(alvos[2], 3)]; // recorde não se farma
+    if(base === 'dias' && P){ teto(0, Math.max(3, P - 4)); teto(1, P); teto(2, P + 2); }
+    if(base === 'lift' && L){ teto(0, Math.ceil(L * 0.55)); teto(1, Math.ceil(L * 0.8)); teto(2, L); }
+    if(base === 'cardio' && (R || P)){ teto(0, Math.ceil((R || P) * 0.6)); teto(1, R || P); teto(2, (R || P) + 2); }
+    if(base === 'mix' && L && R){ const m = Math.min(L, R + 2); teto(0, Math.ceil(m * 0.5)); teto(1, Math.ceil(m * 0.75)); teto(2, m); }
+    if(base === 'pernas' && L){ teto(0, 2); teto(1, Math.ceil(L / 4) + 1); teto(2, Math.ceil(L / 2) + 1); }
+    if(base === 'series' && L){ teto(0, L * 10); teto(1, L * 15); teto(2, L * 20); }
+    if(base === 'variedade' && L){ teto(2, L * 6); }
+    if(base === 'minutos' && P){ teto(0, P * 35); teto(1, P * 55); teto(2, P * 75); }
+    if(base === 'km' && num(ctx.kmPlanoMes) > 0){
+      const K = num(ctx.kmPlanoMes);
+      teto(0, Math.max(5, K * 0.5)); teto(1, Math.max(8, K * 0.85)); teto(2, Math.max(12, K * 1.15));
+    }
+    // monotonicidade sem inventar degrau impossível
+    alvos[1] = Math.max(alvos[1], alvos[0]);
+    alvos[2] = Math.max(alvos[2], alvos[1]);
+    return alvos;
+  }
+  // Meta de evento novo: nunca acima do planejado no período (+1) menos férias.
+  function metaEventoCap(alvoBase, o){
+    o = o || {};
+    let alvo = Math.max(2, Math.round(num(alvoBase)) || 2);
+    if(num(o.diasPeriodo) > 0) alvo = Math.min(alvo, Math.max(2, Math.round(num(o.diasPeriodo))));
+    if(num(o.planejadosPeriodo) > 0){
+      const cap = Math.max(2, Math.round(num(o.planejadosPeriodo) - num(o.feriasPlanejados)) + 1);
+      alvo = Math.min(alvo, cap);
+    }
+    return alvo;
+  }
+  // Reconstrução: só acrescenta, data mais antiga vence, revogada não volta.
+  function mesclaConquistas(atual, evidencias){
+    const trophies = (atual && atual.trophies || []).slice();
+    const dates = Object.assign({}, atual && atual.trophyDates || {});
+    const rev = (atual && atual.conqRevogadas) || {};
+    const novas = [];
+    (evidencias || []).forEach(ev => {
+      if(!ev || !ev.id || rev[ev.id]) return;
+      if(!trophies.includes(ev.id)){ trophies.push(ev.id); novas.push(ev.id); }
+      if(ev.data && (!dates[ev.id] || ev.data < dates[ev.id])) dates[ev.id] = ev.data;
+    });
+    return { trophies, trophyDates: dates, novas };
+  }
+
+  return { DIA, dia0, diaIdx, semanaIni, mesIniDe, mesFimDe, chaveMes, tipoDe, seriesDe,
+    sessaoValida, assinatura, sessoesValidas, diasAtivosDe, melhorSequencia, contagens,
+    progressoConquista, familiaDe, filtroDe, FILTROS, proximas, tiersConstancia, constancia,
+    mesclaConstancia, ROTACAO, CAT_BASE, rotacaoMes, tiersMeta, metaEventoCap, mesclaConquistas };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
+
+// =====================================================================
+// Integração no navegador (não roda em Node/testes de lógica)
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const E = MT357E;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
+  const temState = () => typeof state !== 'undefined' && state && state.modules;
+  const XP_META = { bronze: 40, prata: 60, ouro: 90 }; // já existentes (EVO_XP.mes)
+  const XP_SELO = 150, XP_EVENTO = 120;                 // já existentes (EVO_XP)
+
+  function histBruto(){ try{ return mtHist(); }catch(e){ return []; } }
+  function sessValidas(){ return E.sessoesValidas(histBruto()); }
+  function ajustado(){
+    // contador vitalício menos os registros inválidos/duplicados ainda visíveis
+    const bruto = histBruto(), validas = E.sessoesValidas(bruto);
+    const conta = (arr, t) => arr.filter(x => E.tipoDe(x) === t).length;
+    const km = (arr, t) => arr.filter(x => E.tipoDe(x) === t).reduce((s, x) => s + Math.max(0, +x.distance || 0), 0);
+    const st = (temState() && state.stats) || {};
+    const aj = (total, t) => Math.max(0, (+total || 0) - Math.max(0, conta(bruto, t) - conta(validas, t)));
+    const ajKm = (total, t) => Math.max(0, (+total || 0) - Math.max(0, km(bruto, t) - km(validas, t)));
+    const lift = aj(st.liftTotal, 'musculacao'), run = aj(st.runTotal, 'corrida');
+    const walk = aj(st.walkTotal, 'caminhada'), bike = aj(st.bikeTotal, 'bike');
+    return { lift, run, walk, bike, total: lift + run + walk + bike,
+      kmRun: ajKm(st.runKmTotal, 'corrida'), kmWalk: ajKm(st.walkKmTotal, 'caminhada'), kmBike: ajKm(st.bikeKmTotal, 'bike') };
+  }
+  function ctxProgresso(){
+    const c = E.contagens(histBruto());
+    const ctx = { c, ajustado: ajustado(), pr: 0 };
+    try{ ctx.pr = typeof mtPrTotal === 'function' ? mtPrTotal() : 0; }catch(e){}
+    try{
+      const regs = typeof _mtCaliRegistros === 'function' ? _mtCaliRegistros() : [];
+      ctx.caliDias = new Set(regs.map(r => E.dia0(r.date))).size;
+      regs.forEach(r => {
+        const ex = (typeof CALI_EX !== 'undefined' && CALI_EX[r.id]) || null;
+        if(!ex) return;
+        if(ex.unit === 't' && /core|prancha/i.test((ex.grupo || '') + (ex.cadeia || '')) &&
+           (r.sets || []).some(s => (+s.reps || 0) >= 60)) ctx.caliPrancha = true;
+        if(ex.skill) ctx.caliSkill = true;
+        if(ex.nivel >= 4) ctx.caliMestre = true;
+      });
+    }catch(e){}
+    try{ // híbrido pelas sessões válidas (musculação + corrida/bike na semana)
+      const sem = {};
+      c.sess.forEach(x => {
+        const w = E.semanaIni(x.at), t = E.tipoDe(x);
+        sem[w] = sem[w] || { l: 0, r: 0 };
+        if(t === 'musculacao' && !x.cali) sem[w].l++;
+        if(t === 'corrida' || t === 'bike') sem[w].r++;
+      });
+      const hib = Object.keys(sem).filter(w => sem[w].l && sem[w].r).map(Number);
+      ctx.hibSemanas = hib.length;
+      let best = 0, cur = 0, prev = null;
+      hib.sort((a, b) => a - b).forEach(w => {
+        cur = (prev !== null && Math.round((w - prev) / (7 * E.DIA)) === 1) ? cur + 1 : 1;
+        best = Math.max(best, cur); prev = w;
+      });
+      ctx.hibSeguidas = best;
+    }catch(e){}
+    try{ const D = typeof _mtDupla === 'function' ? _mtDupla() : null; ctx.duplaDias = D ? D.dias : 0; }catch(e){}
+    try{
+      ctx.junSessoes = typeof djMinhasSessoes === 'function' ? djMinhasSessoes() : 0;
+      ctx.junSemanas = typeof djSemanas === 'function' ? djSemanas().seguidas : 0;
+    }catch(e){}
+    try{ // meta da semana: sessões válidas da semana contra o plano da semana
+      const ini = E.semanaIni(Date.now());
+      const feitos = c.sess.filter(x => x.at >= ini).length;
+      let plano = 0;
+      ['lift', 'run'].forEach(m => {
+        const mod = state.modules[m];
+        if(mod && mod.plan) plano += (mod.plan.workouts || []).length;
+      });
+      if(plano > 0) ctx.semana = [Math.min(feitos, plano), plano];
+    }catch(e){}
+    return ctx;
+  }
+  function relevante(t){
+    try{
+      const lift = !!(state.modules.lift && (state.modules.lift.plan || (state.modules.lift.history || []).length));
+      const run = !!(state.modules.run && (state.modules.run.plan || (state.modules.run.history || []).length));
+      const c = E.contagens(histBruto());
+      if(t.cat === 'lift' || t.cat === 'cali') return lift || c.lift > 0;
+      if(t.cat === 'run') return run || c.run > 0;
+      if(t.cat === 'walk') return run || c.walk > 0 || c.run > 0;
+      if(t.cat === 'bike') return c.bike > 0;
+      if(t.cat === 'hibrido') return lift && run;
+      if(t.cat === 'dupla') return true; // comunidade/dupla: caminho aberto, progresso real mostra
+      return true;
+    }catch(e){ return true; }
+  }
+
+  // ---------- progresso real nas telas existentes ----------
+  if(typeof window.trophyProgress === 'function'){
+    const _prog = window.trophyProgress;
+    window.trophyProgress = function(id){
+      try{
+        const p = E.progressoConquista(id, ctxProgresso());
+        if(p) return [Math.min(p.atual, p.alvo), p.alvo];
+      }catch(e){}
+      return _prog.apply(this, arguments);
+    };
+    try{ trophyProgress = window.trophyProgress; }catch(e){}
+  }
+
+  // ---------- anti-farm no destrave + revogadas não voltam ----------
+  if(typeof window.unlockTrophy === 'function'){
+    const _unlock = window.unlockTrophy;
+    window.unlockTrophy = function(id){
+      try{
+        if(temState() && state.conqRevogadas && state.conqRevogadas[id]) return false;
+        if(temState() && !(state.trophies || []).includes(id)){
+          const p = E.progressoConquista(id, ctxProgresso());
+          // só barra quando temos evidência mensurável e ela não cumpre:
+          // registro vazio/duplicado não destrava; o resto segue como antes
+          // dupla/juntos/cali/híbrido já exigem evidência própria (parceiro,
+          // séries) e o dado do parceiro pode chegar depois: não barrar aqui
+          const semBarra = ['week_goal', 'run_pr_pace', 'dupla_1', 'dupla_5', 'dupla_20',
+            'jun_10', 'jun_4sem', 'cali_1', 'cali_prancha', 'cali_skill', 'cali_mestre',
+            'hib_semana', 'hib_4sem', 'hib_12'];
+          if(p && p.atual < p.alvo && !semBarra.includes(id)) return false;
+        }
+      }catch(e){}
+      return _unlock.apply(this, arguments);
+    };
+  }
+
+  // ---------- plano do mês (para tetos e constância) ----------
+  function diasPlanejados(ini, fim){
+    // datas em que algum plano prevê treino (união), a partir do início de cada plano
+    const out = [];
+    if(!temState()) return out;
+    const mods = ['lift', 'run'].map(m => {
+      const mod = state.modules[m];
+      if(!mod) return null;
+      let dias = ((mod.plan && mod.plan.workouts) || []).map(w => +w.dayIdx).filter(Boolean);
+      if(!dias.length && mod.setup && Array.isArray(mod.setup.selectedDays)) dias = mod.setup.selectedDays.map(Number);
+      if(!dias.length) return null;
+      let start = 0;
+      try{ start = typeof planStartTs === 'function' ? planStartTs(mod) : 0; }catch(e){}
+      return { dias: new Set(dias), start: start ? E.dia0(start) : 0 };
+    }).filter(Boolean);
+    if(!mods.length) return out;
+    for(let d = E.dia0(ini); d < fim; d += E.DIA){
+      const dia = E.dia0(d + 3 * 3600000); // atravessa troca de horário
+      if(mods.some(m => m.dias.has(E.diaIdx(dia)) && dia >= m.start)) out.push(dia);
+    }
+    return out;
+  }
+  function sessoesPlanejadasMes(m, ini, fim){
+    const mod = temState() && state.modules[m];
+    if(!mod || !mod.plan) return 0;
+    const dias = new Set((mod.plan.workouts || []).map(w => +w.dayIdx).filter(Boolean));
+    let start = 0;
+    try{ start = typeof planStartTs === 'function' ? planStartTs(mod) : 0; }catch(e){}
+    let n = 0;
+    for(let d = E.dia0(ini); d < fim; d += E.DIA){
+      const dia = E.dia0(d + 3 * 3600000);
+      if(dias.has(E.diaIdx(dia)) && (!start || dia >= E.dia0(start))) n++;
+    }
+    return n;
+  }
+  function ctxMes(){
+    const ini = E.mesIniDe(Date.now()), fim = E.mesFimDe(Date.now());
+    let kmPlano = 0;
+    try{
+      const mod = state.modules.run;
+      const porSemana = ((mod && mod.plan && mod.plan.workouts) || [])
+        .reduce((s, w) => s + Math.max(0, +w.distance || +w.targetKm || 0), 0);
+      kmPlano = porSemana * ((fim - ini) / (7 * E.DIA));
+    }catch(e){}
+    return {
+      planejadosMes: diasPlanejados(ini, fim).length,
+      liftMes: sessoesPlanejadasMes('lift', ini, fim),
+      runMes: sessoesPlanejadasMes('run', ini, fim),
+      kmPlanoMes: kmPlano
+    };
+  }
+
+  // ---------- metas do mês: valores válidos, rotação e tetos ----------
+  try{
+    if(typeof DESAFIO_BASES !== 'undefined'){
+      const noMes = x => x.at >= E.mesIniDe(Date.now()) && x.at < E.mesFimDe(Date.now());
+      const val = {
+        dias: () => E.diasAtivosDe(sessValidas().filter(noMes)).size,
+        seq: () => E.melhorSequencia([...E.diasAtivosDe(sessValidas().filter(noMes))]).dias,
+        semanas: () => {
+          const planDias = new Set();
+          ['lift', 'run'].forEach(m => {
+            const mod = state.modules[m];
+            ((mod && mod.plan && mod.plan.workouts) || []).forEach(w => planDias.add(+w.dayIdx));
+          });
+          const precisa = Math.min(3, planDias.size || 3); // plano de 2x: semana forte = 2 dias
+          const porSem = {};
+          E.diasAtivosDe(sessValidas().filter(noMes)).forEach(d => {
+            const w = E.semanaIni(d); porSem[w] = (porSem[w] || 0) + 1;
+          });
+          return Object.values(porSem).filter(n => n >= precisa).length;
+        },
+        minutos: () => {
+          const porDia = {};
+          sessValidas().filter(noMes).forEach(x => {
+            const d = E.dia0(x.at);
+            porDia[d] = Math.min(240, (porDia[d] || 0) + Math.min(180, +x.duration || 0));
+          });
+          return Math.round(Object.values(porDia).reduce((s, n) => s + n, 0));
+        },
+        early: () => E.diasAtivosDe(sessValidas().filter(x => noMes(x) && new Date(x.at).getHours() < 7)).size,
+        mix: () => {
+          const s = sessValidas().filter(noMes);
+          const l = s.filter(x => E.tipoDe(x) === 'musculacao').length;
+          const r = s.filter(x => E.tipoDe(x) !== 'musculacao').length;
+          return Math.min(l, r);
+        },
+        lift: () => sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'musculacao').length,
+        series: () => {
+          const ini = E.mesIniDe(Date.now());
+          const porDiaEx = {}, porDia = {};
+          Object.entries((temState() && state.progress) || {}).forEach(([exId, arr]) => {
+            (arr || []).forEach(p => {
+              if(!p || +p.date < ini) return;
+              const validas = (p.sets || []).filter(s => (+s.reps || 0) > 0 || (+s.seg || 0) > 0).length;
+              if(!validas) return;
+              const k = E.dia0(p.date) + '|' + exId;
+              porDiaEx[k] = Math.max(porDiaEx[k] || 0, validas); // salvar de novo não soma
+            });
+          });
+          Object.entries(porDiaEx).forEach(([k, n]) => {
+            const d = k.split('|')[0];
+            porDia[d] = Math.min(40, (porDia[d] || 0) + n);
+          });
+          return Object.values(porDia).reduce((s, n) => s + n, 0);
+        },
+        variedade: () => {
+          const ini = E.mesIniDe(Date.now());
+          return Object.values((temState() && state.progress) || {})
+            .filter(arr => (arr || []).some(p => p && +p.date >= ini &&
+              (p.sets || []).some(s => (+s.reps || 0) > 0 || (+s.seg || 0) > 0))).length;
+        },
+        grupos: () => {
+          const set = new Set();
+          sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'musculacao')
+            .forEach(x => (x.parts || []).forEach(p => set.add(p)));
+          return set.size;
+        },
+        pernas: () => sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'musculacao' &&
+          (x.parts || []).some(p => ['Pernas', 'Glúteos', 'Panturrilha'].includes(p))).length,
+        km: () => +sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'corrida')
+          .reduce((s, x) => s + Math.min(100, +x.distance || 0), 0).toFixed(1),
+        cardio: () => sessValidas().filter(x => noMes(x) && E.tipoDe(x) !== 'musculacao').length,
+        longao: () => sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'corrida')
+          .reduce((m, x) => Math.max(m, +x.distance || 0), 0),
+        caminhada: () => +sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'caminhada')
+          .reduce((s, x) => s + Math.min(60, +x.distance || 0), 0).toFixed(1),
+        bike: () => +sessValidas().filter(x => noMes(x) && E.tipoDe(x) === 'bike')
+          .reduce((s, x) => s + Math.min(250, +x.distance || 0), 0).toFixed(1)
+      };
+      Object.keys(val).forEach(k => { if(DESAFIO_BASES[k]) DESAFIO_BASES[k].val = val[k]; });
+    }
+  }catch(e){ console.log('conquistas 35.7 (metas válidas):', e); }
+
+  if(typeof window.mkDesafio === 'function' && typeof DESAFIO_BASES !== 'undefined'){
+    const _mkOriginal = window.mkDesafio;
+    window.mkDesafio = function(baseId, nivel, fator){
+      const b = DESAFIO_BASES[baseId];
+      if(!b) return _mkOriginal.apply(this, arguments);
+      const idx = NIVEIS_DESAFIO.findIndex(n => n.id === nivel);
+      let escala = 1;
+      try{ escala = typeof cqEscalaBase === 'function' ? cqEscalaBase(baseId) : 1; }catch(e){}
+      const alvos = E.tiersMeta(baseId, b.tiers, Object.assign({ escala, fator: fator || 1 }, ctxMes()));
+      const alvo = alvos[idx];
+      return { id: baseId + '_' + nivel, base: baseId, nivel, emo: b.emo, cat: b.cat,
+        nome: b.nome + ' ' + NIVEIS_DESAFIO[idx].emo, desc: b.desc(alvo), alvo,
+        prog: () => [b.val(), alvo] };
+    };
+    try{ mkDesafio = window.mkDesafio; }catch(e){}
+  }
+  if(typeof window.desafiosDoMes === 'function' && typeof DESAFIO_BASES !== 'undefined'){
+    window.desafiosDoMes = function(){
+      const temLift = !!(temState() && state.modules.lift);
+      const temRun = !!(temState() && state.modules.run);
+      const bases = E.rotacaoMes(new Date().getMonth() + 1, temLift, temRun)
+        .filter(id => DESAFIO_BASES[id]);
+      let fator = 1;
+      try{ fator = typeof _fatorInicioMes === 'function' ? _fatorInicioMes() : 1; }catch(e){}
+      return bases.map(id => ({
+        base: id, destaque: true, info: DESAFIO_BASES[id],
+        niveis: NIVEIS_DESAFIO.map(n => window.mkDesafio(id, n.id, fator)),
+        proporcional: fator < 1 && !['prs', 'longao', 'grupos'].includes(id)
+      }));
+    };
+    try{ desafiosDoMes = window.desafiosDoMes; }catch(e){}
+  }
+
+  // ---------- eventos: meta com teto do plano + missões sem repetir ----------
+  try{
+    if(typeof EV_MESES !== 'undefined'){
+      const extras = [['cedo'], ['semanaCheia'], ['modalidades'], ['longa'], ['recorde'],
+        ['modalidades'], ['cedo'], ['recorde'], ['semanaCheia'], ['modalidades'], ['sequencia'], ['longa']];
+      EV_MESES.forEach((m, i) => { if(extras[i]) m.extra = extras[i].slice(); });
+    }
+  }catch(e){}
+  if(typeof window.metaDoEvento === 'function'){
+    const _meta = window.metaDoEvento;
+    window.metaDoEvento = function(e){
+      const base = _meta.apply(this, arguments);
+      try{
+        const reg = temState() && (state.eventos || {})[e.key];
+        if(reg && reg.alvo) return reg.alvo; // participação aberta: meta congelada, nunca muda
+        const planejados = diasPlanejados(e.ini, e.fim);
+        const ferias = planejados.filter(d => {
+          try{ return typeof isVacationDay === 'function' && isVacationDay(new Date(d + 12 * 3600000)); }
+          catch(err){ return false; }
+        }).length;
+        return E.metaEventoCap(base, {
+          diasPeriodo: Math.round((e.fim - e.ini) / E.DIA),
+          planejadosPeriodo: planejados.length, feriasPlanejados: ferias
+        });
+      }catch(err){ return base; }
+    };
+    try{ metaDoEvento = window.metaDoEvento; }catch(e){}
+  }
+
+  // ---------- constância: cálculo, guarda (só sobe) e histórico ----------
+  function constanciaDoMes(ref){
+    const ini = E.mesIniDe(ref), fim = E.mesFimDe(ref);
+    const planejados = diasPlanejados(ini, fim);
+    const ferias = planejados.filter(d => {
+      try{
+        return (typeof isVacationDay === 'function' && isVacationDay(new Date(d + 12 * 3600000))) ||
+               (typeof isBirthday === 'function' && isBirthday(new Date(d + 12 * 3600000)));
+      }catch(e){ return false; }
+    });
+    const pulados = ((temState() && state.skips) || []).map(s => s && s.at).filter(Boolean);
+    const ativos = [...E.diasAtivosDe(sessValidas(), ini, fim)];
+    return E.constancia({ planejados, ferias, pulados, ativos, mesIni: ini, mesFim: fim,
+      hoje: Math.min(Date.now(), fim - 1) });
+  }
+  function guardarConstancia(){
+    if(!temState() || !state.user) return false;
+    let mudou = false;
+    [Date.now(), E.mesIniDe(Date.now()) - 1].forEach(ref => { // mês atual + anterior (fecha o que faltou)
+      const c = constanciaDoMes(ref);
+      if(!c.nivel) return;
+      const r = E.mesclaConstancia(state.rc357Constancia, E.chaveMes(ref), c);
+      if(r.mudou){ state.rc357Constancia = r.mapa; mudou = true; }
+    });
+    if(mudou && typeof saveData === 'function') saveData();
+    return mudou;
+  }
+  const NOME_NIVEL = { bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro' };
+  function constanciaHTML(ref){
+    const c = constanciaDoMes(ref || Date.now());
+    const guardada = temState() && state.rc357Constancia && state.rc357Constancia[E.chaveMes(ref || Date.now())];
+    const nivel = guardada && (!c.nivel || ({ bronze:1, prata:2, ouro:3 })[guardada.nivel] > ({ bronze:1, prata:2, ouro:3 })[c.nivel])
+      ? guardada.nivel : c.nivel;
+    if(!c.tiers)
+      return `<div class="mt357e-const"><b>Medalha de constância</b>
+        <small>Com um plano de pelo menos 4 dias no mês, ela mede seus dias ativos contra o seu plano — descanso não conta contra.</small></div>`;
+    const degraus = ['bronze', 'prata', 'ouro'].map(n =>
+      `<span class="mt357e-deg ${nivel && ({ bronze:1, prata:2, ouro:3 })[nivel] >= ({ bronze:1, prata:2, ouro:3 })[n] ? 'on nv-' + n : ''}">${NOME_NIVEL[n]} ${c.tiers[n]}</span>`).join('');
+    const falta = c.proximo
+      ? (c.proximo.possivel
+          ? `Faltam <b>${c.proximo.falta}</b> ${c.proximo.falta === 1 ? 'dia ativo' : 'dias ativos'} para o ${NOME_NIVEL[c.proximo.nivel].toLowerCase()} (${c.restantes} ${c.restantes === 1 ? 'dia planejado restante' : 'dias planejados restantes'}).`
+          : `O ${NOME_NIVEL[c.proximo.nivel].toLowerCase()} não cabe mais neste mês — e tudo bem: o que você fez fica guardado e o próximo mês recomeça.`)
+      : 'Ouro garantido neste mês. Treino extra continua valendo pelo treino, não pela medalha.';
+    return `<div class="mt357e-const">
+      <div class="mt357e-const-t"><b>Medalha de constância do mês</b>
+      ${nivel ? `<span class="mt357e-nivel nv-${nivel}">${NOME_NIVEL[nivel]}</span>` : '<span class="mt357e-nivel">em curso</span>'}</div>
+      <small><b>${c.feitos}</b> de <b>${c.planejados}</b> dias planejados ativos (${c.pct}%)${c.feriasFora ? ` · ${c.feriasFora} ${c.feriasFora === 1 ? 'dia de férias fora' : 'dias de férias fora'} da conta` : ''}${c.pulosFora ? ` · ${c.pulosFora} ${c.pulosFora === 1 ? 'descanso escolhido fora' : 'descansos escolhidos fora'}` : ''}. Descanso do plano não entra, treino adaptado por dor conta igual e passar do plano não passa de 100%.</small>
+      <div class="mt357e-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.pct}"><i style="width:${c.pct}%"></i></div>
+      <div class="mt357e-degraus">${degraus}</div>
+      <small>${falta} Sem XP extra: o XP vem dos treinos e das metas do mês.</small>
+    </div>`;
+  }
+  window.mt357eCompartilharConstancia = function(){
+    try{
+      guardarConstancia();
+      const mk = E.chaveMes(Date.now());
+      const g = temState() && state.rc357Constancia && state.rc357Constancia[mk];
+      const c = constanciaDoMes(Date.now());
+      const nivel = (g && g.nivel) || c.nivel;
+      if(!nivel){ if(typeof toast === 'function') toast('A medalha de constância deste mês ainda está em curso.'); return; }
+      const mes = typeof monthName === 'function' ? monthName(mk) : mk;
+      if(typeof mtsAbrir === 'function'){
+        mtsAbrir({ tipo: 'desafio', kick: 'Medalha de constância', titulo: NOME_NIVEL[nivel] + ' · ' + mes,
+          desc: 'Dias ativos contra o meu plano, sem punir descanso.',
+          data: (g && g.em) || Date.now(),
+          medalha: typeof medalSvg === 'function' ? { svg: medalSvg('medal', '', '', nivel === 'ouro' ? 'especial' : nivel === 'prata' ? 'rara' : 'comum'), cor: '#f5c451' } : undefined,
+          hero: { v: String(c.feitos), u: c.feitos === 1 ? 'dia ativo' : 'dias ativos' },
+          nums: [{ l: 'Plano do mês', v: String(c.planejados), u: 'dias' }, { l: 'Constância', v: String(c.pct), u: '%' }],
+          texto: `Medalha de constância ${NOME_NIVEL[nivel].toLowerCase()} em ${mes} no MetaTreino` });
+      } else if(typeof shareTrophiesImage === 'function') shareTrophiesImage();
+    }catch(e){ console.log('conquistas 35.7 (compartilhar constância):', e); }
+  };
+
+  // ---------- reconstrução que só acrescenta ----------
+  function reconstruir(){
+    if(!temState() || !state.user) return [];
+    const ctx = ctxProgresso(), c = ctx.c;
+    const ev = [];
+    const add = (id, data) => { if(id) ev.push({ id, data: data || null }); };
+    if(c.melhorSeq >= 7) add('streak_7', c.melhorSeqFim);
+    if(c.melhorSeq >= 30) add('streak_30', c.melhorSeqFim);
+    if(ctx.ajustado.total >= 100) add('century', null);
+    if(c.diasDuplos > 0) add('double', null);
+    if(c.modalidades >= 3) add('versatile', null);
+    if(c.segundas >= 4) add('monday', null);
+    if(c.prDistEm) add('run_pr_distance', c.prDistEm);
+    const antes = { trophies: (state.trophies || []).slice(), trophyDates: Object.assign({}, state.trophyDates || {}) };
+    const r = E.mesclaConquistas(
+      { trophies: state.trophies || [], trophyDates: state.trophyDates || {}, conqRevogadas: state.conqRevogadas || {} }, ev);
+    const recentes = r.novas.filter(id => {
+      const d = r.trophyDates[id];
+      return d && Date.now() - d <= 7 * E.DIA && !(antes.trophies || []).includes(id);
+    });
+    // recentes celebram pelo caminho normal; antigas entram com a data real, sem fila de comemorações
+    state.trophies = r.trophies.filter(id => !recentes.includes(id));
+    state.trophyDates = r.trophyDates;
+    const datasRecentes = {};
+    recentes.forEach(id => { if(r.trophyDates[id]) datasRecentes[id] = r.trophyDates[id]; });
+    const antigas = r.novas.filter(id => !recentes.includes(id));
+    if(antigas.length){
+      state.trophyReconst = state.trophyReconst || {};
+      antigas.forEach(id => {
+        if(!state.trophyDates[id]) state.trophyDates[id] = Date.now();
+        state.trophyReconst[id] = { em: Date.now(), aprox: !ev.find(x => x.id === id && x.data), rc357: true };
+      });
+      if(typeof saveData === 'function') saveData();
+    }
+    recentes.forEach(id => {
+      try{ window.unlockTrophy(id); }catch(e){}
+      // a data que vale é a da evidência, não a de hoje
+      if(datasRecentes[id] && (!state.trophyDates[id] || datasRecentes[id] < state.trophyDates[id])){
+        state.trophyDates[id] = datasRecentes[id];
+        if(typeof saveData === 'function') saveData();
+      }
+    });
+    guardarConstancia();
+    return r.novas;
+  }
+
+  // ---------- telas ----------
+  function proximasHTML(){
+    if(typeof TROPHIES === 'undefined') return '';
+    const ctx = ctxProgresso();
+    const progressos = {};
+    TROPHIES.forEach(t => { const p = E.progressoConquista(t.id, ctx); if(p) progressos[t.id] = p; });
+    const lista = E.proximas(TROPHIES, state.trophies || [], progressos, relevante, 3);
+    if(!lista.length) return '';
+    const fmt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR');
+    return `<section class="mt357e-prox" aria-label="Próximas conquistas alcançáveis">
+      <div class="cq-sec-t">Próximas alcançáveis</div>
+      ${lista.map(x => {
+        const t = TROPHIES.find(y => y.id === x.id) || {};
+        let xp = '';
+        try{ xp = typeof cqXpDe === 'function' ? ` · +${cqXpDe(t)} XP` : ''; }catch(e){}
+        const falta = x.falta <= 0 ? 'libera no próximo registro'
+          : `faltam ${fmt(Math.ceil(x.falta * 10) / 10)} ${esc(x.unidade)}`;
+        return `<button type="button" class="mt357e-prox-l" onclick="openTrophyDetail('${x.id}')">
+          <span class="mt357e-prox-ico" aria-hidden="true">${typeof trophyIco === 'function' ? trophyIco(t, true) : ''}</span>
+          <span class="mt357e-prox-tx"><b>${esc(x.nome)}</b><small>${fmt(x.atual)} de ${fmt(x.alvo)} ${esc(x.unidade)} · ${falta}${xp}</small>
+          <span class="mt357e-barra"><i style="width:${Math.round(Math.min(1, x.pct) * 100)}%"></i></span></span>
+          <span aria-hidden="true">›</span></button>`;
+      }).join('')}
+    </section>`;
+  }
+  let filtroCat = 'todas';
+  const GRUPOS_FILTRO = {
+    musculacao: ['Musculação', 'Calistenia'],
+    corrida: ['Corrida', 'Caminhada', 'Bike', 'Híbrido'],
+    constancia: ['Consistência', 'Gerais', 'Corpo'],
+    comunidade: ['Treinando juntos'],
+    secretas: ['Secretas']
+  };
+  function aplicarFiltroCat(){
+    document.querySelectorAll('#cq-grade-box .cq-grupo').forEach(g => {
+      const titulo = ((g.querySelector('.cq-grupo-t') || {}).textContent || '').replace(/\d+\/\d+.*$/, '').trim();
+      const mostra = filtroCat === 'todas' || (GRUPOS_FILTRO[filtroCat] || []).includes(titulo);
+      g.style.display = mostra ? '' : 'none';
+    });
+    document.querySelectorAll('#mt357e-filtros button').forEach(b => {
+      const on = b.dataset.f === filtroCat;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+  }
+  window.mt357eFiltrar = function(f){ filtroCat = f; aplicarFiltroCat(); };
+  if(typeof window.cqFiltrar === 'function'){
+    const _filtrar = window.cqFiltrar;
+    window.cqFiltrar = function(){ const r = _filtrar.apply(this, arguments); aplicarFiltroCat(); return r; };
+    try{ cqFiltrar = window.cqFiltrar; }catch(e){}
+  }
+
+  function injetarConquistas(){
+    const mi = document.getElementById('modal-inner');
+    if(!mi || !mi.querySelector('.cq-filtros')) return;
+    if(!mi.querySelector('.mt357e-prox')){
+      const html = proximasHTML();
+      const filtros = mi.querySelector('.cq-filtros');
+      if(html && filtros) filtros.insertAdjacentHTML('beforebegin', html);
+    }
+    if(!mi.querySelector('#mt357e-filtros')){
+      const filtros = mi.querySelector('.cq-filtros');
+      if(filtros) filtros.insertAdjacentHTML('afterend',
+        `<div class="cq-filtros mt357e-filtros" id="mt357e-filtros" role="group" aria-label="Filtrar por área">${
+          E.FILTROS.map(([f, l]) => `<button type="button" data-f="${f}" class="filter-chip ${filtroCat === f ? 'on' : ''}" aria-pressed="${filtroCat === f}" onclick="mt357eFiltrar('${f}')">${l}</button>`).join('')
+        }</div>`);
+    }
+    aplicarFiltroCat();
+  }
+  function injetarMensal(){
+    const mi = document.getElementById('modal-inner');
+    if(!mi || mi.querySelector('.mt357e-mensal')) return;
+    // só na tela das metas do mês (tem o selo/degraus), não em qualquer modal
+    if(!/degraus|bronze, prata e ouro/i.test(mi.textContent || '')) return;
+    guardarConstancia();
+    let proxTxt = '';
+    try{
+      const proxMes = new Date(); proxMes.setMonth(proxMes.getMonth() + 1);
+      const tema = typeof mesTema === 'function' ? mesTema(E.chaveMes(proxMes.getTime())) : null;
+      const bases = E.rotacaoMes(proxMes.getMonth() + 1, !!(state.modules.lift), !!(state.modules.run));
+      const nomes = bases.map(b => (DESAFIO_BASES[b] || {}).nome).filter(Boolean);
+      if(tema) proxTxt = `<small>Próximo mês: <b>${esc(tema.nome)}</b> — ${esc(nomes.join(' · '))}. A rotação muda as tarefas, não só o nome.</small>`;
+    }catch(e){}
+    const bloco = `<div class="mt357e-mensal">${constanciaHTML()}
+      <small>Degraus deste mês: bronze +${XP_META.bronze} XP · prata +${XP_META.prata} XP · ouro +${XP_META.ouro} XP · selo (6 degraus) +${XP_SELO} XP. Alvos com teto pelo seu plano; o que já foi ganho fica ganho.</small>
+      ${proxTxt}</div>`;
+    const rolagem = mi.querySelector('[style*="overflow-y"]') || mi.firstElementChild;
+    if(rolagem) rolagem.insertAdjacentHTML('beforebegin', bloco);
+  }
+  function injetarMedalhas(){
+    const mi = document.getElementById('modal-inner');
+    if(!mi || mi.querySelector('.mt357e-hist') || !/Medalhas e metas/.test(mi.textContent || '')) return;
+    guardarConstancia();
+    const mapa = (temState() && state.rc357Constancia) || {};
+    const meses = Object.keys(mapa).sort().reverse();
+    const linhas = meses.map(mk => {
+      const g = mapa[mk];
+      const nome = typeof monthName === 'function' ? monthName(mk) : mk;
+      const data = g.em ? new Date(g.em).toLocaleDateString('pt-BR') : '';
+      return `<div class="mt357e-hist-l"><span class="mt357e-nivel nv-${esc(g.nivel)}">${esc(NOME_NIVEL[g.nivel] || g.nivel)}</span>
+        <span class="mt357e-hist-tx"><b>${esc(nome)}</b><small>${g.feitos} de ${g.planejados} dias planejados ativos${data ? ' · nível alcançado em ' + data : ''}</small></span></div>`;
+    }).join('');
+    const bloco = `<div class="mt357e-hist">
+      <div class="mt-sec" style="margin-top:4px">Constância mensal</div>
+      <p class="md-p">Uma medalha por mês, pelos dias ativos contra o seu plano. Sem XP extra e sem punir descanso, dor ou férias.</p>
+      ${linhas || '<div class="card md-vazio">Nenhuma medalha de constância ainda — a deste mês está em <b>Desafios</b>.</div>'}
+      ${constanciaHTML()}
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt357eCompartilharConstancia()">Compartilhar medalha de constância</button>
+    </div>`;
+    const rolagem = mi.querySelector('[style*="overflow-y"]');
+    if(rolagem) rolagem.insertAdjacentHTML('afterbegin', bloco);
+  }
+  function injetarDesafios(){
+    const root = document.getElementById('chal-root');
+    if(!root) return;
+    guardarConstancia();
+    if(!root.querySelector('.mt357e-const')){
+      const metas = [...root.querySelectorAll('.chal-linha')].find(b => /Metas do mês/.test(b.textContent || ''));
+      if(metas) metas.insertAdjacentHTML('beforebegin', constanciaHTML());
+    }
+    // recompensa do evento com o XP que já existia + missões opcionais
+    const recomp = root.querySelector('.chal-recomp, .ev-medal');
+    if(recomp && !recomp.querySelector('.mt357e-xp')){
+      const alvo = recomp.querySelector('.mt-muted') || recomp;
+      alvo.insertAdjacentHTML('beforeend',
+        ` <span class="mt357e-xp">+${XP_EVENTO} XP ao concluir.</span>`);
+    }
+    root.querySelectorAll('.ev-mission').forEach(m => {
+      const small = m.querySelector('.ev-mt small');
+      if(small && !/opcional/i.test(small.textContent) && !m.classList.contains('ok'))
+        small.insertAdjacentHTML('beforeend', ' <span class="mt357e-opc">(missão opcional — a medalha é pelos dias ativos)</span>');
+    });
+    // próximo evento: período, meta prevista e recompensa
+    try{
+      const prox = typeof proximoEvento === 'function' ? proximoEvento() : null;
+      const minis = [...root.querySelectorAll('.ev-mini')];
+      const mini = prox && minis.find(x => (x.textContent || '').includes(prox.nome));
+      if(prox && mini && !mini.querySelector('.mt357e-prox-ev')){
+        const periodo = typeof mtPeriodo === 'function' ? mtPeriodo(prox) : '';
+        let meta = '';
+        try{ meta = window.metaDoEvento(prox); }catch(e){}
+        const tx = mini.querySelector('.mt-muted') || mini;
+        tx.insertAdjacentHTML('beforeend',
+          `<span class="mt357e-prox-ev"> · ${esc(periodo)}${meta ? ` · meta prevista de ${meta} dias ativos (pelo seu plano)` : ''} · medalha exclusiva +${XP_EVENTO} XP</span>`);
+      }
+    }catch(e){}
+  }
+
+  if(typeof mtGancho === 'function'){
+    try{ mtGancho('openTrophies', { depois(){ injetarConquistas(); } }); }catch(e){}
+    try{ mtGancho('openMonthly', { depois(){ injetarMensal(); } }); }catch(e){}
+    try{ mtGancho('openMedals', { depois(){ injetarMedalhas(); } }); }catch(e){}
+    try{ mtGancho('renderChallenges', { depois(){ setTimeout(injetarDesafios, 0); } }); }catch(e){}
+    try{ mtGancho('checkTrophies', { depois(){ reconstruir(); } }); }catch(e){}
+    try{ mtGancho('checkMonthly', { depois(){ guardarConstancia(); } }); }catch(e){}
+  }
+  window.MT357E = E;
+  window.mt357eConstancia = constanciaDoMes;
+  window.mt357eReconstruir = reconstruir;
+  window.mt357eProximas = proximasHTML;
+
+  if(!document.getElementById('mt357e-css')){
+    const s = document.createElement('style');
+    s.id = 'mt357e-css';
+    s.textContent = `
+.mt357e-prox{margin:12px 0 4px}
+.mt357e-prox-l{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 12px;margin-top:8px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mt357e-prox-ico{display:flex;flex:none}.mt357e-prox-ico .tbadge{width:36px;height:36px}
+.mt357e-prox-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mt357e-prox-tx b{font-size:14px}.mt357e-prox-tx small{font-size:12px;color:var(--text-dim);line-height:1.4}
+.mt357e-barra{display:block;height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:4px}
+.mt357e-barra i{display:block;height:100%;background:var(--primary);border-radius:99px}
+.mt357e-filtros{flex-wrap:wrap;margin-top:8px}
+.mt357e-filtros .filter-chip{min-height:40px}
+.mt357e-const{margin:10px 0;padding:12px 14px;border-radius:var(--radius-card,16px);border:1px solid var(--border);background:var(--surface)}
+.mt357e-const b{font-size:14px}
+.mt357e-const small{display:block;margin-top:4px;font-size:12px;line-height:1.5;color:var(--text-dim)}
+.mt357e-const-t{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.mt357e-nivel{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:99px;border:1px solid var(--border-strong,var(--border));font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text-dim)}
+.mt357e-nivel.nv-bronze{background:#c98a52;border-color:#c98a52;color:#1a1208}
+.mt357e-nivel.nv-prata{background:#c9ced6;border-color:#c9ced6;color:#1a1208}
+.mt357e-nivel.nv-ouro{background:#f2c14e;border-color:#f2c14e;color:#1a1208}
+.mt357e-degraus{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mt357e-deg{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;border:1px solid var(--border);color:var(--text-mute)}
+.mt357e-deg.on.nv-bronze{background:#c98a52;border-color:#c98a52;color:#1a1208}
+.mt357e-deg.on.nv-prata{background:#c9ced6;border-color:#c9ced6;color:#1a1208}
+.mt357e-deg.on.nv-ouro{background:#f2c14e;border-color:#f2c14e;color:#1a1208}
+.mt357e-mensal{margin:12px 0 4px}
+.mt357e-mensal>small{display:block;margin-top:6px;font-size:12px;line-height:1.5;color:var(--text-dim)}
+.mt357e-hist{margin-bottom:12px}
+.mt357e-hist-l{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px dashed var(--border)}
+.mt357e-hist-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.mt357e-hist-tx b{font-size:13.5px}.mt357e-hist-tx small{font-size:11.5px;color:var(--text-mute);line-height:1.4}
+.mt357e-xp{font-weight:700;color:var(--primary-2,var(--primary))}
+.mt357e-opc{color:var(--text-mute)}
+@media (max-width:360px){.mt357e-prox-l{padding:10px}.mt357e-const{padding:11px 12px}}`;
+    document.head.appendChild(s);
+  }
 })();

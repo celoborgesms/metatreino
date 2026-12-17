@@ -3227,6 +3227,23 @@ html.mt-desk body{padding-bottom:0}
 .mt355-video-diag{border:1px solid var(--border);border-radius:1rem;padding:.8rem .9rem;margin:.7rem 0;background:var(--surface);line-height:1.5}
 .mt355-video-diag p{margin:.4rem 0}
 @media (max-width:340px){.mt355-atalhos-grade{grid-template-columns:1fr}}
+/* RC 35.6 — correções do aparelho */
+/* Personalizar discreto: texto sublinhado, toque suficiente, sem pílula */
+#home-personalizar.mt354-personalizar,#perf-personalizar.mt354-personalizar{margin:.4rem 0 .2rem}
+.mt354-personalizar-bt,.mt354-personalizar a{min-height:2.5rem;padding:.45rem .6rem;border:0;border-radius:0;background:transparent;color:var(--text-mute)!important;font-size:.8rem;font-weight:600;text-decoration:underline dotted!important;text-underline-offset:4px;cursor:pointer}
+.mt354-personalizar small{margin-top:0;font-size:.72rem}
+/* diagnóstico de vídeos em largura total (era espremido na grade da chave) */
+.mt34-adm-chave .mt355-video-diag{grid-column:1/-1;width:100%;box-sizing:border-box}
+.mt355-video-diag{width:100%;box-sizing:border-box;overflow-wrap:break-word}
+.mt355-video-diag .btn{width:100%;min-height:2.75rem;white-space:normal}
+/* Encerrar sessão discreto, sem competir com Continuar/Pausar */
+.trc .mt356-encerrar{color:var(--danger,#e5484d);border-color:transparent;background:transparent;text-decoration:underline dotted;text-underline-offset:3px}
+/* menos piscada */
+html.mt356-sem-anim .screen.active{animation:none!important}
+@media (prefers-reduced-motion:reduce){.screen.active{animation:none!important}}
+.mt356-cargas{line-height:1.6;color:var(--text-dim);font-size:.95rem}
+/* pill compacta Ver execução no cabeçalho do registro */
+.mt356-video-bt{display:inline-flex;align-items:center;min-height:2.25rem;margin:.35rem 0 .15rem .5rem;padding:.3rem .8rem;border:1px solid var(--border);border-radius:99px;background:transparent;color:var(--text);font:inherit;font-size:.82rem;font-weight:800;cursor:pointer;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -4147,7 +4164,7 @@ html.mt-desk body{padding-bottom:0}
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.5</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.7</span>
     </div>
   </div>
 </div>
@@ -4245,8 +4262,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.35.5"></script>
-<script src="./app-plus.js?v=2027-rc.35.5"></script>
+<script src="./app.js?v=2027-rc.35.7"></script>
+<script src="./app-plus.js?v=2027-rc.35.7"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
