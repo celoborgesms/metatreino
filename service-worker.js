@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.35.8';
+const APP_VERSION = '2027-rc.35.10';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -71,18 +71,29 @@ self.addEventListener('notificationclick', (e) => {
     }));
     return;
   }
+  // RC 35.9: tocar na notificação abre o lugar certo (treino, comunidade
+  // ou conquistas), não só a raiz. Destino vem em data.destino.
+  const destino = ['treino', 'comunidade', 'conquistas'].includes(dados.destino)
+    ? dados.destino : '';
+  const urlDestino = destino
+    ? (() => { const u = new URL('./', self.registration.scope);
+        u.searchParams.set('mt359', destino); return u.href; })()
+    : raiz;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
       for (const c of lista) {
         try {
           const u = new URL(c.url);
           if (u.origin !== self.location.origin) continue;
-          // janela presa em /conheca não é o app: leva para a raiz antes de focar
-          if (/^\/conheca(\/|$)/.test(u.pathname)) return c.navigate(raiz).then((j) => (j || c).focus());
+          // janela presa em /conheca não é o app: leva ao destino antes de focar
+          if (/^\/conheca(\/|$)/.test(u.pathname)) return c.navigate(urlDestino).then((j) => (j || c).focus());
+          if (destino) {
+            try { c.postMessage({ type: 'mt359-abrir', destino }); } catch (err) {}
+          }
           return c.focus();
         } catch (err) { /* cliente estranho: tenta o próximo */ }
       }
-      return self.clients.openWindow(raiz);
+      return self.clients.openWindow(urlDestino);
     })
   );
 });

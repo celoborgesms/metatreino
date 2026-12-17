@@ -3348,6 +3348,70 @@ html.mt356-sem-anim .screen.active{animation:none!important}
 }
 .mt358-toast-inline{margin:0 0 .8rem;padding:.7rem .85rem;border:1px solid var(--primary);border-radius:.85rem;background:var(--surface);color:var(--text);font-size:.9rem;font-weight:700;line-height:1.45;overflow-wrap:break-word}
 body:has(#modal-back.on) #toast-wrap,html.mt358-sheet-aberta #toast-wrap{display:none!important}
+/* RC 35.9: ficha antiga fora do registro; registro só com séries */
+.mt359-registro h3{margin-bottom:.35rem;overflow-wrap:break-word}
+.mt359-corpo{display:flex;flex-direction:column;align-items:center;gap:.25rem;margin:.6rem 0 .2rem;min-width:0}
+.mt359-corpo .mm-svg{height:11rem;width:auto;max-width:100%;display:block}
+.mt359-corpo .mm-sil,.mt359-corpo .mm-ext,.mt359-corpo .mm-est{fill:var(--surface-2);stroke:var(--border);stroke-width:.9}
+.mt359-corpo .mm-cab{fill:var(--surface-2);stroke:var(--border);stroke-width:.8}
+.mt359-corpo .mm-lin{fill:none;stroke:var(--border);stroke-width:.6}
+.mt359-corpo .mm-m{fill:var(--surface-2);stroke:var(--border);stroke-width:.8}
+.mt359-corpo small{color:var(--text-mute);font-size:.75rem;text-align:center;overflow-wrap:break-word}
+/* RC 35.9: central e configurações de notificações, sem pilha */
+.mt359-folha{min-width:0}
+.mt359-folha h3{margin:.15rem 0 .6rem;overflow-wrap:break-word}
+.mt359-kicker{font-size:.6875rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-mute)}
+.mt359-grupo{margin:.8rem 0 .2rem;font-size:.75rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+.mt359-aviso{padding:.8rem 0;border-bottom:1px solid var(--border);min-width:0}
+.mt359-aviso:last-of-type{border-bottom:0}
+.mt359-aviso b,.mt359-aviso p{overflow-wrap:break-word}
+.mt359-aviso p{margin:.3rem 0 .6rem;color:var(--text-dim);line-height:1.45}
+.mt359-acoes{display:flex;gap:.5rem;flex-wrap:wrap}
+.mt359-acoes .btn{flex:1 1 9rem;min-height:2.75rem;white-space:normal;overflow-wrap:break-word}
+.mt359-vazio,.mt359-nota{color:var(--text-dim);line-height:1.5;overflow-wrap:break-word}
+.mt359-switch{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;min-height:3.5rem;padding:.7rem 0;border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mt359-switch span{min-width:0}
+.mt359-switch b,.mt359-switch small{display:block;overflow-wrap:break-word}
+.mt359-switch small{color:var(--text-mute);font-size:.78rem;margin-top:.15rem;line-height:1.4}
+.mt359-switch i{flex:0 0 auto;width:2.6rem;height:1.45rem;border-radius:99px;background:var(--border);position:relative}
+.mt359-switch i::after{content:"";position:absolute;top:.18rem;left:.18rem;width:1.1rem;height:1.1rem;border-radius:50%;background:var(--surface,#fff);transition:transform .18s}
+.mt359-switch.on i{background:var(--primary)}
+.mt359-switch.on i::after{transform:translateX(1.14rem)}
+/* RC 35.9: barra inferior sólida em todos os temas — nada vaza por trás.
+   A 35.8 usou var(--surface), que é translúcido na maioria dos temas.
+   --bg-2 é cor cheia em todos os 11 temas; barra colada embaixo, sem blur,
+   com área segura inferior. Desktop (mt-desk) mantém a barra lateral. */
+html:not(.mt-desk) .tabbar{left:0!important;right:0!important;bottom:0!important;max-width:none!important;margin:0!important;
+  background:var(--bg-2)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;opacity:1!important;
+  border:0!important;border-top:1px solid var(--border-strong)!important;border-radius:0!important;
+  box-shadow:0 -6px 24px rgba(0,0,0,.28)!important;
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom))!important}
+html.tema-claro:not(.mt-desk) .tabbar{box-shadow:0 -6px 24px rgba(15,23,42,.14)!important}
+html:not(.mt-desk) .tab-dot{box-shadow:0 0 0 2px var(--bg-2)}
+/* RC 35.10: cartão e registro de musculação nas medidas da RC29.1.
+   Principal ocupa a linha; secundários dividem a de baixo por igual.
+   Neutraliza só os tamanhos ampliados da 35.8 neste fluxo. */
+#scr-sessions .mt3510-ex{min-width:0}
+#scr-sessions .mt3510-ex .ex-name{overflow-wrap:break-word}
+#scr-sessions .mt3510-ex .ex-desc{overflow-wrap:anywhere}
+#scr-sessions .mt3510-ex .ex-acoes{display:flex!important;flex-wrap:wrap;gap:6px;margin-top:8px!important}
+#scr-sessions .mt3510-ex .ex-acoes>:not(.ex-sec){flex:1 1 100%}
+#scr-sessions .mt3510-ex .ex-acoes>.ex-sec{flex:1 1 0}
+#scr-sessions .mt3510-ex .ex-acoes .btn{min-width:0;min-height:0;padding:8px 6px!important;font-size:12.5px!important;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;justify-content:center;text-align:center}
+@media (max-width:374px){
+  #scr-sessions .mt3510-ex .ex-acoes{gap:4px}
+  #scr-sessions .mt3510-ex .ex-acoes .ex-sec{font-size:11.5px!important;padding:8px 1px!important;letter-spacing:-.01em}
+}
+.mt3510-registro h3{margin-bottom:10px;overflow-wrap:break-word}
+.mt3510-registro .set-row{grid-template-columns:34px 1fr 1fr 40px 34px;gap:8px;padding:8px 0}
+.mt3510-registro .set-row.sem-peso{grid-template-columns:34px 1fr 40px 34px}
+.mt3510-registro .set-in{min-height:0;padding:10px 12px;font-size:14px;border-radius:10px;min-width:0}
+.mt3510-registro .set-ok,.mt3510-registro .set-x{height:36px;min-height:36px;border-radius:10px}
+@media (max-width:360px){
+  .mt3510-registro .set-row{gap:6px;grid-template-columns:30px 1fr 1fr 38px 32px}
+  .mt3510-registro .set-row.sem-peso{grid-template-columns:30px 1fr 38px 32px}
+  .mt3510-registro .set-row .set-num{width:30px;height:30px}
+}
 </style>
 </head>
 <body>
@@ -4268,7 +4332,7 @@ body:has(#modal-back.on) #toast-wrap,html.mt358-sheet-aberta #toast-wrap{display
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:11.5px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.8</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 35.10</span>
     </div>
   </div>
 </div>
@@ -4366,8 +4430,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.35.8"></script>
-<script src="./app-plus.js?v=2027-rc.35.8"></script>
+<script src="./app.js?v=2027-rc.35.10"></script>
+<script src="./app-plus.js?v=2027-rc.35.10"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
