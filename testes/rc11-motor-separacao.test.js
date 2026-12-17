@@ -17,7 +17,7 @@ assert(!/function mtMotor\s*\(/.test(legacy), 'mtMotor ainda duplicado no legado
 assert(!/function mtMotorRpe\s*\(/.test(legacy), 'mtMotorRpe ainda duplicado no legado');
 assert(!/MA_ANSWERS|MA_SUGGESTIONS|MA_KEYS_PREMIUM|maInterpret|maNudge|openAssistant/.test(motor),
   'ponte de conversa antiga permaneceu no módulo do motor');
-for(const consumer of ['999999-rc352-prontidao-assistente-treino.js','999999-rc353-treinador-silencioso.js','999999-rc355-graficos-perfil-semana-videos.js']){
+for(const consumer of ['993-rc20-assistente-proativo.js','999999-rc352-prontidao-assistente-treino.js','999999-rc355-graficos-perfil-semana-videos.js']){
   const src = fs.readFileSync(path.join(parts, consumer), 'utf8');
   assert(/mtMotor/.test(src), 'consumidor esperado não localizado: ' + consumer);
 }
