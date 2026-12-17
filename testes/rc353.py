@@ -152,10 +152,17 @@ async def main():
 
         print('[Configurações/ajuda sem persona/chat]')
         await js(pg, "goTab('profile'); renderProfile(); pfVista('cfg'); cfgIr('assistente', true); 1", 1400)
-        perfil = await js(pg, """(() => { const t=document.body.innerText; return {
-          avisos:/Avisos do treino/.test(t), persona:/Personalidade e iniciativa|Meta Assistente/.test(t),
-          fab:!!document.getElementById('ma-fab')}; })()""")
-        conf('perfil/configuração neutros', perfil and perfil['avisos'] and not perfil['persona'] and not perfil['fab'], perfil)
+        # RC35.12: a categoria tem nome único; a limpeza periódica não pode alternar o rótulo.
+        await pg.wait_for_timeout(5500)
+        perfil = await js(pg, """(() => { const t=document.body.innerText;
+          const item=document.querySelector('#cfg-menu [data-k="assistente"] .cfg-txt');
+          const titulo=document.getElementById('cfg-titulo');
+          return { avisos:/Notificações/.test(t), rotulo:item ? item.innerText : '',
+            titulo:titulo ? titulo.textContent : '', persona:/Personalidade e iniciativa|Meta Assistente/.test(t),
+            fab:!!document.getElementById('ma-fab')}; })()""")
+        conf('perfil/configuração com rótulo estável', perfil && perfil['avisos']
+             and /Notificações/.test(perfil['rotulo']) and /Notificações/.test(perfil['titulo'])
+             and not perfil['persona'] and not perfil['fab'], perfil)
         await js(pg, "mt353ConfigAvisos(); 1", 700)
         cfg = await js(pg, "document.getElementById('modal-inner').innerText")
         conf('configuração de avisos sem persona', 'Avisos do treino' in cfg and 'sem conversa escrita' in cfg
