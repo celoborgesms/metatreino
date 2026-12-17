@@ -25353,7 +25353,6 @@ html.mt-anim-pausa #anonovo-orn *{animation-play-state:paused!important}
   document.head.appendChild(s); })();
 try{ mtAnoNovoEnfeites(); }catch(e){}
 Object.assign(window, { anoDaVirada, mtAnoNovoEnfeites, temporadaAtual, anoNovoTemporada, temaSazonal });
-// =====================================================================
 // RC 11 — Motor de orientações (local, determinístico, sem API), isolado do chat legado.
 // ---------------------------------------------------------------------
 // Não é uma IA de conversa: são regras explícitas e contas simples sobre os registros do aluno.
@@ -25597,6 +25596,7 @@ function mtMotorHojeHome(){
 (function(){ if(document.getElementById('mot-css')) return; const st = document.createElement('style'); st.id = 'mot-css';
   st.textContent = '.smart-por{display:block;margin-top:6px;font-size:12px;color:var(--text-mute);line-height:1.4}'; document.head.appendChild(st); })();
 Object.assign(window, { mtMotor, mtMotorRpe, mtExtrasEntre, mtMotorCorrida, mtMotorHTML, mtMotorHojeHome, respostaRecuperacao });
+// =====================================================================
 // =====================================================================
 // 95. RC 18 — Etapa 1: correções críticas
 // ---------------------------------------------------------------------
