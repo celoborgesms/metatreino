@@ -153,6 +153,7 @@ async def main():
         print('[Configurações/ajuda sem persona/chat]')
         await js(pg, "goTab('profile'); renderProfile(); pfVista('cfg'); cfgIr('assistente', true); 1", 1400)
         # RC35.12: avança o relógio virtual e amostra durante os dois intervalos (2,5 s e 5 s).
+        await pg.clock.run_for(2000)  # deixa a primeira normalização RC35.3 acontecer
         rotulos = []
         for _ in range(6):
           rotulos.append(await js(pg, """(() => {
