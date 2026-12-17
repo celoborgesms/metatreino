@@ -34,12 +34,14 @@ async def main():
 
         print('[Item 3: prontidão refeita + prints antes/depois]')
         pront = await js(pg, """(()=>{const c=document.getElementById('home-pront'); if(!c) return null;
-          const cab=c.querySelector('.mt352-pront-cab'), tit=c.querySelector('.mt352-pront-titulos b'), niv=c.querySelector('.mt352-pront-selo')||tit;
-          return {grid: cab&&getComputedStyle(cab).display, titulo: tit&&tit.textContent, nivel: niv&&niv.textContent,
-                  conversar: c.innerText.includes('Conversar sobre hoje') && !c.querySelector('.mt33-pront-btn'), carga: c.innerText.includes('Carga da semana'),
+          const tit=c.querySelector('.mt358-pront-tit b, .mt352-pront-titulos b');
+          const botoes=[...c.querySelectorAll('button')].map(b=>b.textContent.trim());
+          return {titulo: tit&&tit.textContent, botoes,
+                  compacta: botoes.length===2 && botoes[0]==='Ajustar hoje' && botoes[1]==='Entendi',
+                  semPilha: !/Como esta leitura é feita|Carga da semana|Estou cansado|Resumo da semana/.test(c.innerText),
                   txt: c.innerText.slice(0,240)};})()""")
-        conf('card em grid com título de nível (RC35.2 sem selo duplicado)', pront and pront['grid'] == 'grid' and pront['nivel'], pront)
-        conf('botão Conversar e Carga da semana preservados', pront and pront['conversar'] and pront['carga'], pront)
+        conf('prontidão compacta com título (RC35.8)', pront and pront['titulo'] and pront['compacta'], pront)
+        conf('funções da prontidão fora da pilha permanente', pront and pront['semPilha'], pront)
         # prints antes/depois: mesmo conteúdo, 360px, fonte ampliada (125%)
         await pg.set_viewport_size({'width':360,'height':800}); await pg.clock.run_for(400)
         await js(pg, """(()=>{ document.documentElement.style.fontSize='20px';
@@ -152,6 +154,7 @@ async def main():
              ficha2 and 'Buscar vídeo no YouTube' in ficha2, ficha2)
         await pg.wait_for_timeout(400); await pg.screenshot(path=SHOTS + '/rc34-ficha-sem-video.png')
         await js(pg, "closeModal(); state.user.isAdmin=true; openVideoAdmin(); 1", 2500)
+        await pg.wait_for_timeout(700); await pg.clock.run_for(1000)
         adm = await js(pg, """(()=>({busca:!!document.getElementById('mt34-adm-busca'),
           sem:!!document.getElementById('mt34-adm-sem'),
           conta:(document.getElementById('mt34-adm-conta')||{}).textContent,

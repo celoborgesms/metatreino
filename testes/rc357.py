@@ -38,7 +38,7 @@ async def main():
         for _ in range(3):
             await pg.evaluate("try{closeAwards()}catch(e){}; try{closeModal()}catch(e){}; 1")
             await pg.clock.run_for(300)
-        conf('versao 35.7', await pg.evaluate("APP_VERSION") == '2027-rc.35.7')
+        conf('versao 35.8 sobre 35.7', await pg.evaluate("APP_VERSION") == '2027-rc.35.8')
         conf('camadas 35.7 presentes', await pg.evaluate(
             "!!(window.MT357A && window.MT357B && window.MT357C && window.MT357D && window.MT357E)"))
 

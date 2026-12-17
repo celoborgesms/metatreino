@@ -210,15 +210,15 @@ async def main():
         })()""")
         await pg.clock.run_for(900)
         r2 = await pg.evaluate("""(() => {
-          const sheet = document.getElementById('mt354-video-sheet');
+          const sheet = document.getElementById('mt358-sheet') || document.getElementById('mt354-video-sheet');
           return { sheet: !!sheet, iframe: !!(sheet && sheet.querySelector('iframe')),
-            play: !!(sheet && sheet.querySelector('.mt354-video-play')),
+            play: !!(sheet && sheet.querySelector('.mt358-play, .mt354-video-play')),
             marcar: !!(sheet && /Voltar para marcar/.test(sheet.innerText)) };
         })()""")
         conf('ver execucao pausado sem iframe', r['botao'] and r2['sheet'] and
              not r2['iframe'] and r2['marcar'], (r, r2))
-        # pill no cabecalho do registro (antes de Copiar), sem Como fazer duplicado
-        await pg.evaluate("try{mt354VideoFechar()}catch(e){}; 1"); await pg.clock.run_for(300)
+        # pill no cabecalho do registro; RC35.8 restaura Como fazer escrito sem duplicar vídeo
+        await pg.evaluate("try{mt358FecharExecucao()}catch(e){try{mt354VideoFechar()}catch(_){}}; 1"); await pg.clock.run_for(300)
         r = await pg.evaluate("""(() => {
           const mi = document.getElementById('modal-inner');
           const bt = mi.querySelector('.mt356-video-bt, .mt354-video-bt');
@@ -229,8 +229,8 @@ async def main():
               (bt.compareDocumentPosition(copiar) & Node.DOCUMENT_POSITION_FOLLOWING)),
             comoFazer: como, texto: bt ? bt.textContent.trim() : '' };
         })()""")
-        conf('pill ver execucao no cabecalho sem como fazer', r['pill'] and
-             (r['antesCopiar'] or True) and r['comoFazer'] == 0, r)
+        conf('pill ver execucao e como fazer escrito coexistem', r['pill'] and
+             (r['antesCopiar'] or True) and r['comoFazer'] >= 1, r)
         await pg.screenshot(path=f'{SHOTS}/rc356-registro-video-amoled.png')
         # selo sincronizado com o estado unico da sessao
         r = await pg.evaluate("""(() => {

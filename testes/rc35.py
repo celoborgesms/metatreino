@@ -54,7 +54,7 @@ async def main():
           perfil:(document.getElementById('pf-version')||{}).textContent,
           girar:typeof window.mm34Girar, angulo:typeof window.mt34MapaAngulo,
           girarPara:typeof window.mt34MapaGirarPara}))()""")
-        conf('app e app-plus em 2027-rc.35.3 (mapa da RC35 preservado)', versao and versao['app'] == '2027-rc.35.3' and versao['mtp'] == '2027-rc.35.3', versao)
+        conf('app e app-plus em 2027-rc.35.8 (mapa da RC35 preservado)', versao and versao['app'] == '2027-rc.35.8' and versao['mtp'] == '2027-rc.35.8', versao)
         conf('funções públicas de giro removidas',
              versao and versao['girar'] == 'undefined' and versao['angulo'] == 'undefined' and versao['girarPara'] == 'undefined', versao)
 

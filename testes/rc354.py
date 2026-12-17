@@ -59,11 +59,13 @@ async def main():
         conf('temas em grade sem roleta', r['grade'] and not r['trilho'] and r['n'] >= 9, r)
         # treinos sem card genérico
         await pg.evaluate("goTab('sessions'); 1"); await pg.clock.run_for(900)
-        r = await pg.evaluate("""(() => ({ barra: !!document.getElementById('mt353-treino-barra'),
-          ajustar: !!document.getElementById('mt354-ajustar-hoje'),
-          texto: (document.getElementById('mt354-ajustar-hoje')||{}).innerText || '' }))()""")
-        conf('Treinos sem card genérico', not r['barra'] and r['ajustar'], r)
-        conf('Ajustar hoje + semana', 'AJUSTAR HOJE' in r['texto'] and 'Semana:' in r['texto'], r)
+        r = await pg.evaluate("""(() => { const antiga=document.getElementById('mt354-ajustar-hoje');
+          const compacta=document.getElementById('mt358-treinos-acoes');
+          return { barra: !!document.getElementById('mt353-treino-barra'),
+            antigaVisivel: !!(antiga && getComputedStyle(antiga).display !== 'none'),
+            ajustar: !!compacta, texto: compacta ? compacta.innerText : '' }; })()""")
+        conf('Treinos sem card genérico', not r['barra'] and not r['antigaVisivel'] and r['ajustar'], r)
+        conf('Ajustar hoje compacto + resumo', 'Ajustar hoje' in r['texto'] and 'Resumo da semana' in r['texto'], r)
         await pg.screenshot(path=f'{SHOTS}/rc354-treinos-amoled.png')
         # progresso personalizar + captura gráficos
         await pg.evaluate("goTab('perf'); 1"); await pg.clock.run_for(900)
@@ -109,15 +111,15 @@ async def main():
           if(inputs[1]) inputs[1].value = '9';
           const bt = document.querySelector('.mt354-video-bt');
           if(bt) bt.click();
-          const sheet = document.getElementById('mt354-video-sheet');
+          const sheet = document.getElementById('mt358-sheet') || document.getElementById('mt354-video-sheet');
           const sheetTxt = sheet ? sheet.innerText : '';
           const valsAntes = [...document.querySelectorAll('#modal-inner .set-row input')].map(i => i.value);
-          return { bt: !!bt, sheet: !!sheet, honesto: /Ainda não há vídeo|Voltar às séries/.test(sheetTxt), valsAntes };
+          return { bt: !!bt, sheet: !!sheet, honesto: /Ainda não há vídeo|Voltar para marcar|Como fazer/.test(sheetTxt), valsAntes };
         })()""")
         await pg.screenshot(path=f'{SHOTS}/rc354-execucao-amoled.png')
         r3 = await pg.evaluate("""(() => {
-          const sheet = document.getElementById('mt354-video-sheet');
-          if(sheet) sheet.querySelector('.mt354-video-x').click();
+          const sheet = document.getElementById('mt358-sheet') || document.getElementById('mt354-video-sheet');
+          if(sheet) sheet.querySelector('.mt358-x, .mt354-video-x').click();
           const vals = [...document.querySelectorAll('#modal-inner .set-row input')].map(i => i.value);
           closeSetLog(false);
           mtSessaoComecar('teste');
@@ -126,7 +128,7 @@ async def main():
           const fakeBtn = document.createElement('button');
           mt354SessaoReiniciar(fakeBtn); mt354SessaoReiniciar(fakeBtn);
           const depois = mtSessaoTempos(mtSessao()).efetivo;
-          return { vals, antes, depois, fechou: !document.getElementById('mt354-video-sheet') };
+          return { vals, antes, depois, fechou: !document.getElementById('mt358-sheet') && !document.getElementById('mt354-video-sheet') };
         })()""")
         conf('botão Ver execução no registro', r2['bt'], (r, r2))
         conf('sheet de vídeo abre/fecha', r2['sheet'] and r2['honesto'] and r3['fechou'], (r2, r3))
