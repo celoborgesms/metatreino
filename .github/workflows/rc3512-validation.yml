@@ -42,6 +42,7 @@ jobs:
           node --check app.js
           node --check app-plus.js
           node --check service-worker.js
+          python -m py_compile testes/rc353.py
 
       - name: Rodar testes JavaScript
         shell: bash
