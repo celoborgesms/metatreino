@@ -59,3 +59,12 @@ A apresentação da tela de entrada foi corrigida: não promete mais “Meta Ass
 - A refatoração estrutural ficou isolada nesta branch para revisão e testes antes de chegar à `main`.
 
 **Conclusão:** o motor de observações já tem uma fronteira funcional identificável; a interface antiga ainda está acoplada a fluxos de evolução, corrida e mensagens. A limpeza correta precisa ser feita por migração gradual, não por exclusão em massa.
+
+
+## Correção paralela — rótulo das configurações
+
+Na auditoria da RC35.12 foi localizado o conflito visual relatado: a camada RC35.3 reescrevia a categoria `assistente` como “Avisos do treino”; a RC35.5 também definia esse título em `CFG_SECOES`; a RC35.9 reescrevia a mesma categoria como “Notificações” e repetia a normalização a cada 5 segundos. Isso fazia o nome oscilar quando a tela era renderizada.
+
+Na branch desta PR, o nome da categoria foi padronizado como “Notificações” nas camadas RC35.3 e RC35.5, alinhado à RC35.9. O atalho abre diretamente `mt359ConfigNotificacoes()`. Os textos do sino e dos avisos contextuais continuam como “Avisos do treino”; não foram removidos nem alterados os motores de treino, recuperação ou notificações.
+
+Foi acrescentada uma verificação de regressão em `testes/rc353.py`, que aguarda mais de 5 segundos e confere se o título permanece estável. A verificação automatizada de navegador ainda precisa ser executada antes de integrar esta branch à `main`.
