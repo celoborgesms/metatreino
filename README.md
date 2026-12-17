@@ -1,39 +1,33 @@
 # MetaTreino
 
-Aplicativo web instalável de musculação, corrida e acompanhamento de evolução.
+Aplicativo web instalável de musculação, corrida e acompanhamento da evolução.
 
-## Publicação
+- Aplicativo: https://metatreino.app/
+- Página de apresentação: https://metatreino.app/conheca/
+- Versão do código nesta branch: **2027 RC 35.12**.
 
-- Aplicativo: [metatreino.app](https://metatreino.app/)
-- Página de apresentação: [metatreino.app/conheca](https://metatreino.app/conheca/)
+## Aplicativo publicado
 
-## Estrutura principal
+Os arquivos de execução ficam na raiz:
 
-- `index.html`, `app.js`, `app-plus.js`, `service-worker.js`: aplicação publicada.
-- `conheca/`: página pública de apresentação e planos. **Não remover nem renomear.**
-- `manifest.json`, `icon.svg`, `icon-512.png`: instalação e identidade visual.
-- `jspdf.umd.min.js`, `fit-parser.min.js`: bibliotecas usadas pelo aplicativo.
-- `fonte/`: fontes e montagem do código complementar.
-- `testes/`: testes automatizados.
-- `firestore.rules` e arquivos de regras: regras atuais e referências de segurança; não publicar regras sem validação e autorização.
-- `docs/historico/`: relatórios e resultados de versões anteriores, preservados para consulta.
+- `index.html`, `app.js`, `app-plus.js` e `service-worker.js`;
+- `manifest.json`, `icon.svg`, `icon-512.png`, `CNAME` e `.nojekyll`;
+- `jspdf.umd.min.js` e `fit-parser.min.js`.
 
-## Arquivos importantes para não excluir
+Não renomeie nem remova esses arquivos sem conferir as dependências. A pasta `conheca/` é a página pública de apresentação e também faz parte do site.
 
-Não apagar ou renomear sem auditoria de dependências: `CNAME`, `.nojekyll`, `index.html`, `app.js`, `app-plus.js`, `service-worker.js`, `manifest.json`, `icon.svg`, `icon-512.png`, `jspdf.umd.min.js`, `fit-parser.min.js` e a pasta inteira `conheca/`.
+## Manutenção
 
-A página `/conheca/` depende das imagens em `conheca/img/`, dos arquivos `conheca/conheca.css`, `conheca/conheca.js`, `conheca/config.js` e dos ícones/manifesto da raiz. O service worker exclui essa rota do cache do aplicativo.
+- `fonte/`: partes que montam o `app-plus.js`. Não edite o arquivo gerado diretamente. Para conferir a montagem: `python3 fonte/montar.py --conferir app-plus.js`.
+- `testes/`: testes de regressão. Para executar os testes JavaScript: `node --test testes/*.test.js`.
+- `docs/`: mapa do código, notas, roteiro de testes, orientações e relatório da RC 35.12.
+- `firestore.rules`: arquivo de regras mantido no repositório. **Não publique regras automaticamente**: compare com o Firebase Console e valide antes de qualquer substituição.
+- `firebase.json`: configuração de manutenção do Firebase; não é arquivo descartável.
 
-## Documentação ativa
+## Regras do Firebase
 
-- `NOTAS-DA-VERSAO.md`: histórico resumido de versões.
-- `MAPA-DO-CODIGO.md`: mapa técnico do projeto.
-- `ROTEIRO-DE-TESTES.md`: roteiro de validação em aparelho real.
-- `RELATORIO-PAGINA-CONHECA.md`: documentação da página de divulgação.
-- `COMUNIDADE-ATIVACAO.md`: orientações de ativação da Comunidade.
-- `LICENCAS-TERCEIROS.md`: licenças de bibliotecas de terceiros.
-- `GITHUB-ORGANIZACAO.md`: orientação de organização do repositório.
+A RC 35.12 não exigiu uma nova publicação de regras, conforme o relatório em `docs/RELATORIO-RC35.12.md`. O arquivo `firestore.rules` atualmente presente no repositório está identificado como Beta 49; não o substitua por cópias antigas da RC 35.3 sem auditoria.
 
-## Histórico
+## Backup
 
-Relatórios e resultados antigos foram agrupados em `docs/historico/`. Os arquivos foram movidos sem alterar seu conteúdo; os ZIPs de versões e backups externos não são substituídos por esta organização.
+Antes da organização, o estado completo desta branch foi preservado em `backup/antes-limpeza-rc3512`.
