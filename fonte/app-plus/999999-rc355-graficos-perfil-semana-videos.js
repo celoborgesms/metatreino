@@ -421,7 +421,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
   try{
     if(typeof CFG_SECOES !== 'undefined'){
       const s = CFG_SECOES.find(x => x.k === 'assistente');
-      if(s){ s.t = 'Avisos do treino'; s.d = 'quando avisar e propostas com aceite'; }
+      if(s){ s.t = 'Notificações'; s.d = 'avisos de treino, comunidade e conquistas'; }
     }
   }catch(e){}
   function limparResiduo(raiz){
@@ -429,7 +429,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
       if(el.children.length) return;
       const t = el.textContent || '';
       if(/Meta Assistente|assistente pessoal|personalidade e iniciativa/.test(t))
-        el.textContent = t.replace(/Meta Assistente/g, 'Avisos do treino')
+        el.textContent = t.replace(/Meta Assistente/g, 'Notificações')
           .replace(/assistente pessoal/g, 'avisos do treino')
           .replace(/personalidade e iniciativa/g, 'quando avisar e propostas com aceite');
     });

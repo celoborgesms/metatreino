@@ -74,13 +74,14 @@ async def main():
             personaPreservada:state.prefs.maPersona,
             overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth };
         })()""")
-        conf('versão 35.3 e Home sem FAB/chat/personagem', home and home['versao'] == '2027-rc.35.3'
-             and home['perfil'] == '2027 RC 35.3' and home['card'] and home['sino']
+        conf('versão 35.12 e Home sem FAB/chat/personagem', home and home['versao'] == '2027-rc.35.12'
+             and home['perfil'] == '2027 RC 35.12' and home['card'] and home['sino']
              and not home['fab'] and not home['bubble'] and not home['input'] and not home['thread']
              and home['avatar'] == 0 and not home['conversar'] and home['overflow'] <= 1, home)
-        conf('prontidão guiada por botões e dados antigos preservados', home
-             and 'Ver ajuste' in home['botoes'] and 'Estou cansado' in home['botoes']
-             and 'Pouco tempo' in home['botoes'] and 'Estou com dor' in home['botoes']
+        conf('prontidão RC35.12 mantém orientação e controle do aluno', home
+             and 'Manter cargas — semana leve' in home['cardTexto']
+             and 'semana leve do ciclo' in home['cardTexto']
+             and 'Ajustar hoje' in home['botoes'] and 'Entendi' in home['botoes']
              and home['threadPreservada'] and home['personaPreservada'] == 'direto', home)
         await js(pg, "(()=>{document.getElementById('home-pront').scrollIntoView({block:'center'}); return 1;})()", 500)
         await pg.wait_for_timeout(350)
@@ -91,15 +92,17 @@ async def main():
         central = await js(pg, """(() => ({texto:document.getElementById('modal-inner').innerText,
           avatar:document.querySelectorAll('#modal-inner .vetor-avatar,#modal-inner [data-ma-avatar]').length,
           input:document.querySelectorAll('#modal-inner input,#modal-inner textarea').length}))()""")
-        conf('central neutra sem escrita/personagem', central and 'Avisos do treino' in central['texto']
-             and 'Prontidão de hoje' in central['texto'] and central['avatar'] == 0 and central['input'] == 0, central)
+        conf('central de notificações sem escrita/personagem', central and 'Notificações' in central['texto']
+             and 'Nenhum aviso novo' in central['texto'] and 'Configurar notificações' in central['texto']
+             and central['avatar'] == 0 and central['input'] == 0, central)
         await js(pg, "mt353Porque(); 1", 700)
         porque = await js(pg, "document.getElementById('modal-inner').innerText")
         conf('por quê mostra evidências reais', 'semana leve do ciclo' in porque and '9 e 9/10' in porque, porque)
         await js(pg, "mt353ResumoSemana(); 1", 900)
         resumo = await js(pg, "document.getElementById('modal-inner').innerText")
-        conf('resumo semanal sem chat/persona', 'Resumo da semana' in resumo and 'Aderência' in resumo
-             and 'Próximo ajuste' in resumo and 'Meta Assistente' not in resumo, resumo[-1200:])
+        conf('fechamento semanal sem chat/persona', 'Fechamento da semana' in resumo
+             and 'Musculação:' in resumo and 'Corrida:' in resumo
+             and 'Decisão da semana' in resumo and 'Meta Assistente' not in resumo, resumo[-1200:])
         await pg.wait_for_timeout(300)
         await pg.screenshot(path=SHOTS + '/rc353-resumo-amoled.png')
         await js(pg, "closeModal(); 1", 400)
@@ -136,12 +139,12 @@ async def main():
 
         print('[Treino/proposta e mapa]')
         await js(pg, "goTab('sessions'); renderSessions(); 1", 1400)
-        treino = await js(pg, """(() => ({barra:!!document.getElementById('mt353-treino-barra'),
-          texto:(document.getElementById('mt353-treino-barra')||{}).innerText||'',
+        treino = await js(pg, """(() => ({barraAntiga:!!document.getElementById('mt353-treino-barra'),
+          acoes:!!document.getElementById('mt358-treinos-acoes'),
           fab:!!document.getElementById('ma-fab'),
           avatar:document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.mt322-avatar').length}))()""")
-        conf('treino tem barra guiada sem FAB/personagem', treino and treino['barra']
-             and 'Estou cansado' in treino['texto'] and not treino['fab'] and treino['avatar'] == 0, treino)
+        conf('Treinos usa ações compactas atuais, sem barra antiga/FAB/personagem', treino
+             and not treino['barraAntiga'] and treino['acoes'] and not treino['fab'] and treino['avatar'] == 0, treino)
         await pg.wait_for_timeout(300)
         await pg.screenshot(path=SHOTS + '/rc353-treino-amoled.png')
         await js(pg, "mmAbrir({modo:'livre'}); 1", 1100)
@@ -152,13 +155,36 @@ async def main():
 
         print('[Configurações/ajuda sem persona/chat]')
         await js(pg, "goTab('profile'); renderProfile(); pfVista('cfg'); cfgIr('assistente', true); 1", 1400)
-        perfil = await js(pg, """(() => { const t=document.body.innerText; return {
-          avisos:/Avisos do treino/.test(t), persona:/Personalidade e iniciativa|Meta Assistente/.test(t),
-          fab:!!document.getElementById('ma-fab')}; })()""")
-        conf('perfil/configuração neutros', perfil and perfil['avisos'] and not perfil['persona'] and not perfil['fab'], perfil)
-        await js(pg, "mt353ConfigAvisos(); 1", 700)
+        # RC35.12: avança o relógio virtual e amostra durante os dois intervalos (2,5 s e 5 s).
+        await pg.clock.run_for(2000)  # deixa a primeira normalização RC35.3 acontecer
+        rotulos = []
+        for _ in range(6):
+          rotulos.append(await pg.evaluate("""(() => {
+            const item=document.querySelector('#cfg-menu [data-k="assistente"] .cfg-txt');
+            const sec=document.querySelector('#cfg-s-assistente .cfg-t span');
+            const titulo=document.getElementById('cfg-titulo');
+            const persona=document.getElementById('cfg-persona-row');
+            const t=document.body.innerText;
+            return { menu:item ? item.innerText : '', sec:sec ? sec.textContent : '',
+              titulo:titulo ? titulo.textContent : '',
+              persona:persona ? persona.innerText + '|' + persona.getAttribute('onclick') : '',
+              aviso:/Notificações/.test(t), pessoa:/Personalidade e iniciativa|Meta Assistente/.test(t),
+              fab:!!document.getElementById('ma-fab') };
+          })()"""))
+          await pg.clock.run_for(1000)
+        perfil = rotulos[len(rotulos) - 1]
+        estavel = all(x['menu'] == rotulos[0]['menu'] and x['sec'] == rotulos[0]['sec']
+                       and x['titulo'] == rotulos[0]['titulo'] and x['persona'] == rotulos[0]['persona']
+                       for x in rotulos)
+        conf('perfil/configuração mantém rótulo e atalho estáveis por 6 amostras', estavel
+             and perfil and perfil['aviso'] and 'Notificações' in perfil['menu']
+             and 'Notificações' in perfil['sec'] and 'Notificações' in perfil['titulo']
+             and 'mt359ConfigNotificacoes' in perfil['persona']
+             and not perfil['pessoa'] and not perfil['fab'], { 'rotulos': rotulos, 'estavel': estavel })
+        await js(pg, "mt359ConfigNotificacoes(); 1", 700)
         cfg = await js(pg, "document.getElementById('modal-inner').innerText")
-        conf('configuração de avisos sem persona', 'Avisos do treino' in cfg and 'sem conversa escrita' in cfg
+        conf('preferências de notificações sem persona', 'Notificações' in cfg
+             and all(x in cfg for x in ['Fim do descanso', 'Treino do dia', 'Comunidade', 'Conquistas'])
              and 'personalidade' not in cfg.lower(), cfg)
         await js(pg, "closeModal(); openModal('faq'); 1", 900)
         faq = await js(pg, "document.getElementById('modal-inner').innerText")
@@ -232,7 +258,7 @@ async def main():
                     avatar:document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.mt322-avatar').length}; })()""", 300)
                 conf(f'{rotulo} {largura}px fonte ampliada sem transbordo/FAB/personagem',
                      medida and medida['esquerda'] >= -1 and medida['direita'] <= largura + 1
-                     and medida['overflow'] <= 1 and medida['botoes'] >= 8
+                     and medida['overflow'] <= 1 and medida['botoes'] >= 2
                      and all(h >= 36 for h in medida['alturas'])
                      and not medida['fab'] and medida['avatar'] == 0, medida)
         await js(pg, "document.documentElement.style.fontSize=''; setTheme('amoled'); mtProntidao=window.__mtProntidaoReal353; 1", 500)

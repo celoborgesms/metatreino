@@ -106,9 +106,9 @@ conf('ligação no código entregue: hooks, SW com ações, versão decimal, sem
   assert.ok(!/rc36/i.test(fonte), 'camada RC36 vazou');
   const sw = fs.readFileSync(path.join(raiz, 'service-worker.js'), 'utf8');
   assert.ok(sw.includes("mt351-descanso-acao") && sw.includes("acao === 'mais30'"), 'SW sem ações');
-  assert.ok(/const APP_VERSION = '2027-rc\.35\.[1234]'/.test(sw), 'SW fora da linha decimal 35.x');
+  assert.ok(/const APP_VERSION = '2027-rc\.35\.\d+'/.test(sw), 'SW fora da linha decimal 35.x');
   const idx = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
-  assert.ok(/2027 RC 35\.[1234]/.test(idx) && /app\.js\?v=2027-rc\.35\.[1234]/.test(idx), 'index fora da linha decimal 35.x');
+  assert.ok(/2027 RC 35\.\d+/.test(idx) && /app\.js\?v=2027-rc\.35\.\d+/.test(idx), 'index fora da linha decimal 35.x');
 });
 
 // ---------- fiação simulada (vm): entradas reais start/ajusta/pausa/stop/fim ----------
