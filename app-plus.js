@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 35.12 — app-plus.js
+// MetaTreino 2027 RC 35.13 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.35.12' };
+const MTP = { versao: '2027-rc.35.13' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -42601,6 +42601,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     return mt353SelecionarAvisos(lista, dispensados());
   }
   function atualizarSino(){
+    return;   // RC 35.13: o selo do sino é escrito só pela central da 35.9
     const sino = document.getElementById('mt353-sino'); if(!sino) return;
     const n = avisosAtuais().filter(a => a.prioridade >= 50).length;
     const badge = sino.querySelector('i');
@@ -42621,7 +42622,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     if(!document.getElementById('mt353-sino')){
       const b = document.createElement('button');
       b.type = 'button'; b.id = 'mt353-sino'; b.className = 'mt353-sino';
-      b.setAttribute('aria-label', 'Avisos do treino');
+      b.setAttribute('aria-label', 'Notificações');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i hidden></i>';
       b.onclick = window.mt353Avisos;
       brand.appendChild(b);
@@ -42688,20 +42689,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     document.querySelectorAll('.auth-desk li span').forEach(el => {
       if(/Meta Assistente/i.test(el.textContent)) el.innerHTML = '<b>Desafios e conquistas</b>Metas do mês, medalhas e avisos do treino baseados nos seus registros.';
     });
-    document.querySelectorAll('#cfg-menu [data-k="assistente"] .cfg-txt').forEach(el => {
-      el.innerHTML = '<b>Avisos do treino</b><small>avisos curtos e propostas com aceite</small>';
-    });
-    document.querySelectorAll('#cfg-s-assistente .cfg-t span').forEach(el => { el.textContent = 'Avisos do treino'; });
-    const cfgTitulo = document.getElementById('cfg-titulo');
-    if(cfgTitulo && /Meta Assistente/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Avisos do treino';
-    document.querySelectorAll('#cfg-menu [data-k="assistente"] svg, #cfg-s-assistente .cfg-t svg').forEach(svg => {
-      svg.innerHTML = '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
-    });
-    const personaRow = document.getElementById('cfg-persona-row');
-    if(personaRow){
-      personaRow.setAttribute('onclick', 'mt353ConfigAvisos()');
-      personaRow.innerHTML = '<span aria-hidden="true">◔</span> <span>Avisos do treino</span><span class="cfg-val">›</span>';
-    }
+    // RC 35.13: rótulo/ícone/linha de Configurações pertencem só à camada 35.9 (Notificações); a 35.3 não reescreve mais.
     const iniciativa = document.getElementById('cfg-iniciativa-row');
     if(iniciativa) iniciativa.textContent = 'Avisos curtos aparecem no Início e no sino. A comunicação é por botões: aceitar, recusar, desfazer ou informar cansaço, tempo e dor.';
     // Lembretes antigos: sem avatar/personagem e sem nome de pessoa.
@@ -43260,6 +43248,7 @@ const MT354 = (function(){
   function sinoBadge(){
     const sino = document.getElementById('mt353-sino'); if(!sino) return;
     sino.classList.add('mt354-sino');
+    return;   // RC 35.13: sem segunda escrita no selo (a 35.9 decide)
     const badge = sino.querySelector('i');
     // A central continua guardando tudo; o número só aparece com proposta/alerta.
     // Sem acesso ao interior da 35.3, usamos o título do aviso principal já calculado:
@@ -43906,7 +43895,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
   try{
     if(typeof CFG_SECOES !== 'undefined'){
       const s = CFG_SECOES.find(x => x.k === 'assistente');
-      if(s){ s.t = 'Avisos do treino'; s.d = 'quando avisar e propostas com aceite'; }
+      if(s){ s.t = 'Notificações'; s.d = 'descanso, treino do dia, comunidade e conquistas'; }
     }
   }catch(e){}
   function limparResiduo(raiz){
@@ -51454,6 +51443,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.addEventListener('pagehide', () => { avisarTreinoDia(); });
 
   // ---------- central do sino ----------
+  function comunidadeTotal(){ try{ return (typeof MTC !== 'undefined' && +MTC._notifN) || 0; }catch(e){ return 0; } }
   function itensCentral(){
     const itens = [], agora = Date.now(), cfg = config();
     try{
@@ -51472,9 +51462,12 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       titulo:'Treino remarcado', texto:'O treino remarcado para hoje continua no plano.',
       destino:'treino', rotulo:'Abrir treino' });
     try{
-      const n = (typeof MTC !== 'undefined' && +MTC._notifN) || 0;
+      const nTotal = comunidadeTotal();
+      let visto = +ls('mt359_com_visto') || 0;
+      if(nTotal < visto){ visto = nTotal; ls('mt359_com_visto', String(nTotal)); }
+      const n = nTotal - visto;
       if(cfg.comunidade && n > 0) itens.push({
-        chave: mt359ChaveFato('comunidade', n, agora), prioridade:60, em:agora,
+        chave: mt359ChaveFato('comunidade', nTotal, agora), prioridade:60, em:agora,
         titulo:'Comunidade',
         texto: n === 1 ? '1 novidade na comunidade.' : n + ' novidades na comunidade.',
         destino:'comunidade', rotulo:'Abrir comunidade' });
@@ -51547,6 +51540,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px"
         onclick="closeModal()">Fechar</button></div>`;
     mb.classList.add('on');
+    ls('mt359_com_visto', String(comunidadeTotal()));   // RC 35.13: abriu a central = viu; o selo zera
     atualizarSino(true);
   };
   // O sino antigo e qualquer botão residual abrem a central limpa.
