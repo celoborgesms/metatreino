@@ -266,6 +266,23 @@ Beta 56 também troca o azul fixo `#7dd3fc` por `var(--info-soft)` no núcleo (3
 
 Beta 55 também mexe em: parte 10 (`estadoTreino` só com musculação e regra de base `RET.BASE_MIN`; `estadoTreinoCorrida`; nada da musculação no módulo de corrida), 11 (título do aviso de retomada da corrida), 15 (PDF por modalidade com comparação de períodos e origem; sem "0 kg"), 26 (Central de compartilhamento com FC, subida e percurso `d.rota`), 33 (`__mtCarregandoConta`: nada leva ao cadastro enquanto a conta carrega), 42 (conquista nova sai só quando é tocada: `cqVerNova`, `cqTodasVistas`), 54 (sem `#perf-mod`), 57 (celebração depois de importar, plano só para datas recentes, log clicável, compartilhar, arquivo original, aviso de 90 dias) e o vigia de abertura no `index.html`.
 
+### RC 36 — Etapa 2 (correções críticas)
+- `9999999-rc3511-3513-voltar-desbloqueio-sino.js`: código das RC 35.11–35.13 que só existia no `app-plus.js` (voltar sem sair por acidente, recuperação ao desbloquear). Trazido para as fontes na RC 36.
+- `9999999-rc36-a-nucleo.js` (**puro, Node**): `MT36.pausaInfo` (regra única de pausa: curta/intermediária/prolongada/sem-base, intervalo normal da pessoa, % e semanas), `MT36.cortePausa` (sem dívida de treino), `MT36.planoRetomada`, notificações (`fatosDe`, `mesclar`, `naoLidas`, `marcarLida`, `faltaResolvida`, `agrupar`). Teste: `testes/rc36-nucleo.test.js`.
+- `9999999-rc36-b-notificacoes.js`: central (`mt36Central`, `mt36Abrir`, `mt36MarcarTodas`), registro `state.notif`, **dono único do selo** (`mt36Sino`). `mt353Avisos`/`mt359Central` apontam para cá.
+- `9999999-rc36-c-assistente.js`: Meta Assistente em cartões (`openAssistant` → `mt36Assistente`, `mt36AssistCartoes`, `mt36AssistDecide`, `mt36AssistOcultar`), decisões em `state.assist.ocultos`, botão `#mt36-assist-bt` ao lado do sino.
+- `9999999-rc36-d-retomada-navegacao.js`: `mt36Pausa(mk)`, `mt36CorteFaltas(mk)` (usado por `faltasDoModulo` da 35.7-A), `mt36PausaHome`, `mt36PlanoRetomada(mk)`.
+- Navegação: `cfgIr(k, semHistorico, origem)` na parte 29.2-b; `origem='pf'` volta ao Perfil.
+- Dupla: `mtDuplaOrganizar(op)` (`op.semSalvar` na prévia) e `mtDuplaDesfazer` com `MT356.organizarSeguro` (legado 01–94).
+- `9999999-rc36-e-recuperacao-nucleo.js` (**puro, Node**): `MT36R.calcular` (carga por músculo, decaimento por tamanho, referência individual, nota geral com fatores, confiança, recomendação do dia), `historico`, `dicas`. Teste: `testes/rc36-recuperacao.test.js`.
+- `9999999-rc36-f-recuperacao-telas.js`: `mt36Recuperacao()` (dados do app → núcleo), `mt36RecCartao` (dono único de `#home-pront`), `mt36CheckIn` (`state.recup.c`), `mt36RecDetalhe` (mapa via `mmCorpoSVG`), bloco `#mt36-rec-perf` em Progresso. A prontidão (`_mtProntidaoCalc`, parte 994) segue a recomendação da recuperação.
+- `9999999-rc36-g-busca-exercicios.js` (**puro**): `MT36B.buscar/combina` (apelidos, inglês, sinônimos, plural, Levenshtein). Usado em `renderLibrary` (legado), calistenia e `mtFichaEscolher`. Teste: `testes/rc36-busca.test.js`.
+- `9999999-rc36-h-aquecimento.js`: `MT36Q.series`, `mt36AquecTexto(exs)` (usado por `mmGuia`).
+- `9999999-rc36-i-calendario.js`: `MT36C.mes` + `renderCalendar` completo (filtros `mt36CalFiltro`, dia `mt36CalDia`), número do dia em `#sessions-chips`.
+- Minha ficha (parte 997): `mtBiGrupo` (bi-set/tri-set até 3), `mtFichaIntro`, `mtFichaComecar`.
+- Vídeos (parte rc34-d): `mt34PontuarVideo` recusa título sem o nome do exercício.
+- **Regra:** antes de criar camada nova que reescreve texto/selo/rótulo de outra, retire a escrita antiga da fonte. Um dono por elemento.
+
 Parte nova: próximo número livre (ex.: `41-nome-da-funcao.js`).
 
 ## Planos (Beta 40)

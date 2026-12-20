@@ -1,3 +1,26 @@
+# MetaTreino 2027 RC 36.5 — VERSÃO FINAL do ciclo RC 36
+
+Etapas 3 a 7 sobre a RC 36 (Etapa 2). Firebase: nenhuma mudança. Detalhes: `docs/RELATORIO-FINAL-RC36.5.md`.
+1. **Recuperação inteligente** (36.1): nota 0–100 e recuperação por músculo, com corrida, pedal e caminhada; check-in opcional; recomendação do dia cruzando nota e músculos; mapa colorido; substitui a Prontidão.
+2. **Biblioteca e fichas** (36.2): busca tolerante, vídeo só com o nome do exercício no título, Minha ficha explicada, tri-set, aquecimento com carga real.
+3. **Calendário e comunidade** (36.3): calendário refeito com filtros e detalhe do dia; SEG 14 em Treinos; cargas fora do cartão de compartilhamento por padrão.
+4. **/conheca** (36.4): capturas novas do app, Recuperação e Meta Assistente, FAQ.
+5. **Fechamento** (36.5): limpeza comprovada, regressão completa, offline.
+
+---
+
+# MetaTreino 2027 RC 36 — Etapa 2: correções críticas
+
+Partes novas `9999999-rc36-a-nucleo.js` a `9999999-rc36-d-retomada-navegacao.js`. Regras do Firestore: sem mudança. Detalhes: `docs/RELATORIO-RC36-ETAPA2.md`.
+1. **Fontes = publicado**: 35.11–35.13 trazidas para as fontes; mapa 360° (RC 34) retirado das fontes.
+2. **Notificações**: registro com histórico, lidas e não lidas, sem repetir; treino não registrado, pausa, semana, conquistas, comunidade e propostas. Fim da alternância de mensagens nas Configurações.
+3. **Meta Assistente** de volta, em cartões guiados, separado do sino.
+4. **Dupla**: desfazer a organização não mexe mais em dias passados nem troca concluído por pendente.
+5. **Retomada**: uma regra só (curta, intermediária, prolongada), plano de retomada de verdade e sem dívida de treinos perdidos.
+6. **Navegação**: voltar do Acesso rápido leva ao Perfil.
+
+---
+
 # MetaTreino 2027 RC 33 — correções do Marcelo (nome, voz, espaçamento, vibração, mapa)
 
 Parte nova `99999-rc33-correcoes.js` (+ ajustes na fonte). Regras: as mesmas da RC31 (`firestore-regras-completas-rc31.rules`, ainda pendente de publicação para os recursos sociais; nada novo a republicar). Detalhes: `RELATORIO-RC33.md`.
