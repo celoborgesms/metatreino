@@ -97,7 +97,7 @@ conf('trigger só com suporte real; intenção só para o descanso exato válido
   assert.strictEqual(M.intencaoValida('mais30', T0, { fim:T0, pausa:null }, T0 + 1000), false);
   assert.strictEqual(M.intencaoValida('abrir', T0, { fim:T0, pausa:null }, T0 - 1000), false);
 });
-conf('ligação no código entregue: hooks, SW com ações, versão decimal, sem RC36', () => {
+conf('ligação no código entregue: hooks, SW com ações, versão 35.x/36.x, camada 35.1 sem código da RC36', () => {
   const raiz = path.join(__dirname, '..');
   const fonte = fs.readFileSync(path.join(raiz, 'fonte/app-plus/999999-rc351-descanso-notificacao.js'), 'utf8');
   ['startRestTimer','stopRestTimer','restAjusta','restPausa','openSomFim'].forEach(n =>
@@ -106,9 +106,9 @@ conf('ligação no código entregue: hooks, SW com ações, versão decimal, sem
   assert.ok(!/rc36/i.test(fonte), 'camada RC36 vazou');
   const sw = fs.readFileSync(path.join(raiz, 'service-worker.js'), 'utf8');
   assert.ok(sw.includes("mt351-descanso-acao") && sw.includes("acao === 'mais30'"), 'SW sem ações');
-  assert.ok(/const APP_VERSION = '2027-rc\.35\.[1234]'/.test(sw), 'SW fora da linha decimal 35.x');
+  assert.ok(/const APP_VERSION = '2027-rc\.3[56](\.\d+)?'/.test(sw), 'SW fora da linha de versão');   // RC 36: aceita 35.x e 36.x
   const idx = fs.readFileSync(path.join(raiz, 'index.html'), 'utf8');
-  assert.ok(/2027 RC 35\.[1234]/.test(idx) && /app\.js\?v=2027-rc\.35\.[1234]/.test(idx), 'index fora da linha decimal 35.x');
+  assert.ok(/2027 RC 3[56](\.\d+)?/.test(idx) && /app\.js\?v=2027-rc\.3[56](\.\d+)?/.test(idx), 'index fora da linha de versão');
 });
 
 // ---------- fiação simulada (vm): entradas reais start/ajusta/pausa/stop/fim ----------

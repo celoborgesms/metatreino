@@ -106,7 +106,7 @@ async def main():
         r = await pg.evaluate("({ src: document.getElementById('demo-img').getAttribute('src'), t: document.getElementById('demo-t2').textContent, sel: document.querySelector('#demo-abas [aria-selected=true]').dataset.img })")
         await pg.focus('#demo-abas [data-img="progresso"]'); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(700)
         r2 = await pg.evaluate("document.getElementById('demo-img').getAttribute('src')")
-        conf('D1 galeria: tocar em "Progresso" mostra a tela real; seta do teclado vai para a próxima', r['src'] == 'img/progresso.webp' and r['t'] == 'Progresso' and r2 == 'img/corrida.webp', (r, r2))
+        conf('D1 galeria: tocar em "Progresso" mostra a tela real; seta do teclado vai para a próxima', r['src'] == 'img/progresso.webp' and r['t'] == 'Progresso' and r2 == 'img/corrida-treinos.webp', (r, r2))
         await pg.evaluate("document.getElementById('instalar').scrollIntoView()"); await pg.wait_for_timeout(300)
         estados = []
         for _ in range(4):
