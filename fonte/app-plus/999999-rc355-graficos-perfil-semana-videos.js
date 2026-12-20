@@ -421,18 +421,13 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
   try{
     if(typeof CFG_SECOES !== 'undefined'){
       const s = CFG_SECOES.find(x => x.k === 'assistente');
-      if(s){ s.t = 'Avisos do treino'; s.d = 'quando avisar e propostas com aceite'; }
+      if(s){ s.t = 'Notificações'; s.d = 'descanso, treino do dia, comunidade e conquistas'; }
     }
   }catch(e){}
-  function limparResiduo(raiz){
-    (raiz || document).querySelectorAll('#scr-profile *, #cfg-sheet *, .sheet *').forEach(el => {
-      if(el.children.length) return;
-      const t = el.textContent || '';
-      if(/Meta Assistente|assistente pessoal|personalidade e iniciativa/.test(t))
-        el.textContent = t.replace(/Meta Assistente/g, 'Avisos do treino')
-          .replace(/assistente pessoal/g, 'avisos do treino')
-          .replace(/personalidade e iniciativa/g, 'quando avisar e propostas com aceite');
-    });
+  function limparResiduo(){
+    // RC 36: não reescreve mais "Meta Assistente" para "Avisos do treino" — o assistente
+    // voltou com tela própria (rc36-c) e esta troca alternava com a 35.9 nas Configurações.
+    // Os rótulos das Configurações têm um dono só: arrumarConfig() da 35.9.
   }
   window.mt355PerfilAtalhos = function(){
     try{
@@ -442,10 +437,10 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
       const admin = !!(adminBtn && adminBtn.offsetParent !== null);
       const botoes = [
         ['plano', 'Meu plano', 'Básico/Premium e cupom', "openPlanos()"],
-        ['notificacoes', 'Notificações e som', 'descanso, vibração e avisos', "cfgIr('sons')"],
-        ['aparencia', 'Aparência e temas', 'tema, fundo e ícones', "cfgIr('aparencia')"],
+        ['notificacoes', 'Notificações e som', 'descanso, vibração e avisos', "cfgIr('sons',false,'pf')"],
+        ['aparencia', 'Aparência e temas', 'tema, fundo e ícones', "cfgIr('aparencia',false,'pf')"],
         ['personalizar', 'Personalizar telas', 'Início e Progresso', 'mt355Personalizar()'],
-        ['conta', 'Conta e privacidade', 'dados, comunidade e exclusão', "cfgIr('conta')"],
+        ['conta', 'Conta e privacidade', 'dados, comunidade e exclusão', "cfgIr('conta',false,'pf')"],
         ['sair', 'Sair da conta', 'neste aparelho', 'doLogout()']
       ];
       if(admin) botoes.push(['admin', 'Administração', 'só para admin', 'goAdmin()']);

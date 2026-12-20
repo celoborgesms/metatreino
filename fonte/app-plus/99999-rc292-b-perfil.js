@@ -150,6 +150,9 @@ async function cfgSocial(){
 }
 function cfgRender(){ cfgOrganiza(); cfgSocial(); }
 let _cfgSec = null;   // categoria aberta (null = lista de categorias)
+// RC 36: de onde a categoria foi aberta. 'pf' = atalho do Perfil (Acesso rápido): o voltar
+// leva de volta ao Perfil, não ao menu da engrenagem (antes ia sempre para a engrenagem).
+let _cfgOrigem = null;
 function cfgAplica(){
   const menu = $('cfg-menu'); if(!menu) return;
   menu.hidden = !!_cfgSec;
@@ -161,8 +164,9 @@ function cfgAplica(){
 }
 function _cfgTopo(){ try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); } }
 // abre uma categoria (com registro no histórico: o voltar do Android volta para a lista)
-function cfgIr(k, semHistorico){
+function cfgIr(k, semHistorico, origem){
   if(!CFG_SECOES.some(s=>s.k === k)) return;
+  _cfgOrigem = origem === 'pf' ? 'pf' : null;
   if(_pfVistaAtual !== 'cfg') pfVista('cfg');
   _cfgSec = k; cfgAplica(); _cfgTopo();
   if(!semHistorico) try{ if(history.state && history.state.cfgSec) history.replaceState({ mtPfVista:'cfg', cfgSec:k }, ''); else history.pushState({ mtPfVista:'cfg', cfgSec:k }, ''); }catch(e){}
@@ -170,6 +174,7 @@ function cfgIr(k, semHistorico){
 function cfgMenu(){ _cfgSec = null; cfgAplica(); _cfgTopo(); }
 // seta do topo: dentro de uma categoria volta para a lista; na lista volta para o Perfil
 function cfgVoltar(){
+  if(_cfgSec && _cfgOrigem === 'pf'){ _cfgOrigem = null; pfVista('pf'); return; }
   if(_cfgSec){ if(history.state && history.state.cfgSec) history.back(); else cfgMenu(); return; }
   pfVista('pf');
 }
@@ -178,6 +183,7 @@ window.addEventListener('popstate', ()=>{
   const back = $('modal-back'); if(back && back.classList.contains('on')) return;     // janela aberta: a janela fecha primeiro
   const st = history.state || {};
   if(st.mtPfVista === 'cfg' && st.cfgSec){ if(st.cfgSec !== _cfgSec){ _cfgSec = st.cfgSec; cfgAplica(); _cfgTopo(); } }
+  else if(_cfgSec && _cfgOrigem === 'pf'){ _cfgOrigem = null; pfVista('pf'); }   // RC 36: veio do Perfil, volta ao Perfil
   else if(_cfgSec){ cfgMenu(); }
 });
 

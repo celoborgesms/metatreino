@@ -362,47 +362,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT352;
     if(typeof maRefreshThread === 'function') maRefreshThread();
   }
 
-  // ---------- 1. Card de prontidão: um rodapé só, sem botão injetado por cima ----------
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
-      const cor = cores[P.nivel] || cores.boa;
-      const rotulo = rotulos[P.nivel] || '';
-      const titulo = String(P.titulo || rotulo);
-      const seloRedundante = mt352Norm(titulo).includes(mt352Norm(rotulo));
-      const motivos = (P.motivos || []).filter(Boolean);
-      const principais = motivos.slice(0, 2);
-      const restantes = motivos.slice(2);
-      return `<div class="mt352-pront" data-nivel="${esc(P.nivel)}">
-        <div class="mt352-pront-cab">
-          <span class="mt352-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="mt352-pront-titulos"><small>Prontidão de hoje</small><b>${esc(titulo)}</b></span>
-          ${seloRedundante ? '' : `<span class="mt352-pront-selo" style="--mt352-cor:${cor}">${esc(rotulo)}</span>`}
-        </div>
-        <p class="mt352-pront-txt">${esc(P.txt || '')}</p>
-        ${principais.length ? `<div class="mt352-pront-porque"><b>Por quê</b><ul>${principais.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
-        <details class="mt352-pront-det">
-          <summary>${restantes.length ? `Ver todos os motivos (${motivos.length})` : 'Como esta leitura é feita'}</summary>
-          ${restantes.length ? `<ul>${restantes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-          <p>Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p>
-        </details>
-        <div class="mt352-pront-rodape">
-          <button type="button" class="btn btn-ghost" onclick="mt352CargaSemana()">Carga da semana</button>
-          <button type="button" class="btn btn-primary" onclick="mt352ConversarProntidao()">Conversar sobre hoje</button>
-        </div>
-      </div>`;
-    };
-  }
-  if(typeof mtGancho === 'function'){
-    mtGancho('renderHome', { depois(){
-      setTimeout(() => {
-        document.querySelectorAll('#home-pront .mt33-pront-btn, #home-pront > .cc-link.pt-cc')
-          .forEach(el => el.remove());
-      }, 90);
-    }});
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
   window.mt352CargaSemana = function(){
     if(typeof ccAnalise === 'function') ccAnalise();
     else if(typeof toast === 'function') toast('A análise da semana ainda não tem registros suficientes.');

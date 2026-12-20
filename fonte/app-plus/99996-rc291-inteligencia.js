@@ -86,6 +86,7 @@ const _rc291Kg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
   window.estadoTreino = function(){
     const E = _e.apply(this, arguments);
     try{
+      if(E && E.rc36) return E;   // RC 36: a regra única (MT36.pausaInfo) já aplica estes números
       if(!E || E.tipo !== 'retomada' || !(E.pausa < 21)) return E;
       // 7–13 dias: ~90% e séries normais; 14–20 dias: ~80% e, na 1ª semana, uma série a menos
       const base = E.pausa < 14 ? 90 : 80;
@@ -98,7 +99,7 @@ const _rc291Kg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
   const _t = window.textoRetomada; if(typeof _t !== 'function') return;
   window.textoRetomada = function(est){
     if(!est || !est.rc291) return _t.apply(this, arguments);
-    if(est.pausa < 14) return `Pausa curta (${est.pausa} dias): ${est.semana === 1 ? 'nesta semana' : 'nesta 2ª semana'} use cerca de <b>${est.pct}%</b> das cargas de antes, com o número normal de séries, e não suba a carga ainda. Em 1–2 semanas a força quase não cai — o cuidado é com a articulação e o fôlego.`;
+    if(est.pausa < 14) return `Pausa de ${est.pausa} dias: ${est.semana === 1 ? 'nesta semana' : 'nesta 2ª semana'} use cerca de <b>${est.pct}%</b> das cargas de antes, com o número normal de séries, e não suba a carga ainda. Em 1–2 semanas a força quase não cai — o cuidado é com a articulação e o fôlego.`;
     return _t.apply(this, arguments);
   };
 })();

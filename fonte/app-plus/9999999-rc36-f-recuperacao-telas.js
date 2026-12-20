@@ -1,0 +1,367 @@
+// =====================================================================
+// RC 36.1 (Etapa 3, parte F) — RECUPERAÇÃO: telas e ligação com o app.
+//  • mt36Recuperacao(): lê histórico de musculação (séries por sessão via sid),
+//    corrida/caminhada/pedal (com ou sem plano, importados ou manuais) e o
+//    check-in, e devolve o resultado do núcleo MT36R (parte E). Cache curto.
+//  • Início: cartão compacto no lugar da Prontidão (#home-pront, dono único):
+//    nota, faixa, confiança e a recomendação do dia (nota × músculos do treino).
+//  • Check-in opcional (sono relativo ao habitual, estresse, cansaço, dor
+//    muscular por região). Fica em state.recup.c (60 dias). Nada é cobrado.
+//  • Detalhe: mapa muscular colorido (frente/costas), músculos com %, fatores
+//    com pontos, dicas e aviso de que não é avaliação médica.
+//  • Progresso: bloco com a nota e os últimos 14 dias.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof MT36R === 'undefined') return;
+  const DIA = 86400000, H = 3600000;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
+  const dia0 = t => { const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const COR = { 'muito-boa':'#3fb27f', 'boa':'#6cbf5a', 'moderada':'#e0a63a', 'baixa':'#e07a3a', 'muito-baixa':'#d9534f' };
+  const COR_M = { ok:'#3fb27f', rec:'#e0a63a', baixa:'#e0603a' };
+  const CONF = { alta:'confiança alta', media:'confiança média', baixa:'confiança baixa' };
+
+  // ---------- dados do app → núcleo ----------
+  const muscCache = {};
+  function muscDe(e){
+    const k = e.id || e.name; if(muscCache[k]) return muscCache[k];
+    let ex = null;
+    try{ if(typeof _mmExDoBanco === 'function') ex = _mmExDoBanco(e.id); }catch(err){}
+    if(!ex) ex = { part: e.part || '', name: e.name || '', sub: e.sub || '', id: e.id };
+    let m = { prim:[], sec:[], est:[] };
+    try{ if(typeof mmMusculosDe === 'function') m = mmMusculosDe(ex) || m; }catch(err){}
+    return (muscCache[k] = m);
+  }
+  function seriesDaSessao(h){
+    const out = {};
+    if(h.sid) try{ Object.entries(state.progress || {}).forEach(([id, L]) => (L || []).forEach(p => { if(p && p.sid === h.sid && p.sets && p.sets.length) out[id] = (out[id] || 0) + p.sets.length; })); }catch(e){}
+    return out;
+  }
+  function sessoes(){
+    const S = [];
+    const L = (state.modules && state.modules.lift && state.modules.lift.history) || [];
+    const ini = Date.now() - 45 * DIA;
+    L.filter(h => h && +h.at >= ini).forEach(h => {
+      const ser = seriesDaSessao(h);
+      let exs = (h.exercisesDone || []).map(e => ({ musc: muscDe(e), series: ser[e.id] || +e.sets || 0 }));
+      Object.keys(ser).forEach(id => { if(!(h.exercisesDone || []).some(e => e.id === id)) exs.push({ musc: muscDe({ id }), series: ser[id] }); });
+      let estimado = false;
+      if(!exs.some(e => e.series) && (h.parts || []).length){ exs = h.parts.map(p => ({ musc: muscDe({ id:'parte:' + p, part:p, name:'' }), series:4 })); estimado = true; }
+      if(!exs.length) return;
+      S.push({ tipo:'lift', at:+h.at, rpe:+h.rpe || null, feel:h.feel, exs, estimado });
+    });
+    const R0 = (state.modules && state.modules.run && state.modules.run.history) || [];
+    R0.filter(h => h && +h.at >= ini).forEach(h => {
+      const a = h.activity || 'corrida';
+      const tipo = a === 'bike' || a === 'ciclismo' ? 'bike' : a === 'caminhada' ? 'caminhada' : a === 'corrida' ? 'corrida' : null;
+      if(!tipo) return;
+      try{ if(typeof mtAtvInvalida === 'function' && mtAtvInvalida(h)) return; }catch(e){}
+      S.push({ tipo, at:+h.at, min:+h.duration || 0, km:+h.distance || 0, rpe:+h.rpe || null, imp:!!h.imp });
+    });
+    return S;
+  }
+  function treinoHoje(){
+    try{
+      const di = (typeof getDayIdx === 'function') ? getDayIdx() : ((new Date().getDay()) || 7);
+      const h0 = dia0();
+      const fez = mk => (((state.modules[mk] || {}).history) || []).some(x => x && +x.at >= h0);
+      const wL = (((state.modules.lift || {}).plan || {}).workouts || []).find(w => w.dayIdx === di);
+      const wR = (((state.modules.run || {}).plan || {}).workouts || []).find(w => w.dayIdx === di);
+      if(typeof vacationActive === 'function' && vacationActive()) return { tipo:null };
+      const ordem = state.active === 'run' ? [['run', wR], ['lift', wL]] : [['lift', wL], ['run', wR]];
+      for(const [mk, w] of ordem){
+        if(!w) continue;
+        if(mk === 'lift'){
+          const ms = new Set();
+          (w.exercises || []).forEach(e0 => { const e = (typeof _exPlano === 'function' ? _exPlano(e0) : e0) || e0; (muscDe(e).prim || []).forEach(m => ms.add(m)); });
+          return { tipo:'lift', nome:'Treino ' + (w.k || ''), musculos:[...ms], feito: fez('lift') };
+        }
+        return { tipo:'run', nome:String(w.name || 'Corrida').split(' — ')[0], feito: fez('run') };
+      }
+      return { tipo:null };
+    }catch(e){ return { tipo:null }; }
+  }
+  function checkins(){ try{ return (state.recup && state.recup.c) || {}; }catch(e){ return {}; } }
+  function relatos(){ try{ return (state.relatosCansaco || []).map(x => +(x && x.at || x)).filter(Boolean); }catch(e){ return []; } }
+  let cache = { k:'', r:null };
+  function entrada(){ return { agora:Date.now(), sessoes:sessoes(), checkins:checkins(), relatosCansaco:relatos(), treinoHoje:treinoHoje() }; }
+  window.mt36Recuperacao = function(forcar){
+    try{
+      const L = ((state.modules.lift || {}).history || []), Rn = ((state.modules.run || {}).history || []);
+      const k = [Math.floor(Date.now() / (10 * 60000)), L.length, Rn.length, L.length ? L[L.length - 1].at : 0, Rn.length ? Rn[Rn.length - 1].at : 0,
+        JSON.stringify(checkins()[MT36R.chaveDia(Date.now())] || null), state.active, (state.relatosCansaco || []).length].join('|');
+      if(!forcar && cache.k === k && cache.r) return cache.r;
+      const r = MT36R.calcular(entrada());
+      cache = { k, r };
+      return r;
+    }catch(e){ console.log('recuperação:', e); return null; }
+  };
+
+  // ---------- peças visuais ----------
+  function anel(nota, cor, tam){
+    const t = tam || 56, r = t / 2 - 5, c = 2 * Math.PI * r, v = nota == null ? 0 : nota / 100;
+    return `<svg class="mt36r-anel" width="${t}" height="${t}" viewBox="0 0 ${t} ${t}" aria-hidden="true">
+      <circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="5"/>
+      <circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="${cor}" stroke-width="5" stroke-linecap="round"
+        stroke-dasharray="${(c * v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/>
+      <text x="50%" y="50%" dy=".35em" text-anchor="middle" class="mt36r-anel-n">${nota == null ? '–' : nota}</text></svg>`;
+  }
+  function nomesBaixos(R){ return (R.recomendacao.baixos || []).map(m => MT36R.NOME[m]); }
+
+  // ---------- cartão do Início ----------
+  window.mt36RecCartao = function(){
+    const R = window.mt36Recuperacao();
+    if(!R) return { nivel:'boa', html:'' };
+    const rc = R.recomendacao;
+    const semCheck = !R.checkinHoje;
+    const acoesBase = `<button type="button" class="mt36r-link" onclick="mt36RecDetalhe()">Detalhes</button>` +
+      (semCheck ? `<button type="button" class="mt36r-link" onclick="mt36CheckIn()">Check-in de hoje</button>` : `<button type="button" class="mt36r-link" onclick="mt36CheckIn()">Editar check-in</button>`) +
+      (['ajustar', 'leve', 'descanso', 'manter'].includes(rc.nivel) && typeof window.mt358AjustarHoje === 'function' ? `<button type="button" class="mt36r-link forte" onclick="mt358AjustarHoje('home')">Ajustar hoje</button>` : '');
+    if(!R.temDados){
+      return { nivel:'boa', html:`<div class="mt36r-card sem">
+        <div class="mt36r-cab">${anel(null, 'var(--border)', 52)}<div class="mt36r-tit"><small>Recuperação</small><b>Ainda sem estimativa</b></div></div>
+        <p class="mt36r-txt">${R.sessoes28 ? 'Com mais alguns treinos registrados, o app passa a estimar sua recuperação.' : 'Depois dos primeiros treinos registrados, o app passa a estimar sua recuperação.'} O check-in de hoje já ajuda.</p>
+        <div class="mt36r-rec"><b>${esc(rc.titulo)}</b></div>
+        <div class="mt36r-acoes">${acoesBase}</div></div>` };
+    }
+    const cor = COR[R.faixa.k];
+    const chips = (rc.baixos || []).length ? `<div class="mt36r-chips">${nomesBaixos(R).map(n => `<span>${esc(n)}</span>`).join('')}</div>` : '';
+    return { nivel: rc.prontidao || 'boa', html:`<div class="mt36r-card" data-faixa="${R.faixa.k}">
+      <div class="mt36r-cab">${anel(R.nota, cor, 52)}
+        <div class="mt36r-tit"><small>Recuperação · ${esc(CONF[R.confianca])}</small><b>${esc(R.faixa.rotulo)}</b></div></div>
+      <div class="mt36r-rec"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p>${chips}</div>
+      <div class="mt36r-acoes">${acoesBase}</div></div>` };
+  };
+  window.mtProntidaoHTML = function(){ return window.mt36RecCartao().html; };
+  function redesenhaInicio(){ try{ if(typeof mtProntidaoHome === 'function') mtProntidaoHome(); }catch(e){} try{ if(typeof mtProntidaoLimpa === 'function') mtProntidaoLimpa(); }catch(e){} }
+
+  // ---------- check-in ----------
+  let rasc = null;
+  function habitualSono(){
+    const ck = checkins(), hoje = MT36R.chaveDia(Date.now());
+    const v = Object.entries(ck).filter(([k, x]) => k !== hoje && x && x.sono && +x.sono.h > 0).map(([, x]) => +x.sono.h).sort((a, b) => a - b);
+    return v.length >= 3 ? v[v.length >> 1] : null;
+  }
+  window.mt36CheckIn = function(){
+    const hoje = MT36R.chaveDia(Date.now());
+    if(!rasc || rasc.dia !== hoje){
+      const atual = JSON.parse(JSON.stringify(checkins()[hoje] || {}));
+      rasc = { dia: hoje, v: atual, sonoH: (atual.sono && +atual.sono.h) || habitualSono() || 7.5, tocouSono: !!(atual.sono && atual.sono.h) };
+    }
+    desenhaCheckIn();
+  };
+  function chipsHtml(campo, opcoes, atual){
+    return `<div class="mt36r-opc">${opcoes.map(([v, r]) => `<button type="button" class="${atual === v ? 'on' : ''}" onclick="mt36CkSet('${campo}',${v})">${esc(r)}</button>`).join('')}</div>`;
+  }
+  function desenhaCheckIn(){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const v = rasc.v, s = v.sono || {}, dor = v.dor || {};
+    const hab = habitualSono();
+    const regs = [['pernas', 'Pernas'], ['costas', 'Costas'], ['peito', 'Peito'], ['ombros', 'Ombros'], ['bracos', 'Braços'], ['core', 'Abdômen']];
+    mi.innerHTML = `<div class="mt36r-ck">
+      <h3>Check-in de hoje</h3>
+      <p class="mt36r-sub">Tudo opcional. Responda só o que quiser; o que ficar em branco não entra na conta.</p>
+      <div class="mt36r-sec"><b>Sono desta noite</b>
+        <div class="mt36r-passo"><button type="button" aria-label="Menos meia hora" onclick="mt36CkSono(-0.5)">−</button>
+          <span class="${rasc.tocouSono ? '' : 'vazio'}">${MT36R.fmtH(rasc.sonoH)}</span>
+          <button type="button" aria-label="Mais meia hora" onclick="mt36CkSono(0.5)">+</button></div>
+        <small class="mt36r-dica">${rasc.tocouSono ? 'Horas dormidas, sem contar o tempo acordado na cama.' : 'Toque em − ou + para registrar as horas.'}${hab ? ' Seu habitual: ' + MT36R.fmtH(hab) + '.' : ''}</small>
+        <span class="mt36r-rot">Qualidade</span>
+        ${chipsHtml('q', [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']], s.q)}
+        <label class="mt36r-tog"><input type="checkbox" ${s.acordou ? 'checked' : ''} onchange="mt36CkSet('acordou', this.checked ? 1 : 0)"> Acordei várias vezes</label></div>
+      <div class="mt36r-sec"><b>Estresse</b>${chipsHtml('est', [[1, 'Tranquilo'], [2, 'Leve'], [3, 'Moderado'], [4, 'Alto'], [5, 'Muito alto']], v.est)}</div>
+      <div class="mt36r-sec"><b>Cansaço</b>${chipsHtml('can', [[1, 'Descansado'], [2, 'Normal'], [3, 'Um pouco'], [4, 'Cansado'], [5, 'Exausto']], v.can)}</div>
+      <div class="mt36r-sec"><b>Dor muscular</b>${chipsHtml('dor', [[0, 'Nenhuma'], [1, 'Leve'], [2, 'Moderada'], [3, 'Forte']], dor.n)}
+        ${+dor.n > 0 ? `<span class="mt36r-rot">Onde?</span><div class="mt36r-opc">${regs.map(([k, r]) => `<button type="button" class="${(dor.reg || []).includes(k) ? 'on' : ''}" onclick="mt36CkReg('${k}')">${r}</button>`).join('')}</div>` : ''}
+        <small class="mt36r-dica">Dor nas articulações, que piora com o movimento ou não melhora em poucos dias: use "Senti dor" no Meta Assistente para adaptar o treino e procure um profissional.</small></div>
+      <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">Salvar check-in</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Agora não</button></div>`;
+    mi.dataset.tela = 'mt36-checkin';
+    mb.classList.add('on');
+  }
+  window.mt36CkSono = function(d){ rasc.sonoH = Math.max(2, Math.min(12, rasc.sonoH + d)); rasc.tocouSono = true; desenhaCheckIn(); };
+  window.mt36CkSet = function(campo, val){
+    const v = rasc.v;
+    if(campo === 'q' || campo === 'acordou'){ v.sono = v.sono || {}; if(campo === 'q') v.sono.q = v.sono.q === val ? undefined : val; else v.sono.acordou = !!val; }
+    else if(campo === 'dor'){ v.dor = v.dor || {}; v.dor.n = val; if(!val) v.dor.reg = []; }
+    else v[campo] = v[campo] === val ? undefined : val;
+    desenhaCheckIn();
+  };
+  window.mt36CkReg = function(k){ const d = rasc.v.dor = rasc.v.dor || { n:1 }; d.reg = d.reg || []; d.reg = d.reg.includes(k) ? d.reg.filter(x => x !== k) : d.reg.concat([k]); desenhaCheckIn(); };
+  window.mt36CkSalvar = function(){
+    const v = rasc.v, out = {};
+    const sono = {};
+    if(rasc.tocouSono) sono.h = rasc.sonoH;
+    if(v.sono && v.sono.q) sono.q = v.sono.q;
+    if(v.sono && v.sono.acordou) sono.acordou = 1;
+    if(Object.keys(sono).length) out.sono = sono;
+    if(v.est) out.est = v.est;
+    if(v.can) out.can = v.can;
+    if(v.dor && v.dor.n != null) out.dor = { n: v.dor.n, reg: v.dor.reg || [] };
+    state.recup = state.recup && typeof state.recup === 'object' ? state.recup : {};
+    state.recup.c = state.recup.c || {};
+    if(Object.keys(out).length) state.recup.c[rasc.dia] = out; else delete state.recup.c[rasc.dia];
+    const corte = MT36R.chaveDia(Date.now() - 60 * DIA);
+    Object.keys(state.recup.c).forEach(k => { if(k < corte) delete state.recup.c[k]; });
+    try{ saveData(); }catch(e){}
+    rasc = null;
+    const R = window.mt36Recuperacao(true);
+    try{ closeModal(); }catch(e){}
+    redesenhaInicio();
+    try{ if(typeof toast === 'function') toast(R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.'); }catch(e){}
+  };
+
+  // ---------- detalhe com mapa ----------
+  let vista = 'frente';
+  function quandoTxt(t){ if(!t) return ''; const d = Math.round((dia0() - dia0(t)) / DIA); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias'; }
+  function mapaHtml(R){
+    let svg = '';
+    try{ const sexo = (state.user && state.user.profile && state.user.profile.sex) || 'n'; svg = mmCorpoSVG(vista, sexo === 'f' ? 'f' : sexo === 'm' ? 'm' : 'n'); }catch(e){ svg = ''; }
+    if(!svg) return '';
+    return `<div class="mt36r-mapa"><div class="mt36r-vistas" role="tablist">
+        <button type="button" class="${vista === 'frente' ? 'on' : ''}" onclick="mt36RecVista('frente')">Frente</button>
+        <button type="button" class="${vista === 'costas' ? 'on' : ''}" onclick="mt36RecVista('costas')">Costas</button></div>
+      <div class="mt36r-corpo" id="mt36r-corpo">${svg}</div>
+      <div class="mt36r-info" id="mt36r-info">Toque em um músculo para ver os detalhes.</div>
+      <div class="mt36r-leg"><span><i style="background:${COR_M.ok}"></i>Recuperado</span><span><i style="background:${COR_M.rec}"></i>Em recuperação</span><span><i style="background:${COR_M.baixa}"></i>Recuperação baixa</span><span><i class="contorno"></i>Carga nas últimas 48 h</span></div></div>`;
+  }
+  function pintaMapa(R){
+    const box = $id('mt36r-corpo'); if(!box) return;
+    box.querySelectorAll('.mm-m[data-m]').forEach(p => {
+      const k = p.getAttribute('data-m'), m = R.musculos[k]; if(!m) return;
+      // recuperado e sem carga nos últimos 4 dias: cor neutra (o corpo não fica todo verde; destaca o que importa)
+      const neutro = m.estado === 'ok' && !m.carga48 && !(m.ultima && Date.now() - m.ultima < 96 * H);
+      p.style.fill = neutro ? '' : COR_M[m.estado];
+      p.style.fillOpacity = neutro ? '' : (m.estado === 'ok' ? '.55' : '.9');
+      p.style.stroke = m.carga48 ? 'var(--text-strong)' : '';
+      p.style.strokeWidth = m.carga48 ? '1.6' : '';
+      p.onclick = ev => { ev.stopPropagation(); mostraMusculo(R, k); };
+    });
+  }
+  function mostraMusculo(R, k){
+    const m = R.musculos[k], el = $id('mt36r-info'); if(!m || !el) return;
+    const est = { ok:'recuperado', rec:'em recuperação', baixa:'recuperação baixa' }[m.estado];
+    el.innerHTML = `<b>${esc(m.nome)}: ${m.rec}%</b> · ${est}${m.ultima ? ' · última carga ' + quandoTxt(m.ultima) : ' · sem carga nos últimos 10 dias'}${m.dor ? ' · com dor informada no check-in' : ''}`;
+  }
+  window.mt36RecVista = function(v){ vista = v; window.mt36RecDetalhe(); };
+  window.mt36RecDetalhe = function(){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const R = window.mt36Recuperacao(true); if(!R) return;
+    const rc = R.recomendacao;
+    const lista = Object.entries(R.musculos).filter(([, m]) => m.ultima || m.rec < 100).sort((a, b) => a[1].rec - b[1].rec);
+    const cab = R.temDados ? `<div class="mt36r-dcab">${anel(R.nota, COR[R.faixa.k], 76)}
+        <div><small>Recuperação geral</small><b>${R.nota}/100 · ${esc(R.faixa.rotulo)}</b><span class="mt36r-conf">${esc(CONF[R.confianca])}</span></div></div>`
+      : `<div class="mt36r-dcab">${anel(null, 'var(--border)', 76)}<div><small>Recuperação geral</small><b>Ainda sem estimativa</b>
+        <span class="mt36r-conf">${R.sessoes28 ? R.sessoes28 + (R.sessoes28 === 1 ? ' treino' : ' treinos') + ' nos últimos 28 dias; a estimativa começa com 3' : 'registre os primeiros treinos'}</span></div></div>`;
+    const fatores = R.temDados ? `<div class="mt36r-dsec">O que pesou na nota</div><ul class="mt36r-fat">${R.fatores.map(f =>
+      `<li class="${f.tipo}"><span>${esc(f.t)}</span>${f.pts ? `<b>${f.pts > 0 ? '+' : ''}${f.pts}</b>` : ''}</li>`).join('')}</ul>` : '';
+    const dicas = R.temDados ? MT36R.dicas(R) : [];
+    mi.innerHTML = `<div class="mt36r-det"><h3>Recuperação</h3>${cab}
+      <div class="mt36r-rec destaque"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p></div>
+      <div class="mt36r-dsec">Recuperação muscular</div>${mapaHtml(R)}
+      ${lista.length ? `<ul class="mt36r-mus">${lista.slice(0, 10).map(([k, m]) => `<li><span>${esc(m.nome)}<small>${m.ultima ? 'carga ' + quandoTxt(m.ultima) : ''}</small></span>
+        <i><em style="width:${m.rec}%;background:${COR_M[m.estado]}"></em></i><b>${m.rec}%</b></li>`).join('')}</ul>`
+        : '<p class="mt36r-txt">Nenhum músculo com carga nos últimos 10 dias.</p>'}
+      ${fatores}
+      ${dicas.length ? `<div class="mt36r-dsec">O que ajuda</div><ul class="mt36r-dicas">${dicas.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+      <p class="mt36r-aviso">Estimativa feita com os seus registros: treinos, atividades e check-in. Não é medição fisiológica nem avaliação médica e não garante que você está apto a treinar. Com dor forte, tontura ou mal-estar, não treine e procure um profissional.</p>
+      <button type="button" class="btn btn-primary btn-block" onclick="mt36CheckIn()">${R.checkinHoje ? 'Editar check-in de hoje' : 'Fazer check-in de hoje'}</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+    mi.dataset.tela = 'mt36-recuperacao';
+    mb.classList.add('on');
+    pintaMapa(R);
+  };
+
+  // ---------- Progresso: nota e últimos 14 dias ----------
+  function blocoProgresso(){
+    try{
+      const scr = $id('scr-perf'); if(!scr || !scr.classList.contains('active')) return;
+      const R = window.mt36Recuperacao(); if(!R) return;
+      let el = $id('mt36-rec-perf');
+      const H14 = MT36R.historico(entrada(), 14);
+      const barras = H14.map((h, i) => { const v = h.nota; const alt = v == null ? 4 : Math.max(4, v * 0.42);
+        return `<rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"${v == null ? '' : ` aria-label="${v}"`}/>`; }).join('');
+      const html = `<div class="mt36r-perf-cab"><div><small>Recuperação</small><b>${R.temDados ? R.nota + '/100 · ' + esc(R.faixa.rotulo) : 'Ainda sem estimativa'}</b></div>
+          <button type="button" class="mt36r-link forte" onclick="mt36RecDetalhe()">Detalhes ›</button></div>
+        <svg class="mt36r-hist" viewBox="0 0 196 48" preserveAspectRatio="none" role="img" aria-label="Recuperação nos últimos 14 dias">${barras}</svg>
+        <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>`;
+      if(!el){
+        el = document.createElement('div'); el.id = 'mt36-rec-perf'; el.className = 'card';
+        const ref = $id('ev-card') || scr.querySelector('.wrap > .card, .wrap > section');
+        if(ref && ref.parentNode) ref.parentNode.insertBefore(el, ref); else (scr.querySelector('.wrap') || scr).appendChild(el);
+      }
+      if(el.innerHTML !== html) el.innerHTML = html;
+    }catch(e){ console.log('recuperação (progresso):', e); }
+  }
+  if(typeof mtGancho === 'function'){
+    try{ mtGancho('renderPerf', { depois(){ setTimeout(blocoProgresso, 40); } }); }catch(e){}
+    try{ mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(blocoProgresso, 120); } }); }catch(e){}
+  }
+
+  if(!$id('mt36r-css')){
+    const s = document.createElement('style'); s.id = 'mt36r-css';
+    s.textContent = `
+#home-pront{padding:14px 16px}
+.mt36r-cab{display:flex;align-items:center;gap:12px}
+.mt36r-anel-n{font-size:17px;font-weight:800;fill:var(--text-strong);font-family:inherit}
+.mt36r-tit{min-width:0}.mt36r-tit small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+.mt36r-tit b{display:block;font-size:17px;color:var(--text-strong)}
+.mt36r-rec{margin-top:10px}.mt36r-rec b{display:block;font-size:14px;color:var(--text-strong);line-height:1.35}
+.mt36r-rec p,.mt36r-txt{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--text-dim)}
+.mt36r-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mt36r-chips span{font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,#e0603a 16%,transparent);color:var(--text)}
+.mt36r-acoes{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}
+.mt36r-link{background:none;border:0;padding:6px 0;font:inherit;font-size:13px;font-weight:600;color:var(--text-dim);cursor:pointer}
+.mt36r-link.forte{color:var(--primary)}
+.mt36r-ck h3,.mt36r-det h3{margin:0 0 4px;font-size:18px;color:var(--text-strong)}
+.mt36r-sub{margin:0 0 10px;font-size:13px;color:var(--text-dim);line-height:1.45}
+.mt36r-sec{border-top:1px solid var(--border);padding:12px 0 10px}
+.mt36r-sec>b{display:block;font-size:14px;color:var(--text-strong);margin-bottom:8px}
+.mt36r-rot{display:block;font-size:12px;color:var(--text-mute);margin:10px 0 6px}
+.mt36r-opc{display:flex;flex-wrap:wrap;gap:6px}
+.mt36r-opc button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.mt36r-opc button.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface));color:var(--text-strong);font-weight:700}
+.mt36r-passo{display:flex;align-items:center;gap:14px}
+.mt36r-passo button{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:20px;cursor:pointer}
+.mt36r-passo span{min-width:76px;text-align:center;font-size:20px;font-weight:800;color:var(--text-strong)}
+.mt36r-passo span.vazio{color:var(--text-mute)}
+.mt36r-dica{display:block;margin-top:6px;font-size:12px;color:var(--text-mute);line-height:1.45}
+.mt36r-tog{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text)}
+.mt36r-dcab{display:flex;align-items:center;gap:14px;margin:8px 0 4px}
+.mt36r-dcab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+.mt36r-dcab b{display:block;font-size:18px;color:var(--text-strong)}
+.mt36r-conf{display:block;font-size:12px;color:var(--text-dim);margin-top:2px}
+.mt36r-rec.destaque{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--surface)}
+.mt36r-dsec{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:16px 0 8px}
+.mt36r-mapa{border:1px solid var(--border);border-radius:16px;padding:10px;background:var(--surface)}
+.mt36r-vistas{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.mt36r-vistas button{border:1px solid var(--border);background:transparent;color:var(--text-dim);border-radius:999px;padding:5px 14px;font:inherit;font-size:12.5px;cursor:pointer}
+.mt36r-vistas button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700}
+.mt36r-corpo{display:flex;justify-content:center;--mm-corpo:color-mix(in srgb,var(--text) 16%,var(--surface));--mm-base:color-mix(in srgb,var(--text) 28%,var(--surface));--mm-linha:color-mix(in srgb,var(--surface) 55%,#000);--mm-cabelo:color-mix(in srgb,var(--text) 12%,var(--surface));--mm-fib:rgba(0,0,0,.28)}.mt36r-corpo svg{height:300px;width:auto;max-width:100%}
+.mt36r-info{font-size:12.5px;color:var(--text-dim);text-align:center;min-height:34px;margin-top:6px;line-height:1.4}
+.mt36r-info b{color:var(--text-strong)}
+.mt36r-leg{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin-top:8px;font-size:11.5px;color:var(--text-dim)}
+.mt36r-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mt36r-leg i.contorno{background:transparent;border:1.6px solid var(--text-strong)}
+.mt36r-mus{list-style:none;margin:10px 0 0;padding:0}
+.mt36r-mus li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 40px;gap:10px;align-items:center;padding:6px 0;font-size:13px}
+.mt36r-mus li span{color:var(--text);min-width:0}.mt36r-mus small{display:block;font-size:11px;color:var(--text-mute)}
+.mt36r-mus li i{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;display:block}
+.mt36r-mus li em{display:block;height:100%;border-radius:3px}
+.mt36r-mus li b{text-align:right;color:var(--text-strong);font-size:12.5px}
+.mt36r-fat{list-style:none;margin:0;padding:0}
+.mt36r-fat li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);font-size:13px;color:var(--text);line-height:1.4}
+.mt36r-fat li b{flex:0 0 auto;color:#e07a3a}.mt36r-fat li.pos b{color:#3fb27f}
+.mt36r-fat li.info span{color:var(--text-mute)}.mt36r-fat li.pos span::before{content:'✓ ';color:#3fb27f}
+.mt36r-dicas{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--text-dim)}
+.mt36r-aviso{font-size:11.5px;line-height:1.5;color:var(--text-mute);margin:14px 0 12px}
+#mt36-rec-perf{padding:14px 16px;order:1!important}
+.mt36r-perf-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.mt36r-perf-cab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+.mt36r-perf-cab b{display:block;font-size:16px;color:var(--text-strong)}
+.mt36r-hist{width:100%;height:48px;margin-top:10px;display:block}
+.mt36r-hist-leg{display:flex;justify-content:space-between;font-size:11px;color:var(--text-mute);margin-top:2px}
+`;
+    document.head.appendChild(s);
+  }
+})();

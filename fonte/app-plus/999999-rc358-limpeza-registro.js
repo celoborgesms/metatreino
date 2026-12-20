@@ -154,35 +154,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     folha('Ajustar hoje', botoesMenu(lista), 'Só quando precisar');
   };
 
-  // ---------- Home: prontidão compacta ----------
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const cor = cores[P.nivel] || cores.boa;
-      const motivos = (P.motivos || []).filter(Boolean);
-      let aplicado = '';
-      try{
-        const a = typeof state !== 'undefined' && state.rc353Hoje;
-        const hoje0 = new Date(); hoje0.setHours(0,0,0,0);
-        if(a && a.dia === hoje0.getTime())
-          aplicado = `<p class="mt358-aplicado"><b>Ajuste de hoje aplicado:</b> ${esc(a.rotulo || a.tipo || '')}</p>`;
-      }catch(e){}
-      return `<div class="mt358-pront" data-nivel="${esc(P.nivel || 'boa')}">
-        <div class="mt358-pront-cab">
-          <span class="mt358-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="mt358-pront-tit"><small>Prontidão de hoje</small><b>${esc(P.titulo || 'Siga o plano')}</b></span>
-        </div>
-        ${P.txt ? `<p class="mt358-pront-txt">${esc(P.txt)}</p>` : ''}
-        ${motivos.length ? `<p class="mt358-pront-motivo">${esc(motivos[0])}</p>` : ''}
-        ${aplicado}
-        <div class="mt358-pront-acoes">
-          <button type="button" class="btn btn-primary" onclick="mt358AjustarHoje('home')">Ajustar hoje</button>
-          <button type="button" class="mt358-entendi" onclick="mt353Entendi()">Entendi</button>
-        </div>
-      </div>`;
-    };
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
   if(typeof window.mt353Entendi === 'function'){
     const _entendi = window.mt353Entendi;
     window.mt353Entendi = function(){

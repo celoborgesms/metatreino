@@ -137,7 +137,7 @@ const MT356 = (function(){
   // ---- cliques: cada botão no seu destino (nunca "Avisos" genérico) ----
   function cliqueDestino(key){
     return { cargas:'cargas', recuperacao:'resumo', consistencia:'resumo',
-      analise_semana:'resumo', corrida_analise:'corrida', retomada:'ajuste' }[key] || 'resumo';
+      analise_semana:'resumo', corrida_analise:'corrida', retomada:'retomada' }[key] || 'resumo';
   }
   // ---- engrenagem sem repetir o Acesso rápido ----
   function cfgOcultasNoMenu(){ return ['conta', 'aparencia', 'sons']; }
@@ -392,7 +392,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
       if(!mod || !mod.plan) return { ok:false, msg:'Monte o plano de musculação primeiro.' };
       const antes = JSON.parse(JSON.stringify(mod.plan.workouts || []));
       const backupAntes = mod.duplaBackup, ultAntes = mod.duplaUlt;
-      const r = _org.apply(this, arguments);
+      const r = _org.call(this, { semSalvar:true });   // RC 36: nada é gravado durante a prévia
       if(!r || !r.ok){
         mod.plan.workouts = antes; mod.duplaBackup = backupAntes; mod.duplaUlt = ultAntes;
         return r || { ok:false, msg:'Nada para organizar.' };
@@ -503,6 +503,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
         return;
       }
       if(destino === 'corrida' && typeof openRunPainel === 'function'){ openRunPainel(); return; }
+      if(destino === 'retomada' && typeof window.mt36PlanoRetomada === 'function'){ window.mt36PlanoRetomada(); return; }
       if(destino === 'ajuste' && typeof mt353VerAjuste === 'function'){ mt353VerAjuste(); return; }
       if(typeof mt353ResumoSemana === 'function'){ mt353ResumoSemana(); return; }
     }catch(e){ console.log('clique destino:', e); }

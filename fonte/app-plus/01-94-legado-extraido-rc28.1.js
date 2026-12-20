@@ -170,15 +170,22 @@ function renderLibrary(){
   const mostrarImprov = libEquip==='casa' || userEquip()==='casa';
   const cats = libFilter==='Todos' ? EX_BANK : EX_BANK.filter(c=>c.name===libFilter);
   let total = 0, html = '';
-  cats.forEach(cat=>{
+  // RC 36.2: busca tolerante (apelidos, inglês, sinônimos, plural, erro de digitação) e por relevância
+  const qBruta = (($('lib-search')||{}).value||'').trim();
+  const usaB = typeof MT36B !== 'undefined' && termos.length;
+  const ordemCats = usaB ? (()=>{ const r = MT36B.buscar(cats.map(c=>({ grupo:c.name, itens:c.items })), qBruta); return r.map(g=>cats.find(c=>c.name === g.grupo)).filter(Boolean); })() : cats;
+  ordemCats.forEach(cat=>{
+    const pont = usaB ? new Map((MT36B.buscar([{ grupo:cat.name, itens:cat.items }], qBruta)[0] || { itens:[] }).itens.map(x=>[x.item, x.s])) : null;
     const items = cat.items.filter(x=>{
       if(x.improv && !mostrarImprov) return false;
       if(libEquip!=='todos' && !(x.equip||[]).includes(libEquip)) return false;
       if(!termos.length) return true;
+      if(pont) return pont.has(x);
       const ficha = fichaExercicio(x, cat.name);
       const alvo = mtNorm([x.name, x.sub, cat.name, ficha.m, (x.equip||[]).map(e=>EQUIP_LBL[e]).join(' ')].join(' '));
       return termos.every(t=>alvo.includes(t));
     });
+    if(pont) items.sort((a,b)=>(pont.get(b)||0) - (pont.get(a)||0));
     if(!items.length) return;
     total += items.length;
     html += `<div class="lx-cat">${muscleIco(GRUPO_MUSCULO[cat.name]||'abdomen')}<div><b>${mtEsc(cat.name)}</b><small>${items.length} exercício${items.length>1?'s':''}</small></div></div>`;
@@ -969,10 +976,11 @@ function renderHomeSmart(){
     p = `${mtEsc(MOT.texto)}<span class="smart-por">Por quê: ${MOT.motivos.slice(0, 2).map(mtEsc).join('; ')}${MOT.estimado ? ' (inclui estimativa)' : ''}.</span>`;
     a = `<button class="btn btn-ghost" onclick="mtPergunta('recuperacao')">Ver detalhes</button>`;
     cls = 'warn';
-  } else if(c.diasSem !== null && c.diasSem >= 4 && c.pausaReal !== false){
-    k = 'Retomada'; t = `${c.diasSem} dias sem treinar — vamos voltar com calma`;
-    p = 'Na primeira semana, use cerca de 70% das cargas de antes e menos séries. Voltar bem vale mais que voltar forte.';
-    a = `<button class="btn btn-primary" onclick="goTab('sessions')">Treinar hoje</button><button class="btn btn-ghost" onclick="mtPergunta('retomada')">Plano de retomada</button>`;
+  } else if(typeof window.mt36PausaHome === 'function' ? !!(window.__mt36PZ = window.mt36PausaHome()) : (c.diasSem !== null && c.diasSem >= 4 && c.pausaReal !== false)){
+    const PZ = window.__mt36PZ;
+    k = 'Retomada'; t = PZ ? PZ.titulo : `${c.diasSem} dias sem treinar — vamos voltar com calma`;
+    p = PZ ? PZ.texto : 'Na primeira semana, use cerca de 70% das cargas de antes e menos séries. Voltar bem vale mais que voltar forte.';
+    a = `<button class="btn btn-primary" onclick="goTab('sessions')">Treinar hoje</button><button class="btn btn-ghost" onclick="mt36PlanoRetomada()">Plano de retomada</button>`;
     cls = 'alert';
   } else if(c.prova !== null && c.prova >= 0 && c.prova <= 21){
     k = 'Prova'; t = c.prova===0 ? 'É hoje! Boa prova.' : `Faltam ${c.prova} ${c.prova===1?'dia':'dias'} para a sua prova`;
@@ -3016,7 +3024,7 @@ window.renderLibrary = function(){
     const cnt = $('lib-count'); if(cnt && libFilter==='Todos' && !($('lib-search')||{}).value) cnt.textContent = cnt.textContent + ` + ${Object.keys(CALI_EX).length} de calistenia`;
     // busca também encontra calistenia
     const q = mtNorm(($('lib-search')||{}).value||'').trim();
-    if(q){ const achados = Object.values(CALI_EX).filter(it=>mtNorm(it.nome+' '+it.mus+' '+caliCadeia(it.cadeia).titulo).includes(q));
+    if(q){ const achados = Object.values(CALI_EX).filter(it=>typeof MT36B !== 'undefined' ? MT36B.combina({ name:it.nome, sub:it.mus, extra:caliCadeia(it.cadeia).titulo + ' calistenia peso corporal', equip:['casa'] }, 'Calistenia', ($('lib-search')||{}).value||'') : mtNorm(it.nome+' '+it.mus+' '+caliCadeia(it.cadeia).titulo).includes(q));
       if(achados.length) $('lib-list').insertAdjacentHTML('beforeend', `<div class="lx-cat">${muscleIco('abdomen')}<div><b>Calistenia</b><small>${achados.length} exercício${achados.length>1?'s':''}</small></div></div>` + achados.map(_caliLibItem).join('')); }
     return;
   }
@@ -3027,7 +3035,7 @@ window.renderLibrary = function(){
   const q = mtNorm(($('lib-search')||{}).value||'').trim();
   let html = '', total = 0;
   CALI_CADEIAS.filter(c=>!area || c.area===area).forEach(c=>{
-    const its = c.itens.map(it=>CALI_EX[slug(it[0])]).filter((it,k,arr)=>it && arr.indexOf(it)===k && it.cadeia===c.id && (!nvSel || it.nivel===nvSel) && (!q || mtNorm(it.nome+' '+it.mus).includes(q)));
+    const its = c.itens.map(it=>CALI_EX[slug(it[0])]).filter((it,k,arr)=>it && arr.indexOf(it)===k && it.cadeia===c.id && (!nvSel || it.nivel===nvSel) && (!q || (typeof MT36B !== 'undefined' ? MT36B.combina({ name:it.nome, sub:it.mus, extra:'calistenia peso corporal', equip:['casa'] }, 'Calistenia', ($('lib-search')||{}).value||'') : mtNorm(it.nome+' '+it.mus).includes(q))));
     if(!its.length) return; total += its.length;
     html += `<div class="lx-cat">${muscleIco(window.musculoDoExercicio({name:its[0].nome}))}<div><b>${mtEsc(c.titulo)}</b><small>${c.area} · ${its.length} ${its.length===1?'variação':'variações'}${c.req?' · pré-requisitos: '+mtEsc(caliReqTexto(c.id)):''}</small></div></div>` + its.map(_caliLibItem).join('');
   });
@@ -3290,6 +3298,17 @@ function estadoTreino(){
     }
   }
   if(pausa >= RET.PAUSA_MIN && _retBase(h, inicioPausa) < RET.BASE_MIN){ pausa = 0; retorno = null; inicioPausa = null; }
+  // RC 36: a mesma regra do Início, do plano de retomada e das notificações (MT36.pausaInfo):
+  // 7–20 dias = 1 semana (~80–90%), 21+ = 2 semanas (~55–80%). Antes era 70% para qualquer pausa.
+  let _pi = null;
+  if(pausa >= RET.PAUSA_MIN){ try{ if(typeof MT36 !== 'undefined'){
+    const dp = (((state.modules.lift||{}).plan||{}).workouts||[]).map(w=>w.dayIdx);
+    const lv = (state.modules.lift && state.modules.lift.setup && state.modules.lift.setup.level) || 'intermediario';
+    _pi = MT36.pausaInfo({ datas:h.map(x=>x.at), agora:Date.now(), diasPlano:dp, nivel:lv });
+    const sem2 = retorno && (hoje - retorno) >= 7*DIA_MS;
+    // retomada acabou (curta depois da 1ª sessão; intermediária depois de 1 semana): segue a lógica normal
+    if(_pi && _pi.encerrada){ pausa = 0; retorno = null; inicioPausa = null; }
+  } }catch(e){ _pi = null; } }
   if(pausa >= RET.PAUSA_MIN){
     // referência inicial de 70%, ajustada ao histórico e à experiência (nunca regra fixa)
     const antes = h.filter(x=>x.at < inicioPausa + DIA_MS && x.at >= inicioPausa - 42*DIA_MS).length;
@@ -3302,10 +3321,11 @@ function estadoTreino(){
     if(pausa >= 42) pct -= 5;
     if(pausa >= 90) pct -= 5;
     pct = Math.max(55, Math.min(85, pct));
+    if(_pi && _pi.pctBase) pct = _pi.pctBase;
     const semana = !retorno ? 1 : ((hoje - retorno) < 7*DIA_MS ? 1 : 2);
     const sessoesVolta = retorno ? h.filter(x=>mtDia0(x.at) >= retorno).length : 0;
     return { tipo:'retomada', prioridade:1, pausa, retorno, inicioPausa, semana, sessoesVolta,
-      pct: semana===1 ? pct : Math.min(95, pct+15), pctBase: pct, menosSeries: semana===1,
+      pct: semana===1 ? pct : Math.min(95, pct + ((_pi && _pi.passo2) || 15)), pctBase: pct, menosSeries: _pi ? !!_pi.menosSeries : semana===1, rc36: !!_pi, rc291: !!_pi,
       ate: retorno ? retorno + RET.JANELA*DIA_MS : null };
   }
   // recuperação / fadiga
@@ -3457,7 +3477,7 @@ renderHomeSmart = function(){
     if(state.active === 'run' && state.modules.run){
       if(k && /Retomada/.test(k.textContent)){
         k.textContent = 'Pausa curta';
-        const pp = el.querySelector('.smart-p'); if(pp) pp.textContent = 'Poucos dias sem treinar não pedem plano especial. Siga o plano e faça o primeiro treino bem leve.';
+        const pp = el.querySelector('.smart-p'); if(pp) pp.textContent = (window.__mt36PZ && window.__mt36PZ.texto) || 'Poucos dias sem treinar não pedem plano especial. Siga o plano e faça o primeiro treino bem leve.';
       }
       return;
     }
@@ -3466,11 +3486,11 @@ renderHomeSmart = function(){
       el.innerHTML = `<div class="smart alert"><div style="display:flex;align-items:flex-start;gap:8px"><div class="smart-k" style="flex:1">Em retomada · semana ${est.semana}</div><button onclick="mtLS('mt_smart_fechado', String(mtDia0()));renderHomeSmart()" aria-label="Ocultar hoje" style="background:none;border:0;color:var(--text-mute);font-size:15px;padding:0 2px;cursor:pointer">✕</button></div>
         <div class="smart-t">${est.retorno?`De volta depois de ${est.pausa} dias`:`${est.pausa} dias sem treinar — vamos voltar com calma`}</div>
         <div class="smart-p">${textoRetomada(est)}</div>
-        <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">${contextoAluno().hojeFeito?'Ver treinos':'Treinar hoje'}</button><button class="btn btn-ghost" onclick="mtPergunta('retomada')">Plano de retomada</button></div></div>`;
+        <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">${contextoAluno().hojeFeito?'Ver treinos':'Treinar hoje'}</button><button class="btn btn-ghost" onclick="mt36PlanoRetomada()">Plano de retomada</button></div></div>`;
     } else if(k && /Retomada/.test(k.textContent)){
       // pausa de 4–6 dias: não é retomada; recalcula sem esse cartão
       el.querySelector('.smart-k').textContent = 'Pausa curta';
-      el.querySelector('.smart-p').textContent = 'Poucos dias parado não exigem reduzir carga. Siga o plano normal e capriche no aquecimento.';
+      el.querySelector('.smart-p').textContent = (window.__mt36PZ && window.__mt36PZ.texto) || 'Poucos dias parado não exigem reduzir carga. Siga o plano normal e capriche no aquecimento.';   // RC 36: texto da regra única
     }
   }catch(e){}
 };
@@ -5589,7 +5609,7 @@ renderHomeSmart = function(){
       if(!k || !/retomada/i.test(k.textContent)){
         el.innerHTML = `<div class="smart alert"><div style="display:flex;align-items:flex-start;gap:8px"><div class="smart-k" style="flex:1">Em retomada · semana ${F.k} de ${F.N}</div><button onclick="mtLS('mt_smart_fechado', String(mtDia0()));renderHomeSmart()" aria-label="Ocultar hoje" style="background:none;border:0;color:var(--text-mute);font-size:15px;padding:0 2px;cursor:pointer">✕</button></div>
           <div class="smart-t">De volta à corrida, com calma</div><div class="smart-p"></div>
-          <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">Ver treinos</button><button class="btn btn-ghost" onclick="mtPergunta('retomada')">Plano de retomada</button></div></div>`;
+          <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">Ver treinos</button><button class="btn btn-ghost" onclick="mt36PlanoRetomada()">Plano de retomada</button></div></div>`;
       } else if(k) k.textContent = `Em retomada · semana ${F.k} de ${F.N}`;
       const pp = el.querySelector('.smart-p'); if(pp) pp.innerHTML = runTextoRetomada(F, M);
     }
@@ -6152,21 +6172,7 @@ window.saveDayNote = function(ts){
   _dnPend = null;
   return _saveDayNoteB18.apply(this, arguments);
 };
-// marca discreta ✦ nos dias com destaque (quando não há anotação escrita)
-const _renderCalendarB18 = window.renderCalendar;
-window.renderCalendar = function(){
-  const r = _renderCalendarB18.apply(this, arguments);
-  try{
-    document.querySelectorAll('.cal-day[onclick*="openDayDetail"]').forEach(c=>{
-      const m = (c.getAttribute('onclick')||'').match(/openDayDetail\((\d+)\)/); if(!m) return;
-      if(c.querySelector('.dn-mark')) return;
-      if(((state.dayNotes||{})[+m[1]])) return;
-      const vis = dayAutoNotes(+m[1]).filter(n=>!n.oculta);
-      if(vis.length){ const s = document.createElement('span'); s.className = 'dn-mark'; s.textContent = '✦'; s.title = vis.length + ' destaque' + (vis.length>1?'s':''); c.appendChild(s); }
-    });
-  }catch(e){}
-  return r;
-};
+// RC 36.3: camada do calendário retirada; o calendário é o da parte rc36-i (desenho completo).
 Object.assign(window, { murToggleCapa, murLogoModo, murRemover, murArquivo, dayAutoNotes, dnRemover, dnRestaurar, dnEditar });
 
 // =====================================================================
@@ -17237,7 +17243,7 @@ function mmGuia(w){
   const prep = [
     `${E.prep <= 5 ? '2–3' : '3–5'} min de ${leve}, em ritmo leve.`,
     `Mobilidade de ${_mmLista(mob.slice(0,3)) || 'corpo todo'}: poucas repetições lentas, sem forçar.`,
-    comCarga ? `Em <b>${mtEsc(comCarga.name)}</b>, faça 1–2 séries leves de aquecimento antes das séries do treino. Elas não são registradas e não entram na evolução de carga.` : 'Os exercícios de hoje usam peso do corpo: a primeira série, feita com calma, já serve de aquecimento.'
+    comCarga ? ((typeof window.mt36AquecTexto === 'function' && window.mt36AquecTexto(exs)) || `Em <b>${mtEsc(comCarga.name)}</b>, faça 1–2 séries leves de aquecimento antes das séries do treino. Elas não são registradas e não entram na evolução de carga.`) : 'Os exercícios de hoje usam peso do corpo: a primeira série, feita com calma, já serve de aquecimento.'
   ];
   // sessão
   const ordem = exs.map(e=>e.name);
@@ -19208,15 +19214,7 @@ function mtPerfModInfo(){
     sub.title = ambas ? 'Para ver a outra modalidade, troque o módulo no Início ou no Perfil.' : '';
   }catch(e){}
 }
-// calendário: só a modalidade ativa (com as duas modalidades)
-const _renderCalendarB55 = window.renderCalendar;
-window.renderCalendar = function(){
-  const L = state && state.modules && state.modules.lift, R = state && state.modules && state.modules.run;
-  if(!L || !R) return _renderCalendarB55.apply(this, arguments);
-  const outro = state.active === 'run' ? L : R; const h = outro.history;
-  outro.history = [];
-  try{ return _renderCalendarB55.apply(this, arguments); } finally { outro.history = h; }
-};
+// RC 36.3: camada do calendário retirada; o calendário é o da parte rc36-i (desenho completo).
 
 // ---------- 4. Treinos: o atalho certo para cada modalidade ----------
 const MT_ICO_RELOGIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M9 6.5l.8-3h4.4l.8 3M9 17.5l.8 3h4.4l.8-3M12 9.5V12l1.6 1.2"/></svg>';
@@ -20621,7 +20619,7 @@ function _duplaEquivalente(e, w, setup){
     return fav || cands[_mtHash(_mtSementeConta() + e.id) % cands.length];
   }catch(err){ return null; }
 }
-function mtDuplaOrganizar(){
+function mtDuplaOrganizar(op){
   const mod = state.modules.lift; if(!mod || !mod.plan) return { ok:false, msg:'Monte o plano de musculação primeiro.' };
   if(!_duplaDiasParceiro() && !(mtDuplaConflitos()||[]).length) return { ok:false, msg:'Nada para organizar: a outra pessoa ainda não ligou o treino em dupla e o seu plano usa só aparelhos que você tem.' };
   const ws = (mod.plan.workouts||[]).filter(w=>!w.cali);
@@ -20653,12 +20651,19 @@ function mtDuplaOrganizar(){
   const nDepois = (mtDuplaConflitos()||[]).length;
   mod.duplaBackup = { em:Date.now(), workouts:antes };
   mod.duplaUlt = { em:Date.now(), antes:nAntes, depois:nDepois, trocas, mantidos };
-  saveData();
+  if(!(op && op.semSalvar)) saveData();   // RC 36: a prévia (35.6) não grava o plano intermediário
   return { ok:true, antes:nAntes, depois:nDepois, trocas, mantidos };
 }
 function mtDuplaDesfazer(){
   const mod = state.modules.lift; if(!mod || !mod.duplaBackup) return false;
-  mod.plan.workouts = mod.duplaBackup.workouts; delete mod.duplaBackup; delete mod.duplaUlt; saveData(); return true;
+  // RC 36: desfazer devolve só o que ainda não passou. Antes devolvia a semana inteira do backup:
+  // a letra do treino feito na quarta ia para a sexta, e o app mostrava sexta "feita" e quarta "pendente".
+  let volta = mod.duplaBackup.workouts;
+  try{ if(typeof MT356 !== 'undefined'){
+    const trav = MT356.diasTravados(mod.plan.workouts, mod.history || [], Date.now());
+    volta = MT356.organizarSeguro(mod.plan.workouts, volta, trav);
+  } }catch(e){ console.log('dupla (desfazer seguro):', e); }
+  mod.plan.workouts = volta; delete mod.duplaBackup; delete mod.duplaUlt; saveData(); return true;
 }
 // --- tela ---
 // Beta 64: a lista de aparelhos inclui TODO equipamento que algum exercício usa (não só os do plano atual),

@@ -187,46 +187,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     smartProgressionHint = window.smartProgressionHint;
   }
 
-  // ---------- prontidão: aviso neutro, sem conversa ----------
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
-      const cor = cores[P.nivel] || cores.boa, rotulo = rotulos[P.nivel] || '';
-      const titulo = String(P.titulo || rotulo);
-      const seloRedundante = titulo.toLowerCase().includes(rotulo.toLowerCase());
-      const motivos = (P.motivos || []).filter(Boolean);
-      const a = ajusteHoje();
-      return `<div class="mt353-pront" data-nivel="${esc(P.nivel)}">
-        <div class="mt352-pront-cab">
-          <span class="mt352-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="mt352-pront-titulos"><small>Prontidão de hoje</small><b>${esc(titulo)}</b></span>
-          ${seloRedundante ? '' : `<span class="mt352-pront-selo" style="--mt352-cor:${cor}">${esc(rotulo)}</span>`}
-        </div>
-        <p class="mt352-pront-txt">${esc(P.txt || '')}</p>
-        ${motivos.length ? `<div class="mt352-pront-porque"><b>Por quê</b><ul>${motivos.slice(0, 2).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
-        <details class="mt352-pront-det"><summary>${motivos.length > 2 ? `Ver todos os motivos (${motivos.length})` : 'Como esta leitura é feita'}</summary>
-          ${motivos.length > 2 ? `<ul>${motivos.slice(2).map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-          <p>Regra simples com os registros de esforço, dias seguidos, recuperação e cansaço informado pelos botões. Não é avaliação médica.</p>
-        </details>
-        ${a ? `<div class="mt353-aplicado"><b>Ajuste de hoje aplicado:</b> ${esc(a.rotulo || a.tipo)}
-          <button type="button" class="btn btn-ghost" onclick="mt353DesfazerAjuste()">Desfazer</button></div>` : ''}
-        <div class="mt353-acoes mt353-pront-acoes">
-          <button type="button" class="btn btn-primary" onclick="mt353VerAjuste()">Ver ajuste</button>
-          <button type="button" class="btn btn-ghost" onclick="mt353Entendi()">Entendi</button>
-          <button type="button" class="btn btn-ghost" onclick="mt353Porque()">Por quê?</button>
-          <button type="button" class="btn btn-ghost" onclick="mt353CargaSemana()">Carga da semana</button>
-        </div>
-        <div class="mt353-chips" aria-label="Informar como você está hoje">
-          <button type="button" onclick="mt353FluxoCansaco()">Estou cansado</button>
-          <button type="button" onclick="mt353FluxoTempo()">Pouco tempo</button>
-          <button type="button" onclick="mt353FluxoDor()">Estou com dor</button>
-          <button type="button" onclick="mt353ResumoSemana()">Resumo da semana</button>
-        </div>
-      </div>`;
-    };
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
   window.mt353CargaSemana = function(){
     if(typeof ccAnalise === 'function') ccAnalise();
     else if(typeof toast === 'function') toast('A análise da semana ainda não tem registros suficientes.');
@@ -492,11 +453,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     return mt353SelecionarAvisos(lista, dispensados());
   }
   function atualizarSino(){
-    const sino = document.getElementById('mt353-sino'); if(!sino) return;
-    const n = avisosAtuais().filter(a => a.prioridade >= 50).length;
-    const badge = sino.querySelector('i');
-    if(badge){ badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = !n; }
-    sino.setAttribute('aria-label', n ? `Avisos do treino (${n})` : 'Avisos do treino');
+    // RC 36: o selo do sino tem um dono só (rc36-b, registro de notificações).
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){}
   }
   window.mt353Avisos = function(){
     const lista = avisosAtuais();
@@ -512,9 +470,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     if(!document.getElementById('mt353-sino')){
       const b = document.createElement('button');
       b.type = 'button'; b.id = 'mt353-sino'; b.className = 'mt353-sino';
-      b.setAttribute('aria-label', 'Avisos do treino');
+      b.setAttribute('aria-label', 'Notificações');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i hidden></i>';
-      b.onclick = window.mt353Avisos;
+      b.onclick = function(){ (window.mt36Central || window.mt353Avisos)(); };
       brand.appendChild(b);
     }
     atualizarSino();
@@ -528,11 +486,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.ma-avatar-img,.mt322-avatar,.mt322-fab-img')
       .forEach(el => el.remove());
   }
-  window.openAssistant = function(){ removerChat(); window.mt353Avisos(); };
+  // RC 36: openAssistant/maAsk/maAskText/vetorPergunta pertencem à parte rc36-c
+  // (Meta Assistente em cartões guiados). Aqui só continua a remoção do chat antigo.
   window.renderAssistant = function(){ removerChat(); };
-  window.maAsk = function(){ removerChat(); window.mt353Avisos(); };
-  window.maAskText = function(){ removerChat(); window.mt353Avisos(); };
-  window.vetorPergunta = function(){ removerChat(); window.mt353Avisos(); };
   window.maClearThread = function(){ removerChat(); };
   window.closeAssistant = function(){ if(typeof closeModal === 'function') closeModal(); };
   window.updateFab = function(){ removerChat(); };
@@ -579,22 +535,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     document.querySelectorAll('.auth-desk li span').forEach(el => {
       if(/Meta Assistente/i.test(el.textContent)) el.innerHTML = '<b>Desafios e conquistas</b>Metas do mês, medalhas e avisos do treino baseados nos seus registros.';
     });
-    document.querySelectorAll('#cfg-menu [data-k="assistente"] .cfg-txt').forEach(el => {
-      el.innerHTML = '<b>Avisos do treino</b><small>avisos curtos e propostas com aceite</small>';
-    });
-    document.querySelectorAll('#cfg-s-assistente .cfg-t span').forEach(el => { el.textContent = 'Avisos do treino'; });
-    const cfgTitulo = document.getElementById('cfg-titulo');
-    if(cfgTitulo && /Meta Assistente/i.test(cfgTitulo.textContent)) cfgTitulo.textContent = 'Avisos do treino';
-    document.querySelectorAll('#cfg-menu [data-k="assistente"] svg, #cfg-s-assistente .cfg-t svg').forEach(svg => {
-      svg.innerHTML = '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
-    });
-    const personaRow = document.getElementById('cfg-persona-row');
-    if(personaRow){
-      personaRow.setAttribute('onclick', 'mt353ConfigAvisos()');
-      personaRow.innerHTML = '<span aria-hidden="true">◔</span> <span>Avisos do treino</span><span class="cfg-val">›</span>';
-    }
-    const iniciativa = document.getElementById('cfg-iniciativa-row');
-    if(iniciativa) iniciativa.textContent = 'Avisos curtos aparecem no Início e no sino. A comunicação é por botões: aceitar, recusar, desfazer ou informar cansaço, tempo e dor.';
+    // RC 35.13/36: rótulo, ícone e linha de Configurações pertencem só à camada 35.9.
+    // (Esta camada escrevia #cfg-iniciativa-row e alternava com a 35.9 — removido na RC 36.)
     // Lembretes antigos: sem avatar/personagem e sem nome de pessoa.
     [['rc32-remarcado','Aviso do treino'], ['rc32-foto-card','Aviso do treino']].forEach(([id, titulo]) => {
       const card = document.getElementById(id); if(!card) return;

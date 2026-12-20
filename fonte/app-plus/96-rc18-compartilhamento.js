@@ -33,7 +33,7 @@ mtGancho('mtsAbrir', { antes(d){
   try{
     Object.keys(MTS_ESPECIAIS).forEach(k=>{ delete MTS_ESTILOS[k]; });
     mtsEstilosDisponiveis(d).forEach(k=>{ MTS_ESTILOS[k] = MTS_ESPECIAIS[k]; });
-    MTS.cargas = _mtsPref('cargas', 'tudo'); if(!MTS_CARGAS[MTS.cargas]) MTS.cargas = 'tudo';
+    MTS.cargas = _mtsPref('cargas', 'sem'); if(!MTS_CARGAS[MTS.cargas]) MTS.cargas = 'sem';   // RC 36.3: cargas só aparecem se a pessoa escolher
     MTS.pace = _mtsPref('pace', '1') !== '0';
     MTS.semKm = _mtsPref('semkm', '1') !== '0'; MTS.semTempo = _mtsPref('semtempo', '1') !== '0';   // RC 19: card da semana
   }catch(e){ console.log('central (estilos):', e); }

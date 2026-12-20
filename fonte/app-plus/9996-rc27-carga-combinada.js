@@ -169,11 +169,7 @@ mtGancho('renderSessions', { depois(){
   }catch(e){ console.log('carga combinada (treinos):', e); }
 } });
 try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'ajuste')){ const i = INICIO_BLOCOS.findIndex(b=>b.k === 'prontidao'); INICIO_BLOCOS.splice(i >= 0 ? i + 1 : 0, 0, { k:'ajuste', nome:'Ajuste sugerido (musculação + corrida)', desc:'quando os registros pedem um dia mais leve — você decide', sel:['#cc-card'] }); } }catch(e){}
-// entrada da análise pela prontidão
-if(typeof window.mtProntidaoHTML === 'function'){
-  const _ptHtmlCC = window.mtProntidaoHTML;
-  window.mtProntidaoHTML = function(){ return _ptHtmlCC.apply(this, arguments) + `<button type="button" class="cc-link pt-cc" onclick="ccAnalise()">Carga da semana ›</button>`; };
-}
+// RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
 
 // ---------- análise da semana ----------
 function ccTipico(){

@@ -59,9 +59,31 @@ function _fcDeWorkouts(ws){
   return (ws||[]).filter(w=>!w.cali).slice().sort((a,b)=>a.dayIdx - b.dayIdx).map(w=>({ nome: String(w.name||'').replace(/^Treino [A-Z] — /, '') || 'Treino', dia: w.dayIdx,
     ex: (w.exercises||[]).map(e=>({ id:e.id, name:e.name, sub:e.sub||'', part:e.part||'', equip:e.equip||[], sets:+e.sets||3, reps:String(e.reps||'8-12'), rest:String(e.rest||'60-90s'), unit:e.unit||'reps', biset:!!e.biset })) }));
 }
+// RC 36.2: antes de editar, explica o que será criado, como funciona e o que dá para mudar.
+function mtFichaIntro(){
+  const mod = state.modules.lift; const n = ((mod.plan && mod.plan.workouts) || []).length;
+  $('modal-inner').innerHTML = `<div id="fc"><h3>Montar minha ficha</h3>
+    <p class="integ-mini">Aqui você monta o seu próprio treino de musculação, como uma ficha de academia. É útil se você já tem uma ficha de um professor ou quer decidir cada exercício.</p>
+    <div class="fc-intro">
+      <div><b>O que será criado</b><p>Uma ficha com treinos A, B, C… (até 7), cada um num dia da semana, com exercícios, séries, repetições e descanso.</p></div>
+      <div><b>Como funciona</b><p>A ficha aparece em Treinos como o seu plano. Registro de séries, recordes, recuperação e histórico funcionam igual. Enquanto ela estiver ativa, o app não troca exercícios sozinho: as sugestões viram propostas para você aceitar ou não.</p></div>
+      <div><b>O que você pode mudar</b><p>Nome e dia de cada treino; incluir, remover e reordenar exercícios; séries, repetições e descanso; bi-set e tri-set. A qualquer momento dá para voltar ao plano automático, que fica guardado.</p></div>
+    </div>
+    <button type="button" class="btn btn-primary btn-block" onclick="mtFichaComecar('plano')">Começar com o meu plano atual${n ? ' (' + n + ' treino' + (n > 1 ? 's' : '') + ')' : ''}</button>
+    <button type="button" class="btn btn-outline btn-block" style="margin-top:8px" onclick="mtFichaComecar('zero')">Começar do zero, só com os dias</button>
+    <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+function mtFichaComecar(modo){
+  const mod = state.modules.lift;
+  _fc = { treinos: _fcDeWorkouts(mod.plan.workouts), de:'plano' };
+  if(modo === 'zero') _fc.treinos.forEach(t=>{ t.ex = []; });
+  _fcTela();
+}
 function mtFichaAbrir(){
   const mod = state.modules.lift;
   if(!mod || !mod.plan){ toast('Crie um plano de musculação primeiro (ou escolha a musculação no Perfil).'); return; }
+  if(!_fc && !mtFichaAtiva()) return mtFichaIntro();
   if(!_fc){
     const base = mod.plan.ficha ? mod.plan.workouts : mod.plan.workouts;
     _fc = { treinos: _fcDeWorkouts(base), de: mod.plan.ficha ? 'ficha' : 'plano' };
@@ -71,7 +93,7 @@ function mtFichaAbrir(){
 function _fcExLinha(t, e, i, n){
   const pre = e.unit === 'tempo' ? e.reps : e.reps + ' reps';
   return `<div class="fc-ex${e.biset ? ' bi' : ''}">
-    <div class="fc-ex-t"><b>${mtEsc(e.name)}</b><small>${e.sets} × ${mtEsc(pre)} · descanso ${mtEsc(e.rest)}${e.biset && i < n-1 ? ' · 🔗 bi-set com o próximo' : ''}</small></div>
+    <div class="fc-ex-t"><b>${mtEsc(e.name)}</b><small>${e.sets} × ${mtEsc(pre)} · descanso ${mtEsc(e.rest)}${e.biset && i < n-1 ? ' · 🔗 em sequência com o próximo' : ''}</small></div>
     <div class="fc-ex-b">
       <button type="button" aria-label="Subir" onclick="mtFichaMove(${t},${i},-1)" ${i ? '' : 'disabled'}>↑</button>
       <button type="button" aria-label="Descer" onclick="mtFichaMove(${t},${i},1)" ${i < n-1 ? '' : 'disabled'}>↓</button>
@@ -111,7 +133,7 @@ function mtFichaEditaEx(t, i){
     <label class="fc-lab">Séries<input id="fc-sets" class="input mono" type="number" inputmode="numeric" min="1" max="10" value="${e.sets}"></label>
     <label class="fc-lab">${e.unit === 'tempo' ? 'Tempo por série (ex.: 30-45s)' : 'Repetições (ex.: 8-12 ou 10)'}<input id="fc-reps" class="input mono" value="${mtEsc(e.reps)}"></label>
     <label class="fc-lab">Descanso<select id="fc-rest" class="input">${FC_DESCANSOS.map(r=>`<option${r === e.rest ? ' selected' : ''}>${r}</option>`).join('')}${FC_DESCANSOS.includes(e.rest) ? '' : `<option selected>${mtEsc(e.rest)}</option>`}</select></label>
-    ${ult ? '<p class="integ-mini">Para fazer bi-set, coloque o outro exercício logo abaixo deste.</p>' : `<label class="fc-bi"><input id="fc-bi" type="checkbox"${e.biset ? ' checked' : ''}> 🔗 Bi-set com o próximo (${mtEsc(_fc.treinos[t].ex[i+1].name)})</label>`}
+    ${ult ? '<p class="integ-mini">Para fazer bi-set ou tri-set, coloque o outro exercício logo abaixo deste.</p>' : `<label class="fc-bi"><input id="fc-bi" type="checkbox"${e.biset ? ' checked' : ''}> 🔗 Em sequência com o próximo (${mtEsc(_fc.treinos[t].ex[i+1].name)})</label><p class="integ-mini">Dois exercícios em sequência = bi-set. Marque também no próximo para formar um tri-set (até 3). O descanso vem depois do último.</p>`}
     <p id="fc-msg" class="fc-msg" role="alert"></p>
     <button type="button" class="btn btn-primary btn-block" onclick="mtFichaEditaOk(${t},${i})">OK</button>
     <button type="button" class="btn btn-ghost btn-block" onclick="_fcTela()">Voltar</button></div>`;
@@ -131,9 +153,12 @@ function mtFichaEscolher(t, busca){
   busca = busca || '';
   const q = (typeof mtNorm === 'function' ? mtNorm(busca) : busca.toLowerCase()).trim();
   const ja = new Set(_fc.treinos[t].ex.map(e=>e.id));
-  const grupos = EX_BANK.map(c=>({ g:c.name, itens:(c.items||[]).filter(x=>!q || (typeof mtNorm === 'function' ? mtNorm(x.name + ' ' + (x.sub||'')) : (x.name + ' ' + (x.sub||'')).toLowerCase()).includes(q)) })).filter(c=>c.itens.length);
+  // RC 36.2: busca tolerante (apelidos, inglês, sinônimos, erro de digitação), em ordem de relevância
+  const grupos = (q && typeof MT36B !== 'undefined')
+    ? MT36B.buscar(EX_BANK.map(c=>({ grupo:c.name, itens:c.items||[] })), busca).map(g=>({ g:g.grupo, itens:g.itens.map(x=>x.item) }))
+    : EX_BANK.map(c=>({ g:c.name, itens:(c.items||[]).filter(x=>!q || (typeof mtNorm === 'function' ? mtNorm(x.name + ' ' + (x.sub||'')) : (x.name + ' ' + (x.sub||'')).toLowerCase()).includes(q)) })).filter(c=>c.itens.length);
   $('modal-inner').innerHTML = `<div id="fc-esc"><h3>Adicionar exercício</h3>
-    <input id="fc-busca" class="input" placeholder="Buscar (ex.: supino, remada)" value="${mtEsc(busca)}" oninput="clearTimeout(window.__fcT);window.__fcT=setTimeout(()=>{ mtFichaEscolher(${t}, this.value); const i=document.getElementById('fc-busca'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250)">
+    <input id="fc-busca" class="input" placeholder="Buscar (ex.: supino, puxada alta, rdl, glúteo)" value="${mtEsc(busca)}" oninput="clearTimeout(window.__fcT);window.__fcT=setTimeout(()=>{ mtFichaEscolher(${t}, this.value); const i=document.getElementById('fc-busca'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250)">
     <div class="fc-lista">${grupos.map(c=>`<div class="fc-g"><b>${mtEsc(c.g)}</b>${c.itens.slice(0, q ? 40 : 12).map(x=>{ const id = slug(x.name);
       return `<button type="button" class="fc-it"${ja.has(id) ? ' disabled' : ''} onclick="mtFichaAdd(${t}, '${mtEsc(id)}')"><span>${mtEsc(x.name)}</span><small>${mtEsc(x.sub||'')}${ja.has(id) ? ' · já está no treino' : ''}</small></button>`; }).join('')}${!q && c.itens.length > 12 ? `<small class="fc-mais">+${c.itens.length - 12} — use a busca</small>` : ''}</div>`).join('') || '<p class="integ-mini">Nada encontrado.</p>'}</div>
     <button type="button" class="btn btn-ghost btn-block" onclick="_fcTela()">Voltar</button></div>`;
@@ -159,8 +184,9 @@ function mtFichaMonta(treinos){
   return treinos.slice().sort((a,b)=>a.dia - b.dia).map((t, i)=>{
     const k = String.fromCharCode(65 + i); const parts = [...new Set(t.ex.map(e=>e.part).filter(Boolean))];
     const series = t.ex.reduce((s,e)=>s + (+e.sets||0), 0);
+    let elo = 0;   // RC 36.2: no máximo 3 em sequência (tri-set)
     const exs = t.ex.map((e, j)=>{ const o = { id:e.id, name:e.name, sub:e.sub, sets:+e.sets, reps:e.reps, rest:e.rest, part:e.part, equip:e.equip, unit:e.unit };
-      if(e.biset && j < t.ex.length - 1) o.biset = true; return o; });
+      if(e.biset && j < t.ex.length - 1 && elo < 2){ o.biset = true; elo++; } else elo = 0; return o; });
     return { k, name: t.nome || ('Treino ' + k), parts, originalParts: parts.slice(), dayIdx: t.dia, dayName: FC_DIAS[t.dia-1], duration: Math.max(20, Math.round(series * 2.6 + 8)), exercises: exs, ficha:true };
   });
 }
@@ -201,18 +227,29 @@ if(typeof maInterpret === 'function'){
 
 // ---------- 3. bi-set ----------
 function _biTreino(){ try{ return currentSelectedWorkout(state.modules.lift); }catch(e){ return null; } }
+// RC 36.2: grupo encadeado de até 3 exercícios ("biset" = em sequência com o próximo).
+// 2 = bi-set, 3 = tri-set. Os do meio vão para o próximo sem descanso; o último descansa
+// e volta ao primeiro do grupo. Encadeamento maior que 3 é dividido em grupos de 3.
+function mtBiGrupo(L, i){
+  if(!L || !L[i]) return null;
+  let a = i; while(a > 0 && L[a-1].biset) a--;
+  let fim = a; while(L[fim] && L[fim].biset && L[fim+1]) fim++;
+  const ini = a + Math.floor((i - a) / 3) * 3, ult = Math.min(ini + 2, fim);
+  if(ult <= ini || i > ult) return null;
+  const total = ult - ini + 1, pos = i - ini, tipo = total === 3 ? 'Tri-set' : 'Bi-set';
+  return i < ult ? { papel:'primeiro', outro:L[i+1], tipo, pos, total, primeiro:L[ini] }
+                 : { papel:'segundo', outro:L[ini], tipo, pos, total, primeiro:L[ini] };
+}
 function mtBiPar(exId){
   const w = _biTreino(); const L = (w && w.exercises) || []; const i = L.findIndex(e=>e.id === exId); if(i < 0) return null;
-  if(L[i].biset && L[i+1]) return { papel:'primeiro', outro:L[i+1] };
-  if(i > 0 && L[i-1].biset) return { papel:'segundo', outro:L[i-1] };
-  return null;
+  return mtBiGrupo(L, i);
 }
 if(typeof window.renderExerciseCard === 'function'){
   const _rexFC = window.renderExerciseCard;
   window.renderExerciseCard = function(ex){
     const h = _rexFC.apply(this, arguments);
     try{ const p = ex && mtBiPar(ex.id); if(!p) return h;
-      return h.replace('<div class="ex-name">', `<div class="ex-name"><span class="bi-badge" title="Bi-set: alterne as séries dos dois, descanso depois do par">🔗 Bi-set ${p.papel === 'primeiro' ? 'com' : 'depois de'} ${mtEsc(p.outro.name)}</span> `); }catch(e){ return h; }
+      return h.replace('<div class="ex-name">', `<div class="ex-name"><span class="bi-badge" title="${p.tipo}: faça uma série de cada, em sequência, e descanse depois do último">🔗 ${p.tipo} ${p.pos + 1}/${p.total}${p.papel === 'primeiro' ? ' · depois: ' + mtEsc(p.outro.name) : ' · descanse depois deste'}</span> `); }catch(e){ return h; }
   };
 }
 // no primeiro do par, concluir a série não inicia o descanso
@@ -245,7 +282,7 @@ mtGancho('renderSetLogModal', { depois(){
       mostra = feitasAqui > 0 && feitasOutro < plan; txt = `← Voltar para ${p.outro.name} (série ${feitasOutro + 1})`;
     }
     const nota = document.createElement('div'); nota.id = 'bi-ir'; nota.className = 'bi-nota';
-    nota.innerHTML = `<span>🔗 Bi-set ${p.papel === 'primeiro' ? 'com' : 'depois de'} <b>${mtEsc(p.outro.name)}</b>${p.papel === 'primeiro' ? ' — sem descanso entre os dois' : ' — descanse depois deste'}</span>${mostra ? `<button type="button" class="btn btn-primary btn-block" onclick="mtBiIr('${mtEsc(p.outro.id)}')">${mtEsc(txt)}</button>` : ''}`;
+    nota.innerHTML = `<span>🔗 ${p.tipo} ${p.pos + 1}/${p.total}${p.papel === 'primeiro' ? ` — sem descanso, siga para <b>${mtEsc(p.outro.name)}</b>` : ` — descanse depois deste e volte a <b>${mtEsc(p.outro.name)}</b>`}</span>${mostra ? `<button type="button" class="btn btn-primary btn-block" onclick="mtBiIr('${mtEsc(p.outro.id)}')">${mtEsc(txt)}</button>` : ''}`;
     const ref = mi.querySelector('.set-row') || mi.querySelector('.card'); if(ref) ref.before(nota); else mi.appendChild(nota);
     // no 1º do par o descanso vem depois do 2º: o botão de iniciar descanso some aqui
     if(p.papel === 'primeiro') mi.querySelectorAll('button[onclick*="startRestFor"]').forEach(x=>{ x.style.display = 'none'; });
@@ -277,6 +314,10 @@ s.textContent = `
 .fc-lab{display:block;margin-top:10px;font-size:12.5px;color:var(--text-dim)}
 .fc-lab .input{width:100%;margin-top:4px}
 .fc-bi{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px;color:var(--text)}
+.fc-intro{display:grid;gap:10px;margin:12px 0 14px}
+.fc-intro>div{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--surface)}
+.fc-intro b{display:block;font-size:13.5px;color:var(--text-strong)}
+.fc-intro p{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--text-dim)}
 #fc-esc .fc-lista{max-height:56vh;overflow:auto;margin:10px 0}
 #fc-esc .fc-g{margin-bottom:10px}
 #fc-esc .fc-g > b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:6px 0}
@@ -289,4 +330,4 @@ s.textContent = `
 .bi-nota .btn{margin-top:8px}
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtFichaAtiva, mtFichaAbrir, mtFichaFechar, mtFichaNome, mtFichaDia, mtFichaNovoTreino, mtFichaRemoveTreino, mtFichaMove, mtFichaRemoveEx,
-  mtFichaEditaEx, mtFichaEditaOk, mtFichaEscolher, mtFichaAdd, mtFichaUsarSalva, mtFichaMonta, mtFichaSalvar, mtFichaSair, mtBiPar, mtBiIr, _fcTela });
+  mtFichaEditaEx, mtFichaEditaOk, mtFichaEscolher, mtFichaIntro, mtFichaComecar, mtBiGrupo, mtFichaAdd, mtFichaUsarSalva, mtFichaMonta, mtFichaSalvar, mtFichaSair, mtBiPar, mtBiIr, _fcTela });

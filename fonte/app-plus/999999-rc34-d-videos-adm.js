@@ -71,8 +71,11 @@ function mt34PontuarVideo(video, nomeExercicio){
   const nome = mt34NormVideo(String(nomeExercicio || '').replace(/\([^)]*\)/g, ''));
   const tokens = nome.split(' ').filter(t=> t.length > 2);
   let pontos = 0;
-  if(titulo.includes(nome)) pontos += 50;
   const presentes = tokens.filter(t=> titulo.includes(t)).length;
+  // RC 36.2: sem o nome do exercício no título (inteiro, ou 60%+ das palavras), o vídeo é recusado.
+  // Antes, inscritos + duração + "como fazer" bastavam para associar um vídeo de outro exercício.
+  if(!titulo.includes(nome) && !(tokens.length && presentes / tokens.length >= 0.6)) return -Infinity;
+  if(titulo.includes(nome)) pontos += 50;
   pontos += tokens.length ? (presentes / tokens.length) * 40 : 0;
   if(/como fazer|execucao|tecnica|tutorial|proper form|how to/.test(titulo)) pontos += 10;
   if(dur != null) pontos += dur >= 40 && dur <= 240 ? 8 : 3;

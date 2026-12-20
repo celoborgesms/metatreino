@@ -23,7 +23,9 @@ function mt359NormalizarConfig(bruto, legado){
     descanso: bool(b.descanso, l.descanso !== false),
     treinoDia: bool(b.treinoDia, true),
     comunidade: bool(b.comunidade, true),
-    conquistas: bool(b.conquistas, true)
+    conquistas: bool(b.conquistas, true),
+    treinos: bool(b.treinos, true),        // RC 36: treino não registrado, pausa e semana
+    assistente: bool(b.assistente, true)   // RC 36: propostas do Meta Assistente
   };
 }
 function mt359ChaveFato(tipo, contexto, agora){
@@ -236,6 +238,12 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       setTimeout(() => { try{ if(typeof openTrophies === 'function') openTrophies(); }catch(e){} }, 120);
     }else if(destino === 'proposta'){
       if(typeof window.mt353VerAjuste === 'function') window.mt353VerAjuste();
+    }else if(destino === 'retomada'){
+      if(typeof window.mt36PlanoRetomada === 'function') setTimeout(() => window.mt36PlanoRetomada(), 60);
+    }else if(destino === 'assistente'){
+      if(typeof window.openAssistant === 'function') setTimeout(() => window.openAssistant(), 60);
+    }else if(destino === 'progresso'){
+      if(typeof goTab === 'function') goTab('perf');
     }else if(typeof goTab === 'function') goTab('home');
   };
   function consumirDestinoURL(){
@@ -373,105 +381,13 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.addEventListener('pagehide', () => { avisarTreinoDia(); });
 
   // ---------- central do sino ----------
-  function itensCentral(){
-    const itens = [], agora = Date.now(), cfg = config();
-    try{
-      if(typeof ccPropostas === 'function'){
-        const prop = ccPropostas()
-          .map(p => ({ p, estado: typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta' }))
-          .find(x => x.estado === 'proposta');
-        if(prop) itens.push({ chave: mt359ChaveFato('proposta', prop.p.id, agora),
-          prioridade:80, em:agora, titulo:'Proposta de ajuste',
-          texto: prop.p.para || prop.p.titulo || 'Há uma proposta para hoje.',
-          destino:'proposta', rotulo:'Ver proposta' });
-      }
-    }catch(e){}
-    if($id('rc32-remarcado')) itens.push({
-      chave: mt359ChaveFato('remarcado', '', agora), prioridade:70, em:agora,
-      titulo:'Treino remarcado', texto:'O treino remarcado para hoje continua no plano.',
-      destino:'treino', rotulo:'Abrir treino' });
-    try{
-      const n = (typeof MTC !== 'undefined' && +MTC._notifN) || 0;
-      if(cfg.comunidade && n > 0) itens.push({
-        chave: mt359ChaveFato('comunidade', n, agora), prioridade:60, em:agora,
-        titulo:'Comunidade',
-        texto: n === 1 ? '1 novidade na comunidade.' : n + ' novidades na comunidade.',
-        destino:'comunidade', rotulo:'Abrir comunidade' });
-    }catch(e){}
-    try{
-      const pend = ((typeof state !== 'undefined' && state.conqPend) || [])
-        .concat(((typeof state !== 'undefined' && state.desafiosEncerrados) || [])
-          .filter(x => !x.visto).map(x => ({ k:'mes:' + x.key, at:x.encerradoEm })));
-      if(cfg.conquistas && pend.length){
-        const em = Math.max(...pend.map(p => +p.at || agora));
-        itens.push({ chave:'conquistas:' + pend.map(p => p.k).sort().join('|'),
-          prioridade:50, em, titulo:'Conquistas',
-          texto: pend.length === 1 ? '1 conquista nova para ver.'
-            : pend.length + ' conquistas novas para ver.',
-          destino:'conquistas', rotulo:'Abrir conquistas' });
-      }
-    }catch(e){}
-    return itens;
+  // RC 36: a central virou registro de acontecimentos (parte rc36-b). Esta camada
+  // só pede para o selo ser redesenhado; quem decide o número é a RC 36.
+  function atualizarSino(){
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){}
   }
-  function centralAtual(){
-    return mt359SelecionarCentral(itensCentral(), lerJson('mt359_dispensados', {}), Date.now());
-  }
-  let sinoCacheEm = 0, sinoCacheN = 0;
-  function atualizarSino(forcar){
-    const sino = $id('mt353-sino'); if(!sino) return;
-    sino.onclick = window.mt359Central;
-    const agora = Date.now();
-    if(forcar || agora - sinoCacheEm > 10000){
-      sinoCacheN = centralAtual().total;
-      sinoCacheEm = agora;
-    }
-    const n = sinoCacheN;
-    const badge = sino.querySelector('i');
-    if(badge){
-      const txt = n > 9 ? '9+' : String(n);
-      if(badge.textContent !== txt) badge.textContent = txt;
-      if(badge.hidden === !!n) badge.hidden = !n;
-    }
-    sino.setAttribute('aria-label', n ? 'Notificações (' + n + ')' : 'Notificações');
-  }
-  window.mt359Dispensar = function(chave){
-    const disp = lerJson('mt359_dispensados', {});
-    disp[chave] = mt359Dia0() + 86400000;
-    const corte = Date.now() - 14 * 86400000;
-    Object.keys(disp).forEach(k => { if(disp[k] < corte) delete disp[k]; });
-    ls('mt359_dispensados', JSON.stringify(disp));
-    atualizarSino(true);
-    window.mt359Central();
-  };
-  window.mt359Central = function(){
-    const mi = $id('modal-inner'), mb = $id('modal-back');
-    if(!mi || !mb) return;
-    const c = centralAtual();
-    const itemHtml = a => `<div class="mt359-aviso">
-      <b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p>
-      <div class="mt359-acoes">
-        <button type="button" class="btn btn-primary"
-          onclick="mt359AbrirDestino('${js(a.destino)}')">${esc(a.rotulo)}</button>
-        <button type="button" class="btn btn-ghost"
-          onclick="mt359Dispensar('${js(a.chave)}')">Ocultar aviso</button>
-      </div></div>`;
-    const grupo = (titulo, lista) => lista.length
-      ? `<div class="mt359-grupo">${titulo}</div>` + lista.map(itemHtml).join('') : '';
-    mi.innerHTML = `<div class="mt359-folha">
-      <div class="mt359-kicker">Notificações</div><h3>Notificações</h3>
-      ${c.total ? grupo('Hoje', c.hoje) + grupo('Esta semana', c.semana)
-        : '<p class="mt359-vazio">Nenhum aviso novo. Prontidão fica no Início; o resumo fica em Treinos.</p>'}
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:12px"
-        onclick="mt359ConfigNotificacoes()">Configurar notificações</button>
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px"
-        onclick="closeModal()">Fechar</button></div>`;
-    mb.classList.add('on');
-    atualizarSino(true);
-  };
-  // O sino antigo e qualquer botão residual abrem a central limpa.
-  window.mt353Avisos = window.mt359Central;
 
-  // ---------- configurações: quatro interruptores, sem promessa falsa ----------
+  // ---------- configurações: interruptores, sem promessa falsa ----------
   window.mt359AlternarNotif = function(k){
     const cfg = config();
     cfg[k] = !cfg[k];
@@ -495,7 +411,9 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       ['descanso', 'Fim do descanso', 'Um aviso só quando o descanso acaba. Durante a contagem, nada fica na barra.'],
       ['treinoDia', 'Treino do dia', 'Uma vez por dia, ao sair do app com o treino de hoje pendente.'],
       ['comunidade', 'Comunidade', 'Curtidas, comentários e respostas agrupados, sem repetir o mesmo fato.'],
-      ['conquistas', 'Conquistas', 'Conquista nova agrupada no sino, uma vez. A coleção continua em Desafios.']
+      ['conquistas', 'Conquistas', 'Conquista nova agrupada no sino, uma vez. A coleção continua em Desafios.'],
+      ['treinos', 'Treinos e frequência', 'Treino planejado que não foi registrado, pausa longa e semana completa ou abaixo do plano.'],
+      ['assistente', 'Propostas do Meta Assistente', 'Quando houver uma proposta de ajuste para você aceitar ou recusar.']
     ];
     const permTxt = {
       granted:'Notificações permitidas neste aparelho.',

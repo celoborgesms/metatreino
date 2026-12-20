@@ -192,18 +192,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   // ==========================================================================
   // 4. Home: botão de conversar dentro do cartão de prontidão (sem duplicar)
   // ==========================================================================
-  function botaoProntidao(){
-    try{
-      const card = document.getElementById('home-pront'); if(!card) return;
-      if(card.querySelector('.mt33-pront-btn')) return;
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn btn-ghost mt33-pront-btn';
-      b.textContent = 'Conversar com o Meta Assistente';
-      b.onclick = ()=>{ if(typeof openAssistant === 'function') openAssistant(); };
-      card.appendChild(b);
-    }catch(e){}
-  }
-  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ setTimeout(botaoProntidao, 60); } });
+  // RC 36.1: botão de conversa retirado (o chat saiu na 35.3; o Meta Assistente tem tela própria).
 
   // ==========================================================================
   // 6. VIBRAÇÃO: interruptor governa; teste forte síncrono; diagnóstico

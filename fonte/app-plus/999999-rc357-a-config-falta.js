@@ -303,10 +303,16 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357A;
       .filter(s => s && +s.at >= ini && (!modKey || s.module === modKey));
     const criado = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) ||
       mod.createdAt || 0;
-    return MT357A.faltas(mod.plan.workouts || [], mod.history || [],
+    const lista = MT357A.faltas(mod.plan.workouts || [], mod.history || [],
       Date.now(), { criadoEm:criado, pulados, modKey,
         backup:(mod.duplaBackup && mod.duplaBackup.workouts) || [],
         series:modKey === 'lift' ? seriesDaSemana() : [] });
+    // RC 36: treino planejado dentro de uma pausa (ou antes da volta) não vira dívida de treino
+    let corte = 0;
+    try{ if(typeof window.mt36CorteFaltas === 'function') corte = window.mt36CorteFaltas(modKey) || 0; }catch(e){}
+    if(!corte) return lista;
+    const ini0 = MT357A.inicioSemana(Date.now());
+    return lista.filter(w => ini0 + (w.dayIdx - 1) * 86400000 >= corte);
   }
   // todos os leitores de falta passam pela reconciliação
   if(typeof window.missedWorkoutsThisWeek === 'function'){

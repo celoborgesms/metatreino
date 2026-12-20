@@ -74,6 +74,20 @@ function _mtProntidaoCalc(){
       R.motivos.push('nenhum aviso de recuperação para hoje');
     }
     R.nivel = leve ? 'leve' : manter ? 'manter' : 'boa';
+    // RC 36.1: com estimativa de recuperação, a prontidão do app inteiro segue a recomendação do dia
+    // (nota geral × músculos do treino planejado). Sem dados de recuperação, fica a regra antiga.
+    try{
+      const REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null;
+      if(REC && REC.temDados && REC.recomendacao){
+        const rc = REC.recomendacao;
+        R.nivel = rc.prontidao || R.nivel;
+        R.titulo = rc.titulo; R.txt = rc.texto;
+        R.motivos = ['recuperação ' + REC.nota + '/100 (' + REC.faixa.rotulo.toLowerCase() + ', confiança ' + ({ alta:'alta', media:'média', baixa:'baixa' })[REC.confianca] + ')']
+          .concat(REC.fatores.filter(f => f.tipo === 'neg').map(f => f.t.charAt(0).toLowerCase() + f.t.slice(1)));
+        R.rec = true;
+        return R;
+      }
+    }catch(e){ console.log('prontidão × recuperação:', e); }
     const sobe = M && M.sinais.find(x=>x.id === 'evolucao_cargas');
     if(R.nivel === 'boa' && th && th.mod === 'lift' && sobe){ R.titulo = 'Boa — dia para progredir'; R.txt = 'Nada nos registros pede cautela, e há exercícios prontos para subir carga (a janela de registro mostra quanto).'; }
     else if(R.nivel === 'boa'){ R.titulo = 'Boa — siga o plano'; R.txt = 'Nada nos registros pede ajuste hoje.'; }
@@ -92,6 +106,13 @@ function mtProntidaoHome(){
   try{
     const slot = document.getElementById('today-slot'); if(!slot) return;
     let el = document.getElementById('home-pront');
+    // RC 36.1: a recuperação (rc36-f) substitui a prontidão no Início e aparece todo dia, compacta.
+    if(typeof window.mt36RecCartao === 'function'){
+      if(!el){ el = document.createElement('div'); el.id = 'home-pront'; el.className = 'card'; }
+      const c = window.mt36RecCartao(); el.dataset.nivel = c.nivel; el.innerHTML = c.html;
+      if(el.nextElementSibling !== slot) slot.before(el);
+      return;
+    }
     const P = mtProntidao();
     if(!P.tem){ if(el) el.remove(); return; }
     if(!el){ el = document.createElement('div'); el.id = 'home-pront'; el.className = 'card'; }
@@ -100,7 +121,7 @@ function mtProntidaoHome(){
   }catch(e){ console.log('prontidão (início):', e); }
 }
 mtGancho('renderHome', { depois(){ mtProntidaoHome(); try{ aplicaInicio(); }catch(e){} } });
-try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'prontidao')) INICIO_BLOCOS.splice(0, 0, { k:'prontidao', nome:'Prontidão de hoje', desc:'boa, manter cargas ou pegar leve — com o porquê', sel:['#home-pront'] }); }catch(e){}
+try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'prontidao')) INICIO_BLOCOS.splice(0, 0, { k:'prontidao', nome:'Recuperação de hoje', desc:'nota de recuperação e o que fazer no treino de hoje', sel:['#home-pront'] }); }catch(e){}
 // dica da janela de registro: com prontidão baixa, não sugere subir carga hoje
 if(typeof window.smartProgressionHint === 'function'){
   const _hintE3 = window.smartProgressionHint;

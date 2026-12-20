@@ -372,19 +372,7 @@ const MT354 = (function(){
   function sinoBadge(){
     const sino = document.getElementById('mt353-sino'); if(!sino) return;
     sino.classList.add('mt354-sino');
-    const badge = sino.querySelector('i');
-    // A central continua guardando tudo; o número só aparece com proposta/alerta.
-    // Sem acesso ao interior da 35.3, usamos o título do aviso principal já calculado:
-    // se só há prontidão de rotina/resumo, o badge some.
-    try{
-      const n = badge && !badge.hidden ? parseInt(badge.textContent, 10) || 0 : 0;
-      if(n <= 1 && typeof mtProntidao === 'function'){
-        const P = mtProntidao() || {};
-        const d = MT354.prontidaoDecisao({ nivel:P.nivel, titulo:P.titulo,
-          motivos:P.motivos || [], proposta:false });
-        if(!d.badge && badge) badge.hidden = true;
-      }
-    }catch(e){}
+    // RC 36: o número do selo é decidido só pela rc36-b (registro de notificações).
   }
 
   function limpar354(){

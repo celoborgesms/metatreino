@@ -181,30 +181,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT34C;
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  // item 3: HTML novo do card de prontidão (mesmo conteúdo, layout em grid)
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
-      const cor = cores[P.nivel] || cores.boa;
-      const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
-      let html = `<div class="pt34">
-        <div class="pt34-cab">
-          <span class="pt34-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="pt34-titulos"><small>Prontidão de hoje</small><b>${esc(P.titulo)}</b></span>
-          <span class="pt34-nivel" style="--pt34-cor:${cor}">${esc(rotulos[P.nivel] || '')}</span>
-        </div>
-        <p class="pt34-txt">${esc(P.txt)}</p>
-        <details class="pt34-det"><summary>Por quê</summary>
-          <ul>${(P.motivos || []).map(m=>`<li>${esc(m)}</li>`).join('')}</ul>
-          <p class="pt34-nota">Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p>
-        </details>
-      </div>`;
-      if(typeof ccAnalise === 'function')
-        html += `<button type="button" class="cc-link pt-cc" onclick="ccAnalise()">Carga da semana ›</button>`;
-      return html;
-    };
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
 
   // item 4: a redação passa a ser a voz própria de cada persona (inclusive o parceiro)
   window.mtPersonaRedige = function(html, ctx){
