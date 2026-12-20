@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 35.13 — app-plus.js
+// MetaTreino 2027 RC 36.5 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.35.13' };
+const MTP = { versao: '2027-rc.36.5' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -231,15 +231,22 @@ function renderLibrary(){
   const mostrarImprov = libEquip==='casa' || userEquip()==='casa';
   const cats = libFilter==='Todos' ? EX_BANK : EX_BANK.filter(c=>c.name===libFilter);
   let total = 0, html = '';
-  cats.forEach(cat=>{
+  // RC 36.2: busca tolerante (apelidos, inglês, sinônimos, plural, erro de digitação) e por relevância
+  const qBruta = (($('lib-search')||{}).value||'').trim();
+  const usaB = typeof MT36B !== 'undefined' && termos.length;
+  const ordemCats = usaB ? (()=>{ const r = MT36B.buscar(cats.map(c=>({ grupo:c.name, itens:c.items })), qBruta); return r.map(g=>cats.find(c=>c.name === g.grupo)).filter(Boolean); })() : cats;
+  ordemCats.forEach(cat=>{
+    const pont = usaB ? new Map((MT36B.buscar([{ grupo:cat.name, itens:cat.items }], qBruta)[0] || { itens:[] }).itens.map(x=>[x.item, x.s])) : null;
     const items = cat.items.filter(x=>{
       if(x.improv && !mostrarImprov) return false;
       if(libEquip!=='todos' && !(x.equip||[]).includes(libEquip)) return false;
       if(!termos.length) return true;
+      if(pont) return pont.has(x);
       const ficha = fichaExercicio(x, cat.name);
       const alvo = mtNorm([x.name, x.sub, cat.name, ficha.m, (x.equip||[]).map(e=>EQUIP_LBL[e]).join(' ')].join(' '));
       return termos.every(t=>alvo.includes(t));
     });
+    if(pont) items.sort((a,b)=>(pont.get(b)||0) - (pont.get(a)||0));
     if(!items.length) return;
     total += items.length;
     html += `<div class="lx-cat">${muscleIco(GRUPO_MUSCULO[cat.name]||'abdomen')}<div><b>${mtEsc(cat.name)}</b><small>${items.length} exercício${items.length>1?'s':''}</small></div></div>`;
@@ -1030,10 +1037,11 @@ function renderHomeSmart(){
     p = `${mtEsc(MOT.texto)}<span class="smart-por">Por quê: ${MOT.motivos.slice(0, 2).map(mtEsc).join('; ')}${MOT.estimado ? ' (inclui estimativa)' : ''}.</span>`;
     a = `<button class="btn btn-ghost" onclick="mtPergunta('recuperacao')">Ver detalhes</button>`;
     cls = 'warn';
-  } else if(c.diasSem !== null && c.diasSem >= 4 && c.pausaReal !== false){
-    k = 'Retomada'; t = `${c.diasSem} dias sem treinar — vamos voltar com calma`;
-    p = 'Na primeira semana, use cerca de 70% das cargas de antes e menos séries. Voltar bem vale mais que voltar forte.';
-    a = `<button class="btn btn-primary" onclick="goTab('sessions')">Treinar hoje</button><button class="btn btn-ghost" onclick="mtPergunta('retomada')">Plano de retomada</button>`;
+  } else if(typeof window.mt36PausaHome === 'function' ? !!(window.__mt36PZ = window.mt36PausaHome()) : (c.diasSem !== null && c.diasSem >= 4 && c.pausaReal !== false)){
+    const PZ = window.__mt36PZ;
+    k = 'Retomada'; t = PZ ? PZ.titulo : `${c.diasSem} dias sem treinar — vamos voltar com calma`;
+    p = PZ ? PZ.texto : 'Na primeira semana, use cerca de 70% das cargas de antes e menos séries. Voltar bem vale mais que voltar forte.';
+    a = `<button class="btn btn-primary" onclick="goTab('sessions')">Treinar hoje</button><button class="btn btn-ghost" onclick="mt36PlanoRetomada()">Plano de retomada</button>`;
     cls = 'alert';
   } else if(c.prova !== null && c.prova >= 0 && c.prova <= 21){
     k = 'Prova'; t = c.prova===0 ? 'É hoje! Boa prova.' : `Faltam ${c.prova} ${c.prova===1?'dia':'dias'} para a sua prova`;
@@ -3077,7 +3085,7 @@ window.renderLibrary = function(){
     const cnt = $('lib-count'); if(cnt && libFilter==='Todos' && !($('lib-search')||{}).value) cnt.textContent = cnt.textContent + ` + ${Object.keys(CALI_EX).length} de calistenia`;
     // busca também encontra calistenia
     const q = mtNorm(($('lib-search')||{}).value||'').trim();
-    if(q){ const achados = Object.values(CALI_EX).filter(it=>mtNorm(it.nome+' '+it.mus+' '+caliCadeia(it.cadeia).titulo).includes(q));
+    if(q){ const achados = Object.values(CALI_EX).filter(it=>typeof MT36B !== 'undefined' ? MT36B.combina({ name:it.nome, sub:it.mus, extra:caliCadeia(it.cadeia).titulo + ' calistenia peso corporal', equip:['casa'] }, 'Calistenia', ($('lib-search')||{}).value||'') : mtNorm(it.nome+' '+it.mus+' '+caliCadeia(it.cadeia).titulo).includes(q));
       if(achados.length) $('lib-list').insertAdjacentHTML('beforeend', `<div class="lx-cat">${muscleIco('abdomen')}<div><b>Calistenia</b><small>${achados.length} exercício${achados.length>1?'s':''}</small></div></div>` + achados.map(_caliLibItem).join('')); }
     return;
   }
@@ -3088,7 +3096,7 @@ window.renderLibrary = function(){
   const q = mtNorm(($('lib-search')||{}).value||'').trim();
   let html = '', total = 0;
   CALI_CADEIAS.filter(c=>!area || c.area===area).forEach(c=>{
-    const its = c.itens.map(it=>CALI_EX[slug(it[0])]).filter((it,k,arr)=>it && arr.indexOf(it)===k && it.cadeia===c.id && (!nvSel || it.nivel===nvSel) && (!q || mtNorm(it.nome+' '+it.mus).includes(q)));
+    const its = c.itens.map(it=>CALI_EX[slug(it[0])]).filter((it,k,arr)=>it && arr.indexOf(it)===k && it.cadeia===c.id && (!nvSel || it.nivel===nvSel) && (!q || (typeof MT36B !== 'undefined' ? MT36B.combina({ name:it.nome, sub:it.mus, extra:'calistenia peso corporal', equip:['casa'] }, 'Calistenia', ($('lib-search')||{}).value||'') : mtNorm(it.nome+' '+it.mus).includes(q))));
     if(!its.length) return; total += its.length;
     html += `<div class="lx-cat">${muscleIco(window.musculoDoExercicio({name:its[0].nome}))}<div><b>${mtEsc(c.titulo)}</b><small>${c.area} · ${its.length} ${its.length===1?'variação':'variações'}${c.req?' · pré-requisitos: '+mtEsc(caliReqTexto(c.id)):''}</small></div></div>` + its.map(_caliLibItem).join('');
   });
@@ -3351,6 +3359,17 @@ function estadoTreino(){
     }
   }
   if(pausa >= RET.PAUSA_MIN && _retBase(h, inicioPausa) < RET.BASE_MIN){ pausa = 0; retorno = null; inicioPausa = null; }
+  // RC 36: a mesma regra do Início, do plano de retomada e das notificações (MT36.pausaInfo):
+  // 7–20 dias = 1 semana (~80–90%), 21+ = 2 semanas (~55–80%). Antes era 70% para qualquer pausa.
+  let _pi = null;
+  if(pausa >= RET.PAUSA_MIN){ try{ if(typeof MT36 !== 'undefined'){
+    const dp = (((state.modules.lift||{}).plan||{}).workouts||[]).map(w=>w.dayIdx);
+    const lv = (state.modules.lift && state.modules.lift.setup && state.modules.lift.setup.level) || 'intermediario';
+    _pi = MT36.pausaInfo({ datas:h.map(x=>x.at), agora:Date.now(), diasPlano:dp, nivel:lv });
+    const sem2 = retorno && (hoje - retorno) >= 7*DIA_MS;
+    // retomada acabou (curta depois da 1ª sessão; intermediária depois de 1 semana): segue a lógica normal
+    if(_pi && _pi.encerrada){ pausa = 0; retorno = null; inicioPausa = null; }
+  } }catch(e){ _pi = null; } }
   if(pausa >= RET.PAUSA_MIN){
     // referência inicial de 70%, ajustada ao histórico e à experiência (nunca regra fixa)
     const antes = h.filter(x=>x.at < inicioPausa + DIA_MS && x.at >= inicioPausa - 42*DIA_MS).length;
@@ -3363,10 +3382,11 @@ function estadoTreino(){
     if(pausa >= 42) pct -= 5;
     if(pausa >= 90) pct -= 5;
     pct = Math.max(55, Math.min(85, pct));
+    if(_pi && _pi.pctBase) pct = _pi.pctBase;
     const semana = !retorno ? 1 : ((hoje - retorno) < 7*DIA_MS ? 1 : 2);
     const sessoesVolta = retorno ? h.filter(x=>mtDia0(x.at) >= retorno).length : 0;
     return { tipo:'retomada', prioridade:1, pausa, retorno, inicioPausa, semana, sessoesVolta,
-      pct: semana===1 ? pct : Math.min(95, pct+15), pctBase: pct, menosSeries: semana===1,
+      pct: semana===1 ? pct : Math.min(95, pct + ((_pi && _pi.passo2) || 15)), pctBase: pct, menosSeries: _pi ? !!_pi.menosSeries : semana===1, rc36: !!_pi, rc291: !!_pi,
       ate: retorno ? retorno + RET.JANELA*DIA_MS : null };
   }
   // recuperação / fadiga
@@ -3518,7 +3538,7 @@ renderHomeSmart = function(){
     if(state.active === 'run' && state.modules.run){
       if(k && /Retomada/.test(k.textContent)){
         k.textContent = 'Pausa curta';
-        const pp = el.querySelector('.smart-p'); if(pp) pp.textContent = 'Poucos dias sem treinar não pedem plano especial. Siga o plano e faça o primeiro treino bem leve.';
+        const pp = el.querySelector('.smart-p'); if(pp) pp.textContent = (window.__mt36PZ && window.__mt36PZ.texto) || 'Poucos dias sem treinar não pedem plano especial. Siga o plano e faça o primeiro treino bem leve.';
       }
       return;
     }
@@ -3527,11 +3547,11 @@ renderHomeSmart = function(){
       el.innerHTML = `<div class="smart alert"><div style="display:flex;align-items:flex-start;gap:8px"><div class="smart-k" style="flex:1">Em retomada · semana ${est.semana}</div><button onclick="mtLS('mt_smart_fechado', String(mtDia0()));renderHomeSmart()" aria-label="Ocultar hoje" style="background:none;border:0;color:var(--text-mute);font-size:15px;padding:0 2px;cursor:pointer">✕</button></div>
         <div class="smart-t">${est.retorno?`De volta depois de ${est.pausa} dias`:`${est.pausa} dias sem treinar — vamos voltar com calma`}</div>
         <div class="smart-p">${textoRetomada(est)}</div>
-        <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">${contextoAluno().hojeFeito?'Ver treinos':'Treinar hoje'}</button><button class="btn btn-ghost" onclick="mtPergunta('retomada')">Plano de retomada</button></div></div>`;
+        <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">${contextoAluno().hojeFeito?'Ver treinos':'Treinar hoje'}</button><button class="btn btn-ghost" onclick="mt36PlanoRetomada()">Plano de retomada</button></div></div>`;
     } else if(k && /Retomada/.test(k.textContent)){
       // pausa de 4–6 dias: não é retomada; recalcula sem esse cartão
       el.querySelector('.smart-k').textContent = 'Pausa curta';
-      el.querySelector('.smart-p').textContent = 'Poucos dias parado não exigem reduzir carga. Siga o plano normal e capriche no aquecimento.';
+      el.querySelector('.smart-p').textContent = (window.__mt36PZ && window.__mt36PZ.texto) || 'Poucos dias parado não exigem reduzir carga. Siga o plano normal e capriche no aquecimento.';   // RC 36: texto da regra única
     }
   }catch(e){}
 };
@@ -5650,7 +5670,7 @@ renderHomeSmart = function(){
       if(!k || !/retomada/i.test(k.textContent)){
         el.innerHTML = `<div class="smart alert"><div style="display:flex;align-items:flex-start;gap:8px"><div class="smart-k" style="flex:1">Em retomada · semana ${F.k} de ${F.N}</div><button onclick="mtLS('mt_smart_fechado', String(mtDia0()));renderHomeSmart()" aria-label="Ocultar hoje" style="background:none;border:0;color:var(--text-mute);font-size:15px;padding:0 2px;cursor:pointer">✕</button></div>
           <div class="smart-t">De volta à corrida, com calma</div><div class="smart-p"></div>
-          <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">Ver treinos</button><button class="btn btn-ghost" onclick="mtPergunta('retomada')">Plano de retomada</button></div></div>`;
+          <div class="smart-a"><button class="btn btn-primary" onclick="goTab('sessions')">Ver treinos</button><button class="btn btn-ghost" onclick="mt36PlanoRetomada()">Plano de retomada</button></div></div>`;
       } else if(k) k.textContent = `Em retomada · semana ${F.k} de ${F.N}`;
       const pp = el.querySelector('.smart-p'); if(pp) pp.innerHTML = runTextoRetomada(F, M);
     }
@@ -6213,21 +6233,7 @@ window.saveDayNote = function(ts){
   _dnPend = null;
   return _saveDayNoteB18.apply(this, arguments);
 };
-// marca discreta ✦ nos dias com destaque (quando não há anotação escrita)
-const _renderCalendarB18 = window.renderCalendar;
-window.renderCalendar = function(){
-  const r = _renderCalendarB18.apply(this, arguments);
-  try{
-    document.querySelectorAll('.cal-day[onclick*="openDayDetail"]').forEach(c=>{
-      const m = (c.getAttribute('onclick')||'').match(/openDayDetail\((\d+)\)/); if(!m) return;
-      if(c.querySelector('.dn-mark')) return;
-      if(((state.dayNotes||{})[+m[1]])) return;
-      const vis = dayAutoNotes(+m[1]).filter(n=>!n.oculta);
-      if(vis.length){ const s = document.createElement('span'); s.className = 'dn-mark'; s.textContent = '✦'; s.title = vis.length + ' destaque' + (vis.length>1?'s':''); c.appendChild(s); }
-    });
-  }catch(e){}
-  return r;
-};
+// RC 36.3: camada do calendário retirada; o calendário é o da parte rc36-i (desenho completo).
 Object.assign(window, { murToggleCapa, murLogoModo, murRemover, murArquivo, dayAutoNotes, dnRemover, dnRestaurar, dnEditar });
 
 // =====================================================================
@@ -17298,7 +17304,7 @@ function mmGuia(w){
   const prep = [
     `${E.prep <= 5 ? '2–3' : '3–5'} min de ${leve}, em ritmo leve.`,
     `Mobilidade de ${_mmLista(mob.slice(0,3)) || 'corpo todo'}: poucas repetições lentas, sem forçar.`,
-    comCarga ? `Em <b>${mtEsc(comCarga.name)}</b>, faça 1–2 séries leves de aquecimento antes das séries do treino. Elas não são registradas e não entram na evolução de carga.` : 'Os exercícios de hoje usam peso do corpo: a primeira série, feita com calma, já serve de aquecimento.'
+    comCarga ? ((typeof window.mt36AquecTexto === 'function' && window.mt36AquecTexto(exs)) || `Em <b>${mtEsc(comCarga.name)}</b>, faça 1–2 séries leves de aquecimento antes das séries do treino. Elas não são registradas e não entram na evolução de carga.`) : 'Os exercícios de hoje usam peso do corpo: a primeira série, feita com calma, já serve de aquecimento.'
   ];
   // sessão
   const ordem = exs.map(e=>e.name);
@@ -19269,15 +19275,7 @@ function mtPerfModInfo(){
     sub.title = ambas ? 'Para ver a outra modalidade, troque o módulo no Início ou no Perfil.' : '';
   }catch(e){}
 }
-// calendário: só a modalidade ativa (com as duas modalidades)
-const _renderCalendarB55 = window.renderCalendar;
-window.renderCalendar = function(){
-  const L = state && state.modules && state.modules.lift, R = state && state.modules && state.modules.run;
-  if(!L || !R) return _renderCalendarB55.apply(this, arguments);
-  const outro = state.active === 'run' ? L : R; const h = outro.history;
-  outro.history = [];
-  try{ return _renderCalendarB55.apply(this, arguments); } finally { outro.history = h; }
-};
+// RC 36.3: camada do calendário retirada; o calendário é o da parte rc36-i (desenho completo).
 
 // ---------- 4. Treinos: o atalho certo para cada modalidade ----------
 const MT_ICO_RELOGIO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="3"/><path d="M9 6.5l.8-3h4.4l.8 3M9 17.5l.8 3h4.4l.8-3M12 9.5V12l1.6 1.2"/></svg>';
@@ -20682,7 +20680,7 @@ function _duplaEquivalente(e, w, setup){
     return fav || cands[_mtHash(_mtSementeConta() + e.id) % cands.length];
   }catch(err){ return null; }
 }
-function mtDuplaOrganizar(){
+function mtDuplaOrganizar(op){
   const mod = state.modules.lift; if(!mod || !mod.plan) return { ok:false, msg:'Monte o plano de musculação primeiro.' };
   if(!_duplaDiasParceiro() && !(mtDuplaConflitos()||[]).length) return { ok:false, msg:'Nada para organizar: a outra pessoa ainda não ligou o treino em dupla e o seu plano usa só aparelhos que você tem.' };
   const ws = (mod.plan.workouts||[]).filter(w=>!w.cali);
@@ -20714,12 +20712,19 @@ function mtDuplaOrganizar(){
   const nDepois = (mtDuplaConflitos()||[]).length;
   mod.duplaBackup = { em:Date.now(), workouts:antes };
   mod.duplaUlt = { em:Date.now(), antes:nAntes, depois:nDepois, trocas, mantidos };
-  saveData();
+  if(!(op && op.semSalvar)) saveData();   // RC 36: a prévia (35.6) não grava o plano intermediário
   return { ok:true, antes:nAntes, depois:nDepois, trocas, mantidos };
 }
 function mtDuplaDesfazer(){
   const mod = state.modules.lift; if(!mod || !mod.duplaBackup) return false;
-  mod.plan.workouts = mod.duplaBackup.workouts; delete mod.duplaBackup; delete mod.duplaUlt; saveData(); return true;
+  // RC 36: desfazer devolve só o que ainda não passou. Antes devolvia a semana inteira do backup:
+  // a letra do treino feito na quarta ia para a sexta, e o app mostrava sexta "feita" e quarta "pendente".
+  let volta = mod.duplaBackup.workouts;
+  try{ if(typeof MT356 !== 'undefined'){
+    const trav = MT356.diasTravados(mod.plan.workouts, mod.history || [], Date.now());
+    volta = MT356.organizarSeguro(mod.plan.workouts, volta, trav);
+  } }catch(e){ console.log('dupla (desfazer seguro):', e); }
+  mod.plan.workouts = volta; delete mod.duplaBackup; delete mod.duplaUlt; saveData(); return true;
 }
 // --- tela ---
 // Beta 64: a lista de aparelhos inclui TODO equipamento que algum exercício usa (não só os do plano atual),
@@ -26004,7 +26009,7 @@ mtGancho('mtsAbrir', { antes(d){
   try{
     Object.keys(MTS_ESPECIAIS).forEach(k=>{ delete MTS_ESTILOS[k]; });
     mtsEstilosDisponiveis(d).forEach(k=>{ MTS_ESTILOS[k] = MTS_ESPECIAIS[k]; });
-    MTS.cargas = _mtsPref('cargas', 'tudo'); if(!MTS_CARGAS[MTS.cargas]) MTS.cargas = 'tudo';
+    MTS.cargas = _mtsPref('cargas', 'sem'); if(!MTS_CARGAS[MTS.cargas]) MTS.cargas = 'sem';   // RC 36.3: cargas só aparecem se a pessoa escolher
     MTS.pace = _mtsPref('pace', '1') !== '0';
     MTS.semKm = _mtsPref('semkm', '1') !== '0'; MTS.semTempo = _mtsPref('semtempo', '1') !== '0';   // RC 19: card da semana
   }catch(e){ console.log('central (estilos):', e); }
@@ -28524,6 +28529,20 @@ function _mtProntidaoCalc(){
       R.motivos.push('nenhum aviso de recuperação para hoje');
     }
     R.nivel = leve ? 'leve' : manter ? 'manter' : 'boa';
+    // RC 36.1: com estimativa de recuperação, a prontidão do app inteiro segue a recomendação do dia
+    // (nota geral × músculos do treino planejado). Sem dados de recuperação, fica a regra antiga.
+    try{
+      const REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null;
+      if(REC && REC.temDados && REC.recomendacao){
+        const rc = REC.recomendacao;
+        R.nivel = rc.prontidao || R.nivel;
+        R.titulo = rc.titulo; R.txt = rc.texto;
+        R.motivos = ['recuperação ' + REC.nota + '/100 (' + REC.faixa.rotulo.toLowerCase() + ', confiança ' + ({ alta:'alta', media:'média', baixa:'baixa' })[REC.confianca] + ')']
+          .concat(REC.fatores.filter(f => f.tipo === 'neg').map(f => f.t.charAt(0).toLowerCase() + f.t.slice(1)));
+        R.rec = true;
+        return R;
+      }
+    }catch(e){ console.log('prontidão × recuperação:', e); }
     const sobe = M && M.sinais.find(x=>x.id === 'evolucao_cargas');
     if(R.nivel === 'boa' && th && th.mod === 'lift' && sobe){ R.titulo = 'Boa — dia para progredir'; R.txt = 'Nada nos registros pede cautela, e há exercícios prontos para subir carga (a janela de registro mostra quanto).'; }
     else if(R.nivel === 'boa'){ R.titulo = 'Boa — siga o plano'; R.txt = 'Nada nos registros pede ajuste hoje.'; }
@@ -28542,6 +28561,13 @@ function mtProntidaoHome(){
   try{
     const slot = document.getElementById('today-slot'); if(!slot) return;
     let el = document.getElementById('home-pront');
+    // RC 36.1: a recuperação (rc36-f) substitui a prontidão no Início e aparece todo dia, compacta.
+    if(typeof window.mt36RecCartao === 'function'){
+      if(!el){ el = document.createElement('div'); el.id = 'home-pront'; el.className = 'card'; }
+      const c = window.mt36RecCartao(); el.dataset.nivel = c.nivel; el.innerHTML = c.html;
+      if(el.nextElementSibling !== slot) slot.before(el);
+      return;
+    }
     const P = mtProntidao();
     if(!P.tem){ if(el) el.remove(); return; }
     if(!el){ el = document.createElement('div'); el.id = 'home-pront'; el.className = 'card'; }
@@ -28550,7 +28576,7 @@ function mtProntidaoHome(){
   }catch(e){ console.log('prontidão (início):', e); }
 }
 mtGancho('renderHome', { depois(){ mtProntidaoHome(); try{ aplicaInicio(); }catch(e){} } });
-try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'prontidao')) INICIO_BLOCOS.splice(0, 0, { k:'prontidao', nome:'Prontidão de hoje', desc:'boa, manter cargas ou pegar leve — com o porquê', sel:['#home-pront'] }); }catch(e){}
+try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'prontidao')) INICIO_BLOCOS.splice(0, 0, { k:'prontidao', nome:'Recuperação de hoje', desc:'nota de recuperação e o que fazer no treino de hoje', sel:['#home-pront'] }); }catch(e){}
 // dica da janela de registro: com prontidão baixa, não sugere subir carga hoje
 if(typeof window.smartProgressionHint === 'function'){
   const _hintE3 = window.smartProgressionHint;
@@ -29050,9 +29076,31 @@ function _fcDeWorkouts(ws){
   return (ws||[]).filter(w=>!w.cali).slice().sort((a,b)=>a.dayIdx - b.dayIdx).map(w=>({ nome: String(w.name||'').replace(/^Treino [A-Z] — /, '') || 'Treino', dia: w.dayIdx,
     ex: (w.exercises||[]).map(e=>({ id:e.id, name:e.name, sub:e.sub||'', part:e.part||'', equip:e.equip||[], sets:+e.sets||3, reps:String(e.reps||'8-12'), rest:String(e.rest||'60-90s'), unit:e.unit||'reps', biset:!!e.biset })) }));
 }
+// RC 36.2: antes de editar, explica o que será criado, como funciona e o que dá para mudar.
+function mtFichaIntro(){
+  const mod = state.modules.lift; const n = ((mod.plan && mod.plan.workouts) || []).length;
+  $('modal-inner').innerHTML = `<div id="fc"><h3>Montar minha ficha</h3>
+    <p class="integ-mini">Aqui você monta o seu próprio treino de musculação, como uma ficha de academia. É útil se você já tem uma ficha de um professor ou quer decidir cada exercício.</p>
+    <div class="fc-intro">
+      <div><b>O que será criado</b><p>Uma ficha com treinos A, B, C… (até 7), cada um num dia da semana, com exercícios, séries, repetições e descanso.</p></div>
+      <div><b>Como funciona</b><p>A ficha aparece em Treinos como o seu plano. Registro de séries, recordes, recuperação e histórico funcionam igual. Enquanto ela estiver ativa, o app não troca exercícios sozinho: as sugestões viram propostas para você aceitar ou não.</p></div>
+      <div><b>O que você pode mudar</b><p>Nome e dia de cada treino; incluir, remover e reordenar exercícios; séries, repetições e descanso; bi-set e tri-set. A qualquer momento dá para voltar ao plano automático, que fica guardado.</p></div>
+    </div>
+    <button type="button" class="btn btn-primary btn-block" onclick="mtFichaComecar('plano')">Começar com o meu plano atual${n ? ' (' + n + ' treino' + (n > 1 ? 's' : '') + ')' : ''}</button>
+    <button type="button" class="btn btn-outline btn-block" style="margin-top:8px" onclick="mtFichaComecar('zero')">Começar do zero, só com os dias</button>
+    <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button></div>`;
+  $('modal-back').classList.add('on');
+}
+function mtFichaComecar(modo){
+  const mod = state.modules.lift;
+  _fc = { treinos: _fcDeWorkouts(mod.plan.workouts), de:'plano' };
+  if(modo === 'zero') _fc.treinos.forEach(t=>{ t.ex = []; });
+  _fcTela();
+}
 function mtFichaAbrir(){
   const mod = state.modules.lift;
   if(!mod || !mod.plan){ toast('Crie um plano de musculação primeiro (ou escolha a musculação no Perfil).'); return; }
+  if(!_fc && !mtFichaAtiva()) return mtFichaIntro();
   if(!_fc){
     const base = mod.plan.ficha ? mod.plan.workouts : mod.plan.workouts;
     _fc = { treinos: _fcDeWorkouts(base), de: mod.plan.ficha ? 'ficha' : 'plano' };
@@ -29062,7 +29110,7 @@ function mtFichaAbrir(){
 function _fcExLinha(t, e, i, n){
   const pre = e.unit === 'tempo' ? e.reps : e.reps + ' reps';
   return `<div class="fc-ex${e.biset ? ' bi' : ''}">
-    <div class="fc-ex-t"><b>${mtEsc(e.name)}</b><small>${e.sets} × ${mtEsc(pre)} · descanso ${mtEsc(e.rest)}${e.biset && i < n-1 ? ' · 🔗 bi-set com o próximo' : ''}</small></div>
+    <div class="fc-ex-t"><b>${mtEsc(e.name)}</b><small>${e.sets} × ${mtEsc(pre)} · descanso ${mtEsc(e.rest)}${e.biset && i < n-1 ? ' · 🔗 em sequência com o próximo' : ''}</small></div>
     <div class="fc-ex-b">
       <button type="button" aria-label="Subir" onclick="mtFichaMove(${t},${i},-1)" ${i ? '' : 'disabled'}>↑</button>
       <button type="button" aria-label="Descer" onclick="mtFichaMove(${t},${i},1)" ${i < n-1 ? '' : 'disabled'}>↓</button>
@@ -29102,7 +29150,7 @@ function mtFichaEditaEx(t, i){
     <label class="fc-lab">Séries<input id="fc-sets" class="input mono" type="number" inputmode="numeric" min="1" max="10" value="${e.sets}"></label>
     <label class="fc-lab">${e.unit === 'tempo' ? 'Tempo por série (ex.: 30-45s)' : 'Repetições (ex.: 8-12 ou 10)'}<input id="fc-reps" class="input mono" value="${mtEsc(e.reps)}"></label>
     <label class="fc-lab">Descanso<select id="fc-rest" class="input">${FC_DESCANSOS.map(r=>`<option${r === e.rest ? ' selected' : ''}>${r}</option>`).join('')}${FC_DESCANSOS.includes(e.rest) ? '' : `<option selected>${mtEsc(e.rest)}</option>`}</select></label>
-    ${ult ? '<p class="integ-mini">Para fazer bi-set, coloque o outro exercício logo abaixo deste.</p>' : `<label class="fc-bi"><input id="fc-bi" type="checkbox"${e.biset ? ' checked' : ''}> 🔗 Bi-set com o próximo (${mtEsc(_fc.treinos[t].ex[i+1].name)})</label>`}
+    ${ult ? '<p class="integ-mini">Para fazer bi-set ou tri-set, coloque o outro exercício logo abaixo deste.</p>' : `<label class="fc-bi"><input id="fc-bi" type="checkbox"${e.biset ? ' checked' : ''}> 🔗 Em sequência com o próximo (${mtEsc(_fc.treinos[t].ex[i+1].name)})</label><p class="integ-mini">Dois exercícios em sequência = bi-set. Marque também no próximo para formar um tri-set (até 3). O descanso vem depois do último.</p>`}
     <p id="fc-msg" class="fc-msg" role="alert"></p>
     <button type="button" class="btn btn-primary btn-block" onclick="mtFichaEditaOk(${t},${i})">OK</button>
     <button type="button" class="btn btn-ghost btn-block" onclick="_fcTela()">Voltar</button></div>`;
@@ -29122,9 +29170,12 @@ function mtFichaEscolher(t, busca){
   busca = busca || '';
   const q = (typeof mtNorm === 'function' ? mtNorm(busca) : busca.toLowerCase()).trim();
   const ja = new Set(_fc.treinos[t].ex.map(e=>e.id));
-  const grupos = EX_BANK.map(c=>({ g:c.name, itens:(c.items||[]).filter(x=>!q || (typeof mtNorm === 'function' ? mtNorm(x.name + ' ' + (x.sub||'')) : (x.name + ' ' + (x.sub||'')).toLowerCase()).includes(q)) })).filter(c=>c.itens.length);
+  // RC 36.2: busca tolerante (apelidos, inglês, sinônimos, erro de digitação), em ordem de relevância
+  const grupos = (q && typeof MT36B !== 'undefined')
+    ? MT36B.buscar(EX_BANK.map(c=>({ grupo:c.name, itens:c.items||[] })), busca).map(g=>({ g:g.grupo, itens:g.itens.map(x=>x.item) }))
+    : EX_BANK.map(c=>({ g:c.name, itens:(c.items||[]).filter(x=>!q || (typeof mtNorm === 'function' ? mtNorm(x.name + ' ' + (x.sub||'')) : (x.name + ' ' + (x.sub||'')).toLowerCase()).includes(q)) })).filter(c=>c.itens.length);
   $('modal-inner').innerHTML = `<div id="fc-esc"><h3>Adicionar exercício</h3>
-    <input id="fc-busca" class="input" placeholder="Buscar (ex.: supino, remada)" value="${mtEsc(busca)}" oninput="clearTimeout(window.__fcT);window.__fcT=setTimeout(()=>{ mtFichaEscolher(${t}, this.value); const i=document.getElementById('fc-busca'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250)">
+    <input id="fc-busca" class="input" placeholder="Buscar (ex.: supino, puxada alta, rdl, glúteo)" value="${mtEsc(busca)}" oninput="clearTimeout(window.__fcT);window.__fcT=setTimeout(()=>{ mtFichaEscolher(${t}, this.value); const i=document.getElementById('fc-busca'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250)">
     <div class="fc-lista">${grupos.map(c=>`<div class="fc-g"><b>${mtEsc(c.g)}</b>${c.itens.slice(0, q ? 40 : 12).map(x=>{ const id = slug(x.name);
       return `<button type="button" class="fc-it"${ja.has(id) ? ' disabled' : ''} onclick="mtFichaAdd(${t}, '${mtEsc(id)}')"><span>${mtEsc(x.name)}</span><small>${mtEsc(x.sub||'')}${ja.has(id) ? ' · já está no treino' : ''}</small></button>`; }).join('')}${!q && c.itens.length > 12 ? `<small class="fc-mais">+${c.itens.length - 12} — use a busca</small>` : ''}</div>`).join('') || '<p class="integ-mini">Nada encontrado.</p>'}</div>
     <button type="button" class="btn btn-ghost btn-block" onclick="_fcTela()">Voltar</button></div>`;
@@ -29150,8 +29201,9 @@ function mtFichaMonta(treinos){
   return treinos.slice().sort((a,b)=>a.dia - b.dia).map((t, i)=>{
     const k = String.fromCharCode(65 + i); const parts = [...new Set(t.ex.map(e=>e.part).filter(Boolean))];
     const series = t.ex.reduce((s,e)=>s + (+e.sets||0), 0);
+    let elo = 0;   // RC 36.2: no máximo 3 em sequência (tri-set)
     const exs = t.ex.map((e, j)=>{ const o = { id:e.id, name:e.name, sub:e.sub, sets:+e.sets, reps:e.reps, rest:e.rest, part:e.part, equip:e.equip, unit:e.unit };
-      if(e.biset && j < t.ex.length - 1) o.biset = true; return o; });
+      if(e.biset && j < t.ex.length - 1 && elo < 2){ o.biset = true; elo++; } else elo = 0; return o; });
     return { k, name: t.nome || ('Treino ' + k), parts, originalParts: parts.slice(), dayIdx: t.dia, dayName: FC_DIAS[t.dia-1], duration: Math.max(20, Math.round(series * 2.6 + 8)), exercises: exs, ficha:true };
   });
 }
@@ -29192,18 +29244,29 @@ if(typeof maInterpret === 'function'){
 
 // ---------- 3. bi-set ----------
 function _biTreino(){ try{ return currentSelectedWorkout(state.modules.lift); }catch(e){ return null; } }
+// RC 36.2: grupo encadeado de até 3 exercícios ("biset" = em sequência com o próximo).
+// 2 = bi-set, 3 = tri-set. Os do meio vão para o próximo sem descanso; o último descansa
+// e volta ao primeiro do grupo. Encadeamento maior que 3 é dividido em grupos de 3.
+function mtBiGrupo(L, i){
+  if(!L || !L[i]) return null;
+  let a = i; while(a > 0 && L[a-1].biset) a--;
+  let fim = a; while(L[fim] && L[fim].biset && L[fim+1]) fim++;
+  const ini = a + Math.floor((i - a) / 3) * 3, ult = Math.min(ini + 2, fim);
+  if(ult <= ini || i > ult) return null;
+  const total = ult - ini + 1, pos = i - ini, tipo = total === 3 ? 'Tri-set' : 'Bi-set';
+  return i < ult ? { papel:'primeiro', outro:L[i+1], tipo, pos, total, primeiro:L[ini] }
+                 : { papel:'segundo', outro:L[ini], tipo, pos, total, primeiro:L[ini] };
+}
 function mtBiPar(exId){
   const w = _biTreino(); const L = (w && w.exercises) || []; const i = L.findIndex(e=>e.id === exId); if(i < 0) return null;
-  if(L[i].biset && L[i+1]) return { papel:'primeiro', outro:L[i+1] };
-  if(i > 0 && L[i-1].biset) return { papel:'segundo', outro:L[i-1] };
-  return null;
+  return mtBiGrupo(L, i);
 }
 if(typeof window.renderExerciseCard === 'function'){
   const _rexFC = window.renderExerciseCard;
   window.renderExerciseCard = function(ex){
     const h = _rexFC.apply(this, arguments);
     try{ const p = ex && mtBiPar(ex.id); if(!p) return h;
-      return h.replace('<div class="ex-name">', `<div class="ex-name"><span class="bi-badge" title="Bi-set: alterne as séries dos dois, descanso depois do par">🔗 Bi-set ${p.papel === 'primeiro' ? 'com' : 'depois de'} ${mtEsc(p.outro.name)}</span> `); }catch(e){ return h; }
+      return h.replace('<div class="ex-name">', `<div class="ex-name"><span class="bi-badge" title="${p.tipo}: faça uma série de cada, em sequência, e descanse depois do último">🔗 ${p.tipo} ${p.pos + 1}/${p.total}${p.papel === 'primeiro' ? ' · depois: ' + mtEsc(p.outro.name) : ' · descanse depois deste'}</span> `); }catch(e){ return h; }
   };
 }
 // no primeiro do par, concluir a série não inicia o descanso
@@ -29236,7 +29299,7 @@ mtGancho('renderSetLogModal', { depois(){
       mostra = feitasAqui > 0 && feitasOutro < plan; txt = `← Voltar para ${p.outro.name} (série ${feitasOutro + 1})`;
     }
     const nota = document.createElement('div'); nota.id = 'bi-ir'; nota.className = 'bi-nota';
-    nota.innerHTML = `<span>🔗 Bi-set ${p.papel === 'primeiro' ? 'com' : 'depois de'} <b>${mtEsc(p.outro.name)}</b>${p.papel === 'primeiro' ? ' — sem descanso entre os dois' : ' — descanse depois deste'}</span>${mostra ? `<button type="button" class="btn btn-primary btn-block" onclick="mtBiIr('${mtEsc(p.outro.id)}')">${mtEsc(txt)}</button>` : ''}`;
+    nota.innerHTML = `<span>🔗 ${p.tipo} ${p.pos + 1}/${p.total}${p.papel === 'primeiro' ? ` — sem descanso, siga para <b>${mtEsc(p.outro.name)}</b>` : ` — descanse depois deste e volte a <b>${mtEsc(p.outro.name)}</b>`}</span>${mostra ? `<button type="button" class="btn btn-primary btn-block" onclick="mtBiIr('${mtEsc(p.outro.id)}')">${mtEsc(txt)}</button>` : ''}`;
     const ref = mi.querySelector('.set-row') || mi.querySelector('.card'); if(ref) ref.before(nota); else mi.appendChild(nota);
     // no 1º do par o descanso vem depois do 2º: o botão de iniciar descanso some aqui
     if(p.papel === 'primeiro') mi.querySelectorAll('button[onclick*="startRestFor"]').forEach(x=>{ x.style.display = 'none'; });
@@ -29268,6 +29331,10 @@ s.textContent = `
 .fc-lab{display:block;margin-top:10px;font-size:12.5px;color:var(--text-dim)}
 .fc-lab .input{width:100%;margin-top:4px}
 .fc-bi{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px;color:var(--text)}
+.fc-intro{display:grid;gap:10px;margin:12px 0 14px}
+.fc-intro>div{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--surface)}
+.fc-intro b{display:block;font-size:13.5px;color:var(--text-strong)}
+.fc-intro p{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--text-dim)}
 #fc-esc .fc-lista{max-height:56vh;overflow:auto;margin:10px 0}
 #fc-esc .fc-g{margin-bottom:10px}
 #fc-esc .fc-g > b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:6px 0}
@@ -29280,7 +29347,7 @@ s.textContent = `
 .bi-nota .btn{margin-top:8px}
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtFichaAtiva, mtFichaAbrir, mtFichaFechar, mtFichaNome, mtFichaDia, mtFichaNovoTreino, mtFichaRemoveTreino, mtFichaMove, mtFichaRemoveEx,
-  mtFichaEditaEx, mtFichaEditaOk, mtFichaEscolher, mtFichaAdd, mtFichaUsarSalva, mtFichaMonta, mtFichaSalvar, mtFichaSair, mtBiPar, mtBiIr, _fcTela });
+  mtFichaEditaEx, mtFichaEditaOk, mtFichaEscolher, mtFichaIntro, mtFichaComecar, mtBiGrupo, mtFichaAdd, mtFichaUsarSalva, mtFichaMonta, mtFichaSalvar, mtFichaSair, mtBiPar, mtBiIr, _fcTela });
 // =====================================================================
 // 998. RC 23 — Ficha assistida (Premium): o app PROPÕE, mostra o antes e o depois, e só aplica com o toque
 // ---------------------------------------------------------------------
@@ -31033,11 +31100,7 @@ mtGancho('renderSessions', { depois(){
   }catch(e){ console.log('carga combinada (treinos):', e); }
 } });
 try{ if(Array.isArray(INICIO_BLOCOS) && !INICIO_BLOCOS.some(b=>b.k === 'ajuste')){ const i = INICIO_BLOCOS.findIndex(b=>b.k === 'prontidao'); INICIO_BLOCOS.splice(i >= 0 ? i + 1 : 0, 0, { k:'ajuste', nome:'Ajuste sugerido (musculação + corrida)', desc:'quando os registros pedem um dia mais leve — você decide', sel:['#cc-card'] }); } }catch(e){}
-// entrada da análise pela prontidão
-if(typeof window.mtProntidaoHTML === 'function'){
-  const _ptHtmlCC = window.mtProntidaoHTML;
-  window.mtProntidaoHTML = function(){ return _ptHtmlCC.apply(this, arguments) + `<button type="button" class="cc-link pt-cc" onclick="ccAnalise()">Carga da semana ›</button>`; };
-}
+// RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
 
 // ---------- análise da semana ----------
 function ccTipico(){
@@ -33097,6 +33160,7 @@ const _rc291Kg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
   window.estadoTreino = function(){
     const E = _e.apply(this, arguments);
     try{
+      if(E && E.rc36) return E;   // RC 36: a regra única (MT36.pausaInfo) já aplica estes números
       if(!E || E.tipo !== 'retomada' || !(E.pausa < 21)) return E;
       // 7–13 dias: ~90% e séries normais; 14–20 dias: ~80% e, na 1ª semana, uma série a menos
       const base = E.pausa < 14 ? 90 : 80;
@@ -33109,7 +33173,7 @@ const _rc291Kg = n=>String(Math.round(n * 10) / 10).replace('.', ',');
   const _t = window.textoRetomada; if(typeof _t !== 'function') return;
   window.textoRetomada = function(est){
     if(!est || !est.rc291) return _t.apply(this, arguments);
-    if(est.pausa < 14) return `Pausa curta (${est.pausa} dias): ${est.semana === 1 ? 'nesta semana' : 'nesta 2ª semana'} use cerca de <b>${est.pct}%</b> das cargas de antes, com o número normal de séries, e não suba a carga ainda. Em 1–2 semanas a força quase não cai — o cuidado é com a articulação e o fôlego.`;
+    if(est.pausa < 14) return `Pausa de ${est.pausa} dias: ${est.semana === 1 ? 'nesta semana' : 'nesta 2ª semana'} use cerca de <b>${est.pct}%</b> das cargas de antes, com o número normal de séries, e não suba a carga ainda. Em 1–2 semanas a força quase não cai — o cuidado é com a articulação e o fôlego.`;
     return _t.apply(this, arguments);
   };
 })();
@@ -34006,6 +34070,9 @@ async function cfgSocial(){
 }
 function cfgRender(){ cfgOrganiza(); cfgSocial(); }
 let _cfgSec = null;   // categoria aberta (null = lista de categorias)
+// RC 36: de onde a categoria foi aberta. 'pf' = atalho do Perfil (Acesso rápido): o voltar
+// leva de volta ao Perfil, não ao menu da engrenagem (antes ia sempre para a engrenagem).
+let _cfgOrigem = null;
 function cfgAplica(){
   const menu = $('cfg-menu'); if(!menu) return;
   menu.hidden = !!_cfgSec;
@@ -34017,8 +34084,9 @@ function cfgAplica(){
 }
 function _cfgTopo(){ try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); } }
 // abre uma categoria (com registro no histórico: o voltar do Android volta para a lista)
-function cfgIr(k, semHistorico){
+function cfgIr(k, semHistorico, origem){
   if(!CFG_SECOES.some(s=>s.k === k)) return;
+  _cfgOrigem = origem === 'pf' ? 'pf' : null;
   if(_pfVistaAtual !== 'cfg') pfVista('cfg');
   _cfgSec = k; cfgAplica(); _cfgTopo();
   if(!semHistorico) try{ if(history.state && history.state.cfgSec) history.replaceState({ mtPfVista:'cfg', cfgSec:k }, ''); else history.pushState({ mtPfVista:'cfg', cfgSec:k }, ''); }catch(e){}
@@ -34026,6 +34094,7 @@ function cfgIr(k, semHistorico){
 function cfgMenu(){ _cfgSec = null; cfgAplica(); _cfgTopo(); }
 // seta do topo: dentro de uma categoria volta para a lista; na lista volta para o Perfil
 function cfgVoltar(){
+  if(_cfgSec && _cfgOrigem === 'pf'){ _cfgOrigem = null; pfVista('pf'); return; }
   if(_cfgSec){ if(history.state && history.state.cfgSec) history.back(); else cfgMenu(); return; }
   pfVista('pf');
 }
@@ -34034,6 +34103,7 @@ window.addEventListener('popstate', ()=>{
   const back = $('modal-back'); if(back && back.classList.contains('on')) return;     // janela aberta: a janela fecha primeiro
   const st = history.state || {};
   if(st.mtPfVista === 'cfg' && st.cfgSec){ if(st.cfgSec !== _cfgSec){ _cfgSec = st.cfgSec; cfgAplica(); _cfgTopo(); } }
+  else if(_cfgSec && _cfgOrigem === 'pf'){ _cfgOrigem = null; pfVista('pf'); }   // RC 36: veio do Perfil, volta ao Perfil
   else if(_cfgSec){ cfgMenu(); }
 });
 
@@ -38393,18 +38463,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   // ==========================================================================
   // 4. Home: botão de conversar dentro do cartão de prontidão (sem duplicar)
   // ==========================================================================
-  function botaoProntidao(){
-    try{
-      const card = document.getElementById('home-pront'); if(!card) return;
-      if(card.querySelector('.mt33-pront-btn')) return;
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn btn-ghost mt33-pront-btn';
-      b.textContent = 'Conversar com o Meta Assistente';
-      b.onclick = ()=>{ if(typeof openAssistant === 'function') openAssistant(); };
-      card.appendChild(b);
-    }catch(e){}
-  }
-  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ setTimeout(botaoProntidao, 60); } });
+  // RC 36.1: botão de conversa retirado (o chat saiu na 35.3; o Meta Assistente tem tela própria).
 
   // ==========================================================================
   // 6. VIBRAÇÃO: interruptor governa; teste forte síncrono; diagnóstico
@@ -39164,30 +39223,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT34C;
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  // item 3: HTML novo do card de prontidão (mesmo conteúdo, layout em grid)
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
-      const cor = cores[P.nivel] || cores.boa;
-      const esc = s => (typeof mtEsc === 'function' ? mtEsc(s) : String(s == null ? '' : s));
-      let html = `<div class="pt34">
-        <div class="pt34-cab">
-          <span class="pt34-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="pt34-titulos"><small>Prontidão de hoje</small><b>${esc(P.titulo)}</b></span>
-          <span class="pt34-nivel" style="--pt34-cor:${cor}">${esc(rotulos[P.nivel] || '')}</span>
-        </div>
-        <p class="pt34-txt">${esc(P.txt)}</p>
-        <details class="pt34-det"><summary>Por quê</summary>
-          <ul>${(P.motivos || []).map(m=>`<li>${esc(m)}</li>`).join('')}</ul>
-          <p class="pt34-nota">Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p>
-        </details>
-      </div>`;
-      if(typeof ccAnalise === 'function')
-        html += `<button type="button" class="cc-link pt-cc" onclick="ccAnalise()">Carga da semana ›</button>`;
-      return html;
-    };
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
 
   // item 4: a redação passa a ser a voz própria de cada persona (inclusive o parceiro)
   window.mtPersonaRedige = function(html, ctx){
@@ -39282,8 +39318,11 @@ function mt34PontuarVideo(video, nomeExercicio){
   const nome = mt34NormVideo(String(nomeExercicio || '').replace(/\([^)]*\)/g, ''));
   const tokens = nome.split(' ').filter(t=> t.length > 2);
   let pontos = 0;
-  if(titulo.includes(nome)) pontos += 50;
   const presentes = tokens.filter(t=> titulo.includes(t)).length;
+  // RC 36.2: sem o nome do exercício no título (inteiro, ou 60%+ das palavras), o vídeo é recusado.
+  // Antes, inscritos + duração + "como fazer" bastavam para associar um vídeo de outro exercício.
+  if(!titulo.includes(nome) && !(tokens.length && presentes / tokens.length >= 0.6)) return -Infinity;
+  if(titulo.includes(nome)) pontos += 50;
   pontos += tokens.length ? (presentes / tokens.length) * 40 : 0;
   if(/como fazer|execucao|tecnica|tutorial|proper form|how to/.test(titulo)) pontos += 10;
   if(dur != null) pontos += dur >= 40 && dur <= 240 ? 8 : 3;
@@ -41187,47 +41226,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT352;
     if(typeof maRefreshThread === 'function') maRefreshThread();
   }
 
-  // ---------- 1. Card de prontidão: um rodapé só, sem botão injetado por cima ----------
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
-      const cor = cores[P.nivel] || cores.boa;
-      const rotulo = rotulos[P.nivel] || '';
-      const titulo = String(P.titulo || rotulo);
-      const seloRedundante = mt352Norm(titulo).includes(mt352Norm(rotulo));
-      const motivos = (P.motivos || []).filter(Boolean);
-      const principais = motivos.slice(0, 2);
-      const restantes = motivos.slice(2);
-      return `<div class="mt352-pront" data-nivel="${esc(P.nivel)}">
-        <div class="mt352-pront-cab">
-          <span class="mt352-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="mt352-pront-titulos"><small>Prontidão de hoje</small><b>${esc(titulo)}</b></span>
-          ${seloRedundante ? '' : `<span class="mt352-pront-selo" style="--mt352-cor:${cor}">${esc(rotulo)}</span>`}
-        </div>
-        <p class="mt352-pront-txt">${esc(P.txt || '')}</p>
-        ${principais.length ? `<div class="mt352-pront-porque"><b>Por quê</b><ul>${principais.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
-        <details class="mt352-pront-det">
-          <summary>${restantes.length ? `Ver todos os motivos (${motivos.length})` : 'Como esta leitura é feita'}</summary>
-          ${restantes.length ? `<ul>${restantes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-          <p>Regra simples com os seus registros: esforço dos últimos treinos, dias seguidos, avisos de recuperação e cansaço que você contou. Não é avaliação médica.</p>
-        </details>
-        <div class="mt352-pront-rodape">
-          <button type="button" class="btn btn-ghost" onclick="mt352CargaSemana()">Carga da semana</button>
-          <button type="button" class="btn btn-primary" onclick="mt352ConversarProntidao()">Conversar sobre hoje</button>
-        </div>
-      </div>`;
-    };
-  }
-  if(typeof mtGancho === 'function'){
-    mtGancho('renderHome', { depois(){
-      setTimeout(() => {
-        document.querySelectorAll('#home-pront .mt33-pront-btn, #home-pront > .cc-link.pt-cc')
-          .forEach(el => el.remove());
-      }, 90);
-    }});
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
   window.mt352CargaSemana = function(){
     if(typeof ccAnalise === 'function') ccAnalise();
     else if(typeof toast === 'function') toast('A análise da semana ainda não tem registros suficientes.');
@@ -42296,46 +42295,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     smartProgressionHint = window.smartProgressionHint;
   }
 
-  // ---------- prontidão: aviso neutro, sem conversa ----------
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const rotulos = { boa:'Boa', manter:'Manter cargas', leve:'Pegue leve' };
-      const cor = cores[P.nivel] || cores.boa, rotulo = rotulos[P.nivel] || '';
-      const titulo = String(P.titulo || rotulo);
-      const seloRedundante = titulo.toLowerCase().includes(rotulo.toLowerCase());
-      const motivos = (P.motivos || []).filter(Boolean);
-      const a = ajusteHoje();
-      return `<div class="mt353-pront" data-nivel="${esc(P.nivel)}">
-        <div class="mt352-pront-cab">
-          <span class="mt352-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="mt352-pront-titulos"><small>Prontidão de hoje</small><b>${esc(titulo)}</b></span>
-          ${seloRedundante ? '' : `<span class="mt352-pront-selo" style="--mt352-cor:${cor}">${esc(rotulo)}</span>`}
-        </div>
-        <p class="mt352-pront-txt">${esc(P.txt || '')}</p>
-        ${motivos.length ? `<div class="mt352-pront-porque"><b>Por quê</b><ul>${motivos.slice(0, 2).map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>` : ''}
-        <details class="mt352-pront-det"><summary>${motivos.length > 2 ? `Ver todos os motivos (${motivos.length})` : 'Como esta leitura é feita'}</summary>
-          ${motivos.length > 2 ? `<ul>${motivos.slice(2).map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-          <p>Regra simples com os registros de esforço, dias seguidos, recuperação e cansaço informado pelos botões. Não é avaliação médica.</p>
-        </details>
-        ${a ? `<div class="mt353-aplicado"><b>Ajuste de hoje aplicado:</b> ${esc(a.rotulo || a.tipo)}
-          <button type="button" class="btn btn-ghost" onclick="mt353DesfazerAjuste()">Desfazer</button></div>` : ''}
-        <div class="mt353-acoes mt353-pront-acoes">
-          <button type="button" class="btn btn-primary" onclick="mt353VerAjuste()">Ver ajuste</button>
-          <button type="button" class="btn btn-ghost" onclick="mt353Entendi()">Entendi</button>
-          <button type="button" class="btn btn-ghost" onclick="mt353Porque()">Por quê?</button>
-          <button type="button" class="btn btn-ghost" onclick="mt353CargaSemana()">Carga da semana</button>
-        </div>
-        <div class="mt353-chips" aria-label="Informar como você está hoje">
-          <button type="button" onclick="mt353FluxoCansaco()">Estou cansado</button>
-          <button type="button" onclick="mt353FluxoTempo()">Pouco tempo</button>
-          <button type="button" onclick="mt353FluxoDor()">Estou com dor</button>
-          <button type="button" onclick="mt353ResumoSemana()">Resumo da semana</button>
-        </div>
-      </div>`;
-    };
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
   window.mt353CargaSemana = function(){
     if(typeof ccAnalise === 'function') ccAnalise();
     else if(typeof toast === 'function') toast('A análise da semana ainda não tem registros suficientes.');
@@ -42601,12 +42561,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     return mt353SelecionarAvisos(lista, dispensados());
   }
   function atualizarSino(){
-    return;   // RC 35.13: o selo do sino é escrito só pela central da 35.9
-    const sino = document.getElementById('mt353-sino'); if(!sino) return;
-    const n = avisosAtuais().filter(a => a.prioridade >= 50).length;
-    const badge = sino.querySelector('i');
-    if(badge){ badge.textContent = n > 9 ? '9+' : String(n); badge.hidden = !n; }
-    sino.setAttribute('aria-label', n ? `Avisos do treino (${n})` : 'Avisos do treino');
+    // RC 36: o selo do sino tem um dono só (rc36-b, registro de notificações).
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){}
   }
   window.mt353Avisos = function(){
     const lista = avisosAtuais();
@@ -42624,7 +42580,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
       b.type = 'button'; b.id = 'mt353-sino'; b.className = 'mt353-sino';
       b.setAttribute('aria-label', 'Notificações');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i hidden></i>';
-      b.onclick = window.mt353Avisos;
+      b.onclick = function(){ (window.mt36Central || window.mt353Avisos)(); };
       brand.appendChild(b);
     }
     atualizarSino();
@@ -42638,11 +42594,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     document.querySelectorAll('.vetor-avatar,[data-ma-avatar],.ma-avatar-img,.mt322-avatar,.mt322-fab-img')
       .forEach(el => el.remove());
   }
-  window.openAssistant = function(){ removerChat(); window.mt353Avisos(); };
+  // RC 36: openAssistant/maAsk/maAskText/vetorPergunta pertencem à parte rc36-c
+  // (Meta Assistente em cartões guiados). Aqui só continua a remoção do chat antigo.
   window.renderAssistant = function(){ removerChat(); };
-  window.maAsk = function(){ removerChat(); window.mt353Avisos(); };
-  window.maAskText = function(){ removerChat(); window.mt353Avisos(); };
-  window.vetorPergunta = function(){ removerChat(); window.mt353Avisos(); };
   window.maClearThread = function(){ removerChat(); };
   window.closeAssistant = function(){ if(typeof closeModal === 'function') closeModal(); };
   window.updateFab = function(){ removerChat(); };
@@ -42689,9 +42643,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     document.querySelectorAll('.auth-desk li span').forEach(el => {
       if(/Meta Assistente/i.test(el.textContent)) el.innerHTML = '<b>Desafios e conquistas</b>Metas do mês, medalhas e avisos do treino baseados nos seus registros.';
     });
-    // RC 35.13: rótulo/ícone/linha de Configurações pertencem só à camada 35.9 (Notificações); a 35.3 não reescreve mais.
-    const iniciativa = document.getElementById('cfg-iniciativa-row');
-    if(iniciativa) iniciativa.textContent = 'Avisos curtos aparecem no Início e no sino. A comunicação é por botões: aceitar, recusar, desfazer ou informar cansaço, tempo e dor.';
+    // RC 35.13/36: rótulo, ícone e linha de Configurações pertencem só à camada 35.9.
+    // (Esta camada escrevia #cfg-iniciativa-row e alternava com a 35.9 — removido na RC 36.)
     // Lembretes antigos: sem avatar/personagem e sem nome de pessoa.
     [['rc32-remarcado','Aviso do treino'], ['rc32-foto-card','Aviso do treino']].forEach(([id, titulo]) => {
       const card = document.getElementById(id); if(!card) return;
@@ -43248,20 +43201,7 @@ const MT354 = (function(){
   function sinoBadge(){
     const sino = document.getElementById('mt353-sino'); if(!sino) return;
     sino.classList.add('mt354-sino');
-    return;   // RC 35.13: sem segunda escrita no selo (a 35.9 decide)
-    const badge = sino.querySelector('i');
-    // A central continua guardando tudo; o número só aparece com proposta/alerta.
-    // Sem acesso ao interior da 35.3, usamos o título do aviso principal já calculado:
-    // se só há prontidão de rotina/resumo, o badge some.
-    try{
-      const n = badge && !badge.hidden ? parseInt(badge.textContent, 10) || 0 : 0;
-      if(n <= 1 && typeof mtProntidao === 'function'){
-        const P = mtProntidao() || {};
-        const d = MT354.prontidaoDecisao({ nivel:P.nivel, titulo:P.titulo,
-          motivos:P.motivos || [], proposta:false });
-        if(!d.badge && badge) badge.hidden = true;
-      }
-    }catch(e){}
+    // RC 36: o número do selo é decidido só pela rc36-b (registro de notificações).
   }
 
   function limpar354(){
@@ -43898,15 +43838,10 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
       if(s){ s.t = 'Notificações'; s.d = 'descanso, treino do dia, comunidade e conquistas'; }
     }
   }catch(e){}
-  function limparResiduo(raiz){
-    (raiz || document).querySelectorAll('#scr-profile *, #cfg-sheet *, .sheet *').forEach(el => {
-      if(el.children.length) return;
-      const t = el.textContent || '';
-      if(/Meta Assistente|assistente pessoal|personalidade e iniciativa/.test(t))
-        el.textContent = t.replace(/Meta Assistente/g, 'Avisos do treino')
-          .replace(/assistente pessoal/g, 'avisos do treino')
-          .replace(/personalidade e iniciativa/g, 'quando avisar e propostas com aceite');
-    });
+  function limparResiduo(){
+    // RC 36: não reescreve mais "Meta Assistente" para "Avisos do treino" — o assistente
+    // voltou com tela própria (rc36-c) e esta troca alternava com a 35.9 nas Configurações.
+    // Os rótulos das Configurações têm um dono só: arrumarConfig() da 35.9.
   }
   window.mt355PerfilAtalhos = function(){
     try{
@@ -43916,10 +43851,10 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
       const admin = !!(adminBtn && adminBtn.offsetParent !== null);
       const botoes = [
         ['plano', 'Meu plano', 'Básico/Premium e cupom', "openPlanos()"],
-        ['notificacoes', 'Notificações e som', 'descanso, vibração e avisos', "cfgIr('sons')"],
-        ['aparencia', 'Aparência e temas', 'tema, fundo e ícones', "cfgIr('aparencia')"],
+        ['notificacoes', 'Notificações e som', 'descanso, vibração e avisos', "cfgIr('sons',false,'pf')"],
+        ['aparencia', 'Aparência e temas', 'tema, fundo e ícones', "cfgIr('aparencia',false,'pf')"],
         ['personalizar', 'Personalizar telas', 'Início e Progresso', 'mt355Personalizar()'],
-        ['conta', 'Conta e privacidade', 'dados, comunidade e exclusão', "cfgIr('conta')"],
+        ['conta', 'Conta e privacidade', 'dados, comunidade e exclusão', "cfgIr('conta',false,'pf')"],
         ['sair', 'Sair da conta', 'neste aparelho', 'doLogout()']
       ];
       if(admin) botoes.push(['admin', 'Administração', 'só para admin', 'goAdmin()']);
@@ -44494,7 +44429,7 @@ const MT356 = (function(){
   // ---- cliques: cada botão no seu destino (nunca "Avisos" genérico) ----
   function cliqueDestino(key){
     return { cargas:'cargas', recuperacao:'resumo', consistencia:'resumo',
-      analise_semana:'resumo', corrida_analise:'corrida', retomada:'ajuste' }[key] || 'resumo';
+      analise_semana:'resumo', corrida_analise:'corrida', retomada:'retomada' }[key] || 'resumo';
   }
   // ---- engrenagem sem repetir o Acesso rápido ----
   function cfgOcultasNoMenu(){ return ['conta', 'aparencia', 'sons']; }
@@ -44749,7 +44684,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
       if(!mod || !mod.plan) return { ok:false, msg:'Monte o plano de musculação primeiro.' };
       const antes = JSON.parse(JSON.stringify(mod.plan.workouts || []));
       const backupAntes = mod.duplaBackup, ultAntes = mod.duplaUlt;
-      const r = _org.apply(this, arguments);
+      const r = _org.call(this, { semSalvar:true });   // RC 36: nada é gravado durante a prévia
       if(!r || !r.ok){
         mod.plan.workouts = antes; mod.duplaBackup = backupAntes; mod.duplaUlt = ultAntes;
         return r || { ok:false, msg:'Nada para organizar.' };
@@ -44860,6 +44795,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
         return;
       }
       if(destino === 'corrida' && typeof openRunPainel === 'function'){ openRunPainel(); return; }
+      if(destino === 'retomada' && typeof window.mt36PlanoRetomada === 'function'){ window.mt36PlanoRetomada(); return; }
       if(destino === 'ajuste' && typeof mt353VerAjuste === 'function'){ mt353VerAjuste(); return; }
       if(typeof mt353ResumoSemana === 'function'){ mt353ResumoSemana(); return; }
     }catch(e){ console.log('clique destino:', e); }
@@ -45316,10 +45252,16 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357A;
       .filter(s => s && +s.at >= ini && (!modKey || s.module === modKey));
     const criado = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) ||
       mod.createdAt || 0;
-    return MT357A.faltas(mod.plan.workouts || [], mod.history || [],
+    const lista = MT357A.faltas(mod.plan.workouts || [], mod.history || [],
       Date.now(), { criadoEm:criado, pulados, modKey,
         backup:(mod.duplaBackup && mod.duplaBackup.workouts) || [],
         series:modKey === 'lift' ? seriesDaSemana() : [] });
+    // RC 36: treino planejado dentro de uma pausa (ou antes da volta) não vira dívida de treino
+    let corte = 0;
+    try{ if(typeof window.mt36CorteFaltas === 'function') corte = window.mt36CorteFaltas(modKey) || 0; }catch(e){}
+    if(!corte) return lista;
+    const ini0 = MT357A.inicioSemana(Date.now());
+    return lista.filter(w => ini0 + (w.dayIdx - 1) * 86400000 >= corte);
   }
   // todos os leitores de falta passam pela reconciliação
   if(typeof window.missedWorkoutsThisWeek === 'function'){
@@ -50363,35 +50305,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     folha('Ajustar hoje', botoesMenu(lista), 'Só quando precisar');
   };
 
-  // ---------- Home: prontidão compacta ----------
-  if(typeof window.mtProntidaoHTML === 'function'){
-    window.mtProntidaoHTML = function(P){
-      P = P || { nivel:'boa', titulo:'Boa — siga o plano', txt:'', motivos:[] };
-      const cores = { boa:'#3fb27f', manter:'#e0a63a', leve:'#e07a3a' };
-      const cor = cores[P.nivel] || cores.boa;
-      const motivos = (P.motivos || []).filter(Boolean);
-      let aplicado = '';
-      try{
-        const a = typeof state !== 'undefined' && state.rc353Hoje;
-        const hoje0 = new Date(); hoje0.setHours(0,0,0,0);
-        if(a && a.dia === hoje0.getTime())
-          aplicado = `<p class="mt358-aplicado"><b>Ajuste de hoje aplicado:</b> ${esc(a.rotulo || a.tipo || '')}</p>`;
-      }catch(e){}
-      return `<div class="mt358-pront" data-nivel="${esc(P.nivel || 'boa')}">
-        <div class="mt358-pront-cab">
-          <span class="mt358-pront-ponto" style="background:${cor}" aria-hidden="true"></span>
-          <span class="mt358-pront-tit"><small>Prontidão de hoje</small><b>${esc(P.titulo || 'Siga o plano')}</b></span>
-        </div>
-        ${P.txt ? `<p class="mt358-pront-txt">${esc(P.txt)}</p>` : ''}
-        ${motivos.length ? `<p class="mt358-pront-motivo">${esc(motivos[0])}</p>` : ''}
-        ${aplicado}
-        <div class="mt358-pront-acoes">
-          <button type="button" class="btn btn-primary" onclick="mt358AjustarHoje('home')">Ajustar hoje</button>
-          <button type="button" class="mt358-entendi" onclick="mt353Entendi()">Entendi</button>
-        </div>
-      </div>`;
-    };
-  }
+  // RC 36.1: o cartão do Início é o da recuperação (rc36-f), dono único de #home-pront. Desenho antigo retirado.
   if(typeof window.mt353Entendi === 'function'){
     const _entendi = window.mt353Entendi;
     window.mt353Entendi = function(){
@@ -51093,7 +51007,9 @@ function mt359NormalizarConfig(bruto, legado){
     descanso: bool(b.descanso, l.descanso !== false),
     treinoDia: bool(b.treinoDia, true),
     comunidade: bool(b.comunidade, true),
-    conquistas: bool(b.conquistas, true)
+    conquistas: bool(b.conquistas, true),
+    treinos: bool(b.treinos, true),        // RC 36: treino não registrado, pausa e semana
+    assistente: bool(b.assistente, true)   // RC 36: propostas do Meta Assistente
   };
 }
 function mt359ChaveFato(tipo, contexto, agora){
@@ -51306,6 +51222,12 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       setTimeout(() => { try{ if(typeof openTrophies === 'function') openTrophies(); }catch(e){} }, 120);
     }else if(destino === 'proposta'){
       if(typeof window.mt353VerAjuste === 'function') window.mt353VerAjuste();
+    }else if(destino === 'retomada'){
+      if(typeof window.mt36PlanoRetomada === 'function') setTimeout(() => window.mt36PlanoRetomada(), 60);
+    }else if(destino === 'assistente'){
+      if(typeof window.openAssistant === 'function') setTimeout(() => window.openAssistant(), 60);
+    }else if(destino === 'progresso'){
+      if(typeof goTab === 'function') goTab('perf');
     }else if(typeof goTab === 'function') goTab('home');
   };
   function consumirDestinoURL(){
@@ -51443,110 +51365,13 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.addEventListener('pagehide', () => { avisarTreinoDia(); });
 
   // ---------- central do sino ----------
-  function comunidadeTotal(){ try{ return (typeof MTC !== 'undefined' && +MTC._notifN) || 0; }catch(e){ return 0; } }
-  function itensCentral(){
-    const itens = [], agora = Date.now(), cfg = config();
-    try{
-      if(typeof ccPropostas === 'function'){
-        const prop = ccPropostas()
-          .map(p => ({ p, estado: typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta' }))
-          .find(x => x.estado === 'proposta');
-        if(prop) itens.push({ chave: mt359ChaveFato('proposta', prop.p.id, agora),
-          prioridade:80, em:agora, titulo:'Proposta de ajuste',
-          texto: prop.p.para || prop.p.titulo || 'Há uma proposta para hoje.',
-          destino:'proposta', rotulo:'Ver proposta' });
-      }
-    }catch(e){}
-    if($id('rc32-remarcado')) itens.push({
-      chave: mt359ChaveFato('remarcado', '', agora), prioridade:70, em:agora,
-      titulo:'Treino remarcado', texto:'O treino remarcado para hoje continua no plano.',
-      destino:'treino', rotulo:'Abrir treino' });
-    try{
-      const nTotal = comunidadeTotal();
-      let visto = +ls('mt359_com_visto') || 0;
-      if(nTotal < visto){ visto = nTotal; ls('mt359_com_visto', String(nTotal)); }
-      const n = nTotal - visto;
-      if(cfg.comunidade && n > 0) itens.push({
-        chave: mt359ChaveFato('comunidade', nTotal, agora), prioridade:60, em:agora,
-        titulo:'Comunidade',
-        texto: n === 1 ? '1 novidade na comunidade.' : n + ' novidades na comunidade.',
-        destino:'comunidade', rotulo:'Abrir comunidade' });
-    }catch(e){}
-    try{
-      const pend = ((typeof state !== 'undefined' && state.conqPend) || [])
-        .concat(((typeof state !== 'undefined' && state.desafiosEncerrados) || [])
-          .filter(x => !x.visto).map(x => ({ k:'mes:' + x.key, at:x.encerradoEm })));
-      if(cfg.conquistas && pend.length){
-        const em = Math.max(...pend.map(p => +p.at || agora));
-        itens.push({ chave:'conquistas:' + pend.map(p => p.k).sort().join('|'),
-          prioridade:50, em, titulo:'Conquistas',
-          texto: pend.length === 1 ? '1 conquista nova para ver.'
-            : pend.length + ' conquistas novas para ver.',
-          destino:'conquistas', rotulo:'Abrir conquistas' });
-      }
-    }catch(e){}
-    return itens;
+  // RC 36: a central virou registro de acontecimentos (parte rc36-b). Esta camada
+  // só pede para o selo ser redesenhado; quem decide o número é a RC 36.
+  function atualizarSino(){
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){}
   }
-  function centralAtual(){
-    return mt359SelecionarCentral(itensCentral(), lerJson('mt359_dispensados', {}), Date.now());
-  }
-  let sinoCacheEm = 0, sinoCacheN = 0;
-  function atualizarSino(forcar){
-    const sino = $id('mt353-sino'); if(!sino) return;
-    sino.onclick = window.mt359Central;
-    const agora = Date.now();
-    if(forcar || agora - sinoCacheEm > 10000){
-      sinoCacheN = centralAtual().total;
-      sinoCacheEm = agora;
-    }
-    const n = sinoCacheN;
-    const badge = sino.querySelector('i');
-    if(badge){
-      const txt = n > 9 ? '9+' : String(n);
-      if(badge.textContent !== txt) badge.textContent = txt;
-      if(badge.hidden === !!n) badge.hidden = !n;
-    }
-    sino.setAttribute('aria-label', n ? 'Notificações (' + n + ')' : 'Notificações');
-  }
-  window.mt359Dispensar = function(chave){
-    const disp = lerJson('mt359_dispensados', {});
-    disp[chave] = mt359Dia0() + 86400000;
-    const corte = Date.now() - 14 * 86400000;
-    Object.keys(disp).forEach(k => { if(disp[k] < corte) delete disp[k]; });
-    ls('mt359_dispensados', JSON.stringify(disp));
-    atualizarSino(true);
-    window.mt359Central();
-  };
-  window.mt359Central = function(){
-    const mi = $id('modal-inner'), mb = $id('modal-back');
-    if(!mi || !mb) return;
-    const c = centralAtual();
-    const itemHtml = a => `<div class="mt359-aviso">
-      <b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p>
-      <div class="mt359-acoes">
-        <button type="button" class="btn btn-primary"
-          onclick="mt359AbrirDestino('${js(a.destino)}')">${esc(a.rotulo)}</button>
-        <button type="button" class="btn btn-ghost"
-          onclick="mt359Dispensar('${js(a.chave)}')">Ocultar aviso</button>
-      </div></div>`;
-    const grupo = (titulo, lista) => lista.length
-      ? `<div class="mt359-grupo">${titulo}</div>` + lista.map(itemHtml).join('') : '';
-    mi.innerHTML = `<div class="mt359-folha">
-      <div class="mt359-kicker">Notificações</div><h3>Notificações</h3>
-      ${c.total ? grupo('Hoje', c.hoje) + grupo('Esta semana', c.semana)
-        : '<p class="mt359-vazio">Nenhum aviso novo. Prontidão fica no Início; o resumo fica em Treinos.</p>'}
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:12px"
-        onclick="mt359ConfigNotificacoes()">Configurar notificações</button>
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px"
-        onclick="closeModal()">Fechar</button></div>`;
-    mb.classList.add('on');
-    ls('mt359_com_visto', String(comunidadeTotal()));   // RC 35.13: abriu a central = viu; o selo zera
-    atualizarSino(true);
-  };
-  // O sino antigo e qualquer botão residual abrem a central limpa.
-  window.mt353Avisos = window.mt359Central;
 
-  // ---------- configurações: quatro interruptores, sem promessa falsa ----------
+  // ---------- configurações: interruptores, sem promessa falsa ----------
   window.mt359AlternarNotif = function(k){
     const cfg = config();
     cfg[k] = !cfg[k];
@@ -51570,7 +51395,9 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       ['descanso', 'Fim do descanso', 'Um aviso só quando o descanso acaba. Durante a contagem, nada fica na barra.'],
       ['treinoDia', 'Treino do dia', 'Uma vez por dia, ao sair do app com o treino de hoje pendente.'],
       ['comunidade', 'Comunidade', 'Curtidas, comentários e respostas agrupados, sem repetir o mesmo fato.'],
-      ['conquistas', 'Conquistas', 'Conquista nova agrupada no sino, uma vez. A coleção continua em Desafios.']
+      ['conquistas', 'Conquistas', 'Conquista nova agrupada no sino, uma vez. A coleção continua em Desafios.'],
+      ['treinos', 'Treinos e frequência', 'Treino planejado que não foi registrado, pausa longa e semana completa ou abaixo do plano.'],
+      ['assistente', 'Propostas do Meta Assistente', 'Quando houver uma proposta de ajuste para você aceitar ou recusar.']
     ];
     const permTxt = {
       granted:'Notificações permitidas neste aparelho.',
@@ -52648,4 +52475,2159 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     return { ultimasAcoes: ultimasAcoes.slice(), ultimaRecuperacao,
       foto: foto(0) };
   };
+})();
+// =====================================================================
+// RC 36 (parte A) — NÚCLEO PURO da Etapa 2 (sem DOM, sem Firebase).
+// Testável em Node: testes/rc36-nucleo.test.js.
+//  1. PAUSA: uma regra só (antes eram 3: Início com 4 dias e 70%, análise com
+//     7 dias e "siga normal", botão que abria o resumo). Considera o intervalo
+//     normal da pessoa, a base antes da pausa, nível e tamanho da pausa.
+//  2. PLANO DE RETOMADA: exercícios, séries, repetições, carga e progressão.
+//  3. CORTE DE FALTAS: treino planejado dentro da pausa não vira dívida.
+//  4. NOTIFICAÇÕES: registro de acontecimentos com histórico, lida/não lida,
+//     chave única por fato (não repete), poda por idade e tamanho.
+// =====================================================================
+const MT36 = (function(){
+  const DIA = 86400000;
+  const DN = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+  function dia0(t){ const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function diasEntre(a, b){ return Math.round((dia0(b) - dia0(a)) / DIA); }
+  function diaIdx(t){ const d = new Date(t).getDay(); return d === 0 ? 7 : d; }
+  function inicioSemana(t){ const d = dia0(t); return d - (diaIdx(d) - 1) * DIA; }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+  // ---------------- 1. PAUSA ----------------
+  const PAUSA = { CURTA: 4, INTER: 7, LONGA: 21, BASE_DIAS: 42, BASE_MIN: 2, JANELA: 14 };
+  // Maior intervalo normal entre treinos pelos dias do plano (seg/qua/sex → 3).
+  function intervaloEsperado(diasPlano){
+    const d = [...new Set((diasPlano || []).map(Number).filter(x => x >= 1 && x <= 7))].sort((a, b) => a - b);
+    if(!d.length) return 3;
+    if(d.length === 1) return 7;
+    let max = 0;
+    for(let i = 0; i < d.length; i++){
+      const prox = i + 1 < d.length ? d[i + 1] : d[0] + 7;
+      max = Math.max(max, prox - d[i]);
+    }
+    return max;
+  }
+  // Quando um intervalo passa a ser pausa: pelo menos 4 dias e acima do normal da pessoa.
+  function limiarPausa(esperado){ return Math.max(PAUSA.CURTA, (+esperado || 3) + 2); }
+  function faixaDe(dias, limiar){
+    if(dias < limiar) return 'nenhuma';
+    if(dias < PAUSA.INTER) return 'curta';
+    if(dias < PAUSA.LONGA) return 'intermediaria';
+    return 'prolongada';
+  }
+  // o = { datas:[ts], agora, diasPlano:[1..7], nivel:'iniciante'|'intermediario'|'avancado' }
+  function pausaInfo(o){
+    o = o || {};
+    const hoje = dia0(o.agora);
+    const dias = [...new Set((o.datas || []).filter(x => +x > 0).map(dia0))].filter(d => d <= hoje).sort((a, b) => a - b);
+    const esperado = intervaloEsperado(o.diasPlano);
+    const limiar = limiarPausa(esperado);
+    const out = { faixa: 'sem-historico', dias: 0, emPausa: false, voltou: false, inicioPausa: null,
+      retornoEm: null, base: 0, temBase: false, esperado, limiar, pct: 100, semana: 0, menosSeries: false };
+    if(!dias.length) return out;
+    const ult = dias[dias.length - 1];
+    let gap = 0, ini = null, ret = null;
+    const desde = diasEntre(ult, hoje);
+    if(desde >= limiar){ gap = desde; ini = ult; }
+    else {
+      for(let i = dias.length - 1; i > 0; i--){
+        if(hoje - dias[i] >= PAUSA.JANELA * DIA) break;
+        const g = diasEntre(dias[i - 1], dias[i]);
+        if(g >= limiar){ gap = g; ini = dias[i - 1]; ret = dias[i]; break; }
+      }
+    }
+    if(!gap){ out.faixa = 'nenhuma'; out.dias = desde; return out; }
+    const base = new Set(dias.filter(d => d <= ini && d > ini - PAUSA.BASE_DIAS * DIA)).size;
+    Object.assign(out, { dias: gap, inicioPausa: ini, retornoEm: ret, emPausa: !ret, voltou: !!ret,
+      base, temBase: base >= PAUSA.BASE_MIN, faixa: faixaDe(gap, limiar) });
+    if(!out.temBase){ out.faixa = 'sem-base'; return out; }
+    // semana da retomada (1 ou 2) contada a partir do dia da volta
+    const semanaVolta = ret ? (hoje - ret < 7 * DIA ? 1 : 2) : 1;
+    const nivel = o.nivel || 'intermediario';
+    let pct = 100, semanas = 0;
+    if(out.faixa === 'curta'){ pct = 100; semanas = 0; }
+    else if(out.faixa === 'intermediaria'){
+      // números da RC 29.1 (aprovada): 7–13 dias ~90% e séries normais, 1 semana;
+      // 14–20 dias ~80% com uma série a menos na 1ª semana e ~90% na 2ª.
+      pct = gap < 14 ? 90 : 80;
+      if(nivel === 'iniciante') pct -= 5;
+      semanas = gap < 14 ? 1 : 2;
+    } else if(out.faixa === 'prolongada'){
+      pct = 70;
+      if(base >= 10) pct += 5;
+      if(nivel === 'avancado') pct += 5;
+      if(nivel === 'iniciante') pct -= 5;
+      if(gap >= 42) pct -= 5;
+      if(gap >= 90) pct -= 5;
+      pct = clamp(pct, 55, 80); semanas = 2;
+    }
+    out.pctBase = pct;
+    out.semanas = semanas;
+    // a retomada acaba depois das semanas previstas (curta: depois da 1ª sessão)
+    const sessoesDepois = ret ? dias.filter(d => d >= ret).length : 0;
+    if(out.faixa === 'curta' && sessoesDepois >= 1){ out.encerrada = true; }
+    else if(ret && semanas && (hoje - ret) >= semanas * 7 * DIA){ out.encerrada = true; }
+    out.semana = semanas ? Math.min(semanas, semanaVolta) : 0;
+    out.passo2 = out.faixa === 'prolongada' ? 15 : 10;   // quanto sobe na 2ª semana
+    out.pct = out.semana === 2 ? Math.min(95, pct + out.passo2) : pct;
+    out.menosSeries = out.semana === 1 && (out.faixa === 'prolongada' || (out.faixa === 'intermediaria' && gap >= 14));
+    return out;
+  }
+  // Antes deste dia, treino planejado não conta como falta (sem "dívida" de treino).
+  function cortePausa(info, agora){
+    if(!info) return 0;
+    if(info.faixa === 'nenhuma' || info.faixa === 'sem-historico') return 0;
+    if(info.emPausa) return dia0(agora) + DIA;
+    if(info.voltou && info.retornoEm && info.retornoEm >= inicioSemana(agora)) return info.retornoEm;
+    return 0;
+  }
+
+  // ---------------- 2. PLANO DE RETOMADA ----------------
+  // mesmo degrau do cargaRetomada antigo (pela carga de antes): 0,5 / 1 / 2,5 kg
+  function passoCarga(kgAntes){ return kgAntes < 20 ? 0.5 : kgAntes < 60 ? 1 : 2.5; }
+  function arredonda(kg, kgAntes){ const p = passoCarga(kgAntes == null ? kg : kgAntes); return Math.max(p, Math.round(kg / p) * p); }
+  // treinos = [{ nome, dia, exs:[{ nome, series, reps, tipo:'carga'|'reps'|'tempo', ultimo:{ kg, reps, series } }] }]
+  function planoRetomada(info, treinos){
+    const f = info && info.faixa;
+    const P = { faixa: f, titulo: '', resumo: '', etapas: [], regras: [], treinos: [] };
+    if(!info || f === 'nenhuma' || f === 'sem-historico'){
+      P.titulo = 'Sem pausa para retomar';
+      P.resumo = 'Seus treinos estão em dia. Siga o plano normal.';
+      return P;
+    }
+    if(f === 'sem-base'){
+      P.titulo = 'Começo, não retomada';
+      P.resumo = 'Antes desse intervalo ainda não havia uma rotina registrada, então não há cargas de antes para reduzir. Comece leve, com boa técnica, e suba a carga quando as repetições ficarem fáceis.';
+      P.regras = ['Pare cada série com 2 a 3 repetições de folga.', 'Primeiras sessões: foco em aprender o movimento.'];
+    } else if(f === 'curta'){
+      P.titulo = info.dias + ' dias sem treinar: pausa curta';
+      P.resumo = 'Não é preciso reduzir cargas. Na próxima sessão, use as mesmas cargas de antes, faça uma série de aquecimento a mais e não tente subir carga. Depois dela, a progressão volta ao normal.';
+      P.etapas = [{ rotulo: 'Próxima sessão', texto: 'Mesmas cargas, séries normais, sem subir carga.' },
+                  { rotulo: 'Depois', texto: 'Progressão normal pelas suas séries.' }];
+      P.regras = ['Uma série de aquecimento extra no primeiro exercício de cada grupo.', 'Pare com 1 a 2 repetições de folga.'];
+    } else {
+      const pct = info.pctBase;
+      P.titulo = (info.voltou ? 'De volta depois de ' : '') + info.dias + ' dias' + (info.voltou ? '' : ' sem treinar') +
+        (info.semanas === 2 ? ': retomada em 2 semanas' : ': retomada em 1 semana');
+      P.resumo = 'A referência é cerca de ' + pct + '% das cargas de antes, ajustada ao seu nível, à sua regularidade e ao tamanho da pausa. Você não precisa repor os treinos perdidos: o plano recomeça a partir da volta.';
+      const menos1 = f === 'prolongada' || info.dias >= 14;
+      P.etapas.push({ rotulo: 'Semana 1', texto: '~' + pct + '% das cargas' + (menos1 ? ', uma série a menos por exercício' : ', séries normais') + ', 2 a 3 repetições de folga.', atual: info.semana === 1 });
+      if(info.semanas === 2) P.etapas.push({ rotulo: 'Semana 2', texto: '~' + Math.min(95, pct + (info.passo2 || 15)) + '% das cargas, séries normais.', atual: info.semana === 2 });
+      P.etapas.push({ rotulo: 'Depois', texto: 'A progressão volta, a partir do que você fizer nesta retomada.' });
+      P.regras = ['Mesmo que fique fácil, não suba a carga durante a retomada.', 'Dor articular ou cansaço fora do normal: pare o exercício e use a adaptação por dor.'];
+    }
+    const pctAgora = f === 'curta' || f === 'sem-base' ? 100 : info.pct;
+    const menos = !!info.menosSeries;
+    P.treinos = (treinos || []).slice(0, 3).map(t => ({
+      nome: t.nome, dia: t.dia,
+      exs: (t.exs || []).map(e => {
+        const seriesPlano = Math.max(1, +e.series || 3);
+        const series = menos ? Math.max(2, seriesPlano - 1) : seriesPlano;
+        const reps = e.reps || '';
+        let carga = '', nota = '';
+        if(e.tipo === 'tempo'){ carga = f === 'curta' || f === 'sem-base' ? 'tempo de antes' : '~' + pctAgora + '% do tempo de antes'; }
+        else if(e.tipo === 'reps'){ nota = 'mantenha a variação; 2 a 3 repetições de folga'; }
+        else if(e.ultimo && +e.ultimo.kg > 0){
+          if(f === 'sem-base') carga = 'leve';
+          else { const kg = pctAgora >= 100 ? +e.ultimo.kg : arredonda(e.ultimo.kg * pctAgora / 100, +e.ultimo.kg); carga = kg + ' kg'; if(pctAgora < 100) nota = 'antes ' + e.ultimo.kg + ' kg'; }
+        } else carga = 'leve, pela técnica';
+        return { nome: e.nome, series, reps, carga, nota };
+      })
+    }));
+    return P;
+  }
+
+  // ---------------- 4. NOTIFICAÇÕES ----------------
+  const NOTIF = { MAX: 60, IDADE_DIAS: 45 };
+  function nomeDia(t){ return DN[diaIdx(t)]; }
+  // dados = { agora, faltas:[{mod,k,nome,dia}], pausas:[{mod,info}], semanas:[{mod,ini,feitos,planejados}],
+  //           conquistas:[{k,nome,em}], comunidade:{novas,total}, propostas:[{id,titulo,texto}], remarcado:bool }
+  function fatosDe(dados){
+    const d = dados || {}, agora = d.agora || Date.now(), out = [];
+    const nomeMod = m => m === 'run' ? 'corrida' : 'musculação';
+    (d.faltas || []).forEach(f => {
+      if(!f || !f.dia) return;
+      out.push({ c: 'falta:' + f.mod + ':' + dia0(f.dia) + ':' + f.k, tp: 'treino', ti: 'Treino não registrado',
+        tx: (f.nome || 'O treino') + ' estava planejado para ' + nomeDia(f.dia) + ' e não foi registrado. Se treinou, registre; se não, siga o plano a partir de hoje.',
+        d: 'treino', rot: 'Abrir treinos', em: dia0(f.dia) + DIA - 1, m: { mod: f.mod, k: f.k, dia: dia0(f.dia) } });
+    });
+    (d.pausas || []).forEach(p => {
+      const i = p && p.info; if(!i || !i.emPausa || !['curta', 'intermediaria', 'prolongada'].includes(i.faixa)) return;
+      const txt = i.faixa === 'curta' ? 'Pausa curta: dá para voltar com as mesmas cargas, sem subir carga na primeira sessão.'
+        : 'Há um plano de retomada pronto, com cargas e séries para voltar com segurança.';
+      out.push({ c: 'pausa:' + p.mod + ':' + i.inicioPausa + ':' + i.faixa, tp: 'treino',
+        ti: i.dias + ' dias sem ' + (p.mod === 'run' ? 'correr' : 'treinar ' + nomeMod(p.mod)), tx: txt,
+        d: 'retomada', rot: 'Ver plano de retomada', em: agora, m: { mod: p.mod } });
+    });
+    (d.semanas || []).forEach(s => {
+      if(!s || !(s.planejados >= 2)) return;
+      if(s.feitos >= s.planejados){
+        if(s.passada) return;   // semana completa só se avisa na própria semana
+        out.push({ c: 'semana-ok:' + s.mod + ':' + s.ini, tp: 'conquista', ti: 'Semana completa',
+          tx: 'Todos os ' + s.planejados + ' treinos de ' + nomeMod(s.mod) + ' da semana foram feitos.',
+          d: 'progresso', rot: 'Ver progresso', em: agora });
+      } else if(s.passada && s.feitos / s.planejados <= 0.5){
+        out.push({ c: 'freq:' + s.mod + ':' + s.ini, tp: 'treino', ti: 'Frequência baixa na semana passada',
+          tx: s.feitos + ' de ' + s.planejados + ' treinos de ' + nomeMod(s.mod) + '. Se a rotina mudou, o plano pode ter menos dias.',
+          d: 'assistente', rot: 'Abrir Meta Assistente', em: s.ini + 7 * DIA });
+      }
+    });
+    (d.conquistas || []).forEach(q => {
+      if(!q || !q.k) return;
+      out.push({ c: 'cq:' + q.k, tp: 'conquista', ti: 'Conquista nova', tx: q.nome || 'Você ganhou uma conquista.',
+        d: 'conquistas', rot: 'Ver conquista', em: +q.em || agora, m: { k: q.k } });
+    });
+    const com = d.comunidade;
+    if(com && com.novas > 0) out.push({ c: 'com:' + com.total, tp: 'comunidade', ti: 'Comunidade',
+      tx: com.novas === 1 ? '1 interação nova nas suas publicações.' : com.novas + ' interações novas nas suas publicações.',
+      d: 'comunidade', rot: 'Abrir comunidade', em: agora });
+    (d.propostas || []).forEach(p => {
+      if(!p || !p.id) return;
+      out.push({ c: 'prop:' + p.id, tp: 'assistente', ti: p.titulo || 'Proposta do Meta Assistente',
+        tx: p.texto || 'Há uma proposta de ajuste para revisar.', d: 'assistente', rot: 'Ver proposta', em: agora });
+    });
+    if(d.remarcado) out.push({ c: 'remarcado:' + dia0(agora), tp: 'treino', ti: 'Treino remarcado',
+      tx: 'O treino remarcado para hoje continua no plano.', d: 'treino', rot: 'Abrir treino', em: agora });
+    return out;
+  }
+  // Junta os fatos novos no registro. Fato já registrado (mesma chave) nunca volta como novo.
+  // resolvidos: chaves que deixaram de valer (treino registrado depois, conquista vista) → lidas.
+  function mesclar(reg, fatos, agora, resolvidos){
+    agora = agora || Date.now();
+    const r = { v: 1, itens: ((reg && reg.itens) || []).filter(x => x && x.c).map(x => Object.assign({}, x)) };
+    const tem = new Set(r.itens.map(x => x.c));
+    const novos = [];
+    (fatos || []).forEach(f => {
+      if(!f || !f.c || tem.has(f.c)) return;
+      tem.add(f.c);
+      const it = { c: f.c, tp: f.tp, ti: f.ti, tx: f.tx, d: f.d, rot: f.rot, em: Math.min(+f.em || agora, agora), lida: false };
+      if(f.m) it.m = f.m;
+      r.itens.push(it); novos.push(it);
+    });
+    const res = new Set(resolvidos || []);
+    r.itens.forEach(x => { if(!x.lida && res.has(x.c)){ x.lida = true; x.res = 1; } });
+    const corte = agora - NOTIF.IDADE_DIAS * DIA;
+    r.itens = r.itens.filter(x => x.em >= corte).sort((a, b) => b.em - a.em).slice(0, NOTIF.MAX);
+    return { reg: r, novos };
+  }
+  function naoLidas(reg){ return ((reg && reg.itens) || []).filter(x => !x.lida).length; }
+  function marcarLida(reg, chave){
+    const r = { v: 1, itens: ((reg && reg.itens) || []).map(x => Object.assign({}, x)) };
+    r.itens.forEach(x => { if(chave == null || x.c === chave) x.lida = true; });
+    return r;
+  }
+  // a falta deixa de valer se o treino daquela semana foi registrado depois (mesma letra ou mesmo dia)
+  function faltaResolvida(item, historico){
+    const m = item && item.m; if(!m || !m.dia) return false;
+    const ini = inicioSemana(m.dia), fim = ini + 7 * DIA;
+    return (historico || []).some(h => h && +h.at >= ini && +h.at < fim &&
+      (String(h.id) === String(m.k) || dia0(h.at) === m.dia));
+  }
+  function agrupar(reg, agora){
+    const hoje = dia0(agora), sem = hoje - 6 * DIA;
+    const it = (reg && reg.itens) || [];
+    return { naoLidas: it.filter(x => !x.lida), hoje: it.filter(x => x.lida && x.em >= hoje),
+      semana: it.filter(x => x.lida && x.em < hoje && x.em >= sem), antes: it.filter(x => x.lida && x.em < sem) };
+  }
+
+  return { DIA, dia0, diasEntre, diaIdx, inicioSemana, PAUSA, intervaloEsperado, limiarPausa, faixaDe,
+    pausaInfo, cortePausa, arredonda, planoRetomada, NOTIF, fatosDe, mesclar, naoLidas, marcarLida,
+    faltaResolvida, agrupar };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT36;
+if(typeof window !== 'undefined') window.MT36 = MT36;
+// =====================================================================
+// RC 36 (parte B) — CENTRAL DE NOTIFICAÇÕES de verdade.
+// Antes (35.9): a lista era recalculada a cada abertura, só com 4 fontes (proposta,
+// remarcado, comunidade, conquistas). Treino perdido, pausa e frequência nunca
+// entravam; não havia histórico nem lida/não lida; três camadas escreviam o selo.
+// Agora:
+//  • fatos reais (MT36.fatosDe): treino planejado não registrado, pausa, semana
+//    completa ou abaixo do plano, conquista, comunidade, proposta do assistente;
+//  • registro em state.notif (até 60 itens, 45 dias), sincronizado com a conta;
+//  • mesma chave = mesmo fato: nunca repete; fato que deixou de valer vira lido;
+//  • ÚNICO dono do selo do sino (mt36Sino). As camadas 35.3/35.4/35.9 só pedem
+//    redesenho.
+// O Meta Assistente NÃO mora aqui (parte C): o sino só avisa que há proposta.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof MT36 === 'undefined') return;
+  const D = MT36.DIA;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
+  const js = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const ls = (k, v) => { try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } };
+
+  function cfg(){
+    try{
+      const bruto = JSON.parse(ls('mt359_notif_cfg') || 'null');
+      return typeof mt359NormalizarConfig === 'function' ? mt359NormalizarConfig(bruto, {}) :
+        Object.assign({ treinos:true, conquistas:true, comunidade:true, assistente:true }, bruto || {});
+    }catch(e){ return { treinos:true, conquistas:true, comunidade:true, assistente:true }; }
+  }
+  function registro(){
+    try{ if(typeof state === 'undefined' || !state) return { v:1, itens:[] }; }catch(e){ return { v:1, itens:[] }; }
+    if(!state.notif || !Array.isArray(state.notif.itens)) state.notif = { v:1, itens:[] };
+    return state.notif;
+  }
+  function contaPronta(){
+    try{ return typeof state !== 'undefined' && state && state.user && state.user.profile && state.user.profile.quiz_done &&
+      (state.modules && (state.modules.lift || state.modules.run)); }catch(e){ return false; }
+  }
+  function nomeTreino(mk, w){
+    if(mk === 'lift') return 'Treino ' + (w.k || '') + (w.parts && w.parts.length ? ' (' + w.parts.slice(0, 3).join(', ') + ')' : '');
+    return String(w.name || 'Treino de corrida').split(' — ')[0];
+  }
+  function ferias(){ try{ return typeof vacationActive === 'function' && vacationActive(); }catch(e){ return false; } }
+
+  // ---------- coleta dos fatos ----------
+  function semanasDo(mk, mod, agora){
+    const out = [];
+    try{
+      const ws = (mod.plan && mod.plan.workouts) || []; if(!ws.length) return out;
+      const ini = MT36.inicioSemana(agora);
+      const inicioPlano = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) || mod.createdAt || 0;
+      const conta = (a, b) => {
+        const H = (mod.history || []).filter(h => h && +h.at >= a && +h.at < b && h.id !== 'ma');
+        const ks = new Set(H.map(h => String(h.id)));
+        const dias = new Set(H.map(h => MT36.dia0(h.at)));
+        return Math.min(ws.length, Math.max(ws.filter(w => ks.has(String(w.k))).length, dias.size));
+      };
+      // semana atual completa
+      const feitosAgora = conta(ini, ini + 7 * D);
+      if(inicioPlano <= ini && feitosAgora >= ws.length) out.push({ mod:mk, ini, feitos:feitosAgora, planejados:ws.length });
+      // semana passada (a partir de segunda), só se o plano já existia nela inteira
+      const ant = ini - 7 * D;
+      if(inicioPlano <= ant){
+        out.push({ mod:mk, ini:ant, feitos:conta(ant, ini), planejados:ws.length, passada:true });
+      }
+    }catch(e){}
+    return out;
+  }
+  function coletar(agora){
+    const c = cfg();
+    const dados = { agora, faltas:[], pausas:[], semanas:[], conquistas:[], propostas:[] };
+    const L = state.modules || {};
+    ['lift', 'run'].forEach(mk => {
+      const mod = L[mk]; if(!mod || !mod.plan) return;
+      let pausa = null;
+      try{ if(typeof window.mt36Pausa === 'function') pausa = window.mt36Pausa(mk); }catch(e){}
+      if(c.treinos && !ferias()){
+        try{
+          const ini = MT36.inicioSemana(agora);
+          (typeof missedWorkoutsThisWeek === 'function' ? missedWorkoutsThisWeek(mod) : []).forEach(w => {
+            dados.faltas.push({ mod:mk, k:w.k, nome:nomeTreino(mk, w), dia: ini + (w.dayIdx - 1) * D });
+          });
+        }catch(e){}
+        if(pausa) dados.pausas.push({ mod:mk, info:pausa });
+        // frequência só fora de pausa (a pausa já avisa) e com rotina de verdade
+        if(!(pausa && pausa.emPausa)) semanasDo(mk, mod, agora).forEach(s => dados.semanas.push(s));
+      }
+    });
+    if(c.conquistas){
+      try{
+        ((state.conqPend) || []).forEach(q => dados.conquistas.push({ k:q.k, nome:q.nome || q.desc || 'Conquista nova', em:q.at }));
+        ((state.desafiosEncerrados) || []).filter(x => x && !x.visto).forEach(x =>
+          dados.conquistas.push({ k:'mes:' + x.key, nome:'Desafio do mês encerrado: veja o resultado', em:x.encerradoEm }));
+      }catch(e){}
+    }
+    if(c.comunidade){
+      try{
+        const total = (typeof MTC !== 'undefined' && +MTC._notifN) || 0;
+        let visto = +ls('mt359_com_visto') || 0;
+        if(total < visto){ visto = total; ls('mt359_com_visto', String(total)); }
+        if(total - visto > 0) dados.comunidade = { novas: total - visto, total };
+      }catch(e){}
+    }
+    if(c.assistente){
+      try{
+        if(typeof ccPropostas === 'function') ccPropostas().forEach(p => {
+          if((typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta') !== 'proposta') return;
+          dados.propostas.push({ id:p.id, titulo:'Proposta do Meta Assistente', texto:p.para || p.titulo || '' });
+        });
+      }catch(e){}
+    }
+    if(c.treinos) dados.remarcado = !!$id('rc32-remarcado');
+    return dados;
+  }
+  function resolvidos(reg, agora){
+    const out = [];
+    const pend = new Set(((state.conqPend) || []).map(q => 'cq:' + q.k)
+      .concat(((state.desafiosEncerrados) || []).filter(x => x && !x.visto).map(x => 'cq:mes:' + x.key)));
+    (reg.itens || []).forEach(x => {
+      if(x.lida) return;
+      try{
+        if(x.c.startsWith('falta:')){
+          const mod = state.modules[x.m && x.m.mod];
+          if(MT36.faltaResolvida(x, mod && mod.history)) out.push(x.c);
+        } else if(x.c.startsWith('cq:')){ if(!pend.has(x.c)) out.push(x.c); }
+        else if(x.c.startsWith('prop:')){
+          const id = x.c.slice(5);
+          const p = typeof ccPropostas === 'function' ? ccPropostas().find(q => q.id === id) : null;
+          if(!p || (typeof ccVisivel === 'function' && ccVisivel(p) !== 'proposta')) out.push(x.c);
+        } else if(x.c.startsWith('pausa:')){
+          const info = typeof window.mt36Pausa === 'function' ? window.mt36Pausa(x.m && x.m.mod) : null;
+          if(!info || !info.emPausa) out.push(x.c);
+        } else if(x.c.startsWith('com:')){
+          const total = (typeof MTC !== 'undefined' && +MTC._notifN) || 0;
+          if((+ls('mt359_com_visto') || 0) >= +x.c.slice(4) && total) out.push(x.c);
+        } else if(x.c.startsWith('remarcado:')){ if(+x.c.slice(10) < MT36.dia0(agora)) out.push(x.c); }
+      }catch(e){}
+    });
+    return out;
+  }
+
+  // ---------- atualização (com trava contra reentrada e gravação só quando muda) ----------
+  let dentro = false, timer = null;
+  function atualizar(){
+    if(dentro || !contaPronta()) { window.mt36Sino(); return; }
+    dentro = true;
+    try{
+      const agora = Date.now();
+      const reg = registro();
+      const antes = JSON.stringify(reg.itens);
+      const r = MT36.mesclar(reg, MT36.fatosDe(coletar(agora)), agora, resolvidos(reg, agora));
+      if(JSON.stringify(r.reg.itens) !== antes){
+        state.notif = r.reg;
+        try{ if(typeof saveData === 'function') saveData(); }catch(e){}
+      }
+    }catch(e){ console.log('notificações RC36:', e); }
+    finally{ dentro = false; }
+    window.mt36Sino();
+  }
+  function agendar(ms){ clearTimeout(timer); timer = setTimeout(atualizar, ms == null ? 400 : ms); }
+  window.mt36NotifAtualizar = atualizar;
+
+  // ---------- selo: dono único ----------
+  window.mt36Sino = function(){
+    const sino = $id('mt353-sino'); if(!sino) return;
+    sino.onclick = function(){ window.mt36Central(); };
+    const n = MT36.naoLidas(registro());
+    const badge = sino.querySelector('i');
+    if(badge){
+      const txt = n > 9 ? '9+' : String(n);
+      if(badge.textContent !== txt) badge.textContent = txt;
+      if(badge.hidden !== !n) badge.hidden = !n;
+    }
+    const aria = n ? 'Notificações: ' + n + (n === 1 ? ' não lida' : ' não lidas') : 'Notificações';
+    if(sino.getAttribute('aria-label') !== aria) sino.setAttribute('aria-label', aria);
+  };
+
+  // ---------- tela ----------
+  function quando(t){
+    const hoje = MT36.dia0(), d = MT36.dia0(t);
+    if(d === hoje) return 'hoje';
+    if(d === hoje - D) return 'ontem';
+    const x = new Date(t);
+    return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][x.getDay()] + ', ' +
+      String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0');
+  }
+  const ICO = {
+    treino:'<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>',
+    conquista:'<path d="M8 4h8v5a4 4 0 0 1-8 0V4zM12 13v4M8 20h8M16 6h3a2 2 0 0 1-2 4M8 6H5a2 2 0 0 0 2 4"/>',
+    comunidade:'<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0M16 11a3 3 0 1 0-1-5.8M21 19a6 6 0 0 0-4-5.6"/>',
+    assistente:'<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'
+  };
+  function itemHtml(x){
+    const ico = ICO[x.tp] || ICO.treino;
+    return `<div class="mt36-n${x.lida ? '' : ' nova'}">
+      <span class="mt36-n-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ico}</svg></span>
+      <div class="mt36-n-txt"><div class="mt36-n-cab"><b>${esc(x.ti)}</b><small>${esc(quando(x.em))}</small></div>
+        <p>${esc(x.tx)}</p>
+        ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(x.rot || 'Abrir')} ›</button>` : ''}
+      </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}</div>`;
+  }
+  window.mt36Central = function(){
+    atualizar();
+    const mi = $id('modal-inner'), mb = $id('modal-back');
+    if(!mi || !mb) return;
+    const g = MT36.agrupar(registro(), Date.now());
+    const bloco = (t, l) => l.length ? `<div class="mt36-n-grupo">${t}</div>` + l.map(itemHtml).join('') : '';
+    const total = g.naoLidas.length + g.hoje.length + g.semana.length + g.antes.length;
+    mi.innerHTML = `<div class="mt36-central">
+      <div class="mt36-central-cab"><h3>Notificações</h3>
+        ${g.naoLidas.length ? '<button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button>' : ''}</div>
+      ${total ? bloco('Não lidas', g.naoLidas) + bloco('Hoje', g.hoje) + bloco('Últimos 7 dias', g.semana) + bloco('Anteriores', g.antes)
+        : `<div class="mt36-vazio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
+          <b>Nenhuma notificação ainda</b>
+          <p>O sino avisa quando um treino planejado não é registrado, quando você fica alguns dias sem treinar, quando a semana fecha, quando ganha uma conquista, quando alguém interage com você na comunidade e quando o Meta Assistente tem uma proposta.</p></div>`}
+      <p class="mt36-nota">O histórico guarda os últimos 45 dias.</p>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+    mi.dataset.tela = 'mt36-central';
+    mb.classList.add('on');
+  };
+  window.mt36MarcarTodas = function(){
+    state.notif = MT36.marcarLida(registro(), null);
+    try{ ls('mt359_com_visto', String((typeof MTC !== 'undefined' && +MTC._notifN) || 0)); }catch(e){}
+    try{ if(typeof saveData === 'function') saveData(); }catch(e){}
+    window.mt36Sino(); window.mt36Central();
+  };
+  window.mt36Abrir = function(chave){
+    const x = (registro().itens || []).find(i => i.c === chave);
+    state.notif = MT36.marcarLida(registro(), chave);
+    if(x && x.c.startsWith('com:')) ls('mt359_com_visto', x.c.slice(4));
+    try{ if(typeof saveData === 'function') saveData(); }catch(e){}
+    window.mt36Sino();
+    const d = x && x.d;
+    if(d === 'proposta' || (d === 'assistente' && x.c.startsWith('prop:'))){ try{ closeModal(); }catch(e){} return setTimeout(() => window.openAssistant && window.openAssistant(), 60); }
+    if(typeof window.mt359AbrirDestino === 'function') window.mt359AbrirDestino(d || 'home');
+  };
+  // nomes antigos: quem ainda chama a central da 35.3/35.9 cai aqui
+  window.mt353Avisos = window.mt36Central;
+  window.mt359Central = window.mt36Central;
+
+  // ---------- quando recalcular ----------
+  if(typeof mtGancho === 'function'){
+    ['renderHome', 'renderSessions', 'renderProfile', 'renderChallenges'].forEach(fn => {
+      try{ mtGancho(fn, { depois(){ agendar(); } }); }catch(e){}
+    });
+  }
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') agendar(800); });
+  setInterval(() => { if(document.visibilityState === 'visible') agendar(0); }, 5 * 60000);
+  if(window.__mtOk) agendar(1200);
+
+  // ---------- visual ----------
+  if(!$id('mt36-notif-css')){
+    const s = document.createElement('style'); s.id = 'mt36-notif-css';
+    s.textContent = `
+.mt36-central h3{margin:0;font-size:18px;color:var(--text-strong)}
+.mt36-central-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.mt36-link{background:none;border:0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;padding:6px 0;cursor:pointer}
+.mt36-n-grupo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 0 6px}
+.mt36-n{position:relative;display:flex;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px}
+.mt36-n.nova{border-color:color-mix(in srgb,var(--primary) 45%,var(--border));background:color-mix(in srgb,var(--primary) 7%,var(--surface))}
+.mt36-n-ico{flex:0 0 32px;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--text-dim)}
+.mt36-n-ico svg,.mt36-vazio svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mt36-n-txt{flex:1;min-width:0}
+.mt36-n-cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mt36-n-cab b{font-size:14px;color:var(--text-strong);min-width:0}
+.mt36-n-cab small{flex:0 0 auto;font-size:11.5px;color:var(--text-mute)}
+.mt36-n p{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--text-dim)}
+.mt36-n-acao{margin-top:6px;background:none;border:0;padding:4px 0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.mt36-n-ponto{position:absolute;top:14px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--primary)}
+.mt36-n.nova .mt36-n-cab{padding-right:14px}
+.mt36-vazio{text-align:center;padding:22px 8px 8px;color:var(--text-dim)}
+.mt36-vazio svg{width:34px;height:34px;color:var(--text-mute)}
+.mt36-vazio b{display:block;margin:8px 0 4px;color:var(--text-strong);font-size:15px}
+.mt36-vazio p{margin:0;font-size:13px;line-height:1.5}
+.mt36-nota{font-size:12px;color:var(--text-mute);margin:12px 0 10px;text-align:center}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36 (parte C) — META ASSISTENTE de volta, em cartões guiados (sem chat).
+// Na 35.3 o assistente foi desligado e openAssistant() passou a abrir o sino;
+// na 35.9 virou "Notificações". A inteligência local continuava no código
+// (motor de sinais, propostas de carga, retomada, faltas, cargas paradas,
+// evolução, equilíbrio, fluxos de cansaço/tempo/dor com desfazer), mas sem tela.
+// Aqui ela volta como área própria, separada do sino:
+//  • cada cartão diz o que foi visto, por quê (com os números) e o que fazer;
+//  • ações: aplicar / manter como está / desfazer; "agora não" oculta por 7 dias
+//    e pode ser revertido em "Mostrar ocultos";
+//  • nada muda no plano sem aceite; tudo local, sem API paga;
+//  • uma voz só: direta, em segunda pessoa, sem emojis.
+// Exposto: openAssistant (e os nomes antigos maAsk/maAskText/vetorPergunta),
+// mt36Assistente, mt36AssistCartoes (para testes e para o Início).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const D = 86400000;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
+  const js = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const tira = h => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const dia0 = t => { const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+  function memoria(){
+    state.assist = state.assist && typeof state.assist === 'object' ? state.assist : {};
+    state.assist.ocultos = state.assist.ocultos || {};
+    const agora = Date.now();
+    Object.keys(state.assist.ocultos).forEach(k => { if(state.assist.ocultos[k] < agora) delete state.assist.ocultos[k]; });
+    return state.assist;
+  }
+  function nome(){ try{ return ((state.user && state.user.profile && state.user.profile.nickname) || '').split(' ')[0]; }catch(e){ return ''; } }
+  function saudacao(){ const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
+  const nomeMod = mk => mk === 'run' ? 'corrida' : 'musculação';
+
+  // ---------- cartões ----------
+  function cartoes(){
+    const out = [];
+    const add = c => { if(c && c.id && !out.some(x => x.id === c.id)) out.push(c); };
+    const ativo = state.active === 'run' ? 'run' : 'lift';
+
+    // 1) proposta de ajuste para hoje (motor de carga combinada)
+    try{
+      if(typeof ccPropostas === 'function') ccPropostas().forEach(p => {
+        const est = typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta';
+        if(est === 'proposta') add({ id:'prop:' + p.id, prio:90, tipo:'proposta',
+          titulo:'Ajuste sugerido para hoje', texto:(p.texto ? tira(p.texto) + ' ' : '') + (p.para ? 'Proposta: ' + tira(p.para) + '.' : ''),
+          porque:(p.motivos || []).map(tira).concat(p.estimado ? ['parte dos dados é estimada'] : []),
+          acoes:[{ rot:'Aplicar só hoje', fn:`mt36AssistDecide('${js(p.id)}','aplicar')`, prim:true },
+                 { rot:'Manter como está', fn:`mt36AssistDecide('${js(p.id)}','ignorar')` }] });
+        else if(est === 'aplicado') add({ id:'feito:' + p.id, prio:40, tipo:'feito', fixo:true,
+          titulo:'Ajuste aplicado hoje', texto:p.para ? 'Hoje: ' + tira(p.para) + '.' : 'O treino de hoje foi ajustado.',
+          porque:[], acoes:[{ rot:'Desfazer ajuste', fn:`mt36AssistDecide('${js(p.id)}','desfazer')` }] });
+      });
+    }catch(e){}
+
+    // 1b) recuperação do dia (RC 36.1): só quando pede ajuste no treino de hoje
+    try{
+      const REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null;
+      const rc = REC && REC.temDados && REC.recomendacao;
+      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel)) add({ id:'rec:' + rc.nivel + ':' + dia0(), prio:80, tipo:'atencao',
+        titulo:rc.titulo, texto:rc.texto + ' Recuperação ' + REC.nota + '/100.',
+        porque:REC.fatores.filter(f => f.tipo === 'neg').map(f => f.t).concat((rc.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m) + ': ' + REC.musculos[m].rec + '% recuperado')),
+        acoes:[{ rot:'Ver recuperação', fn:'mt36RecDetalhe()', prim:true }].concat(typeof window.mt358AjustarHoje === 'function' ? [{ rot:'Ajustar hoje', fn:"closeModal();mt358AjustarHoje('home')" }] : []) });
+    }catch(e){}
+
+    // 2) pausa e retomada (mesma regra do Início e das notificações)
+    try{
+      ['lift', 'run'].forEach(mk => {
+        if(!state.modules[mk] || typeof window.mt36Pausa !== 'function') return;
+        const i = window.mt36Pausa(mk); if(!i || i.encerrada) return;
+        if(!['curta', 'intermediaria', 'prolongada'].includes(i.faixa)) return;
+        if(i.faixa === 'curta' && !i.emPausa) return;
+        const H = window.mt36PausaHome && mk === ativo ? window.mt36PausaHome() : null;
+        add({ id:'pausa:' + mk + ':' + i.inicioPausa, prio:85, tipo:'retomada',
+          titulo: H ? H.titulo : i.dias + ' dias sem ' + (mk === 'run' ? 'correr' : 'treinar'),
+          texto: H ? H.texto : 'Há um plano de retomada pronto para ' + nomeMod(mk) + '.',
+          porque:['último treino há ' + i.dias + ' dias (o seu intervalo normal é de até ' + i.esperado + ')',
+                  i.base + ' dias de treino nas 6 semanas antes da pausa'].concat(i.pct < 100 ? ['referência de carga: ' + i.pct + '%'] : []),
+          acoes:[{ rot:'Ver plano de retomada', fn:`closeModal();mt36PlanoRetomada('${mk}')`, prim:true }] });
+      });
+    }catch(e){}
+
+    // 3) treinos desta semana que ficaram para trás (sem cobrar: o plano segue)
+    try{
+      ['lift', 'run'].forEach(mk => {
+        const mod = state.modules[mk]; if(!mod || !mod.plan || typeof missedWorkoutsThisWeek !== 'function') return;
+        const f = missedWorkoutsThisWeek(mod); if(!f.length) return;
+        const DN = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+        add({ id:'faltas:' + mk + ':' + dia0() + ':' + f.map(w => w.k).join(''), prio:60, tipo:'faltas',
+          titulo: f.length === 1 ? 'Um treino ficou para trás' : f.length + ' treinos ficaram para trás',
+          texto:'Não precisa repor. Se tiver tempo, dá para encaixar um deles hoje; se não, siga o plano a partir daqui.',
+          porque: f.map(w => (mk === 'lift' ? 'Treino ' + w.k : tira(w.name).split(' — ')[0]) + ' estava marcado para ' + DN[w.dayIdx] + ' e não foi registrado'),
+          acoes:[{ rot:'Ver os pendentes', fn:`closeModal();switchModule&&state.active!=='${mk}'&&switchModule('${mk}');setTimeout(()=>listaPendentes(missedWorkoutsThisWeek(state.modules['${mk}'])),150)` },
+                 { rot:'Seguir o plano', fn:`mt36AssistOcultar('faltas:${mk}:${dia0()}:${f.map(w => w.k).join('')}', 7)`, prim:true }] });
+      });
+    }catch(e){}
+
+    // 4) sinais do motor de recuperação/progressão
+    try{
+      if(typeof mtMotor === 'function'){
+        const M = mtMotor();
+        (M.sinais || []).forEach(s => {
+          if(s.id === 'evolucao_cargas') add({ id:'motor:' + s.id + ':' + dia0(), prio:55, tipo:'positivo',
+            titulo:tira(s.titulo), texto:tira(s.texto), porque:(s.motivos || []).map(tira),
+            acoes:[{ rot:'Ver progressão das cargas', fn:'closeModal();openProgressaoCargas()', prim:true }] });
+          else if(s.nivel === 'atencao') add({ id:'motor:' + s.id + ':' + dia0(), prio:s.hoje ? 75 : 50, tipo:'atencao',
+            titulo:tira(s.titulo), texto:tira(s.texto),
+            porque:(s.motivos || []).map(tira).concat(s.estimado ? ['parte dos dados é estimada'] : []),
+            acoes:[{ rot:'Abrir treino de hoje', fn:"closeModal();goTab('sessions')", prim:true }] });
+        });
+      }
+    }catch(e){}
+
+    // 5) cargas paradas
+    try{
+      if(typeof mtMaCargasParadas === 'function'){
+        const P = mtMaCargasParadas().slice(0, 3);
+        if(P.length) add({ id:'paradas:' + P.map(p => p.id).join(',') + ':' + Math.floor(Date.now() / (7 * D)), prio:45, tipo:'paradas',
+          titulo: P.length === 1 ? P[0].nome + ' parado há ' + P[0].n + ' treinos' : P.length + ' exercícios sem evoluir',
+          texto:'A melhor série se repete há algumas semanas. Vale variar a faixa de repetições, a cadência ou trocar por uma variação.',
+          porque: P.map(p => p.nome + ': ' + p.best + ' nas últimas ' + p.n + ' sessões'),
+          acoes:[{ rot:'Ver progressão das cargas', fn:'closeModal();openProgressaoCargas()', prim:true }] });
+      }
+    }catch(e){}
+
+    // 6) frequência abaixo do plano nas últimas 2 semanas
+    try{
+      ['lift', 'run'].forEach(mk => {
+        const mod = state.modules[mk]; if(!mod || !mod.plan) return;
+        const ws = mod.plan.workouts || []; if(ws.length < 2) return;
+        const p = window.mt36Pausa ? window.mt36Pausa(mk) : null; if(p && p.emPausa) return;
+        const iniPlano = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) || mod.createdAt || 0;
+        const ini = (typeof MT36 !== 'undefined' ? MT36.inicioSemana(Date.now()) : dia0()) - 14 * D;
+        if(iniPlano > ini) return;
+        const dias = new Set((mod.history || []).filter(h => h && +h.at >= ini && +h.at < ini + 14 * D && h.id !== 'ma').map(h => dia0(h.at))).size;
+        const plan = ws.length * 2;
+        if(dias / plan <= 0.5) add({ id:'freq:' + mk + ':' + ini, prio:50, tipo:'freq',
+          titulo:'Sua rotina de ' + nomeMod(mk) + ' está abaixo do plano',
+          texto:'Nas últimas 2 semanas foram ' + dias + ' de ' + plan + ' treinos. Um plano com menos dias, que caiba na sua semana, costuma render mais do que um plano cheio pela metade.',
+          porque:['semana passada e a anterior: ' + dias + ' dias com treino', 'plano atual: ' + ws.length + ' dias por semana'],
+          acoes:[{ rot:'Rever o plano', fn:"closeModal();goTab('plan')", prim:true },
+                 { rot:'Manter assim', fn:`mt36AssistOcultar('freq:${mk}:${ini}', 14)` }] });
+      });
+    }catch(e){}
+
+    // 7) equilíbrio entre grupos (só com volume suficiente)
+    try{
+      if(typeof mtEquilibrio === 'function' && state.modules.lift){
+        const E = mtEquilibrio() || []; const g = n => (E.find(x => x.grupo === n) || {}).porSemana || 0;
+        const peito = g('Peito'), costas = g('Costas');
+        if(peito >= 8 && costas > 0 && costas < peito * 0.6) add({ id:'equilibrio:costas:' + Math.floor(Date.now() / (14 * D)), prio:35, tipo:'info',
+          titulo:'Costas com menos volume que o peito',
+          texto:'Equilibrar empurrar e puxar ajuda a postura e os ombros. Acrescentar 2 a 4 séries de remada ou puxada por semana já aproxima.',
+          porque:['peito: ' + peito + ' séries por semana', 'costas: ' + costas + ' séries por semana (últimas 4 semanas)'],
+          acoes:[{ rot:'Abrir a ficha', fn:"closeModal();goTab('plan')", prim:true }] });
+      }
+    }catch(e){}
+
+    // 8) evolução (reconhecimento, uma vez a cada 2 semanas)
+    try{
+      if(typeof mtEvolucaoExercicios === 'function'){
+        const E = mtEvolucaoExercicios().filter(x => x.pct >= 5 && x.conf === 'boa').sort((a, b) => b.pct - a.pct);
+        if(E.length) add({ id:'evo:' + E[0].id + ':' + Math.floor(Date.now() / (14 * D)), prio:25, tipo:'positivo',
+          titulo:E[0].nome + ': +' + E[0].pct + '% de força estimada',
+          texto:'Em ' + E[0].dias + ' dias e ' + E[0].sessoes + ' sessões. A constância está aparecendo nos números.',
+          porque:['força estimada pela melhor série (fórmula de Epley), comparando o começo com as últimas sessões'],
+          acoes:[{ rot:'Ver sua evolução', fn:'closeModal();mtEvolucaoAbrir()', prim:true }] });
+      }
+    }catch(e){}
+
+    const ocultos = memoria().ocultos;
+    return out.filter(c => c.fixo || !ocultos[c.id]).sort((a, b) => b.prio - a.prio);
+  }
+
+  // ---------- resumo do topo ----------
+  function resumo(lista){
+    const n = nome();
+    const acao = lista.filter(c => c.prio >= 60 && c.tipo !== 'feito').length;
+    let t = saudacao() + (n ? ', ' + n : '') + '. ';
+    if(!lista.length){
+      const temHist = ['lift', 'run'].some(mk => ((state.modules[mk] || {}).history || []).length);
+      t += temHist ? 'Olhei seus registros recentes e não há nada pedindo ajuste. Siga o plano.' :
+        'Assim que você registrar os primeiros treinos, eu começo a acompanhar a sua evolução, a recuperação e a frequência.';
+    } else if(acao) t += acao === 1 ? 'Tem uma coisa que vale a sua atenção hoje.' : 'Tem ' + acao + ' coisas que valem a sua atenção.';
+    else t += 'Nada urgente. Separei o que vi nos seus registros.';
+    return t;
+  }
+  function cartaoHtml(c){
+    return `<div class="mt36-a-card t-${c.tipo}">
+      <b class="mt36-a-tit">${esc(c.titulo)}</b>
+      ${c.texto ? `<p>${esc(c.texto)}</p>` : ''}
+      ${c.porque && c.porque.length ? `<details><summary>Por quê</summary><ul>${c.porque.map(m => `<li>${esc(m)}</li>`).join('')}</ul></details>` : ''}
+      <div class="mt36-a-acoes">${(c.acoes || []).map(a => `<button type="button" class="btn ${a.prim ? 'btn-primary' : 'btn-ghost'}" onclick="${a.fn}">${esc(a.rot)}</button>`).join('')}
+        ${c.fixo || c.tipo === 'proposta' || /mt36AssistOcultar/.test((c.acoes || []).map(a => a.fn).join('')) ? '' : `<button type="button" class="mt36-a-agora" onclick="mt36AssistOcultar('${js(c.id)}', 7)">Agora não</button>`}
+      </div></div>`;
+  }
+  window.mt36AssistCartoes = cartoes;
+  window.mt36Assistente = function(){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const lista = cartoes();
+    const nOcultos = Object.keys(memoria().ocultos).length;
+    const atalhos = [['Estou cansado', 'mt353FluxoCansaco'], ['Pouco tempo hoje', 'mt353FluxoTempo'], ['Senti dor', 'mt353FluxoDor'], ['Resumo da semana', 'mt353ResumoSemana']]
+      .filter(([, f]) => typeof window[f] === 'function');
+    mi.innerHTML = `<div class="mt36-assist">
+      <div class="mt36-a-cab"><span class="mt36-a-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>
+        <div><h3>Meta Assistente</h3><small>lê os seus registros, no seu aparelho</small></div></div>
+      <p class="mt36-a-resumo">${esc(resumo(lista))}</p>
+      ${lista.map(cartaoHtml).join('')}
+      ${atalhos.length ? `<div class="mt36-a-sec">Contar para o assistente</div><div class="mt36-a-chips">${atalhos.map(([r, f]) => `<button type="button" class="mt36-a-chip" onclick="${f}()">${esc(r)}</button>`).join('')}</div>` : ''}
+      ${nOcultos ? `<button type="button" class="mt36-link" onclick="mt36AssistMostrarOcultos()">Mostrar ocultos (${nOcultos})</button>` : ''}
+      <p class="mt36-nota">Nada muda no seu plano sem o seu aceite. Sugestões baseadas nos seus registros, não em avaliação profissional.</p>
+      <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
+    mi.dataset.tela = 'mt36-assistente';
+    mb.classList.add('on');
+  };
+  window.mt36AssistDecide = function(id, acao){
+    try{ if(typeof ccDecide === 'function') ccDecide(id, acao); }catch(e){}
+    try{ if(typeof window.mt36NotifAtualizar === 'function') window.mt36NotifAtualizar(); }catch(e){}
+    window.mt36Assistente();
+  };
+  window.mt36AssistOcultar = function(id, dias){
+    memoria().ocultos[id] = Date.now() + (dias || 7) * D;
+    try{ saveData(); }catch(e){}
+    window.mt36Assistente();
+    try{ if(typeof toast === 'function') toast('Ocultado. Dá para mostrar de novo no fim da lista.'); }catch(e){}
+  };
+  window.mt36AssistMostrarOcultos = function(){ memoria().ocultos = {}; try{ saveData(); }catch(e){} window.mt36Assistente(); };
+
+  // nomes antigos: tudo que abria o assistente (ou o sino no lugar dele) abre a tela nova
+  window.openAssistant = function(){ try{ if(typeof cadastroPronto === 'function' && !cadastroPronto()) return; }catch(e){} window.mt36Assistente(); };
+  ['maAsk', 'maAskText', 'vetorPergunta'].forEach(f => { window[f] = function(){ window.openAssistant(); }; });
+  try{ openAssistant = window.openAssistant; }catch(e){}
+
+  // ---------- entrada discreta no cabeçalho do Início, ao lado do sino ----------
+  function entrada(){
+    try{
+      const brand = $id('home-brand-row'); if(!brand) return;
+      let b = $id('mt36-assist-bt');
+      if(!b){
+        b = document.createElement('button');
+        b.type = 'button'; b.id = 'mt36-assist-bt'; b.className = 'mt353-sino mt36-assist-bt';
+        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><i hidden></i>';
+        b.onclick = () => window.openAssistant();
+        const sino = $id('mt353-sino');
+        if(sino && sino.parentNode === brand) brand.insertBefore(b, sino); else brand.appendChild(b);
+      }
+      const n = cartoes().filter(c => c.prio >= 60 && c.tipo !== 'feito').length;
+      const i = b.querySelector('i'); if(i && i.hidden !== !n) i.hidden = !n;
+      const aria = n ? 'Meta Assistente: ' + n + (n === 1 ? ' análise' : ' análises') + ' para ver' : 'Meta Assistente';
+      if(b.getAttribute('aria-label') !== aria){ b.setAttribute('aria-label', aria); b.title = 'Meta Assistente'; }
+    }catch(e){}
+  }
+  window.mt36AssistEntrada = entrada;
+  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ setTimeout(entrada, 60); } }); }catch(e){}
+  if(window.__mtOk) setTimeout(entrada, 1300);
+
+  if(!$id('mt36-assist-css')){
+    const s = document.createElement('style'); s.id = 'mt36-assist-css';
+    s.textContent = `
+#mt36-assist-bt{order:3}
+.mt36-assist-bt i{width:8px!important;min-width:8px!important;height:8px!important;padding:0!important;font-size:0!important}
+.mt36-a-cab{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.mt36-a-cab h3{margin:0;font-size:18px;color:var(--text-strong)}
+.mt36-a-cab small{color:var(--text-mute);font-size:12px}
+.mt36-a-ico{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
+.mt36-a-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.mt36-a-resumo{font-size:14px;line-height:1.55;color:var(--text);margin:0 0 12px}
+.mt36-a-card{border:1px solid var(--border);border-left:3px solid var(--border-strong,var(--border));border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--surface)}
+.mt36-a-card.t-proposta,.mt36-a-card.t-retomada{border-left-color:var(--primary)}
+.mt36-a-card.t-atencao,.mt36-a-card.t-faltas,.mt36-a-card.t-freq{border-left-color:var(--warn,#e0a63a)}
+.mt36-a-card.t-positivo{border-left-color:var(--ok,#3fb27f)}
+.mt36-a-tit{display:block;font-size:14.5px;color:var(--text-strong);line-height:1.35}
+.mt36-a-card p{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--text-dim)}
+.mt36-a-card details{margin-top:6px;font-size:12.5px;color:var(--text-dim)}
+.mt36-a-card summary{cursor:pointer;color:var(--text-mute);font-weight:600}
+.mt36-a-card ul{margin:6px 0 0;padding-left:18px;line-height:1.5}
+.mt36-a-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.mt36-a-acoes .btn{flex:1 1 auto;min-width:0;padding:9px 12px;font-size:13px}
+.mt36-a-agora{background:none;border:0;color:var(--text-mute);font:inherit;font-size:12.5px;padding:6px 2px;cursor:pointer}
+.mt36-a-sec{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:16px 0 8px}
+.mt36-a-chips{display:flex;flex-wrap:wrap;gap:8px}
+.mt36-a-chip{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+.mt36-assist .mt36-link{display:block;margin:12px auto 0}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36 (parte D) — RETOMADA com plano de verdade e regra única de pausa.
+// Antes: o Início avisava "5 dias sem treinar — vamos voltar com calma" e mandava
+// usar 70% das cargas; a análise dizia "pausa curta, siga normal"; e o botão
+// "Plano de retomada" abria o resumo da semana. Agora as três leituras usam
+// MT36.pausaInfo (parte A):
+//  • curta (acima do intervalo normal da pessoa, até 6 dias): mesmas cargas,
+//    aquecimento extra, sem subir carga na próxima sessão;
+//  • intermediária (7–20 dias): 1 semana a ~80–90%;
+//  • prolongada (21+): 2 semanas (~55–80%, depois +15 pontos);
+//  • sem base (sem rotina antes): é começo, não retomada.
+// Treino planejado dentro da pausa não vira falta (mt36CorteFaltas, usado pela
+// regra de faltas da 35.7-A): o plano recomeça a partir da volta.
+// A navegação das Configurações com origem fica na parte rc29.2-b (cfgIr/cfgVoltar).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof MT36 === 'undefined') return;
+  const D = MT36.DIA;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
+
+  function datasDo(mk){
+    try{
+      const mod = state.modules[mk]; if(!mod) return [];
+      return (mod.history || []).filter(h => h && h.at && (mk !== 'run' || !h.activity || ['corrida', 'caminhada', 'bike'].includes(h.activity)))
+        .map(h => +h.at);
+    }catch(e){ return []; }
+  }
+  let cache = { k:'', v:{} };
+  window.mt36Pausa = function(mk){
+    try{
+      mk = mk || (state.active === 'run' ? 'run' : 'lift');
+      const mod = state.modules[mk]; if(!mod || !mod.plan) return null;
+      if(typeof vacationActive === 'function' && vacationActive()) return null;
+      const datas = datasDo(mk);
+      const chave = MT36.dia0() + '|' + mk + '|' + datas.length + '|' + (datas.length ? Math.max(...datas) : 0);
+      if(cache.k.indexOf(MT36.dia0() + '|') !== 0) cache = { k:MT36.dia0() + '|', v:{} };
+      if(cache.v[chave]) return cache.v[chave];
+      const info = MT36.pausaInfo({ datas, agora:Date.now(),
+        diasPlano:(mod.plan.workouts || []).map(w => w.dayIdx),
+        nivel:(mod.setup && mod.setup.level) || 'intermediario' });
+      cache.v[chave] = info;
+      return info;
+    }catch(e){ return null; }
+  };
+  window.mt36CorteFaltas = function(mk){
+    const info = window.mt36Pausa(mk);
+    return MT36.cortePausa(info, Date.now());
+  };
+  // cartão do Início (o card do núcleo chama quando não há algo mais urgente)
+  window.mt36PausaHome = function(){
+    const mk = state.active === 'run' ? 'run' : 'lift';
+    const i = window.mt36Pausa(mk);
+    if(!i || i.encerrada) return null;
+    const corr = mk === 'run';
+    if(i.faixa === 'curta' && i.emPausa) return { titulo: i.dias + ' dias sem ' + (corr ? 'correr' : 'treinar') + ': pausa curta',
+      texto: corr ? 'Pode voltar no plano normal. Na próxima corrida, ritmo de conversa e sem tiros.' :
+        'Não precisa reduzir as cargas. Na próxima sessão, use as mesmas cargas, faça um aquecimento a mais e não suba carga.' };
+    if(i.faixa === 'intermediaria' || i.faixa === 'prolongada'){
+      const sem = i.faixa === 'prolongada' ? '2 semanas' : '1 semana';
+      return { titulo: i.voltou ? 'Retomada: semana ' + (i.semana || 1) + ' de ' + (i.faixa === 'prolongada' ? 2 : 1) : i.dias + ' dias sem ' + (corr ? 'correr' : 'treinar') + ': vamos voltar com calma',
+        texto: corr ? 'Retomada de ' + sem + ' com menos volume e sem treinos de qualidade. Os treinos perdidos não precisam ser repostos.' :
+          'Retomada de ' + sem + ' com cerca de ' + i.pct + '% das cargas de antes. Os treinos perdidos não precisam ser repostos.' };
+    }
+    if(i.faixa === 'sem-base' && i.emPausa) return { titulo: 'Bom momento para começar a rotina',
+      texto: 'Ainda não há uma rotina registrada antes desse intervalo, então não há carga para reduzir. Comece leve e com boa técnica.' };
+    return null;
+  };
+
+  // ---------- tela do plano de retomada ----------
+  function ultimoAntes(exId, ate){
+    try{
+      const L = ((state.progress || {})[exId] || []).filter(p => p && p.date < ate && p.sets && p.sets.length);
+      if(!L.length) return null;
+      const u = L[L.length - 1];
+      const kg = Math.max(0, ...u.sets.map(s => +s.peso || 0));
+      return kg ? { kg, series: u.sets.length } : null;
+    }catch(e){ return null; }
+  }
+  function proximosTreinos(mod, ate){
+    const ws = ((mod.plan && mod.plan.workouts) || []).filter(w => !w.cali || true);
+    const hoje = MT36.diaIdx(Date.now());
+    const ordem = ws.slice().sort((a, b) => ((a.dayIdx - hoje + 7) % 7) - ((b.dayIdx - hoje + 7) % 7));
+    const DN = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+    return ordem.slice(0, 3).map(w => ({
+      nome: 'Treino ' + (w.k || '') + (w.parts && w.parts.length ? ' — ' + w.parts.slice(0, 3).join(', ') : ''),
+      dia: w.dayIdx === hoje ? 'hoje' : DN[w.dayIdx],
+      exs: (w.exercises || []).map(e0 => {
+        const e = (typeof _exPlano === 'function' ? _exPlano(e0) : e0) || e0;
+        let tipo = 'carga';
+        try{ const t = typeof exTipoRegistro === 'function' ? exTipoRegistro(e.id) : 'carga'; tipo = t === 'tempo' ? 'tempo' : t === 'carga' ? 'carga' : 'reps'; }catch(err){}
+        return { nome: e.name, series: e.sets, reps: e.reps, tipo, ultimo: tipo === 'carga' ? ultimoAntes(e.id, ate) : null };
+      })
+    }));
+  }
+  function planoCorrida(i){
+    if(i.faixa === 'curta') return [['Próxima corrida', 'Ritmo de conversa, distância normal, sem tiros.'], ['Depois', 'Plano normal.']];
+    if(i.faixa === 'intermediaria') return [['Semana 1', 'Cerca de 70–80% do volume planejado, tudo em ritmo leve. Sem intervalados nem longão completo.'], ['Depois', 'Plano normal, voltando aos treinos de qualidade.']];
+    if(i.faixa === 'prolongada') return [['Semana 1', 'Cerca de 60–70% do volume, ritmo de conversa; pode alternar caminhada e corrida.'], ['Semana 2', 'Cerca de 80% do volume, ainda sem tiros.'], ['Depois', 'Plano normal, a partir do que você fizer nessas semanas.']];
+    return [['Agora', 'Comece leve, com corridas curtas em ritmo de conversa.']];
+  }
+  window.mt36PlanoRetomada = function(mk){
+    mk = mk || (state.active === 'run' ? 'run' : 'lift');
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const mod = state.modules[mk];
+    const i = window.mt36Pausa(mk) || { faixa:'sem-historico' };
+    let corpo = '';
+    if(mk === 'run'){
+      const P = MT36.planoRetomada(i, []);
+      corpo = `<p class="mt36-r-res">${esc(P.faixa === 'nenhuma' || P.faixa === 'sem-historico' ? P.resumo :
+        (i.faixa === 'sem-base' ? 'Antes desse intervalo ainda não havia uma rotina de corridas registrada. Comece leve e aumente aos poucos.' :
+        'Volte aos poucos, sem repor as corridas perdidas: o plano recomeça a partir da volta.'))}</p>` +
+        (['nenhuma', 'sem-historico'].includes(i.faixa) ? '' :
+        `<ol class="mt36-r-etapas">${planoCorrida(i).map(([r, t]) => `<li><b>${esc(r)}</b><span>${esc(t)}</span></li>`).join('')}</ol>`);
+      mi.innerHTML = `<div class="mt36-ret"><h3>${esc(i.dias && !['nenhuma','sem-historico'].includes(i.faixa) ? 'Retomada da corrida: ' + i.dias + ' dias' : 'Plano de retomada')}</h3>${corpo}
+        <button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal();goTab('sessions')">Ver treinos</button>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+      mb.classList.add('on'); return;
+    }
+    const ate = i.inicioPausa ? i.inicioPausa + D : Date.now();
+    const P = MT36.planoRetomada(i, mod ? proximosTreinos(mod, ate) : []);
+    const etapas = P.etapas.length ? `<ol class="mt36-r-etapas">${P.etapas.map(e => `<li${e.atual ? ' class="atual"' : ''}><b>${esc(e.rotulo)}</b><span>${esc(e.texto)}${e.atual ? ' <em>você está aqui</em>' : ''}</span></li>`).join('')}</ol>` : '';
+    const treinos = ['nenhuma', 'sem-historico'].includes(P.faixa) ? '' : P.treinos.map(t => `
+      <div class="mt36-r-treino"><div class="mt36-r-tt"><b>${esc(t.nome)}</b><small>${esc(t.dia || '')}</small></div>
+        <table><thead><tr><th>Exercício</th><th>Séries × reps</th><th>Carga</th></tr></thead><tbody>
+        ${t.exs.map(e => `<tr><td>${esc(e.nome)}</td><td>${esc(e.series)} × ${esc(e.reps)}</td><td>${esc(e.carga || '—')}${e.nota ? `<small>${esc(e.nota)}</small>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>`).join('');
+    mi.innerHTML = `<div class="mt36-ret"><h3>${esc(P.titulo)}</h3>
+      <p class="mt36-r-res">${esc(P.resumo)}</p>${etapas}
+      ${treinos ? '<div class="mt36-r-sec">Próximos treinos</div>' + treinos : ''}
+      ${P.regras.length ? `<ul class="mt36-r-regras">${P.regras.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      <p class="mt36-nota">Sugestão calculada pelos seus registros. Você pode mudar qualquer carga no registro de séries.</p>
+      <button type="button" class="btn btn-primary btn-block" onclick="closeModal();goTab('sessions')">Ir para o treino</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+    mi.dataset.tela = 'mt36-retomada';
+    mb.classList.add('on');
+  };
+  // a análise antiga (MA_ANSWERS.retomada) passa a dizer o mesmo que o plano
+  try{
+    if(typeof MA_ANSWERS !== 'undefined'){
+      MA_ANSWERS.retomada = function(){
+        const mk = state.active === 'run' ? 'run' : 'lift';
+        const P = MT36.planoRetomada(window.mt36Pausa(mk) || { faixa:'sem-historico' }, []);
+        return '<b>' + esc(P.titulo) + '</b><br>' + esc(P.resumo);
+      };
+    }
+  }catch(e){}
+
+  if(!$id('mt36-ret-css')){
+    const s = document.createElement('style'); s.id = 'mt36-ret-css';
+    s.textContent = `
+.mt36-ret h3{margin:0 0 6px;font-size:18px;color:var(--text-strong)}
+.mt36-r-res{font-size:13.5px;line-height:1.55;color:var(--text-dim);margin:0 0 10px}
+.mt36-r-etapas{list-style:none;margin:0 0 6px;padding:0}
+.mt36-r-etapas li{display:flex;gap:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--border);margin-bottom:6px;font-size:13px;line-height:1.45}
+.mt36-r-etapas li b{flex:0 0 96px;color:var(--text-strong)}
+.mt36-r-etapas li span{color:var(--text-dim);min-width:0}
+.mt36-r-etapas li.atual{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.mt36-r-etapas em{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;color:var(--primary);margin-left:4px}
+.mt36-r-sec{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 0 6px}
+.mt36-r-treino{border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin-bottom:8px;background:var(--surface)}
+.mt36-r-tt{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.mt36-r-tt b{font-size:14px;color:var(--text-strong);min-width:0}
+.mt36-r-tt small{color:var(--text-mute);font-size:12px;flex:0 0 auto}
+.mt36-r-treino table{width:100%;border-collapse:collapse;font-size:12.5px}
+.mt36-r-treino th{text-align:left;font-weight:600;color:var(--text-mute);font-size:11px;padding:4px 4px 4px 0;border-bottom:1px solid var(--border)}
+.mt36-r-treino td{padding:6px 4px 6px 0;vertical-align:top;color:var(--text);border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent)}
+.mt36-r-treino td:nth-child(2),.mt36-r-treino td:nth-child(3){white-space:nowrap}
+.mt36-r-treino td small{display:block;color:var(--text-mute);font-size:11px;white-space:normal}
+.mt36-r-regras{margin:10px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5;color:var(--text-dim)}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.1 (Etapa 3, parte E) — RECUPERAÇÃO INTELIGENTE: núcleo puro (Node).
+// Teste: testes/rc36-recuperacao.test.js.
+//
+// Ideia: cada sessão deixa uma "carga" em cada músculo (principal 1, secundário
+// 0,5, estabilizador 0,2 por série, ajustada pelo esforço). Corrida, pedal e
+// caminhada carregam as pernas por minutos × intensidade. A carga se dissipa com
+// o tempo, mais devagar em músculos grandes. A referência é a da própria pessoa
+// (carga típica dela por músculo nas últimas 6 semanas), não uma tabela fixa.
+//
+// Nota geral (0–100) = 100 − penalidades com motivo: fadiga acumulada, carga da
+// semana acima do habitual, dias seguidos, esforço alto recente e, se houver
+// check-in, sono (comparado ao habitual da pessoa e à dívida de 3 noites),
+// estresse, cansaço e dor muscular. Sem check-in, a nota máxima é 90: o app não
+// sabe como foi o sono nem o estresse, e não finge que foi perfeito.
+// Sem dados suficientes, não há nota ("ainda sem dados").
+// Não é medição fisiológica nem avaliação médica: é estimativa pelos registros.
+// =====================================================================
+const MT36R = (function(){
+  const H = 3600000, DIA = 86400000;
+  // horas até ~95% de recuperação de uma sessão típica (τ = T/3)
+  const T95 = { quadriceps:72, posteriores:72, gluteos:72, dorsal:60, costas:60, peito:60, lombar:60,
+    adutores:54, deltoide:48, trapezio:48, triceps:48, biceps:42, panturrilha:42, antebraco:36,
+    abdomen:36, obliquos:36, serratil:36, tibial:36 };
+  const MUSCULOS = Object.keys(T95);
+  const GRANDE = { quadriceps:1, posteriores:1, gluteos:1, dorsal:1, costas:1, peito:1, lombar:1, adutores:1 };
+  const NOME = { quadriceps:'Quadríceps', posteriores:'Posteriores de coxa', gluteos:'Glúteos', dorsal:'Dorsal',
+    costas:'Meio das costas', peito:'Peitoral', lombar:'Lombar', adutores:'Adutores', deltoide:'Ombros',
+    trapezio:'Trapézio', triceps:'Tríceps', biceps:'Bíceps', panturrilha:'Panturrilhas', antebraco:'Antebraços',
+    abdomen:'Abdômen', obliquos:'Oblíquos', serratil:'Serrátil', tibial:'Canelas (tibial)' };
+  const PAPEL = { prim:1, sec:0.5, est:0.2 };
+  const CARDIO = {
+    corrida:   { int:1.0,  rpe:6, m:{ quadriceps:1, panturrilha:1, posteriores:0.7, gluteos:0.6, tibial:0.5, adutores:0.3 } },
+    bike:      { int:0.65, rpe:5, m:{ quadriceps:1, gluteos:0.7, posteriores:0.4, panturrilha:0.4 } },
+    caminhada: { int:0.25, rpe:3, m:{ panturrilha:1, quadriceps:0.6, gluteos:0.5, tibial:0.5, posteriores:0.4 } }
+  };
+  const REGIAO = { pernas:['quadriceps', 'posteriores', 'gluteos', 'panturrilha', 'adutores', 'tibial'],
+    costas:['dorsal', 'costas', 'lombar', 'trapezio'], peito:['peito', 'serratil'], ombros:['deltoide'],
+    bracos:['biceps', 'triceps', 'antebraco'], core:['abdomen', 'obliquos'] };
+  const FAIXAS = [[90, 'muito-boa', 'Muito boa'], [75, 'boa', 'Boa'], [60, 'moderada', 'Moderada'], [40, 'baixa', 'Baixa'], [0, 'muito-baixa', 'Muito baixa']];
+
+  function dia0(t){ const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function chaveDia(t){ const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function mediana(a){ const s = a.slice().sort((x, y) => x - y); if(!s.length) return 0; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function percentil(a, p){ const s = a.slice().sort((x, y) => x - y); if(!s.length) return 0; const i = (s.length - 1) * p, b = Math.floor(i); return s[b] + (s[Math.min(b + 1, s.length - 1)] - s[b]) * (i - b); }
+  function esforco(rpe){
+    if(!(+rpe > 0)) return null;
+    const r = Math.round(+rpe);
+    return r <= 4 ? 0.55 : r === 5 ? 0.7 : r === 6 ? 0.85 : r === 7 ? 1 : r === 8 ? 1.15 : r === 9 ? 1.3 : 1.45;
+  }
+  function faixaDe(n){ for(const [min, k, r] of FAIXAS) if(n >= min) return { k, rotulo:r }; return { k:'muito-baixa', rotulo:'Muito baixa' }; }
+
+  // corrida/pedal/caminhada importados E registrados à mão no mesmo horário contam uma vez
+  function semDuplicatas(sessoes){
+    const out = [];
+    (sessoes || []).slice().sort((a, b) => (b.imp ? 1 : 0) - (a.imp ? 1 : 0)).forEach(s => {
+      if(s.tipo !== 'lift' && out.some(o => o.tipo === s.tipo && Math.abs(o.at - s.at) <= 40 * 60000 &&
+        Math.abs((o.min || 0) - (s.min || 0)) <= Math.max(5, 0.25 * Math.max(o.min || 0, s.min || 0)))) return;
+      out.push(s);
+    });
+    return out.sort((a, b) => a.at - b.at);
+  }
+  // carga de uma sessão por músculo { m: dose } e se o esforço foi estimado
+  function doseSessao(s){
+    const d = {}; let estimado = false;
+    const add = (m, v) => { if(T95[m] && v > 0) d[m] = (d[m] || 0) + v; };
+    if(s.tipo === 'lift'){
+      let f = esforco(s.rpe); if(f == null){ f = 1; estimado = true; }
+      if(s.feel === 'exausto') f *= 1.1;
+      (s.exs || []).forEach(e => {
+        const n = Math.max(0, +e.series || 0); if(!n) return;
+        ['prim', 'sec', 'est'].forEach(p => ((e.musc || {})[p] || []).forEach(m => add(m, n * PAPEL[p] * f)));
+      });
+      if(s.estimado) estimado = true;
+    } else {
+      const C = CARDIO[s.tipo]; if(!C) return { d, estimado };
+      const min = Math.max(0, +s.min || 0); if(!min) return { d, estimado };
+      let int = C.int;
+      if(s.tipo === 'caminhada' && s.km && min && s.km / (min / 60) > 6.5) int = 0.35;   // caminhada rápida
+      let f = esforco(s.rpe); if(f == null){ f = esforco(C.rpe); estimado = true; }
+      let base = (min / 8) * int * f;
+      if(s.tipo === 'corrida' && min > 75) base *= 1.2;   // longão: mais tempo de impacto
+      Object.entries(C.m).forEach(([m, p]) => add(m, base * p));
+    }
+    return { d, estimado };
+  }
+  // referência individual: carga típica por músculo nas sessões das últimas 6 semanas
+  function referencia(sessoes, agora){
+    const ini = agora - 42 * DIA, por = {};
+    sessoes.filter(s => s.at >= ini && s.at < agora).forEach(s => {
+      const { d } = doseSessao(s); Object.entries(d).forEach(([m, v]) => { if(v >= 0.5) (por[m] = por[m] || []).push(v); });
+    });
+    const ref = {};
+    MUSCULOS.forEach(m => {
+      const padrao = GRANDE[m] ? 6 : 4;
+      // referência = a sessão FORTE típica daquele músculo: mediana das sessões com pelo menos metade da
+      // maior carga recente. Corridas e treinos que mal tocam o músculo não diluem a referência (com a
+      // mediana simples, um treino de pernas normal parecia 3 vezes maior que o habitual).
+      const L = por[m] || [];
+      const mx = L.length ? Math.max(...L) : 0;
+      const fortes = L.filter(v => v >= 0.5 * mx);
+      const t = L.length >= 2 ? mediana(fortes) : 0;
+      ref[m] = { tipica: Math.max(padrao, t), n: (por[m] || []).length };
+    });
+    return ref;
+  }
+
+  // ---------------- cálculo ----------------
+  // o = { agora, sessoes:[...], checkins:{'AAAA-MM-DD':{sono:{h,q,acordou},est,can,dor:{n,reg}}},
+  //       relatosCansaco:[ts], treinoHoje:{ tipo:'lift'|'run'|null, nome, musculos:[...], feito } }
+  function calcular(o){
+    o = o || {};
+    const agora = o.agora || Date.now();
+    const sessoes = semDuplicatas((o.sessoes || []).filter(s => s && s.at && s.at <= agora));
+    const ck = o.checkins || {};
+    const hojeK = chaveDia(agora);
+    const checkHoje = ck[hojeK] && Object.keys(ck[hojeK]).length ? ck[hojeK] : null;
+    const n28 = new Set(sessoes.filter(s => s.at >= agora - 28 * DIA).map(s => dia0(s.at))).size;
+    const R = { agora, temDados:false, nota:null, faixa:null, confianca:null, limitada:false, fatores:[], musculos:{}, recomendacao:null, checkinHoje:!!checkHoje, sessoes28:n28 };
+
+    // ---- músculos ----
+    const ref = referencia(sessoes, agora);
+    const resid = {}, carga48 = {}, ultima = {};
+    let estimado = false;
+    MUSCULOS.forEach(m => { resid[m] = 0; carga48[m] = 0; });
+    sessoes.filter(s => s.at >= agora - 10 * DIA).forEach(s => {
+      const { d, estimado: e } = doseSessao(s); if(e && s.at >= agora - 3 * DIA) estimado = true;
+      const h = (agora - s.at) / H;
+      Object.entries(d).forEach(([m, v]) => {
+        const tip = ref[m].tipica;
+        const tau = (T95[m] / 3) * clamp(1 + 0.25 * Math.max(0, v / tip - 1), 1, 1.5);
+        resid[m] += v * Math.exp(-h / tau);
+        if(h <= 48) carga48[m] += v;
+        ultima[m] = Math.max(ultima[m] || 0, s.at);
+      });
+    });
+    const dorReg = checkHoje && checkHoje.dor && +checkHoje.dor.n > 0 ? (checkHoje.dor.reg || []) : [];
+    const tetoDor = checkHoje && checkHoje.dor ? ({ 1:80, 2:65, 3:45 })[+checkHoje.dor.n] : null;
+    MUSCULOS.forEach(m => {
+      const cap = ref[m].tipica * 1.6;
+      let rec = 100 - Math.min(100, 100 * resid[m] / cap);
+      const comDor = tetoDor && dorReg.some(r => (REGIAO[r] || []).includes(m));
+      if(comDor) rec = Math.min(rec, tetoDor);
+      rec = Math.round(rec / 5) * 5;
+      R.musculos[m] = { rec, fadiga: resid[m] / cap, carga48: carga48[m] >= 1, ultima: ultima[m] || null, dor: !!comDor,
+        estado: rec >= 85 ? 'ok' : rec >= 60 ? 'rec' : 'baixa', nome: NOME[m] };
+    });
+
+    // ---- há dados para nota? ----
+    if(n28 < 3 && !checkHoje){ R.semDados = n28 ? 'poucos-treinos' : 'sem-treinos'; return comRecomendacao(R, o); }
+    R.temDados = true;
+    const F = R.fatores;
+    const pen = (pts, t, tipo) => { if(pts) F.push({ t, pts: -Math.round(pts), tipo: tipo || 'neg' }); return pts; };
+    // sem check-in, parte de 90: sono e estresse desconhecidos não viram "perfeito"
+    let nota = checkHoje ? 100 : 90;
+    R.limitada = !checkHoje;
+
+    // fadiga acumulada (todos os músculos, peso maior para os grandes) + o mais cansado
+    const peso = m => GRANDE[m] ? 2 : 1;
+    let sf = 0, sw = 0, maxF = 0, maxM = null;
+    MUSCULOS.forEach(m => { const f = Math.min(1, R.musculos[m].fadiga); sf += f * peso(m); sw += peso(m); if(GRANDE[m] && f > maxF){ maxF = f; maxM = m; } });
+    const sistem = 100 * sf / sw;
+    const pc = Math.min(35, 0.6 * sistem + 15 * maxF);
+    if(pc >= 1) nota -= pen(pc, 'Carga recente ainda sendo recuperada' + (maxM && maxF > 0.25 ? ' (mais em ' + NOME[maxM].toLowerCase() + ')' : ''));
+
+    // carga da semana × habitual (só com 3+ semanas de histórico)
+    const total = (a, b) => sessoes.filter(s => s.at >= a && s.at < b).reduce((t, s) => t + Object.values(doseSessao(s).d).reduce((x, y) => x + y, 0), 0);
+    const primeira = sessoes.length ? sessoes[0].at : agora;
+    if(agora - primeira >= 21 * DIA){
+      const aguda = total(agora - 7 * DIA, agora), cronica = total(agora - 28 * DIA, agora) / 4;
+      if(cronica > 0){
+        const razao = aguda / cronica;
+        if(razao > 1.3) nota -= pen(Math.min(15, (razao - 1.3) * 40), 'Semana ' + Math.round((razao - 1) * 100) + '% acima da sua média das últimas 4 semanas');
+      }
+    }
+    // dias seguidos com atividade (qualquer modalidade)
+    let seq = 0; for(let d = dia0(agora); ; d -= DIA){ if(sessoes.some(s => dia0(s.at) === d)) seq++; else if(d === dia0(agora)) continue; else break; if(seq > 30) break; }
+    if(seq >= 4) nota -= pen(Math.min(12, (seq - 3) * 4), seq + ' dias seguidos com atividade');
+    // esforço alto nas 2 últimas sessões (4 dias)
+    const ult2 = sessoes.filter(s => s.at >= agora - 4 * DIA && +s.rpe).slice(-2);
+    if(ult2.length === 2 && ult2.every(s => +s.rpe >= 9)) nota -= pen(8, 'Esforço 9–10 nas duas últimas sessões');
+
+    // check-in
+    if(checkHoje){
+      const c = checkHoje;
+      if(c.sono && +c.sono.h > 0){
+        const noites = Object.entries(ck).filter(([k, v]) => k !== hojeK && v && v.sono && +v.sono.h > 0 &&
+          new Date(k + 'T12:00').getTime() >= agora - 21 * DIA).map(([, v]) => +v.sono.h);
+        const habitual = noites.length >= 5 ? mediana(noites) : 7.5;
+        const alvo = Math.max(7, habitual);
+        const def = Math.max(0, alvo - c.sono.h);
+        if(def >= 0.5) nota -= pen(Math.min(20, def * 6), 'Dormiu ' + fmtH(c.sono.h) + ', ' + fmtH(def) + ' abaixo do ' + (noites.length >= 5 ? 'seu habitual (' + fmtH(habitual) + ')' : 'recomendado (7 h ou mais)'));
+        else if(c.sono.h >= alvo + 0.5) F.push({ t:'Sono acima do habitual (' + fmtH(c.sono.h) + ')', pts:0, tipo:'pos' });
+        const q = +c.sono.q;
+        if(q) { const p = { 1:10, 2:6, 3:2, 4:0, 5:-2 }[q] || 0; if(p > 0) nota -= pen(p, 'Qualidade do sono ' + ['', 'muito ruim', 'ruim', 'regular'][q]); else if(p < 0){ nota += 2; F.push({ t:'Sono de boa qualidade', pts:2, tipo:'pos' }); } }
+        if(c.sono.acordou) nota -= pen(3, 'Acordou várias vezes à noite');
+        // dívida de sono: 3 noites anteriores somadas
+        const ant = [1, 2, 3].map(i => ck[chaveDia(agora - i * DIA)]).filter(v => v && v.sono && +v.sono.h > 0).map(v => Math.max(0, alvo - v.sono.h));
+        const divida = ant.reduce((a, b) => a + b, 0);
+        if(ant.length >= 2 && divida >= 3) nota -= pen(5, 'Sono abaixo do habitual nas últimas noites (' + fmtH(divida) + ' acumuladas)');
+      }
+      const est = +c.est; if(est){ const p = { 1:0, 2:0, 3:4, 4:9, 5:14 }[est]; if(p) nota -= pen(p, 'Estresse ' + ['', '', '', 'moderado', 'alto', 'muito alto'][est]); }
+      const can = +c.can; if(can){ const p = { 1:-2, 2:0, 3:5, 4:11, 5:18 }[can]; if(p > 0) nota -= pen(p, 'Cansaço ' + ['', '', '', 'moderado', 'alto', 'muito alto'][can]); else if(p < 0){ nota += 2; F.push({ t:'Você se sente descansado', pts:2, tipo:'pos' }); } }
+      const dor = c.dor && +c.dor.n; if(dor){ const p = { 1:3, 2:7, 3:12 }[dor]; nota -= pen(p, 'Dor muscular ' + ['', 'leve', 'moderada', 'forte'][dor] + (dorReg.length ? ' (' + dorReg.join(', ') + ')' : '')); }
+    } else {
+      const rel = (o.relatosCansaco || []).filter(t => t >= agora - 2 * DIA).length;
+      if(rel) nota -= pen(8, 'Você contou que estava cansado nos últimos 2 dias');
+    }
+    nota = clamp(Math.round(nota), 0, checkHoje ? 100 : 90);
+    if(!checkHoje) F.push({ t:'Sem check-in hoje: sono, estresse e cansaço não entraram (nota máxima 90)', pts:0, tipo:'info' });
+    if(estimado) F.push({ t:'Esforço de algumas sessões estimado (sem nota de esforço registrada)', pts:0, tipo:'info' });
+    if(!F.some(f => f.tipo === 'neg')) F.unshift({ t:'Nenhum sinal de carga acima do que você costuma recuperar', pts:0, tipo:'pos' });
+
+    const ckRec = Object.keys(ck).filter(k => new Date(k + 'T12:00').getTime() >= agora - 14 * DIA).length;
+    R.confianca = checkHoje && n28 >= 8 && ckRec >= 5 ? 'alta' : (checkHoje || n28 >= 8) ? 'media' : 'baixa';
+    R.nota = nota; R.faixa = faixaDe(nota);
+    return comRecomendacao(R, o);
+  }
+  function fmtH(h){ const t = Math.round(h * 2) / 2; return (t % 1 ? String(t).replace('.', ',') : String(t)) + ' h'; }
+
+  // ---------------- recomendação do dia: nota geral × músculos do treino planejado ----------------
+  function comRecomendacao(R, o){
+    const th = o.treinoHoje || {};
+    const alvo = (th.tipo === 'run' ? ['quadriceps', 'panturrilha', 'posteriores', 'gluteos'] : (th.musculos || [])).filter(m => R.musculos[m]);
+    const baixos = alvo.filter(m => R.musculos[m].rec < 60);
+    const medios = alvo.filter(m => R.musculos[m].rec >= 60 && R.musculos[m].rec < 75);
+    const lista = ms => { const n = ms.map(m => NOME[m].toLowerCase()); return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1]; };
+    let r;
+    if(th.feito){
+      const rec = Object.keys(R.musculos).filter(m => R.musculos[m].carga48 && R.musculos[m].rec < 85);
+      r = { nivel:'feito', titulo:'Treino de hoje feito', texto: rec.length ? 'Recuperação em andamento: ' + lista(rec.slice(0, 3)) + '.' : 'Agora é recuperação.' };
+    } else if(!R.temDados){
+      r = { nivel:'sem-dados', titulo: th.tipo ? 'Siga o treino planejado' : 'Dia sem treino no plano',
+        texto:'A estimativa de recuperação começa depois de alguns treinos registrados. Se quiser, faça o check-in de hoje.' };
+    } else if(!th.tipo){
+      r = { nivel:'descanso-plano', titulo:'Hoje é dia de descanso no plano',
+        texto: R.nota < 60 ? 'Sua recuperação está ' + R.faixa.rotulo.toLowerCase() + ': aproveite para descansar de verdade.' : 'Se quiser se mexer, uma caminhada leve não atrapalha.' };
+    } else if(R.nota < 40){
+      r = { nivel:'descanso', titulo:'Hoje vale priorizar o descanso', texto:'A recuperação está muito baixa. Descansar ou fazer só uma caminhada leve rende mais do que forçar o treino.' };
+    } else if(R.nota < 60){
+      r = { nivel:'leve', titulo:'Faça a versão leve do treino', texto:'Uma série a menos por exercício e esforço moderado, parando com 2 a 3 repetições de folga.' };
+    } else if(baixos.length){
+      r = { nivel:'ajustar', titulo: (th.tipo === 'run' ? 'Pernas ainda cansadas para a corrida' : lista(baixos).replace(/^./, c => c.toUpperCase()) + ' ainda em recuperação'),
+        texto: th.tipo === 'run' ? 'A recuperação geral está ' + R.faixa.rotulo.toLowerCase() + ', mas as pernas receberam carga recente. Corra em ritmo leve e deixe tiros ou longão para outro dia.'
+          : 'A recuperação geral está ' + R.faixa.rotulo.toLowerCase() + ', mas o treino de hoje usa músculos que ainda estão se recuperando. Faça o treino segurando a carga nesses exercícios, ou troque a ordem com outro treino da semana.' };
+    } else if(R.nota < 75 || medios.length){
+      r = th.tipo === 'run'
+        ? { nivel:'manter', titulo:'Corra o planejado, sem forçar além', texto:'Mantenha o ritmo previsto para o treino' + (medios.length ? '; ' + lista(medios) + ' ainda não estão 100%.' : '.') }
+        : { nivel:'manter', titulo:'Treine normalmente, sem buscar recorde', texto:'Mantenha as cargas da última vez' + (medios.length ? '; ' + lista(medios) + ' ainda não estão 100%.' : '.') };
+    } else {
+      r = { nivel:'boa', titulo:'Pode seguir o treino planejado', texto: alvo.length ? 'Recuperação ' + R.faixa.rotulo.toLowerCase() + ' e os músculos do treino de hoje estão prontos.' : 'Recuperação ' + R.faixa.rotulo.toLowerCase() + '.' };
+    }
+    r.alvo = alvo; r.baixos = baixos; r.medios = medios;
+    r.prontidao = { boa:'boa', 'descanso-plano':'boa', feito:'boa', 'sem-dados':'boa', manter:'manter', ajustar:'manter', leve:'leve', descanso:'leve' }[r.nivel];
+    R.recomendacao = r;
+    return R;
+  }
+
+  // nota de cada um dos últimos n dias (às 8h), para o histórico em Progresso
+  function historico(o, n){
+    const out = [], hoje = dia0(o.agora || Date.now());
+    for(let i = (n || 14) - 1; i >= 0; i--){
+      const t = hoje - i * DIA + 8 * H;
+      const r = calcular(Object.assign({}, o, { agora: Math.min(t, o.agora || Date.now()), treinoHoje:null }));
+      out.push({ dia: hoje - i * DIA, nota: r.temDados ? r.nota : null, confianca: r.confianca });
+    }
+    return out;
+  }
+  // dicas a partir dos fatores negativos (o que fazer para melhorar)
+  function dicas(R){
+    const d = [];
+    const tem = re => R.fatores.some(f => f.tipo === 'neg' && re.test(f.t));
+    if(tem(/^Dormiu|Qualidade do sono|Acordou|Sono abaixo/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
+    if(tem(/Carga recente|acima da sua média/)) d.push('Alterne grupos musculares e intensidade: um dia leve entre dois fortes acelera a recuperação.');
+    if(tem(/dias seguidos/)) d.push('Um dia de descanso completo na semana mantém a evolução.');
+    if(tem(/Esforço 9–10/)) d.push('Deixe 1 a 2 repetições de folga nas próximas sessões.');
+    if(tem(/Estresse|Cansaço/)) d.push('Em dias de estresse alto, uma sessão mais curta e leve costuma render mais.');
+    if(tem(/Dor muscular/)) d.push('Dor muscular costuma passar em 2 a 3 dias; movimento leve ajuda. Dor articular ou forte é outra coisa: use "Senti dor".');
+    if(!R.checkinHoje) d.push('O check-in de 10 segundos deixa a estimativa mais confiável.');
+    return d.slice(0, 3);
+  }
+
+  return { T95, MUSCULOS, NOME, REGIAO, CARDIO, FAIXAS, chaveDia, esforco, faixaDe, semDuplicatas, doseSessao,
+    referencia, calcular, historico, dicas, fmtH };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT36R;
+if(typeof window !== 'undefined') window.MT36R = MT36R;
+// =====================================================================
+// RC 36.1 (Etapa 3, parte F) — RECUPERAÇÃO: telas e ligação com o app.
+//  • mt36Recuperacao(): lê histórico de musculação (séries por sessão via sid),
+//    corrida/caminhada/pedal (com ou sem plano, importados ou manuais) e o
+//    check-in, e devolve o resultado do núcleo MT36R (parte E). Cache curto.
+//  • Início: cartão compacto no lugar da Prontidão (#home-pront, dono único):
+//    nota, faixa, confiança e a recomendação do dia (nota × músculos do treino).
+//  • Check-in opcional (sono relativo ao habitual, estresse, cansaço, dor
+//    muscular por região). Fica em state.recup.c (60 dias). Nada é cobrado.
+//  • Detalhe: mapa muscular colorido (frente/costas), músculos com %, fatores
+//    com pontos, dicas e aviso de que não é avaliação médica.
+//  • Progresso: bloco com a nota e os últimos 14 dias.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof MT36R === 'undefined') return;
+  const DIA = 86400000, H = 3600000;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
+  const dia0 = t => { const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const COR = { 'muito-boa':'#3fb27f', 'boa':'#6cbf5a', 'moderada':'#e0a63a', 'baixa':'#e07a3a', 'muito-baixa':'#d9534f' };
+  const COR_M = { ok:'#3fb27f', rec:'#e0a63a', baixa:'#e0603a' };
+  const CONF = { alta:'confiança alta', media:'confiança média', baixa:'confiança baixa' };
+
+  // ---------- dados do app → núcleo ----------
+  const muscCache = {};
+  function muscDe(e){
+    const k = e.id || e.name; if(muscCache[k]) return muscCache[k];
+    let ex = null;
+    try{ if(typeof _mmExDoBanco === 'function') ex = _mmExDoBanco(e.id); }catch(err){}
+    if(!ex) ex = { part: e.part || '', name: e.name || '', sub: e.sub || '', id: e.id };
+    let m = { prim:[], sec:[], est:[] };
+    try{ if(typeof mmMusculosDe === 'function') m = mmMusculosDe(ex) || m; }catch(err){}
+    return (muscCache[k] = m);
+  }
+  function seriesDaSessao(h){
+    const out = {};
+    if(h.sid) try{ Object.entries(state.progress || {}).forEach(([id, L]) => (L || []).forEach(p => { if(p && p.sid === h.sid && p.sets && p.sets.length) out[id] = (out[id] || 0) + p.sets.length; })); }catch(e){}
+    return out;
+  }
+  function sessoes(){
+    const S = [];
+    const L = (state.modules && state.modules.lift && state.modules.lift.history) || [];
+    const ini = Date.now() - 45 * DIA;
+    L.filter(h => h && +h.at >= ini).forEach(h => {
+      const ser = seriesDaSessao(h);
+      let exs = (h.exercisesDone || []).map(e => ({ musc: muscDe(e), series: ser[e.id] || +e.sets || 0 }));
+      Object.keys(ser).forEach(id => { if(!(h.exercisesDone || []).some(e => e.id === id)) exs.push({ musc: muscDe({ id }), series: ser[id] }); });
+      let estimado = false;
+      if(!exs.some(e => e.series) && (h.parts || []).length){ exs = h.parts.map(p => ({ musc: muscDe({ id:'parte:' + p, part:p, name:'' }), series:4 })); estimado = true; }
+      if(!exs.length) return;
+      S.push({ tipo:'lift', at:+h.at, rpe:+h.rpe || null, feel:h.feel, exs, estimado });
+    });
+    const R0 = (state.modules && state.modules.run && state.modules.run.history) || [];
+    R0.filter(h => h && +h.at >= ini).forEach(h => {
+      const a = h.activity || 'corrida';
+      const tipo = a === 'bike' || a === 'ciclismo' ? 'bike' : a === 'caminhada' ? 'caminhada' : a === 'corrida' ? 'corrida' : null;
+      if(!tipo) return;
+      try{ if(typeof mtAtvInvalida === 'function' && mtAtvInvalida(h)) return; }catch(e){}
+      S.push({ tipo, at:+h.at, min:+h.duration || 0, km:+h.distance || 0, rpe:+h.rpe || null, imp:!!h.imp });
+    });
+    return S;
+  }
+  function treinoHoje(){
+    try{
+      const di = (typeof getDayIdx === 'function') ? getDayIdx() : ((new Date().getDay()) || 7);
+      const h0 = dia0();
+      const fez = mk => (((state.modules[mk] || {}).history) || []).some(x => x && +x.at >= h0);
+      const wL = (((state.modules.lift || {}).plan || {}).workouts || []).find(w => w.dayIdx === di);
+      const wR = (((state.modules.run || {}).plan || {}).workouts || []).find(w => w.dayIdx === di);
+      if(typeof vacationActive === 'function' && vacationActive()) return { tipo:null };
+      const ordem = state.active === 'run' ? [['run', wR], ['lift', wL]] : [['lift', wL], ['run', wR]];
+      for(const [mk, w] of ordem){
+        if(!w) continue;
+        if(mk === 'lift'){
+          const ms = new Set();
+          (w.exercises || []).forEach(e0 => { const e = (typeof _exPlano === 'function' ? _exPlano(e0) : e0) || e0; (muscDe(e).prim || []).forEach(m => ms.add(m)); });
+          return { tipo:'lift', nome:'Treino ' + (w.k || ''), musculos:[...ms], feito: fez('lift') };
+        }
+        return { tipo:'run', nome:String(w.name || 'Corrida').split(' — ')[0], feito: fez('run') };
+      }
+      return { tipo:null };
+    }catch(e){ return { tipo:null }; }
+  }
+  function checkins(){ try{ return (state.recup && state.recup.c) || {}; }catch(e){ return {}; } }
+  function relatos(){ try{ return (state.relatosCansaco || []).map(x => +(x && x.at || x)).filter(Boolean); }catch(e){ return []; } }
+  let cache = { k:'', r:null };
+  function entrada(){ return { agora:Date.now(), sessoes:sessoes(), checkins:checkins(), relatosCansaco:relatos(), treinoHoje:treinoHoje() }; }
+  window.mt36Recuperacao = function(forcar){
+    try{
+      const L = ((state.modules.lift || {}).history || []), Rn = ((state.modules.run || {}).history || []);
+      const k = [Math.floor(Date.now() / (10 * 60000)), L.length, Rn.length, L.length ? L[L.length - 1].at : 0, Rn.length ? Rn[Rn.length - 1].at : 0,
+        JSON.stringify(checkins()[MT36R.chaveDia(Date.now())] || null), state.active, (state.relatosCansaco || []).length].join('|');
+      if(!forcar && cache.k === k && cache.r) return cache.r;
+      const r = MT36R.calcular(entrada());
+      cache = { k, r };
+      return r;
+    }catch(e){ console.log('recuperação:', e); return null; }
+  };
+
+  // ---------- peças visuais ----------
+  function anel(nota, cor, tam){
+    const t = tam || 56, r = t / 2 - 5, c = 2 * Math.PI * r, v = nota == null ? 0 : nota / 100;
+    return `<svg class="mt36r-anel" width="${t}" height="${t}" viewBox="0 0 ${t} ${t}" aria-hidden="true">
+      <circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="var(--border)" stroke-width="5"/>
+      <circle cx="${t / 2}" cy="${t / 2}" r="${r}" fill="none" stroke="${cor}" stroke-width="5" stroke-linecap="round"
+        stroke-dasharray="${(c * v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/>
+      <text x="50%" y="50%" dy=".35em" text-anchor="middle" class="mt36r-anel-n">${nota == null ? '–' : nota}</text></svg>`;
+  }
+  function nomesBaixos(R){ return (R.recomendacao.baixos || []).map(m => MT36R.NOME[m]); }
+
+  // ---------- cartão do Início ----------
+  window.mt36RecCartao = function(){
+    const R = window.mt36Recuperacao();
+    if(!R) return { nivel:'boa', html:'' };
+    const rc = R.recomendacao;
+    const semCheck = !R.checkinHoje;
+    const acoesBase = `<button type="button" class="mt36r-link" onclick="mt36RecDetalhe()">Detalhes</button>` +
+      (semCheck ? `<button type="button" class="mt36r-link" onclick="mt36CheckIn()">Check-in de hoje</button>` : `<button type="button" class="mt36r-link" onclick="mt36CheckIn()">Editar check-in</button>`) +
+      (['ajustar', 'leve', 'descanso', 'manter'].includes(rc.nivel) && typeof window.mt358AjustarHoje === 'function' ? `<button type="button" class="mt36r-link forte" onclick="mt358AjustarHoje('home')">Ajustar hoje</button>` : '');
+    if(!R.temDados){
+      return { nivel:'boa', html:`<div class="mt36r-card sem">
+        <div class="mt36r-cab">${anel(null, 'var(--border)', 52)}<div class="mt36r-tit"><small>Recuperação</small><b>Ainda sem estimativa</b></div></div>
+        <p class="mt36r-txt">${R.sessoes28 ? 'Com mais alguns treinos registrados, o app passa a estimar sua recuperação.' : 'Depois dos primeiros treinos registrados, o app passa a estimar sua recuperação.'} O check-in de hoje já ajuda.</p>
+        <div class="mt36r-rec"><b>${esc(rc.titulo)}</b></div>
+        <div class="mt36r-acoes">${acoesBase}</div></div>` };
+    }
+    const cor = COR[R.faixa.k];
+    const chips = (rc.baixos || []).length ? `<div class="mt36r-chips">${nomesBaixos(R).map(n => `<span>${esc(n)}</span>`).join('')}</div>` : '';
+    return { nivel: rc.prontidao || 'boa', html:`<div class="mt36r-card" data-faixa="${R.faixa.k}">
+      <div class="mt36r-cab">${anel(R.nota, cor, 52)}
+        <div class="mt36r-tit"><small>Recuperação · ${esc(CONF[R.confianca])}</small><b>${esc(R.faixa.rotulo)}</b></div></div>
+      <div class="mt36r-rec"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p>${chips}</div>
+      <div class="mt36r-acoes">${acoesBase}</div></div>` };
+  };
+  window.mtProntidaoHTML = function(){ return window.mt36RecCartao().html; };
+  function redesenhaInicio(){ try{ if(typeof mtProntidaoHome === 'function') mtProntidaoHome(); }catch(e){} try{ if(typeof mtProntidaoLimpa === 'function') mtProntidaoLimpa(); }catch(e){} }
+
+  // ---------- check-in ----------
+  let rasc = null;
+  function habitualSono(){
+    const ck = checkins(), hoje = MT36R.chaveDia(Date.now());
+    const v = Object.entries(ck).filter(([k, x]) => k !== hoje && x && x.sono && +x.sono.h > 0).map(([, x]) => +x.sono.h).sort((a, b) => a - b);
+    return v.length >= 3 ? v[v.length >> 1] : null;
+  }
+  window.mt36CheckIn = function(){
+    const hoje = MT36R.chaveDia(Date.now());
+    if(!rasc || rasc.dia !== hoje){
+      const atual = JSON.parse(JSON.stringify(checkins()[hoje] || {}));
+      rasc = { dia: hoje, v: atual, sonoH: (atual.sono && +atual.sono.h) || habitualSono() || 7.5, tocouSono: !!(atual.sono && atual.sono.h) };
+    }
+    desenhaCheckIn();
+  };
+  function chipsHtml(campo, opcoes, atual){
+    return `<div class="mt36r-opc">${opcoes.map(([v, r]) => `<button type="button" class="${atual === v ? 'on' : ''}" onclick="mt36CkSet('${campo}',${v})">${esc(r)}</button>`).join('')}</div>`;
+  }
+  function desenhaCheckIn(){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const v = rasc.v, s = v.sono || {}, dor = v.dor || {};
+    const hab = habitualSono();
+    const regs = [['pernas', 'Pernas'], ['costas', 'Costas'], ['peito', 'Peito'], ['ombros', 'Ombros'], ['bracos', 'Braços'], ['core', 'Abdômen']];
+    mi.innerHTML = `<div class="mt36r-ck">
+      <h3>Check-in de hoje</h3>
+      <p class="mt36r-sub">Tudo opcional. Responda só o que quiser; o que ficar em branco não entra na conta.</p>
+      <div class="mt36r-sec"><b>Sono desta noite</b>
+        <div class="mt36r-passo"><button type="button" aria-label="Menos meia hora" onclick="mt36CkSono(-0.5)">−</button>
+          <span class="${rasc.tocouSono ? '' : 'vazio'}">${MT36R.fmtH(rasc.sonoH)}</span>
+          <button type="button" aria-label="Mais meia hora" onclick="mt36CkSono(0.5)">+</button></div>
+        <small class="mt36r-dica">${rasc.tocouSono ? 'Horas dormidas, sem contar o tempo acordado na cama.' : 'Toque em − ou + para registrar as horas.'}${hab ? ' Seu habitual: ' + MT36R.fmtH(hab) + '.' : ''}</small>
+        <span class="mt36r-rot">Qualidade</span>
+        ${chipsHtml('q', [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']], s.q)}
+        <label class="mt36r-tog"><input type="checkbox" ${s.acordou ? 'checked' : ''} onchange="mt36CkSet('acordou', this.checked ? 1 : 0)"> Acordei várias vezes</label></div>
+      <div class="mt36r-sec"><b>Estresse</b>${chipsHtml('est', [[1, 'Tranquilo'], [2, 'Leve'], [3, 'Moderado'], [4, 'Alto'], [5, 'Muito alto']], v.est)}</div>
+      <div class="mt36r-sec"><b>Cansaço</b>${chipsHtml('can', [[1, 'Descansado'], [2, 'Normal'], [3, 'Um pouco'], [4, 'Cansado'], [5, 'Exausto']], v.can)}</div>
+      <div class="mt36r-sec"><b>Dor muscular</b>${chipsHtml('dor', [[0, 'Nenhuma'], [1, 'Leve'], [2, 'Moderada'], [3, 'Forte']], dor.n)}
+        ${+dor.n > 0 ? `<span class="mt36r-rot">Onde?</span><div class="mt36r-opc">${regs.map(([k, r]) => `<button type="button" class="${(dor.reg || []).includes(k) ? 'on' : ''}" onclick="mt36CkReg('${k}')">${r}</button>`).join('')}</div>` : ''}
+        <small class="mt36r-dica">Dor nas articulações, que piora com o movimento ou não melhora em poucos dias: use "Senti dor" no Meta Assistente para adaptar o treino e procure um profissional.</small></div>
+      <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">Salvar check-in</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Agora não</button></div>`;
+    mi.dataset.tela = 'mt36-checkin';
+    mb.classList.add('on');
+  }
+  window.mt36CkSono = function(d){ rasc.sonoH = Math.max(2, Math.min(12, rasc.sonoH + d)); rasc.tocouSono = true; desenhaCheckIn(); };
+  window.mt36CkSet = function(campo, val){
+    const v = rasc.v;
+    if(campo === 'q' || campo === 'acordou'){ v.sono = v.sono || {}; if(campo === 'q') v.sono.q = v.sono.q === val ? undefined : val; else v.sono.acordou = !!val; }
+    else if(campo === 'dor'){ v.dor = v.dor || {}; v.dor.n = val; if(!val) v.dor.reg = []; }
+    else v[campo] = v[campo] === val ? undefined : val;
+    desenhaCheckIn();
+  };
+  window.mt36CkReg = function(k){ const d = rasc.v.dor = rasc.v.dor || { n:1 }; d.reg = d.reg || []; d.reg = d.reg.includes(k) ? d.reg.filter(x => x !== k) : d.reg.concat([k]); desenhaCheckIn(); };
+  window.mt36CkSalvar = function(){
+    const v = rasc.v, out = {};
+    const sono = {};
+    if(rasc.tocouSono) sono.h = rasc.sonoH;
+    if(v.sono && v.sono.q) sono.q = v.sono.q;
+    if(v.sono && v.sono.acordou) sono.acordou = 1;
+    if(Object.keys(sono).length) out.sono = sono;
+    if(v.est) out.est = v.est;
+    if(v.can) out.can = v.can;
+    if(v.dor && v.dor.n != null) out.dor = { n: v.dor.n, reg: v.dor.reg || [] };
+    state.recup = state.recup && typeof state.recup === 'object' ? state.recup : {};
+    state.recup.c = state.recup.c || {};
+    if(Object.keys(out).length) state.recup.c[rasc.dia] = out; else delete state.recup.c[rasc.dia];
+    const corte = MT36R.chaveDia(Date.now() - 60 * DIA);
+    Object.keys(state.recup.c).forEach(k => { if(k < corte) delete state.recup.c[k]; });
+    try{ saveData(); }catch(e){}
+    rasc = null;
+    const R = window.mt36Recuperacao(true);
+    try{ closeModal(); }catch(e){}
+    redesenhaInicio();
+    try{ if(typeof toast === 'function') toast(R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.'); }catch(e){}
+  };
+
+  // ---------- detalhe com mapa ----------
+  let vista = 'frente';
+  function quandoTxt(t){ if(!t) return ''; const d = Math.round((dia0() - dia0(t)) / DIA); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias'; }
+  function mapaHtml(R){
+    let svg = '';
+    try{ const sexo = (state.user && state.user.profile && state.user.profile.sex) || 'n'; svg = mmCorpoSVG(vista, sexo === 'f' ? 'f' : sexo === 'm' ? 'm' : 'n'); }catch(e){ svg = ''; }
+    if(!svg) return '';
+    return `<div class="mt36r-mapa"><div class="mt36r-vistas" role="tablist">
+        <button type="button" class="${vista === 'frente' ? 'on' : ''}" onclick="mt36RecVista('frente')">Frente</button>
+        <button type="button" class="${vista === 'costas' ? 'on' : ''}" onclick="mt36RecVista('costas')">Costas</button></div>
+      <div class="mt36r-corpo" id="mt36r-corpo">${svg}</div>
+      <div class="mt36r-info" id="mt36r-info">Toque em um músculo para ver os detalhes.</div>
+      <div class="mt36r-leg"><span><i style="background:${COR_M.ok}"></i>Recuperado</span><span><i style="background:${COR_M.rec}"></i>Em recuperação</span><span><i style="background:${COR_M.baixa}"></i>Recuperação baixa</span><span><i class="contorno"></i>Carga nas últimas 48 h</span></div></div>`;
+  }
+  function pintaMapa(R){
+    const box = $id('mt36r-corpo'); if(!box) return;
+    box.querySelectorAll('.mm-m[data-m]').forEach(p => {
+      const k = p.getAttribute('data-m'), m = R.musculos[k]; if(!m) return;
+      // recuperado e sem carga nos últimos 4 dias: cor neutra (o corpo não fica todo verde; destaca o que importa)
+      const neutro = m.estado === 'ok' && !m.carga48 && !(m.ultima && Date.now() - m.ultima < 96 * H);
+      p.style.fill = neutro ? '' : COR_M[m.estado];
+      p.style.fillOpacity = neutro ? '' : (m.estado === 'ok' ? '.55' : '.9');
+      p.style.stroke = m.carga48 ? 'var(--text-strong)' : '';
+      p.style.strokeWidth = m.carga48 ? '1.6' : '';
+      p.onclick = ev => { ev.stopPropagation(); mostraMusculo(R, k); };
+    });
+  }
+  function mostraMusculo(R, k){
+    const m = R.musculos[k], el = $id('mt36r-info'); if(!m || !el) return;
+    const est = { ok:'recuperado', rec:'em recuperação', baixa:'recuperação baixa' }[m.estado];
+    el.innerHTML = `<b>${esc(m.nome)}: ${m.rec}%</b> · ${est}${m.ultima ? ' · última carga ' + quandoTxt(m.ultima) : ' · sem carga nos últimos 10 dias'}${m.dor ? ' · com dor informada no check-in' : ''}`;
+  }
+  window.mt36RecVista = function(v){ vista = v; window.mt36RecDetalhe(); };
+  window.mt36RecDetalhe = function(){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const R = window.mt36Recuperacao(true); if(!R) return;
+    const rc = R.recomendacao;
+    const lista = Object.entries(R.musculos).filter(([, m]) => m.ultima || m.rec < 100).sort((a, b) => a[1].rec - b[1].rec);
+    const cab = R.temDados ? `<div class="mt36r-dcab">${anel(R.nota, COR[R.faixa.k], 76)}
+        <div><small>Recuperação geral</small><b>${R.nota}/100 · ${esc(R.faixa.rotulo)}</b><span class="mt36r-conf">${esc(CONF[R.confianca])}</span></div></div>`
+      : `<div class="mt36r-dcab">${anel(null, 'var(--border)', 76)}<div><small>Recuperação geral</small><b>Ainda sem estimativa</b>
+        <span class="mt36r-conf">${R.sessoes28 ? R.sessoes28 + (R.sessoes28 === 1 ? ' treino' : ' treinos') + ' nos últimos 28 dias; a estimativa começa com 3' : 'registre os primeiros treinos'}</span></div></div>`;
+    const fatores = R.temDados ? `<div class="mt36r-dsec">O que pesou na nota</div><ul class="mt36r-fat">${R.fatores.map(f =>
+      `<li class="${f.tipo}"><span>${esc(f.t)}</span>${f.pts ? `<b>${f.pts > 0 ? '+' : ''}${f.pts}</b>` : ''}</li>`).join('')}</ul>` : '';
+    const dicas = R.temDados ? MT36R.dicas(R) : [];
+    mi.innerHTML = `<div class="mt36r-det"><h3>Recuperação</h3>${cab}
+      <div class="mt36r-rec destaque"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p></div>
+      <div class="mt36r-dsec">Recuperação muscular</div>${mapaHtml(R)}
+      ${lista.length ? `<ul class="mt36r-mus">${lista.slice(0, 10).map(([k, m]) => `<li><span>${esc(m.nome)}<small>${m.ultima ? 'carga ' + quandoTxt(m.ultima) : ''}</small></span>
+        <i><em style="width:${m.rec}%;background:${COR_M[m.estado]}"></em></i><b>${m.rec}%</b></li>`).join('')}</ul>`
+        : '<p class="mt36r-txt">Nenhum músculo com carga nos últimos 10 dias.</p>'}
+      ${fatores}
+      ${dicas.length ? `<div class="mt36r-dsec">O que ajuda</div><ul class="mt36r-dicas">${dicas.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+      <p class="mt36r-aviso">Estimativa feita com os seus registros: treinos, atividades e check-in. Não é medição fisiológica nem avaliação médica e não garante que você está apto a treinar. Com dor forte, tontura ou mal-estar, não treine e procure um profissional.</p>
+      <button type="button" class="btn btn-primary btn-block" onclick="mt36CheckIn()">${R.checkinHoje ? 'Editar check-in de hoje' : 'Fazer check-in de hoje'}</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+    mi.dataset.tela = 'mt36-recuperacao';
+    mb.classList.add('on');
+    pintaMapa(R);
+  };
+
+  // ---------- Progresso: nota e últimos 14 dias ----------
+  function blocoProgresso(){
+    try{
+      const scr = $id('scr-perf'); if(!scr || !scr.classList.contains('active')) return;
+      const R = window.mt36Recuperacao(); if(!R) return;
+      let el = $id('mt36-rec-perf');
+      const H14 = MT36R.historico(entrada(), 14);
+      const barras = H14.map((h, i) => { const v = h.nota; const alt = v == null ? 4 : Math.max(4, v * 0.42);
+        return `<rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"${v == null ? '' : ` aria-label="${v}"`}/>`; }).join('');
+      const html = `<div class="mt36r-perf-cab"><div><small>Recuperação</small><b>${R.temDados ? R.nota + '/100 · ' + esc(R.faixa.rotulo) : 'Ainda sem estimativa'}</b></div>
+          <button type="button" class="mt36r-link forte" onclick="mt36RecDetalhe()">Detalhes ›</button></div>
+        <svg class="mt36r-hist" viewBox="0 0 196 48" preserveAspectRatio="none" role="img" aria-label="Recuperação nos últimos 14 dias">${barras}</svg>
+        <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>`;
+      if(!el){
+        el = document.createElement('div'); el.id = 'mt36-rec-perf'; el.className = 'card';
+        const ref = $id('ev-card') || scr.querySelector('.wrap > .card, .wrap > section');
+        if(ref && ref.parentNode) ref.parentNode.insertBefore(el, ref); else (scr.querySelector('.wrap') || scr).appendChild(el);
+      }
+      if(el.innerHTML !== html) el.innerHTML = html;
+    }catch(e){ console.log('recuperação (progresso):', e); }
+  }
+  if(typeof mtGancho === 'function'){
+    try{ mtGancho('renderPerf', { depois(){ setTimeout(blocoProgresso, 40); } }); }catch(e){}
+    try{ mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(blocoProgresso, 120); } }); }catch(e){}
+  }
+
+  if(!$id('mt36r-css')){
+    const s = document.createElement('style'); s.id = 'mt36r-css';
+    s.textContent = `
+#home-pront{padding:14px 16px}
+.mt36r-cab{display:flex;align-items:center;gap:12px}
+.mt36r-anel-n{font-size:17px;font-weight:800;fill:var(--text-strong);font-family:inherit}
+.mt36r-tit{min-width:0}.mt36r-tit small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+.mt36r-tit b{display:block;font-size:17px;color:var(--text-strong)}
+.mt36r-rec{margin-top:10px}.mt36r-rec b{display:block;font-size:14px;color:var(--text-strong);line-height:1.35}
+.mt36r-rec p,.mt36r-txt{margin:3px 0 0;font-size:13px;line-height:1.45;color:var(--text-dim)}
+.mt36r-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mt36r-chips span{font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,#e0603a 16%,transparent);color:var(--text)}
+.mt36r-acoes{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px}
+.mt36r-link{background:none;border:0;padding:6px 0;font:inherit;font-size:13px;font-weight:600;color:var(--text-dim);cursor:pointer}
+.mt36r-link.forte{color:var(--primary)}
+.mt36r-ck h3,.mt36r-det h3{margin:0 0 4px;font-size:18px;color:var(--text-strong)}
+.mt36r-sub{margin:0 0 10px;font-size:13px;color:var(--text-dim);line-height:1.45}
+.mt36r-sec{border-top:1px solid var(--border);padding:12px 0 10px}
+.mt36r-sec>b{display:block;font-size:14px;color:var(--text-strong);margin-bottom:8px}
+.mt36r-rot{display:block;font-size:12px;color:var(--text-mute);margin:10px 0 6px}
+.mt36r-opc{display:flex;flex-wrap:wrap;gap:6px}
+.mt36r-opc button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.mt36r-opc button.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface));color:var(--text-strong);font-weight:700}
+.mt36r-passo{display:flex;align-items:center;gap:14px}
+.mt36r-passo button{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:20px;cursor:pointer}
+.mt36r-passo span{min-width:76px;text-align:center;font-size:20px;font-weight:800;color:var(--text-strong)}
+.mt36r-passo span.vazio{color:var(--text-mute)}
+.mt36r-dica{display:block;margin-top:6px;font-size:12px;color:var(--text-mute);line-height:1.45}
+.mt36r-tog{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text)}
+.mt36r-dcab{display:flex;align-items:center;gap:14px;margin:8px 0 4px}
+.mt36r-dcab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+.mt36r-dcab b{display:block;font-size:18px;color:var(--text-strong)}
+.mt36r-conf{display:block;font-size:12px;color:var(--text-dim);margin-top:2px}
+.mt36r-rec.destaque{border:1px solid var(--border);border-radius:14px;padding:10px 12px;background:var(--surface)}
+.mt36r-dsec{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:16px 0 8px}
+.mt36r-mapa{border:1px solid var(--border);border-radius:16px;padding:10px;background:var(--surface)}
+.mt36r-vistas{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+.mt36r-vistas button{border:1px solid var(--border);background:transparent;color:var(--text-dim);border-radius:999px;padding:5px 14px;font:inherit;font-size:12.5px;cursor:pointer}
+.mt36r-vistas button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700}
+.mt36r-corpo{display:flex;justify-content:center;--mm-corpo:color-mix(in srgb,var(--text) 16%,var(--surface));--mm-base:color-mix(in srgb,var(--text) 28%,var(--surface));--mm-linha:color-mix(in srgb,var(--surface) 55%,#000);--mm-cabelo:color-mix(in srgb,var(--text) 12%,var(--surface));--mm-fib:rgba(0,0,0,.28)}.mt36r-corpo svg{height:300px;width:auto;max-width:100%}
+.mt36r-info{font-size:12.5px;color:var(--text-dim);text-align:center;min-height:34px;margin-top:6px;line-height:1.4}
+.mt36r-info b{color:var(--text-strong)}
+.mt36r-leg{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin-top:8px;font-size:11.5px;color:var(--text-dim)}
+.mt36r-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mt36r-leg i.contorno{background:transparent;border:1.6px solid var(--text-strong)}
+.mt36r-mus{list-style:none;margin:10px 0 0;padding:0}
+.mt36r-mus li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 40px;gap:10px;align-items:center;padding:6px 0;font-size:13px}
+.mt36r-mus li span{color:var(--text);min-width:0}.mt36r-mus small{display:block;font-size:11px;color:var(--text-mute)}
+.mt36r-mus li i{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;display:block}
+.mt36r-mus li em{display:block;height:100%;border-radius:3px}
+.mt36r-mus li b{text-align:right;color:var(--text-strong);font-size:12.5px}
+.mt36r-fat{list-style:none;margin:0;padding:0}
+.mt36r-fat li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);font-size:13px;color:var(--text);line-height:1.4}
+.mt36r-fat li b{flex:0 0 auto;color:#e07a3a}.mt36r-fat li.pos b{color:#3fb27f}
+.mt36r-fat li.info span{color:var(--text-mute)}.mt36r-fat li.pos span::before{content:'✓ ';color:#3fb27f}
+.mt36r-dicas{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--text-dim)}
+.mt36r-aviso{font-size:11.5px;line-height:1.5;color:var(--text-mute);margin:14px 0 12px}
+#mt36-rec-perf{padding:14px 16px;order:1!important}
+.mt36r-perf-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.mt36r-perf-cab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
+.mt36r-perf-cab b{display:block;font-size:16px;color:var(--text-strong)}
+.mt36r-hist{width:100%;height:48px;margin-top:10px;display:block}
+.mt36r-hist-leg{display:flex;justify-content:space-between;font-size:11px;color:var(--text-mute);margin-top:2px}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.2 (Etapa 4, parte G) — BUSCA DE EXERCÍCIOS tolerante (núcleo puro).
+// Antes: trecho exato em nome/descrição/grupo, exigindo todos os termos.
+// "supinos", "puxada alta", "lat pulldown", "rdl", "bumbum", "elevacao pelvca"
+// não encontravam nada. Agora a busca entende:
+//  • nomes populares e em inglês (APELIDOS), siglas (RDL, OHP);
+//  • sinônimos de músculos (bumbum → glúteos, posterior → posteriores de coxa,
+//    abs → core) e de equipamento (halter, polia, máquina, em casa);
+//  • plural, acento, hífen e um erro de digitação por palavra (dois nas longas).
+// Usada pela Biblioteca, pela calistenia da Biblioteca e pela Minha ficha.
+// Vídeos não entram aqui: a busca nunca associa vídeo a exercício.
+// Teste: testes/rc36-busca.test.js.
+// =====================================================================
+const MT36B = (function(){
+  function norm(s){
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[°º]/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  // singular simples: "halteres" → "halter", "costas" → "costa", "pernas" → "perna"
+  function sing(w){
+    if(w.length <= 3) return w;
+    if(/oes$/.test(w)) return w.slice(0, -3) + 'ao';
+    if(/eres$/.test(w)) return w.slice(0, -2);
+    if(/(ais|eis)$/.test(w)) return w.slice(0, -2) + 'l';
+    if(/s$/.test(w) && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+  const PARADAS = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'no', 'na', 'nos', 'nas', 'e', 'o', 'a', 'em', 'para', 'the', 'with', 'of']);
+  function tokens(s){ return norm(s).split(' ').filter(w => w && !PARADAS.has(w)).map(sing); }
+
+  // apelidos por exercício (chave = nome normalizado)
+  const APELIDOS = {
+    'supino reto com barra':'bench press barbell bench supino plano supino barra supino reto',
+    'supino inclinado com barra':'incline bench press supino inclinado',
+    'supino na maquina hammer':'chest press supino maquina supino articulado',
+    'crucifixo no voador peck deck':'voador pec deck fly machine crucifixo maquina',
+    'crossover no cabo alto':'crossover cross over cable fly polia alta cruzamento',
+    'crossover no cabo baixo':'crossover baixo low cable fly polia baixa',
+    'supino na maquina inclinado':'incline chest press supino inclinado maquina',
+    'supino reto com halteres':'dumbbell bench press supino halter',
+    'supino inclinado com halteres':'incline dumbbell press supino inclinado halter',
+    'crucifixo com halteres':'dumbbell fly crucifixo reto fly',
+    'pullover com halter':'pullover dumbbell pullover',
+    'flexao de braco':'push up pushup apoio flexao',
+    'flexao inclinada pes elevados':'decline push up flexao declinada',
+    'flexao com maos elevadas':'incline push up flexao inclinada',
+    'flexao diamante':'diamond push up',
+    'flexao arqueiro':'archer push up',
+    'puxada frontal no pulley':'lat pulldown puxada alta pulley frente puxada pela frente puxador',
+    'puxada com triangulo':'close grip pulldown puxada fechada triangulo',
+    'remada baixa no cabo':'seated cable row remada sentada remada baixa',
+    'remada cavalinho t bar':'t bar row cavalinho',
+    'remada na maquina hammer':'machine row remada articulada',
+    'remada articulada sentada':'seated machine row',
+    'puxada aberta pulldown':'wide grip pulldown puxada aberta puxada alta aberta',
+    'barra fixa pegada neutra':'neutral grip pull up barra neutra',
+    'pullover na polia':'straight arm pulldown pullover polia puxada braco estendido',
+    'levantamento terra':'deadlift terra levantamento terra convencional',
+    'remada curvada com barra':'barbell row bent over row remada curvada',
+    'remada unilateral com haltere':'serrote one arm dumbbell row remada unilateral remada halter',
+    'barra fixa':'pull up pullup barra',
+    'remada invertida mesa barra baixa':'inverted row australian pull up remada australiana',
+    'remada com toalha na porta':'door row remada porta',
+    'superman':'superman back extension',
+    'desenvolvimento com barra':'overhead press military press desenvolvimento militar ohp',
+    'desenvolvimento na maquina':'shoulder press machine desenvolvimento maquina',
+    'elevacao lateral na polia':'cable lateral raise elevacao lateral cabo',
+    'elevacao lateral na maquina':'machine lateral raise',
+    'elevacao y halteres leves':'y raise',
+    'face pull no cabo':'face pull',
+    'desenvolvimento com halteres':'dumbbell shoulder press desenvolvimento halter',
+    'desenvolvimento arnold':'arnold press',
+    'elevacao lateral com halteres':'lateral raise elevacao lateral',
+    'elevacao posterior curvado':'reverse fly rear delt fly crucifixo inverso posterior de ombro',
+    'pike push up':'pike flexao pike',
+    'elevacao frontal com garrafas':'front raise elevacao frontal',
+    'rosca direta com barra':'barbell curl rosca direta',
+    'rosca scott no banco':'preacher curl scott',
+    'rosca no cabo':'cable curl rosca polia',
+    'rosca scott na maquina':'machine preacher curl',
+    'rosca spider banco inclinado':'spider curl',
+    'rosca alternada com halteres':'alternating dumbbell curl rosca alternada',
+    'rosca martelo com halteres':'hammer curl martelo',
+    'rosca concentrada':'concentration curl',
+    'chin up barra pegada supinada':'chin up chinup barra supinada',
+    'triceps na polia com barra':'triceps pushdown triceps pulley triceps puxador pushdown',
+    'triceps corda no cabo':'rope pushdown triceps corda',
+    'triceps testa barra ez':'skull crusher triceps testa',
+    'triceps na maquina mergulho':'machine dip',
+    'supino pegada fechada':'close grip bench press',
+    'extensao de triceps acima da cabeca polia':'overhead cable extension triceps frances polia',
+    'triceps frances com halteres':'overhead dumbbell extension triceps frances',
+    'triceps coice com haltere':'kickback triceps coice',
+    'mergulho no banco':'bench dip',
+    'mergulho nas paralelas':'dips dip paralelas',
+    'flexao fechada diamante':'close push up',
+    'agachamento livre com barra':'squat back squat agachamento livre',
+    'agachamento no smith':'smith squat',
+    'leg press 45':'leg press leg 45 legpress',
+    'hack machine':'hack squat hack',
+    'cadeira extensora':'leg extension extensora',
+    'mesa flexora':'lying leg curl flexora deitada',
+    'cadeira adutora':'adductor machine adutora',
+    'cadeira abdutora':'abductor machine abdutora',
+    'cadeira flexora sentada':'seated leg curl flexora sentada',
+    'agachamento bulgaro no smith':'smith bulgarian split squat',
+    'nordic curl':'nordic flexora nordica',
+    'leg press horizontal':'horizontal leg press',
+    'agachamento bulgaro':'bulgarian split squat bulgaro split squat',
+    'afundo com halteres':'lunge dumbbell lunge avanco',
+    'stiff com halteres':'romanian deadlift rdl stiff terra romeno',
+    'agachamento goblet':'goblet squat',
+    'agachamento livre peso corporal':'air squat bodyweight squat',
+    'afundo alternado':'alternating lunge passada',
+    'agachamento sumo':'sumo squat',
+    'step up no banco':'step up subida no banco',
+    'stiff unilateral peso corporal':'single leg rdl single leg deadlift',
+    'cadeira contra parede isometrico':'wall sit cadeirinha',
+    'agachamento jump':'jump squat agachamento com salto',
+    'elevacao pelvica hip thrust':'hip thrust elevacao pelvica',
+    'coice na polia gluteo no cabo':'cable kickback coice polia gluteo polia',
+    'gluteo na maquina kickback':'glute kickback machine gluteo maquina',
+    'cadeira abdutora foco gluteo':'abducao maquina',
+    'ponte de gluteo':'glute bridge ponte',
+    'ponte com uma perna':'single leg glute bridge',
+    'coice de cachorro 4 apoios':'donkey kick quatro apoios coice 4 apoios',
+    'concha clam shell':'clamshell',
+    'abducao lateral de perna':'side leg raise abducao deitado',
+    'panturrilha em pe na maquina':'standing calf raise gemeos panturrilha em pe',
+    'panturrilha sentada':'seated calf raise',
+    'panturrilha no leg press':'leg press calf raise',
+    'panturrilha donkey':'donkey calf raise',
+    'encolhimento com barra':'shrug encolhimento',
+    'encolhimento com halteres':'dumbbell shrug',
+    'prancha plank':'plank prancha',
+    'prancha lateral':'side plank',
+    'abdominal crunch':'crunch abdominal supra',
+    'abdominal bicicleta':'bicycle crunch',
+    'elevacao de pernas':'leg raise abdominal infra',
+    'russian twist':'russian twist giro russo',
+    'dead bug':'dead bug inseto morto',
+    'pallof press anti rotacao':'pallof',
+    'hollow hold':'hollow body canoa',
+    'farmer walk caminhada carregada':'farmer walk caminhada do fazendeiro',
+    'mountain climber':'mountain climber escalador'
+  };
+  // sinônimos de grupo/músculo e de equipamento (acrescentados ao índice do item)
+  const GRUPO = {
+    'Peito':'peito peitoral chest pec', 'Costas':'costas back dorsal lats latissimo',
+    'Ombro':'ombro ombros deltoide shoulder delts', 'Bíceps':'biceps bicep braco',
+    'Tríceps':'triceps tricep braco', 'Pernas':'perna pernas coxa legs quadriceps quads',
+    'Glúteos':'gluteo gluteos bumbum bunda glute', 'Panturrilha':'panturrilha batata gemeos calf',
+    'Trapézio':'trapezio trap', 'Core':'abdomen abdominal abs core barriga'
+  };
+  const SUB = [[/posterior/, 'posterior posteriores isquiotibiais hamstring'], [/quadr/, 'quadriceps quads'],
+    [/adutor/, 'adutor adutores interno coxa'], [/abdutor|gluteo medio/, 'abdutor gluteo medio'],
+    [/lombar/, 'lombar lower back'], [/obliquo/, 'obliquo obliquos lateral']];
+  const EQUIP = { academia:'academia maquina machine polia cabo pulley barra', halteres:'halter halteres haltere dumbbell',
+    casa:'casa peso corporal bodyweight sem equipamento calistenia' };
+
+  function lev(a, b, max){
+    if(Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for(let i = 1; i <= a.length; i++){
+      const cur = [i]; let menor = i;
+      for(let j = 1; j <= b.length; j++){
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if(cur[j] < menor) menor = cur[j];
+      }
+      if(menor > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  // índice de um item: { frase:{nome, apelido}, t:{token:peso} }
+  function indice(item, grupo){
+    const nome = norm(item.name);
+    const ap = APELIDOS[nome] || '';
+    const t = {};
+    const put = (s, p) => tokens(s).forEach(w => { if(!t[w] || t[w] < p) t[w] = p; });
+    put(item.name, 10); put(ap, 8); put(item.sub || '', 4);
+    put(GRUPO[grupo] || grupo || '', 5);
+    SUB.forEach(([re, txt]) => { if(re.test(norm((item.sub || '') + ' ' + item.name))) put(txt, 5); });
+    (item.equip || []).forEach(e => put(EQUIP[e] || e, 3));
+    if(item.extra) put(item.extra, 3);
+    return { nome, ap: norm(ap), t };
+  }
+  // pontua um item para a busca; 0 = não combina. aprox = combinou por erro de digitação
+  function pontua(idx, consulta){
+    const q = norm(consulta); if(!q) return { s:1, aprox:false };
+    let s = 0, aprox = false;
+    if(idx.nome.includes(q)) s += 100;
+    else if(idx.ap && (' ' + idx.ap + ' ').includes(' ' + q)) s += 90;
+    const ts = tokens(consulta); if(!ts.length) return { s, aprox };
+    const chaves = Object.keys(idx.t);
+    let todos = true;
+    ts.forEach(w => {
+      let melhor = 0, foiAprox = false;
+      chaves.forEach(k => {
+        const p = idx.t[k];
+        if(k === w) { if(p > melhor){ melhor = p; foiAprox = false; } }
+        else if(w.length >= 3 && k.startsWith(w)) { if(p * 0.8 > melhor){ melhor = p * 0.8; foiAprox = false; } }
+        else if(w.length >= 5){
+          const lim = w.length >= 8 ? 2 : 1;
+          if(lev(w, k, lim) <= lim && p * 0.6 > melhor){ melhor = p * 0.6; foiAprox = true; }
+        }
+      });
+      if(!melhor) todos = false;
+      s += melhor; if(foiAprox) aprox = true;
+    });
+    if(!todos && s < 90) return { s:0, aprox:false };
+    return { s, aprox };
+  }
+  // busca num catálogo [{grupo, itens:[{name,sub,equip}]}] → [{grupo, itens:[{item, s}]}] ordenado
+  const cache = new WeakMap();
+  function idxDe(item, grupo){ let c = cache.get(item); if(!c){ c = indice(item, grupo); cache.set(item, c); } return c; }
+  function buscar(catalogo, consulta){
+    const out = [];
+    (catalogo || []).forEach(c => {
+      const itens = (c.itens || []).map(it => ({ item: it, r: pontua(idxDe(it, c.grupo), consulta) }))
+        .filter(x => x.r.s > 0).sort((a, b) => b.r.s - a.r.s).map(x => ({ item: x.item, s: x.r.s, aprox: x.r.aprox }));
+      if(itens.length) out.push({ grupo: c.grupo, itens, melhor: itens[0].s });
+    });
+    return norm(consulta) ? out.sort((a, b) => b.melhor - a.melhor) : out;
+  }
+  function combina(item, grupo, consulta){ return pontua(idxDe(item, grupo), consulta).s > 0; }
+  return { norm, sing, tokens, APELIDOS, lev, indice, pontua, buscar, combina };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT36B;
+if(typeof window !== 'undefined') window.MT36B = MT36B;
+// =====================================================================
+// RC 36.2 (Etapa 4, parte H) — SÉRIES DE AQUECIMENTO com a carga da pessoa.
+// Antes: "faça 1–2 séries leves de aquecimento" (genérico). Agora, no cartão
+// "Orientações do treino", o primeiro exercício com carga de cada região do
+// treino (pernas, empurrar, puxar; até 2) recebe séries concretas:
+//   1 × 10 com ~50% e 1 × 5 com ~70% da última carga de trabalho;
+//   carga de trabalho alta (≥ 60 kg): + 1 × 3 com ~85%.
+// Sem carga anterior registrada: orientação relativa ("metade do que pretende usar").
+// As séries de aquecimento não são registradas nem entram na evolução de carga.
+// =====================================================================
+const MT36Q = (function(){
+  function passo(kg){ return kg < 20 ? 0.5 : kg < 60 ? 1 : 2.5; }
+  function arred(v, ref){ const p = passo(ref); return Math.max(p, Math.round(v / p) * p); }
+  function fmt(v){ return (v % 1 ? String(v).replace('.', ',') : String(v)) + ' kg'; }
+  // séries de aquecimento para uma carga de trabalho (kg)
+  function series(kg){
+    if(!(+kg > 0)) return [];
+    const out = [{ reps:10, kg: arred(kg * 0.5, kg), pct:50 }, { reps:5, kg: arred(kg * 0.7, kg), pct:70 }];
+    if(kg >= 60) out.push({ reps:3, kg: arred(kg * 0.85, kg), pct:85 });
+    return out.filter((s, i, a) => s.kg < kg && (!i || s.kg > a[i - 1].kg));
+  }
+  function texto(nome, kg){
+    const S = series(kg);
+    if(!S.length) return `Em <b>${nome}</b>: 1–2 séries leves com cerca de metade da carga que você pretende usar.`;
+    return `Em <b>${nome}</b>: ${S.map(s => `1 × ${s.reps} com ~${fmt(s.kg)}`).join(', ')} (cerca de ${S.map(s => s.pct + '%').join(', ')} da sua última carga, ${fmt(kg)}).`;
+  }
+  return { series, texto, arred };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT36Q;
+if(typeof window !== 'undefined'){
+  window.MT36Q = MT36Q;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s)) : String(s));
+  function ultimaCarga(id){
+    try{
+      const L = ((state.progress || {})[id] || []).filter(p => p && p.sets && p.sets.length);
+      if(!L.length) return 0;
+      return Math.max(0, ...L[L.length - 1].sets.map(s => +s.peso || 0));
+    }catch(e){ return 0; }
+  }
+  function regiao(ex){
+    const p = ex.part || '';
+    if(/Pernas|Glúteos|Panturrilha/.test(p)) return 'pernas';
+    if(/Costas|Bíceps|Trapézio/.test(p)) return 'puxa';
+    if(/Peito|Ombro|Tríceps/.test(p)) return 'empurra';
+    return '';
+  }
+  // usado pelo guia do treino (mmGuia): exercícios do treino → texto do aquecimento com carga
+  window.mt36AquecTexto = function(exs){
+    try{
+      const vistos = new Set(), linhas = [];
+      (exs || []).forEach(e0 => {
+        if(linhas.length >= 2) return;
+        const e = (typeof _exPlano === 'function' ? _exPlano(e0) : e0) || e0;
+        let classe = ''; try{ classe = typeof mtEquipClasse === 'function' ? mtEquipClasse(e) : ''; }catch(err){}
+        if(['corpo', 'improvisado', 'elastico'].includes(classe)) return;
+        try{ if(typeof exExigeTempo === 'function' && exExigeTempo(e.id)) return; }catch(err){}
+        const r = regiao(e); if(!r || vistos.has(r)) return;
+        vistos.add(r);
+        linhas.push(MT36Q.texto(esc(e.name), ultimaCarga(e.id)));
+      });
+      if(!linhas.length) return '';
+      return 'Aquecimento antes das séries do treino. ' + linhas.join(' ') + ' Essas séries não são registradas e não entram na evolução de carga.';
+    }catch(e){ return ''; }
+  };
+}
+// =====================================================================
+// RC 36.3 (Etapa 5, parte I) — CALENDÁRIO do Progresso refeito.
+// Antes: um ponto por modalidade nos dias treinados; a camada da Beta 55
+// escondia a outra modalidade apagando o histórico dela durante o desenho;
+// tocar num dia abria só a anotação. Agora (substitui renderCalendar inteiro;
+// as camadas B18 e B55 saíram das fontes):
+//  • realizado: ponto cheio na cor da modalidade (musculação, corrida, outras);
+//    importado do relógio tem miolo claro; fora do plano é "extra";
+//  • planejado: anel vazio, só nos dias que vêm (pelo plano atual) e nesta semana;
+//    dia desta semana que passou sem registro: anel tracejado "não registrado".
+//    Semanas passadas não ganham "planejado" porque o plano pode ter mudado;
+//  • filtros: Todas, Musculação, Corrida, Outras atividades;
+//  • tocar no dia mostra o detalhe embaixo: o que foi feito (registrado ou
+//    importado), o que estava planejado e a anotação do dia.
+// =====================================================================
+const MT36C = (function(){
+  const DIA = 86400000;
+  function dia0(t){ const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function diaIdx(t){ const d = new Date(t).getDay(); return d === 0 ? 7 : d; }
+  function inicioSemana(t){ const d = dia0(t); return d - (diaIdx(d) - 1) * DIA; }
+  function categoria(mk, h){ if(mk === 'lift') return 'lift'; const a = h.activity || 'corrida'; return a === 'corrida' ? 'run' : 'outras'; }
+  // o = { ano, mes, agora, lift:{history, workouts, inicio}, run:{...}, skips:[{at,module,k}] , filtro }
+  function mes(o){
+    const agora = o.agora || Date.now(), hoje = dia0(agora), semIni = inicioSemana(agora);
+    const dias = {};
+    const pega = t => (dias[t] = dias[t] || { t, feitos:[], planejados:[] });
+    ['lift', 'run'].forEach(mk => {
+      const M = o[mk]; if(!M) return;
+      (M.history || []).forEach((h, idx) => {
+        if(!h || !h.at) return;
+        const d = new Date(h.at); if(d.getFullYear() !== o.ano || d.getMonth() !== o.mes) return;
+        const cat = categoria(mk, h);
+        const ws = M.workouts || [];
+        const doPlano = ws.some(w => String(w.k) === String(h.id)) && h.id !== 'ma' && !h.adicional;
+        pega(dia0(h.at)).feitos.push({ mk, idx, cat, nome: h.name || h.title || '', min: +h.duration || 0, km: +h.distance || 0,
+          imp: !!h.imp, extra: !doPlano, k: h.id });
+      });
+      const ws = M.workouts || [];
+      const ini = M.inicio ? dia0(M.inicio) : 0;
+      const ultimo = new Date(o.ano, o.mes + 1, 0).getDate();
+      for(let n = 1; n <= ultimo; n++){
+        const t = new Date(o.ano, o.mes, n).getTime();
+        if(t < ini || t < semIni) continue;              // semanas passadas: sem "planejado" (o plano pode ter mudado)
+        const w = ws.find(x => x.dayIdx === diaIdx(t)); if(!w) continue;
+        const D = pega(t);
+        const feito = D.feitos.some(f => f.mk === mk && !f.extra && String(f.k) === String(w.k)) ||
+          (t < hoje && D.feitos.some(f => f.mk === mk));
+        const pulado = (o.skips || []).some(s => s && dia0(s.at) === t && s.module === mk);
+        D.planejados.push({ mk, cat: mk === 'lift' ? 'lift' : 'run', k: w.k, nome: w.name || ('Treino ' + w.k),
+          estado: feito ? 'feito' : pulado ? 'pulado' : t > hoje ? 'previsto' : t === hoje ? 'hoje' : 'nao-registrado' });
+      }
+    });
+    const f = o.filtro || 'todas';
+    Object.values(dias).forEach(D => {
+      D.feitos = D.feitos.filter(x => f === 'todas' || x.cat === f);
+      D.planejados = D.planejados.filter(x => f === 'todas' || x.cat === f || (f === 'outras' && false));
+    });
+    return dias;
+  }
+  return { mes, dia0, diaIdx, inicioSemana, categoria };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT36C;
+if(typeof window !== 'undefined') (function(){
+  window.MT36C = MT36C;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const DSEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const COR = { lift:'var(--lift)', run:'var(--run)', outras:'var(--text-mute)' };
+  const NOME = { lift:'Musculação', run:'Corrida', outras:'Outras atividades' };
+  let filtro = 'todas', sel = null;
+  function dados(){
+    const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + (typeof calOffset === 'number' ? calOffset : 0));
+    const mod = mk => { const M = state.modules && state.modules[mk]; if(!M) return null;
+      return { history: M.history || [], workouts: (M.plan && M.plan.workouts) || [], inicio: (typeof planStartTs === 'function' ? planStartTs(M) : 0) || M.createdAt || 0 }; };
+    return { ano: base.getFullYear(), mes: base.getMonth(), dias: MT36C.mes({ ano: base.getFullYear(), mes: base.getMonth(), agora: Date.now(),
+      lift: mod('lift'), run: mod('run'), skips: state.skips || [], filtro }) };
+  }
+  function marcas(D){
+    let h = '';
+    const cats = [...new Set(D.feitos.map(f => f.cat))];
+    cats.forEach(c => { const imp = D.feitos.some(f => f.cat === c && f.imp); h += `<i class="c36-f${imp ? ' imp' : ''}" style="--c:${COR[c]}"></i>`; });
+    D.planejados.filter(p => p.estado !== 'feito').forEach(p => { h += `<i class="c36-p ${p.estado}" style="--c:${COR[p.cat]}"></i>`; });
+    return h;
+  }
+  window.renderCalendar = function(){
+    try{
+      if(!state || !state.user) return;
+      const box = $id('calendar'); if(!box) return;
+      const { ano, mes, dias } = dados();
+      const t = $id('cal-title'); if(t) t.textContent = MESES[mes] + ' ' + ano;
+      const hoje = MT36C.dia0(Date.now());
+      const primeiro = new Date(ano, mes, 1), n = new Date(ano, mes + 1, 0).getDate(), col = (primeiro.getDay() + 6) % 7;
+      const temRun = !!(state.modules && state.modules.run), temLift = !!(state.modules && state.modules.lift);
+      const filtros = [['todas', 'Todas']].concat(temLift ? [['lift', 'Musculação']] : []).concat(temRun ? [['run', 'Corrida']] : []).concat([['outras', 'Outras']]);
+      let html = `<div class="c36-filtros">${filtros.map(([k, r]) => `<button type="button" class="${filtro === k ? 'on' : ''}" onclick="mt36CalFiltro('${k}')">${r}</button>`).join('')}</div>`;
+      html += '<div class="c36-grade">' + ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map(d => `<div class="c36-wd">${d}</div>`).join('');
+      for(let i = 0; i < col; i++) html += '<div class="c36-d vazio"></div>';
+      let ativos = 0, minutos = 0;
+      for(let d = 1; d <= n; d++){
+        const ts = new Date(ano, mes, d).getTime(); const D = dias[ts] || { feitos:[], planejados:[] };
+        if(D.feitos.length){ ativos++; minutos += D.feitos.reduce((s, f) => s + f.min, 0); }
+        const cls = ['c36-d']; if(ts === hoje) cls.push('hoje'); if(ts > hoje) cls.push('futuro'); if(sel === ts) cls.push('sel'); if(D.feitos.length) cls.push('feito');
+        // anotação escrita: ponto; destaque automático do dia (recorde, conquista…): ✦ (como na Beta 18)
+        let auto = false;
+        if(!(state.dayNotes || {})[ts] && D.feitos.length) try{ auto = typeof dayAutoNotes === 'function' && dayAutoNotes(ts).some(x => !x.oculta); }catch(e){}
+        const nota = (state.dayNotes || {})[ts] ? '<em class="c36-nota" aria-hidden="true"></em>' : auto ? '<em class="c36-auto" aria-hidden="true">✦</em>' : '';
+        const aria = `${d} de ${MESES[mes].toLowerCase()}: ${D.feitos.length ? D.feitos.length + (D.feitos.length === 1 ? ' atividade' : ' atividades') : 'sem atividade'}${D.planejados.length ? ', ' + D.planejados.map(p => ({ feito:'treino do plano feito', previsto:'treino previsto', hoje:'treino de hoje', 'nao-registrado':'treino não registrado', pulado:'treino pulado' })[p.estado]).join(', ') : ''}`;
+        html += `<button type="button" class="${cls.join(' ')}" aria-label="${esc(aria)}" onclick="mt36CalDia(${ts})"><span>${d}</span><span class="c36-m">${marcas(D)}</span>${nota}</button>`;
+      }
+      html += '</div>';
+      html += `<div class="c36-resumo">${ativos ? `${ativos} ${ativos === 1 ? 'dia' : 'dias'} com atividade · ${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, '0')} min` : 'Nenhuma atividade neste mês' + (filtro !== 'todas' ? ' com este filtro' : '')}</div>`;
+      html += `<div class="c36-leg"><span><i class="c36-f" style="--c:var(--lift)"></i>Musculação</span>${temRun ? '<span><i class="c36-f" style="--c:var(--run)"></i>Corrida</span>' : ''}<span><i class="c36-f" style="--c:var(--text-mute)"></i>Outras</span><span><i class="c36-f imp" style="--c:var(--text-dim)"></i>Importada</span><span><i class="c36-p previsto" style="--c:var(--text-dim)"></i>Planejado</span><span><i class="c36-p nao-registrado" style="--c:var(--text-dim)"></i>Não registrado</span></div>`;
+      html += `<div id="c36-detalhe">${sel && new Date(sel).getMonth() === mes ? detalhe(sel, dias[sel]) : '<p class="c36-dica">Toque em um dia para ver o que foi feito e o que estava planejado.</p>'}</div>`;
+      box.innerHTML = html;
+      const leg = box.nextElementSibling; if(leg && !leg.id && /Musculação/.test(leg.textContent)) leg.style.display = 'none';
+    }catch(e){ console.log('calendário RC36:', e); }
+  };
+  function detalhe(ts, D){
+    D = D || { feitos:[], planejados:[] };
+    const d = new Date(ts);
+    const tit = DSEM[d.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()].toLowerCase();
+    const est = { feito:'feito', previsto:'previsto', hoje:'hoje', 'nao-registrado':'não registrado', pulado:'pulado' };
+    const feitos = D.feitos.map(f => `<button type="button" class="c36-it" onclick="mt36CalAbrir('${f.mk}',${f.idx})">
+        <i class="c36-f${f.imp ? ' imp' : ''}" style="--c:${COR[f.cat]}"></i><span><b>${esc(f.nome || NOME[f.cat])}</b>
+        <small>${[f.min ? Math.round(f.min) + ' min' : '', f.km ? String(Math.round(f.km * 10) / 10).replace('.', ',') + ' km' : '', f.imp ? 'importada do relógio' : 'registrada', f.extra ? 'fora do plano' : 'do plano'].filter(Boolean).join(' · ')}</small></span><em>›</em></button>`).join('');
+    const plan = D.planejados.map(p => `<div class="c36-it pl"><i class="c36-p ${p.estado}" style="--c:${COR[p.cat]}"></i><span><b>${esc(p.mk === 'lift' ? 'Treino ' + p.k : String(p.nome).split(' — ')[0])}</b><small>${NOME[p.cat]} · ${est[p.estado]}</small></span></div>`).join('');
+    const nota = (state.dayNotes || {})[ts];
+    return `<div class="c36-det"><b class="c36-det-t">${esc(tit)}</b>
+      ${feitos ? '<div class="c36-sec">Feito</div>' + feitos : '<p class="c36-dica">Nenhuma atividade registrada neste dia.</p>'}
+      ${plan ? '<div class="c36-sec">No plano</div>' + plan : ''}
+      ${nota ? `<div class="c36-sec">Anotação</div><p class="c36-dica">${esc(nota)}</p>` : ''}
+      <button type="button" class="c36-link" onclick="openDayDetail(${ts})">${nota ? 'Editar anotação' : 'Escrever anotação'}</button></div>`;
+  }
+  window.mt36CalFiltro = function(f){ filtro = f; window.renderCalendar(); };
+  window.mt36CalDia = function(ts){ sel = sel === ts ? null : ts; window.renderCalendar(); if(sel) setTimeout(() => { const el = $id('c36-detalhe'); if(el) el.scrollIntoView({ block:'nearest', behavior:'smooth' }); }, 30); };
+  window.mt36CalAbrir = function(mk, idx){
+    try{ if(state.active !== mk && typeof switchModule === 'function') switchModule(mk); }catch(e){}
+    setTimeout(() => { try{ openHistoryEntry(idx); }catch(e){ console.log('calendário (abrir):', e); } }, 60);
+  };
+  try{ renderCalendar = window.renderCalendar; }catch(e){}
+
+  // ---------- Treinos: dia do mês junto do dia da semana (SEG 21) ----------
+  function numerosDosDias(){
+    try{
+      const box = $id('sessions-chips'); if(!box) return;
+      const ini = MT36C.inicioSemana(Date.now());
+      const ws = ((state.modules[state.active] || {}).plan || {}).workouts || [];
+      [...box.querySelectorAll('.dia-chip')].forEach((c, i) => {
+        const w = ws[i]; const d = c.querySelector('.dc-dia'); if(!w || !d || d.querySelector('.dc-n')) return;
+        const n = new Date(ini + (w.dayIdx - 1) * 86400000).getDate();
+        d.insertAdjacentHTML('beforeend', ` <span class="dc-n">${n}</span>`);
+      });
+    }catch(e){}
+  }
+  if(typeof mtGancho === 'function') try{ mtGancho('renderSessions', { depois(){ numerosDosDias(); } }); }catch(e){}
+
+  if(!$id('c36-css')){
+    const s = document.createElement('style'); s.id = 'c36-css';
+    s.textContent = `
+.c36-filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.c36-filtros button{border:1px solid var(--border);background:transparent;color:var(--text-dim);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
+.c36-filtros button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700;background:color-mix(in srgb,var(--primary) 12%,transparent)}
+.c36-grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.c36-wd{text-align:center;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--text-mute);padding:2px 0 4px}
+.c36-d{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0;height:46px;padding:5px 0 0;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.c36-d.vazio{cursor:default}
+.c36-d.feito{background:var(--surface-2)}
+.c36-d.futuro>span:first-child{color:var(--text-mute)}
+.c36-d.hoje{border-color:var(--primary)}
+.c36-d.hoje>span:first-child{font-weight:800;color:var(--text-strong)}
+.c36-d.sel{background:color-mix(in srgb,var(--primary) 18%,var(--surface));border-color:var(--primary)}
+.c36-m{display:flex;gap:3px;align-items:center;justify-content:center;min-height:8px;flex-wrap:wrap;max-width:100%}
+.c36-f,.c36-p{display:inline-block;width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+.c36-f{background:var(--c)}
+.c36-f.imp{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 30%,#fff)}
+.c36-p{border:1.5px solid var(--c);background:transparent}
+.c36-p.nao-registrado{border-style:dashed;opacity:.85}
+.c36-p.pulado{opacity:.45}
+.c36-p.hoje{border-width:2px}
+.c36-nota{position:absolute;top:4px;right:5px;width:4px;height:4px;border-radius:50%;background:var(--primary)}
+.c36-auto{position:absolute;top:1px;right:4px;font-size:9px;font-style:normal;color:var(--primary)}
+.c36-resumo{font-size:12px;color:var(--text-dim);margin-top:10px}
+.c36-leg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11px;color:var(--text-mute)}
+.c36-leg span{display:inline-flex;align-items:center;gap:5px}
+.c36-det{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.c36-det-t{display:block;font-size:14px;color:var(--text-strong);margin-bottom:4px}
+.c36-sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:10px 0 4px}
+.c36-it{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;border:0;border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.c36-it.pl{cursor:default}
+.c36-it span{flex:1;min-width:0}.c36-it b{display:block;font-size:13px;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c36-it small{display:block;font-size:11.5px;color:var(--text-dim)}
+.c36-it em{font-style:normal;color:var(--text-mute)}
+.c36-dica{font-size:12.5px;color:var(--text-dim);margin:6px 0 0;line-height:1.45}
+.c36-link{background:none;border:0;padding:8px 0 0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#sessions-chips .dc-n{font-weight:600;letter-spacing:0;opacity:.85}
+`;
+    document.head.appendChild(s);
+  }
 })();
