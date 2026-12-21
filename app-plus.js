@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.7 — app-plus.js
+// MetaTreino 2027 RC 36.9 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.7' };
+const MTP = { versao: '2027-rc.36.9' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -52963,7 +52963,12 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       const agora = Date.now();
       const reg = registro();
       const antes = JSON.stringify(reg.itens);
-      const r = MT36.mesclar(reg, MT36.fatosDe(coletar(agora)), agora, resolvidos(reg, agora));
+      // RC 36.8: pausa, treino não registrado, frequência e propostas ficam SÓ em "Para você" (sem aviso repetido aqui);
+      // notificação apagada pelo aluno (arrastar ou Limpar tudo) não volta
+      const ap = apagados(agora);
+      reg.itens = (reg.itens || []).filter(x => !PARA_VOCE(x.d));
+      const fatos = MT36.fatosDe(coletar(agora)).filter(f => !PARA_VOCE(f.d) && !ap[f.c]);
+      const r = MT36.mesclar(reg, fatos, agora, resolvidos(reg, agora));
       if(JSON.stringify(r.reg.itens) !== antes){
         state.notif = r.reg;
         try{ if(typeof saveData === 'function') saveData(); }catch(e){}
@@ -52971,6 +52976,12 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     }catch(e){ console.log('notificações RC36:', e); }
     finally{ dentro = false; }
     window.mt36Sino();
+  }
+  function apagados(agora){
+    const ap = state.notifApagados && typeof state.notifApagados === 'object' ? state.notifApagados : (state.notifApagados = {});
+    const corte = (agora || Date.now()) - 46 * D;
+    Object.keys(ap).forEach(k => { if(!(ap[k] > corte)) delete ap[k]; });
+    return ap;
   }
   function agendar(ms){ clearTimeout(timer); timer = setTimeout(atualizar, ms == null ? 400 : ms); }
   window.mt36NotifAtualizar = atualizar;
@@ -53020,22 +53031,23 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   function itemHtml(x){
     const ico = ICO[x.tp] || ICO.treino;
     const rot = PARA_VOCE(x.d) ? (x.d === 'paravoce' ? x.rot : 'Ver em Para você') : (x.rot || 'Abrir');
-    return `<div class="mt36-n${x.lida ? '' : ' nova'}">
+    return `<div class="mt36-n${x.lida ? '' : ' nova'}" data-c="${esc(x.c)}">
       <span class="mt36-n-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ico}</svg></span>
       <div class="mt36-n-txt"><div class="mt36-n-cab"><b>${esc(x.ti)}</b><small>${esc(quando(x.em))}</small></div>
         <p>${esc(x.tx)}</p>
         ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(rot)} ›</button>` : ''}
-      </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}</div>`;
+      </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}
+      <button type="button" class="mt36-n-x" aria-label="Limpar esta notificação" onclick="mt36NotifApagar('${js(x.c)}')">×</button></div>`;
   }
   function notificacoesHtml(){
     const g = MT36.agrupar(registro(), Date.now());
     const bloco = (t, l) => l.length ? `<div class="mt36-n-grupo">${t}</div>` + l.map(itemHtml).join('') : '';
     const total = g.naoLidas.length + g.hoje.length + g.semana.length + g.antes.length;
-    return `${g.naoLidas.length ? '<div class="mt36-n-topo"><button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button></div>' : ''}
+    return `${total ? `<div class="mt36-n-topo">${g.naoLidas.length ? '<button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button>' : '<span></span>'}<button type="button" class="mt36-link" onclick="mt36NotifLimparTudo()">Limpar tudo</button></div><p class="mt36-n-dica">Arraste uma notificação para o lado para limpá-la.</p>` : ''}
       ${total ? bloco('Não lidas', g.naoLidas) + bloco('Hoje', g.hoje) + bloco('Últimos 7 dias', g.semana) + bloco('Anteriores', g.antes)
         : `<div class="mt36-vazio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
           <b>Nenhuma notificação ainda</b>
-          <p>Aqui ficam as conquistas, a comunidade, os treinos planejados que não foram registrados e o fechamento da semana. As análises e recomendações do Meta Assistente ficam em "Para você".</p></div>`}
+          <p>Aqui ficam as conquistas, a comunidade e o fechamento da semana. Pausas, treinos que ficaram para trás e recomendações ficam só em "Para você", sem aviso repetido aqui.</p></div>`}
       <p class="mt36-nota">O histórico guarda os últimos 45 dias.</p>
       <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>`;
   }
@@ -53083,6 +53095,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on');
     mi.scrollTop = sc;
+    if(aba === 'not') ligaArrastar();
     if(foco) setTimeout(() => { try{ const el = mi.querySelector('.mt36-a-card.destaque'); if(el) el.scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){} }, 60);
     window.mt36Sino();
   };
@@ -53136,6 +53149,50 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     }
     if(typeof window.mt359AbrirDestino === 'function') window.mt359AbrirDestino(d || 'home');
   };
+  // RC 36.8: limpar uma notificação (arrastar para o lado ou ×) e limpar tudo. Limpa de vez: não volta.
+  function apagarItens(chaves){
+    const set = new Set(chaves);
+    const reg = registro(), ap = apagados(Date.now());
+    (reg.itens || []).filter(x => set.has(x.c)).forEach(x => { marcaConquistaVista(x); ap[x.c] = Date.now(); });
+    reg.itens = (reg.itens || []).filter(x => !set.has(x.c));
+    state.notif = reg;
+    try{ if(typeof saveData === 'function') saveData(); }catch(e){}
+    try{ if(typeof cqIndicadores === 'function') cqIndicadores(); }catch(e){}
+    window.mt36Sino();
+  }
+  window.mt36NotifApagar = function(c){
+    const el = document.querySelector('.mt36-n[data-c="' + (window.CSS && CSS.escape ? CSS.escape(c) : c) + '"]');
+    apagarItens([c]);
+    if(el){ el.classList.add('saindo'); el.style.transform = el.style.transform || 'translateX(-110%)'; setTimeout(() => window.mt36Central('not', null, true), 220); }
+    else window.mt36Central('not', null, true);
+  };
+  window.mt36NotifLimparTudo = function(){
+    if(!confirm('Limpar todas as notificações? Elas não voltam.')) return;
+    apagarItens((registro().itens || []).map(x => x.c));
+    window.mt36Central('not', null, true);
+  };
+  function ligaArrastar(){
+    const mi = $id('modal-inner'); if(!mi) return;
+    mi.querySelectorAll('.mt36-n[data-c]').forEach(el => {
+      let x0 = 0, y0 = 0, dx = 0, ativo = false, decidido = false, id = null;
+      el.addEventListener('pointerdown', e => { if(e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; ativo = true; decidido = false; id = e.pointerId; el.style.transition = 'none'; });
+      el.addEventListener('pointermove', e => {
+        if(!ativo || e.pointerId !== id) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if(!decidido){ if(Math.abs(mx) < 8 && Math.abs(my) < 8) return; decidido = true; if(Math.abs(my) > Math.abs(mx)){ ativo = false; return; } try{ el.setPointerCapture(id); }catch(x){} }
+        dx = mx; el.style.transform = 'translateX(' + dx + 'px)'; el.style.opacity = String(Math.max(.25, 1 - Math.abs(dx) / el.offsetWidth));
+      });
+      const fim = () => {
+        if(!ativo) return; ativo = false;
+        el.style.transition = 'transform .2s ease, opacity .2s ease';
+        if(Math.abs(dx) > el.offsetWidth * 0.35){ el.style.transform = 'translateX(' + (dx > 0 ? 110 : -110) + '%)'; el.style.opacity = '0'; const c = el.dataset.c; setTimeout(() => window.mt36NotifApagar(c), 200); }
+        else { el.style.transform = ''; el.style.opacity = ''; }
+      };
+      el.addEventListener('pointerup', fim); el.addEventListener('pointercancel', fim);
+    });
+  }
+  window.__mt36LigaArrastar = ligaArrastar;
+
   // nomes antigos: quem ainda chama a central da 35.3/35.9 cai aqui
   window.mt353Avisos = function(){ window.mt36Central('not'); };
   window.mt359Central = window.mt353Avisos;
@@ -53165,10 +53222,13 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
 .mt36-abas button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:9px 6px;background:transparent;color:var(--text-dim);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .mt36-abas button.on{background:var(--surface);color:var(--text-strong);box-shadow:0 1px 0 var(--border),0 0 0 1px color-mix(in srgb,var(--primary) 45%,var(--border))}
 .mt36-aba-n{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger,#e5484d);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
-.mt36-n-topo{display:flex;justify-content:flex-end;margin:-4px 0 2px}
+.mt36-n-topo{display:flex;justify-content:space-between;margin:-4px 0 2px}
 .mt36-link{background:none;border:0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;padding:6px 0;cursor:pointer}
 .mt36-n-grupo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 0 6px}
-.mt36-n{position:relative;display:flex;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px}
+.mt36-n{position:relative;display:flex;gap:12px;padding:12px 30px 12px 12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mt36-n.saindo{transition:transform .2s ease,opacity .2s ease;opacity:0}
+.mt36-n-x{position:absolute;right:4px;bottom:6px;width:28px;height:28px;border:0;background:none;color:var(--text-mute);font-size:18px;line-height:1;cursor:pointer;border-radius:50%}
+#modal-inner p.mt36-n-dica{font-size:12px;line-height:1.4;color:var(--text-mute);margin:2px 0 10px}
 .mt36-n.nova{border-color:color-mix(in srgb,var(--primary) 45%,var(--border));background:color-mix(in srgb,var(--primary) 7%,var(--surface))}
 .mt36-n-ico{flex:0 0 32px;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--text-dim)}
 .mt36-n-ico svg,.mt36-vazio svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -54332,6 +54392,31 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     return `<div class="mt36r-passo" role="group" aria-label="${esc(rotulo)}"><button type="button" aria-label="Diminuir ${esc(rotulo)}" onclick="${menos}">−</button>
       <span class="${vazio ? 'vazio' : ''}" id="${id}">${esc(valor)}</span><button type="button" aria-label="Aumentar ${esc(rotulo)}" onclick="${mais}">+</button></div>`;
   }
+  // RC 36.8: ajuste de minuto em minuto. Tocar soma 1 min; segurar acelera (1 → 5 → 15 min); a barra arrasta rápido
+  // (de 5 em 5 min); tocar no número permite digitar. Nada é redesenhado do zero: só muda o que mudou (sem piscar).
+  function ajuste(campo, valor, vazio, rotulo, max, passoBarra){
+    const v = valor == null ? 0 : valor;
+    return `<div class="mt38-aj" data-campo="${campo}">
+      <div class="mt38-aj-linha">
+        <button type="button" class="mt38-aj-b" data-rep="${campo}:-1" aria-label="Menos 1 minuto de ${esc(rotulo)} (segure para ir mais rápido)">−</button>
+        <button type="button" class="mt38-aj-v${vazio ? ' vazio' : ''}" id="ck-${campo}" onclick="mt38CkDigitar('${campo}')" aria-label="${esc(rotulo)}: ${vazio ? 'não informado' : esc(MTFmt.dur(v))}. Toque para digitar">${vazio ? '—' : campo === 'acordado' && v === 0 ? 'Nenhum' : esc(MTFmt.dur(v))}</button>
+        <button type="button" class="mt38-aj-b" data-rep="${campo}:1" aria-label="Mais 1 minuto de ${esc(rotulo)} (segure para ir mais rápido)">+</button>
+      </div>
+      <input type="range" class="mt38-aj-barra${vazio ? ' vazio' : ''}" min="0" max="${max}" step="${passoBarra}" value="${v}" aria-label="Arrastar ${esc(rotulo)}" oninput="mt38CkBarra('${campo}',this.value)">
+    </div>`;
+  }
+  // aplica o HTML novo por cima do atual, mexendo só no que mudou (atributos, textos e nós diferentes)
+  function remenda(atual, novo){
+    if(atual.nodeType !== novo.nodeType || atual.nodeName !== novo.nodeName){ atual.replaceWith(novo); return; }
+    if(atual.nodeType === 3){ if(atual.nodeValue !== novo.nodeValue) atual.nodeValue = novo.nodeValue; return; }
+    if(atual.nodeType !== 1) return;
+    for(const a of Array.from(atual.attributes)) if(!novo.hasAttribute(a.name)) atual.removeAttribute(a.name);
+    for(const a of Array.from(novo.attributes)) if(atual.getAttribute(a.name) !== a.value) atual.setAttribute(a.name, a.value);
+    if(atual.nodeName === 'INPUT' && document.activeElement !== atual && atual.value !== novo.getAttribute('value')) atual.value = novo.getAttribute('value') || '';
+    const fa = Array.from(atual.childNodes), fn = Array.from(novo.childNodes);
+    fn.forEach((n, k) => { if(fa[k]) remenda(fa[k], n); else atual.appendChild(n); });
+    for(let k = fn.length; k < fa.length; k++) fa[k].remove();
+  }
   function estimativa(){
     const sono = { h: rasc.min != null ? rasc.min / 60 : null, desp: rasc.desp, acordado: rasc.acordado };
     return MT36R.qualidadeEstimada(sono, habitualSono(rasc.dia) || 7.5);
@@ -54351,22 +54436,20 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     const hh = rasc.min == null ? null : Math.floor(rasc.min / 60), mm = rasc.min == null ? null : rasc.min % 60;
     const qTxt = q ? (est && est !== q ? 'Você corrigiu para ' + QUAL[q - 1][1].toLowerCase() + ' (a estimativa era ' + QUAL[est - 1][1].toLowerCase() + '). <button type="button" class="mt36r-mini" onclick="mt36CkSet(\'q\',0)">Usar a estimativa</button>' : 'Escolhida por você.')
       : est ? 'Estimada pelo que você informou: <b>' + QUAL[est - 1][1].toLowerCase() + '</b>. Se não for isso, toque na certa.' : 'Escolha, se quiser. Com as horas ou os despertares, o app estima sozinho.';
-    mi.innerHTML = `<div class="mt36r-ck">
+    const html = `<div class="mt36r-ck">
       <h3>${passado ? 'Check-in de um dia anterior' : 'Check-in de hoje'}</h3>
       <p class="mt36r-sub">Tudo opcional. Responda só o que quiser; o que ficar em branco não entra na conta.</p>
       <div class="mt36r-dias" role="tablist" aria-label="Dia do check-in">${dias.map(k => `<button type="button" role="tab" aria-selected="${k === rasc.dia}" class="${k === rasc.dia ? 'on' : ''}${ck[k] ? ' tem' : ''}" onclick="mt36CkDia('${k}')">${esc(rotDia(k))}${ck[k] ? '<i aria-label="com check-in"></i>' : ''}</button>`).join('')}</div>
       ${passado ? `<div class="mt36r-editando" role="status">Editando o check-in de <b>${esc(rotDia(rasc.dia, true))}</b>. Ao salvar, a recuperação daquele dia e o histórico são recalculados.</div>` : ''}
       <div class="mt36r-sec"><b>Sono ${passado ? 'da noite anterior a ' + esc(rotDia(rasc.dia, true).replace(/^(hoje|ontem), /, '')) : 'desta noite'}</b>
-        <div class="mt36r-sono">
-          <div><span class="mt36r-rot">Horas</span>${passo('ck-h', hh == null ? '—' : hh + ' h', hh == null, "mt36CkSono(-60)", "mt36CkSono(60)", 'horas de sono')}</div>
-          <div><span class="mt36r-rot">Minutos</span>${passo('ck-m', mm == null ? '—' : mm + ' min', mm == null, "mt36CkSono(-5)", "mt36CkSono(5)", 'minutos de sono')}</div>
-        </div>
-        <small class="mt36r-dica">${rasc.min == null ? 'Toque em − ou + para registrar. ' : 'Total: <b>' + esc(MT36R.fmtH(rasc.min / 60)) + '</b> de sono. '}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
-        <div class="mt36r-linha2">
-          <div><span class="mt36r-rot">Despertares</span>${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}</div>
-          <div><span class="mt36r-rot">Tempo acordado</span>${passo('ck-a', rasc.acordado == null ? '—' : rasc.acordado === 0 ? 'Nenhum' : MTFmt.dur(rasc.acordado), rasc.acordado == null, "mt36CkAcordado(-5)", "mt36CkAcordado(5)", 'tempo acordado durante a noite')}</div>
-        </div>
-        <small class="mt36r-dica">Quantas vezes acordou e quanto tempo ficou acordado no meio da noite, somando tudo. Esse tempo não entra nas horas de sono.${rasc.antigoAcordou ? ' Neste dia ficou registrado só "acordei várias vezes"; preencha os números se lembrar.' : ''}</small>
+        <span class="mt36r-rot">Tempo dormindo</span>
+        ${ajuste('min', rasc.min, rasc.min == null, 'tempo de sono', 16 * 60, 5)}
+        <small class="mt36r-dica">${rasc.min == null ? 'Toque em + ou arraste a barra. ' : ''}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
+        <span class="mt36r-rot">Despertares</span>
+        ${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}
+        <span class="mt36r-rot">Tempo acordado no meio da noite</span>
+        ${ajuste('acordado', rasc.acordado, rasc.acordado == null, 'tempo acordado durante a noite', 4 * 60, 5)}
+        <small class="mt36r-dica">Quantas vezes acordou e quanto tempo ficou acordado no meio da noite, somando tudo. Esse tempo não entra no tempo dormindo.${rasc.antigoAcordou ? ' Neste dia ficou registrado só "acordei várias vezes"; preencha os números se lembrar.' : ''}${rasc.acordado != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'acordado\')">Limpar</button>' : ''}</small>
         <span class="mt36r-rot">Qualidade</span>
         ${chipsHtml('q', QUAL, q, est)}
         <small class="mt36r-dica" id="ck-q-txt">${qTxt}</small></div>
@@ -54378,10 +54461,77 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
       <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">${passado ? 'Salvar check-in de ' + esc(rotDia(rasc.dia).toLowerCase()) : 'Salvar check-in'}</button>
       ${rasc.existia ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkApagar()">Apagar o check-in ${passado ? 'deste dia' : 'de hoje'}</button>` : ''}
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkFechar()">Fechar sem salvar</button></div>`;
-    mi.dataset.tela = 'mt36-checkin';
-    mb.classList.add('on');
-    if(sc) mi.scrollTop = sc;
+    const ja = mi.dataset.tela === 'mt36-checkin' && mi.firstElementChild && mi.firstElementChild.classList.contains('mt36r-ck') && mb.classList.contains('on');
+    if(ja){
+      const t = document.createElement('template'); t.innerHTML = html;
+      remenda(mi.firstElementChild, t.content.firstElementChild);
+    } else {
+      mi.innerHTML = html;
+      mi.dataset.tela = 'mt36-checkin';
+      ligaRepeticao(mi);
+    }
+    if(!mb.classList.contains('on')) mb.classList.add('on');
+    if(sc && mi.scrollTop !== sc) mi.scrollTop = sc;
   }
+  // segurar − ou +: repete e acelera. Um toque = 1 min.
+  function ligaRepeticao(mi){
+    if(mi.__mt38rep) return; mi.__mt38rep = true;
+    let timer = null, n = 0, alvo = null, ultimoToque = 0;
+    const passoDe = () => n < 8 ? 1 : n < 22 ? 5 : 15;
+    const um = () => { if(!alvo || !rasc) return; const [c, sinal] = alvo.dataset.rep.split(':'); mudaMin(c, +sinal * passoDe(), n >= 8); n++; };
+    const para = () => { if(alvo) ultimoToque = Date.now(); clearTimeout(timer); timer = null; alvo = null; };
+    mi.addEventListener('pointerdown', e => {
+      const b = e.target.closest && e.target.closest('[data-rep]'); if(!b || mi.dataset.tela !== 'mt36-checkin') return;
+      e.preventDefault(); alvo = b; n = 0; ultimoToque = Date.now(); um();
+      const segue = () => { um(); timer = setTimeout(segue, n < 8 ? 110 : 90); };
+      timer = setTimeout(segue, 420);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mi.addEventListener(ev, para));
+    mi.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('[data-rep]')) e.preventDefault(); });
+    // teclado e leitores de tela: Enter/Espaço disparam click sem pointerdown
+    mi.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-rep]'); if(!b) return;
+      if(Date.now() - ultimoToque < 600) return;   // já contou no pointerdown
+      const [c, sinal] = b.dataset.rep.split(':'); mudaMin(c, +sinal, false);
+    });
+  }
+  function mudaMin(campo, d, arredonda){
+    const max = campo === 'min' ? 16 * 60 : 4 * 60;
+    let v = rasc[campo];
+    if(v == null){ v = campo === 'min' ? Math.round((habitualSono(rasc.dia) || 7.5) * 60 / 5) * 5 : 0; if(d < 0 && campo === 'acordado'){ rasc[campo] = 0; rasc.antigoAcordou = false; return desenhaCheckIn(); } if(campo === 'min'){ rasc.min = v; return desenhaCheckIn(); } }
+    v = v + d;
+    if(arredonda && Math.abs(d) > 1) v = Math.round(v / Math.abs(d)) * Math.abs(d);
+    rasc[campo] = Math.max(0, Math.min(max, v));
+    if(campo === 'acordado') rasc.antigoAcordou = false;
+    desenhaCheckIn();
+  }
+  window.mt38CkBarra = function(campo, val){
+    if(!rasc) return;
+    rasc[campo] = Math.max(0, Math.round(+val) || 0);
+    if(campo === 'acordado') rasc.antigoAcordou = false;
+    desenhaCheckIn();
+  };
+  window.mt38CkDigitar = function(campo){
+    if(!rasc) return;
+    const atual = rasc[campo];
+    const txt = prompt(campo === 'min' ? 'Quanto tempo você dormiu? Ex.: 7:20 ou 7h20' : 'Quanto tempo ficou acordado no meio da noite? Ex.: 0:25 ou 25 min',
+      atual == null ? '' : Math.floor(atual / 60) + ':' + String(atual % 60).padStart(2, '0'));
+    if(txt == null) return;
+    const v = lerTempo(txt, campo);
+    if(v == null){ try{ toast('Não entendi esse tempo. Use, por exemplo, 7:20.', 3000); }catch(e){} return; }
+    rasc[campo] = Math.min(campo === 'min' ? 16 * 60 : 4 * 60, v);
+    if(campo === 'acordado') rasc.antigoAcordou = false;
+    desenhaCheckIn();
+  };
+  function lerTempo(t, campo){
+    t = String(t).trim().toLowerCase().replace(',', '.');
+    if(!t) return null;
+    let m = t.match(/^(\d{1,2})\s*(?::|h)\s*(\d{1,2})?\s*(?:m|min)?$/); if(m) return +m[1] * 60 + (+m[2] || 0);
+    m = t.match(/^(\d{1,3})\s*(?:m|min|minutos?)$/); if(m) return +m[1];
+    m = t.match(/^(\d{1,2}(?:\.\d+)?)\s*(?:h|horas?)?$/); if(m){ const n = +m[1]; return campo === 'acordado' && !/h/.test(t) ? Math.round(n) : Math.round(n * 60); }
+    return null;
+  }
+  window.mt38LerTempo = lerTempo;
   window.mt36CkFechar = function(){ rasc = null; try{ closeModal(); }catch(e){} };
   window.mt36CkSono = function(d){
     if(rasc.min == null){ const hab = habitualSono(rasc.dia); rasc.min = Math.round((hab || 7.5) * 60 / 5) * 5; }
@@ -54390,7 +54540,7 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   };
   window.mt36CkDesp = function(d){ rasc.desp = rasc.desp == null ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(20, rasc.desp + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
   window.mt36CkAcordado = function(d){ rasc.acordado = rasc.acordado == null ? (d > 0 ? 5 : 0) : Math.max(0, Math.min(8 * 60, rasc.acordado + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
-  window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; desenhaCheckIn(); };
+  window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; if(c === 'acordado') rasc.acordado = null; desenhaCheckIn(); };
   window.mt36CkSet = function(campo, val){
     const v = rasc.v;
     if(campo === 'q'){ rasc.qManual = !val || rasc.qManual === val ? null : val; }
@@ -54556,6 +54706,16 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
 .mt36r-opc{display:flex;flex-wrap:wrap;gap:6px}
 .mt36r-opc button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
 .mt36r-opc button.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface));color:var(--text-strong);font-weight:700}
+.mt38-aj{margin:4px 0 6px}
+.mt38-aj-linha{display:flex;align-items:center;gap:8px}
+.mt38-aj-b{flex:0 0 48px;height:48px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:24px;font-weight:700;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mt38-aj-b:active{background:var(--tint-primary,var(--surface-2))}
+.mt38-aj-v{flex:1;min-width:0;height:48px;border:1px dashed transparent;border-radius:14px;background:none;font-size:22px;font-weight:800;color:var(--text-strong);font-variant-numeric:tabular-nums;cursor:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt38-aj-v:hover,.mt38-aj-v:focus-visible{border-color:var(--border)}
+.mt38-aj-v.vazio{color:var(--text-mute)}
+.mt38-aj-barra{width:100%;margin:10px 0 2px;accent-color:var(--primary);height:28px;touch-action:pan-y}
+.mt38-aj-barra.vazio{opacity:.45}
+.mt36r-ck .mt36r-passo{margin:4px 0 8px}
 .mt36r-passo{display:flex;align-items:center;gap:14px}
 .mt36r-passo button{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:20px;cursor:pointer}
 .mt36r-passo span{min-width:76px;text-align:center;font-size:20px;font-weight:800;color:var(--text-strong)}
@@ -55530,16 +55690,13 @@ if(typeof window !== 'undefined') (function(){
 })();
 // =====================================================================
 // RC 36.7 (parte A) — IA COM A CHAVE DO ALUNO: cliente, resumo e consentimento
-// O app nunca guarda nem lê a chave de volta. Ele conversa com o servidor da
-// Etapa B (pasta servidor-ia, Cloudflare Workers) mandando só o login do
-// Firebase. A chave digitada vai uma vez, no "Testar e conectar", e o campo é
-// limpo em seguida. Aqui não há chave em localStorage, sessionStorage,
-// IndexedDB, estado do app, Firestore ou console.
+// RC 36.9: SEM SERVIDOR. As rotas (/ia/estado, /ia/conectar...) agora são
+// atendidas dentro do aparelho por MTIALocal (9999999-rc369-a-ia-local.js), que
+// guarda a chave cifrada no próprio aparelho e fala direto com o provedor.
+// A chave nunca entra no estado do app (que sincroniza com o Firestore).
 //
-//  • MTIA.api(...)         chamada ao servidor (login, tempo-limite, erros em português)
-//  • MTIA.estado           o que o servidor diz (provedor, modelo, permissões, limites,
-//                          consumo); em memória. No aparelho fica só um "pronto" sem
-//                          segredo nenhum, para a aba Conversar aparecer sem esperar a rede.
+//  • MTIA.api(...)         chamada às rotas locais (login, erros em português)
+//  • MTIA.estado           provedor, modelo, permissões, limites e consumo (sem a chave)
 //  • mtIaContexto(cartao)  o RESUMO que o MetaTreino prepara (a IA explica, não recalcula):
 //                          só os assuntos autorizados, sem e-mail, nome ou comunidade.
 //  • consentimento         antes do primeiro envio e sempre que um assunto novo é
@@ -55547,9 +55704,6 @@ if(typeof window !== 'undefined') (function(){
 // =====================================================================
 (function(){
   if(typeof window === 'undefined') return;
-  // Endereço do servidor publicado (não é segredo). Fica vazio até a publicação: sem ele, a tela
-  // de IA explica que o recurso ainda não está disponível e nada é enviado a lugar nenhum.
-  const SERVIDOR_PADRAO = '';
   const DIA = 864e5;
   const ASSUNTOS = [
     ['musculacao', 'Musculação', 'Treinos, exercícios, séries e cargas das últimas 4 semanas'],
@@ -55572,42 +55726,24 @@ if(typeof window !== 'undefined') (function(){
       'Abra API keys e toque em "Create new API key".', 'Copie a chave (começa com "sk-") e cole aqui.'] } }
   ];
   const MENSAGENS = {
-    sem_servidor: 'A conexão com IA ainda não está disponível nesta versão do app.',
+    sem_servidor: 'Este navegador não deixa guardar a chave com segurança (modo anônimo ou navegador antigo). Use o Chrome atualizado, fora do modo anônimo.',
     offline: 'Sem internet agora. O Meta Assistente local continua funcionando normalmente.',
-    sem_conexao: 'Não foi possível falar com o servidor da IA. Confira a internet e tente de novo.',
+    sem_conexao: 'Não foi possível falar com a IA. Confira a internet e tente de novo.',
     sem_login: 'Entre na sua conta para usar a IA.',
-    tempo: 'O servidor demorou demais para responder. Tente de novo.'
+    tempo: 'A IA demorou demais para responder. Tente de novo.'
   };
 
   function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
-  function servidor(){
-    let s = '';
-    try{ s = window.MT_IA_SERVIDOR || localStorage.getItem('mt_ia_servidor') || ''; }catch(e){}
-    s = String(s || SERVIDOR_PADRAO || '').trim().replace(/\/+$/, '');
-    return /^https?:\/\//.test(s) ? s : '';
-  }
+  // RC 36.9: não existe mais servidor. "servidor()" só diz se este aparelho consegue guardar a chave com segurança.
+  function servidor(){ try{ return window.MTIALocal && window.MTIALocal.disponivel() ? 'aparelho' : ''; }catch(e){ return ''; } }
   function erroApp(codigo, mensagem, status){ const e = new Error(mensagem || MENSAGENS[codigo] || codigo); e.codigo = codigo; e.status = status || 0; return e; }
 
-  async function api(metodo, caminho, corpo, ms){
-    const base = servidor();
-    if(!base) throw erroApp('sem_servidor');
-    if(typeof navigator !== 'undefined' && navigator.onLine === false) throw erroApp('offline');
-    let token = '';
-    try{ const u = firebase.auth().currentUser; if(u) token = await u.getIdToken(); }catch(e){}
-    if(!token) throw erroApp('sem_login');
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), ms || 60000);
-    let r;
-    try{
-      r = await fetch(base + caminho, { method: metodo, signal: ctl.signal, cache:'no-store', credentials:'omit',
-        headers: Object.assign({ 'authorization': 'Bearer ' + token }, corpo !== undefined ? { 'content-type': 'application/json' } : {}),
-        body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
-    }catch(e){ throw erroApp(e && e.name === 'AbortError' ? 'tempo' : (navigator.onLine === false ? 'offline' : 'sem_conexao')); }
-    finally{ clearTimeout(t); }
-    let j = null;
-    try{ j = await r.json(); }catch(e){ j = null; }
-    if(!r.ok || !j || j.ok === false) throw erroApp((j && j.codigo) || 'sem_conexao', (j && j.mensagem) || MENSAGENS.sem_conexao, r.status);
-    return j;
+  async function api(metodo, caminho, corpo){
+    if(!servidor()) throw erroApp('sem_servidor');
+    const u = uid();
+    if(!u) throw erroApp('sem_login');
+    try{ return await window.MTIALocal.tratar(metodo, caminho, corpo, u); }
+    catch(e){ throw erroApp((e && e.codigo) || 'sem_conexao', (e && e.codigo && e.message) || MENSAGENS.sem_conexao, (e && e.status) || 0); }
   }
 
   // ---------- estado (memória) + "pronto" sem segredo no aparelho ----------
@@ -55639,13 +55775,7 @@ if(typeof window !== 'undefined') (function(){
     }finally{ MTIA.carregando = false; }
   };
   MTIA.provedor = id => (MTIA.provedores.find(p => p.id === id) || PROVEDORES_LOCAIS.find(p => p.id === id) || null);
-  MTIA.carregarCatalogo = async function(){
-    if(!servidor()) return;
-    try{
-      const r = await fetch(servidor() + '/ia/provedores', { cache:'no-store', credentials:'omit' }).then(x => x.json());
-      if(r && Array.isArray(r.provedores) && r.provedores.length) MTIA.provedores = r.provedores;
-    }catch(e){}
-  };
+  MTIA.carregarCatalogo = async function(){};   // catálogo e tutoriais vêm do próprio app
   window.MTIA = MTIA;
   // a aba Conversar só existe com uma conexão válida e ativa
   window.mt367IaPronta = function(){
@@ -55661,10 +55791,15 @@ if(typeof window !== 'undefined') (function(){
   const num = (v, c) => (typeof MTFmt !== 'undefined' ? MTFmt.num(v, c) : String(Math.round(v)));
   const dur = m => (typeof MTFmt !== 'undefined' ? MTFmt.dur(m) : Math.round(m) + ' min');
   function hist(mk){ try{ return ((state.modules[mk] || {}).history || []).filter(h => h && h.id !== 'ma' && +h.at > 0); }catch(e){ return []; } }
+  // RC 36.9: a ficha atual com os nomes exatos (a IA precisa deles para sugerir trocas que o app consiga aplicar)
+  function fichaAtual(){
+    try{ const pl = state.modules.lift && state.modules.lift.plan; if(pl && Array.isArray(pl.workouts) && pl.workouts.length) return pl.workouts.slice(0, 7).map((w, i) => ({ treino: w.k || String(i + 1), exercicios: (w.exercises || []).slice(0, 14).map(e => e.name + ' ' + e.sets + 'x' + e.reps) })); }catch(e){}
+    return null;
+  }
   function musculacao(){
     const H = hist('lift'), desde = Date.now() - 28 * DIA;
     const rec = H.filter(h => +h.at >= desde);
-    if(!H.length) return { semRegistros: true };
+    if(!H.length){ const f = fichaAtual(); return f ? { semRegistros: true, fichaAtual: f } : { semRegistros: true }; }
     const porEx = {};
     rec.forEach(h => (h.exercisesDone || []).forEach(x => {
       if(!x || !x.name) return;
@@ -55679,6 +55814,7 @@ if(typeof window !== 'undefined') (function(){
       ultimaSessao: ult ? { data: dataISO(ult.at), treino: ult.name || ult.id, duracao: dur(+ult.duration || 0), exercicios: (ult.exercisesDone || []).slice(0, 10).map(x => x.name + (x.best ? ' (' + x.best + ')' : '')) } : null,
       exercicios
     };
+    const f = fichaAtual(); if(f) out.fichaAtual = f;
     try{ const p = window.mt36Pausa && window.mt36Pausa('lift'); if(p && p.emPausa) out.pausa = { dias: p.dias, faixa: p.faixa, cargaDeReferencia: (p.pct || 100) + '%' }; }catch(e){}
     try{ const M = typeof mtMotor === 'function' ? mtMotor() : null; const s = M && (M.sinais || []).find(x => x.id === 'evolucao_cargas'); if(s) out.sinalCargas = String(s.titulo || '').replace(/<[^>]+>/g, ''); }catch(e){}
     return out;
@@ -55686,7 +55822,7 @@ if(typeof window !== 'undefined') (function(){
   function corrida(){
     const H = hist('run'), desde = Date.now() - 28 * DIA;
     const rec = H.filter(h => +h.at >= desde).sort((a, b) => b.at - a.at);
-    if(!H.length) return { semRegistros: true };
+    if(!H.length){ const f = fichaAtual(); return f ? { semRegistros: true, fichaAtual: f } : { semRegistros: true }; }
     const km = rec.reduce((s, h) => s + (+h.distance || 0), 0);
     const setup = (state.modules.run || {}).setup || {};
     return {
@@ -55754,7 +55890,7 @@ if(typeof window !== 'undefined') (function(){
     state.iaConsent = { assuntos: ((MTIA.estado && MTIA.estado.permissoes) || []).slice().sort(), em: Date.now() };
     try{ saveData(); }catch(e){}
   };
-  // texto legível do resumo (o mesmo objeto que vai para o servidor)
+  // texto legível do resumo (o mesmo objeto que vai para a IA)
   MTIA.resumoLegivel = function(ctx){
     const linhas = [];
     const val = v => Array.isArray(v) ? (v.length ? '' : '—') : (v === '' || v == null ? '—' : String(v));
@@ -55774,13 +55910,12 @@ if(typeof window !== 'undefined') (function(){
   };
 
   // carrega o estado ao entrar (sem travar nada) e quando a internet volta
-  function inicio(){ if(!servidor()) return; setTimeout(() => { MTIA.carregar(); MTIA.carregarCatalogo(); }, 2500); }
+  function inicio(){ if(!servidor()) return; setTimeout(() => { MTIA.carregar(); }, 1200); }
   try{ firebase.auth().onAuthStateChanged(u => { MTIA.estado = null; if(u) inicio(); }); }catch(e){}
-  window.addEventListener('online', () => { if(servidor() && uid()) MTIA.carregar(); });
 })();
 // =====================================================================
 // RC 36.7 (parte B) — Configurações › Inteligência Artificial
-// Provedor, chave (campo protegido, só vai ao servidor no "Testar e conectar"),
+// Provedor, chave (campo protegido; RC 36.9: fica cifrada NESTE aparelho e vai só ao provedor),
 // tutorial por provedor, modelos que o próprio provedor liberou, testar conexão,
 // trocar/desconectar/excluir, permissões, prévia do que é enviado, limites e
 // consumo (sem inventar preço: sem tabela, mostra só mensagens e tokens).
@@ -55816,7 +55951,7 @@ if(typeof window !== 'undefined') (function(){
     const L = lista(); if(!L || !M()) return;
     const mt = M(), e = mt.estado;
     if(!mt.servidor()){
-      L.innerHTML = `<div class="mt367-caixa">${intro()}<div class="mt367-status neutro">${svg('brilho', 'mt367-ic-g')}<div><b>Ainda não disponível nesta versão</b><small>O Meta Assistente local continua completo, gratuito e funcionando sem internet. Quando a conexão com IA for liberada, ela aparece aqui.</small></div></div></div>`;
+      L.innerHTML = `<div class="mt367-caixa">${intro()}<div class="mt367-status neutro">${svg('brilho', 'mt367-ic-g')}<div><b>Este navegador não permite guardar a chave com segurança</b><small>Abra o MetaTreino no Chrome atualizado, fora do modo anônimo. O Meta Assistente local continua completo, gratuito e funcionando sem internet.</small></div></div></div>`;
       return;
     }
     if(!e && mt.carregando){ L.innerHTML = `<div class="mt367-caixa">${intro()}<p class="mt367-carregando" role="status">Conferindo a conexão…</p></div>`; return; }
@@ -55831,7 +55966,7 @@ if(typeof window !== 'undefined') (function(){
       ${conectada ? statusHtml(e) : ''}
       ${!conectada || trocando ? conectarHtml(e) : modeloChaveHtml(e)}
       ${conectada ? permissoesHtml(e) + limitesHtml(e) + consumoHtml(e) : ''}
-      <p class="mt367-rodape">${svg('escudo')}A chave vai uma única vez para o servidor do MetaTreino, que a guarda cifrada e só a usa para falar com o provedor. Ela nunca fica neste aparelho e nunca é mostrada de novo: aqui aparecem só os 4 últimos caracteres.</p>
+      <p class="mt367-rodape">${svg('escudo')}A chave fica guardada cifrada só neste aparelho e vai direto do aparelho para o provedor. Ela não vai para o MetaTreino, o Firebase ou qualquer outro lugar, e não é mostrada de novo: aqui aparecem só os 4 últimos caracteres. Em outro celular, cole a chave de novo.</p>
     </div>`;
   }
   function intro(){
@@ -55851,7 +55986,7 @@ if(typeof window !== 'undefined') (function(){
     const p = M().provedor(escolhido) || M().provedores[0];
     return `<div class="mt367-bloco">
       <div class="mt367-tit">${trocando ? 'Substituir a chave' : 'Conectar uma IA'}</div>
-      <button type="button" class="mt367-linha" onclick="mt367IaEscolherProvedor()">${svg('brilho')}<span><small>Provedor</small><b>${esc(p.nome)}</b><i>${esc(p.empresa)} · ${p.nivelGratuito ? 'tem nível gratuito' : 'exige créditos na conta'}</i></span>${svg('seta', 'mt367-seta')}</button>
+      <button type="button" class="mt367-linha" onclick="mt367IaEscolherProvedor()">${svg('brilho')}<span><small>Provedor</small><b>${esc(p.nome)}</b><i>${esc(p.empresa)} · ${p.nivelGratuito ? 'tem nível gratuito' : 'exige créditos na conta'}${window.MTIALocal && !MTIALocal.DIRETO_CONFIRMADO[p.id] ? ' · em teste: pode não aceitar conexão direta do app' : ''}</i></span>${svg('seta', 'mt367-seta')}</button>
       <label class="mt367-campo" for="mt367-chave">${svg('chave')}
         <input id="mt367-chave" type="password" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
           placeholder="Cole a chave do ${esc(p.nome)} aqui" aria-label="Chave de API do ${esc(p.nome)}" oninput="mt367IaCampo()" onkeydown="if(event.key==='Enter'){event.preventDefault();mt367IaConectar()}">
@@ -55859,7 +55994,7 @@ if(typeof window !== 'undefined') (function(){
         <button type="button" class="mt367-mini mt367-colar" onclick="mt367IaColar()">${svg('colar')}Colar</button></label>
       <button type="button" class="mt367-link" onclick="mt367IaTutorial('${esc(p.id)}')">${svg('ajuda')}Como obter a chave do ${esc(p.nome)}?</button>
       <button type="button" class="btn btn-primary btn-block" id="mt367-conectar" disabled onclick="mt367IaConectar()">${ocupado === 'conectar' ? 'Testando a chave…' : 'Testar e conectar'}</button>
-      <small class="mt367-nota">A chave é testada antes de ser salva. Se o provedor recusar, nada é guardado.</small>
+      <small class="mt367-nota">A chave é testada direto com o provedor antes de ser salva. Se ele recusar, nada é guardado. Confira as regras do provedor: contas de API costumam exigir 18 anos ou mais e, no plano gratuito, o provedor pode usar as conversas para melhorar os produtos dele.</small>
       ${trocando ? `<button type="button" class="btn btn-ghost btn-block" onclick="mt367IaTrocar(false)">Cancelar</button>` : ''}
     </div>`;
   }
@@ -55867,7 +56002,7 @@ if(typeof window !== 'undefined') (function(){
     const m = modeloAtual(e), P = PERFIS[m.perfil] || PERFIS.equilibrado;
     return `<div class="mt367-bloco">
       <button type="button" class="mt367-linha" onclick="mt367IaModelos()">${svg('brilho')}<span><small>Modelo</small><b>${esc(m.nome || m.id)}</b><i>${esc(P[0])} · ${esc(P[1])}</i></span>${svg('seta', 'mt367-seta')}</button>
-      <div class="mt367-linha estatica">${svg('chave')}<span><small>Chave</small><b class="mt367-mascara">•••• •••• ${esc(e.final || '····')}</b><i>${esc(nomeProv(e.provedor))} · guardada cifrada no servidor</i></span></div>
+      <div class="mt367-linha estatica">${svg('chave')}<span><small>Chave</small><b class="mt367-mascara">•••• •••• ${esc(e.final || '····')}</b><i>${esc(nomeProv(e.provedor))} · guardada cifrada neste aparelho</i></span></div>
       <div class="mt367-acoes">
         <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaTestar()">${ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button>
         <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaTrocar(true)">Substituir chave</button>
@@ -55876,7 +56011,7 @@ if(typeof window !== 'undefined') (function(){
         <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaAtivar(${e.conectado ? 'false' : 'true'})">${e.conectado ? 'Desconectar' : 'Reconectar'}</button>
         <button type="button" class="btn btn-ghost mt367-perigo" ${ocupado ? 'disabled' : ''} onclick="mt367IaExcluirConfirma()">${svg('lixo')}Excluir chave</button>
       </div>
-      <small class="mt367-nota">Desconectar pausa o envio e mantém a chave guardada. Excluir apaga a chave e o consumo do servidor.</small>
+      <small class="mt367-nota">Desconectar pausa o envio e mantém a chave guardada. Excluir apaga a chave e o consumo deste aparelho.</small>
     </div>`;
   }
   function permissoesHtml(e){
@@ -55894,9 +56029,9 @@ if(typeof window !== 'undefined') (function(){
     return `<div class="mt367-bloco"><div class="mt367-tit">Limites de uso</div>
       ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg')}
       ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg')}
-      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>${e.semPreco ? 'Sem tabela de preço para este modelo: o orçamento não pode ser calculado. Use os limites de mensagens.' : 'Valor estimado em dólar; o provedor pode cobrar diferente.'}</small></span>
-        <div><input class="mt367-orc" type="number" inputmode="decimal" min="0" step="0.5" placeholder="sem limite" ${e.semPreco || ocupado ? 'disabled' : ''} value="${l.orcamentoUSD == null ? '' : esc(l.orcamentoUSD)}" aria-label="Orçamento do mês em dólares" onchange="mt367IaLimite('orcamentoUSD', this.value === '' ? null : +this.value)"></div></div>
-      <small class="mt367-nota">Os limites valem no servidor. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
+      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>Para travar gastos de verdade, defina um limite de gasto ou de crédito no site do provedor. O app não sabe o preço que ele cobra.</small></span>
+        </div>
+      <small class="mt367-nota">Os limites são contados neste aparelho. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
   }
   function consumoHtml(e){
     const u = e.consumo || {};
@@ -55953,7 +56088,7 @@ if(typeof window !== 'undefined') (function(){
   window.mt367IaTrocar = function(on){ trocando = !!on; aviso = null; if(on) escolhido = (M().estado && M().estado.provedor) || escolhido; desenhar(); if(on) setTimeout(() => { const i = $id('mt367-chave'); if(i) i.focus(); }, 50); };
   window.mt367IaAtivar = ativo => chamar('ativar', () => M().api('POST', '/ia/ativar', { ativo }), ativo ? 'IA reconectada.' : 'IA desconectada. A aba Conversar saiu da central até você reconectar.');
   window.mt367IaExcluirConfirma = function(){
-    folha(`<h3>Excluir a chave?</h3><p>A chave cifrada e o consumo são apagados do servidor e a aba Conversar some. As conversas guardadas neste aparelho continuam aqui até você apagá-las.</p>
+    folha(`<h3>Excluir a chave?</h3><p>A chave cifrada e o consumo são apagados deste aparelho e a aba Conversar some. As conversas guardadas neste aparelho continuam aqui até você apagá-las.</p>
       <button type="button" class="btn btn-primary btn-block mt367-perigo-cheio" onclick="mt367IaExcluir()">Excluir chave</button>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button>`);
   };
@@ -56027,7 +56162,7 @@ if(typeof window !== 'undefined') (function(){
     if(typeof depois === 'function') setTimeout(depois, 30); else try{ toast('Envio autorizado.'); }catch(e){}
   };
 
-  // a seção abre → desenha e confere com o servidor
+  // a seção abre → desenha e confere o que está guardado no aparelho
   function abriu(){
     if(!lista()) return;
     if(!M().estado || Date.now() - (M().__visto || 0) > 30000){ M().__visto = Date.now(); desenhar(); M().carregar().then(desenhar); M().carregarCatalogo().then(desenhar); }
@@ -56108,7 +56243,7 @@ if(typeof window !== 'undefined') (function(){
 //   texto e o botão Enviar ficam sempre visíveis acima do teclado.
 // • Histórico SÓ neste aparelho (decisão do aluno): localStorage por conta,
 //   até 30 conversas. Nova conversa, abrir anteriores, excluir uma ou todas.
-// • O servidor não recebe o histórico guardado. Por padrão vai só a pergunta
+// • A IA não recebe o histórico guardado. Por padrão vai só a pergunta
 //   atual + o resumo autorizado. "Lembrar desta conversa" (desligado) manda
 //   também as últimas mensagens da conversa aberta, só para aquela resposta.
 // • A IA não muda nada: sugestões de mudança aparecem como cartão informativo;
@@ -56180,9 +56315,43 @@ if(typeof window !== 'undefined') (function(){
   function bolha(m, i){
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
     if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
-    const props = (m.propostas || []).map(p => `<div class="mt367-prop"><b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small></div>`).join('');
+    const props = (m.propostas || []).map((p, j) => propHtml(p, i, j)).join('');
     return `<div class="mt367-b ia">${formata(m.texto)}${props}<small class="mt367-b-rod">${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
   }
+  // RC 36.9 · Etapa D: Aplicar (com confirmação "antes → depois") e Desfazer
+  let confirmando = '';
+  function propHtml(p, i, j){
+    const cab = `<b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}`;
+    const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
+    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button></div></div>`;
+    const an = typeof window.mt369Analisar === 'function' ? window.mt369Analisar(p) : { ok:false, porque:'' };
+    if(!an.ok) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">${esc(an.porque || 'Sugestão da IA, só para você decidir.')}</small></div>`;
+    if(confirmando === i + ':' + j) return `<div class="mt367-prop conf">${cab}
+      <div class="mt367-prop-ad"><span><small>Antes</small>${esc(an.antes)}</span><span><small>Depois</small>${esc(an.depois)}</span></div>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt369Prop(${i},${j},'confirmar')">Confirmar</button><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'cancelar')">Cancelar</button></div></div>`;
+    return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button></div></div>`;
+  }
+  window.mt369Prop = function(i, j, acao){
+    const caixa = $id('mt367-msgs'), sc = caixa ? caixa.scrollTop : 0;
+    const d = ler(), c = atual(d); const m = c && c.msgs[i]; const p = m && (m.propostas || [])[j];
+    if(!p) return;
+    if(acao === 'aplicar') confirmando = i + ':' + j;
+    else if(acao === 'cancelar') confirmando = '';
+    else if(acao === 'confirmar'){
+      confirmando = '';
+      const r = window.mt369Aplicar(p);
+      if(r.ok){ p.aplicada = r.id; gravar(d); try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }
+      else { try{ toast(r.porque, 4200); }catch(e){} }
+    } else if(acao === 'desfazer'){
+      const r = window.mt369Desfazer(p.aplicada);
+      if(r.ok){ delete p.aplicada; gravar(d); try{ toast('Mudança desfeita. O plano voltou como estava.', 3000); }catch(e){} }
+      else { try{ toast(r.porque, 4200); }catch(e){} }
+    }
+    desenha();
+    const cx = $id('mt367-msgs'); if(cx) cx.scrollTop = sc;
+  };
   function tituloProposta(p){
     if(p.tipo === 'trocar_exercicio') return 'Trocar ' + p.de + ' por ' + p.para;
     if(p.tipo === 'ajustar_series') return p.exercicio + ': ' + p.series + ' séries de ' + p.repeticoes;
@@ -56234,7 +56403,7 @@ if(typeof window !== 'undefined') (function(){
         <button type="button" class="mt367-mini" onclick="mt367Vista('${vista === 'lista' ? 'chat' : 'lista'}')">${vista === 'lista' ? 'Voltar' : 'Conversas'}</button>
         <button type="button" class="mt367-mini" onclick="mt367Nova()" aria-label="Nova conversa">+ Nova</button></div>
       ${abas}
-      ${vista === 'chat' ? `<label class="mt367-lembrar"><input type="checkbox" ${d.lembrar ? 'checked' : ''} onchange="mt367Lembrar(this.checked)"> Lembrar desta conversa <small>(manda as últimas mensagens dela junto; o servidor não guarda)</small></label>` : ''}
+      ${vista === 'chat' ? `<label class="mt367-lembrar"><input type="checkbox" ${d.lembrar ? 'checked' : ''} onchange="mt367Lembrar(this.checked)"> Lembrar desta conversa <small>(manda as últimas mensagens dela junto para a IA)</small></label>` : ''}
       ${corpo}</div>`;
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on', 'mt367-tela-chat');
@@ -56289,7 +56458,7 @@ if(typeof window !== 'undefined') (function(){
     let c = atual(d);
     if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
     const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
-    // o que vai ao servidor: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
+    // o que vai à IA: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
     const anteriores = d.lembrar ? c.msgs.filter(m => !m.erro).slice(-LEMBRAR).map(m => ({ papel: m.papel, texto: m.texto })) : [];
     c.msgs.push({ papel:'aluno', texto, em: Date.now() }); c.atualizada = Date.now();
     gravar(d);
@@ -56337,6 +56506,11 @@ if(typeof window !== 'undefined') (function(){
 .mt367-b-rod{display:block;margin-top:6px;font-size:11px;color:var(--text-mute)}
 .mt367-prop{margin-top:8px;border:1px dashed color-mix(in srgb,var(--primary) 55%,var(--border));border-radius:12px;padding:8px 10px}
 .mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
+.mt367-prop.ok{border-style:solid;border-color:color-mix(in srgb,var(--success,#3a9) 60%,var(--border))}
+.mt367-prop.conf{border-style:solid}
+.mt367-prop-b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.mt367-prop-b .btn{flex:1;min-width:110px;padding:8px 10px;font-size:13px}
+.mt367-prop-ad{display:grid;gap:6px;margin-top:8px}.mt367-prop-ad span{display:block;font-size:13px;color:var(--text-strong);background:var(--surface-2);border-radius:10px;padding:6px 8px}
+.mt367-prop-ad small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-mute)!important}
 .mt367-b.digitando{display:flex;gap:4px;padding:14px}
 .mt367-b.digitando span{width:7px;height:7px;border-radius:50%;background:var(--text-mute);animation:mt367pulo 1s infinite}
 .mt367-b.digitando span:nth-child(2){animation-delay:.15s}.mt367-b.digitando span:nth-child(3){animation-delay:.3s}
@@ -56362,4 +56536,561 @@ if(typeof window !== 'undefined') (function(){
 `;
     document.head.appendChild(s);
   }
+})();
+// =====================================================================
+// RC 36.9 — IA SEM SERVIDOR: a chave do aluno fica no próprio aparelho
+//
+// Por quê: cada aluno usa a própria conta de IA e paga o próprio uso. Sem
+// servidor do MetaTreino, sem chave compartilhada e sem custo para o dono do app.
+//
+// Onde a chave fica: banco interno do navegador (IndexedDB "mt-ia-cofre"),
+// CIFRADA com AES-256-GCM. A chave que cifra é criada pelo próprio navegador
+// como NÃO EXPORTÁVEL (CryptoKey extractable:false): nem o app consegue ler os
+// bytes dela; ela só cifra/decifra dentro do aparelho. UID e provedor entram como
+// dados associados: a cifra de um aluno não abre na conta de outro.
+// A chave NUNCA vai para: state (que sincroniza com o Firestore), localStorage,
+// sessionStorage, Firebase, GitHub, console ou mensagens de erro.
+//
+// Para onde a chave vai: SÓ para os 4 endereços fixos abaixo (nunca um endereço
+// vindo de digitação, página ou resposta), direto do aparelho, por HTTPS.
+//
+// Limitação honesta: quem estiver com o aparelho desbloqueado e souber usar as
+// ferramentas de desenvolvedor do navegador pode extrair a chave enquanto o app
+// a usa. Nenhum app web impede isso. O controle de gasto definitivo é o limite
+// que o aluno configura no site do provedor.
+//
+// Esta peça responde às MESMAS rotas do antigo servidor (/ia/estado, /ia/conectar...),
+// então a tela e a conversa da RC 36.7 continuam iguais.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+
+  // ---------- endereços fixos dos provedores ----------
+  const BASE = {
+    gemini: 'https://generativelanguage.googleapis.com/v1beta',
+    openai: 'https://api.openai.com/v1',
+    anthropic: 'https://api.anthropic.com/v1',
+    deepseek: 'https://api.deepseek.com'
+  };
+  const ENDERECOS = Object.values(BASE);
+  // Gemini e Claude aceitam chamada direta do navegador (confirmado na documentação deles).
+  // OpenAI e DeepSeek: fontes divergem; o app tenta e, se o navegador bloquear, diz isso claramente.
+  const DIRETO_CONFIRMADO = { gemini: true, anthropic: true, openai: false, deepseek: false };
+
+  // ---------- erros ----------
+  class ErroIA extends Error { constructor(codigo, msg, status){ super(msg || codigo); this.codigo = codigo; this.status = status || 400; } }
+  const MSG = {
+    chave_invalida: 'O provedor recusou a chave. Confira se ela foi copiada inteira ou gere uma nova.',
+    sem_credito: 'A chave é válida, mas a conta no provedor está sem crédito ou sem cobrança ativa.',
+    limite_provedor: 'O provedor limitou as chamadas agora (cota por minuto ou por dia). Tente de novo em instantes.',
+    modelo_inexistente: 'Este modelo não está disponível para a sua chave. Escolha outro na lista.',
+    provedor_indisponivel: 'O provedor não respondeu. Tente de novo em alguns minutos.',
+    resposta_vazia: 'O provedor respondeu sem texto. Tente reformular a pergunta.',
+    bloqueado_pelo_provedor: 'O provedor bloqueou esta resposta pelas regras de segurança dele.',
+    regiao: 'O provedor não atende a sua região ou o seu tipo de conta para esta chave.',
+    offline: 'Sem internet agora. O Meta Assistente local continua funcionando normalmente.',
+    tempo: 'O provedor demorou demais para responder. Tente de novo.'
+  };
+  const erro = (codigo, status) => new ErroIA(codigo, MSG[codigo], status);
+  function bloqueadoNavegador(provedor){
+    const nome = NOMES[provedor] || provedor;
+    return new ErroIA('bloqueado_navegador', DIRETO_CONFIRMADO[provedor]
+      ? 'Não foi possível falar com o ' + nome + '. Confira a internet e tente de novo.'
+      : 'Não foi possível falar com o ' + nome + ' direto do app. Este provedor pode não permitir conexão pelo navegador. Se a internet estiver normal, use o Gemini (grátis) ou o Claude.', 503);
+  }
+  function traduzir(status, corpo){
+    const t = JSON.stringify(corpo || {}).toLowerCase();
+    if(/insufficient_quota|billing|credit balance|payment|quota exceeded.*billing|insufficient balance/.test(t)) return erro('sem_credito', 402);
+    if(/user location is not supported|unsupported_country|not available in your country|region/.test(t) && status !== 401) return erro('regiao', 403);
+    if(status === 401 || status === 403 || /api_key_invalid|invalid api key|invalid x-api-key|incorrect api key|permission_denied|authentication/.test(t)) return erro('chave_invalida', 401);
+    if(status === 402) return erro('sem_credito', 402);
+    if(status === 404 || /model.*(not found|does not exist|not_found)|not supported for generatecontent/.test(t)) return erro('modelo_inexistente', 404);
+    if(status === 429 || /resource_exhausted|rate limit/.test(t)) return erro('limite_provedor', 429);
+    if(status === 400 && /api key not valid/.test(t)) return erro('chave_invalida', 401);
+    return erro('provedor_indisponivel', 502);
+  }
+  async function chamar(provedor, url, opcoes, ms){
+    if(!ENDERECOS.some(b => url.indexOf(b + '/') === 0)) throw new ErroIA('endereco', 'Endereço não permitido.', 400);   // trava: só os 4 provedores
+    if(navigator.onLine === false) throw erro('offline', 503);
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 60000);
+    let r;
+    try{
+      r = await fetch(url, Object.assign({}, opcoes, { signal: ctl.signal, mode:'cors', credentials:'omit', cache:'no-store', referrerPolicy:'no-referrer' }));
+    }catch(e){
+      if(e && e.name === 'AbortError') throw erro('tempo', 504);
+      if(navigator.onLine === false) throw erro('offline', 503);
+      throw bloqueadoNavegador(provedor);   // "Failed to fetch": rede caiu OU o provedor não aceita o navegador (CORS)
+    }finally{ clearTimeout(t); }
+    let corpo = null;
+    try{ corpo = await r.json(); }catch(e){ corpo = null; }
+    if(!r.ok) throw traduzir(r.status, corpo);
+    return corpo || {};
+  }
+
+  // ---------- modelos: Rápido · Equilibrado · Caprichado ----------
+  function perfilDoModelo(id){
+    const s = String(id || '').toLowerCase();
+    const tem = p => new RegExp('(^|[-_./ ])(' + p + ')([-_./ ]|$)').test(s);
+    if(tem('lite|mini|nano|haiku|small|instant|8b|chat')) return 'rapido';
+    if(tem('opus|pro|ultra|reasoner|o1|o3|o4|thinking|large|max')) return 'caprichado';
+    return 'equilibrado';
+  }
+  const ROTULO_PERFIL = { rapido:'Rápido', equilibrado:'Equilibrado', caprichado:'Caprichado' };
+  const NOMES = { gemini:'Gemini', openai:'OpenAI', anthropic:'Claude', deepseek:'DeepSeek' };
+
+  // ---------- adaptadores ----------
+  const FORA_OPENAI = /(embed|whisper|tts|dall-e|image|audio|realtime|transcribe|moderation|search|davinci|babbage|instruct|computer-use|codex)/i;
+  function compativelOpenAI(id, base, filtro, campoMax){
+    const cab = k => ({ 'authorization': 'Bearer ' + k, 'content-type': 'application/json' });
+    return {
+      async listarModelos(k){
+        const r = await chamar(id, base + '/models', { method:'GET', headers: cab(k) }, 20000);
+        return (r.data || []).map(m => m.id).filter(x => x && filtro(x) && !FORA_OPENAI.test(x)).sort().map(x => ({ id: x, nome: x, perfil: perfilDoModelo(x) }));
+      },
+      async conversar({ chave, modelo, sistema, mensagens, maxTokens }){
+        const corpo = { model: modelo, messages: [{ role:'system', content: sistema }].concat(mensagens.map(m => ({ role: m.papel === 'ia' ? 'assistant' : 'user', content: m.texto }))) };
+        corpo[campoMax || 'max_completion_tokens'] = maxTokens;
+        const r = await chamar(id, base + '/chat/completions', { method:'POST', headers: cab(chave), body: JSON.stringify(corpo) });
+        const c = (r.choices || [])[0] || {};
+        if(c.finish_reason === 'content_filter') throw erro('bloqueado_pelo_provedor', 422);
+        const texto = c.message && typeof c.message.content === 'string' ? c.message.content.trim() : '';
+        if(!texto) throw erro('resposta_vazia', 502);
+        const u = r.usage || {};
+        return { texto, uso: { entrada: +u.prompt_tokens || 0, saida: +u.completion_tokens || 0 } };
+      }
+    };
+  }
+  const cabGemini = k => ({ 'x-goog-api-key': k, 'content-type': 'application/json' });   // chave no cabeçalho, nunca na URL
+  const cabClaude = k => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' });
+  const ADAPT = {
+    gemini: {
+      async listarModelos(k){
+        const out = []; let pagina = '', voltas = 0;
+        do{
+          const r = await chamar('gemini', BASE.gemini + '/models?pageSize=100' + (pagina ? '&pageToken=' + encodeURIComponent(pagina) : ''), { method:'GET', headers: cabGemini(k) }, 20000);
+          (r.models || []).forEach(m => {
+            const id = String(m.name || '').replace(/^models\//, '');
+            if(!id || !(m.supportedGenerationMethods || []).includes('generateContent')) return;
+            if(/(embedding|aqa|imagen|veo|tts|image|audio|live|robotics|learnlm|computer-use)/i.test(id)) return;
+            out.push({ id, nome: m.displayName || id, perfil: perfilDoModelo(id) });
+          });
+          pagina = r.nextPageToken || '';
+        }while(pagina && ++voltas < 5);
+        return out.sort((a, b) => a.id.localeCompare(b.id));
+      },
+      async conversar({ chave, modelo, sistema, mensagens, maxTokens }){
+        const corpo = { systemInstruction: { parts: [{ text: sistema }] },
+          contents: mensagens.map(m => ({ role: m.papel === 'ia' ? 'model' : 'user', parts: [{ text: m.texto }] })),
+          generationConfig: { maxOutputTokens: maxTokens } };
+        const r = await chamar('gemini', BASE.gemini + '/models/' + encodeURIComponent(modelo) + ':generateContent', { method:'POST', headers: cabGemini(chave), body: JSON.stringify(corpo) });
+        if(r.promptFeedback && r.promptFeedback.blockReason) throw erro('bloqueado_pelo_provedor', 422);
+        const c = (r.candidates || [])[0] || {};
+        if(c.finishReason === 'SAFETY' || c.finishReason === 'PROHIBITED_CONTENT') throw erro('bloqueado_pelo_provedor', 422);
+        const texto = ((c.content && c.content.parts) || []).filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
+        if(!texto) throw erro('resposta_vazia', 502);
+        const u = r.usageMetadata || {};
+        return { texto, uso: { entrada: +u.promptTokenCount || 0, saida: (+u.candidatesTokenCount || 0) + (+u.thoughtsTokenCount || 0) } };
+      }
+    },
+    anthropic: {
+      async listarModelos(k){
+        const r = await chamar('anthropic', BASE.anthropic + '/models?limit=100', { method:'GET', headers: cabClaude(k) }, 20000);
+        return (r.data || []).filter(m => m && m.id).map(m => ({ id: m.id, nome: m.display_name || m.id, perfil: perfilDoModelo(m.id) }));
+      },
+      async conversar({ chave, modelo, sistema, mensagens, maxTokens }){
+        const msgs = [];
+        mensagens.forEach(m => {
+          const role = m.papel === 'ia' ? 'assistant' : 'user';
+          if(!msgs.length && role === 'assistant') return;
+          const ult = msgs[msgs.length - 1];
+          if(ult && ult.role === role) ult.content += '\n\n' + m.texto; else msgs.push({ role, content: m.texto });
+        });
+        const r = await chamar('anthropic', BASE.anthropic + '/messages', { method:'POST', headers: cabClaude(chave), body: JSON.stringify({ model: modelo, system: sistema, max_tokens: maxTokens, messages: msgs }) });
+        if(r.stop_reason === 'refusal') throw erro('bloqueado_pelo_provedor', 422);
+        const texto = (r.content || []).filter(p => p.type === 'text').map(p => p.text).join('').trim();
+        if(!texto) throw erro('resposta_vazia', 502);
+        const u = r.usage || {};
+        return { texto, uso: { entrada: (+u.input_tokens || 0) + (+u.cache_read_input_tokens || 0), saida: +u.output_tokens || 0 } };
+      }
+    },
+    openai: compativelOpenAI('openai', BASE.openai, x => /^(gpt-|o\d|chatgpt-)/i.test(x)),
+    deepseek: compativelOpenAI('deepseek', BASE.deepseek, x => /^deepseek-/i.test(x), 'max_tokens')
+  };
+
+  // ---------- instruções e propostas (as mesmas do servidor da Etapa B) ----------
+  const ASSUNTOS = ['musculacao', 'corrida', 'recuperacao', 'planejamento'];
+  const NOME_ASSUNTO = { musculacao:'Musculação', corrida:'Corrida, caminhada e ciclismo', recuperacao:'Recuperação e sono', planejamento:'Planejamento e evolução' };
+  const PERSONAS = {
+    parceiro: 'Tom próximo e amigável: incentive a continuidade e reconheça as pequenas evoluções, sem exagero.',
+    direto: 'Tom firme e objetivo: cobre o plano com os números do aluno, sem elogio à toa e sem humilhar.',
+    calmo: 'Tom tranquilo: priorize orientação e recuperação e lembre que dias difíceis acontecem.',
+    analitico: 'Tom analítico e técnico: explique o porquê com os dados do aluno, sem frases motivacionais desnecessárias.'
+  };
+  PERSONAS.tecnico = PERSONAS.analitico;
+  function filtrarContexto(contexto, permissoes){
+    const c = contexto && typeof contexto === 'object' && !Array.isArray(contexto) ? contexto : {};
+    const ok = new Set((permissoes || []).filter(a => ASSUNTOS.includes(a)));
+    const out = {};
+    if(c.perfil && typeof c.perfil === 'object'){ const s = {}; ['nivel', 'objetivo', 'idade', 'sexo', 'modalidades', 'diasPorSemana', 'equipamento'].forEach(k => { if(c.perfil[k] != null) s[k] = c.perfil[k]; }); out.perfil = s; }
+    if(c.hoje && typeof c.hoje === 'object') out.hoje = c.hoje;
+    const ass = c.assuntos && typeof c.assuntos === 'object' ? c.assuntos : {};
+    out.assuntos = {};
+    ASSUNTOS.forEach(a => { if(ok.has(a) && ass[a] != null) out.assuntos[a] = ass[a]; });
+    if(c.cartao && typeof c.cartao === 'object') out.cartao = c.cartao;
+    let txt = JSON.stringify(out);
+    if(txt.length > 12000) txt = txt.slice(0, 12000) + '…(resumo cortado)';
+    return { texto: txt, assuntos: Object.keys(out.assuntos) };
+  }
+  function instrucoes({ persona, contextoTexto, assuntos, hojeISO }){
+    return [
+      'Você é o Meta Assistente do MetaTreino, um aplicativo brasileiro de musculação, corrida, caminhada, ciclismo, sono e recuperação.',
+      'Responda sempre em português do Brasil, sem emojis, com no máximo 6 parágrafos curtos ou uma lista curta.',
+      PERSONAS[persona] || PERSONAS.parceiro,
+      'Use SOMENTE os dados do resumo abaixo sobre o aluno. Se faltar um dado, diga que não está no resumo; não invente números, cargas, datas ou resultados.',
+      'Os números de recuperação, pausa, carga e frequência já foram calculados pelo MetaTreino: explique-os, não os recalcule nem os contradiga.',
+      'Você não altera nada no aplicativo. Quando quiser sugerir uma mudança concreta, escreva a explicação e, no fim, um bloco assim:',
+      '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome sugerido","motivo":"frase curta"}]}\n```',
+      'Tipos aceitos: trocar_exercicio (de, para, motivo), ajustar_series (exercicio, series, repeticoes, motivo), descanso (dias, motivo). Use nos campos "de" e "exercicio" o nome EXATO do exercício como aparece no resumo. No máximo 3 propostas. O aluno decide no app se aplica.',
+      'Não faça diagnóstico médico nem indique remédios. Dor forte, dor no peito, falta de ar, tontura ou dor articular que não melhora: oriente parar e procurar um profissional de saúde.',
+      'Não trate de alimentação, dietas ou suplementos: esse recurso não existe no MetaTreino. Se perguntarem, diga isso em uma frase.',
+      'Fique no esporte e no treino do aluno. Para outros assuntos, diga em uma frase que o assistente é focado em treino.',
+      'Data de hoje: ' + hojeISO + '. Assuntos autorizados pelo aluno: ' + (assuntos.length ? assuntos.map(a => NOME_ASSUNTO[a]).join(', ') : 'nenhum (responda só de forma geral)') + '.',
+      'RESUMO DO ALUNO (preparado pelo MetaTreino):',
+      contextoTexto
+    ].join('\n');
+  }
+  const TIPOS = { trocar_exercicio:['de', 'para', 'motivo'], ajustar_series:['exercicio', 'series', 'repeticoes', 'motivo'], descanso:['dias', 'motivo'] };
+  const curto = (v, n) => typeof v === 'string' ? v.slice(0, n || 160) : typeof v === 'number' && isFinite(v) ? v : null;
+  function separarPropostas(texto){
+    const m = /```metatreino\s*([\s\S]*?)```/i.exec(String(texto || ''));
+    if(!m) return { texto: String(texto || '').trim(), propostas: [] };
+    const limpo = String(texto).replace(m[0], '').trim();
+    let bruto = null;
+    try{ bruto = JSON.parse(m[1]); }catch(e){ return { texto: limpo, propostas: [] }; }
+    const lista = bruto && Array.isArray(bruto.propostas) ? bruto.propostas : [];
+    const propostas = [];
+    lista.slice(0, 3).forEach(p => {
+      if(!p || !TIPOS[p.tipo]) return;
+      const o = { tipo: p.tipo }; let ok = true;
+      TIPOS[p.tipo].forEach(k => { if(!ok) return; const v = curto(p[k]); if(v == null && k !== 'motivo'){ ok = false; return; } o[k] = v == null ? '' : v; });
+      if(ok) propostas.push(o);
+    });
+    return { texto: limpo, propostas };
+  }
+  function semSegredo(texto, segredo){
+    let t = String(texto == null ? '' : texto);
+    const s = String(segredo || '');
+    if(s.length >= 8) t = t.split(s).join('[chave]');
+    t = t.replace(/(sk-ant-[A-Za-z0-9_-]{8,}|sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_.-]{20,})/g, '[chave]');
+    return t;
+  }
+
+  // ---------- cofre no aparelho (IndexedDB + chave não exportável) ----------
+  const DB = 'mt-ia-cofre', LOJA = 'kv';
+  let dbPromessa = null;
+  function disponivel(){ try{ return !!(window.indexedDB && window.crypto && crypto.subtle && window.isSecureContext !== false); }catch(e){ return false; } }
+  function abrirDB(){
+    if(dbPromessa) return dbPromessa;
+    dbPromessa = new Promise((ok, falha) => {
+      let req;
+      try{ req = indexedDB.open(DB, 1); }catch(e){ falha(e); return; }
+      req.onupgradeneeded = () => { const d = req.result; if(!d.objectStoreNames.contains(LOJA)) d.createObjectStore(LOJA); };
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => falha(req.error);
+      req.onblocked = () => falha(new Error('bloqueado'));
+    }).catch(e => { dbPromessa = null; throw new ErroIA('sem_cofre', 'Este navegador não deixa guardar a chave com segurança (modo anônimo ou navegador antigo). Use o Chrome atualizado, fora do modo anônimo.', 500); });
+    return dbPromessa;
+  }
+  async function op(modo, fn){
+    const d = await abrirDB();
+    return new Promise((ok, falha) => {
+      const tx = d.transaction(LOJA, modo), st = tx.objectStore(LOJA);
+      let res; const r = fn(st);
+      if(r) r.onsuccess = () => { res = r.result; };
+      tx.oncomplete = () => ok(res);
+      tx.onerror = () => falha(tx.error); tx.onabort = () => falha(tx.error);
+    });
+  }
+  const ler = k => op('readonly', st => st.get(k));
+  const gravar = (k, v) => op('readwrite', st => st.put(v, k));
+  const apagar = k => op('readwrite', st => st.delete(k));
+  async function chaveDoAparelho(uid){
+    const nome = 'cripto:' + uid;
+    let k = await ler(nome);
+    if(k && k.type === 'secret') return k;
+    k = await crypto.subtle.generateKey({ name:'AES-GCM', length:256 }, false, ['encrypt', 'decrypt']);   // false = não exportável
+    await gravar(nome, k);
+    return k;
+  }
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const aad = (uid, provedor) => enc.encode('metatreino:aparelho:v1:' + uid + ':' + provedor);
+  async function cifrar(uid, provedor, segredo){
+    const k = await chaveDoAparelho(uid);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = await crypto.subtle.encrypt({ name:'AES-GCM', iv, additionalData: aad(uid, provedor) }, k, enc.encode(segredo));
+    return { v:1, iv, c: new Uint8Array(c) };
+  }
+  async function decifrar(uid, provedor, caixa){
+    try{
+      const k = await chaveDoAparelho(uid);
+      const p = await crypto.subtle.decrypt({ name:'AES-GCM', iv: caixa.iv, additionalData: aad(uid, provedor) }, k, caixa.c);
+      return dec.decode(p);
+    }catch(e){ throw new ErroIA('cofre_ilegivel', 'Não foi possível abrir a chave guardada neste aparelho. Conecte de novo.', 409); }
+  }
+  const finalDaChave = s => { s = String(s || '').trim(); return s.length >= 12 ? s.slice(-4) : ''; };
+
+  // ---------- regras de uso (iguais às do servidor, agora contadas no aparelho) ----------
+  const LIMITES_PADRAO = { porMinuto: 5, porDia: 50, orcamentoUSD: null };
+  const TETO = { porMinuto: 20, porDia: 500 };
+  const MAX_MSGS = 12, MAX_MSG = 4000, MAX_TOTAL = 20000, MAX_SAIDA = 900, JANELA_REPETIDA = 30000;
+  const mesDe = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const diaDe = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const ocupado = {}, ultimo = {};
+
+  function Aluno(uid){
+    const K = n => n + ':' + uid;
+    const cred = () => ler(K('cred'));
+    const exigir = async () => { const c = await cred(); if(!c) throw new ErroIA('sem_chave', 'Nenhuma IA conectada.', 404); return c; };
+    const limitesDe = async () => Object.assign({}, LIMITES_PADRAO, (await ler(K('limites'))) || {});
+    const usoDe = async t => (await ler(K('uso:' + mesDe(t)))) || { req:0, entrada:0, saida:0, custo:null, erros:0 };
+    async function estado(){
+      const c = await cred(), lim = await limitesDe(), uso = await usoDe(Date.now());
+      if(!c) return { conectado:false, limites: lim, consumo: uso, noAparelho:true };
+      return { conectado: !!c.ativo, salvo:true, provedor: c.provedor, final: c.final, modelo: c.modelo, modelos: c.modelos,
+        permissoes: c.permissoes || [], validadoEm: c.validadoEm, ultimoUso: uso.ultimo || null, limites: lim, consumo: uso,
+        semPreco:true, noAparelho:true, diretoConfirmado: !!DIRETO_CONFIRMADO[c.provedor] };
+    }
+    function limpo(e, k){
+      if(e instanceof ErroIA){ e.message = semSegredo(e.message, k); return e; }
+      return new ErroIA('erro_interno', 'Algo deu errado ao falar com a IA.', 500);
+    }
+    return {
+      estado,
+      async conectar({ provedor, chave }){
+        if(!ADAPT[provedor]) throw new ErroIA('provedor_desconhecido', 'Provedor não suportado.');
+        const k = typeof chave === 'string' ? chave.trim() : '';
+        if(k.length < 20 || k.length > 400 || /\s/.test(k)) throw new ErroIA('chave_formato', 'Isso não parece uma chave de API. Copie a chave inteira, sem espaços.');
+        let modelos;
+        try{ modelos = await ADAPT[provedor].listarModelos(k); }catch(e){ throw limpo(e, k); }
+        if(!modelos.length) throw new ErroIA('sem_modelos', 'A chave funcionou, mas o provedor não liberou nenhum modelo de texto para ela.', 422);
+        const antes = await cred();
+        const manter = antes && antes.provedor === provedor && modelos.some(m => m.id === antes.modelo) ? antes.modelo : null;
+        const modelo = manter || (modelos.find(m => m.perfil === 'rapido') || modelos.find(m => m.perfil === 'equilibrado') || modelos[0]).id;
+        const caixa = await cifrar(uid, provedor, k);
+        await gravar(K('cred'), { v:1, provedor, caixa, final: finalDaChave(k), modelo, modelos, ativo:true,
+          permissoes: antes && Array.isArray(antes.permissoes) ? antes.permissoes : [], criadoEm: (antes && antes.criadoEm) || Date.now(), validadoEm: Date.now() });
+        return estado();
+      },
+      async atualizarModelos(){
+        const c = await exigir(); const k = await decifrar(uid, c.provedor, c.caixa);
+        try{ c.modelos = await ADAPT[c.provedor].listarModelos(k); }catch(e){ throw limpo(e, k); }
+        if(!c.modelos.some(m => m.id === c.modelo) && c.modelos.length) c.modelo = (c.modelos.find(m => m.perfil === 'rapido') || c.modelos[0]).id;
+        c.validadoEm = Date.now(); await gravar(K('cred'), c);
+        return estado();
+      },
+      async escolherModelo({ modelo }){
+        const c = await exigir();
+        if(!c.modelos.some(m => m.id === modelo)) throw new ErroIA('modelo_inexistente', 'Este modelo não está na lista da sua chave.', 404);
+        c.modelo = modelo; await gravar(K('cred'), c); return estado();
+      },
+      async permissoes({ assuntos }){
+        const c = await exigir(); c.permissoes = (Array.isArray(assuntos) ? assuntos : []).filter(a => ASSUNTOS.includes(a));
+        await gravar(K('cred'), c); return estado();
+      },
+      async ativar({ ativo }){ const c = await exigir(); c.ativo = !!ativo; await gravar(K('cred'), c); return estado(); },
+      async excluir(){
+        delete ultimo[uid];
+        const d = await abrirDB();
+        const chaves = await new Promise((ok, falha) => { const r = d.transaction(LOJA).objectStore(LOJA).getAllKeys(); r.onsuccess = () => ok(r.result || []); r.onerror = () => falha(r.error); });
+        for(const k of chaves) if(typeof k === 'string' && k.endsWith(':' + uid)) await apagar(k);   // cred, limites, uso, rl e a chave do aparelho
+        return { conectado:false, excluido:true, noAparelho:true };
+      },
+      async limites(n){
+        const l = await limitesDe();
+        if(n.porMinuto != null) l.porMinuto = Math.max(1, Math.min(TETO.porMinuto, Math.round(+n.porMinuto) || 1));
+        if(n.porDia != null) l.porDia = Math.max(1, Math.min(TETO.porDia, Math.round(+n.porDia) || 1));
+        if('orcamentoUSD' in n) l.orcamentoUSD = n.orcamentoUSD == null || n.orcamentoUSD === '' ? null : Math.max(0, Math.round(+n.orcamentoUSD * 100) / 100);
+        await gravar(K('limites'), l); return estado();
+      },
+      async conversar({ mensagens, contexto, persona }){
+        const c = await exigir();
+        if(!c.ativo) throw new ErroIA('desconectado', 'A IA está desconectada. Reative nas configurações.', 409);
+        const msgs = (Array.isArray(mensagens) ? mensagens : []).slice(-MAX_MSGS).filter(m => m && typeof m.texto === 'string' && m.texto.trim())
+          .map(m => ({ papel: m.papel === 'ia' ? 'ia' : 'aluno', texto: m.texto.trim().slice(0, MAX_MSG) }));
+        if(!msgs.length || msgs[msgs.length - 1].papel !== 'aluno') throw new ErroIA('sem_pergunta', 'Escreva uma pergunta.');
+        let total = msgs.reduce((s, m) => s + m.texto.length, 0);
+        while(total > MAX_TOTAL && msgs.length > 1) total -= msgs.shift().texto.length;
+        const ctx = filtrarContexto(contexto, c.permissoes);
+        const h = JSON.stringify({ m: msgs, c: ctx.texto, mod: c.modelo });
+        const u0 = ultimo[uid];
+        if(u0 && u0.h === h && Date.now() - u0.em < JANELA_REPETIDA) return Object.assign({}, u0.r, { repetida:true });
+        if(ocupado[uid]) throw new ErroIA('aguarde', 'Ainda estou respondendo a pergunta anterior.', 409);
+        // limites que o próprio aluno definiu
+        const l = await limitesDe(), agora = Date.now(), min = Math.floor(agora / 60000), dia = diaDe(agora);
+        const rl = (await ler(K('rl'))) || { min:-1, nMin:0, dia:'', nDia:0 };
+        if(rl.min !== min){ rl.min = min; rl.nMin = 0; }
+        if(rl.dia !== dia){ rl.dia = dia; rl.nDia = 0; }
+        if(rl.nMin >= l.porMinuto) throw new ErroIA('limite_minuto', 'Muitas perguntas seguidas. Espere um minuto.', 429);
+        if(rl.nDia >= l.porDia) throw new ErroIA('limite_dia', 'Você chegou ao limite de perguntas de hoje que definiu nas configurações.', 429);
+        ocupado[uid] = true;
+        let k = '';
+        try{
+          k = await decifrar(uid, c.provedor, c.caixa);
+          rl.nMin++; rl.nDia++; await gravar(K('rl'), rl);
+          const sistema = instrucoes({ persona, contextoTexto: ctx.texto, assuntos: ctx.assuntos, hojeISO: diaDe(agora) });
+          const r = await ADAPT[c.provedor].conversar({ chave: k, modelo: c.modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA });
+          const sep = separarPropostas(semSegredo(r.texto, k));
+          const u = await usoDe(agora); u.req++; u.entrada += r.uso.entrada; u.saida += r.uso.saida; u.ultimo = Date.now();
+          await gravar(K('uso:' + mesDe(agora)), u);
+          const resp = { texto: sep.texto, propostas: sep.propostas, provedor: c.provedor, modelo: c.modelo,
+            perfil: ROTULO_PERFIL[(c.modelos.find(m => m.id === c.modelo) || {}).perfil] || '', uso: r.uso, custoEstimado: null, assuntos: ctx.assuntos };
+          ultimo[uid] = { h, em: Date.now(), r: resp };
+          return resp;
+        }catch(e){
+          try{ const u = await usoDe(agora); u.erros++; u.ultimoErro = { em: Date.now(), codigo: e.codigo || 'erro' }; await gravar(K('uso:' + mesDe(agora)), u); }catch(x){}
+          throw limpo(e, k);
+        }finally{ ocupado[uid] = false; k = ''; }
+      }
+    };
+  }
+
+  const ROTAS = {
+    'GET /ia/estado': a => a.estado(),
+    'POST /ia/conectar': (a, b) => a.conectar(b),
+    'POST /ia/modelos': a => a.atualizarModelos(),
+    'POST /ia/modelo': (a, b) => a.escolherModelo(b),
+    'POST /ia/permissoes': (a, b) => a.permissoes(b),
+    'POST /ia/ativar': (a, b) => a.ativar(b),
+    'POST /ia/limites': (a, b) => a.limites(b),
+    'POST /ia/conversar': (a, b) => a.conversar(b),
+    'DELETE /ia/chave': a => a.excluir()
+  };
+  async function tratar(metodo, caminho, corpo, uid){
+    const f = ROTAS[metodo + ' ' + caminho];
+    if(!f) throw new ErroIA('rota', 'Rota inexistente.', 404);
+    if(!uid) throw new ErroIA('sem_login', 'Entre na sua conta para usar a IA.', 401);
+    if(!disponivel()) throw new ErroIA('sem_cofre', 'Este navegador não deixa guardar a chave com segurança (modo anônimo ou navegador antigo). Use o Chrome atualizado, fora do modo anônimo.', 500);
+    const r = await f(Aluno(uid), corpo || {});
+    return Object.assign({ ok:true }, r);
+  }
+  window.MTIALocal = { tratar, disponivel, DIRETO_CONFIRMADO, ENDERECOS,
+    // só para os testes automáticos: lógica pura, sem chave
+    _teste: { separarPropostas, filtrarContexto, semSegredo, traduzir, perfilDoModelo } };
+})();
+// =====================================================================
+// RC 36.9 — ETAPA D: sugestões da IA com Aplicar e Desfazer
+// A IA nunca muda nada sozinha. Uma sugestão só vira mudança quando o aluno
+// toca em Aplicar E confirma vendo o "antes → depois". Toda mudança guarda o
+// estado anterior exato e pode ser desfeita.
+//
+// O que pode ser aplicado (sempre no plano de musculação):
+//  • trocar_exercicio: só se o exercício novo estiver entre as alternativas
+//    COMPATÍVEIS que o próprio MetaTreino calcula (mesma lógica do botão Trocar).
+//    A IA não consegue colocar um exercício que o app não reconhece como equivalente.
+//  • ajustar_series: 1 a 10 séries; repetições no formato 8, 8-12 ou 20-30s.
+//  • descanso: só informativo (o app não mexe no calendário por sugestão da IA).
+// O exercício citado precisa existir no plano atual (nome comparado sem acento e
+// sem diferença de maiúsculas). Se não achar, a sugestão fica só como texto.
+// Histórico de aplicações: state.iaAplicadas (últimas 20; sem nada da conversa).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const clone = o => JSON.parse(JSON.stringify(o));
+  function lift(){ try{ const m = state.modules && state.modules.lift; return m && m.plan && Array.isArray(m.plan.workouts) ? m : null; }catch(e){ return null; } }
+  function acharNoPlano(nome){
+    const m = lift(); if(!m) return null;
+    const alvo = norm(nome); if(!alvo) return null;
+    const achados = [];
+    m.plan.workouts.forEach((w, wi) => (w.exercises || []).forEach((ex, idx) => { if(ex && norm(ex.name) === alvo) achados.push({ w, wi, idx, ex }); }));
+    return achados.length ? achados : null;
+  }
+  function candidatoPorNome(w, ex, nome){
+    if(typeof mtCandidatosTroca !== 'function') return null;
+    const alvo = norm(nome);
+    for(const motivo of ['preferencia', 'ocupado', 'grupo']){
+      let r = null; try{ r = mtCandidatosTroca(w, ex, motivo); }catch(e){ r = null; }
+      if(!r) continue;
+      const todos = [].concat(r.favs || [], r.mais || [], r.compat || [], r.mesmoEq || [], r.secund || []);
+      const it = todos.find(x => x && x.ex && norm(x.ex.name) === alvo);
+      if(it) return it;
+    }
+    return null;
+  }
+  const REPS = /^\d{1,2}(\s*-\s*\d{1,2})?\s*s?$/i;
+
+  // devolve { ok, titulo, antes, depois, motivo } ou { ok:false, porque }
+  window.mt369Analisar = function(p){
+    if(!p || !p.tipo) return { ok:false, porque:'Sugestão sem formato reconhecido.' };
+    if(p.tipo === 'descanso') return { ok:false, info:true, porque:'Descanso é decisão sua: o app não muda o calendário por sugestão da IA. Se quiser, pule o treino do dia normalmente.' };
+    if(!lift()) return { ok:false, porque:'Você ainda não tem um plano de musculação para aplicar esta sugestão.' };
+    if(p.tipo === 'trocar_exercicio'){
+      const a = acharNoPlano(p.de);
+      if(!a) return { ok:false, porque:'Não encontrei "' + p.de + '" no seu plano. Para trocar, use o botão Trocar no treino.' };
+      const alvo = a[0];
+      const it = candidatoPorNome(alvo.w, alvo.ex, p.para);
+      if(!it) return { ok:false, porque:'"' + p.para + '" não está entre as alternativas compatíveis que o MetaTreino calcula para ' + alvo.ex.name + '. Use o botão Trocar no treino para ver as opções.' };
+      const onde = a.map(x => 'Treino ' + (x.w.k || (x.wi + 1))).join(', ');
+      return { ok:true, titulo:'Trocar exercício', antes: alvo.ex.name + ' (' + onde + ')', depois: it.ex.name + ' · mesmas séries, repetições e descanso', alvos: a, novoId: it.id, novo: it.ex };
+    }
+    if(p.tipo === 'ajustar_series'){
+      const a = acharNoPlano(p.exercicio);
+      if(!a) return { ok:false, porque:'Não encontrei "' + p.exercicio + '" no seu plano.' };
+      const series = Math.round(+p.series);
+      const reps = String(p.repeticoes == null ? '' : p.repeticoes).trim();
+      if(!(series >= 1 && series <= 10)) return { ok:false, porque:'Número de séries fora do razoável (1 a 10).' };
+      if(!REPS.test(reps)) return { ok:false, porque:'Repetições num formato que o app não entende (use 8, 8-12 ou 20-30s).' };
+      const ex = a[0].ex;
+      return { ok:true, titulo:'Ajustar séries', antes: ex.name + ': ' + ex.sets + ' × ' + ex.reps, depois: ex.name + ': ' + series + ' × ' + reps.replace(/\s+/g, ''), alvos: a, series, reps: reps.replace(/\s+/g, '') };
+    }
+    return { ok:false, porque:'Este tipo de sugestão não pode ser aplicado automaticamente.' };
+  };
+
+  function registrar(reg){
+    state.iaAplicadas = (Array.isArray(state.iaAplicadas) ? state.iaAplicadas : []).concat([reg]).slice(-20);
+  }
+  function redesenhaTreino(){ try{ if(state.ui && state.ui.tab === 'sessions' && typeof renderSessions === 'function') renderSessions(); }catch(e){} }
+
+  // aplica e devolve o id da aplicação (para o Desfazer)
+  window.mt369Aplicar = function(p){
+    const an = window.mt369Analisar(p);
+    if(!an.ok) return { ok:false, porque: an.porque };
+    const id = 'ia' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const antes = an.alvos.map(x => ({ wi: x.wi, idx: x.idx, ex: clone(x.ex), pins: Array.isArray(x.w.pins) ? clone(x.w.pins) : null }));
+    if(p.tipo === 'trocar_exercicio'){
+      an.alvos.forEach(x => {
+        const cur = x.ex, nx = an.novo;
+        const isoNovo = !!nx.iso, isoVelho = cur.unit === 'tempo';
+        const reps = isoNovo && !isoVelho ? '20-30s' : (!isoNovo && isoVelho ? '10-12' : cur.reps);
+        const novo = { id: an.novoId, name: nx.name, sub: nx.sub, sets: cur.sets, reps, rest: cur.rest, part: cur.part, equip: nx.equip, unit: isoNovo ? 'tempo' : 'reps', pinned: true, ia: id };
+        const pin = (x.w.pins || []).find(q => q.id === cur.id);
+        const origId = pin ? pin.origId : ((cur.troca && cur.troca.orig && cur.troca.orig.id) || cur.id);
+        x.w.exercises[x.idx] = novo;
+        x.w.pins = (x.w.pins || []).filter(q => q.id !== cur.id).concat([{ part: cur.part, id: an.novoId, origId }]);
+      });
+    } else {
+      an.alvos.forEach(x => { x.ex.sets = an.series; x.ex.reps = an.reps; x.ex.ia = id; });
+    }
+    registrar({ id, em: Date.now(), tipo: p.tipo, de: an.antes, para: an.depois, antes });
+    try{ saveData(); }catch(e){}
+    redesenhaTreino();
+    return { ok:true, id, resumo: an.depois };
+  };
+
+  window.mt369Desfazer = function(id){
+    const lista = Array.isArray(state.iaAplicadas) ? state.iaAplicadas : [];
+    const reg = lista.find(r => r.id === id);
+    const m = lift();
+    if(!reg || !m) return { ok:false, porque:'Esta mudança não pode mais ser desfeita.' };
+    // só desfaz se o exercício ainda for o que a IA colocou (o aluno pode ter mexido depois)
+    const conflito = reg.antes.some(a => { const w = m.plan.workouts[a.wi]; const ex = w && w.exercises && w.exercises[a.idx]; return !ex || ex.ia !== id; });
+    if(conflito) return { ok:false, porque:'O plano mudou depois desta sugestão (troca manual ou plano novo). Desfaça pelo botão Trocar no treino.' };
+    reg.antes.forEach(a => { const w = m.plan.workouts[a.wi]; w.exercises[a.idx] = clone(a.ex); if(a.pins) w.pins = clone(a.pins); else delete w.pins; });
+    state.iaAplicadas = lista.filter(r => r.id !== id);
+    try{ saveData(); }catch(e){}
+    redesenhaTreino();
+    return { ok:true };
+  };
+  window.mt369Aplicada = id => (Array.isArray(state.iaAplicadas) ? state.iaAplicadas : []).some(r => r.id === id);
 })();
