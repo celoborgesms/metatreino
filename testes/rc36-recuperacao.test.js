@@ -23,11 +23,11 @@ t('2 treinos em 28 dias: ainda sem nota', !dois.temDados && dois.semDados === 'p
 const soCheck = R.calcular({ agora, sessoes:[], checkins:{ [R.chaveDia(agora)]:{ sono:{ h:5, q:2 }, can:4 } } });
 t('só check-in: nota com confiança baixa? (média: tem check-in)', soCheck.temDados && soCheck.confianca === 'media' && soCheck.nota < 75, soCheck);
 
-// ---- sem check-in a nota não chega a 100 ----
+// ---- RC 36.11: sem registro de sono a nota NÃO é penalizada (antes travava em 90) ----
 const base = rotina();
 const semCheck = R.calcular({ agora: agora + 3 * D, sessoes: base });
-t('descansado sem check-in: nota máxima 90', semCheck.nota <= 90, semCheck.nota);
-t('fator explica que faltou o check-in', semCheck.fatores.some(f => /Sem check-in/.test(f.t)));
+t('descansado sem check-in: falta de sono não penaliza (pode passar de 90)', semCheck.nota > 90, semCheck.nota);
+t('fator explica que a nota usa os treinos e que falta de sono não conta como ruim', semCheck.fatores.some(f => /Sem registro de sono/.test(f.t) && /não conta como sono ruim/.test(f.t)));
 t('rotina com 12 sessões: confiança média', semCheck.confianca === 'media');
 
 // ---- recuperação muscular: pernas pesadas ontem ----
