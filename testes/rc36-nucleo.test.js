@@ -104,7 +104,7 @@ const fut = M.mesclar(null, [{ c: 'futuro', em: dom + 5 * D }], dom);
 t('fato não fica no futuro', fut.reg.itens[0].em <= dom);
 const g = M.agrupar(M.marcarLida(r.reg, null), dom);
 t('agrupar: todas lidas saem de não lidas', g.naoLidas.length === 0 && g.hoje.length + g.semana.length + g.antes.length === 4);
-t('pausa em andamento vira fato com plano', M.fatosDe({ agora: dom, pausas: [{ mod: 'lift', info: curta }] })[0].d === 'retomada');
+t('pausa em andamento vira fato com plano', M.fatosDe({ agora: dom, pausas: [{ mod: 'lift', info: curta }] })[0].d === 'paravoce');
 t('semana sem planejamento não gera frequência', M.fatosDe({ semanas: [{ mod: 'lift', ini: 1, feitos: 0, planejados: 1, passada: true }] }).length === 0);
 t('conta nova sem nada: nenhum fato', M.fatosDe({ agora: dom }).length === 0);
 

@@ -70,7 +70,7 @@ const bomCheck = R.calcular({ agora: agora + 3 * D, sessoes: base, checkins:{ [R
 t('com check-in bom pode passar de 90', bomCheck.nota > 90 && !bomCheck.limitada, bomCheck.nota);
 const ruim = R.calcular({ agora: agora + 3 * D, sessoes: base, checkins:{ [R.chaveDia(agora + 3 * D)]:{ sono:{ h:4.5, q:2, acordou:true }, est:4, can:4 } } });
 t('sono curto + estresse + cansaço: nota baixa', ruim.nota < 60, ruim.nota);
-t('fator do sono mostra horas e diferença', ruim.fatores.some(f => /Dormiu 4,5 h, 3 h abaixo do recomendado/.test(f.t)), ruim.fatores);
+t('fator do sono mostra horas e diferença', ruim.fatores.some(f => /Dormiu 4 h 30 min, 3 h abaixo do recomendado/.test(f.t)), ruim.fatores);
 // habitual da pessoa: quem dorme 6 h sempre não é punido como quem dorme 8
 const ck6 = {}; for(let i = 1; i <= 8; i++) ck6[R.chaveDia(agora - i * D)] = { sono:{ h:6 } };
 ck6[kH] = { sono:{ h:6 } };
@@ -110,5 +110,30 @@ t('referência de glúteos = treino de pernas, não a média com corridas', ref.
 const umaNoite = R.calcular({ agora: agora + 15 * H, sessoes: misto.concat([Object.assign(inferior(0), { at: agora })]) });
 t('treino de pernas normal: na manhã seguinte glúteos entre 55% e 85%', umaNoite.musculos.gluteos.rec >= 55 && umaNoite.musculos.gluteos.rec <= 85, umaNoite.musculos.gluteos);
 
+
+// ---------- RC 36.6: sono com minutos, despertares, tempo acordado e qualidade estimada ----------
+t('horas com minutos', R.fmtH(7 + 20 / 60) === '7 h 20 min' && R.fmtH(7) === '7 h' && R.fmtH(0.75) === '45 min');
+t('sem ponto flutuante', !/\d\.\d/.test(R.fmtH(6 + 2.2999999999999545 / 60)));
+t('despertares: 3 vezes penaliza', R.interrupcoes({ desp:3 }).pts === 3);
+t('tempo acordado 45 min penaliza mais', R.interrupcoes({ desp:1, acordado:45 }).pts === 4 && /45 min acordado/.test(R.interrupcoes({ acordado:45 }).t));
+t('1 despertar curto não penaliza', R.interrupcoes({ desp:1, acordado:5 }).pts === 0);
+t('registro antigo "acordou" continua valendo', R.interrupcoes({ acordou:1 }).pts === 3);
+t('estimativa: 8 h sem despertar = ótima', R.qualidadeEstimada({ h:8, desp:0, acordado:0 }, 7.5) === 5);
+t('estimativa: 7 h 30 com 1 h acordado = regular ou pior', R.qualidadeEstimada({ h:7.5, desp:2, acordado:60 }, 7.5) <= 3);
+t('estimativa: 4 h 30 = muito ruim', R.qualidadeEstimada({ h:4.5 }, 7.5) === 1);
+t('estimativa: nada informado = sem estimativa', R.qualidadeEstimada({}, 7.5) === null);
+{
+  const dia = R.chaveDia(agora + 3 * D);
+  const auto = R.calcular({ agora: agora + 3 * D, sessoes: base, checkins:{ [dia]:{ sono:{ h:7.5, q:3, qAuto:1 } } } });
+  const manual = R.calcular({ agora: agora + 3 * D, sessoes: base, checkins:{ [dia]:{ sono:{ h:7.5, q:3 } } } });
+  t('qualidade estimada não é cobrada duas vezes', !auto.fatores.some(f => /Qualidade do sono/.test(f.t)) && manual.fatores.some(f => /Qualidade do sono/.test(f.t)));
+  const acc = R.calcular({ agora: agora + 3 * D, sessoes: base, checkins:{ [dia]:{ sono:{ h:7.5, desp:2, acordado:70 } } } });
+  t('tempo acordado aparece como motivo', acc.fatores.some(f => /acordado durante a noite/.test(f.t)));
+  // editar o check-in de um dia anterior muda a nota daquele dia no histórico
+  const ontem = R.chaveDia(agora + 2 * D);
+  const sem = R.historico({ agora: agora + 3 * D, sessoes: base, checkins:{} }, 3);
+  const com = R.historico({ agora: agora + 3 * D, sessoes: base, checkins:{ [ontem]:{ sono:{ h:4 }, est:5, can:5 } } }, 3);
+  t('histórico recalculado depois de editar dia anterior', com[1].nota != null && sem[1].nota != null && com[1].nota < sem[1].nota && com[2].nota === sem[2].nota, [sem, com]);
+}
 console.log(`RC36.1 recuperação: ${ok} ok / ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);
