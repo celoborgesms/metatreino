@@ -19,11 +19,12 @@ R = []
 def ok(n, c, x=None): R.append((n, bool(c), x))
 CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS'}
 VISTOS = []          # (url, cabeçalhos) de cada chamada a provedor
+FALHA = {'gemini-3.1-flash-lite'}   # modelos que a "chave" lista mas não consegue usar (como o 2.5 Flash-Lite no celular do Marcelo)
 PROPOSTA = {'v': None}
 
 def resposta_texto(pergunta):
     base = 'Pelo resumo, a sua semana teve boa frequência. Mantenha as cargas e durma bem.'
-    if 'troca' in pergunta.lower() and PROPOSTA['v']:
+    if ('troca' in pergunta.lower() or 'ficha' in pergunta.lower()) and PROPOSTA['v']:
         return base + '\n```metatreino\n' + json.dumps({'propostas': PROPOSTA['v']}) + '\n```'
     return base
 
@@ -38,9 +39,14 @@ async def provedores(route, request):
             return await route.fulfill(status=400, headers=CORS, content_type='application/json', body=json.dumps({'error': {'message': 'API key not valid. Please pass a valid API key.', 'status': 'INVALID_ARGUMENT'}}))
         if '/models?' in url:
             return await route.fulfill(status=200, headers=CORS, content_type='application/json', body=json.dumps({'models': [
-                {'name': 'models/gemini-flash-lite', 'displayName': 'Gemini Flash Lite', 'supportedGenerationMethods': ['generateContent']},
+                {'name': 'models/gemini-2.0-flash-lite', 'displayName': 'Gemini 2.0 Flash-Lite', 'supportedGenerationMethods': ['generateContent']},
+                {'name': 'models/gemini-2.5-flash-lite', 'displayName': 'Gemini 2.5 Flash-Lite', 'supportedGenerationMethods': ['generateContent']},
+                {'name': 'models/gemini-3.1-flash-lite', 'displayName': 'Gemini 3.1 Flash Lite', 'supportedGenerationMethods': ['generateContent']},
                 {'name': 'models/gemini-pro', 'displayName': 'Gemini Pro', 'supportedGenerationMethods': ['generateContent']},
                 {'name': 'models/text-embedding-004', 'supportedGenerationMethods': ['embedContent']}]}))
+        modelo = url.split('/models/')[1].split(':')[0]
+        if modelo in FALHA:
+            return await route.fulfill(status=404, headers=CORS, content_type='application/json', body=json.dumps({'error': {'code': 404, 'message': 'models/' + modelo + ' is not found for API version v1beta, or is not supported for generateContent.', 'status': 'NOT_FOUND'}}))
         j = json.loads(corpo); perg = j['contents'][-1]['parts'][0]['text']
         return await route.fulfill(status=200, headers=CORS, content_type='application/json', body=json.dumps({
             'candidates': [{'content': {'parts': [{'text': resposta_texto(perg)}]}, 'finishReason': 'STOP'}], 'usageMetadata': {'promptTokenCount': 900, 'candidatesTokenCount': 60}}))
@@ -125,7 +131,12 @@ async def main():
         r = await conectar(pg, 'gemini', CH['gemini'])
         e = r['e'] or {}
         ok('Gemini: conecta, mostra só o final e limpa o campo', e.get('conectado') and e.get('final') == CH['gemini'][-4:] and CH['gemini'] not in r['txt'] and not r['campo'], r['txt'][:200])
-        ok('Gemini: modelos de texto só (sem embedding), escolhe o Rápido', [m['id'] for m in e.get('modelos', [])] == ['gemini-flash-lite', 'gemini-pro'] and e.get('modelo') == 'gemini-flash-lite', e.get('modelos'))
+        ok('Gemini: modelos de texto só (sem embedding)', sorted(m['id'] for m in e.get('modelos', [])) == ['gemini-2.0-flash-lite', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-pro'], e.get('modelos'))
+        ok('Gemini: testa de verdade e escolhe um modelo que RESPONDE (o 3.1 listado falha → fica o 2.5)', e.get('modelo') == 'gemini-2.5-flash-lite' and 'gemini-3.1-flash-lite' in (e.get('ruins') or {}), (e.get('modelo'), e.get('ruins')))
+        await pg.evaluate("mt367IaModelo('gemini-3.1-flash-lite')"); await pg.wait_for_timeout(900)
+        t = await pg.evaluate("document.getElementById('cfg-l-ia').innerText")
+        ok('escolher um modelo que não responde: avisa e continua com o anterior', 'não respondeu com a sua chave' in t and await pg.evaluate("MTIA.estado.modelo") == 'gemini-2.5-flash-lite', t[:400])
+        ok('tela sem a linha de Alimentação', 'Alimentação' not in t)
         ok('Gemini: chave vai no cabeçalho, nunca na URL', VISTOS and all(CH['gemini'] not in u for u, _ in VISTOS) and any(hh.get('x-goog-api-key') == CH['gemini'] for _, hh in VISTOS))
         ok('tela diz que a chave fica cifrada neste aparelho', 'cifrada neste aparelho' in r['txt'])
         a = await pg.evaluate(TODO_ARMAZENADO)
@@ -139,6 +150,7 @@ async def main():
             const r = mtCandidatosTroca(w, ex, 'preferencia'); const it = r && [].concat(r.mais||[], r.compat||[], r.mesmoEq||[])[0];
             if(it) return { de: ex.name, para: it.ex.name, sets: ex.sets, reps: ex.reps }; } } return null; })()""")
         ok('plano de teste tem uma troca compatível', cand, cand)
+        await pg.evaluate("MTIA.api('POST', '/ia/limites', { porMinuto: 20, porDia: 200 })")   # o teste manda muitas perguntas seguidas
         PROPOSTA['v'] = [{'tipo': 'trocar_exercicio', 'de': cand['de'], 'para': cand['para'], 'motivo': 'variar o estímulo'},
                          {'tipo': 'trocar_exercicio', 'de': cand['de'], 'para': 'Exercício Inventado Qualquer', 'motivo': 'x'},
                          {'tipo': 'ajustar_series', 'exercicio': cand['de'], 'series': 4, 'repeticoes': '6-8', 'motivo': 'força'}]
@@ -180,6 +192,40 @@ async def main():
         ok('cofre: estado volta do aparelho (sem servidor)', await pg.evaluate("MTIA.estado && MTIA.estado.conectado && MTIA.estado.provedor === 'gemini'"))
         t = await conversar(pg, 'E o meu sono?')
         ok('cofre: a chave guardada é decifrada e a conversa segue', 'boa frequência' in t)
+        FALHA.add('gemini-2.5-flash-lite')
+        t = await conversar(pg, 'E a minha corrida?')
+        ok('modelo parou de responder no meio do uso: troca sozinho, avisa e responde', 'passei a usar' in t and 'boa frequência' in t and await pg.evaluate("MTIA.estado.modelo") == 'gemini-2.0-flash-lite', t[-400:])
+        FALHA.discard('gemini-2.5-flash-lite')
+        # central com IA: Conversar primeiro e aberta por padrão; sino com ícone de IA
+        await pg.evaluate("closeModal(); mt36Sino(); mt36Central()"); await pg.wait_for_timeout(400)
+        cen = await pg.evaluate("({ abas: [...document.querySelectorAll('.mt36-abas button')].map(b => b.textContent.trim()), chat: !!document.querySelector('.mt367-chat, #mt367-entrada'), ia: document.querySelector('#mt353-sino svg') ? document.querySelector('#mt353-sino svg').dataset.ia : 'sem sino' })")
+        ok('com IA: a central abre em Conversar, que é a primeira aba', cen['chat'] and cen['abas'][0].startswith('Conversar'), cen)
+        ok('com IA: o sino do Início vira o ícone de IA', cen['ia'] in ('true', 'sem sino'), cen)
+        # sem piscar: redesenhar a mesma tela não anima a janela
+        an = await pg.evaluate("(async () => { mt36Central('voce', null, true); await new Promise(r => setTimeout(r, 400)); mt36Central('voce', null, true); await new Promise(r => setTimeout(r, 30)); return document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.id === 'modal-inner').length; })()")
+        ok('sem piscar: tocar em algo na central não anima a janela de novo', an == 0, an)
+        # Etapa D: ficha completa
+        nomes = await pg.evaluate("EX_BANK.filter(c => ['Peito','Costas','Pernas','Ombro'].includes(c.name)).map(c => c.items.filter(i => !i.equip || !i.equip.length || i.equip.includes('academia')).slice(0, 3).map(i => i.name))")
+        PROPOSTA['v'] = [{'tipo': 'ficha', 'nome': 'Força 3x', 'motivo': 'três dias por semana', 'dias': [
+            {'dia': 'segunda', 'nome': 'Peito e Costas', 'exercicios': [{'nome': n, 'series': 3, 'repeticoes': '8-10'} for n in nomes[0][:2] + nomes[1][:2]]},
+            {'dia': 'quarta', 'nome': 'Pernas', 'exercicios': [{'nome': n, 'series': 4, 'repeticoes': '10-12'} for n in nomes[2][:3]]},
+            {'dia': 'sexta', 'nome': 'Ombro e Peito', 'exercicios': [{'nome': n} for n in nomes[3][:2] + nomes[0][2:3]]}]}]
+        antes = await pg.evaluate("JSON.stringify(state.modules.lift.plan)")
+        t = await conversar(pg, 'Monte uma ficha de 3 dias para mim')
+        card = await pg.evaluate("document.querySelector('.mt367-prop') && document.querySelector('.mt367-prop').innerText")
+        ok('ficha: cartão "Ficha sugerida" com Aplicar…', card and 'Ficha sugerida' in card and 'Aplicar' in card, card)
+        await pg.evaluate("document.querySelector('.mt367-prop button').click()"); await pg.wait_for_timeout(200)
+        conf = await pg.evaluate("document.querySelector('.mt367-prop.conf') && document.querySelector('.mt367-prop.conf').innerText")
+        ok('ficha: confirmação lista os dias e os exercícios', conf and 'Segunda' in conf and nomes[2][0] in conf, conf)
+        await pg.evaluate("[...document.querySelectorAll('.mt367-prop.conf button')].find(b => b.textContent === 'Confirmar').click()"); await pg.wait_for_timeout(300)
+        P = await pg.evaluate("({ ficha: state.modules.lift.plan.ficha, n: state.modules.lift.plan.workouts.length, dias: state.modules.lift.plan.workouts.map(w => w.dayName), auto: !!state.modules.lift.plan.auto, ex: state.modules.lift.plan.workouts[1].exercises.map(e => e.sets + 'x' + e.reps) })")
+        ok('ficha: vira a Minha ficha (3 treinos, seg/qua/sex, séries pedidas, plano automático guardado)', P['ficha'] and P['n'] == 3 and P['dias'] == ['Segunda', 'Quarta', 'Sexta'] and P['auto'] and P['ex'] == ['4x10-12'] * len(P['ex']) and len(P['ex']) == 3, P)
+        await pg.evaluate("[...document.querySelector('.mt367-prop').querySelectorAll('button')].find(b => b.textContent === 'Desfazer').click()"); await pg.wait_for_timeout(300)
+        ok('ficha: Desfazer devolve o plano exatamente como estava', await pg.evaluate("JSON.stringify(state.modules.lift.plan)") == antes)
+        PROPOSTA['v'] = [{'tipo': 'ficha', 'nome': 'X', 'dias': [{'dia': 'segunda', 'exercicios': ['Supino Voador Quântico']}]}]
+        t = await conversar(pg, 'Monte outra ficha')
+        card = await pg.evaluate("document.querySelector('.mt367-prop') && document.querySelector('.mt367-prop').innerText")
+        ok('ficha com exercício fora do catálogo: não aplica e explica', card and 'Aplicar' not in card and 'catálogo' in card, card)
 
         # 6) isolamento: outra conta no mesmo aparelho não usa a chave
         iso = await pg.evaluate("MTIALocal.tratar('GET', '/ia/estado', {}, 'outro-aluno-xyz').then(r => r.conectado)")
@@ -217,7 +263,7 @@ async def main():
         ok('excluir: apaga chave, chave do aparelho, consumo e limites desta conta', not any(k.endswith(':' + uid) for k, _ in a['idb']), [k for k, _ in a['idb']])
         ok('excluir: aba Conversar some', not await pg.evaluate("mt367IaPronta()"))
         ok('nenhuma chave em nenhum log do console', not any(any(c in l for c in CH.values()) for l in logs))
-        ok('sem erros de página', not [x for x in err if 'ERR_' not in x and 'status of 400' not in x], err[:5])
+        ok('sem erros de página', not [x for x in err if 'ERR_' not in x and 'status of 40' not in x], err[:5])
         await b.close()
     falhas = [x for x in R if not x[1]]
     for n, c, x in R: print(('OK   ' if c else 'FALHA') + ' ' + n + ('' if c else '  → ' + str(x)[:300]))
