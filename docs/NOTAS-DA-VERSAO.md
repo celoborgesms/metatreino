@@ -1,3 +1,29 @@
+# MetaTreino 2027 RC 36.13 — Orçamento interno e consumo no provedor
+
+1. **Orçamento interno do MetaTreino:** limite mensal de mensagens (padrão 300), usadas, restantes e barra de progresso. Ao chegar no limite, só a conversa pausa.
+2. **Avisos em 70%, 85% e 100%** do limite interno, cada um pode ser desligado. São controles do app, não limite de gasto no provedor.
+3. **Consumo real no provedor:** botão "Consultar consumo no provedor" e "Configurar limite de cobrança", com o endereço certo para Gemini, OpenAI, Claude e DeepSeek, e orientações próprias de cada um.
+4. **DeepSeek:** "Consultar saldo agora" pela consulta oficial do DeepSeek, com a chave do aluno, sem guardar o resultado. Gemini, OpenAI e Claude não têm consulta segura com a chave comum: o app manda para o painel e não mostra valores inventados.
+
+Firebase: nenhuma mudança. Relatório: `docs/RELATORIO-RC36.13.md`.
+
+---
+
+# MetaTreino 2027 RC 36.12 — Meta Assistente completo: semana multimodal, memória, 30/60/90 e dupla
+
+1. **Provedor sobrecarregado:** quando o modelo responde "fora do ar/sobrecarregado" (o erro dos prints com o 3.1 Flash Lite), o app espera, tenta de novo e, se precisar, responde com outro modelo só naquela mensagem, avisando qual. O modelo escolhido não muda.
+2. **A IA não pergunta o que já sabe:** recebe dias e treinos de musculação, corrida, metas de caminhada/ciclismo, equipamento e modalidades praticadas, e propõe direto.
+3. **Permissão sem travar:** se a pergunta precisa de um assunto desligado, o Meta Assistente local avisa antes de gastar a chamada, com "Ligar e enviar". A IA também pode pedir: "Ligar e continuar".
+4. **Plano da semana multimodal** (musculação + corrida + caminhada/ciclismo), com antes/depois dia a dia, aviso de corrida depois de pernas, Confirmar e Desfazer.
+5. **Memória do Meta Assistente:** o que você confirmou (objetivo, preferência, restrição, disponibilidade). Ver, corrigir, apagar e adicionar. Nada é guardado sem tocar em Guardar.
+6. **Conversa contínua:** "Lembrar desta conversa" ligado por padrão (últimas 10 mensagens). Sugestões recusadas vão junto para não se repetirem.
+7. **Sua evolução 30/60/90 dias** por modalidade e sono, comparando com o período anterior, e "Perguntar à IA o que mudou".
+8. **Treino em dupla com IA:** cada um autoriza o próprio resumo; a IA organiza os dois; o plano do outro só muda se ele confirmar (com Desfazer). Dá para desligar quando quiser.
+
+Firebase: nenhuma mudança de regras. Relatório: `docs/RELATORIO-RC36.12.md`.
+
+---
+
 # MetaTreino 2027 RC 36.11 — Meta Assistente integrado a todas as modalidades
 
 1. **Sono por horários:** dormiu/acordou (atravessando a meia-noite), tempo na cama e tempo dormindo calculados. "Só a duração" continua.
