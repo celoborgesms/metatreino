@@ -1,3 +1,7 @@
+> **ARQUIVADO a partir da RC 36.9.** O MetaTreino não usa mais este servidor: a chave de cada aluno fica
+> cifrada no próprio aparelho e o app fala direto com o provedor (veja `docs/COMO-LIGAR-A-IA.md`).
+> Esta pasta fica só como referência e **não precisa ser publicada**.
+
 # Servidor de IA do MetaTreino (Cloudflare Workers)
 
 Este servidor guarda a chave de API de cada aluno **cifrada**. Ele confere o login do Firebase e faz a chamada ao provedor (Gemini, OpenAI, Claude ou DeepSeek). A chave nunca volta para o aparelho e nunca fica no GitHub, no `localStorage` ou no Firestore.
