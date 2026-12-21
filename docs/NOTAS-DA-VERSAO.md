@@ -1,3 +1,27 @@
+# MetaTreino 2027 RC 36.9 — IA sem servidor + sugestões com Aplicar/Desfazer
+
+1. **IA sem servidor.** Cada aluno escolhe a IA (Gemini, Claude, OpenAI ou DeepSeek), cola a própria chave em Configurações › Inteligência Artificial, testa e já conversa. Sem Cloudflare, Node ou chave-mestra; sem custo para o dono do app.
+2. **Chave só no aparelho, cifrada**, com chave de cifra não exportável. Nunca vai ao Firebase, ao GitHub ou ao estado sincronizado. Testar, trocar, desconectar e excluir na mesma tela.
+3. **Gemini e Claude** aceitam conexão direta; **OpenAI e DeepSeek** aparecem como "em teste" e o app avisa claramente se o navegador bloquear.
+4. **Etapa D:** sugestões da IA de trocar exercício ou ajustar séries ganham **Aplicar… → antes/depois → Confirmar** e **Desfazer**. Troca só entre alternativas compatíveis calculadas pelo app.
+5. Guia do aluno: `docs/COMO-LIGAR-A-IA.md`. Relatório: `docs/RELATORIO-RC36.9.md`.
+
+Firebase: nenhuma mudança.
+
+---
+
+# MetaTreino 2027 RC 36.8 — ajustes pedidos pelos prints
+
+1. **Notificação em um lugar só.** Pausa, treino que ficou para trás, frequência e propostas do assistente agora vivem só em "Para você". Notificações fica com conquistas, comunidade e fechamento da semana. Os avisos repetidos que já estavam salvos são removidos sozinhos.
+2. **Limpar notificações.** Arraste uma notificação para o lado (ou toque no ×) para limpá-la; botão "Limpar tudo" com confirmação. O que foi limpo não volta.
+3. **Sono minuto a minuto.** Um controle só para o tempo dormindo: toque em − / + muda 1 minuto; segurar acelera (1 → 5 → 15 min); a barra arrasta rápido; tocar no número permite digitar (ex.: 7:20). O mesmo para o tempo acordado no meio da noite, que também ganhou "Limpar".
+4. **Sem piscada.** O check-in não é mais redesenhado do zero a cada toque nem ao trocar de dia: só muda o que mudou.
+5. **Guia da IA para leigos:** `docs/COMO-LIGAR-A-IA.md`.
+
+Firebase: nenhuma mudança. Servidor da IA: nenhuma mudança.
+
+---
+
 # MetaTreino 2027 RC 36.5 — VERSÃO FINAL do ciclo RC 36
 
 Etapas 3 a 7 sobre a RC 36 (Etapa 2). Firebase: nenhuma mudança. Detalhes: `docs/RELATORIO-FINAL-RC36.5.md`.

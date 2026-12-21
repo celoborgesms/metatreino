@@ -488,7 +488,9 @@ Escala de esforço: `rpeHtml(nota, 'musc')` usa as frases de musculação (`RPE_
 
 ## RC 36.7 (Etapa C)
 
-- `fonte/app-plus/9999999-rc367-a-ia-cliente.js` — `MTIA` (chamadas ao servidor, estado sem segredo, catálogo), `mtIaContexto(cartao)` (o resumo enviado), consentimento. `SERVIDOR_PADRAO` = endereço do Worker publicado.
+- `fonte/app-plus/9999999-rc367-a-ia-cliente.js` — `MTIA` (rotas atendidas no aparelho, estado sem segredo), `mtIaContexto(cartao)` (o resumo enviado, com a ficha atual), consentimento.
+- `fonte/app-plus/9999999-rc369-a-ia-local.js` — RC 36.9: `MTIALocal` — cofre da chave no aparelho (IndexedDB + CryptoKey não exportável), adaptadores Gemini/Claude/OpenAI/DeepSeek com chamada direta, limites, instruções e propostas. `servidor-ia/` está arquivado.
+- `fonte/app-plus/9999999-rc369-b-ia-propostas.js` — RC 36.9 (Etapa D): `mt369Analisar`, `mt369Aplicar`, `mt369Desfazer` (`state.iaAplicadas`).
 - `fonte/app-plus/9999999-rc367-b-ia-tela.js` — Configurações › Inteligência Artificial (`cfgIr('ia')`), folhas de provedor, tutorial, modelos e prévia.
 - `fonte/app-plus/9999999-rc367-c-ia-conversa.js` — aba Conversar (`mt367Conversa`), histórico local (`mt_ia_conversas:<uid>`), `mt367PerguntarCartao`.
 - `servidor-ia/` — servidor da IA (Etapa B). `test/servidor-local.mjs` roda o Worker real em Node para os testes de tela; `testes/ia/ia_e2e.py` são os testes da tela.
