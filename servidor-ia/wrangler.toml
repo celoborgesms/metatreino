@@ -1,0 +1,29 @@
+# MetaTreino · servidor de IA (Cloudflare Workers, plano gratuito)
+# Publicar: veja LEIA-SERVIDOR-IA.md. Nada aqui é secreto: os segredos vão com
+#   npx wrangler secret put MASTER_KEY
+name = "metatreino-ia"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# ID do projeto Firebase (o mesmo do firebaseConfig do app). Preencha antes de publicar.
+FIREBASE_PROJECT_ID = ""
+# Número do projeto (só se ligar o App Check abaixo)
+FIREBASE_PROJECT_NUMBER = ""
+EXIGIR_APP_CHECK = "0"
+# Sites que podem chamar o servidor (separados por vírgula)
+ORIGENS_PERMITIDAS = "https://metatreino.app"
+
+# Um Durable Object por aluno (cofre, limites e consumo). No plano gratuito,
+# o Durable Object precisa ser do tipo SQLite (new_sqlite_classes).
+[[durable_objects.bindings]]
+name = "ALUNOS"
+class_name = "CofreAluno"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CofreAluno"]
+
+[observability]
+enabled = true
