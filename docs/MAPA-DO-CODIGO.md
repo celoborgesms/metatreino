@@ -494,3 +494,10 @@ Escala de esforço: `rpeHtml(nota, 'musc')` usa as frases de musculação (`RPE_
 - `fonte/app-plus/9999999-rc367-b-ia-tela.js` — Configurações › Inteligência Artificial (`cfgIr('ia')`), folhas de provedor, tutorial, modelos e prévia.
 - `fonte/app-plus/9999999-rc367-c-ia-conversa.js` — aba Conversar (`mt367Conversa`), histórico local (`mt_ia_conversas:<uid>`), `mt367PerguntarCartao`.
 - `servidor-ia/` — servidor da IA (Etapa B). `test/servidor-local.mjs` roda o Worker real em Node para os testes de tela; `testes/ia/ia_e2e.py` são os testes da tela.
+
+## RC 36.11
+- `fonte/app-plus/9999999-rc3611-a-inteligencia.js` — `MTIntel.analisar(d, agora)` (núcleo puro) e `mtIntel()` (lê o app, cache 5 min): musculação, corrida, caminhada, ciclismo, sono, recuperação, metas, histórico da IA, semana.
+- `fonte/app-plus/9999999-rc3611-b-resumo-semanal.js` — `mt3611ResumoSemana` (substitui `mt353ResumoSemana`), `mt3611PerguntarIA`, perguntar sobre atividade, atalho em Para você.
+- `fonte/app-plus/9999999-rc3611-c-offline.js` — aviso de alterações aguardando sincronização.
+- `MT36R`: `cobertura`, `regularidade`, `sonoDeHorarios`; `R.cobertura`, `R.sono`.
+- `9999999-rc369-b-ia-propostas.js`: `ajustar_descanso`, `ajustar_corrida`, `meta_semanal`; `state.iaHistorico`, `state.metasCardio`.

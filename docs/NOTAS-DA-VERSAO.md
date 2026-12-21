@@ -1,3 +1,29 @@
+# MetaTreino 2027 RC 36.11 — Meta Assistente integrado a todas as modalidades
+
+1. **Sono por horários:** dormiu/acordou (atravessando a meia-noite), tempo na cama e tempo dormindo calculados. "Só a duração" continua.
+2. **Recuperação justa:** não registrar sono não derruba a nota (saiu o teto de 90) e não conta como "dormiu bem". **Confiabilidade** aparece separada da nota.
+3. **Inteligência central:** musculação, corrida, caminhada, ciclismo, sono e recuperação analisados juntos, cada um com o seu critério.
+4. **Resumo da semana** novo (funciona sem internet) e cartão de volume acima do habitual.
+5. **IA externa** mais contextual, com personalidade e novas ações com Desfazer: descanso, plano de corrida e metas semanais.
+6. **Offline:** aviso discreto quando algo ficou salvo só no aparelho.
+7. Lembrete do celular e central com o mesmo nome do treino ("Treino A · Superior").
+
+Firebase: nenhuma mudança. Relatório: `docs/RELATORIO-RC36.11.md`.
+
+---
+
+# MetaTreino 2027 RC 36.10 — IA testada no celular, sem piscar e ficha pela IA
+
+1. **Modelo que funciona de verdade.** O app testa o modelo antes de usar; se o escolhido não responder com a sua chave, troca sozinho por outro e avisa.
+2. **A IA monta ficha** (vira a Minha ficha, com Confirmar e Desfazer), além de trocar exercício e ajustar séries.
+3. **Sem piscar:** redesenhar a mesma tela (Para você, check-in, configurações) não anima mais a janela.
+4. **Com IA conectada:** o sino do Início vira o ícone de IA e a central abre em Conversar (primeira aba).
+5. Linha "Alimentação" removida das permissões.
+
+Firebase: nenhuma mudança.
+
+---
+
 # MetaTreino 2027 RC 36.9 — IA sem servidor + sugestões com Aplicar/Desfazer
 
 1. **IA sem servidor.** Cada aluno escolhe a IA (Gemini, Claude, OpenAI ou DeepSeek), cola a própria chave em Configurações › Inteligência Artificial, testa e já conversa. Sem Cloudflare, Node ou chave-mestra; sem custo para o dono do app.

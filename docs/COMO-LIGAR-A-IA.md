@@ -12,7 +12,10 @@ O jeito mais fácil e **gratuito** é o **Gemini** (Google):
 3. Toque em **Copiar** ao lado da chave (ela começa com `AIza…`).
 4. Abra o MetaTreino → **Perfil** → **engrenagem (Configurações)** → **Inteligência Artificial**.
 5. Deixe **Gemini** escolhido, toque em **Colar** e depois em **Testar e conectar**.
-6. Apareceu "Conectado com Gemini"? Pronto: a aba **Conversar** aparece na Central (o sino).
+6. Apareceu "Conectado com Gemini"? Pronto: o sino do Início vira o ícone de IA e abre direto na **Conversar**.
+
+O app testa o modelo de verdade antes de usar. Se algum modelo da lista não funcionar com a sua chave (acontece no plano
+gratuito), ele escolhe outro sozinho e avisa.
 
 Na primeira pergunta, o app mostra **o que vai ser enviado** (um resumo dos treinos, sem nome nem e-mail)
 e pede autorização.
@@ -44,7 +47,8 @@ Claude Pro ou Gemini Advanced **não** dá chave de API: são coisas separadas.
 
 ## Sugestões da IA (Aplicar / Desfazer)
 
-Quando a IA sugere trocar um exercício ou ajustar séries, aparece um cartão com **Aplicar…**. O app mostra
+Quando a IA sugere trocar um exercício, ajustar séries ou **montar uma ficha inteira**, aparece um cartão com **Aplicar…**.
+A ficha vira a "Minha ficha" do app e o plano anterior fica guardado. O app mostra
 **antes → depois** e só muda o plano depois de **Confirmar**. Dá para **Desfazer** no mesmo cartão.
 Uma troca só é aceita se o exercício novo estiver entre as alternativas **compatíveis** que o próprio MetaTreino
 calcula (as mesmas do botão Trocar). Sugestões de descanso ficam só como texto.
