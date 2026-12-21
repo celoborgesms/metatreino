@@ -1,6 +1,6 @@
 // =====================================================================
 // RC 36.7 (parte B) — Configurações › Inteligência Artificial
-// Provedor, chave (campo protegido, só vai ao servidor no "Testar e conectar"),
+// Provedor, chave (campo protegido; RC 36.9: fica cifrada NESTE aparelho e vai só ao provedor),
 // tutorial por provedor, modelos que o próprio provedor liberou, testar conexão,
 // trocar/desconectar/excluir, permissões, prévia do que é enviado, limites e
 // consumo (sem inventar preço: sem tabela, mostra só mensagens e tokens).
@@ -36,7 +36,7 @@
     const L = lista(); if(!L || !M()) return;
     const mt = M(), e = mt.estado;
     if(!mt.servidor()){
-      L.innerHTML = `<div class="mt367-caixa">${intro()}<div class="mt367-status neutro">${svg('brilho', 'mt367-ic-g')}<div><b>Ainda não disponível nesta versão</b><small>O Meta Assistente local continua completo, gratuito e funcionando sem internet. Quando a conexão com IA for liberada, ela aparece aqui.</small></div></div></div>`;
+      L.innerHTML = `<div class="mt367-caixa">${intro()}<div class="mt367-status neutro">${svg('brilho', 'mt367-ic-g')}<div><b>Este navegador não permite guardar a chave com segurança</b><small>Abra o MetaTreino no Chrome atualizado, fora do modo anônimo. O Meta Assistente local continua completo, gratuito e funcionando sem internet.</small></div></div></div>`;
       return;
     }
     if(!e && mt.carregando){ L.innerHTML = `<div class="mt367-caixa">${intro()}<p class="mt367-carregando" role="status">Conferindo a conexão…</p></div>`; return; }
@@ -51,7 +51,7 @@
       ${conectada ? statusHtml(e) : ''}
       ${!conectada || trocando ? conectarHtml(e) : modeloChaveHtml(e)}
       ${conectada ? permissoesHtml(e) + limitesHtml(e) + consumoHtml(e) : ''}
-      <p class="mt367-rodape">${svg('escudo')}A chave vai uma única vez para o servidor do MetaTreino, que a guarda cifrada e só a usa para falar com o provedor. Ela nunca fica neste aparelho e nunca é mostrada de novo: aqui aparecem só os 4 últimos caracteres.</p>
+      <p class="mt367-rodape">${svg('escudo')}A chave fica guardada cifrada só neste aparelho e vai direto do aparelho para o provedor. Ela não vai para o MetaTreino, o Firebase ou qualquer outro lugar, e não é mostrada de novo: aqui aparecem só os 4 últimos caracteres. Em outro celular, cole a chave de novo.</p>
     </div>`;
   }
   function intro(){
@@ -71,7 +71,7 @@
     const p = M().provedor(escolhido) || M().provedores[0];
     return `<div class="mt367-bloco">
       <div class="mt367-tit">${trocando ? 'Substituir a chave' : 'Conectar uma IA'}</div>
-      <button type="button" class="mt367-linha" onclick="mt367IaEscolherProvedor()">${svg('brilho')}<span><small>Provedor</small><b>${esc(p.nome)}</b><i>${esc(p.empresa)} · ${p.nivelGratuito ? 'tem nível gratuito' : 'exige créditos na conta'}</i></span>${svg('seta', 'mt367-seta')}</button>
+      <button type="button" class="mt367-linha" onclick="mt367IaEscolherProvedor()">${svg('brilho')}<span><small>Provedor</small><b>${esc(p.nome)}</b><i>${esc(p.empresa)} · ${p.nivelGratuito ? 'tem nível gratuito' : 'exige créditos na conta'}${window.MTIALocal && !MTIALocal.DIRETO_CONFIRMADO[p.id] ? ' · em teste: pode não aceitar conexão direta do app' : ''}</i></span>${svg('seta', 'mt367-seta')}</button>
       <label class="mt367-campo" for="mt367-chave">${svg('chave')}
         <input id="mt367-chave" type="password" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
           placeholder="Cole a chave do ${esc(p.nome)} aqui" aria-label="Chave de API do ${esc(p.nome)}" oninput="mt367IaCampo()" onkeydown="if(event.key==='Enter'){event.preventDefault();mt367IaConectar()}">
@@ -79,7 +79,7 @@
         <button type="button" class="mt367-mini mt367-colar" onclick="mt367IaColar()">${svg('colar')}Colar</button></label>
       <button type="button" class="mt367-link" onclick="mt367IaTutorial('${esc(p.id)}')">${svg('ajuda')}Como obter a chave do ${esc(p.nome)}?</button>
       <button type="button" class="btn btn-primary btn-block" id="mt367-conectar" disabled onclick="mt367IaConectar()">${ocupado === 'conectar' ? 'Testando a chave…' : 'Testar e conectar'}</button>
-      <small class="mt367-nota">A chave é testada antes de ser salva. Se o provedor recusar, nada é guardado.</small>
+      <small class="mt367-nota">A chave é testada direto com o provedor antes de ser salva. Se ele recusar, nada é guardado. Confira as regras do provedor: contas de API costumam exigir 18 anos ou mais e, no plano gratuito, o provedor pode usar as conversas para melhorar os produtos dele.</small>
       ${trocando ? `<button type="button" class="btn btn-ghost btn-block" onclick="mt367IaTrocar(false)">Cancelar</button>` : ''}
     </div>`;
   }
@@ -87,7 +87,7 @@
     const m = modeloAtual(e), P = PERFIS[m.perfil] || PERFIS.equilibrado;
     return `<div class="mt367-bloco">
       <button type="button" class="mt367-linha" onclick="mt367IaModelos()">${svg('brilho')}<span><small>Modelo</small><b>${esc(m.nome || m.id)}</b><i>${esc(P[0])} · ${esc(P[1])}</i></span>${svg('seta', 'mt367-seta')}</button>
-      <div class="mt367-linha estatica">${svg('chave')}<span><small>Chave</small><b class="mt367-mascara">•••• •••• ${esc(e.final || '····')}</b><i>${esc(nomeProv(e.provedor))} · guardada cifrada no servidor</i></span></div>
+      <div class="mt367-linha estatica">${svg('chave')}<span><small>Chave</small><b class="mt367-mascara">•••• •••• ${esc(e.final || '····')}</b><i>${esc(nomeProv(e.provedor))} · guardada cifrada neste aparelho</i></span></div>
       <div class="mt367-acoes">
         <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaTestar()">${ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button>
         <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaTrocar(true)">Substituir chave</button>
@@ -96,7 +96,7 @@
         <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaAtivar(${e.conectado ? 'false' : 'true'})">${e.conectado ? 'Desconectar' : 'Reconectar'}</button>
         <button type="button" class="btn btn-ghost mt367-perigo" ${ocupado ? 'disabled' : ''} onclick="mt367IaExcluirConfirma()">${svg('lixo')}Excluir chave</button>
       </div>
-      <small class="mt367-nota">Desconectar pausa o envio e mantém a chave guardada. Excluir apaga a chave e o consumo do servidor.</small>
+      <small class="mt367-nota">Desconectar pausa o envio e mantém a chave guardada. Excluir apaga a chave e o consumo deste aparelho.</small>
     </div>`;
   }
   function permissoesHtml(e){
@@ -114,9 +114,9 @@
     return `<div class="mt367-bloco"><div class="mt367-tit">Limites de uso</div>
       ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg')}
       ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg')}
-      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>${e.semPreco ? 'Sem tabela de preço para este modelo: o orçamento não pode ser calculado. Use os limites de mensagens.' : 'Valor estimado em dólar; o provedor pode cobrar diferente.'}</small></span>
-        <div><input class="mt367-orc" type="number" inputmode="decimal" min="0" step="0.5" placeholder="sem limite" ${e.semPreco || ocupado ? 'disabled' : ''} value="${l.orcamentoUSD == null ? '' : esc(l.orcamentoUSD)}" aria-label="Orçamento do mês em dólares" onchange="mt367IaLimite('orcamentoUSD', this.value === '' ? null : +this.value)"></div></div>
-      <small class="mt367-nota">Os limites valem no servidor. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
+      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>Para travar gastos de verdade, defina um limite de gasto ou de crédito no site do provedor. O app não sabe o preço que ele cobra.</small></span>
+        </div>
+      <small class="mt367-nota">Os limites são contados neste aparelho. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
   }
   function consumoHtml(e){
     const u = e.consumo || {};
@@ -173,7 +173,7 @@
   window.mt367IaTrocar = function(on){ trocando = !!on; aviso = null; if(on) escolhido = (M().estado && M().estado.provedor) || escolhido; desenhar(); if(on) setTimeout(() => { const i = $id('mt367-chave'); if(i) i.focus(); }, 50); };
   window.mt367IaAtivar = ativo => chamar('ativar', () => M().api('POST', '/ia/ativar', { ativo }), ativo ? 'IA reconectada.' : 'IA desconectada. A aba Conversar saiu da central até você reconectar.');
   window.mt367IaExcluirConfirma = function(){
-    folha(`<h3>Excluir a chave?</h3><p>A chave cifrada e o consumo são apagados do servidor e a aba Conversar some. As conversas guardadas neste aparelho continuam aqui até você apagá-las.</p>
+    folha(`<h3>Excluir a chave?</h3><p>A chave cifrada e o consumo são apagados deste aparelho e a aba Conversar some. As conversas guardadas neste aparelho continuam aqui até você apagá-las.</p>
       <button type="button" class="btn btn-primary btn-block mt367-perigo-cheio" onclick="mt367IaExcluir()">Excluir chave</button>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button>`);
   };
@@ -247,7 +247,7 @@
     if(typeof depois === 'function') setTimeout(depois, 30); else try{ toast('Envio autorizado.'); }catch(e){}
   };
 
-  // a seção abre → desenha e confere com o servidor
+  // a seção abre → desenha e confere o que está guardado no aparelho
   function abriu(){
     if(!lista()) return;
     if(!M().estado || Date.now() - (M().__visto || 0) > 30000){ M().__visto = Date.now(); desenhar(); M().carregar().then(desenhar); M().carregarCatalogo().then(desenhar); }

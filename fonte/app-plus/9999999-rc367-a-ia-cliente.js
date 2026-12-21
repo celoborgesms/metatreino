@@ -1,15 +1,12 @@
 // =====================================================================
 // RC 36.7 (parte A) — IA COM A CHAVE DO ALUNO: cliente, resumo e consentimento
-// O app nunca guarda nem lê a chave de volta. Ele conversa com o servidor da
-// Etapa B (pasta servidor-ia, Cloudflare Workers) mandando só o login do
-// Firebase. A chave digitada vai uma vez, no "Testar e conectar", e o campo é
-// limpo em seguida. Aqui não há chave em localStorage, sessionStorage,
-// IndexedDB, estado do app, Firestore ou console.
+// RC 36.9: SEM SERVIDOR. As rotas (/ia/estado, /ia/conectar...) agora são
+// atendidas dentro do aparelho por MTIALocal (9999999-rc369-a-ia-local.js), que
+// guarda a chave cifrada no próprio aparelho e fala direto com o provedor.
+// A chave nunca entra no estado do app (que sincroniza com o Firestore).
 //
-//  • MTIA.api(...)         chamada ao servidor (login, tempo-limite, erros em português)
-//  • MTIA.estado           o que o servidor diz (provedor, modelo, permissões, limites,
-//                          consumo); em memória. No aparelho fica só um "pronto" sem
-//                          segredo nenhum, para a aba Conversar aparecer sem esperar a rede.
+//  • MTIA.api(...)         chamada às rotas locais (login, erros em português)
+//  • MTIA.estado           provedor, modelo, permissões, limites e consumo (sem a chave)
 //  • mtIaContexto(cartao)  o RESUMO que o MetaTreino prepara (a IA explica, não recalcula):
 //                          só os assuntos autorizados, sem e-mail, nome ou comunidade.
 //  • consentimento         antes do primeiro envio e sempre que um assunto novo é
@@ -17,9 +14,6 @@
 // =====================================================================
 (function(){
   if(typeof window === 'undefined') return;
-  // Endereço do servidor publicado (não é segredo). Fica vazio até a publicação: sem ele, a tela
-  // de IA explica que o recurso ainda não está disponível e nada é enviado a lugar nenhum.
-  const SERVIDOR_PADRAO = '';
   const DIA = 864e5;
   const ASSUNTOS = [
     ['musculacao', 'Musculação', 'Treinos, exercícios, séries e cargas das últimas 4 semanas'],
@@ -42,42 +36,24 @@
       'Abra API keys e toque em "Create new API key".', 'Copie a chave (começa com "sk-") e cole aqui.'] } }
   ];
   const MENSAGENS = {
-    sem_servidor: 'A conexão com IA ainda não está disponível nesta versão do app.',
+    sem_servidor: 'Este navegador não deixa guardar a chave com segurança (modo anônimo ou navegador antigo). Use o Chrome atualizado, fora do modo anônimo.',
     offline: 'Sem internet agora. O Meta Assistente local continua funcionando normalmente.',
-    sem_conexao: 'Não foi possível falar com o servidor da IA. Confira a internet e tente de novo.',
+    sem_conexao: 'Não foi possível falar com a IA. Confira a internet e tente de novo.',
     sem_login: 'Entre na sua conta para usar a IA.',
-    tempo: 'O servidor demorou demais para responder. Tente de novo.'
+    tempo: 'A IA demorou demais para responder. Tente de novo.'
   };
 
   function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
-  function servidor(){
-    let s = '';
-    try{ s = window.MT_IA_SERVIDOR || localStorage.getItem('mt_ia_servidor') || ''; }catch(e){}
-    s = String(s || SERVIDOR_PADRAO || '').trim().replace(/\/+$/, '');
-    return /^https?:\/\//.test(s) ? s : '';
-  }
+  // RC 36.9: não existe mais servidor. "servidor()" só diz se este aparelho consegue guardar a chave com segurança.
+  function servidor(){ try{ return window.MTIALocal && window.MTIALocal.disponivel() ? 'aparelho' : ''; }catch(e){ return ''; } }
   function erroApp(codigo, mensagem, status){ const e = new Error(mensagem || MENSAGENS[codigo] || codigo); e.codigo = codigo; e.status = status || 0; return e; }
 
-  async function api(metodo, caminho, corpo, ms){
-    const base = servidor();
-    if(!base) throw erroApp('sem_servidor');
-    if(typeof navigator !== 'undefined' && navigator.onLine === false) throw erroApp('offline');
-    let token = '';
-    try{ const u = firebase.auth().currentUser; if(u) token = await u.getIdToken(); }catch(e){}
-    if(!token) throw erroApp('sem_login');
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), ms || 60000);
-    let r;
-    try{
-      r = await fetch(base + caminho, { method: metodo, signal: ctl.signal, cache:'no-store', credentials:'omit',
-        headers: Object.assign({ 'authorization': 'Bearer ' + token }, corpo !== undefined ? { 'content-type': 'application/json' } : {}),
-        body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
-    }catch(e){ throw erroApp(e && e.name === 'AbortError' ? 'tempo' : (navigator.onLine === false ? 'offline' : 'sem_conexao')); }
-    finally{ clearTimeout(t); }
-    let j = null;
-    try{ j = await r.json(); }catch(e){ j = null; }
-    if(!r.ok || !j || j.ok === false) throw erroApp((j && j.codigo) || 'sem_conexao', (j && j.mensagem) || MENSAGENS.sem_conexao, r.status);
-    return j;
+  async function api(metodo, caminho, corpo){
+    if(!servidor()) throw erroApp('sem_servidor');
+    const u = uid();
+    if(!u) throw erroApp('sem_login');
+    try{ return await window.MTIALocal.tratar(metodo, caminho, corpo, u); }
+    catch(e){ throw erroApp((e && e.codigo) || 'sem_conexao', (e && e.codigo && e.message) || MENSAGENS.sem_conexao, (e && e.status) || 0); }
   }
 
   // ---------- estado (memória) + "pronto" sem segredo no aparelho ----------
@@ -109,13 +85,7 @@
     }finally{ MTIA.carregando = false; }
   };
   MTIA.provedor = id => (MTIA.provedores.find(p => p.id === id) || PROVEDORES_LOCAIS.find(p => p.id === id) || null);
-  MTIA.carregarCatalogo = async function(){
-    if(!servidor()) return;
-    try{
-      const r = await fetch(servidor() + '/ia/provedores', { cache:'no-store', credentials:'omit' }).then(x => x.json());
-      if(r && Array.isArray(r.provedores) && r.provedores.length) MTIA.provedores = r.provedores;
-    }catch(e){}
-  };
+  MTIA.carregarCatalogo = async function(){};   // catálogo e tutoriais vêm do próprio app
   window.MTIA = MTIA;
   // a aba Conversar só existe com uma conexão válida e ativa
   window.mt367IaPronta = function(){
@@ -131,10 +101,15 @@
   const num = (v, c) => (typeof MTFmt !== 'undefined' ? MTFmt.num(v, c) : String(Math.round(v)));
   const dur = m => (typeof MTFmt !== 'undefined' ? MTFmt.dur(m) : Math.round(m) + ' min');
   function hist(mk){ try{ return ((state.modules[mk] || {}).history || []).filter(h => h && h.id !== 'ma' && +h.at > 0); }catch(e){ return []; } }
+  // RC 36.9: a ficha atual com os nomes exatos (a IA precisa deles para sugerir trocas que o app consiga aplicar)
+  function fichaAtual(){
+    try{ const pl = state.modules.lift && state.modules.lift.plan; if(pl && Array.isArray(pl.workouts) && pl.workouts.length) return pl.workouts.slice(0, 7).map((w, i) => ({ treino: w.k || String(i + 1), exercicios: (w.exercises || []).slice(0, 14).map(e => e.name + ' ' + e.sets + 'x' + e.reps) })); }catch(e){}
+    return null;
+  }
   function musculacao(){
     const H = hist('lift'), desde = Date.now() - 28 * DIA;
     const rec = H.filter(h => +h.at >= desde);
-    if(!H.length) return { semRegistros: true };
+    if(!H.length){ const f = fichaAtual(); return f ? { semRegistros: true, fichaAtual: f } : { semRegistros: true }; }
     const porEx = {};
     rec.forEach(h => (h.exercisesDone || []).forEach(x => {
       if(!x || !x.name) return;
@@ -149,6 +124,7 @@
       ultimaSessao: ult ? { data: dataISO(ult.at), treino: ult.name || ult.id, duracao: dur(+ult.duration || 0), exercicios: (ult.exercisesDone || []).slice(0, 10).map(x => x.name + (x.best ? ' (' + x.best + ')' : '')) } : null,
       exercicios
     };
+    const f = fichaAtual(); if(f) out.fichaAtual = f;
     try{ const p = window.mt36Pausa && window.mt36Pausa('lift'); if(p && p.emPausa) out.pausa = { dias: p.dias, faixa: p.faixa, cargaDeReferencia: (p.pct || 100) + '%' }; }catch(e){}
     try{ const M = typeof mtMotor === 'function' ? mtMotor() : null; const s = M && (M.sinais || []).find(x => x.id === 'evolucao_cargas'); if(s) out.sinalCargas = String(s.titulo || '').replace(/<[^>]+>/g, ''); }catch(e){}
     return out;
@@ -156,7 +132,7 @@
   function corrida(){
     const H = hist('run'), desde = Date.now() - 28 * DIA;
     const rec = H.filter(h => +h.at >= desde).sort((a, b) => b.at - a.at);
-    if(!H.length) return { semRegistros: true };
+    if(!H.length){ const f = fichaAtual(); return f ? { semRegistros: true, fichaAtual: f } : { semRegistros: true }; }
     const km = rec.reduce((s, h) => s + (+h.distance || 0), 0);
     const setup = (state.modules.run || {}).setup || {};
     return {
@@ -224,7 +200,7 @@
     state.iaConsent = { assuntos: ((MTIA.estado && MTIA.estado.permissoes) || []).slice().sort(), em: Date.now() };
     try{ saveData(); }catch(e){}
   };
-  // texto legível do resumo (o mesmo objeto que vai para o servidor)
+  // texto legível do resumo (o mesmo objeto que vai para a IA)
   MTIA.resumoLegivel = function(ctx){
     const linhas = [];
     const val = v => Array.isArray(v) ? (v.length ? '' : '—') : (v === '' || v == null ? '—' : String(v));
@@ -244,7 +220,6 @@
   };
 
   // carrega o estado ao entrar (sem travar nada) e quando a internet volta
-  function inicio(){ if(!servidor()) return; setTimeout(() => { MTIA.carregar(); MTIA.carregarCatalogo(); }, 2500); }
+  function inicio(){ if(!servidor()) return; setTimeout(() => { MTIA.carregar(); }, 1200); }
   try{ firebase.auth().onAuthStateChanged(u => { MTIA.estado = null; if(u) inicio(); }); }catch(e){}
-  window.addEventListener('online', () => { if(servidor() && uid()) MTIA.carregar(); });
 })();

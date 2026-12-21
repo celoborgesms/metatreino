@@ -176,6 +176,31 @@
     return `<div class="mt36r-passo" role="group" aria-label="${esc(rotulo)}"><button type="button" aria-label="Diminuir ${esc(rotulo)}" onclick="${menos}">−</button>
       <span class="${vazio ? 'vazio' : ''}" id="${id}">${esc(valor)}</span><button type="button" aria-label="Aumentar ${esc(rotulo)}" onclick="${mais}">+</button></div>`;
   }
+  // RC 36.8: ajuste de minuto em minuto. Tocar soma 1 min; segurar acelera (1 → 5 → 15 min); a barra arrasta rápido
+  // (de 5 em 5 min); tocar no número permite digitar. Nada é redesenhado do zero: só muda o que mudou (sem piscar).
+  function ajuste(campo, valor, vazio, rotulo, max, passoBarra){
+    const v = valor == null ? 0 : valor;
+    return `<div class="mt38-aj" data-campo="${campo}">
+      <div class="mt38-aj-linha">
+        <button type="button" class="mt38-aj-b" data-rep="${campo}:-1" aria-label="Menos 1 minuto de ${esc(rotulo)} (segure para ir mais rápido)">−</button>
+        <button type="button" class="mt38-aj-v${vazio ? ' vazio' : ''}" id="ck-${campo}" onclick="mt38CkDigitar('${campo}')" aria-label="${esc(rotulo)}: ${vazio ? 'não informado' : esc(MTFmt.dur(v))}. Toque para digitar">${vazio ? '—' : campo === 'acordado' && v === 0 ? 'Nenhum' : esc(MTFmt.dur(v))}</button>
+        <button type="button" class="mt38-aj-b" data-rep="${campo}:1" aria-label="Mais 1 minuto de ${esc(rotulo)} (segure para ir mais rápido)">+</button>
+      </div>
+      <input type="range" class="mt38-aj-barra${vazio ? ' vazio' : ''}" min="0" max="${max}" step="${passoBarra}" value="${v}" aria-label="Arrastar ${esc(rotulo)}" oninput="mt38CkBarra('${campo}',this.value)">
+    </div>`;
+  }
+  // aplica o HTML novo por cima do atual, mexendo só no que mudou (atributos, textos e nós diferentes)
+  function remenda(atual, novo){
+    if(atual.nodeType !== novo.nodeType || atual.nodeName !== novo.nodeName){ atual.replaceWith(novo); return; }
+    if(atual.nodeType === 3){ if(atual.nodeValue !== novo.nodeValue) atual.nodeValue = novo.nodeValue; return; }
+    if(atual.nodeType !== 1) return;
+    for(const a of Array.from(atual.attributes)) if(!novo.hasAttribute(a.name)) atual.removeAttribute(a.name);
+    for(const a of Array.from(novo.attributes)) if(atual.getAttribute(a.name) !== a.value) atual.setAttribute(a.name, a.value);
+    if(atual.nodeName === 'INPUT' && document.activeElement !== atual && atual.value !== novo.getAttribute('value')) atual.value = novo.getAttribute('value') || '';
+    const fa = Array.from(atual.childNodes), fn = Array.from(novo.childNodes);
+    fn.forEach((n, k) => { if(fa[k]) remenda(fa[k], n); else atual.appendChild(n); });
+    for(let k = fn.length; k < fa.length; k++) fa[k].remove();
+  }
   function estimativa(){
     const sono = { h: rasc.min != null ? rasc.min / 60 : null, desp: rasc.desp, acordado: rasc.acordado };
     return MT36R.qualidadeEstimada(sono, habitualSono(rasc.dia) || 7.5);
@@ -195,22 +220,20 @@
     const hh = rasc.min == null ? null : Math.floor(rasc.min / 60), mm = rasc.min == null ? null : rasc.min % 60;
     const qTxt = q ? (est && est !== q ? 'Você corrigiu para ' + QUAL[q - 1][1].toLowerCase() + ' (a estimativa era ' + QUAL[est - 1][1].toLowerCase() + '). <button type="button" class="mt36r-mini" onclick="mt36CkSet(\'q\',0)">Usar a estimativa</button>' : 'Escolhida por você.')
       : est ? 'Estimada pelo que você informou: <b>' + QUAL[est - 1][1].toLowerCase() + '</b>. Se não for isso, toque na certa.' : 'Escolha, se quiser. Com as horas ou os despertares, o app estima sozinho.';
-    mi.innerHTML = `<div class="mt36r-ck">
+    const html = `<div class="mt36r-ck">
       <h3>${passado ? 'Check-in de um dia anterior' : 'Check-in de hoje'}</h3>
       <p class="mt36r-sub">Tudo opcional. Responda só o que quiser; o que ficar em branco não entra na conta.</p>
       <div class="mt36r-dias" role="tablist" aria-label="Dia do check-in">${dias.map(k => `<button type="button" role="tab" aria-selected="${k === rasc.dia}" class="${k === rasc.dia ? 'on' : ''}${ck[k] ? ' tem' : ''}" onclick="mt36CkDia('${k}')">${esc(rotDia(k))}${ck[k] ? '<i aria-label="com check-in"></i>' : ''}</button>`).join('')}</div>
       ${passado ? `<div class="mt36r-editando" role="status">Editando o check-in de <b>${esc(rotDia(rasc.dia, true))}</b>. Ao salvar, a recuperação daquele dia e o histórico são recalculados.</div>` : ''}
       <div class="mt36r-sec"><b>Sono ${passado ? 'da noite anterior a ' + esc(rotDia(rasc.dia, true).replace(/^(hoje|ontem), /, '')) : 'desta noite'}</b>
-        <div class="mt36r-sono">
-          <div><span class="mt36r-rot">Horas</span>${passo('ck-h', hh == null ? '—' : hh + ' h', hh == null, "mt36CkSono(-60)", "mt36CkSono(60)", 'horas de sono')}</div>
-          <div><span class="mt36r-rot">Minutos</span>${passo('ck-m', mm == null ? '—' : mm + ' min', mm == null, "mt36CkSono(-5)", "mt36CkSono(5)", 'minutos de sono')}</div>
-        </div>
-        <small class="mt36r-dica">${rasc.min == null ? 'Toque em − ou + para registrar. ' : 'Total: <b>' + esc(MT36R.fmtH(rasc.min / 60)) + '</b> de sono. '}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
-        <div class="mt36r-linha2">
-          <div><span class="mt36r-rot">Despertares</span>${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}</div>
-          <div><span class="mt36r-rot">Tempo acordado</span>${passo('ck-a', rasc.acordado == null ? '—' : rasc.acordado === 0 ? 'Nenhum' : MTFmt.dur(rasc.acordado), rasc.acordado == null, "mt36CkAcordado(-5)", "mt36CkAcordado(5)", 'tempo acordado durante a noite')}</div>
-        </div>
-        <small class="mt36r-dica">Quantas vezes acordou e quanto tempo ficou acordado no meio da noite, somando tudo. Esse tempo não entra nas horas de sono.${rasc.antigoAcordou ? ' Neste dia ficou registrado só "acordei várias vezes"; preencha os números se lembrar.' : ''}</small>
+        <span class="mt36r-rot">Tempo dormindo</span>
+        ${ajuste('min', rasc.min, rasc.min == null, 'tempo de sono', 16 * 60, 5)}
+        <small class="mt36r-dica">${rasc.min == null ? 'Toque em + ou arraste a barra. ' : ''}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
+        <span class="mt36r-rot">Despertares</span>
+        ${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}
+        <span class="mt36r-rot">Tempo acordado no meio da noite</span>
+        ${ajuste('acordado', rasc.acordado, rasc.acordado == null, 'tempo acordado durante a noite', 4 * 60, 5)}
+        <small class="mt36r-dica">Quantas vezes acordou e quanto tempo ficou acordado no meio da noite, somando tudo. Esse tempo não entra no tempo dormindo.${rasc.antigoAcordou ? ' Neste dia ficou registrado só "acordei várias vezes"; preencha os números se lembrar.' : ''}${rasc.acordado != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'acordado\')">Limpar</button>' : ''}</small>
         <span class="mt36r-rot">Qualidade</span>
         ${chipsHtml('q', QUAL, q, est)}
         <small class="mt36r-dica" id="ck-q-txt">${qTxt}</small></div>
@@ -222,10 +245,77 @@
       <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">${passado ? 'Salvar check-in de ' + esc(rotDia(rasc.dia).toLowerCase()) : 'Salvar check-in'}</button>
       ${rasc.existia ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkApagar()">Apagar o check-in ${passado ? 'deste dia' : 'de hoje'}</button>` : ''}
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkFechar()">Fechar sem salvar</button></div>`;
-    mi.dataset.tela = 'mt36-checkin';
-    mb.classList.add('on');
-    if(sc) mi.scrollTop = sc;
+    const ja = mi.dataset.tela === 'mt36-checkin' && mi.firstElementChild && mi.firstElementChild.classList.contains('mt36r-ck') && mb.classList.contains('on');
+    if(ja){
+      const t = document.createElement('template'); t.innerHTML = html;
+      remenda(mi.firstElementChild, t.content.firstElementChild);
+    } else {
+      mi.innerHTML = html;
+      mi.dataset.tela = 'mt36-checkin';
+      ligaRepeticao(mi);
+    }
+    if(!mb.classList.contains('on')) mb.classList.add('on');
+    if(sc && mi.scrollTop !== sc) mi.scrollTop = sc;
   }
+  // segurar − ou +: repete e acelera. Um toque = 1 min.
+  function ligaRepeticao(mi){
+    if(mi.__mt38rep) return; mi.__mt38rep = true;
+    let timer = null, n = 0, alvo = null, ultimoToque = 0;
+    const passoDe = () => n < 8 ? 1 : n < 22 ? 5 : 15;
+    const um = () => { if(!alvo || !rasc) return; const [c, sinal] = alvo.dataset.rep.split(':'); mudaMin(c, +sinal * passoDe(), n >= 8); n++; };
+    const para = () => { if(alvo) ultimoToque = Date.now(); clearTimeout(timer); timer = null; alvo = null; };
+    mi.addEventListener('pointerdown', e => {
+      const b = e.target.closest && e.target.closest('[data-rep]'); if(!b || mi.dataset.tela !== 'mt36-checkin') return;
+      e.preventDefault(); alvo = b; n = 0; ultimoToque = Date.now(); um();
+      const segue = () => { um(); timer = setTimeout(segue, n < 8 ? 110 : 90); };
+      timer = setTimeout(segue, 420);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => mi.addEventListener(ev, para));
+    mi.addEventListener('contextmenu', e => { if(e.target.closest && e.target.closest('[data-rep]')) e.preventDefault(); });
+    // teclado e leitores de tela: Enter/Espaço disparam click sem pointerdown
+    mi.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-rep]'); if(!b) return;
+      if(Date.now() - ultimoToque < 600) return;   // já contou no pointerdown
+      const [c, sinal] = b.dataset.rep.split(':'); mudaMin(c, +sinal, false);
+    });
+  }
+  function mudaMin(campo, d, arredonda){
+    const max = campo === 'min' ? 16 * 60 : 4 * 60;
+    let v = rasc[campo];
+    if(v == null){ v = campo === 'min' ? Math.round((habitualSono(rasc.dia) || 7.5) * 60 / 5) * 5 : 0; if(d < 0 && campo === 'acordado'){ rasc[campo] = 0; rasc.antigoAcordou = false; return desenhaCheckIn(); } if(campo === 'min'){ rasc.min = v; return desenhaCheckIn(); } }
+    v = v + d;
+    if(arredonda && Math.abs(d) > 1) v = Math.round(v / Math.abs(d)) * Math.abs(d);
+    rasc[campo] = Math.max(0, Math.min(max, v));
+    if(campo === 'acordado') rasc.antigoAcordou = false;
+    desenhaCheckIn();
+  }
+  window.mt38CkBarra = function(campo, val){
+    if(!rasc) return;
+    rasc[campo] = Math.max(0, Math.round(+val) || 0);
+    if(campo === 'acordado') rasc.antigoAcordou = false;
+    desenhaCheckIn();
+  };
+  window.mt38CkDigitar = function(campo){
+    if(!rasc) return;
+    const atual = rasc[campo];
+    const txt = prompt(campo === 'min' ? 'Quanto tempo você dormiu? Ex.: 7:20 ou 7h20' : 'Quanto tempo ficou acordado no meio da noite? Ex.: 0:25 ou 25 min',
+      atual == null ? '' : Math.floor(atual / 60) + ':' + String(atual % 60).padStart(2, '0'));
+    if(txt == null) return;
+    const v = lerTempo(txt, campo);
+    if(v == null){ try{ toast('Não entendi esse tempo. Use, por exemplo, 7:20.', 3000); }catch(e){} return; }
+    rasc[campo] = Math.min(campo === 'min' ? 16 * 60 : 4 * 60, v);
+    if(campo === 'acordado') rasc.antigoAcordou = false;
+    desenhaCheckIn();
+  };
+  function lerTempo(t, campo){
+    t = String(t).trim().toLowerCase().replace(',', '.');
+    if(!t) return null;
+    let m = t.match(/^(\d{1,2})\s*(?::|h)\s*(\d{1,2})?\s*(?:m|min)?$/); if(m) return +m[1] * 60 + (+m[2] || 0);
+    m = t.match(/^(\d{1,3})\s*(?:m|min|minutos?)$/); if(m) return +m[1];
+    m = t.match(/^(\d{1,2}(?:\.\d+)?)\s*(?:h|horas?)?$/); if(m){ const n = +m[1]; return campo === 'acordado' && !/h/.test(t) ? Math.round(n) : Math.round(n * 60); }
+    return null;
+  }
+  window.mt38LerTempo = lerTempo;
   window.mt36CkFechar = function(){ rasc = null; try{ closeModal(); }catch(e){} };
   window.mt36CkSono = function(d){
     if(rasc.min == null){ const hab = habitualSono(rasc.dia); rasc.min = Math.round((hab || 7.5) * 60 / 5) * 5; }
@@ -234,7 +324,7 @@
   };
   window.mt36CkDesp = function(d){ rasc.desp = rasc.desp == null ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(20, rasc.desp + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
   window.mt36CkAcordado = function(d){ rasc.acordado = rasc.acordado == null ? (d > 0 ? 5 : 0) : Math.max(0, Math.min(8 * 60, rasc.acordado + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
-  window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; desenhaCheckIn(); };
+  window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; if(c === 'acordado') rasc.acordado = null; desenhaCheckIn(); };
   window.mt36CkSet = function(campo, val){
     const v = rasc.v;
     if(campo === 'q'){ rasc.qManual = !val || rasc.qManual === val ? null : val; }
@@ -400,6 +490,16 @@
 .mt36r-opc{display:flex;flex-wrap:wrap;gap:6px}
 .mt36r-opc button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
 .mt36r-opc button.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface));color:var(--text-strong);font-weight:700}
+.mt38-aj{margin:4px 0 6px}
+.mt38-aj-linha{display:flex;align-items:center;gap:8px}
+.mt38-aj-b{flex:0 0 48px;height:48px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:24px;font-weight:700;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mt38-aj-b:active{background:var(--tint-primary,var(--surface-2))}
+.mt38-aj-v{flex:1;min-width:0;height:48px;border:1px dashed transparent;border-radius:14px;background:none;font-size:22px;font-weight:800;color:var(--text-strong);font-variant-numeric:tabular-nums;cursor:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt38-aj-v:hover,.mt38-aj-v:focus-visible{border-color:var(--border)}
+.mt38-aj-v.vazio{color:var(--text-mute)}
+.mt38-aj-barra{width:100%;margin:10px 0 2px;accent-color:var(--primary);height:28px;touch-action:pan-y}
+.mt38-aj-barra.vazio{opacity:.45}
+.mt36r-ck .mt36r-passo{margin:4px 0 8px}
 .mt36r-passo{display:flex;align-items:center;gap:14px}
 .mt36r-passo button{width:40px;height:40px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:20px;cursor:pointer}
 .mt36r-passo span{min-width:76px;text-align:center;font-size:20px;font-weight:800;color:var(--text-strong)}

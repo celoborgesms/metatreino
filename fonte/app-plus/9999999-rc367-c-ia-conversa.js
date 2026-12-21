@@ -5,7 +5,7 @@
 //   texto e o botão Enviar ficam sempre visíveis acima do teclado.
 // • Histórico SÓ neste aparelho (decisão do aluno): localStorage por conta,
 //   até 30 conversas. Nova conversa, abrir anteriores, excluir uma ou todas.
-// • O servidor não recebe o histórico guardado. Por padrão vai só a pergunta
+// • A IA não recebe o histórico guardado. Por padrão vai só a pergunta
 //   atual + o resumo autorizado. "Lembrar desta conversa" (desligado) manda
 //   também as últimas mensagens da conversa aberta, só para aquela resposta.
 // • A IA não muda nada: sugestões de mudança aparecem como cartão informativo;
@@ -77,9 +77,43 @@
   function bolha(m, i){
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
     if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
-    const props = (m.propostas || []).map(p => `<div class="mt367-prop"><b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small></div>`).join('');
+    const props = (m.propostas || []).map((p, j) => propHtml(p, i, j)).join('');
     return `<div class="mt367-b ia">${formata(m.texto)}${props}<small class="mt367-b-rod">${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
   }
+  // RC 36.9 · Etapa D: Aplicar (com confirmação "antes → depois") e Desfazer
+  let confirmando = '';
+  function propHtml(p, i, j){
+    const cab = `<b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}`;
+    const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
+    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button></div></div>`;
+    const an = typeof window.mt369Analisar === 'function' ? window.mt369Analisar(p) : { ok:false, porque:'' };
+    if(!an.ok) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">${esc(an.porque || 'Sugestão da IA, só para você decidir.')}</small></div>`;
+    if(confirmando === i + ':' + j) return `<div class="mt367-prop conf">${cab}
+      <div class="mt367-prop-ad"><span><small>Antes</small>${esc(an.antes)}</span><span><small>Depois</small>${esc(an.depois)}</span></div>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt369Prop(${i},${j},'confirmar')">Confirmar</button><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'cancelar')">Cancelar</button></div></div>`;
+    return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button></div></div>`;
+  }
+  window.mt369Prop = function(i, j, acao){
+    const caixa = $id('mt367-msgs'), sc = caixa ? caixa.scrollTop : 0;
+    const d = ler(), c = atual(d); const m = c && c.msgs[i]; const p = m && (m.propostas || [])[j];
+    if(!p) return;
+    if(acao === 'aplicar') confirmando = i + ':' + j;
+    else if(acao === 'cancelar') confirmando = '';
+    else if(acao === 'confirmar'){
+      confirmando = '';
+      const r = window.mt369Aplicar(p);
+      if(r.ok){ p.aplicada = r.id; gravar(d); try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }
+      else { try{ toast(r.porque, 4200); }catch(e){} }
+    } else if(acao === 'desfazer'){
+      const r = window.mt369Desfazer(p.aplicada);
+      if(r.ok){ delete p.aplicada; gravar(d); try{ toast('Mudança desfeita. O plano voltou como estava.', 3000); }catch(e){} }
+      else { try{ toast(r.porque, 4200); }catch(e){} }
+    }
+    desenha();
+    const cx = $id('mt367-msgs'); if(cx) cx.scrollTop = sc;
+  };
   function tituloProposta(p){
     if(p.tipo === 'trocar_exercicio') return 'Trocar ' + p.de + ' por ' + p.para;
     if(p.tipo === 'ajustar_series') return p.exercicio + ': ' + p.series + ' séries de ' + p.repeticoes;
@@ -131,7 +165,7 @@
         <button type="button" class="mt367-mini" onclick="mt367Vista('${vista === 'lista' ? 'chat' : 'lista'}')">${vista === 'lista' ? 'Voltar' : 'Conversas'}</button>
         <button type="button" class="mt367-mini" onclick="mt367Nova()" aria-label="Nova conversa">+ Nova</button></div>
       ${abas}
-      ${vista === 'chat' ? `<label class="mt367-lembrar"><input type="checkbox" ${d.lembrar ? 'checked' : ''} onchange="mt367Lembrar(this.checked)"> Lembrar desta conversa <small>(manda as últimas mensagens dela junto; o servidor não guarda)</small></label>` : ''}
+      ${vista === 'chat' ? `<label class="mt367-lembrar"><input type="checkbox" ${d.lembrar ? 'checked' : ''} onchange="mt367Lembrar(this.checked)"> Lembrar desta conversa <small>(manda as últimas mensagens dela junto para a IA)</small></label>` : ''}
       ${corpo}</div>`;
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on', 'mt367-tela-chat');
@@ -186,7 +220,7 @@
     let c = atual(d);
     if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
     const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
-    // o que vai ao servidor: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
+    // o que vai à IA: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
     const anteriores = d.lembrar ? c.msgs.filter(m => !m.erro).slice(-LEMBRAR).map(m => ({ papel: m.papel, texto: m.texto })) : [];
     c.msgs.push({ papel:'aluno', texto, em: Date.now() }); c.atualizada = Date.now();
     gravar(d);
@@ -234,6 +268,11 @@
 .mt367-b-rod{display:block;margin-top:6px;font-size:11px;color:var(--text-mute)}
 .mt367-prop{margin-top:8px;border:1px dashed color-mix(in srgb,var(--primary) 55%,var(--border));border-radius:12px;padding:8px 10px}
 .mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
+.mt367-prop.ok{border-style:solid;border-color:color-mix(in srgb,var(--success,#3a9) 60%,var(--border))}
+.mt367-prop.conf{border-style:solid}
+.mt367-prop-b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.mt367-prop-b .btn{flex:1;min-width:110px;padding:8px 10px;font-size:13px}
+.mt367-prop-ad{display:grid;gap:6px;margin-top:8px}.mt367-prop-ad span{display:block;font-size:13px;color:var(--text-strong);background:var(--surface-2);border-radius:10px;padding:6px 8px}
+.mt367-prop-ad small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-mute)!important}
 .mt367-b.digitando{display:flex;gap:4px;padding:14px}
 .mt367-b.digitando span{width:7px;height:7px;border-radius:50%;background:var(--text-mute);animation:mt367pulo 1s infinite}
 .mt367-b.digitando span:nth-child(2){animation-delay:.15s}.mt367-b.digitando span:nth-child(3){animation-delay:.3s}

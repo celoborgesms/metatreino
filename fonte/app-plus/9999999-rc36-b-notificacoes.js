@@ -154,7 +154,12 @@
       const agora = Date.now();
       const reg = registro();
       const antes = JSON.stringify(reg.itens);
-      const r = MT36.mesclar(reg, MT36.fatosDe(coletar(agora)), agora, resolvidos(reg, agora));
+      // RC 36.8: pausa, treino não registrado, frequência e propostas ficam SÓ em "Para você" (sem aviso repetido aqui);
+      // notificação apagada pelo aluno (arrastar ou Limpar tudo) não volta
+      const ap = apagados(agora);
+      reg.itens = (reg.itens || []).filter(x => !PARA_VOCE(x.d));
+      const fatos = MT36.fatosDe(coletar(agora)).filter(f => !PARA_VOCE(f.d) && !ap[f.c]);
+      const r = MT36.mesclar(reg, fatos, agora, resolvidos(reg, agora));
       if(JSON.stringify(r.reg.itens) !== antes){
         state.notif = r.reg;
         try{ if(typeof saveData === 'function') saveData(); }catch(e){}
@@ -162,6 +167,12 @@
     }catch(e){ console.log('notificações RC36:', e); }
     finally{ dentro = false; }
     window.mt36Sino();
+  }
+  function apagados(agora){
+    const ap = state.notifApagados && typeof state.notifApagados === 'object' ? state.notifApagados : (state.notifApagados = {});
+    const corte = (agora || Date.now()) - 46 * D;
+    Object.keys(ap).forEach(k => { if(!(ap[k] > corte)) delete ap[k]; });
+    return ap;
   }
   function agendar(ms){ clearTimeout(timer); timer = setTimeout(atualizar, ms == null ? 400 : ms); }
   window.mt36NotifAtualizar = atualizar;
@@ -211,22 +222,23 @@
   function itemHtml(x){
     const ico = ICO[x.tp] || ICO.treino;
     const rot = PARA_VOCE(x.d) ? (x.d === 'paravoce' ? x.rot : 'Ver em Para você') : (x.rot || 'Abrir');
-    return `<div class="mt36-n${x.lida ? '' : ' nova'}">
+    return `<div class="mt36-n${x.lida ? '' : ' nova'}" data-c="${esc(x.c)}">
       <span class="mt36-n-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ico}</svg></span>
       <div class="mt36-n-txt"><div class="mt36-n-cab"><b>${esc(x.ti)}</b><small>${esc(quando(x.em))}</small></div>
         <p>${esc(x.tx)}</p>
         ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(rot)} ›</button>` : ''}
-      </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}</div>`;
+      </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}
+      <button type="button" class="mt36-n-x" aria-label="Limpar esta notificação" onclick="mt36NotifApagar('${js(x.c)}')">×</button></div>`;
   }
   function notificacoesHtml(){
     const g = MT36.agrupar(registro(), Date.now());
     const bloco = (t, l) => l.length ? `<div class="mt36-n-grupo">${t}</div>` + l.map(itemHtml).join('') : '';
     const total = g.naoLidas.length + g.hoje.length + g.semana.length + g.antes.length;
-    return `${g.naoLidas.length ? '<div class="mt36-n-topo"><button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button></div>' : ''}
+    return `${total ? `<div class="mt36-n-topo">${g.naoLidas.length ? '<button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button>' : '<span></span>'}<button type="button" class="mt36-link" onclick="mt36NotifLimparTudo()">Limpar tudo</button></div><p class="mt36-n-dica">Arraste uma notificação para o lado para limpá-la.</p>` : ''}
       ${total ? bloco('Não lidas', g.naoLidas) + bloco('Hoje', g.hoje) + bloco('Últimos 7 dias', g.semana) + bloco('Anteriores', g.antes)
         : `<div class="mt36-vazio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
           <b>Nenhuma notificação ainda</b>
-          <p>Aqui ficam as conquistas, a comunidade, os treinos planejados que não foram registrados e o fechamento da semana. As análises e recomendações do Meta Assistente ficam em "Para você".</p></div>`}
+          <p>Aqui ficam as conquistas, a comunidade e o fechamento da semana. Pausas, treinos que ficaram para trás e recomendações ficam só em "Para você", sem aviso repetido aqui.</p></div>`}
       <p class="mt36-nota">O histórico guarda os últimos 45 dias.</p>
       <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>`;
   }
@@ -274,6 +286,7 @@
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on');
     mi.scrollTop = sc;
+    if(aba === 'not') ligaArrastar();
     if(foco) setTimeout(() => { try{ const el = mi.querySelector('.mt36-a-card.destaque'); if(el) el.scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){} }, 60);
     window.mt36Sino();
   };
@@ -327,6 +340,50 @@
     }
     if(typeof window.mt359AbrirDestino === 'function') window.mt359AbrirDestino(d || 'home');
   };
+  // RC 36.8: limpar uma notificação (arrastar para o lado ou ×) e limpar tudo. Limpa de vez: não volta.
+  function apagarItens(chaves){
+    const set = new Set(chaves);
+    const reg = registro(), ap = apagados(Date.now());
+    (reg.itens || []).filter(x => set.has(x.c)).forEach(x => { marcaConquistaVista(x); ap[x.c] = Date.now(); });
+    reg.itens = (reg.itens || []).filter(x => !set.has(x.c));
+    state.notif = reg;
+    try{ if(typeof saveData === 'function') saveData(); }catch(e){}
+    try{ if(typeof cqIndicadores === 'function') cqIndicadores(); }catch(e){}
+    window.mt36Sino();
+  }
+  window.mt36NotifApagar = function(c){
+    const el = document.querySelector('.mt36-n[data-c="' + (window.CSS && CSS.escape ? CSS.escape(c) : c) + '"]');
+    apagarItens([c]);
+    if(el){ el.classList.add('saindo'); el.style.transform = el.style.transform || 'translateX(-110%)'; setTimeout(() => window.mt36Central('not', null, true), 220); }
+    else window.mt36Central('not', null, true);
+  };
+  window.mt36NotifLimparTudo = function(){
+    if(!confirm('Limpar todas as notificações? Elas não voltam.')) return;
+    apagarItens((registro().itens || []).map(x => x.c));
+    window.mt36Central('not', null, true);
+  };
+  function ligaArrastar(){
+    const mi = $id('modal-inner'); if(!mi) return;
+    mi.querySelectorAll('.mt36-n[data-c]').forEach(el => {
+      let x0 = 0, y0 = 0, dx = 0, ativo = false, decidido = false, id = null;
+      el.addEventListener('pointerdown', e => { if(e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; ativo = true; decidido = false; id = e.pointerId; el.style.transition = 'none'; });
+      el.addEventListener('pointermove', e => {
+        if(!ativo || e.pointerId !== id) return;
+        const mx = e.clientX - x0, my = e.clientY - y0;
+        if(!decidido){ if(Math.abs(mx) < 8 && Math.abs(my) < 8) return; decidido = true; if(Math.abs(my) > Math.abs(mx)){ ativo = false; return; } try{ el.setPointerCapture(id); }catch(x){} }
+        dx = mx; el.style.transform = 'translateX(' + dx + 'px)'; el.style.opacity = String(Math.max(.25, 1 - Math.abs(dx) / el.offsetWidth));
+      });
+      const fim = () => {
+        if(!ativo) return; ativo = false;
+        el.style.transition = 'transform .2s ease, opacity .2s ease';
+        if(Math.abs(dx) > el.offsetWidth * 0.35){ el.style.transform = 'translateX(' + (dx > 0 ? 110 : -110) + '%)'; el.style.opacity = '0'; const c = el.dataset.c; setTimeout(() => window.mt36NotifApagar(c), 200); }
+        else { el.style.transform = ''; el.style.opacity = ''; }
+      };
+      el.addEventListener('pointerup', fim); el.addEventListener('pointercancel', fim);
+    });
+  }
+  window.__mt36LigaArrastar = ligaArrastar;
+
   // nomes antigos: quem ainda chama a central da 35.3/35.9 cai aqui
   window.mt353Avisos = function(){ window.mt36Central('not'); };
   window.mt359Central = window.mt353Avisos;
@@ -356,10 +413,13 @@
 .mt36-abas button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:9px 6px;background:transparent;color:var(--text-dim);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .mt36-abas button.on{background:var(--surface);color:var(--text-strong);box-shadow:0 1px 0 var(--border),0 0 0 1px color-mix(in srgb,var(--primary) 45%,var(--border))}
 .mt36-aba-n{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger,#e5484d);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
-.mt36-n-topo{display:flex;justify-content:flex-end;margin:-4px 0 2px}
+.mt36-n-topo{display:flex;justify-content:space-between;margin:-4px 0 2px}
 .mt36-link{background:none;border:0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;padding:6px 0;cursor:pointer}
 .mt36-n-grupo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 0 6px}
-.mt36-n{position:relative;display:flex;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px}
+.mt36-n{position:relative;display:flex;gap:12px;padding:12px 30px 12px 12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.mt36-n.saindo{transition:transform .2s ease,opacity .2s ease;opacity:0}
+.mt36-n-x{position:absolute;right:4px;bottom:6px;width:28px;height:28px;border:0;background:none;color:var(--text-mute);font-size:18px;line-height:1;cursor:pointer;border-radius:50%}
+#modal-inner p.mt36-n-dica{font-size:12px;line-height:1.4;color:var(--text-mute);margin:2px 0 10px}
 .mt36-n.nova{border-color:color-mix(in srgb,var(--primary) 45%,var(--border));background:color-mix(in srgb,var(--primary) 7%,var(--surface))}
 .mt36-n-ico{flex:0 0 32px;width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--text-dim)}
 .mt36-n-ico svg,.mt36-vazio svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
