@@ -278,6 +278,56 @@ const MTIntel = (function(){
     return { periodo: 'últimos 7 dias', atividades: atual, totalAtividades: total, semanaAnterior: anterior, totalSemanaAnterior: totalAnt, pontosPositivos: pos.slice(0, 4), pontosDeAtencao: aten.slice(0, 4), recomendacao: rec };
   }
 
+  // ---------------- RC 36.12: evolução em 30, 60 e 90 dias ----------------
+  // Cada janela é comparada com a janela ANTERIOR de mesmo tamanho, e só quando as duas têm registros
+  // suficientes (senão: "dados insuficientes", com quantos registros há em cada uma). Números por semana,
+  // para períodos com quantidades diferentes de dias não parecerem melhores ou piores à toa.
+  function periodos(d, agora){
+    agora = agora || Date.now();
+    const L = ((d.lift || {}).history || []).filter(h => h && +h.at <= agora);
+    const C = ((d.run || {}).history || []).filter(h => h && +h.at <= agora);
+    const primeiro = Math.min(...L.map(h => +h.at), ...C.map(h => +h.at), agora);
+    const out = {};
+    [30, 60, 90].forEach(N => {
+      const a = agora - N * DIA, b = agora - 2 * N * DIA;
+      const sem = N / 7;
+      const cobreAtual = Math.min(N, Math.max(0, (agora - primeiro) / DIA)), cobreAnt = Math.max(0, Math.min(N, (a - primeiro) / DIA));
+      const o = { dias: N, comparadoCom: N + ' dias anteriores', dadosDe: Math.round(cobreAtual) + (Math.round(cobreAtual) === 1 ? ' dia' : ' dias') + ' com histórico nesta janela' };
+      // musculação: sessões por semana e carga estimada (melhor do início × melhor do fim da janela)
+      const la = L.filter(h => +h.at >= a), lb = L.filter(h => +h.at >= b && +h.at < a);
+      const m = { sessoes: la.length, porSemana: r1(la.length / sem) };
+      if(lb.length >= 3 && la.length >= 3 && cobreAnt >= N * 0.6) m.porSemanaAntes = r1(lb.length / sem);
+      const evo = [];
+      Object.entries(d.progress || {}).forEach(([id, P]) => {
+        const S = (P || []).map(p => ({ at: +(p.date || p.at) || 0, r: e1rm(p.sets) })).filter(x => x.at >= a && x.at <= agora && x.r && x.r.tipo === 'carga').sort((x, y) => x.at - y.at);
+        if(S.length >= 3 && (S[S.length - 1].at - S[0].at) >= 14 * DIA) evo.push((S[S.length - 1].r.v - S[0].r.v) / S[0].r.v * 100);
+      });
+      if(evo.length) m.cargaEstimada = { exerciciosComparados: evo.length, subindo: evo.filter(x => x >= 2.5).length, estaveis: evo.filter(x => x > -5 && x < 2.5).length, caindo: evo.filter(x => x <= -5).length, mediaPct: r1(media(evo)) };
+      else m.cargaEstimada = 'dados insuficientes (precisa de 3+ sessões do mesmo exercício em 2+ semanas)';
+      o.musculacao = la.length || lb.length ? m : 'sem registros';
+      // cardio, cada um com o seu critério
+      Object.entries(TIPOS).forEach(([mod, tipos]) => {
+        const A = C.filter(h => tipos.includes(h.activity || 'corrida') && +h.at >= a), B = C.filter(h => tipos.includes(h.activity || 'corrida') && +h.at >= b && +h.at < a);
+        if(!A.length && !B.length){ o[mod] = 'sem registros'; return; }
+        const usaVel = mod === 'ciclismo';
+        const ind = h => (+h.distance > 0.3 && +h.duration > 0) ? (usaVel ? +h.distance / (+h.duration / 60) : +h.duration / +h.distance) : null;
+        const ma = media(A.map(ind).filter(x => x)), mb = media(B.map(ind).filter(x => x));
+        const x = { atividades: A.length, porSemana: r1(A.length / sem), kmPorSemana: r1(A.reduce((s, h) => s + (+h.distance || 0), 0) / sem), minutosPorSemana: Math.round(A.reduce((s, h) => s + (+h.duration || 0), 0) / sem) };
+        if(ma) x[usaVel ? 'velocidadeMedia' : 'ritmoMedio'] = usaVel ? r1(ma) + ' km/h' : fmtRitmo(ma);
+        const ok = A.filter(ind).length >= 3 && B.filter(ind).length >= 3 && cobreAnt >= N * 0.6;
+        if(ok){ const pct = (ma - mb) / mb * 100, melhor = usaVel ? pct : -pct; x.antes = { porSemana: r1(B.length / sem), [usaVel ? 'velocidadeMedia' : 'ritmoMedio']: usaVel ? r1(mb) + ' km/h' : fmtRitmo(mb) };
+          x.mudanca = (melhor >= 2 ? 'melhorou ' : melhor <= -3 ? 'piorou ' : 'estável, ') + br(r1(Math.abs(melhor))) + '%'; }
+        else x.mudanca = 'dados insuficientes para comparar: ' + (A.filter(ind).length < 3 ? 'poucos registros com distância neste período' : 'os ' + N + ' dias anteriores têm poucos registros');
+        o[mod] = x;
+      });
+      // sono: registros e média (cobertura real)
+      const S = Object.entries(d.checkins || {}).filter(([k, v]) => v && v.sono && +v.sono.h > 0 && new Date(k + 'T12:00').getTime() >= a);
+      o.sono = S.length ? { registros: S.length, deNoites: N, media: fmtMin(media(S.map(([, v]) => +v.sono.h)) * 60), cobertura: S.length >= N * 0.6 ? 'boa' : S.length >= N * 0.25 ? 'parcial' : 'poucos registros' } : 'sem registros';
+      out['ultimos' + N + 'dias'] = o;
+    });
+    return out;
+  }
+
   function analisar(d, agora){
     agora = agora || Date.now(); d = d || {};
     const A = { geradoEm: new Date(agora).toISOString().slice(0, 10) };
@@ -292,7 +342,7 @@ const MTIntel = (function(){
     A.semana = semana(d, agora, A);
     return A;
   }
-  return { analisar, e1rm, fmtRitmo, fmtMin, TIPOS };
+  return { analisar, periodos, e1rm, fmtRitmo, fmtMin, TIPOS };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MTIntel;
 if(typeof window !== 'undefined'){
@@ -310,9 +360,13 @@ if(typeof window !== 'undefined'){
         let recup = null; try{ recup = window.mt36Recuperacao ? window.mt36Recuperacao() : null; }catch(e){}
         const v = MTIntel.analisar({ lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {}, recup,
           metasCardio: state.metasCardio || {}, iaHistorico: state.iaHistorico || [] }, Date.now());
-        cache = { k, v };
+        cache = { k, v, d: { lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {} } };
         return v;
       }catch(e){ try{ console.log('inteligência:', e && e.message); }catch(x){} return null; }
+    };
+    window.mtIntelPeriodos = function(){
+      try{ window.mtIntel(); const d = cache.d || { lift: state.modules.lift, progress: state.progress, run: state.modules.run, checkins: (state.recup || {}).c };
+        return MTIntel.periodos(d, Date.now()); }catch(e){ return null; }
     };
   })();
 }

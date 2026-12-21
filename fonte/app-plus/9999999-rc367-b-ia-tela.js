@@ -50,7 +50,7 @@
       ${avisoHtml(aviso)}
       ${conectada ? statusHtml(e) : ''}
       ${!conectada || trocando ? conectarHtml(e) : modeloChaveHtml(e)}
-      ${conectada ? permissoesHtml(e) + limitesHtml(e) + consumoHtml(e) : ''}
+      ${conectada ? permissoesHtml(e) + (typeof window.mt3612SecoesIA === 'function' ? window.mt3612SecoesIA() : '') + limitesHtml(e) + consumoHtml(e) : ''}
       <p class="mt367-rodape">${svg('escudo')}A chave fica guardada cifrada só neste aparelho e vai direto do aparelho para o provedor. Ela não vai para o MetaTreino, o Firebase ou qualquer outro lugar, e não é mostrada de novo: aqui aparecem só os 4 últimos caracteres. Em outro celular, cole a chave de novo.</p>
     </div>`;
   }
@@ -107,28 +107,115 @@
         <input type="checkbox" class="mt367-sw" ${on.has(k) ? 'checked' : ''} ${ocupado ? 'disabled' : ''} onchange="mt367IaPermissao('${k}', this.checked)" aria-label="${esc(t)}"></label>`).join('')}
       <button type="button" class="btn btn-ghost btn-block" onclick="mt367IaPrevia()">Ver o que vai ser enviado</button></div>`;
   }
+  // ---------------- RC 36.13: orçamento interno × consumo no provedor ----------------
+  // Endereços e orientações de cada provedor. Só páginas oficiais; o app não lê nada delas.
+  const PAINEL = {
+    gemini: { consumo:'https://aistudio.google.com/', limite:'https://aistudio.google.com/', auto:false, semAuto:'O Gemini não oferece uma consulta oficial de gasto ou saldo com a chave do aluno. Por isso o app não mostra valores do provedor.',
+      onde:[
+        ['Consumo', 'No Google AI Studio, entre na conta da chave e abra Dashboard › Usage.'],
+        ['Créditos ou saldo', 'Na página Billing do AI Studio. No plano pré-pago, o uso é descontado dos créditos quase em tempo real.'],
+        ['Gastos', 'Aba Spend do AI Studio (o detalhe da fatura fica na conta de faturamento do Google Cloud).'],
+        ['Limite de gasto', 'Aba Spend › Monthly spend cap: define um teto mensal em dólares por projeto. O Google avisa que o teto pode levar cerca de 10 minutos para valer.'],
+        ['Plano gratuito', 'Sem faturamento ligado, não há cobrança: quando a cota gratuita acaba, o Gemini só para de responder até a cota renovar.']] },
+    openai: { consumo:'https://platform.openai.com/usage', limite:'https://platform.openai.com/settings/organization/limits', auto:false, semAuto:'O OpenAI só libera uso e gastos por API com uma chave administrativa da organização, que o MetaTreino não pede nem guarda. Por isso o app não mostra valores do provedor.',
+      onde:[
+        ['Consumo', 'platform.openai.com › Usage: tokens e pedidos por dia, por modelo e por chave.'],
+        ['Créditos ou saldo', 'Settings › Billing: saldo pré-pago e recarga automática.'],
+        ['Gastos', 'Na mesma página de Usage aparece o gasto em dólares do período.'],
+        ['Limite de gasto', 'Settings › Organization › Limits › Spend: limite mensal e, se quiser, "Enforce a hard limit" para a API parar de responder ao chegar nele.'],
+        ['Atenção', 'Assinatura do ChatGPT não inclui crédito de API: a cobrança da API é separada.']] },
+    anthropic: { consumo:'https://platform.claude.com/spending', limite:'https://platform.claude.com/settings/spend-limits', auto:false, semAuto:'O Claude só libera uso e gastos por API com uma chave administrativa (Admin API), que o MetaTreino não pede nem guarda. Por isso o app não mostra valores do provedor.',
+      onde:[
+        ['Consumo', 'Claude Console › Spending & usage › API usage: tokens por dia e por modelo.'],
+        ['Créditos ou saldo', 'Spending & usage › Billing: créditos comprados e recarga automática.'],
+        ['Gastos', 'Spending & usage › Overview e Cost: quanto foi gasto no mês.'],
+        ['Limite de gasto', 'Spending & usage › Spend limits: limite mensal da organização e avisos por e-mail.'],
+        ['Atenção', 'Assinatura Claude Pro/Max não inclui crédito de API: a API é cobrada à parte, no Console.']] },
+    deepseek: { consumo:'https://platform.deepseek.com/', limite:'https://platform.deepseek.com/top_up', auto:true,
+      onde:[
+        ['Consumo', 'platform.deepseek.com › Usage: tokens e gasto por dia.'],
+        ['Créditos ou saldo', 'O saldo aparece no topo do painel. Neste app dá para consultar com o botão "Consultar saldo agora" (consulta oficial do DeepSeek).'],
+        ['Gastos', 'Billing: recargas e lançamentos. O saldo concedido (bônus) pode expirar; o recarregado não expira.'],
+        ['Limite de gasto', 'O DeepSeek é pré-pago e não tem limite mensal: o gasto máximo é o que você recarregar em Top up. Quando o saldo acaba, a API para.']] }
+  };
+  const dec = v => String(v).replace('.', ',');
+  let saldo = null;        // { provedor, ... } lido do provedor a pedido; nunca gravado
   function limitesHtml(e){
-    const l = e.limites || {};
-    const passo = (campo, v, min, max, rot, uni) => `<div class="mt367-passo"><span><b>${rot}</b></span><div><button type="button" aria-label="Diminuir ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.max(min, v - (campo === 'porDia' ? 10 : 1))})">−</button><output>${v} ${uni}</output><button type="button" aria-label="Aumentar ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.min(max, v + (campo === 'porDia' ? 10 : 1))})">+</button></div></div>`;
-    return `<div class="mt367-bloco"><div class="mt367-tit">Limites de uso</div>
-      ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg')}
-      ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg')}
-      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>Para travar gastos de verdade, defina um limite de gasto ou de crédito no site do provedor. O app não sabe o preço que ele cobra.</small></span>
-        </div>
-      <small class="mt367-nota">Os limites são contados neste aparelho. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
+    const l = e.limites || {}, u = e.consumo || {};
+    const usadas = +u.req || 0, lim = l.porMes == null ? null : +l.porMes;
+    const pct = lim ? Math.min(100, Math.round(usadas / lim * 100)) : 0;
+    const nivel = !lim ? '' : pct >= 100 ? 'cheio' : pct >= 85 ? 'alto' : pct >= 70 ? 'medio' : '';
+    const al = new Set(Array.isArray(l.alertas) ? l.alertas : [70, 85, 100]);
+    const passo = (campo, v, min, max, rot, uni, d) => `<div class="mt367-passo"><span><b>${rot}</b></span><div><button type="button" aria-label="Diminuir ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.max(min, v - d)})">−</button><output>${v} ${uni}</output><button type="button" aria-label="Aumentar ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.min(max, v + d)})">+</button></div></div>`;
+    const passoMes = lim ? (lim < 100 ? 10 : lim < 1000 ? 50 : 500) : 50;
+    return `<div class="mt367-bloco mt313-int"><div class="mt367-tit">Orçamento interno do MetaTreino</div>
+      <p class="mt367-nota">Controle deste app, contado neste aparelho em mensagens respondidas. Não é dinheiro e não limita o gasto na conta do provedor.</p>
+      ${lim ? `<div class="mt313-num"><div><b>${milhar(usadas)}</b><small>usadas no mês</small></div><div><b>${milhar(Math.max(0, lim - usadas))}</b><small>restantes</small></div><div><b>${milhar(lim)}</b><small>limite mensal</small></div></div>
+      <div class="mt313-barra ${nivel}" role="progressbar" aria-label="Limite mensal usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <small class="mt367-nota">${pct}% do limite mensal${pct >= 100 ? ' · conversa pausada até o mês que vem; o resto do app continua igual' : ''}</small>`
+      : `<div class="mt313-num"><div><b>${milhar(usadas)}</b><small>usadas no mês</small></div><div><b>—</b><small>sem limite mensal</small></div></div>`}
+      ${lim ? passo('porMes', lim, 10, 10000, 'Limite mensal', 'msg', passoMes) : ''}
+      <button type="button" class="mt367-link" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('porMes', ${lim ? 'null' : 300})">${lim ? 'Tirar o limite mensal' : 'Definir limite mensal (300 mensagens)'}</button>
+      ${lim ? `<div class="mt313-sub">Avisar quando chegar em</div>
+      <div class="mt313-alertas">${[70, 85, 100].map(a => `<label><input type="checkbox" ${al.has(a) ? 'checked' : ''} ${ocupado ? 'disabled' : ''} onchange="mt367IaAlerta(${a}, this.checked)"> ${a}%</label>`).join('')}</div>` : ''}
+      <div class="mt313-sub">Ritmo</div>
+      ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg', 1)}
+      ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg', 10)}
+      <small class="mt367-nota">Ao chegar em um limite, só a conversa com a IA pausa. Os avisos são do MetaTreino e não garantem limite de gasto no provedor.</small></div>`;
   }
   function consumoHtml(e){
     const u = e.consumo || {};
-    const custo = u.custo != null ? 'US$ ' + (typeof MTFmt !== 'undefined' ? MTFmt.num(u.custo, 4) : u.custo) + ' (estimado)' : 'sem estimativa de custo';
     const mes = new Date().toLocaleDateString('pt-BR', { month:'long' });
-    return `<div class="mt367-bloco"><div class="mt367-tit">Consumo em ${esc(mes)}</div>
+    const pv = e.provedor, P = PAINEL[pv], nome = nomeProv(pv);
+    const sd = saldo && saldo.provedor === pv ? saldo : null;
+    let saldoHtml = '';
+    if(P && P.auto){
+      saldoHtml = sd && sd.erro ? `<div class="mt367-aviso erro" role="alert">${esc(sd.erro)}</div>`
+        : sd && sd.automatico ? `<div class="mt313-saldo" role="status"><b>${sd.saldos.length ? sd.saldos.map(b => esc(dec(b.total) + ' ' + b.moeda)).join(' · ') : (sd.disponivel ? 'Com saldo' : 'Sem saldo')}</b>
+            <small>Saldo informado pelo ${esc(nome)} em ${esc(quando(sd.em))}${sd.saldos.length ? ' · recarregado ' + esc(sd.saldos.map(b => dec(b.recarregado) + ' ' + b.moeda).join(', ')) + ' · bônus ' + esc(sd.saldos.map(b => dec(b.concedido) + ' ' + b.moeda).join(', ')) : ''}. ${sd.disponivel ? 'A conta pode fazer chamadas.' : 'A conta está sem saldo para chamadas.'} Saldo não é o gasto do mês: o gasto fica no painel.</small></div>`
+        : '';
+      saldoHtml += `<button type="button" class="btn btn-ghost btn-block" ${ocupado ? 'disabled' : ''} onclick="mt367IaSaldo()">${ocupado === 'saldo' ? 'Consultando…' : 'Consultar saldo agora'}</button>
+        <small class="mt367-nota">Consulta oficial do ${esc(nome)} feita com a sua chave, direto deste aparelho. O resultado não é guardado.</small>`;
+    } else {
+      saldoHtml = `<p class="mt313-sem">Consulte seu consumo diretamente na plataforma do provedor.</p>
+        <small class="mt367-nota">${esc((P && P.semAuto) || 'Este provedor não oferece uma consulta oficial de gasto com a chave do aluno.')}</small>`;
+    }
+    return `<div class="mt367-bloco"><div class="mt367-tit">Uso contado pelo MetaTreino em ${esc(mes)}</div>
       <div class="mt367-grade">
         <div><b>${milhar(u.req)}</b><small>mensagens</small></div>
         <div><b>${milhar(u.entrada)}</b><small>tokens enviados</small></div>
         <div><b>${milhar(u.saida)}</b><small>tokens recebidos</small></div>
         <div><b>${milhar(u.erros)}</b><small>erros</small></div></div>
-      <p class="mt367-nota">Último uso: ${esc(quando(e.ultimoUso))} · Custo: ${esc(custo)}. O valor real é o da fatura do provedor.</p></div>`;
+      <p class="mt367-nota">Último uso: ${esc(quando(e.ultimoUso))}. Contagem deste aparelho, informada pelo provedor em cada resposta. O app não calcula valor em dinheiro.</p></div>
+    <div class="mt367-bloco"><div class="mt367-tit">Consumo real no provedor</div>
+      <div class="mt313-prov"><span>Provedor</span><b>${esc(nome)}</b></div>
+      ${saldoHtml}
+      ${P ? `<button type="button" class="btn btn-primary btn-block" onclick="mt367IaPainel('consumo')">Consultar consumo no provedor</button>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt367IaPainel('limite')">${pv === 'deepseek' ? 'Recarregar créditos (controla o gasto)' : 'Configurar limite de cobrança'}</button>
+      <details class="mt313-onde"><summary>Onde encontrar no ${esc(nome)}</summary>
+        <dl>${P.onde.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></details>
+      <small class="mt367-nota">Créditos são o dinheiro já colocado na conta; faturamento é o que o provedor cobra pelo uso. Os valores que contam são sempre os do painel do provedor.</small>` : ''}</div>`;
   }
+  window.mt367IaPainel = function(tipo){
+    const e = M().estado, P = e && PAINEL[e.provedor]; if(!P) return;
+    const url = tipo === 'limite' ? P.limite : P.consumo;
+    try{ window.open(url, '_blank', 'noopener'); }catch(x){ location.href = url; }
+  };
+  window.mt367IaSaldo = async function(){
+    const e = M().estado; if(!e) return;
+    ocupado = 'saldo'; desenhar();
+    try{ saldo = await M().api('GET', '/ia/saldo', null, 25000); }
+    catch(err){ saldo = { provedor: e.provedor, erro: (err && err.codigo === 'bloqueado_navegador')
+      ? 'O ' + nomeProv(e.provedor) + ' não permitiu a consulta direto do app. Veja o saldo no painel do provedor.' : ((err && err.message) || 'Não foi possível consultar o saldo agora.') + ' Veja o saldo no painel do provedor.' }; }
+    ocupado = ''; desenhar();
+  };
+  window.mt367IaAlerta = function(pct, on){
+    const l = ((M().estado || {}).limites || {});
+    const atual = new Set(Array.isArray(l.alertas) ? l.alertas : [70, 85, 100]);
+    on ? atual.add(pct) : atual.delete(pct);
+    return chamar('lim', () => M().api('POST', '/ia/limites', { alertas: [...atual] }), 'Avisos salvos.');
+  };
+  window.mt367PainelProvedor = id => PAINEL[id] || null;
 
   // ---------------- ações ----------------
   async function chamar(rotulo, fn, msgOk){
@@ -253,7 +340,7 @@
   function abriu(){
     if(!lista()) return;
     if(!M().estado || Date.now() - (M().__visto || 0) > 30000){ M().__visto = Date.now(); desenhar(); M().carregar().then(desenhar); M().carregarCatalogo().then(desenhar); }
-    else desenhar();
+    else { desenhar(); M().carregar().then(desenhar); }   // RC 36.13: o consumo é lido do aparelho (sem rede) e sempre aparece atualizado
   }
   window.mt367IaTela = abriu;
   if(typeof mtGancho === 'function') try{ mtGancho('cfgIr', { depois(k){ if(k === 'ia') setTimeout(abriu, 0); } }); }catch(e){}
@@ -263,6 +350,15 @@
     const s = document.createElement('style'); s.id = 'rc367-ia-css';
     s.textContent = `
 .mt367-caixa{display:flex;flex-direction:column;gap:12px}
+.mt313-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 8px}.mt313-num div{background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border);border-radius:12px;padding:10px}.mt313-num b{display:block;font-size:20px}.mt313-num small{color:var(--text-mute);font-size:12px}
+.mt313-barra{height:10px;border-radius:99px;background:var(--surface-2,rgba(255,255,255,.06));overflow:hidden;margin:2px 0 6px}.mt313-barra i{display:block;height:100%;background:var(--accent,#d9b86c);border-radius:99px;transition:width .3s}.mt313-barra.medio i{background:#e5b85c}.mt313-barra.alto i{background:#e8904f}.mt313-barra.cheio i{background:#e06b5f}
+.mt313-sub{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:12px 0 4px}
+.mt313-alertas{display:flex;gap:16px;flex-wrap:wrap}.mt313-alertas label{display:flex;align-items:center;gap:6px;font-size:15px;min-height:40px}.mt313-alertas input{width:20px;height:20px;accent-color:var(--accent,#d9b86c)}
+.mt313-prov{display:flex;justify-content:space-between;align-items:center;padding:6px 0 10px;border-bottom:1px solid var(--border);margin-bottom:10px}.mt313-prov span{color:var(--text-mute)}
+.mt313-sem{font-weight:600;margin:4px 0 2px}
+.mt313-saldo{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mt313-saldo b{display:block;font-size:20px}.mt313-saldo small{color:var(--text-dim);font-size:12.5px;line-height:1.45}
+.mt313-onde{margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:8px 12px}.mt313-onde summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.mt313-onde dl{margin:6px 0 2px}.mt313-onde dt{font-weight:600;margin-top:8px}.mt313-onde dd{margin:2px 0 0;color:var(--text-dim);font-size:13.5px;line-height:1.45}
+.mt367-bloco .btn+.btn{margin-top:8px}
 .mt367-intro{font-size:14px;line-height:1.5;color:var(--text);padding:2px 2px 0}
 .mt367-intro small{display:block;margin-top:6px;font-size:12.5px;color:var(--text-dim);line-height:1.45}
 .mt367-ic{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--primary)}

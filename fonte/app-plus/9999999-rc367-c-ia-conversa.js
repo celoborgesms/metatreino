@@ -16,7 +16,7 @@
   const $id = id => document.getElementById(id);
   const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
   const M = () => window.MTIA;
-  const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 6;
+  const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 10;   // RC 36.12: 10 mensagens (continua o raciocínio)
   const PRONTAS_BASE = ['Como foi minha semana?', 'Estou evoluindo na musculação?', 'Como está minha recuperação?', 'O que devo melhorar na próxima semana?', 'Monte uma ficha de 3 dias para mim'];
   // RC 36.11: sugestões que mudam com os dados do aluno (só cita o que existe)
   function prontas(){
@@ -43,7 +43,7 @@
   const chave = () => 'mt_ia_conversas:' + uid();
   function ler(){
     try{ const j = JSON.parse(localStorage.getItem(chave()) || 'null'); if(j && j.v === 1 && Array.isArray(j.lista)) return j; }catch(e){}
-    return { v:1, lista:[], lembrar:false };
+    return { v:1, lista:[], lembrar:true };   // RC 36.12: ligado por padrão (dá para desligar)
   }
   function gravar(d){
     d.lista = d.lista.sort((a, b) => b.atualizada - a.atualizada).slice(0, MAX_CONVERSAS);
@@ -94,17 +94,29 @@
   }
   function bolha(m, i){
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
+    // RC 36.12: aviso do Meta Assistente LOCAL (sem IA): falta permissão para o que foi pedido
+    if(m.papel === 'local') return `<div class="mt367-b local" role="note"><small class="mt367-b-aviso">Meta Assistente local</small>
+      <p>${esc(m.texto)}</p>${m.pendente ? `<div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt3612Permitir(${i}, true)">Ligar e enviar</button>
+      <button type="button" class="btn btn-ghost" onclick="mt3612Permitir(${i}, false)">Enviar sem ligar</button></div>` : ''}</div>`;
     if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
     const props = (m.propostas || []).map((p, j) => propHtml(p, i, j)).join('');
-    return `<div class="mt367-b ia">${m.aviso ? `<small class="mt367-b-aviso">${esc(m.aviso)}</small>` : ''}${formata(m.texto)}${props}<small class="mt367-b-rod">IA externa · ${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
+    return `<div class="mt367-b ia">${m.aviso ? `<small class="mt367-b-aviso">${esc(m.aviso)}</small>` : ''}${formata(m.texto)}${props}<small class="mt367-b-rod">IA externa · ${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small>${m.alerta ? `<small class="mt367-b-alerta" role="status">${esc(m.alerta)}</small>` : ''}</div>`;
   }
   // RC 36.9 · Etapa D: Aplicar (com confirmação "antes → depois") e Desfazer
   let confirmando = '';
   function propHtml(p, i, j){
     const cab = `<b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>Por quê: ${esc(p.motivo)}</small>` : ''}`;
+    if(p.tipo === 'pedir_permissao'){
+      const ok = ((M().estado && M().estado.permissoes) || []).includes(p.assunto);
+      return `<div class="mt367-prop"><b>Preciso ver: ${esc(NOME_ASSUNTO[p.assunto] || p.assunto)}</b>${p.motivo ? `<small>Por quê: ${esc(p.motivo)}</small>` : ''}
+        ${ok ? '<small class="mt367-prop-n">Permissão ligada.</small>' : `<div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt3612PermitirIA('${esc(p.assunto)}')">Ligar e continuar</button></div>`}</div>`;
+    }
+    if(p.tipo === 'lembrar') return window.mt3612MemoriaPropHtml ? window.mt3612MemoriaPropHtml(p, i, j) : '';
     const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
-    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.</small>
-      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button></div></div>`;
+    const dupla = p.tipo === 'plano_dupla' && typeof window.mt3612DuplaPodeEnviar === 'function' && window.mt3612DuplaPodeEnviar();
+    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button>${dupla && !p.enviada ? `<button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'enviar')">Enviar sugestão à dupla</button>` : ''}</div></div>`;
+    if(p.recusada) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Recusada. A IA leva isso em conta nas próximas sugestões.</small></div>`;
     const an = typeof window.mt369Analisar === 'function' ? window.mt369Analisar(p) : { ok:false, porque:'' };
     if(!an.ok) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">${esc(an.porque || 'Sugestão da IA, só para você decidir.')}</small></div>`;
     if(confirmando === i + ':' + j) return `<div class="mt367-prop conf">${cab}
@@ -113,8 +125,13 @@
       ${an.nota ? `<small class="mt367-prop-n">${esc(an.nota)}</small>` : ''}
       <div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt369Prop(${i},${j},'confirmar')">Confirmar</button><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'cancelar')">Cancelar</button></div></div>`;
     return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small>
-      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button></div></div>`;
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button><button type="button" class="btn btn-ghost mt367-recusar" onclick="mt369Prop(${i},${j},'recusar')">Recusar</button></div></div>`;
   }
+  window.mt367MudaProposta = function(i, j, fn){
+    const caixa = $id('mt367-msgs'), sc = caixa ? caixa.scrollTop : 0;
+    const d = ler(), c = atual(d); const p = c && c.msgs[i] && (c.msgs[i].propostas || [])[j]; if(!p) return;
+    fn(p); gravar(d); desenha(); const cx = $id('mt367-msgs'); if(cx) cx.scrollTop = sc;
+  };
   window.mt369Prop = function(i, j, acao){
     const caixa = $id('mt367-msgs'), sc = caixa ? caixa.scrollTop : 0;
     const d = ler(), c = atual(d); const m = c && c.msgs[i]; const p = m && (m.propostas || [])[j];
@@ -126,6 +143,13 @@
       const r = window.mt369Aplicar(p);
       if(r.ok){ p.aplicada = r.id; gravar(d); try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }
       else { try{ toast(r.porque, 4200); }catch(e){} }
+    } else if(acao === 'recusar'){
+      p.recusada = true; gravar(d);
+      try{ state.iaRecusadas = (Array.isArray(state.iaRecusadas) ? state.iaRecusadas : []).concat([{ em: Date.now(), tipo: p.tipo, resumo: tituloProposta(p) + (p.motivo ? ' (' + String(p.motivo).slice(0, 80) + ')' : '') }]).slice(-20); saveData(); }catch(e){}
+    } else if(acao === 'enviar'){
+      const r = typeof window.mt3612DuplaEnviar === 'function' ? window.mt3612DuplaEnviar(p) : { ok:false, porque:'Treino em dupla indisponível.' };
+      if(r.ok){ p.enviada = Date.now(); gravar(d); try{ toast('Sugestão enviada. Sua dupla decide no aparelho dela.', 3200); }catch(e){} }
+      else { try{ toast(r.porque, 4000); }catch(e){} }
     } else if(acao === 'desfazer'){
       const r = window.mt369Desfazer(p.aplicada);
       if(r.ok){ delete p.aplicada; gravar(d); try{ toast('Mudança desfeita. O plano voltou como estava.', 3000); }catch(e){} }
@@ -141,6 +165,8 @@
     if(p.tipo === 'ficha') return 'Ficha sugerida: ' + (p.nome || '') + ' (' + (p.dias || []).length + ' dias)';
     if(p.tipo === 'ajustar_descanso') return p.exercicio + ': descanso de ' + p.descanso;
     if(p.tipo === 'ajustar_corrida') return 'Ajustar plano de corrida' + (p.dias && p.dias.length ? ': ' + p.dias.join(', ') : '') + (p.volume_pct ? ' (volume ' + (p.volume_pct > 0 ? '+' : '') + p.volume_pct + '%)' : '');
+    if(p.tipo === 'plano_semanal') return 'Organizar a semana' + (p.motivo ? '' : '');
+    if(p.tipo === 'plano_dupla') return p.modo === 'mesmo_treino' ? 'Dupla: mesma ficha, cargas individuais' : 'Dupla: organizar os dias dos dois';
     if(p.tipo === 'meta_semanal') return 'Meta semanal de ' + p.modalidade + ': ' + [p.minutos ? p.minutos + ' min' : '', p.vezes ? p.vezes + 'x' : ''].filter(Boolean).join(' · ');
     return 'Sugestão';
   }
@@ -203,8 +229,8 @@
   window.mt367Lembrar = function(on){ const d = ler(); d.lembrar = !!on; gravar(d); };
   window.mt367Cresce = function(t){ t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; };
   window.mt367Pronta = function(b){ const t = $id('mt367-entrada'); if(t){ t.value = b.textContent; window.mt367Enviar(); } };
-  window.mt367Nova = function(){ atualId = null; vista = 'chat'; desenha({ focar:true }); };
-  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; desenha(); };
+  window.mt367Nova = function(){ atualId = null; vista = 'chat'; confirmando = ''; desenha({ focar:true }); };
+  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; confirmando = ''; desenha(); };
   window.mt367Excluir = function(id){
     if(!confirm('Excluir esta conversa deste aparelho?')) return;
     const d = ler(); d.lista = d.lista.filter(c => c.id !== id); if(atualId === id) atualId = null; gravar(d); desenha();
@@ -228,7 +254,7 @@
     if(cod === 'sem_credito') return { texto:'A conta no provedor está sem crédito. Adicione crédito na página do provedor ou troque de provedor.', acao:'config' };
     if(cod === 'desconectado' || cod === 'sem_chave') return { texto:'A IA está desconectada. Reconecte em Inteligência Artificial.', acao:'config' };
     if(cod === 'modelo_inexistente') return { texto:'O modelo escolhido não está mais disponível para a sua chave. Escolha outro em Inteligência Artificial.', acao:'config' };
-    if(cod === 'limite_dia' || cod === 'limite_orcamento') return { texto: e.message + ' Dá para mudar o limite em Inteligência Artificial.', acao:'config' };
+    if(cod === 'limite_dia' || cod === 'limite_mes' || cod === 'limite_orcamento') return { texto: e.message + ' Dá para mudar o limite em Inteligência Artificial.', acao:'config' };
     return { texto: (e && e.message) || 'Não deu certo agora.' };
   }
   let cartaoPendente = null;
@@ -238,9 +264,20 @@
     const t = $id('mt367-entrada'); const texto = t ? t.value.trim().slice(0, MAX_TEXTO) : '';
     if(!texto) return;
     if(M().precisaConsentir()){ window.mt367IaPrevia({ paraEnviar:true, cartao: cartao0, depois: () => { window.mt36Central('ia', null, true); desenha({ texto }); window.mt367Enviar(cartao0); } }); return; }
+    const forcar = forcarEnvio; forcarEnvio = false;
+    confirmando = '';   // um cartão em confirmação não continua aberto depois de uma pergunta nova
     cartaoPendente = null;
     const d = ler();
     let c = atual(d);
+    // RC 36.12: o pedido depende de um assunto não autorizado? O assistente local avisa ANTES de gastar a chamada.
+    const falta = forcar ? [] : faltaPermissao(texto);
+    if(falta.length){
+      if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: texto.slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: null }; d.lista.unshift(c); atualId = c.id; }
+      c.msgs.push({ papel:'aluno', texto, em: Date.now() });
+      c.msgs.push({ papel:'local', pendente:true, falta, pedido: texto, em: Date.now(),
+        texto: 'Para responder isso eu preciso ver ' + falta.map(a => '"' + NOME_ASSUNTO[a] + '"').join(' e ') + ', que está desligado em O que a IA pode ver. Quer ligar e enviar? Dá para desligar depois.' });
+      c.atualizada = Date.now(); gravar(d); if(t) t.value = ''; vista = 'chat'; desenha(); return;
+    }
     if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
     const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
     // o que vai à IA: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
@@ -251,11 +288,58 @@
     const persona = (typeof mtPersona === 'function' ? mtPersona() : 'parceiro');
     M().api('POST', '/ia/conversar', { mensagens: anteriores.concat([{ papel:'aluno', texto }]), contexto: window.mtIaContexto(cartao || null), persona }, 90000)
       .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: ((M().provedor(r.provedor) || {}).nome || 'IA') + (r.perfil ? ' · ' + r.perfil : ''), repetida: !!r.repetida,
-          aviso: r.trocouModelo ? 'O modelo ' + r.trocouModelo.de + ' não respondeu com a sua chave; passei a usar o ' + r.trocouModelo.para + '.' : '', em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
+          aviso: r.trocouModelo ? 'O modelo ' + r.trocouModelo.de + ' não respondeu com a sua chave; passei a usar o ' + r.trocouModelo.para + '.'
+            : r.socorro ? 'O ' + r.socorro.de + ' estava sobrecarregado; esta resposta veio do ' + r.socorro.para + '.' : '',
+          // RC 36.13: aviso de consumo interno (70/85/100% do limite mensal do MetaTreino)
+          alerta: r.alertaMes ? (r.alertaMes.pct >= 100
+            ? 'Você usou as ' + r.alertaMes.limite + ' mensagens do seu limite mensal no MetaTreino. A conversa pausa até o mês que vem; o resto do app continua igual. Dá para aumentar o limite em Inteligência Artificial.'
+            : 'Você já usou ' + r.alertaMes.pct + '% do seu limite mensal no MetaTreino (' + r.alertaMes.usadas + ' de ' + r.alertaMes.limite + ' mensagens). Este é um controle do app; o gasto real fica no painel do provedor.') : '', em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
         try{ M().carregar(); }catch(e){} })
       .catch(e => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push(Object.assign({ papel:'ia', erro:true, em: Date.now() }, erroBolha(e))); gravar(d2); }
         if(e && (e.codigo === 'chave_invalida' || e.codigo === 'sem_chave')) try{ M().carregar(); }catch(x){} })
       .finally(() => { enviando = false; const mi = $id('modal-inner'); if(mi && mi.querySelector('.mt367-chat')) desenha(); });
+  };
+
+  // ---------- RC 36.12: permissões no meio da conversa ----------
+  let forcarEnvio = false;
+  const NOME_ASSUNTO = { musculacao:'Musculação', corrida:'Corrida, caminhada e ciclismo', recuperacao:'Recuperação e sono', planejamento:'Planejamento e evolução' };
+  const PISTAS = {
+    corrida: /\b(corr(i|e|o|er|ida|idas|endo)|pace|ritmo|caminh\w*|pedal\w*|bike|bicicleta|cicl\w*|km|quil[oô]metro|maratona|prova)\b/i,
+    recuperacao: /\b(sono|dorm\w*|recupera\w*|cansa\w*|fadiga|descans\w*|acord\w*)\b/i,
+    planejamento: /\b(plano|planej\w*|semana|rotina|organiz\w*|frequ[eê]ncia|evolu\w*|dupla|parceir\w*)\b/i,
+    musculacao: /\b(muscula\w*|ficha|exerc[ií]cio\w*|s[ée]ries?|carga|supino|agachamento|treino de (peito|costas|perna)\w*|academia)\b/i
+  };
+  function faltaPermissao(texto){
+    const ok = new Set((M().estado && M().estado.permissoes) || []);
+    return Object.keys(PISTAS).filter(a => !ok.has(a) && PISTAS[a].test(String(texto || '')));
+  }
+  window.mt3612FaltaPermissao = faltaPermissao;
+  // ligar (ou não) e enviar o pedido que ficou parado, sem o aluno digitar de novo
+  window.mt3612Permitir = async function(i, ligar){
+    const d = ler(), c = atual(d); const m = c && c.msgs[i]; if(!m || !m.pendente) return;
+    const pedido = m.pedido, falta = m.falta || [];
+    if(ligar){
+      try{
+        const atuais = new Set((M().estado && M().estado.permissoes) || []); falta.forEach(a => atuais.add(a));
+        const r = await M().api('POST', '/ia/permissoes', { assuntos: [...atuais] }); M().aplicarEstado(r);
+        M().consentir();   // o toque em "Ligar e enviar" é a autorização para estes assuntos
+      }catch(e){ try{ toast('Não foi possível ligar a permissão agora.', 3000); }catch(x){} return; }
+    }
+    // tira o aviso e a pergunta repetida; o envio normal coloca a pergunta de novo
+    c.msgs.splice(i - 1, 2); gravar(d);
+    forcarEnvio = true;
+    const t = $id('mt367-entrada'); if(t) t.value = pedido;
+    window.mt367Enviar();
+  };
+  // a IA também pode pedir uma permissão (proposta "pedir_permissao") → mesmo caminho
+  window.mt3612PermitirIA = async function(assunto){
+    try{
+      const atuais = new Set((M().estado && M().estado.permissoes) || []); atuais.add(assunto);
+      const r = await M().api('POST', '/ia/permissoes', { assuntos: [...atuais] }); M().aplicarEstado(r); M().consentir();
+    }catch(e){ try{ toast('Não foi possível ligar a permissão agora.', 3000); }catch(x){} return; }
+    forcarEnvio = true;
+    const t = $id('mt367-entrada'); if(t) t.value = 'Liguei "' + (NOME_ASSUNTO[assunto] || assunto) + '". Pode continuar o que eu pedi.';
+    window.mt367Enviar();
   };
 
   // "Perguntar à IA" num cartão de "Para você": conversa nova já sobre ele, com o porquê
@@ -294,7 +378,9 @@
 .mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
 .mt367-prop.ok{border-style:solid;border-color:color-mix(in srgb,var(--success,#3a9) 60%,var(--border))}
 .mt367-prop.conf{border-style:solid}
+.mt367-b.local{align-self:flex-start;max-width:92%;border:1px dashed var(--border);background:var(--surface);border-radius:16px;padding:10px 12px}.mt367-b.local p{margin:0;font-size:14px}
 .mt367-b-aviso{display:block;font-size:12px;color:var(--text-mute);margin-bottom:6px}
+.mt367-b-alerta{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12.5px;line-height:1.4;background:rgba(229,184,92,.12);border:1px solid rgba(229,184,92,.35);color:var(--text)}
 .mt367-prop-lista{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--text-dim)}.mt367-prop-lista li{margin:2px 0}.mt367-prop-lista b{display:inline;font-size:12.5px}
 .mt367-prop-b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.mt367-prop-b .btn{flex:1;min-width:110px;padding:8px 10px;font-size:13px}
 .mt367-prop-ad{display:grid;gap:6px;margin-top:8px}.mt367-prop-ad span{display:block;font-size:13px;color:var(--text-strong);background:var(--surface-2);border-radius:10px;padding:6px 8px}

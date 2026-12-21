@@ -69,6 +69,7 @@
     if(status === 404 || /model.*(not found|does not exist|not_found)|not supported for generatecontent/.test(t)) return erro('modelo_inexistente', 404);
     if(status === 429 && /limit"?\s*:\s*0\b|limit: 0|quota.*\b0\b.*free|free_tier/.test(t)) return erro('modelo_sem_cota', 429);
     if(status === 429 || /resource_exhausted|rate limit/.test(t)) return erro('limite_provedor', 429);
+    if(status >= 500 || /overloaded|unavailable|high demand|try again later/.test(t)) return new ErroIA('provedor_indisponivel', 'O modelo está sobrecarregado ou fora do ar agora. Tente de novo em alguns minutos ou escolha outro modelo.', 503);
     if(status === 400 && /api key not valid/.test(t)) return erro('chave_invalida', 401);
     return erro('provedor_indisponivel', 502);
   }
@@ -115,6 +116,9 @@
       a.id.localeCompare(b.id));
   }
   const NAO_SERVE = c => c === 'modelo_inexistente' || c === 'modelo_sem_cota';
+  // RC 36.12: falha passageira (sobrecarga 5xx, demora, limite por minuto). Não marca o modelo como ruim.
+  const TEMPORARIA = c => c === 'provedor_indisponivel' || c === 'tempo' || c === 'limite_provedor';
+  const espera = ms => new Promise(r => setTimeout(r, ms));
   // teste real e barato do modelo (resposta de poucas palavras). Resposta vazia conta como "funciona".
   async function testarModelo(provedor, k, modelo){
     try{ await ADAPT[provedor].conversar({ chave: k, modelo, sistema: 'Responda apenas: ok', mensagens: [{ papel:'aluno', texto:'Teste de conexão do MetaTreino.' }], maxTokens: 16 }); return null; }
@@ -211,7 +215,18 @@
       }
     },
     openai: compativelOpenAI('openai', BASE.openai, x => /^(gpt-|o\d|chatgpt-)/i.test(x)),
-    deepseek: compativelOpenAI('deepseek', BASE.deepseek, x => /^deepseek-/i.test(x), 'max_tokens')
+    deepseek: Object.assign(compativelOpenAI('deepseek', BASE.deepseek, x => /^deepseek-/i.test(x), 'max_tokens'), {
+      // RC 36.13: consulta OFICIAL de saldo do DeepSeek (GET /user/balance), com a mesma chave pessoal do aluno,
+      // direto do aparelho para o DeepSeek. Só lê o saldo; não é gasto no período nem fatura.
+      async saldo(k){
+        const r = await chamar('deepseek', BASE.deepseek + '/user/balance', { method:'GET', headers: { 'authorization': 'Bearer ' + k, 'accept': 'application/json' } }, 20000);
+        const lista = (Array.isArray(r.balance_infos) ? r.balance_infos : []).map(b => ({
+          moeda: String(b.currency || '').slice(0, 5), total: String(b.total_balance ?? ''), concedido: String(b.granted_balance ?? ''), recarregado: String(b.topped_up_balance ?? '') }))
+          .filter(b => b.moeda && /^-?\d+(\.\d+)?$/.test(b.total));
+        if(typeof r.is_available !== 'boolean' && !lista.length) throw new ErroIA('saldo_formato', 'O DeepSeek respondeu num formato que o app não reconhece. Consulte o saldo no painel.', 502);
+        return { disponivel: r.is_available === true, saldos: lista };
+      }
+    })
   };
 
   // ---------- instruções e propostas (as mesmas do servidor da Etapa B) ----------
@@ -228,7 +243,11 @@
     const c = contexto && typeof contexto === 'object' && !Array.isArray(contexto) ? contexto : {};
     const ok = new Set((permissoes || []).filter(a => ASSUNTOS.includes(a)));
     const out = {};
-    if(c.perfil && typeof c.perfil === 'object'){ const s = {}; ['nivel', 'objetivo', 'idade', 'sexo', 'modalidades', 'diasPorSemana', 'equipamento'].forEach(k => { if(c.perfil[k] != null) s[k] = c.perfil[k]; }); out.perfil = s; }
+    if(c.perfil && typeof c.perfil === 'object'){ const s = {}; ['nivel', 'objetivo', 'idade', 'sexo', 'modalidades', 'diasPorSemana', 'equipamento', 'disponibilidade', 'modalidadesPraticadas'].forEach(k => { if(c.perfil[k] != null) s[k] = c.perfil[k]; }); out.perfil = s; }
+    // RC 36.12: memória que o próprio aluno confirmou, o que não está autorizado (para pedir) e a dupla (só se o parceiro autorizou)
+    if(Array.isArray(c.memoria) && c.memoria.length) out.memoriaDoAluno = c.memoria.slice(0, 30);
+    if(Array.isArray(c.naoAutorizados)) out.assuntosNaoAutorizados = c.naoAutorizados.filter(a => ASSUNTOS.includes(a));
+    if(c.dupla && typeof c.dupla === 'object') out.dupla = c.dupla;
     if(c.hoje && typeof c.hoje === 'object') out.hoje = c.hoje;
     const ass = c.assuntos && typeof c.assuntos === 'object' ? c.assuntos : {};
     out.assuntos = {};
@@ -251,9 +270,14 @@
       'Progressão: só sugira subir carga quando o resumo mostrar evidência (evolução subindo, "prontos para progressão" ou repetições no topo da faixa). Com volume acima do habitual, aumento brusco de corrida ou recuperação baixa, prefira manter ou reduzir.',
       'Se houver sugestões anteriores da IA no resumo, considere se foram aplicadas e o que aconteceu depois; não repita a mesma sugestão sem dizer isso.',
       'Você PODE propor mudanças no planejamento. O app mostra cada proposta como um cartão: o que muda, o motivo, antes e depois, botão Confirmar e Desfazer. Quando o aluno pedir uma troca, um ajuste, uma ficha ou um plano, faça a proposta em vez de só descrever. Nunca proponha mexer em registros já feitos.',
+      'Conversa: continue o raciocínio das mensagens anteriores (o pedido inicial vale até o aluno mudar de ideia). Use o que já existe no perfil (disponibilidade, objetivo, nível, memória do aluno) sem perguntar de novo. Pergunte só o que for essencial e não estiver no resumo, uma pergunta por vez; se der para propor com o que tem, proponha e diga o que assumiu.',
+      'Permissões: se a resposta depender de um assunto em assuntosNaoAutorizados, não invente esses dados; diga em uma frase o que falta e inclua a proposta pedir_permissao (assunto: musculacao | corrida | recuperacao | planejamento, motivo). Responda o resto com o que tem.',
+      'Planejamento de várias modalidades: use plano_semanal. Distribua considerando recuperação (não coloque corrida forte no dia seguinte a treino de pernas, deixe ao menos 1 dia sem treino forte), a disponibilidade e o histórico real (frequência das últimas semanas), e a adaptação gradual de quem está começando uma modalidade. Mantenha a MESMA quantidade de treinos de musculação e de corrida do plano atual (para mudar a quantidade, o aluno ajusta em Treinos); caminhada e ciclismo viram metas com dias preferidos.',
+      'Memória: quando o aluno disser algo duradouro sobre si (objetivo, preferência, restrição, disponibilidade), proponha lembrar (categoria, texto curto em terceira pessoa, motivo). O aluno confirma antes de guardar. Nunca proponha lembrar uma conclusão sua.',
+      'Dupla: se houver "dupla" no resumo, o parceiro autorizou mostrar o resumo de treino dele. Nunca misture históricos. Para organizar os dois, use plano_dupla: modo "individual" (cada um com a sua ficha, dias combinados) ou "mesmo_treino" (mesma ficha, cargas individuais; inclua "ficha" no mesmo formato da proposta ficha). Se os objetivos forem muito diferentes, explique e prefira o modo individual. Só o plano do próprio aluno muda ao confirmar; a parte do parceiro vira uma sugestão que ele aceita ou não no aparelho dele.',
       'Para propor, termine a resposta com um bloco exatamente neste formato (o aluno não vê o bloco, vê o cartão):',
       '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome do catálogo","motivo":"frase curta"}]}\n```',
-      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (dias como ["terça","quinta"] com a MESMA quantidade de treinos do plano atual, e/ou volume_pct de -40 a 10 para mudar o tempo dos treinos, motivo; mudar a quantidade de dias ou o nível é feito pelo aluno em Treinos › Corrida, então só oriente); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo); descanso (dias, motivo; só informativo).',
+      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (dias como ["terça","quinta"] com a MESMA quantidade de treinos do plano atual, e/ou volume_pct de -40 a 10 para mudar o tempo dos treinos, motivo; mudar a quantidade de dias ou o nível é feito pelo aluno em Treinos › Corrida, então só oriente); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo); plano_semanal (musculacao: {dias:[...]}, corrida: {dias:[...]}, caminhada: {dias:[...], minutos}, ciclismo: {dias:[...], minutos}, motivo; inclua só as modalidades que mudam ou entram); plano_dupla (modo, eu: {musculacao:{dias}, corrida:{dias}, ...}, parceiro: {mesmo formato}, juntos: ["segunda",...], ficha (só no modo mesmo_treino), motivo); pedir_permissao (assunto, motivo); lembrar (categoria "objetivo" | "preferencia" | "restricao" | "disponibilidade", texto, motivo); descanso (dias, motivo; só informativo).',
       'Regras das propostas: em "de" e "exercicio" use o nome EXATO da ficha atual; em "para" e nos exercícios da ficha use SOMENTE nomes EXATOS do catálogo abaixo. Ficha: 2 a 6 dias, 4 a 8 exercícios por dia, 2 a 5 séries, repetições como 8-12 ou 30-45s, respeitando objetivo, nível e dias do aluno. Metas semanais devem ser graduais (no máximo cerca de 10% acima do que o aluno fez na média recente). No máximo 3 propostas por resposta (uma ficha conta como uma).',
       'Nunca fale de "bloco", "JSON", "sistema" ou "comando". Diga apenas que o aluno pode tocar em Aplicar no cartão abaixo da resposta.',
       'Não faça diagnóstico médico nem indique remédios. Dor forte, dor no peito, falta de ar, tontura ou dor articular que não melhora: oriente parar e procurar um profissional de saúde.',
@@ -266,8 +290,23 @@
     ].join('\n');
   }
   const TIPOS = { trocar_exercicio:['de', 'para', 'motivo'], ajustar_series:['exercicio', 'series', 'repeticoes', 'motivo'], descanso:['dias', 'motivo'], ficha:['nome', 'dias', 'motivo'],
-    ajustar_descanso:['exercicio', 'descanso', 'motivo'], ajustar_corrida:['dias_por_semana', 'dias', 'nivel', 'volume_pct', 'motivo'], meta_semanal:['modalidade', 'minutos', 'vezes', 'motivo'] };
-  const OPCIONAIS = { motivo:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1 };
+    ajustar_descanso:['exercicio', 'descanso', 'motivo'], ajustar_corrida:['dias_por_semana', 'dias', 'nivel', 'volume_pct', 'motivo'], meta_semanal:['modalidade', 'minutos', 'vezes', 'motivo'],
+    pedir_permissao:['assunto', 'motivo'], lembrar:['categoria', 'texto', 'motivo'],
+    plano_semanal:['musculacao', 'corrida', 'caminhada', 'ciclismo', 'motivo'], plano_dupla:['modo', 'eu', 'parceiro', 'juntos', 'ficha', 'motivo'] };
+  // partes de um plano semanal: { dias:["segunda",...], minutos } por modalidade
+  function parteSemana(v){
+    if(!v || typeof v !== 'object') return undefined;
+    const o = {};
+    if(Array.isArray(v.dias)) o.dias = v.dias.slice(0, 7).map(x => curto(x, 20)).filter(Boolean);
+    if(v.minutos != null && isFinite(+v.minutos)) o.minutos = Math.round(+v.minutos);
+    return o.dias || o.minutos != null ? o : undefined;
+  }
+  function planoDe(v){
+    if(!v || typeof v !== 'object') return undefined;
+    const o = {}; ['musculacao', 'corrida', 'caminhada', 'ciclismo'].forEach(m => { const x = parteSemana(v[m]); if(x) o[m] = x; });
+    return Object.keys(o).length ? o : undefined;
+  }
+  const OPCIONAIS = { motivo:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1, musculacao:1, corrida:1, caminhada:1, ciclismo:1, parceiro:1, juntos:1, ficha:1, eu:1 };
   const curto = (v, n) => typeof v === 'string' ? v.slice(0, n || 160) : typeof v === 'number' && isFinite(v) ? v : null;
   function separarPropostas(texto){
     const re = /```\s*(?:metatreino|json)?\s*(\{[\s\S]*?"propostas"[\s\S]*?\})\s*```/i;
@@ -290,8 +329,16 @@
           return;
         }
         if(k === 'dias' && p.tipo === 'ajustar_corrida'){ o.dias = Array.isArray(p.dias) ? p.dias.slice(0, 7).map(x => curto(x, 20)).filter(Boolean) : []; return; }
+        if(p.tipo === 'plano_semanal' && ['musculacao', 'corrida', 'caminhada', 'ciclismo'].includes(k)){ const x = parteSemana(p[k]); if(x) o[k] = x; return; }
+        if(p.tipo === 'plano_dupla' && (k === 'eu' || k === 'parceiro')){ const x = planoDe(p[k]); if(x) o[k] = x; return; }
+        if(p.tipo === 'plano_dupla' && k === 'juntos'){ o.juntos = Array.isArray(p.juntos) ? p.juntos.slice(0, 7).map(x => curto(x, 20)).filter(Boolean) : []; return; }
+        if(p.tipo === 'plano_dupla' && k === 'ficha'){ if(p.ficha && Array.isArray(p.ficha.dias)){ const f = separarPropostas('```metatreino\n' + JSON.stringify({ propostas:[Object.assign({ tipo:'ficha' }, p.ficha)] }) + '\n```').propostas[0]; if(f) o.ficha = f; } return; }
         const v = curto(p[k]); if(v == null && !OPCIONAIS[k]){ ok = false; return; } o[k] = v == null ? '' : v;
       });
+      if(ok && p.tipo === 'pedir_permissao' && !ASSUNTOS.includes(o.assunto)) ok = false;
+      if(ok && p.tipo === 'lembrar' && !['objetivo', 'preferencia', 'restricao', 'disponibilidade'].includes(o.categoria)) ok = false;
+      if(ok && p.tipo === 'plano_semanal' && !['musculacao', 'corrida', 'caminhada', 'ciclismo'].some(m => o[m])) ok = false;
+      if(ok && p.tipo === 'plano_dupla' && !o.eu) ok = false;
       if(ok) propostas.push(o);
     });
     return { texto: limpo, propostas };
@@ -359,8 +406,18 @@
   const finalDaChave = s => { s = String(s || '').trim(); return s.length >= 12 ? s.slice(-4) : ''; };
 
   // ---------- regras de uso (iguais às do servidor, agora contadas no aparelho) ----------
-  const LIMITES_PADRAO = { porMinuto: 5, porDia: 50, orcamentoUSD: null };
-  const TETO = { porMinuto: 20, porDia: 500 };
+  // RC 36.13: limite mensal interno (mensagens respondidas no mês) e avisos em 70/85/100%.
+  // São controles do MetaTreino, contados neste aparelho; não limitam o gasto no provedor.
+  const LIMITES_PADRAO = { porMinuto: 5, porDia: 50, porMes: 300, alertas: [70, 85, 100], orcamentoUSD: null };
+  const TETO = { porMinuto: 20, porDia: 500, porMes: 10000 };
+  const ALERTAS = [70, 85, 100];
+  // em qual aviso (maior percentual já alcançado) o uso está; null se nenhum ligado foi alcançado
+  function alertaDe(usadas, l){
+    if(!l.porMes) return null;
+    const pct = usadas / l.porMes * 100;
+    const ligados = (Array.isArray(l.alertas) ? l.alertas : []).filter(a => ALERTAS.includes(a)).sort((a, b) => b - a);
+    return ligados.find(a => pct >= a) || null;
+  }
   const MAX_MSGS = 12, MAX_MSG = 4000, MAX_TOTAL = 20000, MAX_SAIDA = 1800, JANELA_REPETIDA = 30000;
   const nomeModelo = (c, id) => ((c.modelos || []).find(m => m.id === id) || {}).nome || id;
   // catálogo de exercícios do app (para a IA só sugerir o que o MetaTreino conhece e consegue aplicar)
@@ -452,12 +509,29 @@
         for(const k of chaves) if(typeof k === 'string' && k.endsWith(':' + uid)) await apagar(k);   // cred, limites, uso, rl e a chave do aparelho
         return { conectado:false, excluido:true, noAparelho:true };
       },
+      // RC 36.13: saldo no provedor, só quando existe consulta oficial com a chave do aluno (hoje: DeepSeek).
+      // Não grava o resultado: é lido na hora, a pedido do aluno.
+      async saldo(){
+        const c = await exigir();
+        if(!ADAPT[c.provedor] || typeof ADAPT[c.provedor].saldo !== 'function') return { provedor: c.provedor, automatico:false };
+        const k = await decifrar(uid, c.provedor, c.caixa);
+        try{ return Object.assign({ provedor: c.provedor, automatico:true, em: Date.now() }, await ADAPT[c.provedor].saldo(k)); }
+        catch(e){ throw limpo(e, k); }
+      },
       async limites(n){
         const l = await limitesDe();
         if(n.porMinuto != null) l.porMinuto = Math.max(1, Math.min(TETO.porMinuto, Math.round(+n.porMinuto) || 1));
         if(n.porDia != null) l.porDia = Math.max(1, Math.min(TETO.porDia, Math.round(+n.porDia) || 1));
+        if('porMes' in n) l.porMes = n.porMes == null || n.porMes === '' ? null : Math.max(10, Math.min(TETO.porMes, Math.round(+n.porMes) || 10));
+        if(Array.isArray(n.alertas)) l.alertas = ALERTAS.filter(a => n.alertas.includes(a));
         if('orcamentoUSD' in n) l.orcamentoUSD = n.orcamentoUSD == null || n.orcamentoUSD === '' ? null : Math.max(0, Math.round(+n.orcamentoUSD * 100) / 100);
-        await gravar(K('limites'), l); return estado();
+        await gravar(K('limites'), l);
+        // limite ou avisos mudaram: as faixas que ainda não foram alcançadas com o novo limite podem avisar de novo
+        if('porMes' in n || Array.isArray(n.alertas)){
+          const u = await usoDe(Date.now());
+          if(u.avisados){ u.avisados = !l.porMes ? [] : ALERTAS.filter(a => u.req / l.porMes * 100 >= a); await gravar(K('uso:' + mesDe(Date.now())), u); }
+        }
+        return estado();
       },
       async conversar({ mensagens, contexto, persona }){
         const c = await exigir();
@@ -479,6 +553,8 @@
         if(rl.dia !== dia){ rl.dia = dia; rl.nDia = 0; }
         if(rl.nMin >= l.porMinuto) throw new ErroIA('limite_minuto', 'Muitas perguntas seguidas. Espere um minuto.', 429);
         if(rl.nDia >= l.porDia) throw new ErroIA('limite_dia', 'Você chegou ao limite de perguntas de hoje que definiu nas configurações.', 429);
+        const usoMes = await usoDe(agora);
+        if(l.porMes && usoMes.req >= l.porMes) throw new ErroIA('limite_mes', 'Você chegou ao limite mensal de ' + l.porMes + ' mensagens que definiu no MetaTreino. A conversa fica pausada até o mês que vem (ou aumente o limite nas configurações). O resto do app continua igual.', 429);
         ocupado[uid] = true;
         let k = '';
         try{
@@ -486,10 +562,26 @@
           rl.nMin++; rl.nDia++; await gravar(K('rl'), rl);
           const catalogo = (c.permissoes || []).includes('musculacao') ? catalogoTexto() : '';
           const sistema = instrucoes({ persona, contextoTexto: ctx.texto, assuntos: ctx.assuntos, hojeISO: diaDe(agora), catalogo });
-          let r, trocou = null;
-          try{ r = await ADAPT[c.provedor].conversar({ chave: k, modelo: c.modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA }); }
-          catch(e){
-            if(!e || !NAO_SERVE(e.codigo)) throw e;
+          let r, trocou = null, socorro = null;
+          const pede = modelo => ADAPT[c.provedor].conversar({ chave: k, modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA });
+          try{ r = await pede(c.modelo); }
+          catch(e0){
+            let e = e0;
+            // RC 36.12: falha passageira → espera e tenta de novo; persistindo, responde com outro modelo (só desta vez)
+            if(e && TEMPORARIA(e.codigo)){
+              await espera(e.codigo === 'limite_provedor' ? 2500 : 1200);
+              try{ r = await pede(c.modelo); e = null; }catch(e2){ e = e2; }
+              if(e && TEMPORARIA(e.codigo)){
+                const outros = candidatos(c.modelos, c.ruins).filter(m => m.id !== c.modelo && !(c.ruins || {})[m.id]).slice(0, 2);
+                for(const m of outros){
+                  try{ r = await pede(m.id); socorro = { de: c.modelo, para: m.id }; e = null; break; }
+                  catch(e3){ if(!(TEMPORARIA(e3.codigo) || NAO_SERVE(e3.codigo))){ e = e3; break; } }
+                }
+              }
+            }
+            if(e && !NAO_SERVE(e.codigo)) throw e;
+          }
+          if(!r){   // o modelo escolhido não serve para esta chave (não é falha passageira)
             // RC 36.10: o modelo escolhido não serve para esta chave → acha outro que responda, troca e segue
             const ruins = Object.assign({}, c.ruins || {}, { [c.modelo]: Date.now() });
             const achado = await acharModelo(c.provedor, k, c.modelos, ruins, null, 4);
@@ -500,10 +592,16 @@
           }
           const sep = separarPropostas(semSegredo(r.texto, k));
           const u = await usoDe(agora); u.req++; u.entrada += r.uso.entrada; u.saida += r.uso.saida; u.ultimo = Date.now();
+          // aviso de consumo interno: só uma vez por faixa no mês
+          const al = alertaDe(u.req, l); let aviso = null;
+          if(al && !(u.avisados || []).includes(al)){ u.avisados = (u.avisados || []).concat(al); aviso = { pct: al, usadas: u.req, limite: l.porMes }; }
           await gravar(K('uso:' + mesDe(agora)), u);
           const resp = { texto: sep.texto, propostas: sep.propostas, provedor: c.provedor, modelo: c.modelo,
             perfil: ROTULO_PERFIL[(c.modelos.find(m => m.id === c.modelo) || {}).perfil] || '', uso: r.uso, custoEstimado: null, assuntos: ctx.assuntos,
-            trocouModelo: trocou ? { de: nomeModelo(c, trocou.de), para: nomeModelo(c, trocou.para) } : null };
+            trocouModelo: trocou ? { de: nomeModelo(c, trocou.de), para: nomeModelo(c, trocou.para) } : null,
+            socorro: socorro ? { de: nomeModelo(c, socorro.de), para: nomeModelo(c, socorro.para) } : null };
+          if(socorro) resp.modelo = socorro.para;
+          if(aviso) resp.alertaMes = aviso;
           ultimo[uid] = { h, em: Date.now(), r: resp };
           return resp;
         }catch(e){
@@ -522,6 +620,7 @@
     'POST /ia/permissoes': (a, b) => a.permissoes(b),
     'POST /ia/ativar': (a, b) => a.ativar(b),
     'POST /ia/limites': (a, b) => a.limites(b),
+    'GET /ia/saldo': a => a.saldo(),
     'POST /ia/conversar': (a, b) => a.conversar(b),
     'DELETE /ia/chave': a => a.excluir()
   };

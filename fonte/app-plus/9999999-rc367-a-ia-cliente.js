@@ -194,6 +194,8 @@
     });
     // RC 36.11: resumo da semana (local) e o que a IA já sugeriu, se foi aplicado e o que aconteceu depois
     try{ const I = window.mtIntel && window.mtIntel(); if(I){ out.resumoDaSemana = I.semana; out.sugestoesAnterioresDaIA = I.historicoIA.length ? I.historicoIA : 'nenhuma ainda'; } }catch(e){}
+    try{ if(window.mtIntelPeriodos){ out.evolucao30_60_90 = window.mtIntelPeriodos(); } }catch(e){}
+    try{ const rec = (state.iaRecusadas || []).slice(-8); if(rec.length) out.sugestoesRecusadas = rec.map(r => ({ em: new Date(r.em).toISOString().slice(0, 10), tipo: r.tipo, resumo: r.resumo })); }catch(e){}
     return out;
   }
   window.mtIaContexto = function(cartao, permitidos){
@@ -205,6 +207,24 @@
       assuntos: {}
     };
     try{ const R = window.mt36Recuperacao && window.mt36Recuperacao(); if(R && R.temDados && ok.has('recuperacao')) ctx.hoje.recuperacao = R.nota + '/100'; }catch(e){}
+    // RC 36.12: perfil de treino completo (para a IA não perguntar o que o app já sabe)
+    try{
+      const L = (state.modules.lift || {}), Rn = (state.modules.run || {});
+      const nomes = arr => (arr || []).map(Number).filter(d => d >= 1 && d <= 7).sort((a, b) => a - b).map(d => ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'][d]);
+      const disp = {};
+      if(L.plan) disp.musculacao = { treinosPorSemana: (L.plan.workouts || []).length, dias: nomes((L.plan.workouts || []).map(w => w.dayIdx)), treinos: (L.plan.workouts || []).map(w => 'Treino ' + w.k + ' (' + ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][w.dayIdx] + '): ' + String(w.nomeBase || w.name || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0]) };
+      if(Rn.plan) disp.corrida = { treinosPorSemana: (Rn.plan.workouts || []).length, dias: nomes((Rn.plan.workouts || []).map(w => w.dayIdx)), objetivo: (Rn.setup || {}).goal || '', nivel: (Rn.setup || {}).level || '' };
+      const metas = state.metasCardio || {}; ['caminhada', 'ciclismo'].forEach(m => { if(metas[m]) disp[m] = { metaMinutos: metas[m].min || null, metaVezes: metas[m].vezes || null, dias: nomes(metas[m].dias) }; });
+      ctx.perfil.disponibilidade = disp;
+      ctx.perfil.equipamento = (L.setup || {}).equip || '';
+      const H = (Rn.history || []).filter(h => +h.at >= Date.now() - 56 * DIA);
+      const prat = new Set(); if((L.history || []).some(h => +h.at >= Date.now() - 56 * DIA)) prat.add('musculação');
+      H.forEach(h => prat.add({ corrida:'corrida', caminhada:'caminhada', bike:'ciclismo', ciclismo:'ciclismo' }[h.activity || 'corrida'] || 'outra'));
+      ctx.perfil.modalidadesPraticadas = [...prat];
+    }catch(e){}
+    try{ if(typeof window.mt3612MemoriaParaIA === 'function'){ const m = window.mt3612MemoriaParaIA(); if(m.length) ctx.memoria = m; } }catch(e){}
+    ctx.naoAutorizados = ASSUNTOS.map(([k]) => k).filter(k => !ok.has(k));
+    try{ if(typeof window.mt3612DuplaParaIA === 'function'){ const d = window.mt3612DuplaParaIA(); if(d) ctx.dupla = d; } }catch(e){}
     const F = { musculacao, corrida, recuperacao, planejamento };
     ASSUNTOS.forEach(([k]) => { if(ok.has(k)) try{ ctx.assuntos[k] = F[k](); }catch(e){ ctx.assuntos[k] = { erro: 'sem dados' }; } });
     if(cartao) ctx.cartao = { titulo: String(cartao.titulo || ''), texto: String(cartao.texto || ''), porque: (cartao.porque || []).slice(0, 8).map(String) };

@@ -125,6 +125,8 @@
     if(p.tipo === 'descanso') return { ok:false, info:true, porque:'Descanso é decisão sua: o app não muda o calendário por sugestão da IA. Se quiser, pule o treino do dia normalmente.' };
     if(p.tipo === 'ajustar_corrida') return analisarCorrida(p);
     if(p.tipo === 'meta_semanal') return analisarMeta(p);
+    if(p.tipo === 'plano_semanal') return analisarSemana(p);
+    if(p.tipo === 'plano_dupla') return analisarDupla(p);
     if(!lift()) return { ok:false, porque:'Você ainda não tem um plano de musculação para aplicar esta sugestão.' };
     if(p.tipo === 'ficha') return analisarFicha(p);
     if(p.tipo === 'trocar_exercicio'){
@@ -168,7 +170,7 @@
     if(Array.isArray(p.dias) && p.dias.length){
       const ds = p.dias.map(diaDe);
       if(ds.some(x => !x) || new Set(ds).size !== ds.length) return { ok:false, porque:'Dias da semana sugeridos não reconhecidos.' };
-      if(ds.length !== n) return { ok:false, porque:'A sugestão tem ' + ds.length + ' dias, mas o seu plano tem ' + n + ' treinos de corrida. Para mudar a quantidade, ajuste o plano em Treinos › Corrida.' };
+      if(ds.length !== n) return { ok:false, porque:'A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ', mas o seu plano tem ' + n + (n === 1 ? ' treino' : ' treinos') + ' de corrida. Para mudar a quantidade, ajuste o plano em Treinos › Corrida.' };
       novosDias = ds.slice().sort((a, b) => a - b);
       if(novosDias.every((d, i) => d === W[i].dayIdx)) novosDias = null;
     }
@@ -182,6 +184,83 @@
       antes: 'Dias: ' + W.map(w => NOME_DIA[w.dayIdx]).join(', ') + (pct != null ? ' · volume atual' : ''),
       depois: (novosDias ? 'Dias: ' + novosDias.map(d => NOME_DIA[d]).join(', ') : 'Mesmos dias') + (pct != null ? ' · volume ' + (pct > 0 ? '+' : '') + pct + '% no tempo' : ''),
       detalhes: det, nota: 'Só o planejamento muda; as corridas já registradas ficam como estão.', novosDias, pct };
+  }
+  // ---------------- RC 36.12: plano semanal de várias modalidades ----------------
+  // Muda só os DIAS (mesma quantidade de treinos de musculação e de corrida) e as metas de caminhada e
+  // ciclismo (minutos e dias preferidos). O app confere a recuperação e mostra avisos (não bloqueia):
+  // corrida no dia seguinte (ou no mesmo dia) de treino de pernas, semana sem nenhum dia livre.
+  const PERNA = /perna|inferior|quadr|posterior|gl[uú]teo|full|corpo inteiro|completo/i;
+  function diasDe(lista){ if(!Array.isArray(lista)) return null; const ds = lista.map(diaDe); if(ds.some(x => !x) || new Set(ds).size !== ds.length) return false; return ds.sort((a, b) => a - b); }
+  function semanaAtual(){
+    const L = lift(), R = runMod(), M = state.metasCardio || {};
+    const g = {}; for(let d = 1; d <= 7; d++) g[d] = [];
+    if(L) L.plan.workouts.forEach(w => g[w.dayIdx] && g[w.dayIdx].push({ mod:'musculacao', rot:'Musculação ' + w.k + (nomeW(w) ? ' (' + nomeW(w) + ')' : ''), perna: PERNA.test(nomeW(w) + ' ' + (w.parts || []).join(' ')) }));
+    if(R) R.plan.workouts.forEach(w => g[w.dayIdx] && g[w.dayIdx].push({ mod:'corrida', rot:'Corrida' + (w.duration ? ' ' + w.duration + ' min' : '') }));
+    ['caminhada', 'ciclismo'].forEach(m => ((M[m] || {}).dias || []).forEach(d => g[d] && g[d].push({ mod:m, rot:(m === 'caminhada' ? 'Caminhada' : 'Ciclismo') + (M[m].min ? ' (meta ' + M[m].min + ' min/sem)' : '') })));
+    return g;
+  }
+  function nomeW(w){ return String(w.nomeBase || w.name || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0].trim(); }
+  function linhaDia(g, d){ return g[d].length ? g[d].map(x => x.rot).join(' + ') : 'livre'; }
+  function analisarSemana(p, quem){
+    const L = lift(), R = runMod();
+    const mud = {}, faltas = [];
+    if(p.musculacao && p.musculacao.dias){
+      if(!L) faltas.push('Você não tem plano de musculação.');
+      else { const ds = diasDe(p.musculacao.dias); const n = L.plan.workouts.length;
+        if(ds === false) faltas.push('Dias de musculação não reconhecidos.');
+        else if(ds.length !== n) faltas.push('A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ' de musculação, mas o seu plano tem ' + n + (n === 1 ? ' treino.' : ' treinos.') + ' Para mudar a quantidade, ajuste em Treinos (ou peça uma ficha nova).');
+        else mud.musculacao = ds; }
+    }
+    if(p.corrida && p.corrida.dias){
+      if(!R) faltas.push('Você não tem plano de corrida; monte um em Treinos › Corrida.');
+      else { const ds = diasDe(p.corrida.dias); const n = R.plan.workouts.length;
+        if(ds === false) faltas.push('Dias de corrida não reconhecidos.');
+        else if(ds.length !== n) faltas.push('A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ' de corrida, mas o seu plano tem ' + n + (n === 1 ? ' treino.' : ' treinos.') + ' Para mudar a quantidade, ajuste em Treinos › Corrida.');
+        else mud.corrida = ds; }
+    }
+    ['caminhada', 'ciclismo'].forEach(m => {
+      const x = p[m]; if(!x) return;
+      const ds = x.dias ? diasDe(x.dias) : null;
+      if(ds === false){ faltas.push('Dias de ' + m + ' não reconhecidos.'); return; }
+      const min = x.minutos != null ? Math.round(+x.minutos) : null;
+      if(min != null && !(min >= 10 && min <= 900)){ faltas.push('Minutos de ' + m + ' fora do razoável.'); return; }
+      mud[m] = { dias: ds || ((state.metasCardio || {})[m] || {}).dias || [], min };
+    });
+    if(faltas.length && !Object.keys(mud).length) return { ok:false, porque: faltas.join(' ') };
+    if(!Object.keys(mud).length) return { ok:false, porque:'A sugestão não muda nada na sua semana.' };
+    // simula a semana nova
+    const antes = semanaAtual();
+    const novo = {}; for(let d = 1; d <= 7; d++) novo[d] = antes[d].filter(x => !(x.mod in mud));
+    if(mud.musculacao){ const W = L.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => novo[mud.musculacao[i]].push({ mod:'musculacao', rot:'Musculação ' + w.k + (nomeW(w) ? ' (' + nomeW(w) + ')' : ''), perna: PERNA.test(nomeW(w) + ' ' + (w.parts || []).join(' ')) })); }
+    else if(L) for(let d = 1; d <= 7; d++) antes[d].filter(x => x.mod === 'musculacao').forEach(x => { if(!novo[d].includes(x)) novo[d].push(x); });
+    if(mud.corrida){ const W = R.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => novo[mud.corrida[i]].push({ mod:'corrida', rot:'Corrida' + (w.duration ? ' ' + w.duration + ' min' : '') })); }
+    ['caminhada', 'ciclismo'].forEach(m => { if(mud[m]) mud[m].dias.forEach(d => novo[d].push({ mod:m, rot:(m === 'caminhada' ? 'Caminhada' : 'Ciclismo') + (mud[m].min ? ' (meta ' + mud[m].min + ' min/sem)' : '') })); });
+    // checagens de recuperação feitas pelo app
+    const avisos = [];
+    for(let d = 1; d <= 7; d++){
+      const ontem = novo[d === 1 ? 7 : d - 1];
+      if(novo[d].some(x => x.mod === 'corrida') && (ontem.some(x => x.perna) || novo[d].some(x => x.perna))) avisos.push(NOME_DIA[d] + ': corrida no mesmo dia ou no dia seguinte a treino de pernas; faça essa corrida leve.');
+    }
+    if(Object.values(novo).every(l => l.some(x => x.mod === 'musculacao' || x.mod === 'corrida'))) avisos.push('Nenhum dia livre de musculação e corrida na semana; deixe ao menos um.');
+    const det = []; for(let d = 1; d <= 7; d++){ const a = linhaDia(antes, d), b = linhaDia(novo, d); det.push({ t: NOME_DIA[d], v: a === b ? b : a + ' → ' + b }); }
+    return { ok:true, titulo: quem === 'dupla' ? 'Organização da dupla (a sua parte)' : 'Organizar a semana',
+      antes: 'Semana atual', depois: 'Semana nova (' + Object.keys(mud).map(m => ({ musculacao:'musculação', corrida:'corrida', caminhada:'caminhada', ciclismo:'ciclismo' })[m]).join(', ') + ')',
+      detalhes: det, nota: [faltas.length ? 'Não entrou: ' + faltas.join(' ') : '', avisos.length ? 'Atenção: ' + avisos.join(' ') : '', 'Só o planejamento muda; nada do que já foi registrado.'].filter(Boolean).join(' '),
+      mud, avisos };
+  }
+  // dupla: a MINHA parte vira um plano semanal (e a ficha, no modo "mesmo treino"); a parte do parceiro é só sugestão
+  function analisarDupla(p){
+    const a = analisarSemana(Object.assign({}, p.eu || {}), 'dupla');
+    let f = null;
+    if(p.modo === 'mesmo_treino' && p.ficha){ f = analisarFicha(p.ficha); if(!f.ok) return { ok:false, porque:'A ficha em comum não pode ser aplicada: ' + f.porque }; }
+    if(!a.ok && !f) return a;
+    const det = (f ? [{ t:'Ficha em comum', v: f.depois }].concat(f.detalhes) : []).concat(a.ok ? a.detalhes : []);
+    const P = p.parceiro || {};
+    const sug = ['musculacao', 'corrida', 'caminhada', 'ciclismo'].filter(m => P[m] && P[m].dias).map(m => m + ': ' + P[m].dias.join(', '));
+    return { ok:true, titulo: p.modo === 'mesmo_treino' ? 'Treinar a mesma ficha em dupla' : 'Organizar os treinos da dupla',
+      antes: 'Seu plano atual', depois: 'Sua parte' + (p.juntos && p.juntos.length ? ' · juntos: ' + p.juntos.join(', ') : ''), detalhes: det,
+      nota: ['Muda só o SEU plano.', sug.length ? 'Sugestão para a sua dupla (ela decide no aparelho dela): ' + sug.join('; ') + '.' : '', a.ok && a.avisos.length ? 'Atenção: ' + a.avisos.join(' ') : '', p.modo === 'mesmo_treino' ? 'Cargas continuam individuais.' : ''].filter(Boolean).join(' '),
+      mud: a.ok ? a.mud : {}, fichaAn: f };
   }
   function analisarMeta(p){
     const mod = MODS[norm(p.modalidade)];
@@ -214,6 +293,16 @@
       state.metasCardio = Object.assign({}, state.metasCardio || {}); state.metasCardio[an.mod] = Object.assign({}, an.meta, { em: Date.now(), origem:'ia' });
       return fecha(id, p, an, alvo, fotoAntes);
     }
+    if(alvo === 'semana'){
+      const mud = an.mud || {};
+      if(an.fichaAn && typeof mtFichaMonta === 'function'){ const P = lift().plan; if(!P.ficha) P.auto = { workouts: clone(P.workouts), em: Date.now() };
+        P.workouts = mtFichaMonta(an.fichaAn.treinos); P.ficha = true; P.fichaEm = Date.now(); state.fichaSalva = clone(P.workouts); }
+      if(mud.musculacao && !an.fichaAn){ const L = lift(); const W = L.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => { w.dayIdx = mud.musculacao[i]; w.dayName = NOME_DIA[mud.musculacao[i]]; }); L.setup = L.setup || {}; L.setup.selectedDays = mud.musculacao.slice(); }
+      if(mud.corrida){ const R = runMod(); const W = R.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => { w.dayIdx = mud.corrida[i]; w.dayName = NOME_DIA[mud.corrida[i]]; }); R.setup = R.setup || {}; R.setup.selectedDays = mud.corrida.slice(); }
+      ['caminhada', 'ciclismo'].forEach(m => { if(mud[m]){ state.metasCardio = Object.assign({}, state.metasCardio || {}); const atual = state.metasCardio[m] || {};
+        state.metasCardio[m] = Object.assign({}, atual, { dias: mud[m].dias, min: mud[m].min != null ? mud[m].min : (atual.min || null), vezes: mud[m].dias.length || atual.vezes || null, em: Date.now(), origem:'ia' }); } });
+      return fecha(id, p, an, alvo, fotoAntes);
+    }
     const m = lift();
     const P = m.plan;
     if(p.tipo === 'trocar_exercicio'){
@@ -240,16 +329,19 @@
     }
     return fecha(id, p, an, alvo, fotoAntes);
   };
-  const ALVO = { ajustar_corrida:'run', meta_semanal:'metas' };
+  const ALVO = { ajustar_corrida:'run', meta_semanal:'metas', plano_semanal:'semana', plano_dupla:'semana' };
   // cópia do que a mudança pode tocar (nunca o histórico de registros)
   function foto(alvo){
     if(alvo === 'run'){ const r = state.modules.run; return { plan: clone(r.plan), setup: clone(r.setup || {}) }; }
     if(alvo === 'metas') return { metas: state.metasCardio ? clone(state.metasCardio) : null };
+    if(alvo === 'semana'){ const L = lift(), R = state.modules.run; return { lift: L ? { plan: clone(L.plan), dias: clone((L.setup || {}).selectedDays || null) } : null,
+      run: R && R.plan ? { plan: clone(R.plan), setup: clone(R.setup || {}) } : null, metas: state.metasCardio ? clone(state.metasCardio) : null, fichaSalva: state.fichaSalva ? clone(state.fichaSalva) : null }; }
     return { plan: clone(lift().plan), fichaSalva: state.fichaSalva ? clone(state.fichaSalva) : null };
   }
   function assinatura(alvo){
     if(alvo === 'run'){ const r = state.modules.run || {}; return assinaturaPlano({ p: r.plan, s: r.setup }); }
     if(alvo === 'metas') return assinaturaPlano(state.metasCardio || null);
+    if(alvo === 'semana'){ const L = lift(), R = state.modules.run || {}; return assinaturaPlano({ l: L && L.plan, ld: L && (L.setup || {}).selectedDays, r: R.plan, rs: R.setup, m: state.metasCardio || null }); }
     return assinaturaPlano((lift() || {}).plan);
   }
   function fecha(id, p, an, alvo, fotoAntes){
@@ -273,6 +365,12 @@
     if(assinatura(alvo) !== reg.depois) return { ok:false, porque:'O planejamento mudou depois desta sugestão (troca manual, plano refeito ou outra mudança). Ajuste direto em Treinos.' };
     if(alvo === 'run'){ state.modules.run.plan = clone(antes.plan); state.modules.run.setup = clone(antes.setup); }
     else if(alvo === 'metas'){ if(antes.metas) state.metasCardio = clone(antes.metas); else delete state.metasCardio; }
+    else if(alvo === 'semana'){
+      if(antes.lift && lift()){ lift().plan = clone(antes.lift.plan); lift().setup = lift().setup || {}; if(antes.lift.dias) lift().setup.selectedDays = clone(antes.lift.dias); else delete lift().setup.selectedDays; }
+      if(antes.run && state.modules.run){ state.modules.run.plan = clone(antes.run.plan); state.modules.run.setup = clone(antes.run.setup); }
+      if(antes.metas) state.metasCardio = clone(antes.metas); else delete state.metasCardio;
+      if(antes.fichaSalva) state.fichaSalva = antes.fichaSalva; else if(reg.tipo === 'plano_dupla') delete state.fichaSalva;
+    }
     else {
       lift().plan = clone(antes.plan);
       if(reg.tipo === 'ficha'){ if(antes.fichaSalva) state.fichaSalva = antes.fichaSalva; else delete state.fichaSalva; }
