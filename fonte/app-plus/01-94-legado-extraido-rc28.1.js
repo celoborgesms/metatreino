@@ -13653,11 +13653,16 @@ window._decoAgenda = function(){
 // troca de conteúdo dentro da mesma janela (ex.: lista de conquistas → detalhe): entrada curta, sem piscar
 (function(){
   const mi = document.getElementById('modal-inner'); if(!mi || !window.MutationObserver) return;
-  let ult = 0;
+  let ult = 0, assin = '';
+  // RC 36.10: só anima quando a janela muda de TELA (outro título/outra estrutura). Redesenhar a mesma tela
+  // depois de um toque (Agora não, marcar, trocar aba, mudar um valor) não anima mais: era a "piscada".
+  const assinatura = ()=>{ const f = mi.firstElementChild; if(!f) return ''; const h = mi.querySelector('h1,h2,h3');
+    return (mi.dataset.tela || '') + '|' + f.tagName + '.' + String(f.className || '') + '|' + (h ? h.textContent.trim().slice(0, 48) : ''); };
   new MutationObserver(()=>{
+    const a = assinatura(), mudou = a !== assin; assin = a;
     if(!mtMovimentoOk() || !mi.animate) return;
     const back = document.getElementById('modal-back'); if(!back || !back.classList.contains('on')) return;
-    if(window.__mtMesmaTela) return;      // Beta 49: redesenho da MESMA tela (marcar, tirar um item) não anima: não pisca
+    if(!mudou || window.__mtMesmaTela) return;      // Beta 49 + RC 36.10: mesma tela não anima: não pisca
     const t = performance.now(); if(t - ult < 120) return; ult = t;
     try{ mi.animate([{ opacity:.55, transform:'translateY(6px)' }, { opacity:1, transform:'none' }], { duration:180, easing:'cubic-bezier(.2,.8,.2,1)' }); }catch(e){}
   }).observe(mi, { childList:true });

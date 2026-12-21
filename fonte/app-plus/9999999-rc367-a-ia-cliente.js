@@ -16,10 +16,10 @@
   if(typeof window === 'undefined') return;
   const DIA = 864e5;
   const ASSUNTOS = [
-    ['musculacao', 'Musculação', 'Treinos, exercícios, séries e cargas das últimas 4 semanas'],
-    ['corrida', 'Corrida, caminhada e ciclismo', 'Atividades, distâncias, tempos e ritmos das últimas 4 semanas'],
-    ['recuperacao', 'Recuperação e sono', 'Nota de recuperação, músculos em recuperação e check-ins dos últimos 7 dias'],
-    ['planejamento', 'Planejamento e evolução', 'Plano da semana, frequência e objetivo']
+    ['musculacao', 'Musculação', 'Treinos, ficha, evolução de carga por exercício e séries por grupo (até 8 semanas)'],
+    ['corrida', 'Corrida, caminhada e ciclismo', 'Atividades, distâncias, tempos, ritmos e velocidades, cada modalidade separada (até 8 semanas)'],
+    ['recuperacao', 'Recuperação e sono', 'Nota e confiabilidade da recuperação, músculos em recuperação, sono e check-ins (até 4 semanas)'],
+    ['planejamento', 'Planejamento e evolução', 'Plano da semana, frequência, objetivo, resumo da semana e o que a IA já sugeriu']
   ];
   const PROVEDORES_LOCAIS = [
     { id:'gemini', nome:'Gemini', empresa:'Google', nivelGratuito:true, tutorial:{ url:'https://aistudio.google.com/app/apikey', passos:[
@@ -127,9 +127,27 @@
     const f = fichaAtual(); if(f) out.fichaAtual = f;
     try{ const p = window.mt36Pausa && window.mt36Pausa('lift'); if(p && p.emPausa) out.pausa = { dias: p.dias, faixa: p.faixa, cargaDeReferencia: (p.pct || 100) + '%' }; }catch(e){}
     try{ const M = typeof mtMotor === 'function' ? mtMotor() : null; const s = M && (M.sinais || []).find(x => x.id === 'evolucao_cargas'); if(s) out.sinalCargas = String(s.titulo || '').replace(/<[^>]+>/g, ''); }catch(e){}
+    // RC 36.11: análise da inteligência central (evolução, estagnação, volume por grupo, descansos, parecidos)
+    try{ const I = window.mtIntel && window.mtIntel(); if(I && I.musculacao && I.musculacao.temDados){ const a = Object.assign({}, I.musculacao); delete a.temDados; delete a.ultimaSessao; out.analise = a; } }catch(e){}
     return out;
   }
+  // RC 36.11: corrida, caminhada e ciclismo SEPARADOS, cada um com o seu critério (ritmo × velocidade)
   function corrida(){
+    const I = window.mtIntel && window.mtIntel();
+    if(I){
+      const setup = (state.modules.run || {}).setup || {}, plan = (state.modules.run || {}).plan;
+      const sem = o => { if(!o || !o.temDados) return o; const c = Object.assign({}, o); delete c.temDados; return c; };
+      return {
+        corrida: sem(I.corrida), caminhada: sem(I.caminhada), ciclismo: sem(I.ciclismo),
+        metasSemanais: I.metasSemanais,
+        planoDeCorrida: plan ? { objetivo: setup.goal || '', nivel: setup.level || '', diasPorSemana: setup.days || (plan.workouts || []).length,
+          dias: (plan.workouts || []).map(w => DSEM[w.dayIdx % 7] + ': ' + String(w.name || '') + (w.duration ? ' (' + w.duration + ' min)' : '')), provaEm: setup.raceDate || '' } : 'sem plano de corrida',
+        observacao: 'Caminhada e ciclismo não têm plano no app: só registros e, se houver, metas semanais.'
+      };
+    }
+    return corridaAntiga();
+  }
+  function corridaAntiga(){
     const H = hist('run'), desde = Date.now() - 28 * DIA;
     const rec = H.filter(h => +h.at >= desde).sort((a, b) => b.at - a.at);
     if(!H.length){ const f = fichaAtual(); return f ? { semRegistros: true, fichaAtual: f } : { semRegistros: true }; }
@@ -147,6 +165,7 @@
       const R = window.mt36Recuperacao && window.mt36Recuperacao();
       if(R && R.temDados){
         out.nota = R.nota + '/100'; out.faixa = R.faixa && R.faixa.rotulo; out.confianca = R.confianca;
+        if(R.cobertura){ out.confiabilidade = R.cobertura.rotulo; out.baseDaAvaliacao = R.cobertura.texto; out.faltaParaCompletar = R.cobertura.falta; }
         out.recomendacaoDoApp = R.recomendacao ? R.recomendacao.titulo : '';
         out.fatores = (R.fatores || []).slice(0, 8).map(f => f.t);
         out.musculosEmRecuperacao = Object.keys(R.musculos || {}).filter(m => R.musculos[m].rec < 85)
@@ -157,8 +176,9 @@
       const C = (state.recup && state.recup.c) || {};
       const Q = ['', 'muito ruim', 'ruim', 'regular', 'boa', 'ótima'];
       out.checkins7dias = Object.keys(C).sort().slice(-7).map(k => { const c = C[k] || {}, s = c.sono || {};
-        return { dia: k, sono: +s.h > 0 ? dur(+s.h * 60) : '', despertares: s.desp != null ? s.desp : '', acordadoNaNoite: s.acordado != null ? dur(s.acordado) : '',
+        return { dia: k, sono: +s.h > 0 ? dur(+s.h * 60) : '', dormiu: s.deitou || '', acordou: s.levantou || '', tempoNaCama: s.cama ? dur(s.cama) : '', despertares: s.desp != null ? s.desp : '', acordadoNaNoite: s.acordado != null ? dur(s.acordado) : '',
           qualidadeDoSono: s.q ? Q[s.q] + (s.qAuto ? ' (estimada)' : '') : '', estresse: c.est || '', cansaco: c.can || '', dor: c.dor ? (c.dor.n + (c.dor.reg && c.dor.reg.length ? ' em ' + c.dor.reg.join(', ') : '')) : '' }; });
+      try{ const I = window.mtIntel && window.mtIntel(); if(I) out.sono = I.sono; }catch(e){}
     }catch(e){}
     return out;
   }
@@ -172,6 +192,8 @@
       const H = hist(mk), desde = Date.now() - 28 * DIA;
       out['frequencia_' + (mk === 'lift' ? 'musculacao' : 'corrida')] = new Set(H.filter(h => +h.at >= desde).map(h => dia0(h.at))).size + ' dias com treino em 4 semanas (plano: ' + ((mod.plan.workouts || []).length * 4) + ')';
     });
+    // RC 36.11: resumo da semana (local) e o que a IA já sugeriu, se foi aplicado e o que aconteceu depois
+    try{ const I = window.mtIntel && window.mtIntel(); if(I){ out.resumoDaSemana = I.semana; out.sugestoesAnterioresDaIA = I.historicoIA.length ? I.historicoIA : 'nenhuma ainda'; } }catch(e){}
     return out;
   }
   window.mtIaContexto = function(cartao, permitidos){

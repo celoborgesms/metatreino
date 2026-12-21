@@ -188,6 +188,15 @@
   window.mt36Sino = function(){
     const sino = $id('mt353-sino'); if(!sino) return;
     sino.onclick = function(){ window.mt36Central(); };
+    // RC 36.10: com IA conectada, o sino vira o ícone de IA (brilho) e abre direto na conversa
+    const ia = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    const svg = sino.querySelector('svg');
+    if(svg && svg.dataset.ia !== String(ia)){
+      svg.dataset.ia = String(ia);
+      svg.innerHTML = ia ? '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'
+        : '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
+      sino.classList.toggle('mt3610-ia', ia);
+    }
     const { nNot, nVoce, total } = contagem();
     const badge = sino.querySelector('i');
     if(badge){
@@ -198,8 +207,8 @@
     const partes = [];
     if(nVoce) partes.push(nVoce + (nVoce === 1 ? ' recomendação nova' : ' recomendações novas'));
     if(nNot) partes.push(nNot + (nNot === 1 ? ' notificação não lida' : ' notificações não lidas'));
-    const aria = 'Central do MetaTreino' + (partes.length ? ': ' + partes.join(' e ') : '');
-    if(sino.getAttribute('aria-label') !== aria){ sino.setAttribute('aria-label', aria); sino.title = 'Para você e notificações'; }
+    const aria = (ia ? 'Conversar com a IA e central do MetaTreino' : 'Central do MetaTreino') + (partes.length ? ': ' + partes.join(' e ') : '');
+    if(sino.getAttribute('aria-label') !== aria){ sino.setAttribute('aria-label', aria); sino.title = ia ? 'Conversar, Para você e notificações' : 'Para você e notificações'; }
   };
 
   // ---------- tela ----------
@@ -268,7 +277,8 @@
       // abre onde está a novidade: recomendação nova (ou aviso que aponta para ela) → Para você; só notificação comum → Notificações
       const ponteiro = (registro().itens || []).some(x => !x.lida && PARA_VOCE(x.d));
       const comum = (registro().itens || []).some(x => !x.lida && !PARA_VOCE(x.d));
-      aba = mi.dataset.tela === 'mt36-central' && (abaAtual !== 'ia' || iaOk) ? abaAtual : (c0.nVoce || ponteiro) ? 'voce' : comum ? 'not' : 'voce';
+      // RC 36.10: com IA conectada, a conversa é a primeira tela da central
+      aba = mi.dataset.tela === 'mt36-central' && (abaAtual !== 'ia' || iaOk) ? abaAtual : iaOk ? 'ia' : (c0.nVoce || ponteiro) ? 'voce' : comum ? 'not' : 'voce';
     }
     abaAtual = aba;
     if(aba === 'ia'){ window.mt367Conversa(foco); window.mt36Sino(); return; }
@@ -279,7 +289,7 @@
     const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
     mi.innerHTML = `<div class="mt36-central">
       <div class="mt36-central-cab"><span class="mt36-a-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO.assistente}</svg></span>
-        <div><h3>Central</h3><small>Meta Assistente e notificações, no seu aparelho</small></div></div>
+        <div><h3>Central</h3><small>${aba === 'voce' ? 'Meta Assistente local: funciona sem internet e sem chave' : 'Notificações deste aparelho e da sua conta'}</small></div></div>
       ${abasHtml(aba, c)}
       <div class="mt36-aba-corpo" role="tabpanel">${corpo}</div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
@@ -295,7 +305,7 @@
     const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
     const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
     const bt = (id, rot, extra) => `<button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'on' : ''}" onclick="mt36Central('${id}',null,true)">${rot}${extra || ''}</button>`;
-    return `<div class="mt36-abas${iaOk ? ' tres' : ''}" role="tablist">${bt('voce', 'Para você', n(c.nVoce))}${bt('not', 'Notificações', n(c.nNot))}${iaOk ? bt('ia', 'Conversar') : ''}</div>`;
+    return `<div class="mt36-abas${iaOk ? ' tres' : ''}" role="tablist">${iaOk ? bt('ia', 'Conversar') : ''}${bt('voce', 'Para você', n(c.nVoce))}${bt('not', 'Notificações', n(c.nNot))}</div>`;
   }
   window.mt36AbasHtml = function(aba){ return abasHtml(aba, contagem()); };
   function marcaConquistaVista(x){

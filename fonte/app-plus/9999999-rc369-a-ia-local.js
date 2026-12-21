@@ -50,7 +50,8 @@
     bloqueado_pelo_provedor: 'O provedor bloqueou esta resposta pelas regras de segurança dele.',
     regiao: 'O provedor não atende a sua região ou o seu tipo de conta para esta chave.',
     offline: 'Sem internet agora. O Meta Assistente local continua funcionando normalmente.',
-    tempo: 'O provedor demorou demais para responder. Tente de novo.'
+    tempo: 'O provedor demorou demais para responder. Tente de novo.',
+    modelo_sem_cota: 'Este modelo não tem cota liberada para a sua chave (no plano gratuito, alguns modelos ficam com limite zero).'
   };
   const erro = (codigo, status) => new ErroIA(codigo, MSG[codigo], status);
   function bloqueadoNavegador(provedor){
@@ -66,6 +67,7 @@
     if(status === 401 || status === 403 || /api_key_invalid|invalid api key|invalid x-api-key|incorrect api key|permission_denied|authentication/.test(t)) return erro('chave_invalida', 401);
     if(status === 402) return erro('sem_credito', 402);
     if(status === 404 || /model.*(not found|does not exist|not_found)|not supported for generatecontent/.test(t)) return erro('modelo_inexistente', 404);
+    if(status === 429 && /limit"?\s*:\s*0\b|limit: 0|quota.*\b0\b.*free|free_tier/.test(t)) return erro('modelo_sem_cota', 429);
     if(status === 429 || /resource_exhausted|rate limit/.test(t)) return erro('limite_provedor', 429);
     if(status === 400 && /api key not valid/.test(t)) return erro('chave_invalida', 401);
     return erro('provedor_indisponivel', 502);
@@ -98,6 +100,39 @@
     return 'equilibrado';
   }
   const ROTULO_PERFIL = { rapido:'Rápido', equilibrado:'Equilibrado', caprichado:'Caprichado' };
+  // RC 36.10: a lista vem do provedor e pode trazer modelos antigos que a chave não consegue usar.
+  // Ordem de tentativa: Rápido, depois Equilibrado; dentro de cada um, versão mais nova primeiro e
+  // estável antes de "preview"/"exp". Modelos que falharam com esta chave vão para o fim.
+  function versao(id){ const m = /(\d+(?:\.\d+)?)/.exec(String(id).replace(/^[a-z]+-/i, '')); return m ? +m[1] : 0; }
+  function candidatos(modelos, ruins){
+    const r = ruins || {};
+    const peso = { rapido:0, equilibrado:1, caprichado:2 };
+    return (modelos || []).slice().sort((a, b) =>
+      ((r[a.id] ? 1 : 0) - (r[b.id] ? 1 : 0)) ||
+      ((peso[a.perfil] ?? 1) - (peso[b.perfil] ?? 1)) ||
+      (versao(b.id) - versao(a.id)) ||
+      ((/preview|exp/i.test(a.id) ? 1 : 0) - (/preview|exp/i.test(b.id) ? 1 : 0)) ||
+      a.id.localeCompare(b.id));
+  }
+  const NAO_SERVE = c => c === 'modelo_inexistente' || c === 'modelo_sem_cota';
+  // teste real e barato do modelo (resposta de poucas palavras). Resposta vazia conta como "funciona".
+  async function testarModelo(provedor, k, modelo){
+    try{ await ADAPT[provedor].conversar({ chave: k, modelo, sistema: 'Responda apenas: ok', mensagens: [{ papel:'aluno', texto:'Teste de conexão do MetaTreino.' }], maxTokens: 16 }); return null; }
+    catch(e){ if(e && e.codigo === 'resposta_vazia') return null; return e; }
+  }
+  // procura o primeiro modelo que responde de verdade; devolve { modelo, ruins } ou lança o erro que impede
+  async function acharModelo(provedor, k, modelos, ruins, preferido, max){
+    const lista = candidatos(modelos, ruins);
+    if(preferido){ const i = lista.findIndex(m => m.id === preferido); if(i > 0) lista.unshift(lista.splice(i, 1)[0]); }
+    let ultimo = null; const novosRuins = Object.assign({}, ruins || {});
+    for(const m of lista.slice(0, max || 4)){
+      const e = await testarModelo(provedor, k, m.id);
+      if(!e){ delete novosRuins[m.id]; return { modelo: m.id, ruins: novosRuins }; }
+      if(!NAO_SERVE(e.codigo)) throw e;          // chave, crédito, rede: não adianta tentar outro modelo
+      novosRuins[m.id] = Date.now(); ultimo = e;
+    }
+    throw ultimo || new ErroIA('sem_modelos', 'Nenhum modelo de texto respondeu com esta chave.', 422);
+  }
   const NOMES = { gemini:'Gemini', openai:'OpenAI', anthropic:'Claude', deepseek:'DeepSeek' };
 
   // ---------- adaptadores ----------
@@ -200,31 +235,43 @@
     ASSUNTOS.forEach(a => { if(ok.has(a) && ass[a] != null) out.assuntos[a] = ass[a]; });
     if(c.cartao && typeof c.cartao === 'object') out.cartao = c.cartao;
     let txt = JSON.stringify(out);
-    if(txt.length > 12000) txt = txt.slice(0, 12000) + '…(resumo cortado)';
+    if(txt.length > 26000) txt = txt.slice(0, 26000) + '…(resumo cortado)';
     return { texto: txt, assuntos: Object.keys(out.assuntos) };
   }
-  function instrucoes({ persona, contextoTexto, assuntos, hojeISO }){
+  function instrucoes({ persona, contextoTexto, assuntos, hojeISO, catalogo }){
     return [
-      'Você é o Meta Assistente do MetaTreino, um aplicativo brasileiro de musculação, corrida, caminhada, ciclismo, sono e recuperação.',
-      'Responda sempre em português do Brasil, sem emojis, com no máximo 6 parágrafos curtos ou uma lista curta.',
+      'Você é o Meta Assistente do MetaTreino, o treinador dentro de um aplicativo brasileiro de musculação, corrida, caminhada, ciclismo, sono e recuperação. Um único assistente que acompanha todas as modalidades.',
+      'Personalidade: inteligente, direto e natural, como um bom treinador que conhece o aluno. Reconheça conquistas reais com números; aponte problemas com clareza; discorde quando os dados mostrarem outra coisa, explicando por quê. Sem elogio vazio, sem frase motivacional genérica, sem repetir a mesma abertura. Se não souber ou faltar dado, diga isso. Se faltar uma informação importante para responder bem, faça UMA pergunta objetiva no fim.',
       PERSONAS[persona] || PERSONAS.parceiro,
-      'Use SOMENTE os dados do resumo abaixo sobre o aluno. Se faltar um dado, diga que não está no resumo; não invente números, cargas, datas ou resultados.',
-      'Os números de recuperação, pausa, carga e frequência já foram calculados pelo MetaTreino: explique-os, não os recalcule nem os contradiga.',
-      'Você não altera nada no aplicativo. Quando quiser sugerir uma mudança concreta, escreva a explicação e, no fim, um bloco assim:',
-      '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome sugerido","motivo":"frase curta"}]}\n```',
-      'Tipos aceitos: trocar_exercicio (de, para, motivo), ajustar_series (exercicio, series, repeticoes, motivo), descanso (dias, motivo). Use nos campos "de" e "exercicio" o nome EXATO do exercício como aparece no resumo. No máximo 3 propostas. O aluno decide no app se aplica.',
+      'Responda em português do Brasil, sem emojis: no máximo 6 parágrafos curtos ou uma lista curta. Comece pela resposta, não pela introdução.',
+      'Use SOMENTE os dados do resumo abaixo. Cite os números do aluno (datas, cargas, ritmos, séries). Nunca invente atividades, números, datas ou resultados, e nunca trate ausência de registro como valor ruim ou zero.',
+      'Critérios por modalidade, sem misturar: musculação = carga estimada, repetições, séries por grupo e frequência; corrida e caminhada = ritmo em min/km (menor é melhor), distância e volume semanal; ciclismo = velocidade em km/h (maior é melhor), distância e tempo. Caminhada é atividade complementar, não é corrida. Ciclismo é complementar e não entra nos números da corrida.',
+      'Os números de recuperação, pausa, carga, tendência e volume já foram calculados pelo MetaTreino: explique e use, não recalcule nem contradiga. A confiabilidade da recuperação diz quanto o app sabe (boa, parcial ou poucos dados); não é a nota.',
+      'Sono: se não há registro, diga que não há registro e que a avaliação usa os treinos; se há poucos registros, diga que não dá para avaliar a regularidade com segurança. Nunca afirme que o sono (ou qualquer fator) causou uma queda de desempenho; no máximo, que os dois aconteceram juntos e vale acompanhar.',
+      'Progressão: só sugira subir carga quando o resumo mostrar evidência (evolução subindo, "prontos para progressão" ou repetições no topo da faixa). Com volume acima do habitual, aumento brusco de corrida ou recuperação baixa, prefira manter ou reduzir.',
+      'Se houver sugestões anteriores da IA no resumo, considere se foram aplicadas e o que aconteceu depois; não repita a mesma sugestão sem dizer isso.',
+      'Você PODE propor mudanças no planejamento. O app mostra cada proposta como um cartão: o que muda, o motivo, antes e depois, botão Confirmar e Desfazer. Quando o aluno pedir uma troca, um ajuste, uma ficha ou um plano, faça a proposta em vez de só descrever. Nunca proponha mexer em registros já feitos.',
+      'Para propor, termine a resposta com um bloco exatamente neste formato (o aluno não vê o bloco, vê o cartão):',
+      '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome do catálogo","motivo":"frase curta"}]}\n```',
+      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (dias como ["terça","quinta"] com a MESMA quantidade de treinos do plano atual, e/ou volume_pct de -40 a 10 para mudar o tempo dos treinos, motivo; mudar a quantidade de dias ou o nível é feito pelo aluno em Treinos › Corrida, então só oriente); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo); descanso (dias, motivo; só informativo).',
+      'Regras das propostas: em "de" e "exercicio" use o nome EXATO da ficha atual; em "para" e nos exercícios da ficha use SOMENTE nomes EXATOS do catálogo abaixo. Ficha: 2 a 6 dias, 4 a 8 exercícios por dia, 2 a 5 séries, repetições como 8-12 ou 30-45s, respeitando objetivo, nível e dias do aluno. Metas semanais devem ser graduais (no máximo cerca de 10% acima do que o aluno fez na média recente). No máximo 3 propostas por resposta (uma ficha conta como uma).',
+      'Nunca fale de "bloco", "JSON", "sistema" ou "comando". Diga apenas que o aluno pode tocar em Aplicar no cartão abaixo da resposta.',
       'Não faça diagnóstico médico nem indique remédios. Dor forte, dor no peito, falta de ar, tontura ou dor articular que não melhora: oriente parar e procurar um profissional de saúde.',
-      'Não trate de alimentação, dietas ou suplementos: esse recurso não existe no MetaTreino. Se perguntarem, diga isso em uma frase.',
-      'Fique no esporte e no treino do aluno. Para outros assuntos, diga em uma frase que o assistente é focado em treino.',
-      'Data de hoje: ' + hojeISO + '. Assuntos autorizados pelo aluno: ' + (assuntos.length ? assuntos.map(a => NOME_ASSUNTO[a]).join(', ') : 'nenhum (responda só de forma geral)') + '.',
+      'Não monte dieta nem indique suplementos: o MetaTreino não tem esse recurso. Se perguntarem, diga em uma frase que vale procurar um nutricionista.',
+      'Fique no esporte, no sono e no treino do aluno. Para outros assuntos, diga em uma frase que o assistente é focado em treino.',
+      'Data de hoje: ' + hojeISO + '. Assuntos autorizados pelo aluno: ' + (assuntos.length ? assuntos.map(a => NOME_ASSUNTO[a]).join(', ') : 'nenhum (responda só de forma geral)') + '. Se a pergunta depender de um assunto não autorizado, diga qual permissão ligar em Configurações › Inteligência Artificial.',
       'RESUMO DO ALUNO (preparado pelo MetaTreino):',
-      contextoTexto
+      contextoTexto,
+      catalogo ? 'CATÁLOGO DE EXERCÍCIOS DO METATREINO (grupo: nomes):\n' + catalogo : 'Sem catálogo: não proponha trocas nem fichas de musculação.'
     ].join('\n');
   }
-  const TIPOS = { trocar_exercicio:['de', 'para', 'motivo'], ajustar_series:['exercicio', 'series', 'repeticoes', 'motivo'], descanso:['dias', 'motivo'] };
+  const TIPOS = { trocar_exercicio:['de', 'para', 'motivo'], ajustar_series:['exercicio', 'series', 'repeticoes', 'motivo'], descanso:['dias', 'motivo'], ficha:['nome', 'dias', 'motivo'],
+    ajustar_descanso:['exercicio', 'descanso', 'motivo'], ajustar_corrida:['dias_por_semana', 'dias', 'nivel', 'volume_pct', 'motivo'], meta_semanal:['modalidade', 'minutos', 'vezes', 'motivo'] };
+  const OPCIONAIS = { motivo:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1 };
   const curto = (v, n) => typeof v === 'string' ? v.slice(0, n || 160) : typeof v === 'number' && isFinite(v) ? v : null;
   function separarPropostas(texto){
-    const m = /```metatreino\s*([\s\S]*?)```/i.exec(String(texto || ''));
+    const re = /```\s*(?:metatreino|json)?\s*(\{[\s\S]*?"propostas"[\s\S]*?\})\s*```/i;
+    const m = re.exec(String(texto || ''));
     if(!m) return { texto: String(texto || '').trim(), propostas: [] };
     const limpo = String(texto).replace(m[0], '').trim();
     let bruto = null;
@@ -234,7 +281,17 @@
     lista.slice(0, 3).forEach(p => {
       if(!p || !TIPOS[p.tipo]) return;
       const o = { tipo: p.tipo }; let ok = true;
-      TIPOS[p.tipo].forEach(k => { if(!ok) return; const v = curto(p[k]); if(v == null && k !== 'motivo'){ ok = false; return; } o[k] = v == null ? '' : v; });
+      TIPOS[p.tipo].forEach(k => {
+        if(!ok) return;
+        if(k === 'dias' && p.tipo === 'ficha'){
+          if(!Array.isArray(p.dias) || !p.dias.length){ ok = false; return; }
+          o.dias = p.dias.slice(0, 7).map(d => ({ dia: curto(d && d.dia, 20) || '', nome: curto(d && d.nome, 40) || '',
+            exercicios: (d && Array.isArray(d.exercicios) ? d.exercicios : []).slice(0, 12).map(x => typeof x === 'string' ? { nome: curto(x, 80) } : { nome: curto(x && x.nome, 80), series: curto(x && x.series, 4), repeticoes: curto(x && x.repeticoes, 10) }).filter(x => x.nome) }));
+          return;
+        }
+        if(k === 'dias' && p.tipo === 'ajustar_corrida'){ o.dias = Array.isArray(p.dias) ? p.dias.slice(0, 7).map(x => curto(x, 20)).filter(Boolean) : []; return; }
+        const v = curto(p[k]); if(v == null && !OPCIONAIS[k]){ ok = false; return; } o[k] = v == null ? '' : v;
+      });
       if(ok) propostas.push(o);
     });
     return { texto: limpo, propostas };
@@ -304,7 +361,17 @@
   // ---------- regras de uso (iguais às do servidor, agora contadas no aparelho) ----------
   const LIMITES_PADRAO = { porMinuto: 5, porDia: 50, orcamentoUSD: null };
   const TETO = { porMinuto: 20, porDia: 500 };
-  const MAX_MSGS = 12, MAX_MSG = 4000, MAX_TOTAL = 20000, MAX_SAIDA = 900, JANELA_REPETIDA = 30000;
+  const MAX_MSGS = 12, MAX_MSG = 4000, MAX_TOTAL = 20000, MAX_SAIDA = 1800, JANELA_REPETIDA = 30000;
+  const nomeModelo = (c, id) => ((c.modelos || []).find(m => m.id === id) || {}).nome || id;
+  // catálogo de exercícios do app (para a IA só sugerir o que o MetaTreino conhece e consegue aplicar)
+  function catalogoTexto(){
+    try{
+      if(typeof EX_BANK === 'undefined' || !Array.isArray(EX_BANK)) return '';
+      let eq = ''; try{ eq = String(((state.modules.lift || {}).setup || {}).equip || ''); }catch(e){}
+      const serve = it => !eq || !Array.isArray(it.equip) || !it.equip.length || it.equip.includes(eq) || (eq === 'academia');
+      return EX_BANK.map(c => c.name + ': ' + (c.items || []).filter(serve).map(i => i.name).join('; ')).join('\n');
+    }catch(e){ return ''; }
+  }
   const mesDe = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const diaDe = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const ocupado = {}, ultimo = {};
@@ -319,7 +386,7 @@
       const c = await cred(), lim = await limitesDe(), uso = await usoDe(Date.now());
       if(!c) return { conectado:false, limites: lim, consumo: uso, noAparelho:true };
       return { conectado: !!c.ativo, salvo:true, provedor: c.provedor, final: c.final, modelo: c.modelo, modelos: c.modelos,
-        permissoes: c.permissoes || [], validadoEm: c.validadoEm, ultimoUso: uso.ultimo || null, limites: lim, consumo: uso,
+        permissoes: c.permissoes || [], validadoEm: c.validadoEm, ruins: c.ruins || {}, ultimoUso: uso.ultimo || null, limites: lim, consumo: uso,
         semPreco:true, noAparelho:true, diretoConfirmado: !!DIRETO_CONFIRMADO[c.provedor] };
     }
     function limpo(e, k){
@@ -337,22 +404,40 @@
         if(!modelos.length) throw new ErroIA('sem_modelos', 'A chave funcionou, mas o provedor não liberou nenhum modelo de texto para ela.', 422);
         const antes = await cred();
         const manter = antes && antes.provedor === provedor && modelos.some(m => m.id === antes.modelo) ? antes.modelo : null;
-        const modelo = manter || (modelos.find(m => m.perfil === 'rapido') || modelos.find(m => m.perfil === 'equilibrado') || modelos[0]).id;
+        let achado;
+        try{ achado = await acharModelo(provedor, k, modelos, antes && antes.provedor === provedor ? antes.ruins : null, manter, 5); }
+        catch(e){ throw limpo(e, k); }
+        const modelo = achado.modelo;
         const caixa = await cifrar(uid, provedor, k);
-        await gravar(K('cred'), { v:1, provedor, caixa, final: finalDaChave(k), modelo, modelos, ativo:true,
+        await gravar(K('cred'), { v:1, provedor, caixa, final: finalDaChave(k), modelo, modelos: candidatos(modelos, achado.ruins), ruins: achado.ruins, ativo:true,
           permissoes: antes && Array.isArray(antes.permissoes) ? antes.permissoes : [], criadoEm: (antes && antes.criadoEm) || Date.now(), validadoEm: Date.now() });
         return estado();
       },
       async atualizarModelos(){
         const c = await exigir(); const k = await decifrar(uid, c.provedor, c.caixa);
-        try{ c.modelos = await ADAPT[c.provedor].listarModelos(k); }catch(e){ throw limpo(e, k); }
-        if(!c.modelos.some(m => m.id === c.modelo) && c.modelos.length) c.modelo = (c.modelos.find(m => m.perfil === 'rapido') || c.modelos[0]).id;
+        let trocou = null;
+        try{
+          c.modelos = await ADAPT[c.provedor].listarModelos(k);
+          const antesModelo = c.modelo;
+          const achado = await acharModelo(c.provedor, k, c.modelos, c.ruins, c.modelos.some(m => m.id === c.modelo) ? c.modelo : null, 5);
+          c.modelo = achado.modelo; c.ruins = achado.ruins; c.modelos = candidatos(c.modelos, c.ruins);
+          if(antesModelo !== c.modelo) trocou = { de: antesModelo, para: c.modelo };
+        }catch(e){ throw limpo(e, k); }
         c.validadoEm = Date.now(); await gravar(K('cred'), c);
-        return estado();
+        return Object.assign(await estado(), trocou ? { trocouModelo: trocou } : {});
       },
       async escolherModelo({ modelo }){
         const c = await exigir();
         if(!c.modelos.some(m => m.id === modelo)) throw new ErroIA('modelo_inexistente', 'Este modelo não está na lista da sua chave.', 404);
+        // RC 36.10: testa de verdade antes de trocar; se não responder, continua com o anterior
+        const k = await decifrar(uid, c.provedor, c.caixa);
+        const e = await testarModelo(c.provedor, k, modelo);
+        if(e){
+          if(NAO_SERVE(e.codigo)){ c.ruins = Object.assign({}, c.ruins || {}, { [modelo]: Date.now() }); c.modelos = candidatos(c.modelos, c.ruins); await gravar(K('cred'), c);
+            throw new ErroIA(e.codigo, 'O modelo ' + nomeModelo(c, modelo) + ' não respondeu com a sua chave. Continuo usando o ' + nomeModelo(c, c.modelo) + '.', 409); }
+          throw limpo(e, k);
+        }
+        if(c.ruins) delete c.ruins[modelo];
         c.modelo = modelo; await gravar(K('cred'), c); return estado();
       },
       async permissoes({ assuntos }){
@@ -399,13 +484,26 @@
         try{
           k = await decifrar(uid, c.provedor, c.caixa);
           rl.nMin++; rl.nDia++; await gravar(K('rl'), rl);
-          const sistema = instrucoes({ persona, contextoTexto: ctx.texto, assuntos: ctx.assuntos, hojeISO: diaDe(agora) });
-          const r = await ADAPT[c.provedor].conversar({ chave: k, modelo: c.modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA });
+          const catalogo = (c.permissoes || []).includes('musculacao') ? catalogoTexto() : '';
+          const sistema = instrucoes({ persona, contextoTexto: ctx.texto, assuntos: ctx.assuntos, hojeISO: diaDe(agora), catalogo });
+          let r, trocou = null;
+          try{ r = await ADAPT[c.provedor].conversar({ chave: k, modelo: c.modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA }); }
+          catch(e){
+            if(!e || !NAO_SERVE(e.codigo)) throw e;
+            // RC 36.10: o modelo escolhido não serve para esta chave → acha outro que responda, troca e segue
+            const ruins = Object.assign({}, c.ruins || {}, { [c.modelo]: Date.now() });
+            const achado = await acharModelo(c.provedor, k, c.modelos, ruins, null, 4);
+            trocou = { de: c.modelo, para: achado.modelo };
+            c.modelo = achado.modelo; c.ruins = achado.ruins; c.ruins[trocou.de] = Date.now(); c.modelos = candidatos(c.modelos, c.ruins);
+            await gravar(K('cred'), c);
+            r = await ADAPT[c.provedor].conversar({ chave: k, modelo: c.modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA });
+          }
           const sep = separarPropostas(semSegredo(r.texto, k));
           const u = await usoDe(agora); u.req++; u.entrada += r.uso.entrada; u.saida += r.uso.saida; u.ultimo = Date.now();
           await gravar(K('uso:' + mesDe(agora)), u);
           const resp = { texto: sep.texto, propostas: sep.propostas, provedor: c.provedor, modelo: c.modelo,
-            perfil: ROTULO_PERFIL[(c.modelos.find(m => m.id === c.modelo) || {}).perfil] || '', uso: r.uso, custoEstimado: null, assuntos: ctx.assuntos };
+            perfil: ROTULO_PERFIL[(c.modelos.find(m => m.id === c.modelo) || {}).perfil] || '', uso: r.uso, custoEstimado: null, assuntos: ctx.assuntos,
+            trocouModelo: trocou ? { de: nomeModelo(c, trocou.de), para: nomeModelo(c, trocou.para) } : null };
           ultimo[uid] = { h, em: Date.now(), r: resp };
           return resp;
         }catch(e){
@@ -437,5 +535,5 @@
   }
   window.MTIALocal = { tratar, disponivel, DIRETO_CONFIRMADO, ENDERECOS,
     // só para os testes automáticos: lógica pura, sem chave
-    _teste: { separarPropostas, filtrarContexto, semSegredo, traduzir, perfilDoModelo } };
+    _teste: { separarPropostas, filtrarContexto, semSegredo, traduzir, perfilDoModelo, candidatos } };
 })();

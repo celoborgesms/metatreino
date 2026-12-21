@@ -20,6 +20,14 @@
   const COR = { 'muito-boa':'#3fb27f', 'boa':'#6cbf5a', 'moderada':'#e0a63a', 'baixa':'#e07a3a', 'muito-baixa':'#d9534f' };
   const COR_M = { ok:'#3fb27f', rec:'#e0a63a', baixa:'#e0603a' };
   const CONF = { alta:'confiança alta', media:'confiança média', baixa:'confiança baixa' };
+  // RC 36.11: confiabilidade separada da nota (boa / parcial / poucos dados)
+  const confTxt = R => R && R.cobertura ? 'confiabilidade ' + R.cobertura.rotulo.toLowerCase() : CONF[R.confianca];
+  function cobLinha(R){
+    const c = R && R.cobertura; if(!c) return '';
+    const semSono = c.falta.includes('sono desta noite');
+    if(c.nivel === 'boa' && !semSono) return '';
+    return `<p class="mt36r-cob">${esc(c.texto)}${semSono ? ' Registre o sono para complementar a avaliação.' : ''}</p>`;
+  }
 
   // ---------- dados do app → núcleo ----------
   const muscCache = {};
@@ -128,8 +136,8 @@
     const chips = (rc.baixos || []).length ? `<div class="mt36r-chips">${nomesBaixos(R).map(n => `<span>${esc(n)}</span>`).join('')}</div>` : '';
     return { nivel: rc.prontidao || 'boa', html:`<div class="mt36r-card" data-faixa="${R.faixa.k}">
       <div class="mt36r-cab">${anel(R.nota, cor, 52)}
-        <div class="mt36r-tit"><small>Recuperação · ${esc(CONF[R.confianca])}</small><b>${esc(R.faixa.rotulo)}</b></div></div>
-      <div class="mt36r-rec"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p>${chips}</div>
+        <div class="mt36r-tit"><small>Recuperação · ${esc(confTxt(R))}</small><b>${esc(R.faixa.rotulo)}</b></div></div>
+      <div class="mt36r-rec"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p>${chips}</div>${cobLinha(R)}
       <div class="mt36r-acoes">${acoesBase}</div></div>` };
   };
   window.mtProntidaoHTML = function(){ return window.mt36RecCartao().html; };
@@ -159,8 +167,11 @@
     const atual = JSON.parse(JSON.stringify(checkins()[dia] || {}));
     const s = atual.sono || {};
     const min = +s.h > 0 ? Math.round(+s.h * 60) : null;
+    // RC 36.11: horários de dormir/acordar (opcionais). Registro antigo sem horários abre em "só a duração".
+    const temH = !!(s.deitou && s.levantou);
     return { dia, v: atual, min, desp: s.desp != null ? +s.desp : null, acordado: s.acordado != null ? +s.acordado : null,
-      qManual: s.q && !s.qAuto ? +s.q : null, antigoAcordou: !!(s.acordou && s.desp == null && s.acordado == null), existia: !!checkins()[dia] };
+      qManual: s.q && !s.qAuto ? +s.q : null, antigoAcordou: !!(s.acordou && s.desp == null && s.acordado == null), existia: !!checkins()[dia],
+      modo: temH ? 'horas' : 'duracao', deitou: s.deitou || null, levantou: s.levantou || null };
   }
   window.mt36CheckIn = function(dia){
     const hoje = MT36R.chaveDia(Date.now());
@@ -206,6 +217,25 @@
     return MT36R.qualidadeEstimada(sono, habitualSono(rasc.dia) || 7.5);
   }
   const QUAL = [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']];
+  // RC 36.11: com os dois horários, tempo na cama e tempo dormindo são calculados (cama − acordado)
+  function contaHorarios(){
+    if(rasc.modo !== 'horas' || !rasc.deitou || !rasc.levantou) return null;
+    return MT36R.sonoDeHorarios(rasc.deitou, rasc.levantou, rasc.acordado || 0);
+  }
+  const ERRO_H = { iguais:'Os dois horários estão iguais.', curto:'Menos de 1 hora entre os horários. Confira se não trocou dormir e acordar.',
+    longo:'Mais de 16 horas na cama. Confira os horários.', acordado:'O tempo acordado ficou maior que o tempo na cama.', horario:'Horário inválido.' };
+  function blocoHorarios(){
+    const c = contaHorarios();
+    if(c && c.ok) rasc.min = c.dormindo;
+    const campo = (k, rot) => `<label class="mt311-hora"><span>${rot}</span>
+        <input type="time" id="ck-${k}" value="${esc(rasc[k] || '')}" onchange="mt3611CkHora('${k}', this.value)" aria-label="${rot}"></label>`;
+    return `<div class="mt311-horas">${campo('deitou', 'Foi dormir')}${campo('levantou', 'Acordou')}</div>
+      ${c && !c.ok ? `<small class="mt311-erro" role="alert">${esc(ERRO_H[c.erro] || 'Confira os horários.')}</small>` : ''}
+      ${c && c.ok ? `<div class="mt311-calc"><span><small>Tempo na cama</small><b>${esc(MTFmt.dur(c.cama))}</b></span><span><small>Tempo dormindo</small><b>${esc(MTFmt.dur(c.dormindo))}</b></span></div>
+        <small class="mt36r-dica">Tempo dormindo = tempo na cama menos o tempo acordado no meio da noite${rasc.acordado == null ? ' (ainda não informado, então não foi descontado nada)' : ''}.</small>`
+        : !c ? `<small class="mt36r-dica">Preencha os dois horários. Se dormiu depois da meia-noite, é só colocar a hora certa: o app entende.</small>` : ''}
+      ${rasc.deitou || rasc.levantou ? '<button type="button" class="mt36r-mini" onclick="mt3611CkLimpaHoras()">Limpar horários</button>' : ''}`;
+  }
   function desenhaCheckIn(){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
     const sc = mi.dataset.tela === 'mt36-checkin' ? mi.scrollTop : 0;
@@ -226,9 +256,12 @@
       <div class="mt36r-dias" role="tablist" aria-label="Dia do check-in">${dias.map(k => `<button type="button" role="tab" aria-selected="${k === rasc.dia}" class="${k === rasc.dia ? 'on' : ''}${ck[k] ? ' tem' : ''}" onclick="mt36CkDia('${k}')">${esc(rotDia(k))}${ck[k] ? '<i aria-label="com check-in"></i>' : ''}</button>`).join('')}</div>
       ${passado ? `<div class="mt36r-editando" role="status">Editando o check-in de <b>${esc(rotDia(rasc.dia, true))}</b>. Ao salvar, a recuperação daquele dia e o histórico são recalculados.</div>` : ''}
       <div class="mt36r-sec"><b>Sono ${passado ? 'da noite anterior a ' + esc(rotDia(rasc.dia, true).replace(/^(hoje|ontem), /, '')) : 'desta noite'}</b>
-        <span class="mt36r-rot">Tempo dormindo</span>
+        <div class="mt311-modo" role="tablist" aria-label="Como informar o sono">
+          <button type="button" role="tab" aria-selected="${rasc.modo === 'horas'}" class="${rasc.modo === 'horas' ? 'on' : ''}" onclick="mt3611CkModo('horas')">Sei os horários</button>
+          <button type="button" role="tab" aria-selected="${rasc.modo !== 'horas'}" class="${rasc.modo !== 'horas' ? 'on' : ''}" onclick="mt3611CkModo('duracao')">Só a duração</button></div>
+        ${rasc.modo === 'horas' ? blocoHorarios() : `<span class="mt36r-rot">Tempo dormindo</span>
         ${ajuste('min', rasc.min, rasc.min == null, 'tempo de sono', 16 * 60, 5)}
-        <small class="mt36r-dica">${rasc.min == null ? 'Toque em + ou arraste a barra. ' : ''}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
+        <small class="mt36r-dica">${rasc.min == null ? 'Toque em + ou arraste a barra. ' : ''}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>`}
         <span class="mt36r-rot">Despertares</span>
         ${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}
         <span class="mt36r-rot">Tempo acordado no meio da noite</span>
@@ -325,6 +358,22 @@
   window.mt36CkDesp = function(d){ rasc.desp = rasc.desp == null ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(20, rasc.desp + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
   window.mt36CkAcordado = function(d){ rasc.acordado = rasc.acordado == null ? (d > 0 ? 5 : 0) : Math.max(0, Math.min(8 * 60, rasc.acordado + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
   window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; if(c === 'acordado') rasc.acordado = null; desenhaCheckIn(); };
+  // RC 36.11: modo do sono e horários
+  window.mt3611CkModo = function(m){
+    if(!rasc || rasc.modo === m) return;
+    rasc.modo = m === 'horas' ? 'horas' : 'duracao';
+    // ao voltar para "só a duração", mantém o tempo dormindo calculado (editável) e esquece os horários
+    if(rasc.modo === 'duracao'){ rasc.deitou = null; rasc.levantou = null; if(rasc.min == null && rasc._minAntes != null) rasc.min = rasc._minAntes; }
+    else if(!rasc.deitou && !rasc.levantou){ rasc._minAntes = rasc.min; rasc.min = null; }
+    desenhaCheckIn();
+  };
+  window.mt3611CkHora = function(k, v){
+    if(!rasc || (k !== 'deitou' && k !== 'levantou')) return;
+    rasc[k] = /^\d{2}:\d{2}$/.test(String(v || '')) ? v : null;
+    if(!(rasc.deitou && rasc.levantou)) rasc.min = null;
+    desenhaCheckIn();
+  };
+  window.mt3611CkLimpaHoras = function(){ if(!rasc) return; rasc.deitou = null; rasc.levantou = null; rasc.min = null; desenhaCheckIn(); };
   window.mt36CkSet = function(campo, val){
     const v = rasc.v;
     if(campo === 'q'){ rasc.qManual = !val || rasc.qManual === val ? null : val; }
@@ -335,6 +384,11 @@
   window.mt36CkReg = function(k){ const d = rasc.v.dor = rasc.v.dor || { n:1 }; d.reg = d.reg || []; d.reg = d.reg.includes(k) ? d.reg.filter(x => x !== k) : d.reg.concat([k]); desenhaCheckIn(); };
   function montaSono(){
     const sono = {};
+    // RC 36.11: com horários válidos, grava os horários, o tempo na cama e o tempo dormindo calculado.
+    // Sem horários válidos, nada de horário é gravado (não inventa).
+    const c = contaHorarios();
+    if(c && c.ok){ sono.deitou = rasc.deitou; sono.levantou = rasc.levantou; sono.cama = c.cama; rasc.min = c.dormindo; }
+    else if(rasc.modo === 'horas') rasc.min = null;
     if(rasc.min != null && rasc.min > 0) sono.h = Math.round(rasc.min) / 60;
     if(rasc.desp != null) sono.desp = rasc.desp;
     if(rasc.acordado != null) sono.acordado = rasc.acordado;
@@ -416,7 +470,7 @@
     const rc = R.recomendacao;
     const lista = Object.entries(R.musculos).filter(([, m]) => m.ultima || m.rec < 100).sort((a, b) => a[1].rec - b[1].rec);
     const cab = R.temDados ? `<div class="mt36r-dcab">${anel(R.nota, COR[R.faixa.k], 76)}
-        <div><small>Recuperação geral</small><b>${R.nota}/100 · ${esc(R.faixa.rotulo)}</b><span class="mt36r-conf">${esc(CONF[R.confianca])}</span></div></div>`
+        <div><small>Recuperação geral</small><b>${R.nota}/100 · ${esc(R.faixa.rotulo)}</b><span class="mt36r-conf">${esc(confTxt(R))}</span></div></div>`
       : `<div class="mt36r-dcab">${anel(null, 'var(--border)', 76)}<div><small>Recuperação geral</small><b>Ainda sem estimativa</b>
         <span class="mt36r-conf">${R.sessoes28 ? R.sessoes28 + (R.sessoes28 === 1 ? ' treino' : ' treinos') + ' nos últimos 28 dias; a estimativa começa com 3' : 'registre os primeiros treinos'}</span></div></div>`;
     const fatores = R.temDados ? `<div class="mt36r-dsec">O que pesou na nota</div><ul class="mt36r-fat">${R.fatores.map(f =>
@@ -424,6 +478,8 @@
     const dicas = R.temDados ? MT36R.dicas(R) : [];
     mi.innerHTML = `<div class="mt36r-det"><h3>Recuperação</h3>${cab}
       <div class="mt36r-rec destaque"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p></div>
+      ${R.cobertura ? `<div class="mt36r-dsec">Confiabilidade da avaliação: ${esc(R.cobertura.rotulo)}</div>
+        <p class="mt36r-txt">${esc(R.cobertura.texto)}${R.cobertura.falta.length ? ' Para deixar mais completa: ' + esc(R.cobertura.falta.join(', ')) + '.' : ''} A confiabilidade diz quanto o app sabe; não é a nota de recuperação.</p>` : ''}
       <div class="mt36r-dsec">Recuperação muscular</div>${mapaHtml(R)}
       ${lista.length ? `<ul class="mt36r-mus">${lista.slice(0, 10).map(([k, m]) => `<li><span>${esc(m.nome)}<small>${m.ultima ? 'carga ' + quandoTxt(m.ultima) : ''}</small></span>
         <i><em style="width:${m.rec}%;background:${COR_M[m.estado]}"></em></i><b>${m.rec}%</b></li>`).join('')}</ul>`
@@ -490,6 +546,16 @@
 .mt36r-opc{display:flex;flex-wrap:wrap;gap:6px}
 .mt36r-opc button{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
 .mt36r-opc button.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 18%,var(--surface));color:var(--text-strong);font-weight:700}
+.mt36r-cob{font-size:12px;color:var(--text-mute);margin:6px 0 0;line-height:1.4}
+.mt311-modo{display:flex;gap:6px;margin:6px 0 10px;background:var(--surface-2);border-radius:12px;padding:4px}
+.mt311-modo button{flex:1;border:0;background:none;padding:9px 6px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--text-dim);cursor:pointer}
+.mt311-modo button.on{background:var(--surface);color:var(--text-strong);box-shadow:0 0 0 1px var(--border)}
+.mt311-horas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0}
+.mt311-hora{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text-dim)}
+.mt311-hora input{height:48px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:20px;font-weight:800;padding:0 10px;font-variant-numeric:tabular-nums;min-width:0;width:100%;box-sizing:border-box}
+.mt311-calc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
+.mt311-calc span{background:var(--surface-2);border-radius:12px;padding:8px 10px}.mt311-calc small{display:block;font-size:11.5px;color:var(--text-mute)}.mt311-calc b{font-size:18px;color:var(--text-strong);font-variant-numeric:tabular-nums}
+.mt311-erro{display:block;color:var(--danger,#e0603a);font-size:12.5px;margin:6px 0}
 .mt38-aj{margin:4px 0 6px}
 .mt38-aj-linha{display:flex;align-items:center;gap:8px}
 .mt38-aj-b{flex:0 0 48px;height:48px;border-radius:14px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);font-size:24px;font-weight:700;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}

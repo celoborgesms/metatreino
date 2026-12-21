@@ -364,7 +364,9 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
         jaAvisadoDia: +ls('mt359_treino_dia_em') || 0, hoje });
       if(!d.enviar) return false;
       const reg = await navigator.serviceWorker.ready;
-      const nome = (th.w && (th.w.name || th.w.title)) || 'Treino de hoje';
+      // RC 36.11: mesmo nome do app ("Treino A · Superior"), para o aviso e a central falarem do mesmo treino
+      const base = String((th.w && (th.w.nomeBase || th.w.name || th.w.title)) || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0];
+      const nome = th.mod === 'lift' && th.w && th.w.k ? 'Treino ' + th.w.k + (base ? ' · ' + base : '') : (base || 'Treino de hoje');
       const ok = await reg.showNotification('Treino de hoje', {
         body: nome + ' ainda está pendente. Toque para abrir o treino.',
         tag: 'mt359-treino-dia-' + hoje, renotify: false,

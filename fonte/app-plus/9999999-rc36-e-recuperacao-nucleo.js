@@ -11,9 +11,16 @@
 // Nota geral (0–100) = 100 − penalidades com motivo: fadiga acumulada, carga da
 // semana acima do habitual, dias seguidos, esforço alto recente e, se houver
 // check-in, sono (comparado ao habitual da pessoa e à dívida de 3 noites),
-// estresse, cansaço e dor muscular. Sem check-in, a nota máxima é 90: o app não
-// sabe como foi o sono nem o estresse, e não finge que foi perfeito.
-// Sem dados suficientes, não há nota ("ainda sem dados").
+// estresse, cansaço e dor muscular. Sem dados suficientes, não há nota.
+//
+// RC 36.11 — dados que faltam não viram nota ruim nem nota boa:
+//  • sem registro de sono (ou de cansaço, estresse, dor), esse item simplesmente NÃO entra
+//    (antes, sem check-in a nota travava em 90 — quem nunca registra sono era penalizado);
+//  • a CONFIABILIDADE fica separada da nota (boa / parcial / poucos dados), com o motivo
+//    (ex.: "baseada nos treinos recentes e em 3 registros de sono nesta semana");
+//  • só com POUCOS dados a nota fica conservadora (no máximo 85, "Boa"), porque o app sabe pouco;
+//  • sono por horários (dormiu/acordou, atravessando a meia-noite) vira tempo na cama e tempo
+//    dormindo = cama − tempo acordado; registros antigos (só a duração) continuam valendo como estão.
 // Não é medição fisiológica nem avaliação médica: é estimativa pelos registros.
 // =====================================================================
 const MT36R = (function(){
@@ -148,13 +155,15 @@ const MT36R = (function(){
     });
 
     // ---- há dados para nota? ----
-    if(n28 < 3 && !checkHoje){ R.semDados = n28 ? 'poucos-treinos' : 'sem-treinos'; return comRecomendacao(R, o); }
+    if(n28 < 3 && !checkHoje){ R.semDados = n28 ? 'poucos-treinos' : 'sem-treinos'; R.cobertura = cobertura(sessoes, ck, null, agora, n28); R.sono = Object.assign({ hoje:null }, R.cobertura.sono, regularidade(ck, agora)); return comRecomendacao(R, o); }
     R.temDados = true;
     const F = R.fatores;
     const pen = (pts, t, tipo) => { if(pts) F.push({ t, pts: -Math.round(pts), tipo: tipo || 'neg' }); return pts; };
-    // sem check-in, parte de 90: sono e estresse desconhecidos não viram "perfeito"
-    let nota = checkHoje ? 100 : 90;
-    R.limitada = !checkHoje;
+    // RC 36.11: parte de 100 sempre; o que não foi registrado não entra (nem como bom, nem como ruim)
+    let nota = 100;
+    const cob = cobertura(sessoes, ck, checkHoje, agora, n28);
+    R.cobertura = cob;
+    R.limitada = cob.nivel === 'poucos';
 
     // fadiga acumulada (todos os músculos, peso maior para os grandes) + o mais cansado
     const peso = m => GRANDE[m] ? 2 : 1;
@@ -210,16 +219,66 @@ const MT36R = (function(){
       const rel = (o.relatosCansaco || []).filter(t => t >= agora - 2 * DIA).length;
       if(rel) nota -= pen(8, 'Você contou que estava cansado nos últimos 2 dias');
     }
-    nota = clamp(Math.round(nota), 0, checkHoje ? 100 : 90);
-    if(!checkHoje) F.push({ t:'Sem check-in hoje: sono, estresse e cansaço não entraram (nota máxima 90)', pts:0, tipo:'info' });
+    nota = clamp(Math.round(nota), 0, cob.nivel === 'poucos' ? 85 : 100);
+    if(!(checkHoje && checkHoje.sono && +checkHoje.sono.h > 0)) F.push({ t:'Sem registro de sono desta noite: a nota usa os treinos' + (checkHoje ? ' e o que você informou' : '') + ' (não conta como sono ruim)', pts:0, tipo:'info' });
+    if(cob.nivel === 'poucos') F.push({ t:'Poucos dados: avaliação conservadora (no máximo 85)', pts:0, tipo:'info' });
+    const reg = regularidade(ck, agora);
+    R.sono = Object.assign({ hoje: checkHoje && checkHoje.sono && +checkHoje.sono.h > 0 ? +checkHoje.sono.h : null }, cob.sono, reg);
+    if(reg.irregular) F.push({ t:'Horários de dormir variando bastante nas últimas noites (' + reg.variacaoMin + ' min)', pts:0, tipo:'info' });
     if(estimado) F.push({ t:'Esforço de algumas sessões estimado (sem nota de esforço registrada)', pts:0, tipo:'info' });
     if(!F.some(f => f.tipo === 'neg')) F.unshift({ t:'Nenhum sinal de carga acima do que você costuma recuperar', pts:0, tipo:'pos' });
 
-    const ckRec = Object.keys(ck).filter(k => new Date(k + 'T12:00').getTime() >= agora - 14 * DIA).length;
-    R.confianca = checkHoje && n28 >= 8 && ckRec >= 5 ? 'alta' : (checkHoje || n28 >= 8) ? 'media' : 'baixa';
+    R.confianca = { boa:'alta', parcial:'media', poucos:'baixa' }[cob.nivel];   // nome antigo, mantido para quem já usa
     R.nota = nota; R.faixa = faixaDe(nota);
     return comRecomendacao(R, o);
   }
+  // ---------------- RC 36.11: confiabilidade (separada da nota) ----------------
+  // pontos: treinos registrados (até 2), sono desta noite (2), sono em 4+ das últimas 7 noites (1),
+  // esforço anotado na maioria das sessões (1), cansaço/estresse informados hoje (1).
+  function cobertura(sessoes, ck, checkHoje, agora, n28){
+    const s14 = sessoes.filter(s => s.at >= agora - 14 * DIA);
+    const comRpe = s14.length ? s14.filter(s => +s.rpe > 0).length / s14.length : 0;
+    const sonoHoje = !!(checkHoje && checkHoje.sono && +checkHoje.sono.h > 0);
+    const noites = [];
+    for(let i = 0; i < 7; i++){ const v = ck[chaveDia(agora - i * DIA)]; if(v && v.sono && +v.sono.h > 0) noites.push(+v.sono.h); }
+    const subj = !!(checkHoje && (checkHoje.est || checkHoje.can));
+    const pts = (n28 >= 8 ? 2 : n28 >= 3 ? 1 : 0) + (sonoHoje ? 2 : 0) + (noites.length >= 4 ? 1 : 0) + (comRpe >= 0.6 ? 1 : 0) + (subj ? 1 : 0);
+    const nivel = pts >= 5 ? 'boa' : pts >= 3 ? 'parcial' : 'poucos';
+    const base = [];
+    base.push(n28 ? 'nos treinos das últimas 4 semanas (' + n28 + ' dia' + (n28 > 1 ? 's' : '') + ')' : 'em poucos treinos');
+    if(noites.length) base.push(noites.length === 1 ? 'em 1 registro de sono nesta semana' : 'em ' + noites.length + ' registros de sono nesta semana');
+    if(subj) base.push('no cansaço e estresse de hoje');
+    const falta = [];
+    if(!sonoHoje) falta.push('sono desta noite');
+    if(comRpe < 0.6 && s14.length) falta.push('esforço das sessões');
+    if(!subj) falta.push('cansaço de hoje');
+    return { nivel, rotulo: { boa:'Boa', parcial:'Parcial', poucos:'Poucos dados' }[nivel], pts,
+      texto: 'Avaliação baseada ' + (base.length > 1 ? base.slice(0, -1).join(', ') + ' e ' + base[base.length - 1] : base[0]) + '.',
+      falta, sono: { noites7: noites.length, media7: noites.length ? +(noites.reduce((a, b) => a + b, 0) / noites.length).toFixed(2) : null } };
+  }
+  // regularidade dos horários de dormir (só com 4+ noites com horário nas últimas 14)
+  function minutoDoDia(hhmm){ const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '')); if(!m) return null; const h = +m[1], mi = +m[2]; return h > 23 || mi > 59 ? null : h * 60 + mi; }
+  function regularidade(ck, agora){
+    const L = [];
+    for(let i = 0; i < 14; i++){ const v = ck[chaveDia(agora - i * DIA)]; const d = v && v.sono && minutoDoDia(v.sono.deitou); if(d != null) L.push(d < 12 * 60 ? d + 1440 : d); }   // 00:30 vira 24:30
+    if(L.length < 4) return { noitesComHorario: L.length, variacaoMin: null, irregular: null };
+    const med = L.reduce((a, b) => a + b, 0) / L.length;
+    const dp = Math.sqrt(L.reduce((a, b) => a + (b - med) * (b - med), 0) / L.length);
+    return { noitesComHorario: L.length, variacaoMin: Math.round(dp), irregular: dp > 75, deitouMedio: Math.round(med) % 1440 };
+  }
+  // dormiu às X, acordou às Y (atravessa a meia-noite) e ficou Z min acordado no meio → tempo na cama e dormindo
+  function sonoDeHorarios(deitou, levantou, acordadoMin){
+    const a = minutoDoDia(deitou), b = minutoDoDia(levantou);
+    if(a == null || b == null) return { ok:false, erro:'horario' };
+    let cama = (b - a + 1440) % 1440;
+    if(cama === 0) return { ok:false, erro:'iguais' };
+    if(cama < 60) return { ok:false, erro:'curto', cama };
+    if(cama > 16 * 60) return { ok:false, erro:'longo', cama };
+    const acc = Math.max(0, +acordadoMin || 0);
+    if(acc >= cama) return { ok:false, erro:'acordado', cama };
+    return { ok:true, cama, dormindo: cama - acc };
+  }
+
   // RC 36.6: horas com minutos ("7 h 20 min"), arredondando o total para o minuto (antes: só meia em meia hora)
   function fmtH(h){
     const t = Math.max(0, Math.round((+h || 0) * 60)), hh = Math.floor(t / 60), mm = t % 60;
@@ -312,12 +371,13 @@ const MT36R = (function(){
     if(tem(/Esforço 9–10/)) d.push('Deixe 1 a 2 repetições de folga nas próximas sessões.');
     if(tem(/Estresse|Cansaço/)) d.push('Em dias de estresse alto, uma sessão mais curta e leve costuma render mais.');
     if(tem(/Dor muscular/)) d.push('Dor muscular costuma passar em 2 a 3 dias; movimento leve ajuda. Dor articular ou forte é outra coisa: use "Senti dor".');
-    if(!R.checkinHoje) d.push('O check-in de 10 segundos deixa a estimativa mais confiável.');
+    if(R.cobertura && R.cobertura.falta && R.cobertura.falta.includes('sono desta noite')) d.push('Registrar o sono (mesmo só a duração) deixa a avaliação mais confiável.');
+    else if(!R.checkinHoje) d.push('O check-in de 10 segundos deixa a estimativa mais confiável.');
     return d.slice(0, 3);
   }
 
   return { T95, MUSCULOS, NOME, REGIAO, CARDIO, FAIXAS, chaveDia, esforco, faixaDe, semDuplicatas, doseSessao,
-    referencia, calcular, historico, dicas, fmtH, interrupcoes, qualidadeEstimada };
+    referencia, calcular, historico, dicas, fmtH, interrupcoes, qualidadeEstimada, cobertura, regularidade, sonoDeHorarios, minutoDoDia };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MT36R;
 if(typeof window !== 'undefined') window.MT36R = MT36R;

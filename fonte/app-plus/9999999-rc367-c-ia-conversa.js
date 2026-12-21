@@ -17,8 +17,26 @@
   const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
   const M = () => window.MTIA;
   const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 6;
-  const PRONTAS = ['Por que não devo subir a carga agora?', 'Como foi a minha semana de treino?', 'Como estão o meu sono e a recuperação?',
-    'Meu ritmo de corrida está melhorando?', 'Monte uma ficha de 3 dias para mim', 'Que exercício troco pelo supino se o ombro incomoda?'];
+  const PRONTAS_BASE = ['Como foi minha semana?', 'Estou evoluindo na musculação?', 'Como está minha recuperação?', 'O que devo melhorar na próxima semana?', 'Monte uma ficha de 3 dias para mim'];
+  // RC 36.11: sugestões que mudam com os dados do aluno (só cita o que existe)
+  function prontas(){
+    try{
+      const I = window.mtIntel && window.mtIntel(); if(!I) return PRONTAS_BASE;
+      const L = ['Como foi minha semana?'];
+      const M = I.musculacao, C = I.corrida;
+      if(M.temDados){ L.push('Estou evoluindo na musculação?'); if(M.estagnados && M.estagnados.length) L.push('Por que não evoluo no ' + M.estagnados[0] + '?'); }
+      if(C.temDados){
+        const r = C.recentes && C.recentes[0];
+        L.push(r && r.km ? 'Como foi minha corrida de ' + r.data + ' (' + String(r.km).replace('.', ',') + ' km)?' : 'Como está minha corrida?');
+        L.push('Estou evoluindo ou correndo no mesmo ritmo?');
+      }
+      if(I.caminhada.temDados) L.push('Como estão minhas caminhadas?');
+      if(I.ciclismo.temDados) L.push('Como está meu ciclismo?');
+      L.push('Estou treinando demais?', 'Como está minha recuperação?', 'O que devo melhorar na próxima semana?');
+      if(state.modules && state.modules.lift && state.modules.lift.plan) L.push('Monte uma ficha de 3 dias para mim');
+      return [...new Set(L)].slice(0, 8);
+    }catch(e){ return PRONTAS_BASE; }
+  }
 
   // ---------- armazenamento local (por conta) ----------
   function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
@@ -78,12 +96,12 @@
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
     if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
     const props = (m.propostas || []).map((p, j) => propHtml(p, i, j)).join('');
-    return `<div class="mt367-b ia">${formata(m.texto)}${props}<small class="mt367-b-rod">${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
+    return `<div class="mt367-b ia">${m.aviso ? `<small class="mt367-b-aviso">${esc(m.aviso)}</small>` : ''}${formata(m.texto)}${props}<small class="mt367-b-rod">IA externa · ${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
   }
   // RC 36.9 · Etapa D: Aplicar (com confirmação "antes → depois") e Desfazer
   let confirmando = '';
   function propHtml(p, i, j){
-    const cab = `<b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}`;
+    const cab = `<b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>Por quê: ${esc(p.motivo)}</small>` : ''}`;
     const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
     if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.</small>
       <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button></div></div>`;
@@ -91,6 +109,8 @@
     if(!an.ok) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">${esc(an.porque || 'Sugestão da IA, só para você decidir.')}</small></div>`;
     if(confirmando === i + ':' + j) return `<div class="mt367-prop conf">${cab}
       <div class="mt367-prop-ad"><span><small>Antes</small>${esc(an.antes)}</span><span><small>Depois</small>${esc(an.depois)}</span></div>
+      ${an.detalhes && an.detalhes.length ? `<ul class="mt367-prop-lista">${an.detalhes.map(d => `<li><b>${esc(d.t)}</b>${d.v ? ': ' + esc(d.v) : ''}</li>`).join('')}</ul>` : ''}
+      ${an.nota ? `<small class="mt367-prop-n">${esc(an.nota)}</small>` : ''}
       <div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt369Prop(${i},${j},'confirmar')">Confirmar</button><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'cancelar')">Cancelar</button></div></div>`;
     return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small>
       <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button></div></div>`;
@@ -119,6 +139,9 @@
     if(p.tipo === 'ajustar_series') return p.exercicio + ': ' + p.series + ' séries de ' + p.repeticoes;
     if(p.tipo === 'descanso') return 'Descanso: ' + p.dias + (String(p.dias) === '1' ? ' dia' : ' dias');
     if(p.tipo === 'ficha') return 'Ficha sugerida: ' + (p.nome || '') + ' (' + (p.dias || []).length + ' dias)';
+    if(p.tipo === 'ajustar_descanso') return p.exercicio + ': descanso de ' + p.descanso;
+    if(p.tipo === 'ajustar_corrida') return 'Ajustar plano de corrida' + (p.dias && p.dias.length ? ': ' + p.dias.join(', ') : '') + (p.volume_pct ? ' (volume ' + (p.volume_pct > 0 ? '+' : '') + p.volume_pct + '%)' : '');
+    if(p.tipo === 'meta_semanal') return 'Meta semanal de ' + p.modalidade + ': ' + [p.minutos ? p.minutos + ' min' : '', p.vezes ? p.vezes + 'x' : ''].filter(Boolean).join(' · ');
     return 'Sugestão';
   }
   // texto da IA: parágrafos e listas simples, sem HTML vindo de fora
@@ -151,8 +174,8 @@
       const sobre = (c && c.cartao) || (!c && cartaoPendente);
       corpo = `<div class="mt367-msgs" id="mt367-msgs" aria-live="polite">
         ${sobre ? `<div class="mt367-sobre">Sobre o cartão: <b>${esc(sobre.titulo)}</b></div>` : ''}
-        ${msgs.length ? msgs.map(bolha).join('') : sobre ? '' : `<div class="mt367-boas"><b>Pergunte sobre os seus treinos</b><p>Eu uso o resumo que o MetaTreino prepara (só o que você autorizou) e não mudo nada no app.</p>
-          <div class="mt367-prontas">${PRONTAS.map(p => `<button type="button" onclick="mt367Pronta(this)">${esc(p)}</button>`).join('')}</div></div>`}
+        ${msgs.length ? msgs.map(bolha).join('') : sobre ? '' : `<div class="mt367-boas"><b>Pergunte sobre os seus treinos</b><p>Eu uso o resumo que o MetaTreino prepara (só o que você autorizou). Posso sugerir mudanças no seu treino, como trocar um exercício, ajustar séries ou montar uma ficha nova. Nada muda sem você confirmar, e tudo pode ser desfeito.</p>
+          <div class="mt367-prontas">${prontas().map(p => `<button type="button" onclick="mt367Pronta(this)">${esc(p)}</button>`).join('')}</div></div>`}
         ${enviando ? '<div class="mt367-b ia digitando" role="status"><span></span><span></span><span></span><small class="mt367-sr">A IA está respondendo</small></div>' : ''}
       </div>
       <form class="mt367-barra" onsubmit="event.preventDefault();mt367Enviar()">
@@ -227,7 +250,8 @@
     enviando = true; vista = 'chat'; desenha();
     const persona = (typeof mtPersona === 'function' ? mtPersona() : 'parceiro');
     M().api('POST', '/ia/conversar', { mensagens: anteriores.concat([{ papel:'aluno', texto }]), contexto: window.mtIaContexto(cartao || null), persona }, 90000)
-      .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: rotProv(), repetida: !!r.repetida, em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
+      .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: ((M().provedor(r.provedor) || {}).nome || 'IA') + (r.perfil ? ' · ' + r.perfil : ''), repetida: !!r.repetida,
+          aviso: r.trocouModelo ? 'O modelo ' + r.trocouModelo.de + ' não respondeu com a sua chave; passei a usar o ' + r.trocouModelo.para + '.' : '', em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
         try{ M().carregar(); }catch(e){} })
       .catch(e => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push(Object.assign({ papel:'ia', erro:true, em: Date.now() }, erroBolha(e))); gravar(d2); }
         if(e && (e.codigo === 'chave_invalida' || e.codigo === 'sem_chave')) try{ M().carregar(); }catch(x){} })
@@ -270,6 +294,8 @@
 .mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
 .mt367-prop.ok{border-style:solid;border-color:color-mix(in srgb,var(--success,#3a9) 60%,var(--border))}
 .mt367-prop.conf{border-style:solid}
+.mt367-b-aviso{display:block;font-size:12px;color:var(--text-mute);margin-bottom:6px}
+.mt367-prop-lista{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--text-dim)}.mt367-prop-lista li{margin:2px 0}.mt367-prop-lista b{display:inline;font-size:12.5px}
 .mt367-prop-b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.mt367-prop-b .btn{flex:1;min-width:110px;padding:8px 10px;font-size:13px}
 .mt367-prop-ad{display:grid;gap:6px;margin-top:8px}.mt367-prop-ad span{display:block;font-size:13px;color:var(--text-strong);background:var(--surface-2);border-radius:10px;padding:6px 8px}
 .mt367-prop-ad small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-mute)!important}

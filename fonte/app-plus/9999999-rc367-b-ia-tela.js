@@ -105,7 +105,6 @@
       <p class="mt367-nota">Vai só um resumo preparado pelo MetaTreino, de cada assunto ligado. Nunca vão o seu e-mail, o seu nome, fotos, a comunidade ou dados de outras pessoas.</p>
       ${M().ASSUNTOS.map(([k, t, d]) => `<label class="mt367-perm"><span><b>${esc(t)}</b><small>${esc(d)}</small></span>
         <input type="checkbox" class="mt367-sw" ${on.has(k) ? 'checked' : ''} ${ocupado ? 'disabled' : ''} onchange="mt367IaPermissao('${k}', this.checked)" aria-label="${esc(t)}"></label>`).join('')}
-      <div class="mt367-perm desligado"><span><b>Alimentação</b><small>Não existe no MetaTreino, então nada sobre alimentação é enviado.</small></span><input type="checkbox" class="mt367-sw" disabled aria-label="Alimentação (indisponível)"></div>
       <button type="button" class="btn btn-ghost btn-block" onclick="mt367IaPrevia()">Ver o que vai ser enviado</button></div>`;
   }
   function limitesHtml(e){
@@ -134,7 +133,7 @@
   // ---------------- ações ----------------
   async function chamar(rotulo, fn, msgOk){
     ocupado = rotulo; aviso = null; desenhar();
-    try{ const r = await fn(); M().aplicarEstado(r); if(msgOk) aviso = { tipo:'ok', txt: msgOk }; return r; }
+    try{ const r = await fn(); M().aplicarEstado(r); if(msgOk) aviso = { tipo:'ok', txt: typeof msgOk === 'function' ? msgOk(r) : msgOk }; return r; }
     catch(err){ aviso = { tipo:'erro', txt: err.message || 'Não deu certo.' }; return null; }
     finally{ ocupado = ''; desenhar(); }
   }
@@ -169,7 +168,10 @@
     if(!r){ const n = $id('mt367-chave'); if(n) n.value = chave; window.mt367IaCampo(); }   // deixa corrigir sem redigitar
     try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){}
   };
-  window.mt367IaTestar = () => chamar('testar', () => M().api('POST', '/ia/modelos', {}), 'Conexão funcionando. Lista de modelos atualizada.');
+  window.mt367IaTestar = () => chamar('testar', () => M().api('POST', '/ia/modelos', {}), r => r && r.trocouModelo
+    ? 'Conexão funcionando. O modelo ' + nomeModelo(r, r.trocouModelo.de) + ' não respondeu com a sua chave, então passei a usar o ' + nomeModelo(r, r.trocouModelo.para) + '.'
+    : 'Conexão funcionando: o modelo respondeu de verdade.');
+  function nomeModelo(e, id){ return ((e.modelos || []).find(m => m.id === id) || {}).nome || id; }
   window.mt367IaTrocar = function(on){ trocando = !!on; aviso = null; if(on) escolhido = (M().estado && M().estado.provedor) || escolhido; desenhar(); if(on) setTimeout(() => { const i = $id('mt367-chave'); if(i) i.focus(); }, 50); };
   window.mt367IaAtivar = ativo => chamar('ativar', () => M().api('POST', '/ia/ativar', { ativo }), ativo ? 'IA reconectada.' : 'IA desconectada. A aba Conversar saiu da central até você reconectar.');
   window.mt367IaExcluirConfirma = function(){
@@ -218,12 +220,12 @@
   window.mt367IaModelos = function(){
     const e = M().estado; if(!e) return;
     const grupos = ['rapido', 'equilibrado', 'caprichado'].map(g => [g, (e.modelos || []).filter(m => (m.perfil || 'equilibrado') === g)]).filter(([, l]) => l.length);
-    folha(`<h3>Modelo do ${esc(nomeProv(e.provedor))}</h3><p>A lista vem do próprio provedor, só com os modelos liberados para a sua chave. Modelos maiores gastam mais.</p>
-      ${grupos.map(([g, l]) => `<div class="mt367-grupo">${esc(PERFIS[g][0])} <small>${esc(PERFIS[g][1])}</small></div>` + l.map(m => `<button type="button" class="mt367-opc ${m.id === e.modelo ? 'on' : ''}" onclick="mt367IaModelo('${esc(m.id)}')"><span><b>${esc(m.nome || m.id)}</b><small>${esc(m.id)}</small></span>${m.id === e.modelo ? '<i aria-label="escolhido">✓</i>' : ''}</button>`).join('')).join('')}
+    folha(`<h3>Modelo do ${esc(nomeProv(e.provedor))}</h3><p>A lista vem do próprio provedor. Ao escolher, o app testa o modelo com a sua chave antes de trocar. Modelos maiores gastam mais.</p>
+      ${grupos.map(([g, l]) => `<div class="mt367-grupo">${esc(PERFIS[g][0])} <small>${esc(PERFIS[g][1])}</small></div>` + l.map(m => `<button type="button" class="mt367-opc ${m.id === e.modelo ? 'on' : ''}" onclick="mt367IaModelo('${esc(m.id)}')"><span><b>${esc(m.nome || m.id)}</b><small>${esc(m.id)}${e.ruins && e.ruins[m.id] ? ' · não respondeu com a sua chave' : ''}</small></span>${m.id === e.modelo ? '<i aria-label="escolhido">✓</i>' : ''}</button>`).join('')).join('')}
       <button type="button" class="btn btn-ghost btn-block" onclick="closeModal();mt367IaTestar()">Atualizar a lista com o provedor</button>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`);
   };
-  window.mt367IaModelo = function(id){ try{ closeModal(); }catch(e){} return chamar('modelo', () => M().api('POST', '/ia/modelo', { modelo: id }), 'Modelo trocado.'); };
+  window.mt367IaModelo = function(id){ try{ closeModal(); }catch(e){} return chamar('modelo', () => M().api('POST', '/ia/modelo', { modelo: id }), 'Modelo trocado e testado: ele respondeu com a sua chave.'); };
 
   // prévia: exatamente o resumo que sai do aparelho (o mesmo objeto do envio)
   window.mt367IaPrevia = function(opc){

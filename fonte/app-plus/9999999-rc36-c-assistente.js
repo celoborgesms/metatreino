@@ -44,7 +44,8 @@
     equilibrio:{ dias:14, volta:'antes, se a diferença aumentar', muda:'quando a diferença entre peito e costas mudar de faixa' },
     evo:       { dias:14, volta:'antes, se outro exercício evoluir mais', muda:'quando outro exercício evoluir' },
     motor:     { dias:1, volta:'antes, se o sinal ficar mais forte', muda:'quando o sinal mudar' },
-    checkin:   { dias:1, volta:'amanhã, se houver treino no plano', muda:'nunca mais pede (dá para fazer pelo cartão da recuperação)' }
+    checkin:   { dias:1, volta:'amanhã, se houver treino no plano', muda:'nunca mais pede (dá para fazer pelo cartão da recuperação)' },
+    volume:    { dias:3, volta:'antes, se outra modalidade ou grupo passar do habitual', muda:'quando o volume voltar ao habitual e subir de novo' }
   };
 
   function memoria(){
@@ -76,7 +77,9 @@
     });
     return C;
   }
-  const nomeW = (mk, w) => !w ? '' : mk === 'lift' ? 'Treino ' + w.k : tira(w.name || 'treino de corrida').split(' — ')[0];
+  // RC 36.11: "Treino A · Superior" — o mesmo nome do lembrete do celular
+  const nomeW = (mk, w) => { if(!w) return ''; if(mk !== 'lift') return tira(w.name || 'treino de corrida').split(' — ')[0];
+    const b = String(w.nomeBase || w.name || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0].trim(); return 'Treino ' + w.k + (b ? ' · ' + b : ''); };
   const quandoDias = d => d === 1 ? 'amanhã' : 'em ' + d + ' dias';
 
   // ---------- foco do dia: um parágrafo que cruza tudo ----------
@@ -259,8 +262,24 @@
       if(R && !R.checkinHoje && H.w && !H.feito && R.confianca === 'baixa' && typeof window.mt36CheckIn === 'function')
         add({ base:'checkin:' + dia0(), sig:'', regra:'checkin', prio:30, tipo:'info', titulo:'Check-in de 10 segundos',
           texto:'Sono, despertares, estresse e cansaço deixam a recuperação de hoje mais precisa. Tudo opcional.',
-          porque:['hoje tem treino no plano', 'sem check-in hoje: a nota fica limitada a 90 e a confiança é baixa'],
+          porque:['hoje tem treino no plano', 'com poucos dados a avaliação fica conservadora; o check-in completa a confiabilidade'],
           acao:{ rot:'Fazer o check-in', fn:'mt36CheckIn()' } });
+    }catch(e){}
+
+    // 11) RC 36.11: volume acima do habitual (inteligência central): corrida/caminhada/ciclismo com aumento
+    //     brusco e grupos musculares com séries demais na semana. Um cartão só, com os números.
+    try{
+      const I = window.mtIntel && window.mtIntel();
+      if(I){
+        const itens = [];
+        ['corrida', 'caminhada', 'ciclismo'].forEach(m => { const c = I[m]; if(c && c.temDados && c.aumentoBrusco) itens.push(m + ': ' + c.aumentoBrusco.semana + ' ' + c.aumentoBrusco.unidade + ' nos últimos 7 dias, ' + c.aumentoBrusco.pct + '% acima da média das 3 semanas anteriores (' + c.aumentoBrusco.mediaAnterior + ' ' + c.aumentoBrusco.unidade + ')'); });
+        if(I.musculacao.temDados) I.musculacao.alertasVolume.forEach(v => itens.push(v.grupo.toLowerCase() + ': ' + v.series7d + ' séries em 7 dias (' + v.motivo + ')'));
+        if(itens.length) add({ base:'volume', sig: itens.map(x => x.split(':')[0]).join(','), regra:'volume', prio:55, tipo:'info',
+          titulo:'Volume acima do habitual nesta semana',
+          texto:'Aumentar de uma vez pesa mais na recuperação do que aumentar aos poucos. Na próxima semana, segure perto do que vinha fazendo.',
+          porque: itens.concat(['comparação com as suas próprias semanas anteriores, só com o que foi registrado']),
+          acao: typeof window.mt3611ResumoSemana === 'function' ? { rot:'Ver resumo da semana', fn:'mt3611ResumoSemana()' } : null });
+      }
     }catch(e){}
 
     // coerência: o que ficou de fora entra como "por quê" no cartão principal
