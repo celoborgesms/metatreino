@@ -1,0 +1,250 @@
+// =====================================================================
+// RC 36.7 (parte A) — IA COM A CHAVE DO ALUNO: cliente, resumo e consentimento
+// O app nunca guarda nem lê a chave de volta. Ele conversa com o servidor da
+// Etapa B (pasta servidor-ia, Cloudflare Workers) mandando só o login do
+// Firebase. A chave digitada vai uma vez, no "Testar e conectar", e o campo é
+// limpo em seguida. Aqui não há chave em localStorage, sessionStorage,
+// IndexedDB, estado do app, Firestore ou console.
+//
+//  • MTIA.api(...)         chamada ao servidor (login, tempo-limite, erros em português)
+//  • MTIA.estado           o que o servidor diz (provedor, modelo, permissões, limites,
+//                          consumo); em memória. No aparelho fica só um "pronto" sem
+//                          segredo nenhum, para a aba Conversar aparecer sem esperar a rede.
+//  • mtIaContexto(cartao)  o RESUMO que o MetaTreino prepara (a IA explica, não recalcula):
+//                          só os assuntos autorizados, sem e-mail, nome ou comunidade.
+//  • consentimento         antes do primeiro envio e sempre que um assunto novo é
+//                          autorizado, o aluno vê o que vai sair e autoriza.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  // Endereço do servidor publicado (não é segredo). Fica vazio até a publicação: sem ele, a tela
+  // de IA explica que o recurso ainda não está disponível e nada é enviado a lugar nenhum.
+  const SERVIDOR_PADRAO = '';
+  const DIA = 864e5;
+  const ASSUNTOS = [
+    ['musculacao', 'Musculação', 'Treinos, exercícios, séries e cargas das últimas 4 semanas'],
+    ['corrida', 'Corrida, caminhada e ciclismo', 'Atividades, distâncias, tempos e ritmos das últimas 4 semanas'],
+    ['recuperacao', 'Recuperação e sono', 'Nota de recuperação, músculos em recuperação e check-ins dos últimos 7 dias'],
+    ['planejamento', 'Planejamento e evolução', 'Plano da semana, frequência e objetivo']
+  ];
+  const PROVEDORES_LOCAIS = [
+    { id:'gemini', nome:'Gemini', empresa:'Google', nivelGratuito:true, tutorial:{ url:'https://aistudio.google.com/app/apikey', passos:[
+      'Entre no Google AI Studio com a sua conta Google.', 'Toque em "Criar chave de API" (Create API key).', 'Escolha um projeto, novo ou existente.',
+      'Copie a chave e cole aqui. O nível gratuito costuma bastar para conversar sobre os treinos.'] } },
+    { id:'openai', nome:'OpenAI', empresa:'OpenAI (GPT)', nivelGratuito:false, tutorial:{ url:'https://platform.openai.com/api-keys', passos:[
+      'Entre em platform.openai.com com a sua conta (não é a mesma coisa que a assinatura do ChatGPT).', 'Em Billing, adicione crédito: a API da OpenAI é paga por uso.',
+      'Abra API keys e toque em "Create new secret key".', 'Copie a chave (começa com "sk-") e cole aqui. Ela só aparece uma vez lá.'] } },
+    { id:'anthropic', nome:'Claude', empresa:'Anthropic', nivelGratuito:false, tutorial:{ url:'https://console.anthropic.com/settings/keys', passos:[
+      'Entre em console.anthropic.com (não é a mesma coisa que a assinatura Claude Pro).', 'Em Billing, adicione crédito: a API é paga por uso.',
+      'Abra API Keys e toque em "Create Key".', 'Copie a chave (começa com "sk-ant-") e cole aqui.'] } },
+    { id:'deepseek', nome:'DeepSeek', empresa:'DeepSeek', nivelGratuito:false, tutorial:{ url:'https://platform.deepseek.com/api_keys', passos:[
+      'Entre em platform.deepseek.com e crie a sua conta.', 'Em Top up, adicione crédito: a API é paga por uso.',
+      'Abra API keys e toque em "Create new API key".', 'Copie a chave (começa com "sk-") e cole aqui.'] } }
+  ];
+  const MENSAGENS = {
+    sem_servidor: 'A conexão com IA ainda não está disponível nesta versão do app.',
+    offline: 'Sem internet agora. O Meta Assistente local continua funcionando normalmente.',
+    sem_conexao: 'Não foi possível falar com o servidor da IA. Confira a internet e tente de novo.',
+    sem_login: 'Entre na sua conta para usar a IA.',
+    tempo: 'O servidor demorou demais para responder. Tente de novo.'
+  };
+
+  function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
+  function servidor(){
+    let s = '';
+    try{ s = window.MT_IA_SERVIDOR || localStorage.getItem('mt_ia_servidor') || ''; }catch(e){}
+    s = String(s || SERVIDOR_PADRAO || '').trim().replace(/\/+$/, '');
+    return /^https?:\/\//.test(s) ? s : '';
+  }
+  function erroApp(codigo, mensagem, status){ const e = new Error(mensagem || MENSAGENS[codigo] || codigo); e.codigo = codigo; e.status = status || 0; return e; }
+
+  async function api(metodo, caminho, corpo, ms){
+    const base = servidor();
+    if(!base) throw erroApp('sem_servidor');
+    if(typeof navigator !== 'undefined' && navigator.onLine === false) throw erroApp('offline');
+    let token = '';
+    try{ const u = firebase.auth().currentUser; if(u) token = await u.getIdToken(); }catch(e){}
+    if(!token) throw erroApp('sem_login');
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 60000);
+    let r;
+    try{
+      r = await fetch(base + caminho, { method: metodo, signal: ctl.signal, cache:'no-store', credentials:'omit',
+        headers: Object.assign({ 'authorization': 'Bearer ' + token }, corpo !== undefined ? { 'content-type': 'application/json' } : {}),
+        body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
+    }catch(e){ throw erroApp(e && e.name === 'AbortError' ? 'tempo' : (navigator.onLine === false ? 'offline' : 'sem_conexao')); }
+    finally{ clearTimeout(t); }
+    let j = null;
+    try{ j = await r.json(); }catch(e){ j = null; }
+    if(!r.ok || !j || j.ok === false) throw erroApp((j && j.codigo) || 'sem_conexao', (j && j.mensagem) || MENSAGENS.sem_conexao, r.status);
+    return j;
+  }
+
+  // ---------- estado (memória) + "pronto" sem segredo no aparelho ----------
+  const MTIA = { estado: null, carregando: false, erro: null, provedores: PROVEDORES_LOCAIS, ASSUNTOS, api, servidor };
+  const chavePronto = () => 'mt_ia_pronto:' + uid();
+  function guardaPronto(e){
+    try{
+      if(e && e.conectado) localStorage.setItem(chavePronto(), JSON.stringify({ provedor: e.provedor, modelo: e.modelo, em: Date.now() }));
+      else localStorage.removeItem(chavePronto());
+    }catch(x){}
+  }
+  function prontoLocal(){ try{ return JSON.parse(localStorage.getItem(chavePronto()) || 'null'); }catch(e){ return null; } }
+  MTIA.aplicarEstado = function(e){
+    // o servidor nunca manda a chave; por garantia, nada que pareça chave entra no estado do app
+    const limpo = Object.assign({}, e); delete limpo.caixa; delete limpo.chave;
+    MTIA.estado = limpo; MTIA.erro = null; guardaPronto(limpo);
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(x){}
+    return limpo;
+  };
+  MTIA.carregar = async function(){
+    if(!servidor() || !uid()) return null;
+    MTIA.carregando = true;
+    try{ const r = await api('GET', '/ia/estado', undefined, 20000); return MTIA.aplicarEstado(r); }
+    catch(e){
+      MTIA.erro = e;
+      // login recusado ou conta sem chave no servidor: a aba some; sem internet: fica como estava
+      if(e.codigo === 'sem_chave' || e.status === 401) guardaPronto(null);
+      return null;
+    }finally{ MTIA.carregando = false; }
+  };
+  MTIA.provedor = id => (MTIA.provedores.find(p => p.id === id) || PROVEDORES_LOCAIS.find(p => p.id === id) || null);
+  MTIA.carregarCatalogo = async function(){
+    if(!servidor()) return;
+    try{
+      const r = await fetch(servidor() + '/ia/provedores', { cache:'no-store', credentials:'omit' }).then(x => x.json());
+      if(r && Array.isArray(r.provedores) && r.provedores.length) MTIA.provedores = r.provedores;
+    }catch(e){}
+  };
+  window.MTIA = MTIA;
+  // a aba Conversar só existe com uma conexão válida e ativa
+  window.mt367IaPronta = function(){
+    if(!servidor() || !uid()) return false;
+    if(MTIA.estado) return !!MTIA.estado.conectado;
+    return !!prontoLocal();
+  };
+
+  // ---------- resumo que o MetaTreino prepara para a IA ----------
+  const dia0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const dataISO = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const DSEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const num = (v, c) => (typeof MTFmt !== 'undefined' ? MTFmt.num(v, c) : String(Math.round(v)));
+  const dur = m => (typeof MTFmt !== 'undefined' ? MTFmt.dur(m) : Math.round(m) + ' min');
+  function hist(mk){ try{ return ((state.modules[mk] || {}).history || []).filter(h => h && h.id !== 'ma' && +h.at > 0); }catch(e){ return []; } }
+  function musculacao(){
+    const H = hist('lift'), desde = Date.now() - 28 * DIA;
+    const rec = H.filter(h => +h.at >= desde);
+    if(!H.length) return { semRegistros: true };
+    const porEx = {};
+    rec.forEach(h => (h.exercisesDone || []).forEach(x => {
+      if(!x || !x.name) return;
+      const o = porEx[x.name] = porEx[x.name] || { nome: x.name, grupo: x.part || '', sessoes: 0, melhores: [] };
+      o.sessoes++; if(x.best) o.melhores.push(String(x.best));
+    }));
+    const exercicios = Object.values(porEx).sort((a, b) => b.sessoes - a.sessoes).slice(0, 12)
+      .map(o => ({ nome: o.nome, grupo: o.grupo, sessoes: o.sessoes, primeiraMelhorSerie: o.melhores[0] || '', ultimaMelhorSerie: o.melhores[o.melhores.length - 1] || '' }));
+    const ult = H.slice().sort((a, b) => b.at - a.at)[0];
+    const out = {
+      ultimas4Semanas: { sessoes: rec.length, tempoTotal: dur(rec.reduce((s, h) => s + (+h.duration || 0), 0)), esforcoMedio: rec.filter(h => h.rpe).length ? num(rec.reduce((s, h) => s + (+h.rpe || 0), 0) / rec.filter(h => h.rpe).length, 1) + '/10' : 'sem registro' },
+      ultimaSessao: ult ? { data: dataISO(ult.at), treino: ult.name || ult.id, duracao: dur(+ult.duration || 0), exercicios: (ult.exercisesDone || []).slice(0, 10).map(x => x.name + (x.best ? ' (' + x.best + ')' : '')) } : null,
+      exercicios
+    };
+    try{ const p = window.mt36Pausa && window.mt36Pausa('lift'); if(p && p.emPausa) out.pausa = { dias: p.dias, faixa: p.faixa, cargaDeReferencia: (p.pct || 100) + '%' }; }catch(e){}
+    try{ const M = typeof mtMotor === 'function' ? mtMotor() : null; const s = M && (M.sinais || []).find(x => x.id === 'evolucao_cargas'); if(s) out.sinalCargas = String(s.titulo || '').replace(/<[^>]+>/g, ''); }catch(e){}
+    return out;
+  }
+  function corrida(){
+    const H = hist('run'), desde = Date.now() - 28 * DIA;
+    const rec = H.filter(h => +h.at >= desde).sort((a, b) => b.at - a.at);
+    if(!H.length) return { semRegistros: true };
+    const km = rec.reduce((s, h) => s + (+h.distance || 0), 0);
+    const setup = (state.modules.run || {}).setup || {};
+    return {
+      ultimas4Semanas: { atividades: rec.length, distancia: num(km, 1) + ' km', tempoTotal: dur(rec.reduce((s, h) => s + (+h.duration || 0), 0)) },
+      recentes: rec.slice(0, 6).map(h => ({ data: dataISO(h.at), tipo: h.activity || 'corrida', treino: h.name || '', distancia: h.distance ? num(h.distance, 2) + ' km' : '', tempo: dur(+h.duration || 0), ritmo: h.pace || '', esforco: h.rpe ? h.rpe + '/10' : '' })),
+      objetivo: setup.goal || '', provaEm: setup.raceDate || ''
+    };
+  }
+  function recuperacao(){
+    const out = {};
+    try{
+      const R = window.mt36Recuperacao && window.mt36Recuperacao();
+      if(R && R.temDados){
+        out.nota = R.nota + '/100'; out.faixa = R.faixa && R.faixa.rotulo; out.confianca = R.confianca;
+        out.recomendacaoDoApp = R.recomendacao ? R.recomendacao.titulo : '';
+        out.fatores = (R.fatores || []).slice(0, 8).map(f => f.t);
+        out.musculosEmRecuperacao = Object.keys(R.musculos || {}).filter(m => R.musculos[m].rec < 85)
+          .map(m => (typeof MT36R !== 'undefined' && MT36R.NOME[m] || m) + ' ' + R.musculos[m].rec + '%');
+      } else out.semDados = true;
+    }catch(e){ out.semDados = true; }
+    try{
+      const C = (state.recup && state.recup.c) || {};
+      const Q = ['', 'muito ruim', 'ruim', 'regular', 'boa', 'ótima'];
+      out.checkins7dias = Object.keys(C).sort().slice(-7).map(k => { const c = C[k] || {}, s = c.sono || {};
+        return { dia: k, sono: +s.h > 0 ? dur(+s.h * 60) : '', despertares: s.desp != null ? s.desp : '', acordadoNaNoite: s.acordado != null ? dur(s.acordado) : '',
+          qualidadeDoSono: s.q ? Q[s.q] + (s.qAuto ? ' (estimada)' : '') : '', estresse: c.est || '', cansaco: c.can || '', dor: c.dor ? (c.dor.n + (c.dor.reg && c.dor.reg.length ? ' em ' + c.dor.reg.join(', ') : '')) : '' }; });
+    }catch(e){}
+    return out;
+  }
+  function planejamento(){
+    const out = { semana: [] };
+    ['lift', 'run'].forEach(mk => {
+      const mod = state.modules[mk]; if(!mod || !mod.plan) return;
+      (mod.plan.workouts || []).slice().sort((a, b) => a.dayIdx - b.dayIdx).forEach(w => out.semana.push({
+        dia: DSEM[w.dayIdx % 7], modalidade: mk === 'lift' ? 'musculação' : 'corrida', treino: mk === 'lift' ? 'Treino ' + w.k + ' — ' + (w.nomeBase || w.name || '') : String(w.name || ''),
+        exercicios: mk === 'lift' ? (w.exercises || []).slice(0, 10).map(x => x.name + ' ' + (x.sets || '') + '×' + (x.reps || '')) : undefined }));
+      const H = hist(mk), desde = Date.now() - 28 * DIA;
+      out['frequencia_' + (mk === 'lift' ? 'musculacao' : 'corrida')] = new Set(H.filter(h => +h.at >= desde).map(h => dia0(h.at))).size + ' dias com treino em 4 semanas (plano: ' + ((mod.plan.workouts || []).length * 4) + ')';
+    });
+    return out;
+  }
+  window.mtIaContexto = function(cartao, permitidos){
+    const ok = new Set(permitidos || (MTIA.estado && MTIA.estado.permissoes) || []);
+    const p = (state.user && state.user.profile) || {};
+    const ctx = {
+      perfil: { nivel: p.level || '', objetivo: p.goal || '', modalidades: ['lift', 'run'].filter(mk => state.modules && state.modules[mk] && state.modules[mk].plan).map(mk => mk === 'lift' ? 'musculação' : 'corrida') },
+      hoje: { data: dataISO(Date.now()), diaDaSemana: DSEM[new Date().getDay()] },
+      assuntos: {}
+    };
+    try{ const R = window.mt36Recuperacao && window.mt36Recuperacao(); if(R && R.temDados && ok.has('recuperacao')) ctx.hoje.recuperacao = R.nota + '/100'; }catch(e){}
+    const F = { musculacao, corrida, recuperacao, planejamento };
+    ASSUNTOS.forEach(([k]) => { if(ok.has(k)) try{ ctx.assuntos[k] = F[k](); }catch(e){ ctx.assuntos[k] = { erro: 'sem dados' }; } });
+    if(cartao) ctx.cartao = { titulo: String(cartao.titulo || ''), texto: String(cartao.texto || ''), porque: (cartao.porque || []).slice(0, 8).map(String) };
+    return ctx;
+  };
+
+  // ---------- consentimento (guardado no estado do app: só os assuntos e a data) ----------
+  MTIA.precisaConsentir = function(){
+    const pedidos = ((MTIA.estado && MTIA.estado.permissoes) || []).slice().sort();
+    const c = state.iaConsent;
+    if(!c || !Array.isArray(c.assuntos)) return true;
+    return pedidos.some(a => !c.assuntos.includes(a));   // assunto novo autorizado = mostrar de novo
+  };
+  MTIA.consentir = function(){
+    state.iaConsent = { assuntos: ((MTIA.estado && MTIA.estado.permissoes) || []).slice().sort(), em: Date.now() };
+    try{ saveData(); }catch(e){}
+  };
+  // texto legível do resumo (o mesmo objeto que vai para o servidor)
+  MTIA.resumoLegivel = function(ctx){
+    const linhas = [];
+    const val = v => Array.isArray(v) ? (v.length ? '' : '—') : (v === '' || v == null ? '—' : String(v));
+    const anda = (o, nivel) => {
+      Object.keys(o || {}).forEach(k => {
+        const v = o[k]; if(v === undefined) return;
+        const rot = k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+        if(v && typeof v === 'object' && !Array.isArray(v)){ linhas.push({ nivel, t: rot, v: '' }); anda(v, nivel + 1); }
+        else if(Array.isArray(v)){
+          linhas.push({ nivel, t: rot, v: v.length ? '' : '—' });
+          v.forEach(x => { if(x && typeof x === 'object') linhas.push({ nivel: nivel + 1, t: '', v: Object.keys(x).filter(z => x[z] !== '' && x[z] != null).map(z => Array.isArray(x[z]) ? x[z].join(', ') : x[z]).join(' · ') }); else linhas.push({ nivel: nivel + 1, t: '', v: String(x) }); });
+        } else linhas.push({ nivel, t: rot, v: val(v) });
+      });
+    };
+    anda(ctx, 0);
+    return linhas;
+  };
+
+  // carrega o estado ao entrar (sem travar nada) e quando a internet volta
+  function inicio(){ if(!servidor()) return; setTimeout(() => { MTIA.carregar(); MTIA.carregarCatalogo(); }, 2500); }
+  try{ firebase.auth().onAuthStateChanged(u => { MTIA.estado = null; if(u) inicio(); }); }catch(e){}
+  window.addEventListener('online', () => { if(servidor() && uid()) MTIA.carregar(); });
+})();

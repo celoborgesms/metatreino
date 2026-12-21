@@ -1,0 +1,262 @@
+// =====================================================================
+// RC 36.7 (parte C) — aba "Conversar" da central e "Perguntar à IA" nos cartões
+// • Aparece só com uma IA conectada e ativa (sem chave: nada de campo de texto).
+// • Tela cheia no celular, acompanhando o teclado (visualViewport): o campo de
+//   texto e o botão Enviar ficam sempre visíveis acima do teclado.
+// • Histórico SÓ neste aparelho (decisão do aluno): localStorage por conta,
+//   até 30 conversas. Nova conversa, abrir anteriores, excluir uma ou todas.
+// • O servidor não recebe o histórico guardado. Por padrão vai só a pergunta
+//   atual + o resumo autorizado. "Lembrar desta conversa" (desligado) manda
+//   também as últimas mensagens da conversa aberta, só para aquela resposta.
+// • A IA não muda nada: sugestões de mudança aparecem como cartão informativo;
+//   aplicar é sempre ação do aluno (Etapa D liga esses cartões ao app).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
+  const M = () => window.MTIA;
+  const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 6;
+  const PRONTAS = ['Por que não devo subir a carga agora?', 'Como foi a minha semana de treino?', 'Como estão o meu sono e a recuperação?',
+    'Meu ritmo de corrida está melhorando?', 'Monte uma ficha de 3 dias para mim', 'Que exercício troco pelo supino se o ombro incomoda?'];
+
+  // ---------- armazenamento local (por conta) ----------
+  function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
+  const chave = () => 'mt_ia_conversas:' + uid();
+  function ler(){
+    try{ const j = JSON.parse(localStorage.getItem(chave()) || 'null'); if(j && j.v === 1 && Array.isArray(j.lista)) return j; }catch(e){}
+    return { v:1, lista:[], lembrar:false };
+  }
+  function gravar(d){
+    d.lista = d.lista.sort((a, b) => b.atualizada - a.atualizada).slice(0, MAX_CONVERSAS);
+    d.lista.forEach(c => { c.msgs = c.msgs.slice(-MAX_MSGS); });
+    for(let i = 0; i < 6; i++){
+      try{ localStorage.setItem(chave(), JSON.stringify(d)); return true; }
+      catch(e){ if(d.lista.length > 1) d.lista.pop(); else { d.lista.forEach(c => { c.msgs = c.msgs.slice(-10); }); } }
+    }
+    return false;
+  }
+  let atualId = null, vista = 'chat', enviando = false;
+  function atual(d){ return (d || ler()).lista.find(c => c.id === atualId) || null; }
+
+  // ---------- tela cheia acompanhando o teclado ----------
+  let vvLigado = false;
+  function ajustaAltura(){
+    const mb = $id('modal-back'); if(!mb || !mb.classList.contains('mt367-tela-chat')) return;
+    const vv = window.visualViewport;
+    const h = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+    mb.style.setProperty('--mt367-h', Math.round(h) + 'px');
+    mb.style.setProperty('--mt367-top', Math.round(top) + 'px');
+    // teclado aberto (pouca altura): esconde abas e a explicação para sobrar espaço para a conversa
+    mb.classList.toggle('mt367-teclado', h < 560);
+  }
+  function ligaTeclado(){
+    if(vvLigado) return; vvLigado = true;
+    const vv = window.visualViewport;
+    const f = () => { ajustaAltura(); const l = $id('mt367-msgs'); if(l && document.activeElement && document.activeElement.id === 'mt367-entrada') l.scrollTop = l.scrollHeight; };
+    if(vv){ vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
+    window.addEventListener('resize', f);
+  }
+  // fechar a central desfaz a tela cheia (as próximas janelas voltam ao normal)
+  try{
+    const _fecha = window.closeModal;
+    if(typeof _fecha === 'function' && !_fecha.__mt367){
+      window.closeModal = function(){ const mb = $id('modal-back'); if(mb){ mb.classList.remove('mt367-tela-chat', 'mt367-teclado'); mb.style.removeProperty('--mt367-h'); mb.style.removeProperty('--mt367-top'); } return _fecha.apply(this, arguments); };
+      window.closeModal.__mt367 = true;
+      try{ closeModal = window.closeModal; }catch(e){}
+    }
+  }catch(e){}
+
+  // ---------- desenho ----------
+  function rotProv(){
+    const e = M().estado || {}, pr = (M().provedor(e.provedor) || {}).nome || 'IA';
+    const m = (e.modelos || []).find(x => x.id === e.modelo);
+    const perfil = m ? ({ rapido:'Rápido', equilibrado:'Equilibrado', caprichado:'Caprichado' })[m.perfil] || '' : '';
+    return pr + (perfil ? ' · ' + perfil : '');
+  }
+  function bolha(m, i){
+    if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
+    if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
+    const props = (m.propostas || []).map(p => `<div class="mt367-prop"><b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small></div>`).join('');
+    return `<div class="mt367-b ia">${formata(m.texto)}${props}<small class="mt367-b-rod">${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
+  }
+  function tituloProposta(p){
+    if(p.tipo === 'trocar_exercicio') return 'Trocar ' + p.de + ' por ' + p.para;
+    if(p.tipo === 'ajustar_series') return p.exercicio + ': ' + p.series + ' séries de ' + p.repeticoes;
+    if(p.tipo === 'descanso') return 'Descanso: ' + p.dias + (String(p.dias) === '1' ? ' dia' : ' dias');
+    if(p.tipo === 'ficha') return 'Ficha sugerida: ' + (p.nome || '') + ' (' + (p.dias || []).length + ' dias)';
+    return 'Sugestão';
+  }
+  // texto da IA: parágrafos e listas simples, sem HTML vindo de fora
+  function formata(t){
+    const linhas = String(t || '').split(/\n/);
+    let html = '', lista = false;
+    linhas.forEach(l => {
+      const item = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(l);
+      const neg = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      if(item){ if(!lista){ html += '<ul>'; lista = true; } html += '<li>' + neg(item[2]) + '</li>'; }
+      else { if(lista){ html += '</ul>'; lista = false; } if(l.trim()) html += '<p>' + neg(l.trim().replace(/^#+\s*/, '')) + '</p>'; }
+    });
+    if(lista) html += '</ul>';
+    return html;
+  }
+  function desenha(foco){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const d = ler(), c = atual(d);
+    const abas = typeof window.mt36AbasHtml === 'function' ? window.mt36AbasHtml('ia') : '';
+    let corpo;
+    if(vista === 'lista'){
+      corpo = `<div class="mt367-msgs" id="mt367-msgs"><div class="mt367-lista-cab"><b>Conversas neste aparelho</b><button type="button" class="mt367-link" onclick="mt367Nova()">+ Nova conversa</button></div>
+        ${d.lista.length ? d.lista.map(x => `<div class="mt367-conv ${x.id === atualId ? 'on' : ''}"><button type="button" class="mt367-conv-abre" onclick="mt367Abrir('${esc(x.id)}')"><b>${esc(x.titulo)}</b><small>${esc(new Date(x.atualizada).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }))} · ${x.msgs.length} mensagens</small></button>
+          <button type="button" class="mt367-mini" aria-label="Excluir a conversa ${esc(x.titulo)}" onclick="mt367Excluir('${esc(x.id)}')"><svg class="mt367-ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>`).join('')
+          : '<p class="mt367-vazio">Nenhuma conversa guardada.</p>'}
+        ${d.lista.length ? `<button type="button" class="btn btn-ghost btn-block mt367-perigo" onclick="mt367ExcluirTodas()">Apagar todas as conversas</button>` : ''}
+        <p class="mt367-nota">As conversas ficam só neste aparelho. Limpar os dados do app ou trocar de celular apaga o histórico.</p></div>`;
+    } else {
+      const msgs = c ? c.msgs : [];
+      const sobre = (c && c.cartao) || (!c && cartaoPendente);
+      corpo = `<div class="mt367-msgs" id="mt367-msgs" aria-live="polite">
+        ${sobre ? `<div class="mt367-sobre">Sobre o cartão: <b>${esc(sobre.titulo)}</b></div>` : ''}
+        ${msgs.length ? msgs.map(bolha).join('') : sobre ? '' : `<div class="mt367-boas"><b>Pergunte sobre os seus treinos</b><p>Eu uso o resumo que o MetaTreino prepara (só o que você autorizou) e não mudo nada no app.</p>
+          <div class="mt367-prontas">${PRONTAS.map(p => `<button type="button" onclick="mt367Pronta(this)">${esc(p)}</button>`).join('')}</div></div>`}
+        ${enviando ? '<div class="mt367-b ia digitando" role="status"><span></span><span></span><span></span><small class="mt367-sr">A IA está respondendo</small></div>' : ''}
+      </div>
+      <form class="mt367-barra" onsubmit="event.preventDefault();mt367Enviar()">
+        <textarea id="mt367-entrada" rows="1" maxlength="${MAX_TEXTO}" placeholder="Pergunte sobre o seu treino…" aria-label="Mensagem para a IA" enterkeyhint="send"
+          oninput="mt367Cresce(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&window.matchMedia('(pointer:fine)').matches){event.preventDefault();mt367Enviar()}">${esc(foco && foco.texto || '')}</textarea>
+        <button type="submit" class="mt367-enviar" ${enviando ? 'disabled' : ''} aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button></form>`;
+    }
+    mi.innerHTML = `<div class="mt36-central mt367-chat">
+      <div class="mt367-topo"><button type="button" class="mt367-mini" onclick="closeModal()" aria-label="Fechar">✕</button><div><b>Conversar</b><small>${esc(rotProv())}</small></div>
+        <button type="button" class="mt367-mini" onclick="mt367Vista('${vista === 'lista' ? 'chat' : 'lista'}')">${vista === 'lista' ? 'Voltar' : 'Conversas'}</button>
+        <button type="button" class="mt367-mini" onclick="mt367Nova()" aria-label="Nova conversa">+ Nova</button></div>
+      ${abas}
+      ${vista === 'chat' ? `<label class="mt367-lembrar"><input type="checkbox" ${d.lembrar ? 'checked' : ''} onchange="mt367Lembrar(this.checked)"> Lembrar desta conversa <small>(manda as últimas mensagens dela junto; o servidor não guarda)</small></label>` : ''}
+      ${corpo}</div>`;
+    mi.dataset.tela = 'mt36-central';
+    mb.classList.add('on', 'mt367-tela-chat');
+    ligaTeclado(); ajustaAltura();
+    const l = $id('mt367-msgs'); if(l) l.scrollTop = l.scrollHeight;
+    const t = $id('mt367-entrada'); if(t){ window.mt367Cresce(t); if(foco && foco.focar) setTimeout(() => t.focus(), 60); }
+  }
+
+  // ---------- ações ----------
+  window.mt367Conversa = function(opc){ desenha(opc && typeof opc === 'object' ? opc : null); if(M() && !M().carregando) M().carregar().then(() => { if(!window.mt367IaPronta()) { try{ window.mt36Central('voce', null, true); }catch(e){} } }); };
+  window.mt367Vista = function(v){ vista = v; desenha(); };
+  window.mt367Lembrar = function(on){ const d = ler(); d.lembrar = !!on; gravar(d); };
+  window.mt367Cresce = function(t){ t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; };
+  window.mt367Pronta = function(b){ const t = $id('mt367-entrada'); if(t){ t.value = b.textContent; window.mt367Enviar(); } };
+  window.mt367Nova = function(){ atualId = null; vista = 'chat'; desenha({ focar:true }); };
+  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; desenha(); };
+  window.mt367Excluir = function(id){
+    if(!confirm('Excluir esta conversa deste aparelho?')) return;
+    const d = ler(); d.lista = d.lista.filter(c => c.id !== id); if(atualId === id) atualId = null; gravar(d); desenha();
+  };
+  window.mt367ExcluirTodas = function(){
+    if(!confirm('Apagar todas as conversas guardadas neste aparelho?')) return;
+    const d = ler(); d.lista = []; atualId = null; gravar(d); try{ localStorage.removeItem(chave()); }catch(e){} desenha();
+  };
+  window.mt367Reenviar = function(i){
+    const d = ler(), c = atual(d); if(!c) return;
+    let j = i - 1; while(j >= 0 && c.msgs[j].papel !== 'aluno') j--;
+    const ant = j >= 0 ? c.msgs[j] : null;
+    c.msgs.splice(i, 1); if(ant) c.msgs.splice(j, 1);
+    gravar(d);
+    desenha({ texto: ant ? ant.texto : '' });
+    if(ant) window.mt367Enviar();
+  };
+  function erroBolha(e){
+    const cod = e && e.codigo;
+    if(cod === 'chave_invalida') return { texto:'O provedor recusou a sua chave (ela pode ter sido apagada ou revogada). Conecte uma chave nova em Inteligência Artificial.', acao:'config' };
+    if(cod === 'sem_credito') return { texto:'A conta no provedor está sem crédito. Adicione crédito na página do provedor ou troque de provedor.', acao:'config' };
+    if(cod === 'desconectado' || cod === 'sem_chave') return { texto:'A IA está desconectada. Reconecte em Inteligência Artificial.', acao:'config' };
+    if(cod === 'modelo_inexistente') return { texto:'O modelo escolhido não está mais disponível para a sua chave. Escolha outro em Inteligência Artificial.', acao:'config' };
+    if(cod === 'limite_dia' || cod === 'limite_orcamento') return { texto: e.message + ' Dá para mudar o limite em Inteligência Artificial.', acao:'config' };
+    return { texto: (e && e.message) || 'Não deu certo agora.' };
+  }
+  let cartaoPendente = null;
+  window.mt367Enviar = function(cartaoArg){
+    if(enviando) return;
+    const cartao0 = (cartaoArg && cartaoArg.titulo) ? cartaoArg : cartaoPendente;
+    const t = $id('mt367-entrada'); const texto = t ? t.value.trim().slice(0, MAX_TEXTO) : '';
+    if(!texto) return;
+    if(M().precisaConsentir()){ window.mt367IaPrevia({ paraEnviar:true, cartao: cartao0, depois: () => { window.mt36Central('ia', null, true); desenha({ texto }); window.mt367Enviar(cartao0); } }); return; }
+    cartaoPendente = null;
+    const d = ler();
+    let c = atual(d);
+    if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
+    const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
+    // o que vai ao servidor: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
+    const anteriores = d.lembrar ? c.msgs.filter(m => !m.erro).slice(-LEMBRAR).map(m => ({ papel: m.papel, texto: m.texto })) : [];
+    c.msgs.push({ papel:'aluno', texto, em: Date.now() }); c.atualizada = Date.now();
+    gravar(d);
+    enviando = true; vista = 'chat'; desenha();
+    const persona = (typeof mtPersona === 'function' ? mtPersona() : 'parceiro');
+    M().api('POST', '/ia/conversar', { mensagens: anteriores.concat([{ papel:'aluno', texto }]), contexto: window.mtIaContexto(cartao || null), persona }, 90000)
+      .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: rotProv(), repetida: !!r.repetida, em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
+        try{ M().carregar(); }catch(e){} })
+      .catch(e => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push(Object.assign({ papel:'ia', erro:true, em: Date.now() }, erroBolha(e))); gravar(d2); }
+        if(e && (e.codigo === 'chave_invalida' || e.codigo === 'sem_chave')) try{ M().carregar(); }catch(x){} })
+      .finally(() => { enviando = false; const mi = $id('modal-inner'); if(mi && mi.querySelector('.mt367-chat')) desenha(); });
+  };
+
+  // "Perguntar à IA" num cartão de "Para você": conversa nova já sobre ele, com o porquê
+  window.mt367PerguntarCartao = function(id){
+    const c = (typeof window.mt36AssistCartoes === 'function' ? window.mt36AssistCartoes() : []).find(x => x.id === id);
+    if(!c) return;
+    atualId = null; vista = 'chat';
+    window.mt36Central('ia', null, true);
+    cartaoPendente = { titulo: c.titulo, texto: c.texto, porque: c.porque || [] };
+    desenha({ texto: 'Por que isso apareceu e o que você recomenda?', focar:true });
+  };
+
+  if(!$id('rc367-chat-css')){
+    const s = document.createElement('style'); s.id = 'rc367-chat-css';
+    s.textContent = `
+.modal-back.mt367-tela-chat{padding:0;align-items:stretch;justify-content:stretch}
+.modal-back.mt367-tela-chat .modal{position:fixed;left:0;right:0;top:var(--mt367-top,0px);height:var(--mt367-h,100dvh);max-height:none;max-width:none;width:100%;border-radius:0;border:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.mt367-chat{display:flex;flex-direction:column;height:100%;min-height:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 0}
+.mt367-chat .mt36-abas{margin-bottom:8px;position:static}
+.mt367-topo{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.mt367-topo>div{flex:1;min-width:0}.mt367-topo b{display:block;font-size:17px;color:var(--text-strong)}.mt367-topo small{font-size:12px;color:var(--text-mute)}
+.mt367-lembrar{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-dim);margin:0 2px 6px;flex-wrap:wrap}
+.modal-back.mt367-teclado .mt367-chat .mt36-abas,.modal-back.mt367-teclado .mt367-lembrar small,.modal-back.mt367-teclado .mt367-topo small{display:none}
+.modal-back.mt367-teclado .mt367-topo{margin-bottom:4px}
+.mt367-lembrar small{color:var(--text-mute);font-size:11.5px}
+.mt367-msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 2px 10px;display:flex;flex-direction:column;gap:10px}
+.mt367-b{max-width:88%;border-radius:16px;padding:10px 12px;font-size:14.5px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere}
+.mt367-b p{margin:0 0 6px;color:inherit;font-size:inherit}.mt367-b p:last-of-type{margin-bottom:0}
+.mt367-b ul{margin:4px 0 6px;padding-left:18px}
+.mt367-b.aluno{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:6px}
+.mt367-b.aluno p{color:#fff}
+.mt367-b.ia{align-self:flex-start;background:var(--surface);border:1px solid var(--border);color:var(--text);border-bottom-left-radius:6px}
+.mt367-b.erro{align-self:flex-start;background:color-mix(in srgb,var(--danger,#e5484d) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--danger,#e5484d) 40%,var(--border));color:var(--text)}
+.mt367-b-rod{display:block;margin-top:6px;font-size:11px;color:var(--text-mute)}
+.mt367-prop{margin-top:8px;border:1px dashed color-mix(in srgb,var(--primary) 55%,var(--border));border-radius:12px;padding:8px 10px}
+.mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
+.mt367-b.digitando{display:flex;gap:4px;padding:14px}
+.mt367-b.digitando span{width:7px;height:7px;border-radius:50%;background:var(--text-mute);animation:mt367pulo 1s infinite}
+.mt367-b.digitando span:nth-child(2){animation-delay:.15s}.mt367-b.digitando span:nth-child(3){animation-delay:.3s}
+@keyframes mt367pulo{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.mt367-b.digitando span{animation:none}}
+.mt367-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mt367-barra{display:flex;align-items:flex-end;gap:8px;padding:8px 0 calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--border);background:var(--bg-2)}
+.mt367-barra textarea{flex:1;min-width:0;resize:none;border:1px solid var(--border);border-radius:20px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.35;padding:10px 14px;max-height:140px;outline:none}
+.mt367-enviar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:0;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mt367-enviar svg{width:20px;height:20px;fill:currentColor}.mt367-enviar:disabled{opacity:.5}
+.mt367-boas{text-align:center;padding:16px 6px;color:var(--text-dim)}
+.mt367-boas b{display:block;font-size:16px;color:var(--text-strong);margin-bottom:4px}.mt367-boas p{font-size:13.5px;margin:0 0 12px}
+.mt367-prontas{display:flex;flex-direction:column;gap:8px;align-items:center}
+.mt367-prontas button{border:0;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--primary);font:inherit;font-size:14px;font-weight:600;padding:10px 16px;cursor:pointer;max-width:100%}
+.mt367-lista-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mt367-conv{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:14px;padding:4px 4px 4px 12px;background:var(--surface)}
+.mt367-conv.on{border-color:var(--primary)}
+.mt367-conv-abre{flex:1;min-width:0;background:none;border:0;text-align:left;color:var(--text);font:inherit;padding:6px 0;cursor:pointer}
+.mt367-conv-abre b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt367-conv-abre small{font-size:12px;color:var(--text-mute)}
+.mt367-vazio{text-align:center;color:var(--text-mute);font-size:13.5px}
+.mt367-sobre{align-self:center;font-size:12.5px;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt367-perguntar{color:var(--primary)!important;font-weight:600}
+`;
+    document.head.appendChild(s);
+  }
+})();

@@ -19192,7 +19192,9 @@ window.cqIndicadores = function(){
       let d = t.querySelector('.cq-dot');
       if(n && !d){ d = document.createElement('span'); d.className = 'cq-dot'; d.setAttribute('aria-hidden','true'); t.appendChild(d); }
       if(!n){ if(d) d.remove(); }
-      else { const tx = n > 9 ? '9+' : String(n); if(d.textContent !== tx) d.textContent = tx; d.classList.add('cq-num'); }
+      // RC 36.6: o número mora só no sino (central única). Na aba fica um ponto discreto: "tem novidade aqui",
+      // sem um segundo contador que pode discordar do primeiro.
+      else { if(d.textContent) d.textContent = ''; d.classList.remove('cq-num'); }
       t.setAttribute('aria-label', n ? `Desafios — ${n} ${n===1?'novidade':'novidades'}` : 'Desafios');
     });
   }catch(e){}

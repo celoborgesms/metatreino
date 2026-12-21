@@ -173,16 +173,17 @@ const MT36 = (function(){
     (d.faltas || []).forEach(f => {
       if(!f || !f.dia) return;
       out.push({ c: 'falta:' + f.mod + ':' + dia0(f.dia) + ':' + f.k, tp: 'treino', ti: 'Treino não registrado',
-        tx: (f.nome || 'O treino') + ' estava planejado para ' + nomeDia(f.dia) + ' e não foi registrado. Se treinou, registre; se não, siga o plano a partir de hoje.',
-        d: 'treino', rot: 'Abrir treinos', em: dia0(f.dia) + DIA - 1, m: { mod: f.mod, k: f.k, dia: dia0(f.dia) } });
+        tx: (f.nome || 'O treino') + ' estava planejado para ' + nomeDia(f.dia) + ' e não foi registrado.',
+        d: 'paravoce', rot: 'Ver o que fazer', em: dia0(f.dia) + DIA - 1, m: { mod: f.mod, k: f.k, dia: dia0(f.dia), card: 'faltas:' + f.mod } });
     });
     (d.pausas || []).forEach(p => {
       const i = p && p.info; if(!i || !i.emPausa || !['curta', 'intermediaria', 'prolongada'].includes(i.faixa)) return;
-      const txt = i.faixa === 'curta' ? 'Pausa curta: dá para voltar com as mesmas cargas, sem subir carga na primeira sessão.'
-        : 'Há um plano de retomada pronto, com cargas e séries para voltar com segurança.';
+      // RC 36.6: a notificação é só um aviso curto; a recomendação completa mora em "Para você"
+      const faixa = { curta:'Pausa curta', intermediaria:'Pausa intermediária', prolongada:'Pausa prolongada' }[i.faixa];
       out.push({ c: 'pausa:' + p.mod + ':' + i.inicioPausa + ':' + i.faixa, tp: 'treino',
-        ti: i.dias + ' dias sem ' + (p.mod === 'run' ? 'correr' : 'treinar ' + nomeMod(p.mod)), tx: txt,
-        d: 'retomada', rot: 'Ver plano de retomada', em: agora, m: { mod: p.mod } });
+        ti: i.dias + ' dias sem ' + (p.mod === 'run' ? 'correr' : 'treinar ' + nomeMod(p.mod)),
+        tx: faixa + '. A recomendação de retomada está em Para você.',
+        d: 'paravoce', rot: 'Ver recomendação', em: agora, m: { mod: p.mod, card: 'pausa:' + p.mod + ':' + i.inicioPausa } });
     });
     (d.semanas || []).forEach(s => {
       if(!s || !(s.planejados >= 2)) return;
@@ -194,12 +195,12 @@ const MT36 = (function(){
       } else if(s.passada && s.feitos / s.planejados <= 0.5){
         out.push({ c: 'freq:' + s.mod + ':' + s.ini, tp: 'treino', ti: 'Frequência baixa na semana passada',
           tx: s.feitos + ' de ' + s.planejados + ' treinos de ' + nomeMod(s.mod) + '. Se a rotina mudou, o plano pode ter menos dias.',
-          d: 'assistente', rot: 'Abrir Meta Assistente', em: s.ini + 7 * DIA });
+          d: 'paravoce', rot: 'Ver em Para você', em: s.ini + 7 * DIA });
       }
     });
     (d.conquistas || []).forEach(q => {
       if(!q || !q.k) return;
-      out.push({ c: 'cq:' + q.k, tp: 'conquista', ti: 'Conquista nova', tx: q.nome || 'Você ganhou uma conquista.',
+      out.push({ c: 'cq:' + q.k, tp: 'conquista', ti: q.mes ? 'Desafio do mês' : 'Conquista nova', tx: q.nome || 'Você ganhou uma conquista.',
         d: 'conquistas', rot: 'Ver conquista', em: +q.em || agora, m: { k: q.k } });
     });
     const com = d.comunidade;
@@ -208,8 +209,9 @@ const MT36 = (function(){
       d: 'comunidade', rot: 'Abrir comunidade', em: agora });
     (d.propostas || []).forEach(p => {
       if(!p || !p.id) return;
-      out.push({ c: 'prop:' + p.id, tp: 'assistente', ti: p.titulo || 'Proposta do Meta Assistente',
-        tx: p.texto || 'Há uma proposta de ajuste para revisar.', d: 'assistente', rot: 'Ver proposta', em: agora });
+      out.push({ c: 'prop:' + p.id, tp: 'assistente', ti: 'Ajuste sugerido para hoje',
+        tx: 'O Meta Assistente preparou uma proposta. Nada muda sem o seu aceite.', d: 'paravoce', rot: 'Ver proposta', em: agora,
+        m: { card: 'prop:' + p.id } });
     });
     if(d.remarcado) out.push({ c: 'remarcado:' + dia0(agora), tp: 'treino', ti: 'Treino remarcado',
       tx: 'O treino remarcado para hoje continua no plano.', d: 'treino', rot: 'Abrir treino', em: agora });

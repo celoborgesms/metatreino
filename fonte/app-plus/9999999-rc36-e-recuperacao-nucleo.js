@@ -107,7 +107,7 @@ const MT36R = (function(){
   }
 
   // ---------------- cálculo ----------------
-  // o = { agora, sessoes:[...], checkins:{'AAAA-MM-DD':{sono:{h,q,acordou},est,can,dor:{n,reg}}},
+  // o = { agora, sessoes:[...], checkins:{'AAAA-MM-DD':{sono:{h,q,qAuto,desp,acordado,acordou(antigo)},est,can,dor:{n,reg}}},
   //       relatosCansaco:[ts], treinoHoje:{ tipo:'lift'|'run'|null, nome, musculos:[...], feito } }
   function calcular(o){
     o = o || {};
@@ -192,9 +192,12 @@ const MT36R = (function(){
         const def = Math.max(0, alvo - c.sono.h);
         if(def >= 0.5) nota -= pen(Math.min(20, def * 6), 'Dormiu ' + fmtH(c.sono.h) + ', ' + fmtH(def) + ' abaixo do ' + (noites.length >= 5 ? 'seu habitual (' + fmtH(habitual) + ')' : 'recomendado (7 h ou mais)'));
         else if(c.sono.h >= alvo + 0.5) F.push({ t:'Sono acima do habitual (' + fmtH(c.sono.h) + ')', pts:0, tipo:'pos' });
-        const q = +c.sono.q;
+        // qualidade só conta à parte quando foi a pessoa que escolheu: a estimada já vem das horas e dos despertares
+        const q = c.sono.qAuto ? 0 : +c.sono.q;
         if(q) { const p = { 1:10, 2:6, 3:2, 4:0, 5:-2 }[q] || 0; if(p > 0) nota -= pen(p, 'Qualidade do sono ' + ['', 'muito ruim', 'ruim', 'regular'][q]); else if(p < 0){ nota += 2; F.push({ t:'Sono de boa qualidade', pts:2, tipo:'pos' }); } }
-        if(c.sono.acordou) nota -= pen(3, 'Acordou várias vezes à noite');
+        // RC 36.6: despertares e tempo acordado no meio da noite (o tempo acordado NÃO entra nas horas de sono)
+        const rt = interrupcoes(c.sono);
+        if(rt.pts) nota -= pen(rt.pts, rt.t);
         // dívida de sono: 3 noites anteriores somadas
         const ant = [1, 2, 3].map(i => ck[chaveDia(agora - i * DIA)]).filter(v => v && v.sono && +v.sono.h > 0).map(v => Math.max(0, alvo - v.sono.h));
         const divida = ant.reduce((a, b) => a + b, 0);
@@ -217,7 +220,39 @@ const MT36R = (function(){
     R.nota = nota; R.faixa = faixaDe(nota);
     return comRecomendacao(R, o);
   }
-  function fmtH(h){ const t = Math.round(h * 2) / 2; return (t % 1 ? String(t).replace('.', ',') : String(t)) + ' h'; }
+  // RC 36.6: horas com minutos ("7 h 20 min"), arredondando o total para o minuto (antes: só meia em meia hora)
+  function fmtH(h){
+    const t = Math.max(0, Math.round((+h || 0) * 60)), hh = Math.floor(t / 60), mm = t % 60;
+    return !hh ? mm + ' min' : !mm ? hh + ' h' : hh + ' h ' + mm + ' min';
+  }
+  // despertares (vezes) e minutos acordado no meio da noite → penalidade e motivo
+  function interrupcoes(sono){
+    const s = sono || {};
+    const desp = s.desp == null ? null : +s.desp, acc = s.acordado == null ? null : +s.acordado;
+    let pts = 0, t = '';
+    if(acc != null && acc >= 60){ pts = 6; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
+    else if(acc != null && acc >= 30){ pts = 4; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
+    if(desp != null && desp >= 3 && pts < 3){ pts = 3; t = 'Acordou ' + desp + ' vezes durante a noite'; }
+    if(!pts && s.acordou && desp == null && acc == null){ pts = 3; t = 'Acordou várias vezes à noite'; }   // registro antigo (RC 36.1–36.5)
+    return { pts, t };
+  }
+  // qualidade estimada a partir do que foi informado (1 muito ruim … 5 ótima); null se não há o que estimar
+  function qualidadeEstimada(sono, habitual){
+    const s = sono || {};
+    const h = +s.h > 0 ? +s.h : null, desp = s.desp == null ? null : +s.desp, acc = s.acordado == null ? null : +s.acordado;
+    if(h == null && desp == null && acc == null) return null;
+    let q = 4;
+    if(h != null){
+      const alvo = Math.max(7, +habitual || 7.5), def = alvo - h;
+      if(def >= 2) q -= 2; else if(def >= 1) q -= 1;
+      else if(h >= alvo && !(desp >= 2) && !(acc >= 20)) q += 1;
+      if(h < 5) q -= 1;
+    }
+    if(acc != null){ if(acc >= 60) q -= 2; else if(acc >= 30) q -= 1; }
+    if(desp != null && desp >= 3 && !(acc >= 30)) q -= 1;
+    if(desp != null && desp >= 5) q -= 1;
+    return Math.max(1, Math.min(5, q));
+  }
 
   // ---------------- recomendação do dia: nota geral × músculos do treino planejado ----------------
   function comRecomendacao(R, o){
@@ -271,7 +306,7 @@ const MT36R = (function(){
   function dicas(R){
     const d = [];
     const tem = re => R.fatores.some(f => f.tipo === 'neg' && re.test(f.t));
-    if(tem(/^Dormiu|Qualidade do sono|Acordou|Sono abaixo/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
+    if(tem(/^Dormiu|Qualidade do sono|Acordou|acordado durante|Sono abaixo/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
     if(tem(/Carga recente|acima da sua média/)) d.push('Alterne grupos musculares e intensidade: um dia leve entre dois fortes acelera a recuperação.');
     if(tem(/dias seguidos/)) d.push('Um dia de descanso completo na semana mantém a evolução.');
     if(tem(/Esforço 9–10/)) d.push('Deixe 1 a 2 repetições de folga nas próximas sessões.');
@@ -282,7 +317,7 @@ const MT36R = (function(){
   }
 
   return { T95, MUSCULOS, NOME, REGIAO, CARDIO, FAIXAS, chaveDia, esforco, faixaDe, semDuplicatas, doseSessao,
-    referencia, calcular, historico, dicas, fmtH };
+    referencia, calcular, historico, dicas, fmtH, interrupcoes, qualidadeEstimada };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MT36R;
 if(typeof window !== 'undefined') window.MT36R = MT36R;

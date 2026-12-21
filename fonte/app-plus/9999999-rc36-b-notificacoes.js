@@ -10,7 +10,13 @@
 //  • mesma chave = mesmo fato: nunca repete; fato que deixou de valer vira lido;
 //  • ÚNICO dono do selo do sino (mt36Sino). As camadas 35.3/35.4/35.9 só pedem
 //    redesenho.
-// O Meta Assistente NÃO mora aqui (parte C): o sino só avisa que há proposta.
+// RC 36.6: central ÚNICA (um botão só, o sino), com duas áreas:
+//  • "Para você": o Meta Assistente (análises, recomendações e ações — parte C);
+//  • "Notificações": o histórico (conquistas, comunidade, treinos, semana…).
+// Um mesmo fato não aparece completo nas duas: a notificação de pausa/proposta é
+// um aviso curto que leva ao cartão em "Para você"; abrir "Para você" marca esse
+// aviso como lido. O número do sino = notificações não lidas + recomendações
+// importantes ainda não vistas (sem contar duas vezes o que já tem aviso).
 // =====================================================================
 (function(){
   if(typeof window === 'undefined' || typeof MT36 === 'undefined') return;
@@ -90,7 +96,7 @@
       try{
         ((state.conqPend) || []).forEach(q => dados.conquistas.push({ k:q.k, nome:q.nome || q.desc || 'Conquista nova', em:q.at }));
         ((state.desafiosEncerrados) || []).filter(x => x && !x.visto).forEach(x =>
-          dados.conquistas.push({ k:'mes:' + x.key, nome:'Desafio do mês encerrado: veja o resultado', em:x.encerradoEm }));
+          dados.conquistas.push({ k:'mes:' + x.key, nome:'Desafio do mês encerrado: veja o resultado', em:x.encerradoEm, mes:true }));
       }catch(e){}
     }
     if(c.comunidade){
@@ -160,19 +166,29 @@
   function agendar(ms){ clearTimeout(timer); timer = setTimeout(atualizar, ms == null ? 400 : ms); }
   window.mt36NotifAtualizar = atualizar;
 
-  // ---------- selo: dono único ----------
+  // ---------- selo: dono único (sino = central única) ----------
+  function cobertas(){ return (registro().itens || []).filter(x => x.m && x.m.card).map(x => x.m.card); }
+  function contagem(){
+    const nNot = MT36.naoLidas(registro());
+    let nVoce = 0; try{ if(typeof window.mt36ParaVoceNovos === 'function') nVoce = window.mt36ParaVoceNovos(cobertas()); }catch(e){}
+    return { nNot, nVoce, total: nNot + nVoce };
+  }
+  window.mt36Contagem = contagem;
   window.mt36Sino = function(){
     const sino = $id('mt353-sino'); if(!sino) return;
     sino.onclick = function(){ window.mt36Central(); };
-    const n = MT36.naoLidas(registro());
+    const { nNot, nVoce, total } = contagem();
     const badge = sino.querySelector('i');
     if(badge){
-      const txt = n > 9 ? '9+' : String(n);
+      const txt = total > 9 ? '9+' : String(total);
       if(badge.textContent !== txt) badge.textContent = txt;
-      if(badge.hidden !== !n) badge.hidden = !n;
+      if(badge.hidden !== !total) badge.hidden = !total;
     }
-    const aria = n ? 'Notificações: ' + n + (n === 1 ? ' não lida' : ' não lidas') : 'Notificações';
-    if(sino.getAttribute('aria-label') !== aria) sino.setAttribute('aria-label', aria);
+    const partes = [];
+    if(nVoce) partes.push(nVoce + (nVoce === 1 ? ' recomendação nova' : ' recomendações novas'));
+    if(nNot) partes.push(nNot + (nNot === 1 ? ' notificação não lida' : ' notificações não lidas'));
+    const aria = 'Central do MetaTreino' + (partes.length ? ': ' + partes.join(' e ') : '');
+    if(sino.getAttribute('aria-label') !== aria){ sino.setAttribute('aria-label', aria); sino.title = 'Para você e notificações'; }
   };
 
   // ---------- tela ----------
@@ -190,40 +206,101 @@
     comunidade:'<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0M16 11a3 3 0 1 0-1-5.8M21 19a6 6 0 0 0-4-5.6"/>',
     assistente:'<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'
   };
+  // avisos antigos (36.0–36.5) que levavam a uma tela própria agora levam ao cartão em "Para você"
+  const PARA_VOCE = d => d === 'paravoce' || d === 'assistente' || d === 'proposta' || d === 'retomada';
   function itemHtml(x){
     const ico = ICO[x.tp] || ICO.treino;
+    const rot = PARA_VOCE(x.d) ? (x.d === 'paravoce' ? x.rot : 'Ver em Para você') : (x.rot || 'Abrir');
     return `<div class="mt36-n${x.lida ? '' : ' nova'}">
       <span class="mt36-n-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ico}</svg></span>
       <div class="mt36-n-txt"><div class="mt36-n-cab"><b>${esc(x.ti)}</b><small>${esc(quando(x.em))}</small></div>
         <p>${esc(x.tx)}</p>
-        ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(x.rot || 'Abrir')} ›</button>` : ''}
+        ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(rot)} ›</button>` : ''}
       </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}</div>`;
   }
-  window.mt36Central = function(){
-    atualizar();
-    const mi = $id('modal-inner'), mb = $id('modal-back');
-    if(!mi || !mb) return;
+  function notificacoesHtml(){
     const g = MT36.agrupar(registro(), Date.now());
     const bloco = (t, l) => l.length ? `<div class="mt36-n-grupo">${t}</div>` + l.map(itemHtml).join('') : '';
     const total = g.naoLidas.length + g.hoje.length + g.semana.length + g.antes.length;
-    mi.innerHTML = `<div class="mt36-central">
-      <div class="mt36-central-cab"><h3>Notificações</h3>
-        ${g.naoLidas.length ? '<button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button>' : ''}</div>
+    return `${g.naoLidas.length ? '<div class="mt36-n-topo"><button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button></div>' : ''}
       ${total ? bloco('Não lidas', g.naoLidas) + bloco('Hoje', g.hoje) + bloco('Últimos 7 dias', g.semana) + bloco('Anteriores', g.antes)
         : `<div class="mt36-vazio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
           <b>Nenhuma notificação ainda</b>
-          <p>O sino avisa quando um treino planejado não é registrado, quando você fica alguns dias sem treinar, quando a semana fecha, quando ganha uma conquista, quando alguém interage com você na comunidade e quando o Meta Assistente tem uma proposta.</p></div>`}
+          <p>Aqui ficam as conquistas, a comunidade, os treinos planejados que não foram registrados e o fechamento da semana. As análises e recomendações do Meta Assistente ficam em "Para você".</p></div>`}
       <p class="mt36-nota">O histórico guarda os últimos 45 dias.</p>
-      <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>`;
+  }
+  // quando "Para você" é mostrado, os avisos curtos que apontam para cartões visíveis viram lidos (mesmo fato, um estado só)
+  function voceVisto(){
+    try{
+      const v = typeof window.mt36ParaVoceVisto === 'function' ? window.mt36ParaVoceVisto() : { mudou:false, ids:[] };
+      let reg = registro(), mudou = v.mudou;
+      (reg.itens || []).forEach(x => {
+        if(x.lida || !x.m || !x.m.card) return;
+        if(v.ids.some(id => id.indexOf(x.m.card) === 0)){ reg = MT36.marcarLida(reg, x.c); mudou = true; }
+      });
+      if(mudou){ state.notif = reg; try{ if(typeof saveData === 'function') saveData(); }catch(e){} }
+    }catch(e){}
+  }
+  let abaAtual = 'voce';
+  window.mt36Central = function(aba, foco, semAtualizar){
+    if(!semAtualizar) atualizar();
+    const mi = $id('modal-inner'), mb = $id('modal-back');
+    if(!mi || !mb) return;
+    const c0 = contagem();
+    // RC 36.7: terceira aba "Conversar", só com uma IA conectada e validada (parte rc367)
+    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    if(aba === 'ia' && !iaOk) aba = 'voce';
+    if(aba !== 'ia') mb.classList.remove('mt367-tela-chat');
+    if(aba !== 'voce' && aba !== 'not' && aba !== 'ia'){
+      // abre onde está a novidade: recomendação nova (ou aviso que aponta para ela) → Para você; só notificação comum → Notificações
+      const ponteiro = (registro().itens || []).some(x => !x.lida && PARA_VOCE(x.d));
+      const comum = (registro().itens || []).some(x => !x.lida && !PARA_VOCE(x.d));
+      aba = mi.dataset.tela === 'mt36-central' && (abaAtual !== 'ia' || iaOk) ? abaAtual : (c0.nVoce || ponteiro) ? 'voce' : comum ? 'not' : 'voce';
+    }
+    abaAtual = aba;
+    if(aba === 'ia'){ window.mt367Conversa(foco); window.mt36Sino(); return; }
+    const sc = mi.dataset.tela === 'mt36-central' && semAtualizar ? mi.scrollTop : 0;
+    const corpo = aba === 'voce' && typeof window.mt36ParaVoceHtml === 'function' ? window.mt36ParaVoceHtml(foco) : notificacoesHtml();
+    if(aba === 'voce') voceVisto();
+    const c = contagem();
+    const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
+    mi.innerHTML = `<div class="mt36-central">
+      <div class="mt36-central-cab"><span class="mt36-a-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO.assistente}</svg></span>
+        <div><h3>Central</h3><small>Meta Assistente e notificações, no seu aparelho</small></div></div>
+      ${abasHtml(aba, c)}
+      <div class="mt36-aba-corpo" role="tabpanel">${corpo}</div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on');
+    mi.scrollTop = sc;
+    if(foco) setTimeout(() => { try{ const el = mi.querySelector('.mt36-a-card.destaque'); if(el) el.scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){} }, 60);
+    window.mt36Sino();
   };
+  // abas da central (também usadas pela tela da conversa, parte rc367)
+  function abasHtml(aba, c){
+    const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
+    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    const bt = (id, rot, extra) => `<button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'on' : ''}" onclick="mt36Central('${id}',null,true)">${rot}${extra || ''}</button>`;
+    return `<div class="mt36-abas${iaOk ? ' tres' : ''}" role="tablist">${bt('voce', 'Para você', n(c.nVoce))}${bt('not', 'Notificações', n(c.nNot))}${iaOk ? bt('ia', 'Conversar') : ''}</div>`;
+  }
+  window.mt36AbasHtml = function(aba){ return abasHtml(aba, contagem()); };
+  function marcaConquistaVista(x){
+    try{
+      if(!x || !x.c.startsWith('cq:')) return;
+      const k = x.c.slice(3);
+      if(k.startsWith('mes:')) return;   // resumo do mês: só some quando é aberto (é uma tela de resultado)
+      if(typeof cqMarcaVista === 'function') cqMarcaVista(p => p.k === k);
+    }catch(e){}
+  }
   window.mt36MarcarTodas = function(){
+    // ler aqui = ler em todo lugar: as conquistas novas marcadas como lidas também saem das "Novas" de Conquistas
+    (registro().itens || []).filter(x => !x.lida).forEach(marcaConquistaVista);
     state.notif = MT36.marcarLida(registro(), null);
     try{ ls('mt359_com_visto', String((typeof MTC !== 'undefined' && +MTC._notifN) || 0)); }catch(e){}
     try{ if(typeof saveData === 'function') saveData(); }catch(e){}
-    window.mt36Sino(); window.mt36Central();
+    try{ if(typeof cqIndicadores === 'function') cqIndicadores(); }catch(e){}
+    window.mt36Sino(); window.mt36Central('not', null, true);
   };
   window.mt36Abrir = function(chave){
     const x = (registro().itens || []).find(i => i.c === chave);
@@ -232,12 +309,27 @@
     try{ if(typeof saveData === 'function') saveData(); }catch(e){}
     window.mt36Sino();
     const d = x && x.d;
-    if(d === 'proposta' || (d === 'assistente' && x.c.startsWith('prop:'))){ try{ closeModal(); }catch(e){} return setTimeout(() => window.openAssistant && window.openAssistant(), 60); }
+    if(PARA_VOCE(d)){
+      const foco = x.m && x.m.card ? x.m.card : x.c.startsWith('prop:') ? x.c : x.c.startsWith('freq:') ? 'freq:' : x.c.startsWith('pausa:') ? x.c.split(':').slice(0, 3).join(':') : null;
+      return window.mt36Central('voce', foco, true);
+    }
+    // conquista: abre ELA (não só a lista)
+    if(x && x.c.startsWith('cq:')){
+      const k = x.c.slice(3);
+      try{
+        if(k.startsWith('mes:')){ closeModal(); return setTimeout(() => openTrophies(), 60); }
+        const p = ((state.conqPend) || []).find(q => q.k === k);
+        if(p && typeof cqVerNova === 'function'){ closeModal(); return setTimeout(() => cqVerNova(k), 60); }
+        const tid = /^t_/.test(k) ? k.slice(2) : k;   // chave da fila: 't_' + id da conquista (parte 01, showAwards)
+        if(typeof TROPHIES !== 'undefined' && TROPHIES.some(t => t.id === tid) && typeof openTrophyDetail === 'function'){ closeModal(); return setTimeout(() => openTrophyDetail(tid), 60); }
+        closeModal(); return setTimeout(() => openTrophies(), 60);
+      }catch(e){}
+    }
     if(typeof window.mt359AbrirDestino === 'function') window.mt359AbrirDestino(d || 'home');
   };
   // nomes antigos: quem ainda chama a central da 35.3/35.9 cai aqui
-  window.mt353Avisos = window.mt36Central;
-  window.mt359Central = window.mt36Central;
+  window.mt353Avisos = function(){ window.mt36Central('not'); };
+  window.mt359Central = window.mt353Avisos;
 
   // ---------- quando recalcular ----------
   if(typeof mtGancho === 'function'){
@@ -254,7 +346,17 @@
     const s = document.createElement('style'); s.id = 'mt36-notif-css';
     s.textContent = `
 .mt36-central h3{margin:0;font-size:18px;color:var(--text-strong)}
-.mt36-central-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.mt36-central-cab{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.mt36-central-cab small{color:var(--text-mute);font-size:12px}
+.mt36-central .mt36-a-ico{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
+.mt36-central .mt36-a-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.mt36-abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2,var(--surface));border:1px solid var(--border);margin-bottom:12px;position:sticky;top:-2px;z-index:2}
+.mt36-abas.tres{grid-template-columns:repeat(3,1fr)}
+.mt36-abas.tres button{font-size:12.5px;padding:9px 2px}
+.mt36-abas button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:9px 6px;background:transparent;color:var(--text-dim);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.mt36-abas button.on{background:var(--surface);color:var(--text-strong);box-shadow:0 1px 0 var(--border),0 0 0 1px color-mix(in srgb,var(--primary) 45%,var(--border))}
+.mt36-aba-n{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger,#e5484d);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.mt36-n-topo{display:flex;justify-content:flex-end;margin:-4px 0 2px}
 .mt36-link{background:none;border:0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;padding:6px 0;cursor:pointer}
 .mt36-n-grupo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 0 6px}
 .mt36-n{position:relative;display:flex;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px}

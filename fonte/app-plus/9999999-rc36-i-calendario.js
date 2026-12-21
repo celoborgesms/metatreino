@@ -109,13 +109,26 @@ if(typeof window !== 'undefined') (function(){
         html += `<button type="button" class="${cls.join(' ')}" aria-label="${esc(aria)}" onclick="mt36CalDia(${ts})"><span>${d}</span><span class="c36-m">${marcas(D)}</span>${nota}</button>`;
       }
       html += '</div>';
-      html += `<div class="c36-resumo">${ativos ? `${ativos} ${ativos === 1 ? 'dia' : 'dias'} com atividade · ${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, '0')} min` : 'Nenhuma atividade neste mês' + (filtro !== 'todas' ? ' com este filtro' : '')}</div>`;
+      html += `<div class="c36-resumo">${ativos ? `${ativos} ${ativos === 1 ? 'dia' : 'dias'} com atividade · ${minutos >= 1 ? MTFmt.dur(minutos) : 'sem tempo registrado'}` : 'Nenhuma atividade neste mês' + (filtro !== 'todas' ? ' com este filtro' : '')}</div>`;
       html += `<div class="c36-leg"><span><i class="c36-f" style="--c:var(--lift)"></i>Musculação</span>${temRun ? '<span><i class="c36-f" style="--c:var(--run)"></i>Corrida</span>' : ''}<span><i class="c36-f" style="--c:var(--text-mute)"></i>Outras</span><span><i class="c36-f imp" style="--c:var(--text-dim)"></i>Importada</span><span><i class="c36-p previsto" style="--c:var(--text-dim)"></i>Planejado</span><span><i class="c36-p nao-registrado" style="--c:var(--text-dim)"></i>Não registrado</span></div>`;
       html += `<div id="c36-detalhe">${sel && new Date(sel).getMonth() === mes ? detalhe(sel, dias[sel]) : '<p class="c36-dica">Toque em um dia para ver o que foi feito e o que estava planejado.</p>'}</div>`;
       box.innerHTML = html;
+      cabecalho(box);
       const leg = box.nextElementSibling; if(leg && !leg.id && /Musculação/.test(leg.textContent)) leg.style.display = 'none';
     }catch(e){ console.log('calendário RC36:', e); }
   };
+  // RC 36.6: setas do mês discretas, alinhadas e iguais (antes: botões de texto ‹ › com tamanhos diferentes)
+  const SETA = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M14.5 6l-6 6 6 6' : 'M9.5 6l6 6-6 6'}"/></svg>`;
+  function cabecalho(box){
+    const cab = box.previousElementSibling; if(!cab || cab.dataset.c36) return;
+    const bts = [...cab.querySelectorAll('button')].filter(b => /calMove/.test(b.getAttribute('onclick') || ''));
+    if(bts.length !== 2) return;
+    cab.dataset.c36 = '1'; cab.classList.add('c36-cab'); cab.removeAttribute('style');
+    bts.forEach(b => { const d = /-1/.test(b.getAttribute('onclick')) ? -1 : 1;
+      b.className = 'c36-seta'; b.removeAttribute('style'); b.type = 'button';
+      b.setAttribute('aria-label', d < 0 ? 'Mês anterior' : 'Próximo mês'); b.innerHTML = SETA(d); });
+    const t = $id('cal-title'); if(t) t.classList.add('c36-titulo');
+  }
   function detalhe(ts, D){
     D = D || { feitos:[], planejados:[] };
     const d = new Date(ts);
@@ -123,7 +136,7 @@ if(typeof window !== 'undefined') (function(){
     const est = { feito:'feito', previsto:'previsto', hoje:'hoje', 'nao-registrado':'não registrado', pulado:'pulado' };
     const feitos = D.feitos.map(f => `<button type="button" class="c36-it" onclick="mt36CalAbrir('${f.mk}',${f.idx})">
         <i class="c36-f${f.imp ? ' imp' : ''}" style="--c:${COR[f.cat]}"></i><span><b>${esc(f.nome || NOME[f.cat])}</b>
-        <small>${[f.min ? Math.round(f.min) + ' min' : '', f.km ? String(Math.round(f.km * 10) / 10).replace('.', ',') + ' km' : '', f.imp ? 'importada do relógio' : 'registrada', f.extra ? 'fora do plano' : 'do plano'].filter(Boolean).join(' · ')}</small></span><em>›</em></button>`).join('');
+        <small>${[f.min >= 1 ? MTFmt.dur(f.min) : '', f.km ? MTFmt.km(f.km) : '', f.imp ? 'importada do relógio' : 'registrada', f.extra ? 'fora do plano' : 'do plano'].filter(Boolean).join(' · ')}</small></span><em>›</em></button>`).join('');
     const plan = D.planejados.map(p => `<div class="c36-it pl"><i class="c36-p ${p.estado}" style="--c:${COR[p.cat]}"></i><span><b>${esc(p.mk === 'lift' ? 'Treino ' + p.k : String(p.nome).split(' — ')[0])}</b><small>${NOME[p.cat]} · ${est[p.estado]}</small></span></div>`).join('');
     const nota = (state.dayNotes || {})[ts];
     return `<div class="c36-det"><b class="c36-det-t">${esc(tit)}</b>
@@ -158,6 +171,12 @@ if(typeof window !== 'undefined') (function(){
   if(!$id('c36-css')){
     const s = document.createElement('style'); s.id = 'c36-css';
     s.textContent = `
+.c36-cab{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px}
+.c36-cab .c36-titulo{flex:0 1 auto;min-width:9.5em;text-align:center;margin:0!important}
+.c36-seta{flex:0 0 32px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;padding:0}
+.c36-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c36-seta:active{background:var(--surface-2)}
+.c36-cab > :not(.c36-seta):not(.c36-titulo){margin-left:auto}
 .c36-filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .c36-filtros button{border:1px solid var(--border);background:transparent;color:var(--text-dim);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
 .c36-filtros button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700;background:color-mix(in srgb,var(--primary) 12%,transparent)}

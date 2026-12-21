@@ -135,81 +135,157 @@
   window.mtProntidaoHTML = function(){ return window.mt36RecCartao().html; };
   function redesenhaInicio(){ try{ if(typeof mtProntidaoHome === 'function') mtProntidaoHome(); }catch(e){} try{ if(typeof mtProntidaoLimpa === 'function') mtProntidaoLimpa(); }catch(e){} }
 
-  // ---------- check-in ----------
+  // ---------- check-in (RC 36.6) ----------
+  // Sono em horas E minutos; despertares (quantas vezes) e tempo acordado no meio da noite, separados das horas
+  // dormidas; qualidade estimada pelo que foi informado, com correção manual; check-in de dias anteriores
+  // (até 14 dias) com seletor de data e aviso claro do dia em edição. Tudo opcional: o que fica em branco não
+  // entra na conta. Nada de segundos no sono.
   let rasc = null;
-  function habitualSono(){
-    const ck = checkins(), hoje = MT36R.chaveDia(Date.now());
-    const v = Object.entries(ck).filter(([k, x]) => k !== hoje && x && x.sono && +x.sono.h > 0).map(([, x]) => +x.sono.h).sort((a, b) => a - b);
+  const DSEM_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const DSEM_L = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function dataDe(k){ return new Date(k + 'T12:00:00'); }
+  function rotDia(k, longo){
+    const hoje = MT36R.chaveDia(Date.now()), ontem = MT36R.chaveDia(Date.now() - DIA), d = dataDe(k);
+    const dm = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+    if(longo) return (k === hoje ? 'hoje, ' : k === ontem ? 'ontem, ' : '') + DSEM_L[d.getDay()] + ', ' + dm;
+    return k === hoje ? 'Hoje' : k === ontem ? 'Ontem' : DSEM_C[d.getDay()] + ' ' + d.getDate();
+  }
+  function habitualSono(excluir){
+    const ck = checkins();
+    const v = Object.entries(ck).filter(([k, x]) => k !== excluir && x && x.sono && +x.sono.h > 0).map(([, x]) => +x.sono.h).sort((a, b) => a - b);
     return v.length >= 3 ? v[v.length >> 1] : null;
   }
-  window.mt36CheckIn = function(){
+  function novoRascunho(dia){
+    const atual = JSON.parse(JSON.stringify(checkins()[dia] || {}));
+    const s = atual.sono || {};
+    const min = +s.h > 0 ? Math.round(+s.h * 60) : null;
+    return { dia, v: atual, min, desp: s.desp != null ? +s.desp : null, acordado: s.acordado != null ? +s.acordado : null,
+      qManual: s.q && !s.qAuto ? +s.q : null, antigoAcordou: !!(s.acordou && s.desp == null && s.acordado == null), existia: !!checkins()[dia] };
+  }
+  window.mt36CheckIn = function(dia){
     const hoje = MT36R.chaveDia(Date.now());
-    if(!rasc || rasc.dia !== hoje){
-      const atual = JSON.parse(JSON.stringify(checkins()[hoje] || {}));
-      rasc = { dia: hoje, v: atual, sonoH: (atual.sono && +atual.sono.h) || habitualSono() || 7.5, tocouSono: !!(atual.sono && atual.sono.h) };
-    }
+    dia = typeof dia === 'string' && /^\d{4}-\d\d-\d\d$/.test(dia) && dia <= hoje ? dia : hoje;
+    if(!rasc || rasc.dia !== dia) rasc = novoRascunho(dia);
     desenhaCheckIn();
   };
-  function chipsHtml(campo, opcoes, atual){
-    return `<div class="mt36r-opc">${opcoes.map(([v, r]) => `<button type="button" class="${atual === v ? 'on' : ''}" onclick="mt36CkSet('${campo}',${v})">${esc(r)}</button>`).join('')}</div>`;
+  window.mt36CkDia = function(dia){ rasc = novoRascunho(dia); desenhaCheckIn(); const mi = $id('modal-inner'); if(mi) mi.scrollTop = 0; };
+  function chipsHtml(campo, opcoes, atual, est){
+    return `<div class="mt36r-opc">${opcoes.map(([v, r]) => `<button type="button" class="${atual === v ? 'on' : ''}${est === v && atual !== v ? ' est' : ''}" aria-pressed="${atual === v}" onclick="mt36CkSet('${campo}',${v})">${esc(r)}</button>`).join('')}</div>`;
   }
+  function passo(id, valor, vazio, menos, mais, rotulo){
+    return `<div class="mt36r-passo" role="group" aria-label="${esc(rotulo)}"><button type="button" aria-label="Diminuir ${esc(rotulo)}" onclick="${menos}">−</button>
+      <span class="${vazio ? 'vazio' : ''}" id="${id}">${esc(valor)}</span><button type="button" aria-label="Aumentar ${esc(rotulo)}" onclick="${mais}">+</button></div>`;
+  }
+  function estimativa(){
+    const sono = { h: rasc.min != null ? rasc.min / 60 : null, desp: rasc.desp, acordado: rasc.acordado };
+    return MT36R.qualidadeEstimada(sono, habitualSono(rasc.dia) || 7.5);
+  }
+  const QUAL = [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']];
   function desenhaCheckIn(){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
-    const v = rasc.v, s = v.sono || {}, dor = v.dor || {};
-    const hab = habitualSono();
+    const sc = mi.dataset.tela === 'mt36-checkin' ? mi.scrollTop : 0;
+    const v = rasc.v, dor = v.dor || {};
+    const hoje = MT36R.chaveDia(Date.now()), passado = rasc.dia !== hoje;
+    const hab = habitualSono(rasc.dia);
     const regs = [['pernas', 'Pernas'], ['costas', 'Costas'], ['peito', 'Peito'], ['ombros', 'Ombros'], ['bracos', 'Braços'], ['core', 'Abdômen']];
+    const ck = checkins();
+    const dias = Array.from({ length: 14 }, (_, i) => MT36R.chaveDia(Date.now() - i * DIA));
+    const est = estimativa();
+    const q = rasc.qManual || null;
+    const hh = rasc.min == null ? null : Math.floor(rasc.min / 60), mm = rasc.min == null ? null : rasc.min % 60;
+    const qTxt = q ? (est && est !== q ? 'Você corrigiu para ' + QUAL[q - 1][1].toLowerCase() + ' (a estimativa era ' + QUAL[est - 1][1].toLowerCase() + '). <button type="button" class="mt36r-mini" onclick="mt36CkSet(\'q\',0)">Usar a estimativa</button>' : 'Escolhida por você.')
+      : est ? 'Estimada pelo que você informou: <b>' + QUAL[est - 1][1].toLowerCase() + '</b>. Se não for isso, toque na certa.' : 'Escolha, se quiser. Com as horas ou os despertares, o app estima sozinho.';
     mi.innerHTML = `<div class="mt36r-ck">
-      <h3>Check-in de hoje</h3>
+      <h3>${passado ? 'Check-in de um dia anterior' : 'Check-in de hoje'}</h3>
       <p class="mt36r-sub">Tudo opcional. Responda só o que quiser; o que ficar em branco não entra na conta.</p>
-      <div class="mt36r-sec"><b>Sono desta noite</b>
-        <div class="mt36r-passo"><button type="button" aria-label="Menos meia hora" onclick="mt36CkSono(-0.5)">−</button>
-          <span class="${rasc.tocouSono ? '' : 'vazio'}">${MT36R.fmtH(rasc.sonoH)}</span>
-          <button type="button" aria-label="Mais meia hora" onclick="mt36CkSono(0.5)">+</button></div>
-        <small class="mt36r-dica">${rasc.tocouSono ? 'Horas dormidas, sem contar o tempo acordado na cama.' : 'Toque em − ou + para registrar as horas.'}${hab ? ' Seu habitual: ' + MT36R.fmtH(hab) + '.' : ''}</small>
+      <div class="mt36r-dias" role="tablist" aria-label="Dia do check-in">${dias.map(k => `<button type="button" role="tab" aria-selected="${k === rasc.dia}" class="${k === rasc.dia ? 'on' : ''}${ck[k] ? ' tem' : ''}" onclick="mt36CkDia('${k}')">${esc(rotDia(k))}${ck[k] ? '<i aria-label="com check-in"></i>' : ''}</button>`).join('')}</div>
+      ${passado ? `<div class="mt36r-editando" role="status">Editando o check-in de <b>${esc(rotDia(rasc.dia, true))}</b>. Ao salvar, a recuperação daquele dia e o histórico são recalculados.</div>` : ''}
+      <div class="mt36r-sec"><b>Sono ${passado ? 'da noite anterior a ' + esc(rotDia(rasc.dia, true).replace(/^(hoje|ontem), /, '')) : 'desta noite'}</b>
+        <div class="mt36r-sono">
+          <div><span class="mt36r-rot">Horas</span>${passo('ck-h', hh == null ? '—' : hh + ' h', hh == null, "mt36CkSono(-60)", "mt36CkSono(60)", 'horas de sono')}</div>
+          <div><span class="mt36r-rot">Minutos</span>${passo('ck-m', mm == null ? '—' : mm + ' min', mm == null, "mt36CkSono(-5)", "mt36CkSono(5)", 'minutos de sono')}</div>
+        </div>
+        <small class="mt36r-dica">${rasc.min == null ? 'Toque em − ou + para registrar. ' : 'Total: <b>' + esc(MT36R.fmtH(rasc.min / 60)) + '</b> de sono. '}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
+        <div class="mt36r-linha2">
+          <div><span class="mt36r-rot">Despertares</span>${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}</div>
+          <div><span class="mt36r-rot">Tempo acordado</span>${passo('ck-a', rasc.acordado == null ? '—' : rasc.acordado === 0 ? 'Nenhum' : MTFmt.dur(rasc.acordado), rasc.acordado == null, "mt36CkAcordado(-5)", "mt36CkAcordado(5)", 'tempo acordado durante a noite')}</div>
+        </div>
+        <small class="mt36r-dica">Quantas vezes acordou e quanto tempo ficou acordado no meio da noite, somando tudo. Esse tempo não entra nas horas de sono.${rasc.antigoAcordou ? ' Neste dia ficou registrado só "acordei várias vezes"; preencha os números se lembrar.' : ''}</small>
         <span class="mt36r-rot">Qualidade</span>
-        ${chipsHtml('q', [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']], s.q)}
-        <label class="mt36r-tog"><input type="checkbox" ${s.acordou ? 'checked' : ''} onchange="mt36CkSet('acordou', this.checked ? 1 : 0)"> Acordei várias vezes</label></div>
+        ${chipsHtml('q', QUAL, q, est)}
+        <small class="mt36r-dica" id="ck-q-txt">${qTxt}</small></div>
       <div class="mt36r-sec"><b>Estresse</b>${chipsHtml('est', [[1, 'Tranquilo'], [2, 'Leve'], [3, 'Moderado'], [4, 'Alto'], [5, 'Muito alto']], v.est)}</div>
       <div class="mt36r-sec"><b>Cansaço</b>${chipsHtml('can', [[1, 'Descansado'], [2, 'Normal'], [3, 'Um pouco'], [4, 'Cansado'], [5, 'Exausto']], v.can)}</div>
       <div class="mt36r-sec"><b>Dor muscular</b>${chipsHtml('dor', [[0, 'Nenhuma'], [1, 'Leve'], [2, 'Moderada'], [3, 'Forte']], dor.n)}
         ${+dor.n > 0 ? `<span class="mt36r-rot">Onde?</span><div class="mt36r-opc">${regs.map(([k, r]) => `<button type="button" class="${(dor.reg || []).includes(k) ? 'on' : ''}" onclick="mt36CkReg('${k}')">${r}</button>`).join('')}</div>` : ''}
         <small class="mt36r-dica">Dor nas articulações, que piora com o movimento ou não melhora em poucos dias: use "Senti dor" no Meta Assistente para adaptar o treino e procure um profissional.</small></div>
-      <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">Salvar check-in</button>
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Agora não</button></div>`;
+      <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">${passado ? 'Salvar check-in de ' + esc(rotDia(rasc.dia).toLowerCase()) : 'Salvar check-in'}</button>
+      ${rasc.existia ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkApagar()">Apagar o check-in ${passado ? 'deste dia' : 'de hoje'}</button>` : ''}
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkFechar()">Fechar sem salvar</button></div>`;
     mi.dataset.tela = 'mt36-checkin';
     mb.classList.add('on');
+    if(sc) mi.scrollTop = sc;
   }
-  window.mt36CkSono = function(d){ rasc.sonoH = Math.max(2, Math.min(12, rasc.sonoH + d)); rasc.tocouSono = true; desenhaCheckIn(); };
+  window.mt36CkFechar = function(){ rasc = null; try{ closeModal(); }catch(e){} };
+  window.mt36CkSono = function(d){
+    if(rasc.min == null){ const hab = habitualSono(rasc.dia); rasc.min = Math.round((hab || 7.5) * 60 / 5) * 5; }
+    else rasc.min = Math.max(0, Math.min(16 * 60, rasc.min + d));
+    desenhaCheckIn();
+  };
+  window.mt36CkDesp = function(d){ rasc.desp = rasc.desp == null ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(20, rasc.desp + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
+  window.mt36CkAcordado = function(d){ rasc.acordado = rasc.acordado == null ? (d > 0 ? 5 : 0) : Math.max(0, Math.min(8 * 60, rasc.acordado + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
+  window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; desenhaCheckIn(); };
   window.mt36CkSet = function(campo, val){
     const v = rasc.v;
-    if(campo === 'q' || campo === 'acordou'){ v.sono = v.sono || {}; if(campo === 'q') v.sono.q = v.sono.q === val ? undefined : val; else v.sono.acordou = !!val; }
-    else if(campo === 'dor'){ v.dor = v.dor || {}; v.dor.n = val; if(!val) v.dor.reg = []; }
+    if(campo === 'q'){ rasc.qManual = !val || rasc.qManual === val ? null : val; }
+    else if(campo === 'dor'){ v.dor = v.dor || {}; if(v.dor.n === val){ delete v.dor; } else { v.dor.n = val; if(!val) v.dor.reg = []; } }
     else v[campo] = v[campo] === val ? undefined : val;
     desenhaCheckIn();
   };
   window.mt36CkReg = function(k){ const d = rasc.v.dor = rasc.v.dor || { n:1 }; d.reg = d.reg || []; d.reg = d.reg.includes(k) ? d.reg.filter(x => x !== k) : d.reg.concat([k]); desenhaCheckIn(); };
-  window.mt36CkSalvar = function(){
-    const v = rasc.v, out = {};
+  function montaSono(){
     const sono = {};
-    if(rasc.tocouSono) sono.h = rasc.sonoH;
-    if(v.sono && v.sono.q) sono.q = v.sono.q;
-    if(v.sono && v.sono.acordou) sono.acordou = 1;
-    if(Object.keys(sono).length) out.sono = sono;
-    if(v.est) out.est = v.est;
-    if(v.can) out.can = v.can;
-    if(v.dor && v.dor.n != null) out.dor = { n: v.dor.n, reg: v.dor.reg || [] };
+    if(rasc.min != null && rasc.min > 0) sono.h = Math.round(rasc.min) / 60;
+    if(rasc.desp != null) sono.desp = rasc.desp;
+    if(rasc.acordado != null) sono.acordado = rasc.acordado;
+    if(rasc.antigoAcordou) sono.acordou = 1;
+    if(rasc.qManual) sono.q = rasc.qManual;
+    else { const e = estimativa(); if(e){ sono.q = e; sono.qAuto = 1; } }
+    return sono;
+  }
+  function gravar(dia, out){
     state.recup = state.recup && typeof state.recup === 'object' ? state.recup : {};
     state.recup.c = state.recup.c || {};
-    if(Object.keys(out).length) state.recup.c[rasc.dia] = out; else delete state.recup.c[rasc.dia];
+    if(out && Object.keys(out).length) state.recup.c[dia] = out; else delete state.recup.c[dia];
     const corte = MT36R.chaveDia(Date.now() - 60 * DIA);
     Object.keys(state.recup.c).forEach(k => { if(k < corte) delete state.recup.c[k]; });
     try{ saveData(); }catch(e){}
+  }
+  function depoisDeGravar(dia, apagou){
+    const hoje = MT36R.chaveDia(Date.now());
     rasc = null;
     const R = window.mt36Recuperacao(true);
     try{ closeModal(); }catch(e){}
     redesenhaInicio();
-    try{ if(typeof toast === 'function') toast(R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.'); }catch(e){}
+    try{ if(typeof window.mt36RecPerf === 'function') window.mt36RecPerf(); }catch(e){}
+    try{ if(typeof window.mt36NotifAtualizar === 'function') window.mt36NotifAtualizar(); }catch(e){}
+    let msg;
+    if(dia !== hoje) msg = (apagou ? 'Check-in de ' : 'Check-in de ') + rotDia(dia, true).replace(/^(hoje|ontem), /, '') + (apagou ? ' apagado.' : ' salvo.') + ' O histórico da recuperação foi recalculado.';
+    else msg = apagou ? 'Check-in de hoje apagado.' : (R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.');
+    try{ if(typeof toast === 'function') toast(msg, 3600); }catch(e){}
+  }
+  window.mt36CkSalvar = function(){
+    const v = rasc.v, out = {};
+    const sono = montaSono();
+    if(Object.keys(sono).length) out.sono = sono;
+    if(v.est) out.est = v.est;
+    if(v.can) out.can = v.can;
+    if(v.dor && v.dor.n != null) out.dor = { n: v.dor.n, reg: v.dor.reg || [] };
+    const dia = rasc.dia;
+    gravar(dia, out);
+    depoisDeGravar(dia, false);
   };
+  window.mt36CkApagar = function(){ const dia = rasc.dia; gravar(dia, null); depoisDeGravar(dia, true); };
 
   // ---------- detalhe com mapa ----------
   let vista = 'frente';
@@ -280,11 +356,13 @@
       let el = $id('mt36-rec-perf');
       const H14 = MT36R.historico(entrada(), 14);
       const barras = H14.map((h, i) => { const v = h.nota; const alt = v == null ? 4 : Math.max(4, v * 0.42);
-        return `<rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"${v == null ? '' : ` aria-label="${v}"`}/>`; }).join('');
+        const k = MT36R.chaveDia(h.dia), ck = checkins()[k];
+        return `<g class="mt36r-barra" onclick="mt36CheckIn('${k}')"><title>${esc(new Date(h.dia).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }))}: ${v == null ? 'sem estimativa' : v + '/100'}${ck ? ' · com check-in' : ''}</title><rect x="${i * 14}" y="0" width="14" height="48" fill="transparent"/><rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"/>${ck ? `<circle cx="${i * 14 + 7}" cy="${46 - alt - 4}" r="1.6" fill="var(--text-dim)"/>` : ''}</g>`; }).join('');
       const html = `<div class="mt36r-perf-cab"><div><small>Recuperação</small><b>${R.temDados ? R.nota + '/100 · ' + esc(R.faixa.rotulo) : 'Ainda sem estimativa'}</b></div>
           <button type="button" class="mt36r-link forte" onclick="mt36RecDetalhe()">Detalhes ›</button></div>
         <svg class="mt36r-hist" viewBox="0 0 196 48" preserveAspectRatio="none" role="img" aria-label="Recuperação nos últimos 14 dias">${barras}</svg>
-        <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>`;
+        <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>
+        <p class="mt36r-hist-dica">Toque em um dia para ver ou corrigir o check-in. O ponto marca os dias com check-in.</p>`;
       if(!el){
         el = document.createElement('div'); el.id = 'mt36-rec-perf'; el.className = 'card';
         const ref = $id('ev-card') || scr.querySelector('.wrap > .card, .wrap > section');
@@ -293,6 +371,7 @@
       if(el.innerHTML !== html) el.innerHTML = html;
     }catch(e){ console.log('recuperação (progresso):', e); }
   }
+  window.mt36RecPerf = blocoProgresso;
   if(typeof mtGancho === 'function'){
     try{ mtGancho('renderPerf', { depois(){ setTimeout(blocoProgresso, 40); } }); }catch(e){}
     try{ mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(blocoProgresso, 120); } }); }catch(e){}
@@ -326,6 +405,19 @@
 .mt36r-passo span{min-width:76px;text-align:center;font-size:20px;font-weight:800;color:var(--text-strong)}
 .mt36r-passo span.vazio{color:var(--text-mute)}
 .mt36r-dica{display:block;margin-top:6px;font-size:12px;color:var(--text-mute);line-height:1.45}
+.mt36r-dias{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:6px 0 4px;scrollbar-width:none}
+.mt36r-dias::-webkit-scrollbar{display:none}
+.mt36r-dias button{position:relative;flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.mt36r-dias button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700;background:color-mix(in srgb,var(--primary) 16%,var(--surface))}
+.mt36r-dias button i{position:absolute;top:3px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--primary)}
+.mt36r-editando{border:1px solid color-mix(in srgb,var(--warn,#e0a63a) 55%,var(--border));background:color-mix(in srgb,var(--warn,#e0a63a) 10%,var(--surface));color:var(--text);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;margin:4px 0 8px}
+.mt36r-sono,.mt36r-linha2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.mt36r-linha2{margin-top:12px}
+.mt36r-sono .mt36r-passo,.mt36r-linha2 .mt36r-passo{gap:6px}
+.mt36r-sono .mt36r-passo button,.mt36r-linha2 .mt36r-passo button{flex:0 0 36px;width:36px;height:36px}
+.mt36r-sono .mt36r-passo span,.mt36r-linha2 .mt36r-passo span{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt36r-opc button.est{border-style:dashed;border-color:color-mix(in srgb,var(--primary) 60%,var(--border));color:var(--text-strong)}
+.mt36r-mini{background:none;border:0;padding:0 2px;color:var(--primary);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
 .mt36r-tog{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text)}
 .mt36r-dcab{display:flex;align-items:center;gap:14px;margin:8px 0 4px}
 .mt36r-dcab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
@@ -356,6 +448,8 @@
 .mt36r-dicas{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--text-dim)}
 .mt36r-aviso{font-size:11.5px;line-height:1.5;color:var(--text-mute);margin:14px 0 12px}
 #mt36-rec-perf{padding:14px 16px;order:1!important}
+.mt36r-barra{cursor:pointer}
+.mt36r-hist-dica{margin:6px 0 0;font-size:11.5px;color:var(--text-mute)}
 .mt36r-perf-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .mt36r-perf-cab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
 .mt36r-perf-cab b{display:block;font-size:16px;color:var(--text-strong)}

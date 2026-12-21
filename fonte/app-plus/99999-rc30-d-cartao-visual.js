@@ -63,8 +63,14 @@ function mtcIconesCfg(){
   try{
     MTC_ICO_LINHAS.forEach(([sel, k])=>{ document.querySelectorAll(sel).forEach(r=>{
       if(r.dataset.mtcIco === k) return;
+      // RC 36.6 (print real): com "Emojis coloridos" o emoji fica como TEXTO solto ("📄 <span>Relatório…</span>"),
+      // então o primeiro elemento era o NOME da linha — e o nome virava ícone (linha só com ícone e seta).
+      // Agora só troca um ícone de verdade (sem letras); emoji colorido solto no texto fica como está (igual às outras linhas).
       const primeiro = r.firstElementChild; if(!primeiro) return;
-      if(primeiro.tagName === 'SPAN' || primeiro.tagName === 'I'){ primeiro.outerHTML = _mtcIco(k); r.dataset.mtcIco = k; }
+      const soIcone = el => !/[A-Za-zÀ-ÿ0-9]/.test(el.textContent || '');
+      const tx = r.firstChild && r.firstChild.nodeType === 3 && r.firstChild.textContent.trim() ? r.firstChild : null;
+      if(tx) return;   // emoji colorido escolhido pela pessoa: fica igual às outras linhas
+      if((primeiro.tagName === 'SPAN' || primeiro.tagName === 'I') && soIcone(primeiro)){ primeiro.outerHTML = _mtcIco(k); r.dataset.mtcIco = k; }
     }); });
     // os botões antigos (Trocar plano, Troca rápida…) viram linhas com ícone, como as outras
     document.querySelectorAll('#cfg-l-treino > .btn').forEach(b=>b.classList.add('cfg-linha-bt'));
