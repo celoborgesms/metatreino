@@ -654,6 +654,29 @@ Não precisa publicar o `firestore.rules` (não mudou). Detalhes em `RELATORIO-R
 
 **Não precisa publicar o `firestore.rules`.** Nada mudou nas regras. Os campos novos ficam no estado do próprio aluno e nada foi apagado. Detalhes técnicos em `RELATORIO-RC4.md`. Testes no celular em `ROTEIRO-DE-TESTES.md`, seção 2027 RC 4.
 
+## 2027 RC 36.7 — Etapa C: IA com a chave do aluno (tela e conversa)
+
+- Configurações › Inteligência Artificial: Gemini, OpenAI, Claude e DeepSeek; campo protegido; tutorial por provedor; modelos que o provedor libera; testar, substituir, desconectar e excluir.
+- Permissões por assunto, prévia do que é enviado e autorização antes do primeiro envio.
+- Limites por minuto e por dia; consumo em mensagens e tokens, sem valor em dinheiro inventado.
+- Aba Conversar na central (só com conexão válida), em tela cheia que acompanha o teclado, com histórico só no aparelho.
+- "Perguntar à IA" nos cartões de "Para você".
+- O servidor (Etapa B) não guarda mais nenhuma resposta. Ainda não está publicado: sem o endereço dele, a tela mostra "Ainda não disponível".
+- Firebase: nenhuma mudança nas regras.
+
+## 2027 RC 36.6 — revisão a partir dos prints reais da RC 36.5
+
+- Central única no sino: "Para você" (Meta Assistente) e "Notificações" (histórico), sem o mesmo fato completo nos dois e com um número só.
+- Assistente com foco do dia e cartões coerentes (nada de "subir carga" durante pausa). As decisões Agora não, Recusar, Aplicar e Desfazer têm regras claras, e o que foi ocultado ou recusado fica listado.
+- Cabeçalho do Início reorganizado: METATREINO inteiro; o clima completo fica junto da saudação.
+- Check-in: sono em horas e minutos, despertares, tempo acordado, qualidade estimada e corrigível, dias anteriores com histórico recalculado.
+- Números formatados em todo o app (MTFmt). Corrige "6 h 2.2999999999999545 min" no calendário. Setas do calendário novas.
+- Perfil: uma entrada para a comunidade; Seus dados com nome e descrição em todas as linhas.
+- Personalizar Início e Progresso: Padrão, Tudo e Personalizado distintos e persistentes.
+- Conquistas: uma fonte só, aberta pela central; a aba mostra um ponto, não um segundo número.
+- Tom de pele: prévias reais (💪 🏃 👋), troca na hora e sem recarregar.
+- Firebase: nenhuma mudança nas regras.
+
 ## Lógica e confiabilidade
 1. **Sono em minutos exatos.** 6 h 37 é 6 h 37 (397 min) em todo lugar, nos dois jeitos de registrar. Aceita qualquer minuto de 0 a 59. As noites antigas continuam como estavam.
 2. **Tempo em horas : minutos : segundos** também no registro avulso e na edição de uma atividade do histórico.

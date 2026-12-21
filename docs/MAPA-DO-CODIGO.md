@@ -474,3 +474,21 @@ Escala de esforço: `rpeHtml(nota, 'musc')` usa as frases de musculação (`RPE_
 - `.github/workflows/apk.yml`: monta e assina com os secrets `KEYSTORE_BASE64`/`KEYSTORE_PASSWORD`; versionCode = número da execução; versionName = `APP_VERSION`; publica `MetaTreino.apk` em Releases.
 - `.well-known/assetlinks.json`: impressão SHA-256 da chave (precisa ficar publicada em metatreino.app). `.nojekyll` para o Pages publicar a pasta com ponto.
 - Trocar a chave = trocar a impressão no assetlinks.json. Não dá para atualizar por cima um APK assinado com outra chave.
+
+
+## RC 36.6
+
+- `fonte/app-plus/9999999-rc36-0-formato.js` — `MTFmt`: formatação única de tempo, sono, km, kg, % e milhar (Node: `testes/rc366.test.js`).
+- `fonte/app-plus/9999999-rc36-b-notificacoes.js` — central única (`mt36Central(aba, foco)`), sino com a soma das duas áreas (`mt36Contagem`), conquista aberta pela notificação.
+- `fonte/app-plus/9999999-rc36-c-assistente.js` — área "Para você" (`mt36ParaVoceHtml`), foco do dia, regras de Agora não/Recusar (`REGRA`), Aplicar/Desfazer da semana de retomada (`mt36AssistRetomada`).
+- `fonte/app-plus/9999999-rc36-f-recuperacao-telas.js` — check-in com minutos, despertares, tempo acordado e dias anteriores (`mt36CheckIn(dia)`).
+- `fonte/app-plus/9999999-rc366-a-cabecalho.js` — cabeçalho do Início e clima junto da saudação.
+- `fonte/app-plus/9999999-rc366-b-perfil-dados-telas.js` — comunidade no Perfil, linhas de Seus dados, modos Padrão/Tudo/Personalizado (Início e Progresso), tom de pele.
+
+
+## RC 36.7 (Etapa C)
+
+- `fonte/app-plus/9999999-rc367-a-ia-cliente.js` — `MTIA` (chamadas ao servidor, estado sem segredo, catálogo), `mtIaContexto(cartao)` (o resumo enviado), consentimento. `SERVIDOR_PADRAO` = endereço do Worker publicado.
+- `fonte/app-plus/9999999-rc367-b-ia-tela.js` — Configurações › Inteligência Artificial (`cfgIr('ia')`), folhas de provedor, tutorial, modelos e prévia.
+- `fonte/app-plus/9999999-rc367-c-ia-conversa.js` — aba Conversar (`mt367Conversa`), histórico local (`mt_ia_conversas:<uid>`), `mt367PerguntarCartao`.
+- `servidor-ia/` — servidor da IA (Etapa B). `test/servidor-local.mjs` roda o Worker real em Node para os testes de tela; `testes/ia/ia_e2e.py` são os testes da tela.
