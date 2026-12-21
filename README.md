@@ -4,7 +4,7 @@ Aplicativo web instalável de musculação, corrida e acompanhamento da evoluç�
 
 - Aplicativo: https://metatreino.app/
 - Página de apresentação: https://metatreino.app/conheca/
-- Versão do código nesta branch: **2027 RC 36.5** (versão final do ciclo RC 36).
+- Versão do código nesta branch: **2027 RC 36.7** (Etapa C da IA com a chave do aluno; versão de trabalho). Servidor da IA em `servidor-ia/` (veja `servidor-ia/LEIA-SERVIDOR-IA.md`).
 
 ## Aplicativo publicado
 
@@ -20,13 +20,13 @@ Não renomeie nem remova esses arquivos sem conferir as dependências. A pasta `
 
 - `fonte/`: partes que montam o `app-plus.js`. Não edite o arquivo gerado diretamente. Para conferir a montagem: `python3 fonte/montar.py --conferir app-plus.js`.
 - `testes/`: testes de regressão. Para executar os testes JavaScript: `node --test testes/*.test.js`.
-- `docs/`: mapa do código, notas, roteiro de testes, orientações, relatório final da RC 36.5 (`RELATORIO-FINAL-RC36.5.md`) e como publicar (`PUBLICAR-RC36.5.md`).
+- `docs/`: mapa do código, notas, roteiro de testes, orientações, relatório da RC 36.6 (`RELATORIO-RC36.6.md`), relatório da RC 36.5 (`RELATORIO-FINAL-RC36.5.md`) e como publicar (`PUBLICAR-RC36.5.md`, vale o mesmo processo).
 - `firestore.rules`: arquivo de regras mantido no repositório. **Não publique regras automaticamente**: compare com o Firebase Console e valide antes de qualquer substituição.
 - `firebase.json`: configuração de manutenção do Firebase; não é arquivo descartável.
 
 ## Regras do Firebase
 
-A RC 36.5 não exigiu nenhuma mudança nas regras (veja `docs/RELATORIO-FINAL-RC36.5.md`, seção Firebase). O arquivo `firestore.rules` atualmente presente no repositório está identificado como Beta 49; não o substitua por cópias antigas da RC 35.3 sem auditoria.
+As RC 36.5 e 36.6 não exigiram nenhuma mudança nas regras (veja `docs/RELATORIO-RC36.6.md`, seção Firebase). O arquivo `firestore.rules` atualmente presente no repositório está identificado como Beta 49; não o substitua por cópias antigas da RC 35.3 sem auditoria.
 
 ## Backup
 

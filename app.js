@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.5 =====
-const APP_VERSION = '2027-rc.36.5';
+// ===== MetaTreino 2027 RC 36.7 =====
+const APP_VERSION = '2027-rc.36.7';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -13041,10 +13041,10 @@ function iniciaTomEmoji(){
   if(_emojiTone){
     // imagens geradas no app (compartilhar treino/semana) usam o mesmo tom
     try{
-      const mod = (EMOJI_TONES.find(x=>x.id===_emojiTone)||EMOJI_TONES[0]).mod;
+      // RC 36.6: o tom é lido a cada desenho (trocar o tom vale na hora, sem recarregar o app)
       const C = CanvasRenderingContext2D.prototype;
       if(!C.__tomEmoji){ C.__tomEmoji = true;
-        ['fillText','strokeText','measureText'].forEach(fn=>{ const o = C[fn]; C[fn] = function(t, ...a){ return o.call(this, typeof t==='string' ? _aplicaTomTexto(t, mod) : t, ...a); }; }); }
+        ['fillText','strokeText','measureText'].forEach(fn=>{ const o = C[fn]; C[fn] = function(t, ...a){ return o.call(this, typeof t==='string' ? _aplicaTomTexto(t, (EMOJI_TONES.find(x=>x.id===_emojiTone)||EMOJI_TONES[0]).mod) : t, ...a); }; }); }
     }catch(e){}
     aplicaTomEmoji(document.body);
     let agendado = false;

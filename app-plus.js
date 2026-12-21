@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.5 — app-plus.js
+// MetaTreino 2027 RC 36.7 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.5' };
+const MTP = { versao: '2027-rc.36.7' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -19253,7 +19253,9 @@ window.cqIndicadores = function(){
       let d = t.querySelector('.cq-dot');
       if(n && !d){ d = document.createElement('span'); d.className = 'cq-dot'; d.setAttribute('aria-hidden','true'); t.appendChild(d); }
       if(!n){ if(d) d.remove(); }
-      else { const tx = n > 9 ? '9+' : String(n); if(d.textContent !== tx) d.textContent = tx; d.classList.add('cq-num'); }
+      // RC 36.6: o número mora só no sino (central única). Na aba fica um ponto discreto: "tem novidade aqui",
+      // sem um segundo contador que pode discordar do primeiro.
+      else { if(d.textContent) d.textContent = ''; d.classList.remove('cq-num'); }
       t.setAttribute('aria-label', n ? `Desafios — ${n} ${n===1?'novidade':'novidades'}` : 'Desafios');
     });
   }catch(e){}
@@ -33942,7 +33944,9 @@ const PF_ICO = {
   privacidade:'<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   dados:'<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
   ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01"/>',
-  adm:'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6L12 3z"/>'
+  adm:'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6L12 3z"/>',
+  // RC 36.7: Inteligência Artificial (a própria chave do aluno)
+  ia:'<path d="M12 3l1.7 4.5L18 9l-4.3 1.5L12 15l-1.7-4.5L6 9l4.3-1.5z"/><path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'
 };
 const _pfSvg = (k, c)=>`<svg class="${c||'pf-ic'}" viewBox="0 0 24 24" aria-hidden="true">${PF_ICO[k] || (typeof MTC_ICO !== 'undefined' ? MTC_ICO[k] : '')}</svg>`;
 const CFG_SECOES = [
@@ -33951,6 +33955,7 @@ const CFG_SECOES = [
   { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
   { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
   { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
+  { k:'ia',          t:'Inteligência Artificial',     d:'opcional: conecte a sua própria IA',            g:2, cor:'#7c3aed' },
   { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
   { k:'dados',       t:'Seus dados',                  d:'relatórios, backup, sincronização e exclusão',  g:3, cor:'#475569' },
   { k:'ajuda',       t:'Ajuda e sobre',               d:'fale com a gente, privacidade, termos e versão', g:4, cor:'#b45309' },
@@ -34954,8 +34959,14 @@ function mtcIconesCfg(){
   try{
     MTC_ICO_LINHAS.forEach(([sel, k])=>{ document.querySelectorAll(sel).forEach(r=>{
       if(r.dataset.mtcIco === k) return;
+      // RC 36.6 (print real): com "Emojis coloridos" o emoji fica como TEXTO solto ("📄 <span>Relatório…</span>"),
+      // então o primeiro elemento era o NOME da linha — e o nome virava ícone (linha só com ícone e seta).
+      // Agora só troca um ícone de verdade (sem letras); emoji colorido solto no texto fica como está (igual às outras linhas).
       const primeiro = r.firstElementChild; if(!primeiro) return;
-      if(primeiro.tagName === 'SPAN' || primeiro.tagName === 'I'){ primeiro.outerHTML = _mtcIco(k); r.dataset.mtcIco = k; }
+      const soIcone = el => !/[A-Za-zÀ-ÿ0-9]/.test(el.textContent || '');
+      const tx = r.firstChild && r.firstChild.nodeType === 3 && r.firstChild.textContent.trim() ? r.firstChild : null;
+      if(tx) return;   // emoji colorido escolhido pela pessoa: fica igual às outras linhas
+      if((primeiro.tagName === 'SPAN' || primeiro.tagName === 'I') && soIcone(primeiro)){ primeiro.outerHTML = _mtcIco(k); r.dataset.mtcIco = k; }
     }); });
     // os botões antigos (Trocar plano, Troca rápida…) viram linhas com ícone, como as outras
     document.querySelectorAll('#cfg-l-treino > .btn').forEach(b=>b.classList.add('cfg-linha-bt'));
@@ -52477,6 +52488,61 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   };
 })();
 // =====================================================================
+// RC 36.6 — FORMATAÇÃO ÚNICA DE NÚMEROS (MTFmt).
+// Motivo (print real da 36.5): o calendário mostrou "6 h 2.2999999999999545 min".
+// A soma de durações vinha em minutos com casas decimais (relógio importado) e o
+// resto da divisão por 60 ia direto para a tela. Regra daqui em diante: nenhuma
+// tela monta tempo, distância, peso ou porcentagem "na mão" — usa estas funções,
+// que arredondam ANTES de dividir e escrevem no padrão brasileiro (vírgula).
+//   MTFmt.dur(126)      → "2 h 6 min"      MTFmt.dur(45.4) → "45 min"   MTFmt.dur(120) → "2 h"
+//   MTFmt.horas(7.5)    → "7 h 30 min"     (sono: nunca segundos)
+//   MTFmt.km(5.2499)    → "5,2 km"         MTFmt.kg(62.5) → "62,5 kg"   MTFmt.pct(33.33) → "33%"
+//   MTFmt.num(1234.5,1) → "1.234,5"
+// Exposto em window.MTFmt e em module.exports (testes Node).
+// =====================================================================
+const MTFmt = (function(){
+  const ok = v => typeof v === 'number' ? isFinite(v) : (v != null && v !== '' && isFinite(+v));
+  function num(v, casas){
+    if(!ok(v)) return '0';
+    casas = casas == null ? 0 : casas;
+    const f = Math.pow(10, casas);
+    let x = Math.round(+v * f) / f;
+    if(Object.is(x, -0)) x = 0;
+    const neg = x < 0; x = Math.abs(x);
+    const int = Math.floor(x), dec = Math.round((x - int) * f);
+    let s = String(int).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    if(casas > 0 && dec > 0) s += ',' + String(dec).padStart(casas, '0').replace(/0+$/, '');
+    return (neg ? '−' : '') + s;
+  }
+  // minutos (aceita fração) → "2 h 6 min"; arredonda o TOTAL primeiro
+  function dur(min, opc){
+    const o = opc || {};
+    let t = ok(min) ? Math.round(+min) : 0;
+    if(t < 0) t = 0;
+    const h = Math.floor(t / 60), m = t % 60;
+    if(!h) return m + ' min';
+    if(!m) return h + ' h';
+    return o.curto ? h + 'h' + String(m).padStart(2, '0') : h + ' h ' + m + ' min';
+  }
+  // horas decimais (sono) → arredonda para o minuto
+  function horas(h){ return ok(h) ? dur(+h * 60) : '—'; }
+  // segundos → "1 h 2 min" (ou "45 s" quando < 1 min)
+  function seg(s){
+    if(!ok(s)) return '0 s';
+    const t = Math.round(+s);
+    return t < 60 ? Math.max(0, t) + ' s' : dur(t / 60);
+  }
+  const km = (v, casas) => num(v, casas == null ? 1 : casas) + ' km';
+  const kg = (v, casas) => num(v, casas == null ? 1 : casas) + ' kg';
+  const pct = (v, casas) => num(v, casas || 0) + '%';
+  // procura números "quebrados" (ponto flutuante vazado) em um texto: 2.2999999999999545, 0.30000000000000004
+  const VAZADO = /\d[.,]\d{5,}/;
+  function vazado(txt){ return VAZADO.test(String(txt || '')); }
+  return { num, dur, horas, seg, km, kg, pct, vazado };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MTFmt;
+if(typeof window !== 'undefined') window.MTFmt = MTFmt;
+// =====================================================================
 // RC 36 (parte A) — NÚCLEO PURO da Etapa 2 (sem DOM, sem Firebase).
 // Testável em Node: testes/rc36-nucleo.test.js.
 //  1. PAUSA: uma regra só (antes eram 3: Início com 4 dias e 70%, análise com
@@ -52651,16 +52717,17 @@ const MT36 = (function(){
     (d.faltas || []).forEach(f => {
       if(!f || !f.dia) return;
       out.push({ c: 'falta:' + f.mod + ':' + dia0(f.dia) + ':' + f.k, tp: 'treino', ti: 'Treino não registrado',
-        tx: (f.nome || 'O treino') + ' estava planejado para ' + nomeDia(f.dia) + ' e não foi registrado. Se treinou, registre; se não, siga o plano a partir de hoje.',
-        d: 'treino', rot: 'Abrir treinos', em: dia0(f.dia) + DIA - 1, m: { mod: f.mod, k: f.k, dia: dia0(f.dia) } });
+        tx: (f.nome || 'O treino') + ' estava planejado para ' + nomeDia(f.dia) + ' e não foi registrado.',
+        d: 'paravoce', rot: 'Ver o que fazer', em: dia0(f.dia) + DIA - 1, m: { mod: f.mod, k: f.k, dia: dia0(f.dia), card: 'faltas:' + f.mod } });
     });
     (d.pausas || []).forEach(p => {
       const i = p && p.info; if(!i || !i.emPausa || !['curta', 'intermediaria', 'prolongada'].includes(i.faixa)) return;
-      const txt = i.faixa === 'curta' ? 'Pausa curta: dá para voltar com as mesmas cargas, sem subir carga na primeira sessão.'
-        : 'Há um plano de retomada pronto, com cargas e séries para voltar com segurança.';
+      // RC 36.6: a notificação é só um aviso curto; a recomendação completa mora em "Para você"
+      const faixa = { curta:'Pausa curta', intermediaria:'Pausa intermediária', prolongada:'Pausa prolongada' }[i.faixa];
       out.push({ c: 'pausa:' + p.mod + ':' + i.inicioPausa + ':' + i.faixa, tp: 'treino',
-        ti: i.dias + ' dias sem ' + (p.mod === 'run' ? 'correr' : 'treinar ' + nomeMod(p.mod)), tx: txt,
-        d: 'retomada', rot: 'Ver plano de retomada', em: agora, m: { mod: p.mod } });
+        ti: i.dias + ' dias sem ' + (p.mod === 'run' ? 'correr' : 'treinar ' + nomeMod(p.mod)),
+        tx: faixa + '. A recomendação de retomada está em Para você.',
+        d: 'paravoce', rot: 'Ver recomendação', em: agora, m: { mod: p.mod, card: 'pausa:' + p.mod + ':' + i.inicioPausa } });
     });
     (d.semanas || []).forEach(s => {
       if(!s || !(s.planejados >= 2)) return;
@@ -52672,12 +52739,12 @@ const MT36 = (function(){
       } else if(s.passada && s.feitos / s.planejados <= 0.5){
         out.push({ c: 'freq:' + s.mod + ':' + s.ini, tp: 'treino', ti: 'Frequência baixa na semana passada',
           tx: s.feitos + ' de ' + s.planejados + ' treinos de ' + nomeMod(s.mod) + '. Se a rotina mudou, o plano pode ter menos dias.',
-          d: 'assistente', rot: 'Abrir Meta Assistente', em: s.ini + 7 * DIA });
+          d: 'paravoce', rot: 'Ver em Para você', em: s.ini + 7 * DIA });
       }
     });
     (d.conquistas || []).forEach(q => {
       if(!q || !q.k) return;
-      out.push({ c: 'cq:' + q.k, tp: 'conquista', ti: 'Conquista nova', tx: q.nome || 'Você ganhou uma conquista.',
+      out.push({ c: 'cq:' + q.k, tp: 'conquista', ti: q.mes ? 'Desafio do mês' : 'Conquista nova', tx: q.nome || 'Você ganhou uma conquista.',
         d: 'conquistas', rot: 'Ver conquista', em: +q.em || agora, m: { k: q.k } });
     });
     const com = d.comunidade;
@@ -52686,8 +52753,9 @@ const MT36 = (function(){
       d: 'comunidade', rot: 'Abrir comunidade', em: agora });
     (d.propostas || []).forEach(p => {
       if(!p || !p.id) return;
-      out.push({ c: 'prop:' + p.id, tp: 'assistente', ti: p.titulo || 'Proposta do Meta Assistente',
-        tx: p.texto || 'Há uma proposta de ajuste para revisar.', d: 'assistente', rot: 'Ver proposta', em: agora });
+      out.push({ c: 'prop:' + p.id, tp: 'assistente', ti: 'Ajuste sugerido para hoje',
+        tx: 'O Meta Assistente preparou uma proposta. Nada muda sem o seu aceite.', d: 'paravoce', rot: 'Ver proposta', em: agora,
+        m: { card: 'prop:' + p.id } });
     });
     if(d.remarcado) out.push({ c: 'remarcado:' + dia0(agora), tp: 'treino', ti: 'Treino remarcado',
       tx: 'O treino remarcado para hoje continua no plano.', d: 'treino', rot: 'Abrir treino', em: agora });
@@ -52751,7 +52819,13 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
 //  • mesma chave = mesmo fato: nunca repete; fato que deixou de valer vira lido;
 //  • ÚNICO dono do selo do sino (mt36Sino). As camadas 35.3/35.4/35.9 só pedem
 //    redesenho.
-// O Meta Assistente NÃO mora aqui (parte C): o sino só avisa que há proposta.
+// RC 36.6: central ÚNICA (um botão só, o sino), com duas áreas:
+//  • "Para você": o Meta Assistente (análises, recomendações e ações — parte C);
+//  • "Notificações": o histórico (conquistas, comunidade, treinos, semana…).
+// Um mesmo fato não aparece completo nas duas: a notificação de pausa/proposta é
+// um aviso curto que leva ao cartão em "Para você"; abrir "Para você" marca esse
+// aviso como lido. O número do sino = notificações não lidas + recomendações
+// importantes ainda não vistas (sem contar duas vezes o que já tem aviso).
 // =====================================================================
 (function(){
   if(typeof window === 'undefined' || typeof MT36 === 'undefined') return;
@@ -52831,7 +52905,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       try{
         ((state.conqPend) || []).forEach(q => dados.conquistas.push({ k:q.k, nome:q.nome || q.desc || 'Conquista nova', em:q.at }));
         ((state.desafiosEncerrados) || []).filter(x => x && !x.visto).forEach(x =>
-          dados.conquistas.push({ k:'mes:' + x.key, nome:'Desafio do mês encerrado: veja o resultado', em:x.encerradoEm }));
+          dados.conquistas.push({ k:'mes:' + x.key, nome:'Desafio do mês encerrado: veja o resultado', em:x.encerradoEm, mes:true }));
       }catch(e){}
     }
     if(c.comunidade){
@@ -52901,19 +52975,29 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   function agendar(ms){ clearTimeout(timer); timer = setTimeout(atualizar, ms == null ? 400 : ms); }
   window.mt36NotifAtualizar = atualizar;
 
-  // ---------- selo: dono único ----------
+  // ---------- selo: dono único (sino = central única) ----------
+  function cobertas(){ return (registro().itens || []).filter(x => x.m && x.m.card).map(x => x.m.card); }
+  function contagem(){
+    const nNot = MT36.naoLidas(registro());
+    let nVoce = 0; try{ if(typeof window.mt36ParaVoceNovos === 'function') nVoce = window.mt36ParaVoceNovos(cobertas()); }catch(e){}
+    return { nNot, nVoce, total: nNot + nVoce };
+  }
+  window.mt36Contagem = contagem;
   window.mt36Sino = function(){
     const sino = $id('mt353-sino'); if(!sino) return;
     sino.onclick = function(){ window.mt36Central(); };
-    const n = MT36.naoLidas(registro());
+    const { nNot, nVoce, total } = contagem();
     const badge = sino.querySelector('i');
     if(badge){
-      const txt = n > 9 ? '9+' : String(n);
+      const txt = total > 9 ? '9+' : String(total);
       if(badge.textContent !== txt) badge.textContent = txt;
-      if(badge.hidden !== !n) badge.hidden = !n;
+      if(badge.hidden !== !total) badge.hidden = !total;
     }
-    const aria = n ? 'Notificações: ' + n + (n === 1 ? ' não lida' : ' não lidas') : 'Notificações';
-    if(sino.getAttribute('aria-label') !== aria) sino.setAttribute('aria-label', aria);
+    const partes = [];
+    if(nVoce) partes.push(nVoce + (nVoce === 1 ? ' recomendação nova' : ' recomendações novas'));
+    if(nNot) partes.push(nNot + (nNot === 1 ? ' notificação não lida' : ' notificações não lidas'));
+    const aria = 'Central do MetaTreino' + (partes.length ? ': ' + partes.join(' e ') : '');
+    if(sino.getAttribute('aria-label') !== aria){ sino.setAttribute('aria-label', aria); sino.title = 'Para você e notificações'; }
   };
 
   // ---------- tela ----------
@@ -52931,40 +53015,101 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     comunidade:'<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0M16 11a3 3 0 1 0-1-5.8M21 19a6 6 0 0 0-4-5.6"/>',
     assistente:'<path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'
   };
+  // avisos antigos (36.0–36.5) que levavam a uma tela própria agora levam ao cartão em "Para você"
+  const PARA_VOCE = d => d === 'paravoce' || d === 'assistente' || d === 'proposta' || d === 'retomada';
   function itemHtml(x){
     const ico = ICO[x.tp] || ICO.treino;
+    const rot = PARA_VOCE(x.d) ? (x.d === 'paravoce' ? x.rot : 'Ver em Para você') : (x.rot || 'Abrir');
     return `<div class="mt36-n${x.lida ? '' : ' nova'}">
       <span class="mt36-n-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ico}</svg></span>
       <div class="mt36-n-txt"><div class="mt36-n-cab"><b>${esc(x.ti)}</b><small>${esc(quando(x.em))}</small></div>
         <p>${esc(x.tx)}</p>
-        ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(x.rot || 'Abrir')} ›</button>` : ''}
+        ${x.d ? `<button type="button" class="mt36-n-acao" onclick="mt36Abrir('${js(x.c)}')">${esc(rot)} ›</button>` : ''}
       </div>${x.lida ? '' : '<i class="mt36-n-ponto" aria-label="não lida"></i>'}</div>`;
   }
-  window.mt36Central = function(){
-    atualizar();
-    const mi = $id('modal-inner'), mb = $id('modal-back');
-    if(!mi || !mb) return;
+  function notificacoesHtml(){
     const g = MT36.agrupar(registro(), Date.now());
     const bloco = (t, l) => l.length ? `<div class="mt36-n-grupo">${t}</div>` + l.map(itemHtml).join('') : '';
     const total = g.naoLidas.length + g.hoje.length + g.semana.length + g.antes.length;
-    mi.innerHTML = `<div class="mt36-central">
-      <div class="mt36-central-cab"><h3>Notificações</h3>
-        ${g.naoLidas.length ? '<button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button>' : ''}</div>
+    return `${g.naoLidas.length ? '<div class="mt36-n-topo"><button type="button" class="mt36-link" onclick="mt36MarcarTodas()">Marcar todas como lidas</button></div>' : ''}
       ${total ? bloco('Não lidas', g.naoLidas) + bloco('Hoje', g.hoje) + bloco('Últimos 7 dias', g.semana) + bloco('Anteriores', g.antes)
         : `<div class="mt36-vazio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
           <b>Nenhuma notificação ainda</b>
-          <p>O sino avisa quando um treino planejado não é registrado, quando você fica alguns dias sem treinar, quando a semana fecha, quando ganha uma conquista, quando alguém interage com você na comunidade e quando o Meta Assistente tem uma proposta.</p></div>`}
+          <p>Aqui ficam as conquistas, a comunidade, os treinos planejados que não foram registrados e o fechamento da semana. As análises e recomendações do Meta Assistente ficam em "Para você".</p></div>`}
       <p class="mt36-nota">O histórico guarda os últimos 45 dias.</p>
-      <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>`;
+  }
+  // quando "Para você" é mostrado, os avisos curtos que apontam para cartões visíveis viram lidos (mesmo fato, um estado só)
+  function voceVisto(){
+    try{
+      const v = typeof window.mt36ParaVoceVisto === 'function' ? window.mt36ParaVoceVisto() : { mudou:false, ids:[] };
+      let reg = registro(), mudou = v.mudou;
+      (reg.itens || []).forEach(x => {
+        if(x.lida || !x.m || !x.m.card) return;
+        if(v.ids.some(id => id.indexOf(x.m.card) === 0)){ reg = MT36.marcarLida(reg, x.c); mudou = true; }
+      });
+      if(mudou){ state.notif = reg; try{ if(typeof saveData === 'function') saveData(); }catch(e){} }
+    }catch(e){}
+  }
+  let abaAtual = 'voce';
+  window.mt36Central = function(aba, foco, semAtualizar){
+    if(!semAtualizar) atualizar();
+    const mi = $id('modal-inner'), mb = $id('modal-back');
+    if(!mi || !mb) return;
+    const c0 = contagem();
+    // RC 36.7: terceira aba "Conversar", só com uma IA conectada e validada (parte rc367)
+    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    if(aba === 'ia' && !iaOk) aba = 'voce';
+    if(aba !== 'ia') mb.classList.remove('mt367-tela-chat');
+    if(aba !== 'voce' && aba !== 'not' && aba !== 'ia'){
+      // abre onde está a novidade: recomendação nova (ou aviso que aponta para ela) → Para você; só notificação comum → Notificações
+      const ponteiro = (registro().itens || []).some(x => !x.lida && PARA_VOCE(x.d));
+      const comum = (registro().itens || []).some(x => !x.lida && !PARA_VOCE(x.d));
+      aba = mi.dataset.tela === 'mt36-central' && (abaAtual !== 'ia' || iaOk) ? abaAtual : (c0.nVoce || ponteiro) ? 'voce' : comum ? 'not' : 'voce';
+    }
+    abaAtual = aba;
+    if(aba === 'ia'){ window.mt367Conversa(foco); window.mt36Sino(); return; }
+    const sc = mi.dataset.tela === 'mt36-central' && semAtualizar ? mi.scrollTop : 0;
+    const corpo = aba === 'voce' && typeof window.mt36ParaVoceHtml === 'function' ? window.mt36ParaVoceHtml(foco) : notificacoesHtml();
+    if(aba === 'voce') voceVisto();
+    const c = contagem();
+    const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
+    mi.innerHTML = `<div class="mt36-central">
+      <div class="mt36-central-cab"><span class="mt36-a-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO.assistente}</svg></span>
+        <div><h3>Central</h3><small>Meta Assistente e notificações, no seu aparelho</small></div></div>
+      ${abasHtml(aba, c)}
+      <div class="mt36-aba-corpo" role="tabpanel">${corpo}</div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on');
+    mi.scrollTop = sc;
+    if(foco) setTimeout(() => { try{ const el = mi.querySelector('.mt36-a-card.destaque'); if(el) el.scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){} }, 60);
+    window.mt36Sino();
   };
+  // abas da central (também usadas pela tela da conversa, parte rc367)
+  function abasHtml(aba, c){
+    const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
+    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    const bt = (id, rot, extra) => `<button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'on' : ''}" onclick="mt36Central('${id}',null,true)">${rot}${extra || ''}</button>`;
+    return `<div class="mt36-abas${iaOk ? ' tres' : ''}" role="tablist">${bt('voce', 'Para você', n(c.nVoce))}${bt('not', 'Notificações', n(c.nNot))}${iaOk ? bt('ia', 'Conversar') : ''}</div>`;
+  }
+  window.mt36AbasHtml = function(aba){ return abasHtml(aba, contagem()); };
+  function marcaConquistaVista(x){
+    try{
+      if(!x || !x.c.startsWith('cq:')) return;
+      const k = x.c.slice(3);
+      if(k.startsWith('mes:')) return;   // resumo do mês: só some quando é aberto (é uma tela de resultado)
+      if(typeof cqMarcaVista === 'function') cqMarcaVista(p => p.k === k);
+    }catch(e){}
+  }
   window.mt36MarcarTodas = function(){
+    // ler aqui = ler em todo lugar: as conquistas novas marcadas como lidas também saem das "Novas" de Conquistas
+    (registro().itens || []).filter(x => !x.lida).forEach(marcaConquistaVista);
     state.notif = MT36.marcarLida(registro(), null);
     try{ ls('mt359_com_visto', String((typeof MTC !== 'undefined' && +MTC._notifN) || 0)); }catch(e){}
     try{ if(typeof saveData === 'function') saveData(); }catch(e){}
-    window.mt36Sino(); window.mt36Central();
+    try{ if(typeof cqIndicadores === 'function') cqIndicadores(); }catch(e){}
+    window.mt36Sino(); window.mt36Central('not', null, true);
   };
   window.mt36Abrir = function(chave){
     const x = (registro().itens || []).find(i => i.c === chave);
@@ -52973,12 +53118,27 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     try{ if(typeof saveData === 'function') saveData(); }catch(e){}
     window.mt36Sino();
     const d = x && x.d;
-    if(d === 'proposta' || (d === 'assistente' && x.c.startsWith('prop:'))){ try{ closeModal(); }catch(e){} return setTimeout(() => window.openAssistant && window.openAssistant(), 60); }
+    if(PARA_VOCE(d)){
+      const foco = x.m && x.m.card ? x.m.card : x.c.startsWith('prop:') ? x.c : x.c.startsWith('freq:') ? 'freq:' : x.c.startsWith('pausa:') ? x.c.split(':').slice(0, 3).join(':') : null;
+      return window.mt36Central('voce', foco, true);
+    }
+    // conquista: abre ELA (não só a lista)
+    if(x && x.c.startsWith('cq:')){
+      const k = x.c.slice(3);
+      try{
+        if(k.startsWith('mes:')){ closeModal(); return setTimeout(() => openTrophies(), 60); }
+        const p = ((state.conqPend) || []).find(q => q.k === k);
+        if(p && typeof cqVerNova === 'function'){ closeModal(); return setTimeout(() => cqVerNova(k), 60); }
+        const tid = /^t_/.test(k) ? k.slice(2) : k;   // chave da fila: 't_' + id da conquista (parte 01, showAwards)
+        if(typeof TROPHIES !== 'undefined' && TROPHIES.some(t => t.id === tid) && typeof openTrophyDetail === 'function'){ closeModal(); return setTimeout(() => openTrophyDetail(tid), 60); }
+        closeModal(); return setTimeout(() => openTrophies(), 60);
+      }catch(e){}
+    }
     if(typeof window.mt359AbrirDestino === 'function') window.mt359AbrirDestino(d || 'home');
   };
   // nomes antigos: quem ainda chama a central da 35.3/35.9 cai aqui
-  window.mt353Avisos = window.mt36Central;
-  window.mt359Central = window.mt36Central;
+  window.mt353Avisos = function(){ window.mt36Central('not'); };
+  window.mt359Central = window.mt353Avisos;
 
   // ---------- quando recalcular ----------
   if(typeof mtGancho === 'function'){
@@ -52995,7 +53155,17 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     const s = document.createElement('style'); s.id = 'mt36-notif-css';
     s.textContent = `
 .mt36-central h3{margin:0;font-size:18px;color:var(--text-strong)}
-.mt36-central-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.mt36-central-cab{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.mt36-central-cab small{color:var(--text-mute);font-size:12px}
+.mt36-central .mt36-a-ico{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
+.mt36-central .mt36-a-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+.mt36-abas{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2,var(--surface));border:1px solid var(--border);margin-bottom:12px;position:sticky;top:-2px;z-index:2}
+.mt36-abas.tres{grid-template-columns:repeat(3,1fr)}
+.mt36-abas.tres button{font-size:12.5px;padding:9px 2px}
+.mt36-abas button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:10px;padding:9px 6px;background:transparent;color:var(--text-dim);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.mt36-abas button.on{background:var(--surface);color:var(--text-strong);box-shadow:0 1px 0 var(--border),0 0 0 1px color-mix(in srgb,var(--primary) 45%,var(--border))}
+.mt36-aba-n{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger,#e5484d);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.mt36-n-topo{display:flex;justify-content:flex-end;margin:-4px 0 2px}
 .mt36-link{background:none;border:0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;padding:6px 0;cursor:pointer}
 .mt36-n-grupo{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:14px 0 6px}
 .mt36-n{position:relative;display:flex;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface);margin-bottom:8px}
@@ -53020,19 +53190,25 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   }
 })();
 // =====================================================================
-// RC 36 (parte C) — META ASSISTENTE de volta, em cartões guiados (sem chat).
-// Na 35.3 o assistente foi desligado e openAssistant() passou a abrir o sino;
-// na 35.9 virou "Notificações". A inteligência local continuava no código
-// (motor de sinais, propostas de carga, retomada, faltas, cargas paradas,
-// evolução, equilíbrio, fluxos de cansaço/tempo/dor com desfazer), mas sem tela.
-// Aqui ela volta como área própria, separada do sino:
-//  • cada cartão diz o que foi visto, por quê (com os números) e o que fazer;
-//  • ações: aplicar / manter como está / desfazer; "agora não" oculta por 7 dias
-//    e pode ser revertido em "Mostrar ocultos";
-//  • nada muda no plano sem aceite; tudo local, sem API paga;
-//  • uma voz só: direta, em segunda pessoa, sem emojis.
-// Exposto: openAssistant (e os nomes antigos maAsk/maAskText/vetorPergunta),
-// mt36Assistente, mt36AssistCartoes (para testes e para o Início).
+// RC 36 (parte C) — META ASSISTENTE em cartões guiados (sem chat).
+// RC 36.6 (prints reais da 36.5): o assistente passa a morar DENTRO da central única
+// (botão do sino), na área "Para você". As notificações ficam na outra área.
+//  • Um "foco do dia" no topo cruza plano de hoje, pausa, recuperação geral e
+//    muscular, check-in e próximo treino em um parágrafo só.
+//  • Cartões coerentes entre si: com pausa ou recuperação baixa, "subir a carga" e
+//    "exercício parado" não aparecem (no print, a mesma tela dizia "não suba carga"
+//    e "3 exercícios prontos para subir a carga").
+//  • Quatro decisões, cada uma com regra clara:
+//      Aplicar   → faz a mudança (só quando existe mudança real a fazer);
+//      Desfazer  → volta ao que era antes da mudança aplicada;
+//      Agora não → oculta por um prazo dito na tela e volta sozinha depois, ou antes
+//                  se a situação mudar (ex.: a pausa passa de curta para intermediária);
+//      Recusar   → "não quero esta recomendação": não volta enquanto a situação for
+//                  a mesma (no máximo 90 dias). Volta se a situação mudar de verdade.
+//    Tudo que foi ocultado ou recusado fica listado, com a regra, e pode voltar.
+//  • Nada muda no plano sem aceite; tudo local, sem API paga; uma voz só.
+// Exposto: openAssistant (e maAsk/maAskText/vetorPergunta), mt36Assistente,
+// mt36AssistCartoes, mt36ParaVoceHtml, mt36ParaVoceNovos, mt36ParaVoceVisto.
 // =====================================================================
 (function(){
   if(typeof window === 'undefined') return;
@@ -53042,267 +53218,441 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   const js = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const tira = h => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
   const dia0 = t => { const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const nomeMod = mk => mk === 'run' ? 'corrida' : 'musculação';
+  const DSEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const dataCurta = t => { const d = new Date(t); return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()] + ', ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
+
+  // ---------- regras de "Agora não" e "Recusar" por tipo ----------
+  // dias: prazo do "Agora não"; volta: quando reaparece antes do prazo; muda: o que faz um "Recusar" perder efeito
+  const REGRA = {
+    proposta:  { horas:3, volta:'se o motivo continuar', muda:'quando houver uma proposta nova para outro dia' },
+    rec:       { dias:1, volta:'antes, se a recuperação piorar', muda:'quando a recuperação mudar de nível' },
+    pausa:     { dias:2, volta:'antes, se a pausa mudar de faixa (curta → intermediária → prolongada)', muda:'quando a pausa mudar de faixa ou começar outra pausa' },
+    faltas:    { dias:3, volta:'antes, se outro treino planejado ficar sem registro', muda:'quando outro treino ficar para trás' },
+    subir:     { dias:7, volta:'antes, se outros exercícios ficarem prontos para subir', muda:'quando a lista de exercícios prontos mudar' },
+    paradas:   { dias:7, volta:'antes, se outro exercício parar de evoluir', muda:'quando a lista de exercícios parados mudar' },
+    freq:      { dias:7, volta:'antes, se a frequência cair mais', muda:'em outra quinzena com frequência baixa' },
+    equilibrio:{ dias:14, volta:'antes, se a diferença aumentar', muda:'quando a diferença entre peito e costas mudar de faixa' },
+    evo:       { dias:14, volta:'antes, se outro exercício evoluir mais', muda:'quando outro exercício evoluir' },
+    motor:     { dias:1, volta:'antes, se o sinal ficar mais forte', muda:'quando o sinal mudar' },
+    checkin:   { dias:1, volta:'amanhã, se houver treino no plano', muda:'nunca mais pede (dá para fazer pelo cartão da recuperação)' }
+  };
 
   function memoria(){
     state.assist = state.assist && typeof state.assist === 'object' ? state.assist : {};
-    state.assist.ocultos = state.assist.ocultos || {};
+    const A = state.assist;
+    A.ocultos = A.ocultos || {}; A.recusados = A.recusados || {}; A.vistos = A.vistos || {};
     const agora = Date.now();
-    Object.keys(state.assist.ocultos).forEach(k => { if(state.assist.ocultos[k] < agora) delete state.assist.ocultos[k]; });
-    return state.assist;
+    Object.keys(A.ocultos).forEach(k => { const o = A.ocultos[k]; const ate = typeof o === 'object' ? +o.ate : +o; if(!(ate > agora)) delete A.ocultos[k]; });
+    Object.keys(A.recusados).forEach(k => { if(!(A.recusados[k] && +A.recusados[k].em > agora - 90 * D)) delete A.recusados[k]; });
+    return A;
   }
   function nome(){ try{ return ((state.user && state.user.profile && state.user.profile.nickname) || '').split(' ')[0]; }catch(e){ return ''; } }
   function saudacao(){ const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
-  const nomeMod = mk => mk === 'run' ? 'corrida' : 'musculação';
+
+  // ---------- leitura do dia (uma vez por montagem) ----------
+  function contexto(){
+    const C = { ativo: state.active === 'run' ? 'run' : 'lift', pausas:{}, hoje:{}, prox:{} };
+    try{ C.REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null; }catch(e){ C.REC = null; }
+    const dHoje = (new Date().getDay() + 6) % 7 + 1, h0 = dia0();
+    ['lift', 'run'].forEach(mk => {
+      const mod = state.modules && state.modules[mk]; if(!mod || !mod.plan) return;
+      try{ const p = window.mt36Pausa ? window.mt36Pausa(mk) : null; if(p && p.emPausa && !p.encerrada && ['curta', 'intermediaria', 'prolongada'].includes(p.faixa)) C.pausas[mk] = p; }catch(e){}
+      const ws = (mod.plan.workouts || []).slice().sort((a, b) => a.dayIdx - b.dayIdx);
+      const feitoHoje = (mod.history || []).some(x => x && x.id !== 'ma' && dia0(x.at) === h0);
+      const w = ws.find(x => x.dayIdx === dHoje);
+      C.hoje[mk] = { w, feito: feitoHoje };
+      const n = ws.find(x => x.dayIdx > dHoje) || ws[0];
+      if(n) C.prox[mk] = { w:n, dias: n.dayIdx > dHoje ? n.dayIdx - dHoje : 7 - dHoje + n.dayIdx };
+    });
+    return C;
+  }
+  const nomeW = (mk, w) => !w ? '' : mk === 'lift' ? 'Treino ' + w.k : tira(w.name || 'treino de corrida').split(' — ')[0];
+  const quandoDias = d => d === 1 ? 'amanhã' : 'em ' + d + ' dias';
+
+  // ---------- foco do dia: um parágrafo que cruza tudo ----------
+  function focoDoDia(C){
+    const partes = [];
+    const mk = C.ativo, H = C.hoje[mk] || {}, P = C.pausas[mk], R = C.REC;
+    if(P){
+      const prox = C.prox[mk];
+      const carga = P.faixa === 'curta' ? 'com as mesmas cargas de antes, sem subir carga nessa primeira sessão'
+        : 'com cerca de ' + (P.pct || 90) + '% da carga de antes, seguindo o plano de retomada';
+      partes.push('Você está há ' + P.dias + ' dias sem ' + (mk === 'run' ? 'correr' : 'treinar musculação') + '. ' +
+        (H.w && !H.feito ? 'Hoje tem ' + nomeW(mk, H.w) + ' no plano: volte ' + carga + '.'
+          : prox ? 'No próximo treino (' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '), volte ' + carga + '.' : 'Ao voltar, ' + carga + '.'));
+    } else if(H.feito){
+      partes.push('Treino de hoje registrado. Agora é recuperação.');
+    } else if(H.w){
+      const rc = R && R.temDados && R.recomendacao;
+      partes.push('Hoje tem ' + nomeW(mk, H.w) + ' no plano.' + (rc ? ' ' + rc.titulo + '.' : ''));
+    } else {
+      const prox = C.prox[mk];
+      partes.push('Hoje é dia de descanso no plano' + (prox ? '; o próximo é ' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '.' : '.'));
+    }
+    if(R && R.temDados){
+      const baixos = (R.recomendacao && R.recomendacao.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m).toLowerCase());
+      partes.push('Recuperação ' + R.nota + '/100 (' + R.faixa.rotulo.toLowerCase() + ')' + (baixos.length ? ', com ' + baixos.join(' e ') + ' ainda se recuperando' : '') + '.');
+    }
+    if(R && !R.checkinHoje && (H.w && !H.feito)) partes.push('Um check-in rápido deixa essa leitura mais precisa.');
+    return partes.join(' ');
+  }
 
   // ---------- cartões ----------
   function cartoes(){
     const out = [];
-    const add = c => { if(c && c.id && !out.some(x => x.id === c.id)) out.push(c); };
-    const ativo = state.active === 'run' ? 'run' : 'lift';
+    const C = contexto();
+    const add = c => { if(!c || !c.base) return; c.id = c.base + '|' + (c.sig || ''); if(!out.some(x => x.id === c.id)) out.push(c); };
+    const notas = [];   // o que foi deixado de fora por coerência (vira "por quê" do cartão principal)
 
-    // 1) proposta de ajuste para hoje (motor de carga combinada)
+    // 1) proposta de ajuste para hoje (motor de carga combinada): Aplicar / Recusar / Agora não (3 h) / Desfazer
     try{
       if(typeof ccPropostas === 'function') ccPropostas().forEach(p => {
         const est = typeof ccVisivel === 'function' ? ccVisivel(p) : 'proposta';
-        if(est === 'proposta') add({ id:'prop:' + p.id, prio:90, tipo:'proposta',
+        if(est === 'proposta') add({ base:'prop:' + p.id, sig:'', regra:'proposta', prio:90, tipo:'proposta',
           titulo:'Ajuste sugerido para hoje', texto:(p.texto ? tira(p.texto) + ' ' : '') + (p.para ? 'Proposta: ' + tira(p.para) + '.' : ''),
           porque:(p.motivos || []).map(tira).concat(p.estimado ? ['parte dos dados é estimada'] : []),
-          acoes:[{ rot:'Aplicar só hoje', fn:`mt36AssistDecide('${js(p.id)}','aplicar')`, prim:true },
-                 { rot:'Manter como está', fn:`mt36AssistDecide('${js(p.id)}','ignorar')` }] });
-        else if(est === 'aplicado') add({ id:'feito:' + p.id, prio:40, tipo:'feito', fixo:true,
+          aplicar:{ rot:'Aplicar só hoje', fn:`mt36AssistDecide('${js(p.id)}','aplicar')` },
+          recusar:`mt36AssistDecide('${js(p.id)}','ignorar')`, agora:`mt36AssistDecide('${js(p.id)}','adiar')` });
+        else if(est === 'aplicado') add({ base:'feito:' + p.id, prio:40, tipo:'feito', fixo:true,
           titulo:'Ajuste aplicado hoje', texto:p.para ? 'Hoje: ' + tira(p.para) + '.' : 'O treino de hoje foi ajustado.',
-          porque:[], acoes:[{ rot:'Desfazer ajuste', fn:`mt36AssistDecide('${js(p.id)}','desfazer')` }] });
+          porque:['vale só para hoje; amanhã o plano volta ao normal'], desfazer:{ rot:'Desfazer ajuste', fn:`mt36AssistDecide('${js(p.id)}','desfazer')` } });
       });
-    }catch(e){}
-
-    // 1b) recuperação do dia (RC 36.1): só quando pede ajuste no treino de hoje
-    try{
-      const REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null;
-      const rc = REC && REC.temDados && REC.recomendacao;
-      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel)) add({ id:'rec:' + rc.nivel + ':' + dia0(), prio:80, tipo:'atencao',
-        titulo:rc.titulo, texto:rc.texto + ' Recuperação ' + REC.nota + '/100.',
-        porque:REC.fatores.filter(f => f.tipo === 'neg').map(f => f.t).concat((rc.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m) + ': ' + REC.musculos[m].rec + '% recuperado')),
-        acoes:[{ rot:'Ver recuperação', fn:'mt36RecDetalhe()', prim:true }].concat(typeof window.mt358AjustarHoje === 'function' ? [{ rot:'Ajustar hoje', fn:"closeModal();mt358AjustarHoje('home')" }] : []) });
     }catch(e){}
 
     // 2) pausa e retomada (mesma regra do Início e das notificações)
     try{
-      ['lift', 'run'].forEach(mk => {
-        if(!state.modules[mk] || typeof window.mt36Pausa !== 'function') return;
-        const i = window.mt36Pausa(mk); if(!i || i.encerrada) return;
-        if(!['curta', 'intermediaria', 'prolongada'].includes(i.faixa)) return;
-        if(i.faixa === 'curta' && !i.emPausa) return;
-        const H = window.mt36PausaHome && mk === ativo ? window.mt36PausaHome() : null;
-        add({ id:'pausa:' + mk + ':' + i.inicioPausa, prio:85, tipo:'retomada',
+      Object.keys(C.pausas).forEach(mk => {
+        const i = C.pausas[mk];
+        const H = window.mt36PausaHome && mk === C.ativo ? window.mt36PausaHome() : null;
+        const card = { base:'pausa:' + mk + ':' + i.inicioPausa, sig:i.faixa, regra:'pausa', prio:85, tipo:'retomada',
           titulo: H ? H.titulo : i.dias + ' dias sem ' + (mk === 'run' ? 'correr' : 'treinar'),
           texto: H ? H.texto : 'Há um plano de retomada pronto para ' + nomeMod(mk) + '.',
           porque:['último treino há ' + i.dias + ' dias (o seu intervalo normal é de até ' + i.esperado + ')',
                   i.base + ' dias de treino nas 6 semanas antes da pausa'].concat(i.pct < 100 ? ['referência de carga: ' + i.pct + '%'] : []),
-          acoes:[{ rot:'Ver plano de retomada', fn:`closeModal();mt36PlanoRetomada('${mk}')`, prim:true }] });
+          acao:{ rot:'Ver plano de retomada', fn:`closeModal();mt36PlanoRetomada('${mk}')` } };
+        // retomada com volume reduzido de verdade (1 série a menos por 7 dias), com desfazer
+        if(mk === 'lift' && i.faixa !== 'curta' && typeof MT32T !== 'undefined'){
+          const setup = (state.modules.lift || {}).setup || {};
+          const leve = MT32T.modoLeve ? MT32T.modoLeve(setup, Date.now()) : null;
+          if(leve && leve.tipo === 'retomada'){
+            card.texto += ' A semana de retomada está aplicada até ' + dataCurta(leve.ate) + '.';
+            card.desfazer = { rot:'Desfazer a semana de retomada', fn:'mt36AssistRetomada(0)' };
+          } else card.aplicar = { rot:'Aplicar semana de retomada', fn:'mt36AssistRetomada(1)', sub:'1 série a menos por exercício por 7 dias' };
+        }
+        add(card);
       });
     }catch(e){}
 
-    // 3) treinos desta semana que ficaram para trás (sem cobrar: o plano segue)
+    // 3) recuperação do dia: só quando pede ajuste no treino de hoje (e não durante a pausa, que já orienta)
+    try{
+      const R = C.REC, rc = R && R.temDados && R.recomendacao;
+      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel) && !C.pausas[C.ativo]) add({ base:'rec:' + dia0(), sig:rc.nivel, regra:'rec', prio:80, tipo:'atencao',
+        titulo:rc.titulo, texto:rc.texto + ' Recuperação ' + R.nota + '/100.',
+        porque:R.fatores.filter(f => f.tipo === 'neg').map(f => f.t).concat((rc.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m) + ': ' + R.musculos[m].rec + '% recuperado')),
+        acao:{ rot:'Ver recuperação', fn:'mt36RecDetalhe()' },
+        aplicar: typeof window.mt358AjustarHoje === 'function' ? { rot:'Ajustar o treino de hoje', fn:"closeModal();mt358AjustarHoje('home')" } : null });
+    }catch(e){}
+
+    // 4) treinos desta semana que ficaram para trás (sem cobrar). Durante a pausa, o cartão da pausa já cobre isso.
     try{
       ['lift', 'run'].forEach(mk => {
-        const mod = state.modules[mk]; if(!mod || !mod.plan || typeof missedWorkoutsThisWeek !== 'function') return;
-        const f = missedWorkoutsThisWeek(mod); if(!f.length) return;
-        const DN = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
-        add({ id:'faltas:' + mk + ':' + dia0() + ':' + f.map(w => w.k).join(''), prio:60, tipo:'faltas',
-          titulo: f.length === 1 ? 'Um treino ficou para trás' : f.length + ' treinos ficaram para trás',
+        const mod = state.modules[mk]; if(!mod || !mod.plan || typeof missedWorkoutsThisWeek !== 'function' || C.pausas[mk]) return;
+        let f = missedWorkoutsThisWeek(mod);
+        try{ const corte = typeof window.mt36CorteFaltas === 'function' ? +window.mt36CorteFaltas(mk) || 0 : 0; const ini = typeof MT36 !== 'undefined' ? MT36.inicioSemana(Date.now()) : dia0(); if(corte) f = f.filter(w => ini + (w.dayIdx - 1) * D >= corte); }catch(e){}
+        if(!f.length) return;
+        add({ base:'faltas:' + mk + ':' + (typeof MT36 !== 'undefined' ? MT36.inicioSemana(Date.now()) : dia0()), sig:f.map(w => w.k).join(''), regra:'faltas', prio:60, tipo:'faltas',
+          titulo: (f.length === 1 ? 'Um treino de ' + nomeMod(mk) + ' ficou para trás' : f.length + ' treinos de ' + nomeMod(mk) + ' ficaram para trás'),
           texto:'Não precisa repor. Se tiver tempo, dá para encaixar um deles hoje; se não, siga o plano a partir daqui.',
-          porque: f.map(w => (mk === 'lift' ? 'Treino ' + w.k : tira(w.name).split(' — ')[0]) + ' estava marcado para ' + DN[w.dayIdx] + ' e não foi registrado'),
-          acoes:[{ rot:'Ver os pendentes', fn:`closeModal();switchModule&&state.active!=='${mk}'&&switchModule('${mk}');setTimeout(()=>listaPendentes(missedWorkoutsThisWeek(state.modules['${mk}'])),150)` },
-                 { rot:'Seguir o plano', fn:`mt36AssistOcultar('faltas:${mk}:${dia0()}:${f.map(w => w.k).join('')}', 7)`, prim:true }] });
+          porque: f.map(w => (mk === 'lift' ? 'Treino ' + w.k : tira(w.name).split(' — ')[0]) + ' estava marcado para ' + DSEM[w.dayIdx % 7] + ' e não foi registrado'),
+          acao:{ rot:'Registrar ou encaixar hoje', fn:`closeModal();switchModule&&state.active!=='${mk}'&&switchModule('${mk}');setTimeout(()=>listaPendentes(missedWorkoutsThisWeek(state.modules['${mk}'])),150)` } });
       });
     }catch(e){}
 
-    // 4) sinais do motor de recuperação/progressão
+    const travaCarga = !!C.pausas.lift || !!(C.REC && C.REC.temDados && C.REC.recomendacao && ['leve', 'descanso'].includes(C.REC.recomendacao.nivel));
+
+    // 5) sinais do motor de recuperação/progressão
     try{
       if(typeof mtMotor === 'function'){
         const M = mtMotor();
         (M.sinais || []).forEach(s => {
-          if(s.id === 'evolucao_cargas') add({ id:'motor:' + s.id + ':' + dia0(), prio:55, tipo:'positivo',
-            titulo:tira(s.titulo), texto:tira(s.texto), porque:(s.motivos || []).map(tira),
-            acoes:[{ rot:'Ver progressão das cargas', fn:'closeModal();openProgressaoCargas()', prim:true }] });
-          else if(s.nivel === 'atencao') add({ id:'motor:' + s.id + ':' + dia0(), prio:s.hoje ? 75 : 50, tipo:'atencao',
+          if(s.id === 'evolucao_cargas'){
+            if(travaCarga){ notas.push(tira(s.titulo).toLowerCase().replace(/\.$/, '') + ': fica para depois da volta' + (C.pausas.lift ? ' (só a partir da segunda sessão depois da pausa)' : ' (quando a recuperação melhorar)')); return; }
+            add({ base:'subir', sig:tira(s.titulo), regra:'subir', prio:55, tipo:'positivo',
+              titulo:tira(s.titulo), texto:tira(s.texto), porque:(s.motivos || []).map(tira),
+              acao:{ rot:'Ver progressão das cargas', fn:'closeModal();openProgressaoCargas()' } });
+          } else if(s.nivel === 'atencao' && !C.pausas[s.mod || 'lift']) add({ base:'motor:' + s.id + ':' + dia0(), sig:tira(s.titulo), regra:'motor', prio:s.hoje ? 75 : 50, tipo:'atencao',
             titulo:tira(s.titulo), texto:tira(s.texto),
             porque:(s.motivos || []).map(tira).concat(s.estimado ? ['parte dos dados é estimada'] : []),
-            acoes:[{ rot:'Abrir treino de hoje', fn:"closeModal();goTab('sessions')", prim:true }] });
+            acao:{ rot:'Abrir treino de hoje', fn:"closeModal();goTab('sessions')" } });
         });
       }
     }catch(e){}
 
-    // 5) cargas paradas
+    // 6) cargas paradas (não durante a pausa: parar por pausa não é platô)
     try{
-      if(typeof mtMaCargasParadas === 'function'){
+      if(typeof mtMaCargasParadas === 'function' && !C.pausas.lift){
         const P = mtMaCargasParadas().slice(0, 3);
-        if(P.length) add({ id:'paradas:' + P.map(p => p.id).join(',') + ':' + Math.floor(Date.now() / (7 * D)), prio:45, tipo:'paradas',
+        if(P.length) add({ base:'paradas', sig:P.map(p => p.id).join(','), regra:'paradas', prio:45, tipo:'paradas',
           titulo: P.length === 1 ? P[0].nome + ' parado há ' + P[0].n + ' treinos' : P.length + ' exercícios sem evoluir',
-          texto:'A melhor série se repete há algumas semanas. Vale variar a faixa de repetições, a cadência ou trocar por uma variação.',
+          texto:'A melhor série se repete há algumas sessões. Vale variar a faixa de repetições, a cadência ou trocar por uma variação.',
           porque: P.map(p => p.nome + ': ' + p.best + ' nas últimas ' + p.n + ' sessões'),
-          acoes:[{ rot:'Ver progressão das cargas', fn:'closeModal();openProgressaoCargas()', prim:true }] });
+          acao:{ rot:'Ver progressão das cargas', fn:'closeModal();openProgressaoCargas()' } });
       }
     }catch(e){}
 
-    // 6) frequência abaixo do plano nas últimas 2 semanas
+    // 7) frequência abaixo do plano nas últimas 2 semanas
     try{
       ['lift', 'run'].forEach(mk => {
-        const mod = state.modules[mk]; if(!mod || !mod.plan) return;
+        const mod = state.modules[mk]; if(!mod || !mod.plan || C.pausas[mk]) return;
         const ws = mod.plan.workouts || []; if(ws.length < 2) return;
-        const p = window.mt36Pausa ? window.mt36Pausa(mk) : null; if(p && p.emPausa) return;
         const iniPlano = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) || mod.createdAt || 0;
         const ini = (typeof MT36 !== 'undefined' ? MT36.inicioSemana(Date.now()) : dia0()) - 14 * D;
         if(iniPlano > ini) return;
         const dias = new Set((mod.history || []).filter(h => h && +h.at >= ini && +h.at < ini + 14 * D && h.id !== 'ma').map(h => dia0(h.at))).size;
         const plan = ws.length * 2;
-        if(dias / plan <= 0.5) add({ id:'freq:' + mk + ':' + ini, prio:50, tipo:'freq',
+        if(dias / plan <= 0.5) add({ base:'freq:' + mk + ':' + ini, sig:String(dias), regra:'freq', prio:50, tipo:'freq',
           titulo:'Sua rotina de ' + nomeMod(mk) + ' está abaixo do plano',
           texto:'Nas últimas 2 semanas foram ' + dias + ' de ' + plan + ' treinos. Um plano com menos dias, que caiba na sua semana, costuma render mais do que um plano cheio pela metade.',
           porque:['semana passada e a anterior: ' + dias + ' dias com treino', 'plano atual: ' + ws.length + ' dias por semana'],
-          acoes:[{ rot:'Rever o plano', fn:"closeModal();goTab('plan')", prim:true },
-                 { rot:'Manter assim', fn:`mt36AssistOcultar('freq:${mk}:${ini}', 14)` }] });
+          acao:{ rot:'Rever o plano', fn:"closeModal();goTab('plan')" } });
       });
     }catch(e){}
 
-    // 7) equilíbrio entre grupos (só com volume suficiente)
+    // 8) equilíbrio entre grupos (só com volume suficiente)
     try{
-      if(typeof mtEquilibrio === 'function' && state.modules.lift){
+      if(typeof mtEquilibrio === 'function' && state.modules.lift && !C.pausas.lift){
         const E = mtEquilibrio() || []; const g = n => (E.find(x => x.grupo === n) || {}).porSemana || 0;
         const peito = g('Peito'), costas = g('Costas');
-        if(peito >= 8 && costas > 0 && costas < peito * 0.6) add({ id:'equilibrio:costas:' + Math.floor(Date.now() / (14 * D)), prio:35, tipo:'info',
+        if(peito >= 8 && costas > 0 && costas < peito * 0.6) add({ base:'equilibrio:costas', sig:String(Math.round(costas / peito * 10)), regra:'equilibrio', prio:35, tipo:'info',
           titulo:'Costas com menos volume que o peito',
           texto:'Equilibrar empurrar e puxar ajuda a postura e os ombros. Acrescentar 2 a 4 séries de remada ou puxada por semana já aproxima.',
-          porque:['peito: ' + peito + ' séries por semana', 'costas: ' + costas + ' séries por semana (últimas 4 semanas)'],
-          acoes:[{ rot:'Abrir a ficha', fn:"closeModal();goTab('plan')", prim:true }] });
+          porque:['peito: ' + MTFmt.num(peito, 1) + ' séries por semana', 'costas: ' + MTFmt.num(costas, 1) + ' séries por semana (últimas 4 semanas)'],
+          acao:{ rot:'Abrir a ficha', fn:"closeModal();goTab('plan')" } });
       }
     }catch(e){}
 
-    // 8) evolução (reconhecimento, uma vez a cada 2 semanas)
+    // 9) evolução (reconhecimento)
     try{
       if(typeof mtEvolucaoExercicios === 'function'){
         const E = mtEvolucaoExercicios().filter(x => x.pct >= 5 && x.conf === 'boa').sort((a, b) => b.pct - a.pct);
-        if(E.length) add({ id:'evo:' + E[0].id + ':' + Math.floor(Date.now() / (14 * D)), prio:25, tipo:'positivo',
-          titulo:E[0].nome + ': +' + E[0].pct + '% de força estimada',
+        if(E.length) add({ base:'evo:' + E[0].id, sig:String(Math.floor(E[0].pct / 5)), regra:'evo', prio:25, tipo:'positivo',
+          titulo:E[0].nome + ': +' + MTFmt.num(E[0].pct) + '% de força estimada',
           texto:'Em ' + E[0].dias + ' dias e ' + E[0].sessoes + ' sessões. A constância está aparecendo nos números.',
           porque:['força estimada pela melhor série (fórmula de Epley), comparando o começo com as últimas sessões'],
-          acoes:[{ rot:'Ver sua evolução', fn:'closeModal();mtEvolucaoAbrir()', prim:true }] });
+          acao:{ rot:'Ver sua evolução', fn:'closeModal();mtEvolucaoAbrir()' } });
       }
     }catch(e){}
 
-    const ocultos = memoria().ocultos;
-    return out.filter(c => c.fixo || !ocultos[c.id]).sort((a, b) => b.prio - a.prio);
+    // 10) check-in: só em dia com treino no plano, sem check-in e com leitura de confiança baixa
+    try{
+      const H = C.hoje[C.ativo] || {}, R = C.REC;
+      if(R && !R.checkinHoje && H.w && !H.feito && R.confianca === 'baixa' && typeof window.mt36CheckIn === 'function')
+        add({ base:'checkin:' + dia0(), sig:'', regra:'checkin', prio:30, tipo:'info', titulo:'Check-in de 10 segundos',
+          texto:'Sono, despertares, estresse e cansaço deixam a recuperação de hoje mais precisa. Tudo opcional.',
+          porque:['hoje tem treino no plano', 'sem check-in hoje: a nota fica limitada a 90 e a confiança é baixa'],
+          acao:{ rot:'Fazer o check-in', fn:'mt36CheckIn()' } });
+    }catch(e){}
+
+    // coerência: o que ficou de fora entra como "por quê" no cartão principal
+    if(notas.length){ const alvo = out.find(c => c.tipo === 'retomada') || out.find(c => c.base.startsWith('rec:')); if(alvo) alvo.porque = (alvo.porque || []).concat(notas); }
+
+    const A = memoria();
+    out.forEach(c => {
+      const o = A.ocultos[c.id], r = A.recusados[c.base];
+      c.oculto = !c.fixo && !!o; c.ocultoAte = o ? (typeof o === 'object' ? +o.ate : +o) : 0;
+      c.recusado = !c.fixo && !!(r && r.sig === (c.sig || ''));
+    });
+    const lista = out.sort((a, b) => b.prio - a.prio);
+    lista.contexto = C;
+    return lista;
+  }
+  const visiveis = L => L.filter(c => !c.oculto && !c.recusado);
+
+  // ---------- regra explicada (o que acontece em cada decisão) ----------
+  function prazoTxt(c){
+    const R = REGRA[c.regra] || REGRA.motor;
+    if(R.horas) return 'por ' + R.horas + ' horas';
+    const ate = dia0() + (R.dias + 1) * D - 1;
+    return R.dias === 1 ? 'até amanhã' : 'até ' + dataCurta(ate);
+  }
+  function explica(c){
+    const R = REGRA[c.regra] || REGRA.motor;
+    return { agora:'Agora não: some ' + prazoTxt(c) + ' e volta depois' + (R.volta && !R.horas ? ' (ou ' + R.volta + ')' : R.volta ? ' ' + R.volta : '') + '.',
+      recusar:'Recusar: não mostro mais esta recomendação. Ela só volta ' + R.muda + '.' };
   }
 
-  // ---------- resumo do topo ----------
-  function resumo(lista){
+  // ---------- HTML ----------
+  function resumo(lista, C){
     const n = nome();
-    const acao = lista.filter(c => c.prio >= 60 && c.tipo !== 'feito').length;
     let t = saudacao() + (n ? ', ' + n : '') + '. ';
-    if(!lista.length){
-      const temHist = ['lift', 'run'].some(mk => ((state.modules[mk] || {}).history || []).length);
-      t += temHist ? 'Olhei seus registros recentes e não há nada pedindo ajuste. Siga o plano.' :
-        'Assim que você registrar os primeiros treinos, eu começo a acompanhar a sua evolução, a recuperação e a frequência.';
-    } else if(acao) t += acao === 1 ? 'Tem uma coisa que vale a sua atenção hoje.' : 'Tem ' + acao + ' coisas que valem a sua atenção.';
-    else t += 'Nada urgente. Separei o que vi nos seus registros.';
-    return t;
+    const temHist = ['lift', 'run'].some(mk => ((state.modules[mk] || {}).history || []).length);
+    if(!temHist) return t + 'Assim que você registrar os primeiros treinos, eu começo a acompanhar a sua evolução, a recuperação e a frequência.';
+    return t + focoDoDia(C);
   }
-  function cartaoHtml(c){
-    return `<div class="mt36-a-card t-${c.tipo}">
+  function cartaoHtml(c, destaque){
+    const E = explica(c);
+    const bts = [];
+    if(c.aplicar) bts.push(`<button type="button" class="btn btn-primary" onclick="${c.aplicar.fn}">${esc(c.aplicar.rot)}</button>`);
+    if(c.desfazer) bts.push(`<button type="button" class="btn btn-ghost" onclick="${c.desfazer.fn}">${esc(c.desfazer.rot)}</button>`);
+    if(c.acao) bts.push(`<button type="button" class="btn ${c.aplicar || c.desfazer ? 'btn-ghost' : 'btn-primary'}" onclick="${c.acao.fn}">${esc(c.acao.rot)}</button>`);
+    // RC 36.7: com uma IA conectada, cada cartão pode virar pergunta ("por que isto apareceu?")
+    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    const perguntar = iaOk ? `<button type="button" class="mt36-a-agora mt367-perguntar" onclick="mt367PerguntarCartao('${js(c.id)}')">Perguntar à IA</button>` : '';
+    const dec = c.fixo ? (perguntar ? `<div class="mt36-a-dec">${perguntar}</div>` : '') : `<div class="mt36-a-dec">${perguntar}
+        <button type="button" class="mt36-a-agora" title="${esc(E.agora)}" onclick="${c.agora || `mt36AssistOcultar('${js(c.id)}')`}">Agora não</button>
+        <button type="button" class="mt36-a-agora" title="${esc(E.recusar)}" onclick="${c.recusar ? c.recusar + `;mt36AssistRecusar('${js(c.id)}',1)` : `mt36AssistRecusar('${js(c.id)}')`}">Recusar</button>
+        <details class="mt36-a-regra"><summary aria-label="O que cada opção faz">?</summary><p>${esc(E.agora)}</p><p>${esc(E.recusar)}</p>${c.aplicar ? `<p>${esc(c.aplicar.rot)}: faz a mudança${c.aplicar.sub ? ' (' + esc(c.aplicar.sub) + ')' : ''}. Depois dá para desfazer aqui mesmo.</p>` : ''}</details></div>`;
+    return `<div class="mt36-a-card t-${c.tipo}${destaque ? ' destaque' : ''}" data-card="${esc(c.id)}">
       <b class="mt36-a-tit">${esc(c.titulo)}</b>
       ${c.texto ? `<p>${esc(c.texto)}</p>` : ''}
+      ${c.aplicar && c.aplicar.sub ? `<p class="mt36-a-sub">${esc(c.aplicar.rot)}: ${esc(c.aplicar.sub)}.</p>` : ''}
       ${c.porque && c.porque.length ? `<details><summary>Por quê</summary><ul>${c.porque.map(m => `<li>${esc(m)}</li>`).join('')}</ul></details>` : ''}
-      <div class="mt36-a-acoes">${(c.acoes || []).map(a => `<button type="button" class="btn ${a.prim ? 'btn-primary' : 'btn-ghost'}" onclick="${a.fn}">${esc(a.rot)}</button>`).join('')}
-        ${c.fixo || c.tipo === 'proposta' || /mt36AssistOcultar/.test((c.acoes || []).map(a => a.fn).join('')) ? '' : `<button type="button" class="mt36-a-agora" onclick="mt36AssistOcultar('${js(c.id)}', 7)">Agora não</button>`}
-      </div></div>`;
+      ${bts.length ? `<div class="mt36-a-acoes">${bts.join('')}</div>` : ''}${dec}</div>`;
   }
-  window.mt36AssistCartoes = cartoes;
-  window.mt36Assistente = function(){
-    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
-    const lista = cartoes();
-    const nOcultos = Object.keys(memoria().ocultos).length;
+  function guardadosHtml(lista){
+    const A = memoria();
+    const g = lista.filter(c => c.oculto || c.recusado);
+    if(!g.length) return '';
+    return `<details class="mt36-a-guard"><summary>Ocultos e recusados (${g.length})</summary>
+      ${g.map(c => `<div class="mt36-a-g"><div><b>${esc(c.titulo)}</b><small>${c.recusado ? 'Recusada. Volta ' + esc((REGRA[c.regra] || REGRA.motor).muda) + '.' : 'Oculta até ' + esc(dataCurta(c.ocultoAte)) + (A.ocultos[c.id] && A.ocultos[c.id].volta ? '; volta antes ' + esc(A.ocultos[c.id].volta) : '') + '.'}</small></div>
+        <button type="button" class="mt36-link" onclick="mt36AssistRestaurar('${js(c.id)}')">Mostrar de novo</button></div>`).join('')}</details>`;
+  }
+  // área "Para você" (a central chama; devolve HTML)
+  let ultimoAviso = '';
+  window.mt36ParaVoceHtml = function(foco){
+    const lista = cartoes(), vis = visiveis(lista);
     const atalhos = [['Estou cansado', 'mt353FluxoCansaco'], ['Pouco tempo hoje', 'mt353FluxoTempo'], ['Senti dor', 'mt353FluxoDor'], ['Resumo da semana', 'mt353ResumoSemana']]
       .filter(([, f]) => typeof window[f] === 'function');
-    mi.innerHTML = `<div class="mt36-assist">
-      <div class="mt36-a-cab"><span class="mt36-a-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span>
-        <div><h3>Meta Assistente</h3><small>lê os seus registros, no seu aparelho</small></div></div>
-      <p class="mt36-a-resumo">${esc(resumo(lista))}</p>
-      ${lista.map(cartaoHtml).join('')}
+    if(typeof window.mt36CheckIn === 'function') atalhos.unshift(['Check-in de hoje', 'mt36CheckIn']);
+    const aviso = ultimoAviso; ultimoAviso = '';
+    return `<div class="mt36-assist">
+      <p class="mt36-a-resumo">${esc(resumo(lista, lista.contexto))}</p>
+      ${aviso ? `<div class="mt36-a-aviso" role="status">${aviso}</div>` : ''}
+      ${vis.length ? vis.map(c => cartaoHtml(c, foco && c.id.indexOf(foco) === 0)).join('') : `<p class="mt36-a-vazio">Nada pedindo ajuste agora. Siga o plano.</p>`}
       ${atalhos.length ? `<div class="mt36-a-sec">Contar para o assistente</div><div class="mt36-a-chips">${atalhos.map(([r, f]) => `<button type="button" class="mt36-a-chip" onclick="${f}()">${esc(r)}</button>`).join('')}</div>` : ''}
-      ${nOcultos ? `<button type="button" class="mt36-link" onclick="mt36AssistMostrarOcultos()">Mostrar ocultos (${nOcultos})</button>` : ''}
-      <p class="mt36-nota">Nada muda no seu plano sem o seu aceite. Sugestões baseadas nos seus registros, não em avaliação profissional.</p>
-      <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
-    mi.dataset.tela = 'mt36-assistente';
-    mb.classList.add('on');
+      ${guardadosHtml(lista)}
+      <p class="mt36-nota">Nada muda no seu plano sem o seu aceite. Sugestões baseadas nos seus registros, não em avaliação profissional.</p></div>`;
   };
+  // quantas recomendações importantes ainda não foram vistas (para o número do sino)
+  // cobertas: as que já têm aviso curto nas notificações não contam duas vezes
+  window.mt36ParaVoceNovos = function(cobertas){
+    try{
+      const A = memoria(), cob = cobertas || [];
+      return visiveis(cartoes()).filter(c => c.prio >= 60 && c.tipo !== 'feito' && !A.vistos[c.id] && !cob.some(k => c.id.indexOf(k) === 0)).length;
+    }catch(e){ return 0; }
+  };
+  window.mt36ParaVoceVisto = function(){
+    try{
+      const A = memoria(), L = visiveis(cartoes()), ids = new Set(L.map(c => c.id));
+      let mudou = false;
+      L.forEach(c => { if(!A.vistos[c.id]){ A.vistos[c.id] = Date.now(); mudou = true; } });
+      Object.keys(A.vistos).forEach(k => { if(!ids.has(k) && A.vistos[k] < Date.now() - 30 * D){ delete A.vistos[k]; mudou = true; } });
+      return { mudou, ids:[...ids] };
+    }catch(e){ return { mudou:false, ids:[] }; }
+  };
+  window.mt36AssistCartoes = function(){ return visiveis(cartoes()); };
+
+  // ---------- decisões ----------
+  function redesenha(){ if(typeof window.mt36Central === 'function') window.mt36Central('voce', null, true); }
   window.mt36AssistDecide = function(id, acao){
     try{ if(typeof ccDecide === 'function') ccDecide(id, acao); }catch(e){}
+    if(acao === 'adiar') ultimoAviso = 'Proposta oculta por 3 horas. Depois volta, se o motivo continuar.';
     try{ if(typeof window.mt36NotifAtualizar === 'function') window.mt36NotifAtualizar(); }catch(e){}
-    window.mt36Assistente();
+    redesenha();
   };
   window.mt36AssistOcultar = function(id, dias){
-    memoria().ocultos[id] = Date.now() + (dias || 7) * D;
+    const L = cartoes(), c = L.find(x => x.id === id);
+    const R = REGRA[c && c.regra] || REGRA.motor;
+    const n = dias || R.dias || 1;
+    const ate = dia0() + (n + 1) * D - 1;
+    memoria().ocultos[id] = { ate, volta: R.volta || '' };
     try{ saveData(); }catch(e){}
-    window.mt36Assistente();
-    try{ if(typeof toast === 'function') toast('Ocultado. Dá para mostrar de novo no fim da lista.'); }catch(e){}
+    ultimoAviso = '<b>' + esc(c ? c.titulo : 'Recomendação') + '</b> oculta até ' + esc(dataCurta(ate)) + '. ' + (R.volta ? 'Volta ' + esc(R.volta) + '. ' : '') +
+      `<button type="button" class="mt36-link" onclick="mt36AssistRestaurar('${js(id)}')">Desfazer</button>`;
+    redesenha();
   };
-  window.mt36AssistMostrarOcultos = function(){ memoria().ocultos = {}; try{ saveData(); }catch(e){} window.mt36Assistente(); };
+  window.mt36AssistRecusar = function(id, jaDecidido){
+    const L = cartoes(), c = L.find(x => x.id === id); if(!c) return redesenha();
+    memoria().recusados[c.base] = { sig: c.sig || '', em: Date.now(), titulo: c.titulo };
+    if(c.base.startsWith('pausa:lift') && typeof window.rc32RecusarLeve === 'function' && c.aplicar){ try{ const m = state.modules.lift; if(m && m.setup){ m.setup.retomadaRecusadaEm = Date.now(); } }catch(e){} }
+    try{ saveData(); }catch(e){}
+    const R = REGRA[c.regra] || REGRA.motor;
+    ultimoAviso = '<b>' + esc(c.titulo) + '</b>: recusada. Não volta enquanto a situação for a mesma; volta ' + esc(R.muda) + '. ' +
+      `<button type="button" class="mt36-link" onclick="mt36AssistRestaurar('${js(id)}')">Desfazer</button>`;
+    if(!jaDecidido) try{ if(typeof window.mt36NotifAtualizar === 'function') window.mt36NotifAtualizar(); }catch(e){}
+    redesenha();
+  };
+  window.mt36AssistRestaurar = function(id){
+    const A = memoria(); delete A.ocultos[id];
+    const base = String(id).split('|')[0]; delete A.recusados[base];
+    // proposta recusada: tira a recusa do registro da carga combinada também
+    try{ if(base.startsWith('prop:') && typeof _cc === 'function'){ const c = _cc(); const pid = base.slice(5); c.decisoes = (c.decisoes || []).filter(d => !(d.id === pid && (d.acao === 'ignorou' || d.acao === 'adiou'))); } }catch(e){}
+    try{ saveData(); }catch(e){}
+    ultimoAviso = 'Recomendação de volta na lista.';
+    redesenha();
+  };
+  window.mt36AssistMostrarOcultos = function(){ const A = memoria(); A.ocultos = {}; A.recusados = {}; try{ saveData(); }catch(e){} redesenha(); };
+  // semana de retomada (volume reduzido de verdade) — aplicar e desfazer sem sair da central
+  window.mt36AssistRetomada = function(ligar){
+    try{
+      const mod = state.modules.lift; if(!mod || typeof MT32T === 'undefined') return;
+      mod.setup = ligar ? MT32T.ativarLeve(mod.setup || {}, 'retomada') : MT32T.encerrarLeve(mod.setup || {});
+      try{ if(typeof regenLiftExercises === 'function') regenLiftExercises(); }catch(e){}
+      try{ saveData(); }catch(e){}
+      ultimoAviso = ligar ? 'Semana de retomada aplicada: 1 série a menos por exercício por 7 dias. Dá para desfazer aqui ou em Treinos.'
+        : 'Semana de retomada desfeita: as séries voltaram ao volume normal.';
+    }catch(e){ console.log('assistente (retomada):', e); }
+    redesenha();
+  };
 
-  // nomes antigos: tudo que abria o assistente (ou o sino no lugar dele) abre a tela nova
+  // nomes antigos: tudo que abria o assistente abre a central na área "Para você"
+  window.mt36Assistente = function(){ if(typeof window.mt36Central === 'function') window.mt36Central('voce'); };
   window.openAssistant = function(){ try{ if(typeof cadastroPronto === 'function' && !cadastroPronto()) return; }catch(e){} window.mt36Assistente(); };
   ['maAsk', 'maAskText', 'vetorPergunta'].forEach(f => { window[f] = function(){ window.openAssistant(); }; });
   try{ openAssistant = window.openAssistant; }catch(e){}
 
-  // ---------- entrada discreta no cabeçalho do Início, ao lado do sino ----------
-  function entrada(){
-    try{
-      const brand = $id('home-brand-row'); if(!brand) return;
-      let b = $id('mt36-assist-bt');
-      if(!b){
-        b = document.createElement('button');
-        b.type = 'button'; b.id = 'mt36-assist-bt'; b.className = 'mt353-sino mt36-assist-bt';
-        b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><i hidden></i>';
-        b.onclick = () => window.openAssistant();
-        const sino = $id('mt353-sino');
-        if(sino && sino.parentNode === brand) brand.insertBefore(b, sino); else brand.appendChild(b);
-      }
-      const n = cartoes().filter(c => c.prio >= 60 && c.tipo !== 'feito').length;
-      const i = b.querySelector('i'); if(i && i.hidden !== !n) i.hidden = !n;
-      const aria = n ? 'Meta Assistente: ' + n + (n === 1 ? ' análise' : ' análises') + ' para ver' : 'Meta Assistente';
-      if(b.getAttribute('aria-label') !== aria){ b.setAttribute('aria-label', aria); b.title = 'Meta Assistente'; }
-    }catch(e){}
-  }
+  // RC 36.6: o botão próprio do assistente sai do cabeçalho (a central tem um botão só: o sino)
+  function entrada(){ try{ const b = $id('mt36-assist-bt'); if(b) b.remove(); if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){} }
   window.mt36AssistEntrada = entrada;
   if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ setTimeout(entrada, 60); } }); }catch(e){}
-  if(window.__mtOk) setTimeout(entrada, 1300);
 
   if(!$id('mt36-assist-css')){
     const s = document.createElement('style'); s.id = 'mt36-assist-css';
     s.textContent = `
-#mt36-assist-bt{order:3}
-.mt36-assist-bt i{width:8px!important;min-width:8px!important;height:8px!important;padding:0!important;font-size:0!important}
-.mt36-a-cab{display:flex;gap:12px;align-items:center;margin-bottom:8px}
-.mt36-a-cab h3{margin:0;font-size:18px;color:var(--text-strong)}
-.mt36-a-cab small{color:var(--text-mute);font-size:12px}
-.mt36-a-ico{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary)}
-.mt36-a-ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
-.mt36-a-resumo{font-size:14px;line-height:1.55;color:var(--text);margin:0 0 12px}
-.mt36-a-card{border:1px solid var(--border);border-left:3px solid var(--border-strong,var(--border));border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--surface)}
+.mt36-a-resumo{font-size:14px;line-height:1.55;color:var(--text);margin:2px 0 12px}
+.mt36-a-aviso{font-size:13px;line-height:1.45;color:var(--text);background:color-mix(in srgb,var(--primary) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--primary) 35%,var(--border));border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.mt36-a-aviso .mt36-link{padding:0;font-size:13px}
+.mt36-a-card{border:1px solid var(--border);border-left:3px solid var(--border-strong,var(--border));border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--surface);transition:box-shadow .3s}
+.mt36-a-card.destaque{box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 55%,transparent)}
 .mt36-a-card.t-proposta,.mt36-a-card.t-retomada{border-left-color:var(--primary)}
 .mt36-a-card.t-atencao,.mt36-a-card.t-faltas,.mt36-a-card.t-freq{border-left-color:var(--warn,#e0a63a)}
 .mt36-a-card.t-positivo{border-left-color:var(--ok,#3fb27f)}
 .mt36-a-tit{display:block;font-size:14.5px;color:var(--text-strong);line-height:1.35}
 .mt36-a-card p{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--text-dim)}
+.mt36-a-card p.mt36-a-sub{font-size:12.5px;color:var(--text-mute)}
 .mt36-a-card details{margin-top:6px;font-size:12.5px;color:var(--text-dim)}
 .mt36-a-card summary{cursor:pointer;color:var(--text-mute);font-weight:600}
 .mt36-a-card ul{margin:6px 0 0;padding-left:18px;line-height:1.5}
 .mt36-a-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .mt36-a-acoes .btn{flex:1 1 auto;min-width:0;padding:9px 12px;font-size:13px}
-.mt36-a-agora{background:none;border:0;color:var(--text-mute);font:inherit;font-size:12.5px;padding:6px 2px;cursor:pointer}
+.mt36-a-dec{display:flex;align-items:center;gap:14px;margin-top:6px;flex-wrap:wrap}
+.mt36-a-agora{background:none;border:0;color:var(--text-mute);font:inherit;font-size:12.5px;padding:6px 0;cursor:pointer}
+.mt36-a-dec details.mt36-a-regra{margin:0 0 0 auto;font-size:12px}
+.mt36-a-regra summary{list-style:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px}
+.mt36-a-regra summary::-webkit-details-marker{display:none}
+.mt36-a-regra[open]{flex-basis:100%;margin-left:0}
+.mt36-a-regra[open] summary{margin-left:auto}
+.mt36-a-regra p{margin:6px 0 0!important;font-size:12px!important}
+.mt36-a-vazio{font-size:13px;color:var(--text-dim);text-align:center;padding:10px 0}
 .mt36-a-sec{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:16px 0 8px}
 .mt36-a-chips{display:flex;flex-wrap:wrap;gap:8px}
 .mt36-a-chip{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
-.mt36-assist .mt36-link{display:block;margin:12px auto 0}
+.mt36-a-guard{margin-top:14px;font-size:13px;color:var(--text-dim)}
+.mt36-a-guard summary{cursor:pointer;font-weight:600;color:var(--text-mute)}
+.mt36-a-g{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding:8px 0}
+.mt36-a-g b{display:block;font-size:13px;color:var(--text)}.mt36-a-g small{display:block;font-size:12px;color:var(--text-mute);line-height:1.4}
+.mt36-a-g .mt36-link{flex:0 0 auto}
 `;
     document.head.appendChild(s);
   }
@@ -53590,7 +53940,7 @@ const MT36R = (function(){
   }
 
   // ---------------- cálculo ----------------
-  // o = { agora, sessoes:[...], checkins:{'AAAA-MM-DD':{sono:{h,q,acordou},est,can,dor:{n,reg}}},
+  // o = { agora, sessoes:[...], checkins:{'AAAA-MM-DD':{sono:{h,q,qAuto,desp,acordado,acordou(antigo)},est,can,dor:{n,reg}}},
   //       relatosCansaco:[ts], treinoHoje:{ tipo:'lift'|'run'|null, nome, musculos:[...], feito } }
   function calcular(o){
     o = o || {};
@@ -53675,9 +54025,12 @@ const MT36R = (function(){
         const def = Math.max(0, alvo - c.sono.h);
         if(def >= 0.5) nota -= pen(Math.min(20, def * 6), 'Dormiu ' + fmtH(c.sono.h) + ', ' + fmtH(def) + ' abaixo do ' + (noites.length >= 5 ? 'seu habitual (' + fmtH(habitual) + ')' : 'recomendado (7 h ou mais)'));
         else if(c.sono.h >= alvo + 0.5) F.push({ t:'Sono acima do habitual (' + fmtH(c.sono.h) + ')', pts:0, tipo:'pos' });
-        const q = +c.sono.q;
+        // qualidade só conta à parte quando foi a pessoa que escolheu: a estimada já vem das horas e dos despertares
+        const q = c.sono.qAuto ? 0 : +c.sono.q;
         if(q) { const p = { 1:10, 2:6, 3:2, 4:0, 5:-2 }[q] || 0; if(p > 0) nota -= pen(p, 'Qualidade do sono ' + ['', 'muito ruim', 'ruim', 'regular'][q]); else if(p < 0){ nota += 2; F.push({ t:'Sono de boa qualidade', pts:2, tipo:'pos' }); } }
-        if(c.sono.acordou) nota -= pen(3, 'Acordou várias vezes à noite');
+        // RC 36.6: despertares e tempo acordado no meio da noite (o tempo acordado NÃO entra nas horas de sono)
+        const rt = interrupcoes(c.sono);
+        if(rt.pts) nota -= pen(rt.pts, rt.t);
         // dívida de sono: 3 noites anteriores somadas
         const ant = [1, 2, 3].map(i => ck[chaveDia(agora - i * DIA)]).filter(v => v && v.sono && +v.sono.h > 0).map(v => Math.max(0, alvo - v.sono.h));
         const divida = ant.reduce((a, b) => a + b, 0);
@@ -53700,7 +54053,39 @@ const MT36R = (function(){
     R.nota = nota; R.faixa = faixaDe(nota);
     return comRecomendacao(R, o);
   }
-  function fmtH(h){ const t = Math.round(h * 2) / 2; return (t % 1 ? String(t).replace('.', ',') : String(t)) + ' h'; }
+  // RC 36.6: horas com minutos ("7 h 20 min"), arredondando o total para o minuto (antes: só meia em meia hora)
+  function fmtH(h){
+    const t = Math.max(0, Math.round((+h || 0) * 60)), hh = Math.floor(t / 60), mm = t % 60;
+    return !hh ? mm + ' min' : !mm ? hh + ' h' : hh + ' h ' + mm + ' min';
+  }
+  // despertares (vezes) e minutos acordado no meio da noite → penalidade e motivo
+  function interrupcoes(sono){
+    const s = sono || {};
+    const desp = s.desp == null ? null : +s.desp, acc = s.acordado == null ? null : +s.acordado;
+    let pts = 0, t = '';
+    if(acc != null && acc >= 60){ pts = 6; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
+    else if(acc != null && acc >= 30){ pts = 4; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
+    if(desp != null && desp >= 3 && pts < 3){ pts = 3; t = 'Acordou ' + desp + ' vezes durante a noite'; }
+    if(!pts && s.acordou && desp == null && acc == null){ pts = 3; t = 'Acordou várias vezes à noite'; }   // registro antigo (RC 36.1–36.5)
+    return { pts, t };
+  }
+  // qualidade estimada a partir do que foi informado (1 muito ruim … 5 ótima); null se não há o que estimar
+  function qualidadeEstimada(sono, habitual){
+    const s = sono || {};
+    const h = +s.h > 0 ? +s.h : null, desp = s.desp == null ? null : +s.desp, acc = s.acordado == null ? null : +s.acordado;
+    if(h == null && desp == null && acc == null) return null;
+    let q = 4;
+    if(h != null){
+      const alvo = Math.max(7, +habitual || 7.5), def = alvo - h;
+      if(def >= 2) q -= 2; else if(def >= 1) q -= 1;
+      else if(h >= alvo && !(desp >= 2) && !(acc >= 20)) q += 1;
+      if(h < 5) q -= 1;
+    }
+    if(acc != null){ if(acc >= 60) q -= 2; else if(acc >= 30) q -= 1; }
+    if(desp != null && desp >= 3 && !(acc >= 30)) q -= 1;
+    if(desp != null && desp >= 5) q -= 1;
+    return Math.max(1, Math.min(5, q));
+  }
 
   // ---------------- recomendação do dia: nota geral × músculos do treino planejado ----------------
   function comRecomendacao(R, o){
@@ -53754,7 +54139,7 @@ const MT36R = (function(){
   function dicas(R){
     const d = [];
     const tem = re => R.fatores.some(f => f.tipo === 'neg' && re.test(f.t));
-    if(tem(/^Dormiu|Qualidade do sono|Acordou|Sono abaixo/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
+    if(tem(/^Dormiu|Qualidade do sono|Acordou|acordado durante|Sono abaixo/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
     if(tem(/Carga recente|acima da sua média/)) d.push('Alterne grupos musculares e intensidade: um dia leve entre dois fortes acelera a recuperação.');
     if(tem(/dias seguidos/)) d.push('Um dia de descanso completo na semana mantém a evolução.');
     if(tem(/Esforço 9–10/)) d.push('Deixe 1 a 2 repetições de folga nas próximas sessões.');
@@ -53765,7 +54150,7 @@ const MT36R = (function(){
   }
 
   return { T95, MUSCULOS, NOME, REGIAO, CARDIO, FAIXAS, chaveDia, esforco, faixaDe, semDuplicatas, doseSessao,
-    referencia, calcular, historico, dicas, fmtH };
+    referencia, calcular, historico, dicas, fmtH, interrupcoes, qualidadeEstimada };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MT36R;
 if(typeof window !== 'undefined') window.MT36R = MT36R;
@@ -53906,81 +54291,157 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   window.mtProntidaoHTML = function(){ return window.mt36RecCartao().html; };
   function redesenhaInicio(){ try{ if(typeof mtProntidaoHome === 'function') mtProntidaoHome(); }catch(e){} try{ if(typeof mtProntidaoLimpa === 'function') mtProntidaoLimpa(); }catch(e){} }
 
-  // ---------- check-in ----------
+  // ---------- check-in (RC 36.6) ----------
+  // Sono em horas E minutos; despertares (quantas vezes) e tempo acordado no meio da noite, separados das horas
+  // dormidas; qualidade estimada pelo que foi informado, com correção manual; check-in de dias anteriores
+  // (até 14 dias) com seletor de data e aviso claro do dia em edição. Tudo opcional: o que fica em branco não
+  // entra na conta. Nada de segundos no sono.
   let rasc = null;
-  function habitualSono(){
-    const ck = checkins(), hoje = MT36R.chaveDia(Date.now());
-    const v = Object.entries(ck).filter(([k, x]) => k !== hoje && x && x.sono && +x.sono.h > 0).map(([, x]) => +x.sono.h).sort((a, b) => a - b);
+  const DSEM_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const DSEM_L = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function dataDe(k){ return new Date(k + 'T12:00:00'); }
+  function rotDia(k, longo){
+    const hoje = MT36R.chaveDia(Date.now()), ontem = MT36R.chaveDia(Date.now() - DIA), d = dataDe(k);
+    const dm = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+    if(longo) return (k === hoje ? 'hoje, ' : k === ontem ? 'ontem, ' : '') + DSEM_L[d.getDay()] + ', ' + dm;
+    return k === hoje ? 'Hoje' : k === ontem ? 'Ontem' : DSEM_C[d.getDay()] + ' ' + d.getDate();
+  }
+  function habitualSono(excluir){
+    const ck = checkins();
+    const v = Object.entries(ck).filter(([k, x]) => k !== excluir && x && x.sono && +x.sono.h > 0).map(([, x]) => +x.sono.h).sort((a, b) => a - b);
     return v.length >= 3 ? v[v.length >> 1] : null;
   }
-  window.mt36CheckIn = function(){
+  function novoRascunho(dia){
+    const atual = JSON.parse(JSON.stringify(checkins()[dia] || {}));
+    const s = atual.sono || {};
+    const min = +s.h > 0 ? Math.round(+s.h * 60) : null;
+    return { dia, v: atual, min, desp: s.desp != null ? +s.desp : null, acordado: s.acordado != null ? +s.acordado : null,
+      qManual: s.q && !s.qAuto ? +s.q : null, antigoAcordou: !!(s.acordou && s.desp == null && s.acordado == null), existia: !!checkins()[dia] };
+  }
+  window.mt36CheckIn = function(dia){
     const hoje = MT36R.chaveDia(Date.now());
-    if(!rasc || rasc.dia !== hoje){
-      const atual = JSON.parse(JSON.stringify(checkins()[hoje] || {}));
-      rasc = { dia: hoje, v: atual, sonoH: (atual.sono && +atual.sono.h) || habitualSono() || 7.5, tocouSono: !!(atual.sono && atual.sono.h) };
-    }
+    dia = typeof dia === 'string' && /^\d{4}-\d\d-\d\d$/.test(dia) && dia <= hoje ? dia : hoje;
+    if(!rasc || rasc.dia !== dia) rasc = novoRascunho(dia);
     desenhaCheckIn();
   };
-  function chipsHtml(campo, opcoes, atual){
-    return `<div class="mt36r-opc">${opcoes.map(([v, r]) => `<button type="button" class="${atual === v ? 'on' : ''}" onclick="mt36CkSet('${campo}',${v})">${esc(r)}</button>`).join('')}</div>`;
+  window.mt36CkDia = function(dia){ rasc = novoRascunho(dia); desenhaCheckIn(); const mi = $id('modal-inner'); if(mi) mi.scrollTop = 0; };
+  function chipsHtml(campo, opcoes, atual, est){
+    return `<div class="mt36r-opc">${opcoes.map(([v, r]) => `<button type="button" class="${atual === v ? 'on' : ''}${est === v && atual !== v ? ' est' : ''}" aria-pressed="${atual === v}" onclick="mt36CkSet('${campo}',${v})">${esc(r)}</button>`).join('')}</div>`;
   }
+  function passo(id, valor, vazio, menos, mais, rotulo){
+    return `<div class="mt36r-passo" role="group" aria-label="${esc(rotulo)}"><button type="button" aria-label="Diminuir ${esc(rotulo)}" onclick="${menos}">−</button>
+      <span class="${vazio ? 'vazio' : ''}" id="${id}">${esc(valor)}</span><button type="button" aria-label="Aumentar ${esc(rotulo)}" onclick="${mais}">+</button></div>`;
+  }
+  function estimativa(){
+    const sono = { h: rasc.min != null ? rasc.min / 60 : null, desp: rasc.desp, acordado: rasc.acordado };
+    return MT36R.qualidadeEstimada(sono, habitualSono(rasc.dia) || 7.5);
+  }
+  const QUAL = [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']];
   function desenhaCheckIn(){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
-    const v = rasc.v, s = v.sono || {}, dor = v.dor || {};
-    const hab = habitualSono();
+    const sc = mi.dataset.tela === 'mt36-checkin' ? mi.scrollTop : 0;
+    const v = rasc.v, dor = v.dor || {};
+    const hoje = MT36R.chaveDia(Date.now()), passado = rasc.dia !== hoje;
+    const hab = habitualSono(rasc.dia);
     const regs = [['pernas', 'Pernas'], ['costas', 'Costas'], ['peito', 'Peito'], ['ombros', 'Ombros'], ['bracos', 'Braços'], ['core', 'Abdômen']];
+    const ck = checkins();
+    const dias = Array.from({ length: 14 }, (_, i) => MT36R.chaveDia(Date.now() - i * DIA));
+    const est = estimativa();
+    const q = rasc.qManual || null;
+    const hh = rasc.min == null ? null : Math.floor(rasc.min / 60), mm = rasc.min == null ? null : rasc.min % 60;
+    const qTxt = q ? (est && est !== q ? 'Você corrigiu para ' + QUAL[q - 1][1].toLowerCase() + ' (a estimativa era ' + QUAL[est - 1][1].toLowerCase() + '). <button type="button" class="mt36r-mini" onclick="mt36CkSet(\'q\',0)">Usar a estimativa</button>' : 'Escolhida por você.')
+      : est ? 'Estimada pelo que você informou: <b>' + QUAL[est - 1][1].toLowerCase() + '</b>. Se não for isso, toque na certa.' : 'Escolha, se quiser. Com as horas ou os despertares, o app estima sozinho.';
     mi.innerHTML = `<div class="mt36r-ck">
-      <h3>Check-in de hoje</h3>
+      <h3>${passado ? 'Check-in de um dia anterior' : 'Check-in de hoje'}</h3>
       <p class="mt36r-sub">Tudo opcional. Responda só o que quiser; o que ficar em branco não entra na conta.</p>
-      <div class="mt36r-sec"><b>Sono desta noite</b>
-        <div class="mt36r-passo"><button type="button" aria-label="Menos meia hora" onclick="mt36CkSono(-0.5)">−</button>
-          <span class="${rasc.tocouSono ? '' : 'vazio'}">${MT36R.fmtH(rasc.sonoH)}</span>
-          <button type="button" aria-label="Mais meia hora" onclick="mt36CkSono(0.5)">+</button></div>
-        <small class="mt36r-dica">${rasc.tocouSono ? 'Horas dormidas, sem contar o tempo acordado na cama.' : 'Toque em − ou + para registrar as horas.'}${hab ? ' Seu habitual: ' + MT36R.fmtH(hab) + '.' : ''}</small>
+      <div class="mt36r-dias" role="tablist" aria-label="Dia do check-in">${dias.map(k => `<button type="button" role="tab" aria-selected="${k === rasc.dia}" class="${k === rasc.dia ? 'on' : ''}${ck[k] ? ' tem' : ''}" onclick="mt36CkDia('${k}')">${esc(rotDia(k))}${ck[k] ? '<i aria-label="com check-in"></i>' : ''}</button>`).join('')}</div>
+      ${passado ? `<div class="mt36r-editando" role="status">Editando o check-in de <b>${esc(rotDia(rasc.dia, true))}</b>. Ao salvar, a recuperação daquele dia e o histórico são recalculados.</div>` : ''}
+      <div class="mt36r-sec"><b>Sono ${passado ? 'da noite anterior a ' + esc(rotDia(rasc.dia, true).replace(/^(hoje|ontem), /, '')) : 'desta noite'}</b>
+        <div class="mt36r-sono">
+          <div><span class="mt36r-rot">Horas</span>${passo('ck-h', hh == null ? '—' : hh + ' h', hh == null, "mt36CkSono(-60)", "mt36CkSono(60)", 'horas de sono')}</div>
+          <div><span class="mt36r-rot">Minutos</span>${passo('ck-m', mm == null ? '—' : mm + ' min', mm == null, "mt36CkSono(-5)", "mt36CkSono(5)", 'minutos de sono')}</div>
+        </div>
+        <small class="mt36r-dica">${rasc.min == null ? 'Toque em − ou + para registrar. ' : 'Total: <b>' + esc(MT36R.fmtH(rasc.min / 60)) + '</b> de sono. '}Conte só o tempo dormindo, sem o tempo acordado na cama.${hab ? ' Seu habitual: ' + esc(MT36R.fmtH(hab)) + '.' : ''}${rasc.min != null ? ' <button type="button" class="mt36r-mini" onclick="mt36CkLimpa(\'min\')">Limpar</button>' : ''}</small>
+        <div class="mt36r-linha2">
+          <div><span class="mt36r-rot">Despertares</span>${passo('ck-d', rasc.desp == null ? '—' : rasc.desp === 0 ? 'Nenhum' : rasc.desp + (rasc.desp === 1 ? ' vez' : ' vezes'), rasc.desp == null, "mt36CkDesp(-1)", "mt36CkDesp(1)", 'despertares')}</div>
+          <div><span class="mt36r-rot">Tempo acordado</span>${passo('ck-a', rasc.acordado == null ? '—' : rasc.acordado === 0 ? 'Nenhum' : MTFmt.dur(rasc.acordado), rasc.acordado == null, "mt36CkAcordado(-5)", "mt36CkAcordado(5)", 'tempo acordado durante a noite')}</div>
+        </div>
+        <small class="mt36r-dica">Quantas vezes acordou e quanto tempo ficou acordado no meio da noite, somando tudo. Esse tempo não entra nas horas de sono.${rasc.antigoAcordou ? ' Neste dia ficou registrado só "acordei várias vezes"; preencha os números se lembrar.' : ''}</small>
         <span class="mt36r-rot">Qualidade</span>
-        ${chipsHtml('q', [[1, 'Muito ruim'], [2, 'Ruim'], [3, 'Regular'], [4, 'Boa'], [5, 'Ótima']], s.q)}
-        <label class="mt36r-tog"><input type="checkbox" ${s.acordou ? 'checked' : ''} onchange="mt36CkSet('acordou', this.checked ? 1 : 0)"> Acordei várias vezes</label></div>
+        ${chipsHtml('q', QUAL, q, est)}
+        <small class="mt36r-dica" id="ck-q-txt">${qTxt}</small></div>
       <div class="mt36r-sec"><b>Estresse</b>${chipsHtml('est', [[1, 'Tranquilo'], [2, 'Leve'], [3, 'Moderado'], [4, 'Alto'], [5, 'Muito alto']], v.est)}</div>
       <div class="mt36r-sec"><b>Cansaço</b>${chipsHtml('can', [[1, 'Descansado'], [2, 'Normal'], [3, 'Um pouco'], [4, 'Cansado'], [5, 'Exausto']], v.can)}</div>
       <div class="mt36r-sec"><b>Dor muscular</b>${chipsHtml('dor', [[0, 'Nenhuma'], [1, 'Leve'], [2, 'Moderada'], [3, 'Forte']], dor.n)}
         ${+dor.n > 0 ? `<span class="mt36r-rot">Onde?</span><div class="mt36r-opc">${regs.map(([k, r]) => `<button type="button" class="${(dor.reg || []).includes(k) ? 'on' : ''}" onclick="mt36CkReg('${k}')">${r}</button>`).join('')}</div>` : ''}
         <small class="mt36r-dica">Dor nas articulações, que piora com o movimento ou não melhora em poucos dias: use "Senti dor" no Meta Assistente para adaptar o treino e procure um profissional.</small></div>
-      <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">Salvar check-in</button>
-      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Agora não</button></div>`;
+      <button type="button" class="btn btn-primary btn-block" onclick="mt36CkSalvar()">${passado ? 'Salvar check-in de ' + esc(rotDia(rasc.dia).toLowerCase()) : 'Salvar check-in'}</button>
+      ${rasc.existia ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkApagar()">Apagar o check-in ${passado ? 'deste dia' : 'de hoje'}</button>` : ''}
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt36CkFechar()">Fechar sem salvar</button></div>`;
     mi.dataset.tela = 'mt36-checkin';
     mb.classList.add('on');
+    if(sc) mi.scrollTop = sc;
   }
-  window.mt36CkSono = function(d){ rasc.sonoH = Math.max(2, Math.min(12, rasc.sonoH + d)); rasc.tocouSono = true; desenhaCheckIn(); };
+  window.mt36CkFechar = function(){ rasc = null; try{ closeModal(); }catch(e){} };
+  window.mt36CkSono = function(d){
+    if(rasc.min == null){ const hab = habitualSono(rasc.dia); rasc.min = Math.round((hab || 7.5) * 60 / 5) * 5; }
+    else rasc.min = Math.max(0, Math.min(16 * 60, rasc.min + d));
+    desenhaCheckIn();
+  };
+  window.mt36CkDesp = function(d){ rasc.desp = rasc.desp == null ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(20, rasc.desp + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
+  window.mt36CkAcordado = function(d){ rasc.acordado = rasc.acordado == null ? (d > 0 ? 5 : 0) : Math.max(0, Math.min(8 * 60, rasc.acordado + d)); rasc.antigoAcordou = false; desenhaCheckIn(); };
+  window.mt36CkLimpa = function(c){ if(c === 'min') rasc.min = null; desenhaCheckIn(); };
   window.mt36CkSet = function(campo, val){
     const v = rasc.v;
-    if(campo === 'q' || campo === 'acordou'){ v.sono = v.sono || {}; if(campo === 'q') v.sono.q = v.sono.q === val ? undefined : val; else v.sono.acordou = !!val; }
-    else if(campo === 'dor'){ v.dor = v.dor || {}; v.dor.n = val; if(!val) v.dor.reg = []; }
+    if(campo === 'q'){ rasc.qManual = !val || rasc.qManual === val ? null : val; }
+    else if(campo === 'dor'){ v.dor = v.dor || {}; if(v.dor.n === val){ delete v.dor; } else { v.dor.n = val; if(!val) v.dor.reg = []; } }
     else v[campo] = v[campo] === val ? undefined : val;
     desenhaCheckIn();
   };
   window.mt36CkReg = function(k){ const d = rasc.v.dor = rasc.v.dor || { n:1 }; d.reg = d.reg || []; d.reg = d.reg.includes(k) ? d.reg.filter(x => x !== k) : d.reg.concat([k]); desenhaCheckIn(); };
-  window.mt36CkSalvar = function(){
-    const v = rasc.v, out = {};
+  function montaSono(){
     const sono = {};
-    if(rasc.tocouSono) sono.h = rasc.sonoH;
-    if(v.sono && v.sono.q) sono.q = v.sono.q;
-    if(v.sono && v.sono.acordou) sono.acordou = 1;
-    if(Object.keys(sono).length) out.sono = sono;
-    if(v.est) out.est = v.est;
-    if(v.can) out.can = v.can;
-    if(v.dor && v.dor.n != null) out.dor = { n: v.dor.n, reg: v.dor.reg || [] };
+    if(rasc.min != null && rasc.min > 0) sono.h = Math.round(rasc.min) / 60;
+    if(rasc.desp != null) sono.desp = rasc.desp;
+    if(rasc.acordado != null) sono.acordado = rasc.acordado;
+    if(rasc.antigoAcordou) sono.acordou = 1;
+    if(rasc.qManual) sono.q = rasc.qManual;
+    else { const e = estimativa(); if(e){ sono.q = e; sono.qAuto = 1; } }
+    return sono;
+  }
+  function gravar(dia, out){
     state.recup = state.recup && typeof state.recup === 'object' ? state.recup : {};
     state.recup.c = state.recup.c || {};
-    if(Object.keys(out).length) state.recup.c[rasc.dia] = out; else delete state.recup.c[rasc.dia];
+    if(out && Object.keys(out).length) state.recup.c[dia] = out; else delete state.recup.c[dia];
     const corte = MT36R.chaveDia(Date.now() - 60 * DIA);
     Object.keys(state.recup.c).forEach(k => { if(k < corte) delete state.recup.c[k]; });
     try{ saveData(); }catch(e){}
+  }
+  function depoisDeGravar(dia, apagou){
+    const hoje = MT36R.chaveDia(Date.now());
     rasc = null;
     const R = window.mt36Recuperacao(true);
     try{ closeModal(); }catch(e){}
     redesenhaInicio();
-    try{ if(typeof toast === 'function') toast(R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.'); }catch(e){}
+    try{ if(typeof window.mt36RecPerf === 'function') window.mt36RecPerf(); }catch(e){}
+    try{ if(typeof window.mt36NotifAtualizar === 'function') window.mt36NotifAtualizar(); }catch(e){}
+    let msg;
+    if(dia !== hoje) msg = (apagou ? 'Check-in de ' : 'Check-in de ') + rotDia(dia, true).replace(/^(hoje|ontem), /, '') + (apagou ? ' apagado.' : ' salvo.') + ' O histórico da recuperação foi recalculado.';
+    else msg = apagou ? 'Check-in de hoje apagado.' : (R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.');
+    try{ if(typeof toast === 'function') toast(msg, 3600); }catch(e){}
+  }
+  window.mt36CkSalvar = function(){
+    const v = rasc.v, out = {};
+    const sono = montaSono();
+    if(Object.keys(sono).length) out.sono = sono;
+    if(v.est) out.est = v.est;
+    if(v.can) out.can = v.can;
+    if(v.dor && v.dor.n != null) out.dor = { n: v.dor.n, reg: v.dor.reg || [] };
+    const dia = rasc.dia;
+    gravar(dia, out);
+    depoisDeGravar(dia, false);
   };
+  window.mt36CkApagar = function(){ const dia = rasc.dia; gravar(dia, null); depoisDeGravar(dia, true); };
 
   // ---------- detalhe com mapa ----------
   let vista = 'frente';
@@ -54051,11 +54512,13 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
       let el = $id('mt36-rec-perf');
       const H14 = MT36R.historico(entrada(), 14);
       const barras = H14.map((h, i) => { const v = h.nota; const alt = v == null ? 4 : Math.max(4, v * 0.42);
-        return `<rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"${v == null ? '' : ` aria-label="${v}"`}/>`; }).join('');
+        const k = MT36R.chaveDia(h.dia), ck = checkins()[k];
+        return `<g class="mt36r-barra" onclick="mt36CheckIn('${k}')"><title>${esc(new Date(h.dia).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }))}: ${v == null ? 'sem estimativa' : v + '/100'}${ck ? ' · com check-in' : ''}</title><rect x="${i * 14}" y="0" width="14" height="48" fill="transparent"/><rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"/>${ck ? `<circle cx="${i * 14 + 7}" cy="${46 - alt - 4}" r="1.6" fill="var(--text-dim)"/>` : ''}</g>`; }).join('');
       const html = `<div class="mt36r-perf-cab"><div><small>Recuperação</small><b>${R.temDados ? R.nota + '/100 · ' + esc(R.faixa.rotulo) : 'Ainda sem estimativa'}</b></div>
           <button type="button" class="mt36r-link forte" onclick="mt36RecDetalhe()">Detalhes ›</button></div>
         <svg class="mt36r-hist" viewBox="0 0 196 48" preserveAspectRatio="none" role="img" aria-label="Recuperação nos últimos 14 dias">${barras}</svg>
-        <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>`;
+        <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>
+        <p class="mt36r-hist-dica">Toque em um dia para ver ou corrigir o check-in. O ponto marca os dias com check-in.</p>`;
       if(!el){
         el = document.createElement('div'); el.id = 'mt36-rec-perf'; el.className = 'card';
         const ref = $id('ev-card') || scr.querySelector('.wrap > .card, .wrap > section');
@@ -54064,6 +54527,7 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
       if(el.innerHTML !== html) el.innerHTML = html;
     }catch(e){ console.log('recuperação (progresso):', e); }
   }
+  window.mt36RecPerf = blocoProgresso;
   if(typeof mtGancho === 'function'){
     try{ mtGancho('renderPerf', { depois(){ setTimeout(blocoProgresso, 40); } }); }catch(e){}
     try{ mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(blocoProgresso, 120); } }); }catch(e){}
@@ -54097,6 +54561,19 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
 .mt36r-passo span{min-width:76px;text-align:center;font-size:20px;font-weight:800;color:var(--text-strong)}
 .mt36r-passo span.vazio{color:var(--text-mute)}
 .mt36r-dica{display:block;margin-top:6px;font-size:12px;color:var(--text-mute);line-height:1.45}
+.mt36r-dias{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:6px 0 4px;scrollbar-width:none}
+.mt36r-dias::-webkit-scrollbar{display:none}
+.mt36r-dias button{position:relative;flex:0 0 auto;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.mt36r-dias button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700;background:color-mix(in srgb,var(--primary) 16%,var(--surface))}
+.mt36r-dias button i{position:absolute;top:3px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--primary)}
+.mt36r-editando{border:1px solid color-mix(in srgb,var(--warn,#e0a63a) 55%,var(--border));background:color-mix(in srgb,var(--warn,#e0a63a) 10%,var(--surface));color:var(--text);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;margin:4px 0 8px}
+.mt36r-sono,.mt36r-linha2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.mt36r-linha2{margin-top:12px}
+.mt36r-sono .mt36r-passo,.mt36r-linha2 .mt36r-passo{gap:6px}
+.mt36r-sono .mt36r-passo button,.mt36r-linha2 .mt36r-passo button{flex:0 0 36px;width:36px;height:36px}
+.mt36r-sono .mt36r-passo span,.mt36r-linha2 .mt36r-passo span{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt36r-opc button.est{border-style:dashed;border-color:color-mix(in srgb,var(--primary) 60%,var(--border));color:var(--text-strong)}
+.mt36r-mini{background:none;border:0;padding:0 2px;color:var(--primary);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline}
 .mt36r-tog{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--text)}
 .mt36r-dcab{display:flex;align-items:center;gap:14px;margin:8px 0 4px}
 .mt36r-dcab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
@@ -54127,6 +54604,8 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
 .mt36r-dicas{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--text-dim)}
 .mt36r-aviso{font-size:11.5px;line-height:1.5;color:var(--text-mute);margin:14px 0 12px}
 #mt36-rec-perf{padding:14px 16px;order:1!important}
+.mt36r-barra{cursor:pointer}
+.mt36r-hist-dica{margin:6px 0 0;font-size:11.5px;color:var(--text-mute)}
 .mt36r-perf-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .mt36r-perf-cab small{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
 .mt36r-perf-cab b{display:block;font-size:16px;color:var(--text-strong)}
@@ -54542,13 +55021,26 @@ if(typeof window !== 'undefined') (function(){
         html += `<button type="button" class="${cls.join(' ')}" aria-label="${esc(aria)}" onclick="mt36CalDia(${ts})"><span>${d}</span><span class="c36-m">${marcas(D)}</span>${nota}</button>`;
       }
       html += '</div>';
-      html += `<div class="c36-resumo">${ativos ? `${ativos} ${ativos === 1 ? 'dia' : 'dias'} com atividade · ${Math.floor(minutos / 60)} h ${String(minutos % 60).padStart(2, '0')} min` : 'Nenhuma atividade neste mês' + (filtro !== 'todas' ? ' com este filtro' : '')}</div>`;
+      html += `<div class="c36-resumo">${ativos ? `${ativos} ${ativos === 1 ? 'dia' : 'dias'} com atividade · ${minutos >= 1 ? MTFmt.dur(minutos) : 'sem tempo registrado'}` : 'Nenhuma atividade neste mês' + (filtro !== 'todas' ? ' com este filtro' : '')}</div>`;
       html += `<div class="c36-leg"><span><i class="c36-f" style="--c:var(--lift)"></i>Musculação</span>${temRun ? '<span><i class="c36-f" style="--c:var(--run)"></i>Corrida</span>' : ''}<span><i class="c36-f" style="--c:var(--text-mute)"></i>Outras</span><span><i class="c36-f imp" style="--c:var(--text-dim)"></i>Importada</span><span><i class="c36-p previsto" style="--c:var(--text-dim)"></i>Planejado</span><span><i class="c36-p nao-registrado" style="--c:var(--text-dim)"></i>Não registrado</span></div>`;
       html += `<div id="c36-detalhe">${sel && new Date(sel).getMonth() === mes ? detalhe(sel, dias[sel]) : '<p class="c36-dica">Toque em um dia para ver o que foi feito e o que estava planejado.</p>'}</div>`;
       box.innerHTML = html;
+      cabecalho(box);
       const leg = box.nextElementSibling; if(leg && !leg.id && /Musculação/.test(leg.textContent)) leg.style.display = 'none';
     }catch(e){ console.log('calendário RC36:', e); }
   };
+  // RC 36.6: setas do mês discretas, alinhadas e iguais (antes: botões de texto ‹ › com tamanhos diferentes)
+  const SETA = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M14.5 6l-6 6 6 6' : 'M9.5 6l6 6-6 6'}"/></svg>`;
+  function cabecalho(box){
+    const cab = box.previousElementSibling; if(!cab || cab.dataset.c36) return;
+    const bts = [...cab.querySelectorAll('button')].filter(b => /calMove/.test(b.getAttribute('onclick') || ''));
+    if(bts.length !== 2) return;
+    cab.dataset.c36 = '1'; cab.classList.add('c36-cab'); cab.removeAttribute('style');
+    bts.forEach(b => { const d = /-1/.test(b.getAttribute('onclick')) ? -1 : 1;
+      b.className = 'c36-seta'; b.removeAttribute('style'); b.type = 'button';
+      b.setAttribute('aria-label', d < 0 ? 'Mês anterior' : 'Próximo mês'); b.innerHTML = SETA(d); });
+    const t = $id('cal-title'); if(t) t.classList.add('c36-titulo');
+  }
   function detalhe(ts, D){
     D = D || { feitos:[], planejados:[] };
     const d = new Date(ts);
@@ -54556,7 +55048,7 @@ if(typeof window !== 'undefined') (function(){
     const est = { feito:'feito', previsto:'previsto', hoje:'hoje', 'nao-registrado':'não registrado', pulado:'pulado' };
     const feitos = D.feitos.map(f => `<button type="button" class="c36-it" onclick="mt36CalAbrir('${f.mk}',${f.idx})">
         <i class="c36-f${f.imp ? ' imp' : ''}" style="--c:${COR[f.cat]}"></i><span><b>${esc(f.nome || NOME[f.cat])}</b>
-        <small>${[f.min ? Math.round(f.min) + ' min' : '', f.km ? String(Math.round(f.km * 10) / 10).replace('.', ',') + ' km' : '', f.imp ? 'importada do relógio' : 'registrada', f.extra ? 'fora do plano' : 'do plano'].filter(Boolean).join(' · ')}</small></span><em>›</em></button>`).join('');
+        <small>${[f.min >= 1 ? MTFmt.dur(f.min) : '', f.km ? MTFmt.km(f.km) : '', f.imp ? 'importada do relógio' : 'registrada', f.extra ? 'fora do plano' : 'do plano'].filter(Boolean).join(' · ')}</small></span><em>›</em></button>`).join('');
     const plan = D.planejados.map(p => `<div class="c36-it pl"><i class="c36-p ${p.estado}" style="--c:${COR[p.cat]}"></i><span><b>${esc(p.mk === 'lift' ? 'Treino ' + p.k : String(p.nome).split(' — ')[0])}</b><small>${NOME[p.cat]} · ${est[p.estado]}</small></span></div>`).join('');
     const nota = (state.dayNotes || {})[ts];
     return `<div class="c36-det"><b class="c36-det-t">${esc(tit)}</b>
@@ -54591,6 +55083,12 @@ if(typeof window !== 'undefined') (function(){
   if(!$id('c36-css')){
     const s = document.createElement('style'); s.id = 'c36-css';
     s.textContent = `
+.c36-cab{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:12px}
+.c36-cab .c36-titulo{flex:0 1 auto;min-width:9.5em;text-align:center;margin:0!important}
+.c36-seta{flex:0 0 32px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--text-dim);cursor:pointer;padding:0}
+.c36-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.c36-seta:active{background:var(--surface-2)}
+.c36-cab > :not(.c36-seta):not(.c36-titulo){margin-left:auto}
 .c36-filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .c36-filtros button{border:1px solid var(--border);background:transparent;color:var(--text-dim);border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
 .c36-filtros button.on{border-color:var(--primary);color:var(--text-strong);font-weight:700;background:color-mix(in srgb,var(--primary) 12%,transparent)}
@@ -54627,6 +55125,1240 @@ if(typeof window !== 'undefined') (function(){
 .c36-dica{font-size:12.5px;color:var(--text-dim);margin:6px 0 0;line-height:1.45}
 .c36-link{background:none;border:0;padding:8px 0 0;color:var(--primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 #sessions-chips .dc-n{font-weight:600;letter-spacing:0;opacity:.85}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.6 (parte A) — CABEÇALHO DO INÍCIO que cabe em qualquer tela.
+// Print real da 36.5 (412 px): "METATRE..." e "32° Ensol..." cortados, porque a linha
+// do topo tinha 6 peças (logo, nome, assistente, clima, sino, foto).
+// Reorganização (não só fonte menor):
+//  • o botão próprio do assistente saiu: a central é uma só (sino), parte C;
+//  • o clima desceu para junto da saudação, completo: ícone, temperatura, descrição
+//    e a dica ("☀ 32° Ensolarado · Muito quente, capriche na hidratação");
+//  • a linha do topo fica com logo, METATREINO inteiro, sino e foto. O nome nunca é
+//    cortado; se faltar espaço (texto do sistema muito grande), sai o subtítulo.
+// Com a capa de foto do mural nada muda (lá o clima já ia na frase).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const $id = id => document.getElementById(id);
+  function iconeClima(){
+    try{
+      const c = (typeof _cenaClima === 'function' && _cenaClima()) || 'limpo', noite = typeof _cenaHora === 'function' && _cenaHora() === 'noite';
+      const ico = c === 'tempestade' ? 'raio' : (c === 'chuva' || c === 'garoa') ? 'chuva' : c === 'nevoa' ? 'nevoa' : c === 'nublado' ? 'nuvem' : noite ? 'lua' : 'sol';
+      const curto = { tempestade:'Tempestade', chuva:'Chuva', garoa:'Garoa', neve:'Neve', nevoa:'Névoa', nublado:'Nublado' }[c] || (noite ? 'Céu limpo' : 'Ensolarado');
+      return { svg: (typeof CLIMA_ICO !== 'undefined' && CLIMA_ICO[ico]) || '', curto };
+    }catch(e){ return { svg:'', curto:'' }; }
+  }
+  function climaNaSaudacao(){
+    try{
+      const velho = $id('home-clima'); if(velho) velho.remove();
+      const goal = $id('home-goal'); if(!goal) return;
+      goal.querySelectorAll('.mt366-clima,.mt366-clima-br,.mt366-sep').forEach(e => e.remove());
+      const w = (typeof weatherData !== 'undefined') ? weatherData : null;
+      const visivel = typeof _climaSeloVisivel === 'function' ? _climaSeloVisivel() : true;
+      if(!w || w.temp == null || !visivel) return;
+      const I = iconeClima();
+      const t = Math.round(+w.temp);
+      const desc = (typeof wmoDesc === 'function' ? wmoDesc(w.code) : '') || I.curto;
+      const chip = document.createElement('span');
+      chip.className = 'mt366-clima';
+      chip.setAttribute('aria-label', 'Agora: ' + t + ' graus, ' + desc);
+      chip.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${I.svg}</svg><b>${t}°</b><span>${I.curto}</span>`;
+      // a linha do clima (dica) é o <span> depois do <br>; o selo entra no começo dela
+      const dica = [...goal.querySelectorAll(':scope > span')].find(s => s.previousElementSibling && s.previousElementSibling.tagName === 'BR');
+      if(dica){ dica.classList.add('mt366-dica'); dica.prepend(chip); chip.insertAdjacentHTML('afterend', '<i class="mt366-sep" aria-hidden="true"> · </i>'); }
+      else { const br = document.createElement('br'); br.className = 'mt366-clima-br'; goal.appendChild(br); goal.appendChild(chip); }
+    }catch(e){ console.log('cabeçalho (clima):', e); }
+  }
+  window.climaChip = climaNaSaudacao;
+  try{ climaChip = climaNaSaudacao; }catch(e){}
+  window.climaChipCabe = function(){};
+  try{ climaChipCabe = window.climaChipCabe; }catch(e){}
+  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ climaNaSaudacao(); } }); }catch(e){}
+
+  if(!$id('rc366-cab-css')){
+    const s = document.createElement('style'); s.id = 'rc366-cab-css';
+    s.textContent = `
+#home-brand-row{flex-wrap:nowrap;gap:10px;min-width:0}
+#home-brand-row > div:not(.brand-logo):not(.avatar):not(#home-clima){flex:1 1 auto;min-width:0}
+#home-brand-row .brand-name{white-space:nowrap;overflow:visible;text-overflow:clip}
+#home-brand-row .brand-tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#home-brand-row #mt353-sino,#home-brand-row .avatar{flex:0 0 auto}
+#home-clima,#mt36-assist-bt{display:none!important}
+.mt366-clima{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:-3px;color:var(--text-strong);opacity:1}
+.mt366-clima svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mt366-clima b{font-weight:800}
+.mt366-clima span{font-weight:600}
+.mt366-dica{opacity:.85!important}
+.mt366-sep{font-style:normal}
+@media (max-width:340px){#home-brand-row .brand-name{letter-spacing:.12em}}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.6 (parte B) — PERFIL, SEUS DADOS, PERSONALIZAR TELAS E TOM DE PELE
+// (prints reais da 36.5).
+// 1) Perfil × Comunidade: três caminhos levavam à MESMA tela (ícone de pessoas no
+//    topo, "publicações" e o botão "Comunidade"). Agora:
+//      • um bloco só da comunidade: "Comunidade · @usuário ›" (abre o feed / perfil
+//        social) com os números logo abaixo;
+//      • seguidores e seguindo abrem Pessoas já na lista certa;
+//      • o ícone duplicado do topo saiu; as solicitações pendentes aparecem no
+//        próprio bloco ("2 solicitações"), que leva direto a elas;
+//      • o segundo botão vira uma ação que não existia aqui: "Compartilhar atividade".
+// 2) Seus dados: cada linha com ícone, nome, descrição curta e seta (as duas
+//    primeiras apareciam só com ícone: o nome virava ícone; corrigido na fonte rc30-d).
+// 3) Personalizar Início e Progresso com três modos distintos:
+//      Padrão = configuração recomendada do app (enxuta, ordem original);
+//      Tudo = todos os blocos disponíveis, ordem original;
+//      Personalizado = a sua escolha, bloco a bloco e na sua ordem — guardada à
+//        parte: trocar para Padrão ou Tudo e voltar para Personalizado devolve
+//        exatamente o que você tinha montado. Premium respeitado: no Básico,
+//        Personalizado aparece com cadeado e explica o porquê.
+// 4) Tom de pele: as amostras viravam o ícone de halter (o conversor de emoji em
+//    ícone pegava o 💪). Agora cada opção mostra 💪 🏃 👋 no próprio tom, a troca
+//    vale na hora (sem recarregar o app) e o tom chega a todos os emojis que aceitam
+//    tom; objetos (🏆 🔥 💧 halter) nunca mudam.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
+  const svg = (k, cls) => (typeof _pfSvg === 'function' ? _pfSvg(k, cls) : '');
+
+  // ===================== 1) Perfil × Comunidade =====================
+  window.pfIrPessoas = async function(sec){
+    try{ await socAbrir('pessoas'); }catch(e){ return; }
+    setTimeout(() => {
+      try{
+        const h = [...document.querySelectorAll('#com-corpo .soc-sec')].find(x => new RegExp('^' + (sec === 'seguidores' ? 'Seguidores' : 'Seguindo')).test(x.textContent.trim()));
+        if(h) h.scrollIntoView({ block:'start', behavior:'smooth' });
+      }catch(e){}
+    }, 80);
+  };
+  const _pfRenderSocialOrig = window.pfRenderSocial;
+  async function pfRenderSocial366(forcar){
+    const box = $id('pf-social'); if(!box) return;
+    try{ const bt = $id('pf-bt-com'); if(bt) bt.remove(); }catch(e){}
+    if(typeof socCarregar !== 'function'){ box.innerHTML = ''; return; }
+    const pr = await socCarregar(forcar);
+    if(MTC.desativado || !pr){
+      box.innerHTML = `<button type="button" class="pf-convite" onclick="socAbrir('feed')">${svg('gente')}<span><b>Comunidade</b><small>${MTC.desativado ? 'ainda não ativada no servidor' : 'siga família e amigos · você escolhe o que compartilhar'}</small></span>${svg('seta')}</button>
+        <div class="pf-bts pf-bts-1"><button type="button" class="btn btn-ghost" onclick="openModal('edit-profile')">Editar perfil</button></div>`;
+      return;
+    }
+    let L = MTC._listas; try{ L = await socListas(forcar); }catch(e){}
+    L = L || { meus:0, seguidores:[], seguindo:[], pend:[] };
+    const num = (n, l, fn, aria) => `<button type="button" class="pf-num" onclick="${fn}" aria-label="${esc(aria)}"><b>${n}</b><small>${l}</small></button>`;
+    const pend = (L.pend || []).length;
+    box.innerHTML = `<div class="pf366-com">
+        <button type="button" class="pf366-com-cab" onclick="socAbrir('feed')" aria-label="Abrir a comunidade (feed e seu perfil social)">
+          ${svg('gente')}<span><b>Comunidade</b><small>@${esc(pr.usuario)}${pr.privado ? ' · perfil privado' : ' · perfil público'}</small></span>${svg('seta')}</button>
+        ${pend ? `<button type="button" class="pf366-pend" onclick="socAbrir('pedidos')">${pend} ${pend === 1 ? 'solicitação para seguir você' : 'solicitações para seguir você'} ›</button>` : ''}
+        <div class="pf-nums">${num(L.meus, L.meus === 1 ? 'publicação' : 'publicações', "socAbrir('feed')", 'Publicações: abrir o feed')}${num(L.seguidores.length, L.seguidores.length === 1 ? 'seguidor' : 'seguidores', "pfIrPessoas('seguidores')", 'Ver seguidores')}${num(L.seguindo.length, 'seguindo', "pfIrPessoas('seguindo')", 'Ver quem você segue')}</div>
+      </div>
+      <div class="pf-bts"><button type="button" class="btn btn-ghost" onclick="openModal('edit-profile')">Editar perfil</button><button type="button" class="btn btn-ghost" onclick="typeof socUiEscolherAtividade==='function'?socUiEscolherAtividade():socAbrir('feed')">Compartilhar atividade</button></div>`;
+  }
+  if(typeof _pfRenderSocialOrig === 'function' || typeof pfRenderSocial === 'function'){
+    window.pfRenderSocial = pfRenderSocial366;
+    try{ pfRenderSocial = pfRenderSocial366; }catch(e){}
+  }
+
+  // ===================== 2) Seus dados =====================
+  const DADOS = [
+    ['[onclick="arqRelatorio()"]', 'Relatório em PDF', 'Gráficos e números do seu histórico, para guardar ou mostrar.'],
+    ['#pf-pdf-plano', 'Plano de treino em PDF', 'A sua ficha atual, para imprimir ou levar para a academia.'],
+    ['[onclick="arqSeusDados()"]', 'Espaço e arquivo dos dados', 'Quanto a sua conta ocupa e o arquivo com todos os seus registros.'],
+    ['[onclick="openSincronizacao()"]', 'Sincronização entre aparelhos', 'Mantém celular, tablet e computador com os mesmos dados.'],
+    ['[onclick*="\'backup\'"]', 'Backup e restauração', 'Cópia de segurança e volta para uma cópia anterior.']
+  ];
+  function dadosLinhas(){
+    try{
+      const L = $id('cfg-l-dados'); if(!L) return;
+      DADOS.forEach(([sel, tit, desc]) => {
+        const r = [...L.querySelectorAll(':scope > ' + sel)][0]; if(!r) return;
+        // nome: o primeiro <span> com letras que não é o valor da direita
+        let nome = r.querySelector('.mt366-nome');
+        if(!nome){
+          nome = [...r.children].find(e => e.tagName === 'SPAN' && /[A-Za-zÀ-ÿ]/.test(e.textContent) && !(e.id || '').endsWith('-val') && !(e.getAttribute('style') || '').includes('margin-left:auto') && !e.classList.contains('pl-mini'));
+          if(!nome){ nome = document.createElement('span'); const ico = r.querySelector('svg, .ico'); if(ico) ico.after(nome); else r.prepend(nome); }
+          nome.classList.add('mt366-nome');
+        }
+        const html = `<b>${esc(tit)}</b><small>${esc(desc)}</small>`;
+        if(nome.innerHTML !== html) nome.innerHTML = html;
+        // indicador de navegação: toda linha tem a seta
+        const temSeta = /›\s*$/.test(r.textContent.trim());
+        if(!temSeta && !r.querySelector('.mt366-seta')) r.insertAdjacentHTML('beforeend', '<span class="mt366-seta" aria-hidden="true">›</span>');
+        r.setAttribute('role', 'button'); r.setAttribute('tabindex', '0');
+        if(!r.dataset.mt366Tecla){ r.dataset.mt366Tecla = '1'; r.addEventListener('keydown', ev => { if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); r.click(); } }); }
+      });
+    }catch(e){ console.log('seus dados (linhas):', e); }
+  }
+  window.mt366DadosLinhas = dadosLinhas;
+  if(typeof mtGancho === 'function'){
+    try{ mtGancho('renderProfile', { depois(){ setTimeout(dadosLinhas, 0); setTimeout(dadosLinhas, 450); } }); }catch(e){}
+    try{ mtGancho('cfgIr', { depois(k){ if(k === 'dados') setTimeout(dadosLinhas, 0); } }); }catch(e){}
+  }
+
+  // ===================== 3) Personalizar: Padrão × Tudo × Personalizado =====================
+  const premium = () => { try{ return !(typeof _planoConhecido === 'function' && _planoConhecido()) || (typeof mtTem === 'function' && mtTem('inicioCompleto')); }catch(e){ return true; } };
+  const TXT = {
+    inicio:{ padrao:'o essencial do dia a dia, na ordem original', tudo:'todos os blocos disponíveis, na ordem original', pers:'a sua escolha, bloco a bloco e na sua ordem' },
+    perf:{ padrao:'resumo, peso e corpo, mapa, evolução, calendário, recordes e metas', tudo:'todos os blocos, incluindo constância e distribuição', pers:'a sua escolha, bloco a bloco e na sua ordem' }
+  };
+  function modosHtml(tela, atual, fn, temSalvo){
+    const pr = premium();
+    const b = (m, t, d, extra) => `<button type="button" class="pl-op mt366-modo ${atual === m ? 'on' : ''}" aria-pressed="${atual === m}" onclick="${fn}('${m}')"><b>${t}${extra || ''}</b><small>${d}</small></button>`;
+    const persDesc = !pr ? 'Recurso Premium: escolher bloco a bloco e mudar a ordem.' : atual === 'personalizado' ? TXT[tela].pers + '. Mexa nos blocos abaixo.' : temSalvo ? 'Volta exatamente ao que você montou.' : 'Comece daqui e mexa nos blocos abaixo.';
+    return `<div class="mt366-modos" role="group" aria-label="Modo da tela">${b('padrao', 'Padrão', 'Recomendado: ' + TXT[tela].padrao + '.')}${b('tudo', 'Tudo', TXT[tela].tudo[0].toUpperCase() + TXT[tela].tudo.slice(1) + '.')}${b('personalizado', 'Personalizado', persDesc, pr ? '' : ' <span class="mt366-pl">Premium</span>')}</div>`;
+  }
+
+  // ---- Início ----
+  const presetInicio = () => { try{ return MT33.presetAtual(state, (typeof INICIO_BLOCOS !== 'undefined' ? INICIO_BLOCOS : []).map(b => b.k)); }catch(e){ return 'personalizado'; } };
+  const aplicarRC33 = window.mt33AplicarPreset;
+  function guardaPersonalInicio(){
+    state.inicioPersonal = { ocultos:(Array.isArray(state.inicioOcultos) ? state.inicioOcultos.slice() : []),
+      ordem: Array.isArray(state.inicioOrdem) ? state.inicioOrdem.slice() : null, ordemInd: Array.isArray(state.inicioOrdemInd) ? state.inicioOrdemInd.slice() : null, em: Date.now() };
+  }
+  function reabreInicio(){ const mi = $id('modal-inner'); const sc = mi ? mi.scrollTop : 0; try{ window.openPersonalizarInicio(); }catch(e){} if(mi) mi.scrollTop = sc; }
+  window.mt366ModoInicio = function(m){
+    const atual = presetInicio();
+    if(m === 'personalizado' && !premium()){ try{ mtPremiumAviso('inicioCompleto'); }catch(e){} return; }
+    if(atual === 'personalizado' && m !== 'personalizado') guardaPersonalInicio();
+    if(m === 'personalizado'){
+      const p = state.inicioPersonal;
+      state.inicioPreset = 'personalizado';
+      if(p){ state.inicioOcultos = (p.ocultos || []).slice(); state.inicioOrdem = p.ordem ? p.ordem.slice() : null; state.inicioOrdemInd = p.ordemInd ? p.ordemInd.slice() : null; }
+      try{ saveData(); }catch(e){}
+      try{ if(typeof aplicaInicio === 'function') aplicaInicio(); }catch(e){}
+      try{ toast(p ? 'Tela inicial: a sua personalização voltou.' : 'Personalizado: mexa nos blocos abaixo.'); }catch(e){}
+    } else {
+      state.inicioOrdem = null; state.inicioOrdemInd = null;   // Padrão e Tudo usam a ordem original
+      if(typeof aplicarRC33 === 'function') aplicarRC33(m);
+    }
+    reabreInicio();
+  };
+  window.mt33AplicarPreset = function(m){ return window.mt366ModoInicio(m); };
+  function modosInicio(){
+    try{
+      const mi = $id('modal-inner'); if(!mi) return;
+      const html = modosHtml('inicio', presetInicio(), 'mt366ModoInicio', !!state.inicioPersonal);
+      const ja = mi.querySelector('.mt366-modos-box');
+      if(ja){ if(ja.innerHTML !== html) ja.innerHTML = html; return; }
+      const box = mi.querySelector('.mt33-presets') || mi.querySelector('.pi-presets'); if(!box) return;
+      const novo = document.createElement('div'); novo.className = 'mt366-modos-box';
+      novo.innerHTML = html;
+      box.replaceWith(novo);
+    }catch(e){ console.log('personalizar início:', e); }
+  }
+  if(typeof mtGancho === 'function') try{ mtGancho('openPersonalizarInicio', { depois(){ modosInicio(); } }); }catch(e){}
+  // qualquer mudança feita à mão (interruptor ou ordem) redesenha os modos: a seleção vira "Personalizado" na hora
+  try{
+    const _pa = window.piAlterar;
+    if(typeof _pa === 'function') window.piAlterar = function(){ const r = _pa.apply(this, arguments); setTimeout(modosInicio, 0); return r; };
+  }catch(e){}
+
+  // ---- Progresso ----
+  const PERF_REC = ['resumo', 'corpo', 'anatomia', 'evolucao', 'corrida', 'calendario', 'recordes', 'metas'];
+  function cfgP(){ try{ return _pfCfg(); }catch(e){ return {}; } }
+  function modoPerf(c){
+    c = c || cfgP();
+    if(c.modo === 'padrao' || c.modo === 'tudo' || c.modo === 'personalizado') return c.modo;
+    // contas de antes da 36.6: nada mudado = Tudo (é o que já viam); "Só o essencial" = Padrão; mexeu = Personalizado
+    if(c.basico === 'essencial') return 'padrao';
+    if((Array.isArray(c.ocultos) && c.ocultos.length) || Array.isArray(c.ordem)) return 'personalizado';
+    return 'tudo';
+  }
+  const TODOS_PERF = () => (typeof PERF_PADRAO !== 'undefined' ? PERF_PADRAO : []);
+  window.perfOcultos = function(){
+    if(typeof state === 'undefined' || !state) return [];
+    const c = cfgP(), m = modoPerf(c);
+    if(m === 'tudo') return [];
+    if(m === 'padrao' || !premium()) return m === 'personalizado' && !premium() ? TODOS_PERF().filter(k => !PERF_REC.includes(k)) : TODOS_PERF().filter(k => !PERF_REC.includes(k));
+    return Array.isArray(c.ocultos) ? c.ocultos.filter(k => TODOS_PERF().includes(k)) : [];
+  };
+  window.perfOrdem = function(){
+    const c = cfgP();
+    const o = (modoPerf(c) === 'personalizado' && premium() && Array.isArray(c.ordem)) ? c.ordem.filter(k => TODOS_PERF().includes(k)) : [];
+    TODOS_PERF().forEach(k => { if(!o.includes(k)) o.push(k); });
+    return o;
+  };
+  try{ perfOcultos = window.perfOcultos; perfOrdem = window.perfOrdem; }catch(e){}
+  function viraPersonalizadoPerf(){
+    const c = cfgP(); if(modoPerf(c) === 'personalizado') return;
+    // começa do que está na tela agora
+    c.ocultos = window.perfOcultos(); c.ordem = window.perfOrdem(); c.modo = 'personalizado';
+  }
+  function reabrePerf(){ const mi = $id('modal-inner'); const sc = mi ? mi.scrollTop : 0; try{ window.openPersonalizarProgresso(); }catch(e){} if(mi) mi.scrollTop = sc; }
+  window.mt366ModoPerf = function(m){
+    const c = cfgP();
+    if(m === 'personalizado' && !premium()){ try{ mtPremiumAviso('inicioCompleto'); }catch(e){} return; }
+    if(m === 'personalizado'){
+      const p = c.personal;
+      c.modo = 'personalizado';
+      if(p){ c.ocultos = (p.ocultos || []).slice(); c.ordem = p.ordem ? p.ordem.slice() : null; }
+      else { c.ocultos = c.ocultos || []; }
+    } else {
+      if(modoPerf(c) === 'personalizado') c.personal = { ocultos:(c.ocultos || []).slice(), ordem: Array.isArray(c.ordem) ? c.ordem.slice() : null, em: Date.now() };
+      c.modo = m; c.basico = m === 'padrao' ? 'essencial' : 'completo';
+    }
+    try{ saveData(); }catch(e){}
+    try{ perfAplica(); }catch(e){}
+    try{ toast(m === 'padrao' ? 'Progresso no Padrão.' : m === 'tudo' ? 'Progresso com todos os blocos.' : c.personal ? 'Progresso: a sua personalização voltou.' : 'Personalizado: mexa nos blocos abaixo.'); }catch(e){}
+    reabrePerf();
+  };
+  // as funções antigas viram os modos novos
+  window.pfPreset = function(p){ window.mt366ModoPerf(p === 'essencial' ? 'padrao' : 'tudo'); };
+  window.pfBasico = function(k){ window.mt366ModoPerf(k === 'essencial' ? 'padrao' : 'tudo'); };
+  window.pfPadrao = function(){ window.mt366ModoPerf('padrao'); };
+  try{ pfPreset = window.pfPreset; pfBasico = window.pfBasico; pfPadrao = window.pfPadrao; }catch(e){}
+  try{
+    const _pfAlt = window.pfAlterar;
+    window.pfAlterar = function(el){
+      if(!premium()){ try{ mtPremiumAviso('inicioCompleto'); }catch(e){} el.checked = !el.checked; return; }
+      viraPersonalizadoPerf();
+      const r = _pfAlt.apply(this, arguments);
+      setTimeout(modosPerf, 0);
+      return r;
+    };
+    try{ pfAlterar = window.pfAlterar; }catch(e){}
+  }catch(e){}
+  try{
+    const _pso = window._piSalvaOrdem;
+    window._piSalvaOrdem = function(lista){
+      if(lista && lista.dataset.grupo === 'perf'){ viraPersonalizadoPerf(); const r = _pso.apply(this, arguments); setTimeout(modosPerf, 0); return r; }
+      const r = _pso.apply(this, arguments); setTimeout(modosInicio, 0); return r;
+    };
+  }catch(e){}
+  function modosPerf(){
+    try{
+      const mi = $id('modal-inner'); if(!mi || !/Personalizar progresso/.test((mi.querySelector('h3') || {}).textContent || '')) return;
+      const html = modosHtml('perf', modoPerf(), 'mt366ModoPerf', !!cfgP().personal);
+      let box = mi.querySelector('.mt366-modos-box');
+      if(!box){
+        const alvo = mi.querySelector('.pi-presets') || mi.querySelector('.pl-opcoes'); if(!alvo) return;
+        box = document.createElement('div'); box.className = 'mt366-modos-box'; alvo.replaceWith(box);
+      }
+      box.innerHTML = html;
+      // "Voltar ao padrão" duplicava o modo Padrão
+      [...mi.querySelectorAll('button')].filter(b => /pfPadrao\(\)/.test(b.getAttribute('onclick') || '')).forEach(b => b.remove());
+      // a lista de blocos (Premium) mostra o modo atual; mexer nela vira Personalizado
+      const lista = $id('perf-lista');
+      if(lista){
+        const oc = window.perfOcultos();
+        lista.querySelectorAll('.pi-sw').forEach(i => { i.checked = !oc.includes(i.dataset.k); });
+      }
+    }catch(e){ console.log('personalizar progresso:', e); }
+  }
+  if(typeof mtGancho === 'function') try{ mtGancho('openPersonalizarProgresso', { depois(){ modosPerf(); } }); }catch(e){}
+
+  // ===================== 4) Tom de pele =====================
+  const modDe = id => { try{ return (EMOJI_TONES.find(x => x.id === id) || EMOJI_TONES[0]).mod; }catch(e){ return ''; } };
+  function garanteObservador(){
+    try{
+      if(window.__tomObs) return;
+      let agendado = false;
+      const obs = new MutationObserver(() => { if(agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; try{ obs.disconnect(); window.aplicaTomEmoji(document.body); }finally{ obs.observe(document.body, { childList:true, subtree:true, characterData:true }); } }); });
+      obs.observe(document.body, { childList:true, subtree:true, characterData:true });
+      window.__tomObs = obs;
+    }catch(e){}
+  }
+  function garanteCanvas(){
+    try{
+      const C = CanvasRenderingContext2D.prototype; if(C.__tomEmoji) return;
+      C.__tomEmoji = 'dinamico';
+      ['fillText', 'strokeText', 'measureText'].forEach(fn => { const o = C[fn]; C[fn] = function(t, ...a){ return o.call(this, typeof t === 'string' ? _aplicaTomTexto(t, modDe(_emojiTone)) : t, ...a); }; });
+    }catch(e){}
+  }
+  window.setEmojiTone = function(id){
+    id = String(id || '');
+    try{ localStorage.setItem('metatreino_emojitone', id); }catch(e){}
+    try{ _emojiTone = id; }catch(e){}
+    garanteCanvas(); garanteObservador();
+    try{ window.aplicaTomEmoji(document.body); }catch(e){}
+    // a tela de escolha é redesenhada já com a opção nova marcada
+    try{ const mi = $id('modal-inner'); if(mi && mi.querySelector('.tom-grade')){ const sc = mi.scrollTop; openEstiloIconesB40(); mi.scrollTop = sc; } }catch(e){}
+    try{ const t = EMOJI_TONES.find(x => x.id === id); toast('Tom de pele: ' + (t ? t.nome.replace(' (amarelo)', '') : 'Padrão') + '. Já vale no app todo.'); }catch(e){}
+  };
+  try{ setEmojiTone = window.setEmojiTone; }catch(e){}
+  function amostras(){
+    try{
+      const g = document.querySelector('#modal-inner .tom-grade'); if(!g) return;
+      g.querySelectorAll('.tom-op').forEach((b, i) => {
+        const t = EMOJI_TONES[i]; if(!t) return;
+        const e = b.querySelector('.tom-emo'); if(!e) return;
+        const html = ['💪', '🏃', '👋'].map(x => x + t.mod).join('');
+        e.setAttribute('data-manter-emoji', ''); e.setAttribute('data-tom-fixo', '');
+        if(e.textContent !== html) e.textContent = html;
+        e.setAttribute('aria-hidden', 'true');
+      });
+      const p = g.previousElementSibling;
+      if(p && /emojis de pessoas e mãos/.test(p.textContent) && !p.dataset.mt366){ p.dataset.mt366 = '1'; p.textContent = 'Muda os emojis de pessoas e mãos em todo o app. Objetos, como troféu, fogo e halter, não mudam. Vale neste aparelho.'; }
+    }catch(e){}
+  }
+  try{ const _oe = window.openEstiloIconesB40 || openEstiloIconesB40; window.openEstiloIconesB40 = function(){ const r = _oe.apply(this, arguments); amostras(); return r; }; try{ openEstiloIconesB40 = window.openEstiloIconesB40; openEstiloIcones = window.openEstiloIconesB40; }catch(e){} }catch(e){}
+
+  if(!$id('rc366-b-css')){
+    const s = document.createElement('style'); s.id = 'rc366-b-css';
+    s.textContent = `
+#pf-bt-com{display:none!important}
+.pf366-com{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:4px 6px 2px;margin:8px 0 10px}
+.pf366-com-cab{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:10px 8px 6px;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.pf366-com-cab>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.pf366-com-cab b{font-size:15px;color:var(--text-strong)}.pf366-com-cab small{font-size:12.5px;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf366-com-cab>.pf-ic:first-child{color:var(--primary)}
+.pf366-pend{display:block;margin:0 8px 4px;background:color-mix(in srgb,var(--primary) 12%,transparent);border:0;border-radius:10px;padding:6px 10px;color:var(--text-strong);font:inherit;font-size:12.5px;font-weight:600;text-align:left;cursor:pointer;width:calc(100% - 16px)}
+.pf366-com .pf-nums{margin:2px 0 4px;border-top:1px solid var(--border);padding-top:4px}
+#cfg-l-dados > .list-row{align-items:center}
+#cfg-l-dados .mt366-nome{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+#cfg-l-dados .mt366-nome b{font-size:15px;font-weight:600;color:var(--text)}
+#cfg-l-dados .mt366-nome small{font-size:12px;font-weight:500;color:var(--text-mute);line-height:1.35}
+#cfg-l-dados > .list-row > span[style*="margin-left:auto"],#cfg-l-dados > .list-row > [id$="-val"]{flex:0 0 auto;max-width:42%;text-align:right;white-space:normal}
+#cfg-l-dados .mt366-seta{margin-left:auto;color:var(--text-mute);font-size:18px;line-height:1}
+.mt366-modos{display:grid;gap:8px;margin:4px 0 12px}
+.mt366-modo{text-align:left}
+.mt366-modo b{display:flex;align-items:center;gap:8px}
+.mt366-pl{font-size:10.5px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:color-mix(in srgb,var(--primary) 18%,transparent);color:var(--primary)}
+.tom-op .tom-emo{font-size:19px!important;letter-spacing:1px;white-space:nowrap}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.7 (parte A) — IA COM A CHAVE DO ALUNO: cliente, resumo e consentimento
+// O app nunca guarda nem lê a chave de volta. Ele conversa com o servidor da
+// Etapa B (pasta servidor-ia, Cloudflare Workers) mandando só o login do
+// Firebase. A chave digitada vai uma vez, no "Testar e conectar", e o campo é
+// limpo em seguida. Aqui não há chave em localStorage, sessionStorage,
+// IndexedDB, estado do app, Firestore ou console.
+//
+//  • MTIA.api(...)         chamada ao servidor (login, tempo-limite, erros em português)
+//  • MTIA.estado           o que o servidor diz (provedor, modelo, permissões, limites,
+//                          consumo); em memória. No aparelho fica só um "pronto" sem
+//                          segredo nenhum, para a aba Conversar aparecer sem esperar a rede.
+//  • mtIaContexto(cartao)  o RESUMO que o MetaTreino prepara (a IA explica, não recalcula):
+//                          só os assuntos autorizados, sem e-mail, nome ou comunidade.
+//  • consentimento         antes do primeiro envio e sempre que um assunto novo é
+//                          autorizado, o aluno vê o que vai sair e autoriza.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  // Endereço do servidor publicado (não é segredo). Fica vazio até a publicação: sem ele, a tela
+  // de IA explica que o recurso ainda não está disponível e nada é enviado a lugar nenhum.
+  const SERVIDOR_PADRAO = '';
+  const DIA = 864e5;
+  const ASSUNTOS = [
+    ['musculacao', 'Musculação', 'Treinos, exercícios, séries e cargas das últimas 4 semanas'],
+    ['corrida', 'Corrida, caminhada e ciclismo', 'Atividades, distâncias, tempos e ritmos das últimas 4 semanas'],
+    ['recuperacao', 'Recuperação e sono', 'Nota de recuperação, músculos em recuperação e check-ins dos últimos 7 dias'],
+    ['planejamento', 'Planejamento e evolução', 'Plano da semana, frequência e objetivo']
+  ];
+  const PROVEDORES_LOCAIS = [
+    { id:'gemini', nome:'Gemini', empresa:'Google', nivelGratuito:true, tutorial:{ url:'https://aistudio.google.com/app/apikey', passos:[
+      'Entre no Google AI Studio com a sua conta Google.', 'Toque em "Criar chave de API" (Create API key).', 'Escolha um projeto, novo ou existente.',
+      'Copie a chave e cole aqui. O nível gratuito costuma bastar para conversar sobre os treinos.'] } },
+    { id:'openai', nome:'OpenAI', empresa:'OpenAI (GPT)', nivelGratuito:false, tutorial:{ url:'https://platform.openai.com/api-keys', passos:[
+      'Entre em platform.openai.com com a sua conta (não é a mesma coisa que a assinatura do ChatGPT).', 'Em Billing, adicione crédito: a API da OpenAI é paga por uso.',
+      'Abra API keys e toque em "Create new secret key".', 'Copie a chave (começa com "sk-") e cole aqui. Ela só aparece uma vez lá.'] } },
+    { id:'anthropic', nome:'Claude', empresa:'Anthropic', nivelGratuito:false, tutorial:{ url:'https://console.anthropic.com/settings/keys', passos:[
+      'Entre em console.anthropic.com (não é a mesma coisa que a assinatura Claude Pro).', 'Em Billing, adicione crédito: a API é paga por uso.',
+      'Abra API Keys e toque em "Create Key".', 'Copie a chave (começa com "sk-ant-") e cole aqui.'] } },
+    { id:'deepseek', nome:'DeepSeek', empresa:'DeepSeek', nivelGratuito:false, tutorial:{ url:'https://platform.deepseek.com/api_keys', passos:[
+      'Entre em platform.deepseek.com e crie a sua conta.', 'Em Top up, adicione crédito: a API é paga por uso.',
+      'Abra API keys e toque em "Create new API key".', 'Copie a chave (começa com "sk-") e cole aqui.'] } }
+  ];
+  const MENSAGENS = {
+    sem_servidor: 'A conexão com IA ainda não está disponível nesta versão do app.',
+    offline: 'Sem internet agora. O Meta Assistente local continua funcionando normalmente.',
+    sem_conexao: 'Não foi possível falar com o servidor da IA. Confira a internet e tente de novo.',
+    sem_login: 'Entre na sua conta para usar a IA.',
+    tempo: 'O servidor demorou demais para responder. Tente de novo.'
+  };
+
+  function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
+  function servidor(){
+    let s = '';
+    try{ s = window.MT_IA_SERVIDOR || localStorage.getItem('mt_ia_servidor') || ''; }catch(e){}
+    s = String(s || SERVIDOR_PADRAO || '').trim().replace(/\/+$/, '');
+    return /^https?:\/\//.test(s) ? s : '';
+  }
+  function erroApp(codigo, mensagem, status){ const e = new Error(mensagem || MENSAGENS[codigo] || codigo); e.codigo = codigo; e.status = status || 0; return e; }
+
+  async function api(metodo, caminho, corpo, ms){
+    const base = servidor();
+    if(!base) throw erroApp('sem_servidor');
+    if(typeof navigator !== 'undefined' && navigator.onLine === false) throw erroApp('offline');
+    let token = '';
+    try{ const u = firebase.auth().currentUser; if(u) token = await u.getIdToken(); }catch(e){}
+    if(!token) throw erroApp('sem_login');
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms || 60000);
+    let r;
+    try{
+      r = await fetch(base + caminho, { method: metodo, signal: ctl.signal, cache:'no-store', credentials:'omit',
+        headers: Object.assign({ 'authorization': 'Bearer ' + token }, corpo !== undefined ? { 'content-type': 'application/json' } : {}),
+        body: corpo !== undefined ? JSON.stringify(corpo) : undefined });
+    }catch(e){ throw erroApp(e && e.name === 'AbortError' ? 'tempo' : (navigator.onLine === false ? 'offline' : 'sem_conexao')); }
+    finally{ clearTimeout(t); }
+    let j = null;
+    try{ j = await r.json(); }catch(e){ j = null; }
+    if(!r.ok || !j || j.ok === false) throw erroApp((j && j.codigo) || 'sem_conexao', (j && j.mensagem) || MENSAGENS.sem_conexao, r.status);
+    return j;
+  }
+
+  // ---------- estado (memória) + "pronto" sem segredo no aparelho ----------
+  const MTIA = { estado: null, carregando: false, erro: null, provedores: PROVEDORES_LOCAIS, ASSUNTOS, api, servidor };
+  const chavePronto = () => 'mt_ia_pronto:' + uid();
+  function guardaPronto(e){
+    try{
+      if(e && e.conectado) localStorage.setItem(chavePronto(), JSON.stringify({ provedor: e.provedor, modelo: e.modelo, em: Date.now() }));
+      else localStorage.removeItem(chavePronto());
+    }catch(x){}
+  }
+  function prontoLocal(){ try{ return JSON.parse(localStorage.getItem(chavePronto()) || 'null'); }catch(e){ return null; } }
+  MTIA.aplicarEstado = function(e){
+    // o servidor nunca manda a chave; por garantia, nada que pareça chave entra no estado do app
+    const limpo = Object.assign({}, e); delete limpo.caixa; delete limpo.chave;
+    MTIA.estado = limpo; MTIA.erro = null; guardaPronto(limpo);
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(x){}
+    return limpo;
+  };
+  MTIA.carregar = async function(){
+    if(!servidor() || !uid()) return null;
+    MTIA.carregando = true;
+    try{ const r = await api('GET', '/ia/estado', undefined, 20000); return MTIA.aplicarEstado(r); }
+    catch(e){
+      MTIA.erro = e;
+      // login recusado ou conta sem chave no servidor: a aba some; sem internet: fica como estava
+      if(e.codigo === 'sem_chave' || e.status === 401) guardaPronto(null);
+      return null;
+    }finally{ MTIA.carregando = false; }
+  };
+  MTIA.provedor = id => (MTIA.provedores.find(p => p.id === id) || PROVEDORES_LOCAIS.find(p => p.id === id) || null);
+  MTIA.carregarCatalogo = async function(){
+    if(!servidor()) return;
+    try{
+      const r = await fetch(servidor() + '/ia/provedores', { cache:'no-store', credentials:'omit' }).then(x => x.json());
+      if(r && Array.isArray(r.provedores) && r.provedores.length) MTIA.provedores = r.provedores;
+    }catch(e){}
+  };
+  window.MTIA = MTIA;
+  // a aba Conversar só existe com uma conexão válida e ativa
+  window.mt367IaPronta = function(){
+    if(!servidor() || !uid()) return false;
+    if(MTIA.estado) return !!MTIA.estado.conectado;
+    return !!prontoLocal();
+  };
+
+  // ---------- resumo que o MetaTreino prepara para a IA ----------
+  const dia0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const dataISO = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const DSEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  const num = (v, c) => (typeof MTFmt !== 'undefined' ? MTFmt.num(v, c) : String(Math.round(v)));
+  const dur = m => (typeof MTFmt !== 'undefined' ? MTFmt.dur(m) : Math.round(m) + ' min');
+  function hist(mk){ try{ return ((state.modules[mk] || {}).history || []).filter(h => h && h.id !== 'ma' && +h.at > 0); }catch(e){ return []; } }
+  function musculacao(){
+    const H = hist('lift'), desde = Date.now() - 28 * DIA;
+    const rec = H.filter(h => +h.at >= desde);
+    if(!H.length) return { semRegistros: true };
+    const porEx = {};
+    rec.forEach(h => (h.exercisesDone || []).forEach(x => {
+      if(!x || !x.name) return;
+      const o = porEx[x.name] = porEx[x.name] || { nome: x.name, grupo: x.part || '', sessoes: 0, melhores: [] };
+      o.sessoes++; if(x.best) o.melhores.push(String(x.best));
+    }));
+    const exercicios = Object.values(porEx).sort((a, b) => b.sessoes - a.sessoes).slice(0, 12)
+      .map(o => ({ nome: o.nome, grupo: o.grupo, sessoes: o.sessoes, primeiraMelhorSerie: o.melhores[0] || '', ultimaMelhorSerie: o.melhores[o.melhores.length - 1] || '' }));
+    const ult = H.slice().sort((a, b) => b.at - a.at)[0];
+    const out = {
+      ultimas4Semanas: { sessoes: rec.length, tempoTotal: dur(rec.reduce((s, h) => s + (+h.duration || 0), 0)), esforcoMedio: rec.filter(h => h.rpe).length ? num(rec.reduce((s, h) => s + (+h.rpe || 0), 0) / rec.filter(h => h.rpe).length, 1) + '/10' : 'sem registro' },
+      ultimaSessao: ult ? { data: dataISO(ult.at), treino: ult.name || ult.id, duracao: dur(+ult.duration || 0), exercicios: (ult.exercisesDone || []).slice(0, 10).map(x => x.name + (x.best ? ' (' + x.best + ')' : '')) } : null,
+      exercicios
+    };
+    try{ const p = window.mt36Pausa && window.mt36Pausa('lift'); if(p && p.emPausa) out.pausa = { dias: p.dias, faixa: p.faixa, cargaDeReferencia: (p.pct || 100) + '%' }; }catch(e){}
+    try{ const M = typeof mtMotor === 'function' ? mtMotor() : null; const s = M && (M.sinais || []).find(x => x.id === 'evolucao_cargas'); if(s) out.sinalCargas = String(s.titulo || '').replace(/<[^>]+>/g, ''); }catch(e){}
+    return out;
+  }
+  function corrida(){
+    const H = hist('run'), desde = Date.now() - 28 * DIA;
+    const rec = H.filter(h => +h.at >= desde).sort((a, b) => b.at - a.at);
+    if(!H.length) return { semRegistros: true };
+    const km = rec.reduce((s, h) => s + (+h.distance || 0), 0);
+    const setup = (state.modules.run || {}).setup || {};
+    return {
+      ultimas4Semanas: { atividades: rec.length, distancia: num(km, 1) + ' km', tempoTotal: dur(rec.reduce((s, h) => s + (+h.duration || 0), 0)) },
+      recentes: rec.slice(0, 6).map(h => ({ data: dataISO(h.at), tipo: h.activity || 'corrida', treino: h.name || '', distancia: h.distance ? num(h.distance, 2) + ' km' : '', tempo: dur(+h.duration || 0), ritmo: h.pace || '', esforco: h.rpe ? h.rpe + '/10' : '' })),
+      objetivo: setup.goal || '', provaEm: setup.raceDate || ''
+    };
+  }
+  function recuperacao(){
+    const out = {};
+    try{
+      const R = window.mt36Recuperacao && window.mt36Recuperacao();
+      if(R && R.temDados){
+        out.nota = R.nota + '/100'; out.faixa = R.faixa && R.faixa.rotulo; out.confianca = R.confianca;
+        out.recomendacaoDoApp = R.recomendacao ? R.recomendacao.titulo : '';
+        out.fatores = (R.fatores || []).slice(0, 8).map(f => f.t);
+        out.musculosEmRecuperacao = Object.keys(R.musculos || {}).filter(m => R.musculos[m].rec < 85)
+          .map(m => (typeof MT36R !== 'undefined' && MT36R.NOME[m] || m) + ' ' + R.musculos[m].rec + '%');
+      } else out.semDados = true;
+    }catch(e){ out.semDados = true; }
+    try{
+      const C = (state.recup && state.recup.c) || {};
+      const Q = ['', 'muito ruim', 'ruim', 'regular', 'boa', 'ótima'];
+      out.checkins7dias = Object.keys(C).sort().slice(-7).map(k => { const c = C[k] || {}, s = c.sono || {};
+        return { dia: k, sono: +s.h > 0 ? dur(+s.h * 60) : '', despertares: s.desp != null ? s.desp : '', acordadoNaNoite: s.acordado != null ? dur(s.acordado) : '',
+          qualidadeDoSono: s.q ? Q[s.q] + (s.qAuto ? ' (estimada)' : '') : '', estresse: c.est || '', cansaco: c.can || '', dor: c.dor ? (c.dor.n + (c.dor.reg && c.dor.reg.length ? ' em ' + c.dor.reg.join(', ') : '')) : '' }; });
+    }catch(e){}
+    return out;
+  }
+  function planejamento(){
+    const out = { semana: [] };
+    ['lift', 'run'].forEach(mk => {
+      const mod = state.modules[mk]; if(!mod || !mod.plan) return;
+      (mod.plan.workouts || []).slice().sort((a, b) => a.dayIdx - b.dayIdx).forEach(w => out.semana.push({
+        dia: DSEM[w.dayIdx % 7], modalidade: mk === 'lift' ? 'musculação' : 'corrida', treino: mk === 'lift' ? 'Treino ' + w.k + ' — ' + (w.nomeBase || w.name || '') : String(w.name || ''),
+        exercicios: mk === 'lift' ? (w.exercises || []).slice(0, 10).map(x => x.name + ' ' + (x.sets || '') + '×' + (x.reps || '')) : undefined }));
+      const H = hist(mk), desde = Date.now() - 28 * DIA;
+      out['frequencia_' + (mk === 'lift' ? 'musculacao' : 'corrida')] = new Set(H.filter(h => +h.at >= desde).map(h => dia0(h.at))).size + ' dias com treino em 4 semanas (plano: ' + ((mod.plan.workouts || []).length * 4) + ')';
+    });
+    return out;
+  }
+  window.mtIaContexto = function(cartao, permitidos){
+    const ok = new Set(permitidos || (MTIA.estado && MTIA.estado.permissoes) || []);
+    const p = (state.user && state.user.profile) || {};
+    const ctx = {
+      perfil: { nivel: p.level || '', objetivo: p.goal || '', modalidades: ['lift', 'run'].filter(mk => state.modules && state.modules[mk] && state.modules[mk].plan).map(mk => mk === 'lift' ? 'musculação' : 'corrida') },
+      hoje: { data: dataISO(Date.now()), diaDaSemana: DSEM[new Date().getDay()] },
+      assuntos: {}
+    };
+    try{ const R = window.mt36Recuperacao && window.mt36Recuperacao(); if(R && R.temDados && ok.has('recuperacao')) ctx.hoje.recuperacao = R.nota + '/100'; }catch(e){}
+    const F = { musculacao, corrida, recuperacao, planejamento };
+    ASSUNTOS.forEach(([k]) => { if(ok.has(k)) try{ ctx.assuntos[k] = F[k](); }catch(e){ ctx.assuntos[k] = { erro: 'sem dados' }; } });
+    if(cartao) ctx.cartao = { titulo: String(cartao.titulo || ''), texto: String(cartao.texto || ''), porque: (cartao.porque || []).slice(0, 8).map(String) };
+    return ctx;
+  };
+
+  // ---------- consentimento (guardado no estado do app: só os assuntos e a data) ----------
+  MTIA.precisaConsentir = function(){
+    const pedidos = ((MTIA.estado && MTIA.estado.permissoes) || []).slice().sort();
+    const c = state.iaConsent;
+    if(!c || !Array.isArray(c.assuntos)) return true;
+    return pedidos.some(a => !c.assuntos.includes(a));   // assunto novo autorizado = mostrar de novo
+  };
+  MTIA.consentir = function(){
+    state.iaConsent = { assuntos: ((MTIA.estado && MTIA.estado.permissoes) || []).slice().sort(), em: Date.now() };
+    try{ saveData(); }catch(e){}
+  };
+  // texto legível do resumo (o mesmo objeto que vai para o servidor)
+  MTIA.resumoLegivel = function(ctx){
+    const linhas = [];
+    const val = v => Array.isArray(v) ? (v.length ? '' : '—') : (v === '' || v == null ? '—' : String(v));
+    const anda = (o, nivel) => {
+      Object.keys(o || {}).forEach(k => {
+        const v = o[k]; if(v === undefined) return;
+        const rot = k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+        if(v && typeof v === 'object' && !Array.isArray(v)){ linhas.push({ nivel, t: rot, v: '' }); anda(v, nivel + 1); }
+        else if(Array.isArray(v)){
+          linhas.push({ nivel, t: rot, v: v.length ? '' : '—' });
+          v.forEach(x => { if(x && typeof x === 'object') linhas.push({ nivel: nivel + 1, t: '', v: Object.keys(x).filter(z => x[z] !== '' && x[z] != null).map(z => Array.isArray(x[z]) ? x[z].join(', ') : x[z]).join(' · ') }); else linhas.push({ nivel: nivel + 1, t: '', v: String(x) }); });
+        } else linhas.push({ nivel, t: rot, v: val(v) });
+      });
+    };
+    anda(ctx, 0);
+    return linhas;
+  };
+
+  // carrega o estado ao entrar (sem travar nada) e quando a internet volta
+  function inicio(){ if(!servidor()) return; setTimeout(() => { MTIA.carregar(); MTIA.carregarCatalogo(); }, 2500); }
+  try{ firebase.auth().onAuthStateChanged(u => { MTIA.estado = null; if(u) inicio(); }); }catch(e){}
+  window.addEventListener('online', () => { if(servidor() && uid()) MTIA.carregar(); });
+})();
+// =====================================================================
+// RC 36.7 (parte B) — Configurações › Inteligência Artificial
+// Provedor, chave (campo protegido, só vai ao servidor no "Testar e conectar"),
+// tutorial por provedor, modelos que o próprio provedor liberou, testar conexão,
+// trocar/desconectar/excluir, permissões, prévia do que é enviado, limites e
+// consumo (sem inventar preço: sem tabela, mostra só mensagens e tokens).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
+  const M = () => window.MTIA;
+  const PERFIS = { rapido:['Rápido', 'Responde mais rápido e gasta menos'], equilibrado:['Equilibrado', 'Bom para a maioria das perguntas'], caprichado:['Caprichado', 'Mais detalhado; mais lento e gasta mais'] };
+  const ICO = {
+    seta:'<path d="M9 6l6 6-6 6"/>', chave:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+    olho:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    escudo:'<path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6L12 3z"/><path d="M9 12l2 2 4-4"/>',
+    brilho:'<path d="M12 3l1.7 4.5L18 9l-4.3 1.5L12 15l-1.7-4.5L6 9l4.3-1.5z"/>', ajuda:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17.2h.01"/>',
+    lixo:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', colar:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/>'
+  };
+  const svg = (k, c) => `<svg class="${c || 'mt367-ic'}" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ''}</svg>`;
+  const quando = t => { if(!t) return '—'; const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' às ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const milhar = n => (typeof MTFmt !== 'undefined' ? MTFmt.num(+n || 0) : String(n || 0));
+
+  let escolhido = 'gemini';        // provedor escolhido antes de conectar
+  let trocando = false;            // mostrando o campo para substituir a chave
+  let aviso = null;                // { tipo:'ok'|'erro', txt }
+  let ocupado = '';                // ação em andamento (trava os botões)
+
+  function lista(){ return $id('cfg-l-ia'); }
+  function nomeProv(id){ const p = M().provedor(id); return p ? p.nome : id; }
+  function modeloAtual(e){ return (e.modelos || []).find(m => m.id === e.modelo) || { id: e.modelo, nome: e.modelo, perfil:'equilibrado' }; }
+
+  // ---------------- tela ----------------
+  function desenhar(){
+    const L = lista(); if(!L || !M()) return;
+    const mt = M(), e = mt.estado;
+    if(!mt.servidor()){
+      L.innerHTML = `<div class="mt367-caixa">${intro()}<div class="mt367-status neutro">${svg('brilho', 'mt367-ic-g')}<div><b>Ainda não disponível nesta versão</b><small>O Meta Assistente local continua completo, gratuito e funcionando sem internet. Quando a conexão com IA for liberada, ela aparece aqui.</small></div></div></div>`;
+      return;
+    }
+    if(!e && mt.carregando){ L.innerHTML = `<div class="mt367-caixa">${intro()}<p class="mt367-carregando" role="status">Conferindo a conexão…</p></div>`; return; }
+    if(!e){
+      const off = mt.erro && (mt.erro.codigo === 'offline' || mt.erro.codigo === 'sem_conexao' || mt.erro.codigo === 'tempo');
+      if(off){ L.innerHTML = `<div class="mt367-caixa">${intro()}${avisoHtml({ tipo:'erro', txt: mt.erro.message })}<button type="button" class="btn btn-ghost btn-block" onclick="mt367IaRecarregar()">Tentar de novo</button></div>`; return; }
+    }
+    const conectada = e && e.salvo;
+    L.innerHTML = `<div class="mt367-caixa">
+      ${intro()}
+      ${avisoHtml(aviso)}
+      ${conectada ? statusHtml(e) : ''}
+      ${!conectada || trocando ? conectarHtml(e) : modeloChaveHtml(e)}
+      ${conectada ? permissoesHtml(e) + limitesHtml(e) + consumoHtml(e) : ''}
+      <p class="mt367-rodape">${svg('escudo')}A chave vai uma única vez para o servidor do MetaTreino, que a guarda cifrada e só a usa para falar com o provedor. Ela nunca fica neste aparelho e nunca é mostrada de novo: aqui aparecem só os 4 últimos caracteres.</p>
+    </div>`;
+  }
+  function intro(){
+    return `<div class="mt367-intro"><b>Opcional.</b> Sem chave, o Meta Assistente continua completo e funciona sem internet. Com a sua chave, ele ganha a aba <b>Conversar</b> para perguntas livres sobre os seus treinos.
+      <small>Você usa a sua própria conta no provedor e paga direto a ele pelo uso. Assinaturas como ChatGPT Plus, Claude Pro ou Gemini Advanced <b>não</b> incluem crédito de API.</small></div>`;
+  }
+  function avisoHtml(a){ return a ? `<div class="mt367-aviso ${a.tipo}" role="${a.tipo === 'erro' ? 'alert' : 'status'}">${esc(a.txt)}</div>` : ''; }
+  function statusHtml(e){
+    const m = modeloAtual(e);
+    const ativo = e.conectado;
+    return `<div class="mt367-status ${ativo ? 'ok' : 'pausa'}">${svg('brilho', 'mt367-ic-g')}
+      <div><b>${ativo ? 'IA ativa com ' + esc(nomeProv(e.provedor)) : 'IA desconectada (' + esc(nomeProv(e.provedor)) + ')'}</b>
+      <small>${ativo ? 'Conexão validada em ' + esc(quando(e.validadoEm)) + ' · ' + esc((PERFIS[m.perfil] || PERFIS.equilibrado)[0]) : 'A chave continua guardada cifrada, mas nada é enviado até você reconectar.'}</small></div>
+      <span class="mt367-ponto ${ativo ? 'ok' : ''}" aria-hidden="true"></span></div>`;
+  }
+  function conectarHtml(e){
+    const p = M().provedor(escolhido) || M().provedores[0];
+    return `<div class="mt367-bloco">
+      <div class="mt367-tit">${trocando ? 'Substituir a chave' : 'Conectar uma IA'}</div>
+      <button type="button" class="mt367-linha" onclick="mt367IaEscolherProvedor()">${svg('brilho')}<span><small>Provedor</small><b>${esc(p.nome)}</b><i>${esc(p.empresa)} · ${p.nivelGratuito ? 'tem nível gratuito' : 'exige créditos na conta'}</i></span>${svg('seta', 'mt367-seta')}</button>
+      <label class="mt367-campo" for="mt367-chave">${svg('chave')}
+        <input id="mt367-chave" type="password" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+          placeholder="Cole a chave do ${esc(p.nome)} aqui" aria-label="Chave de API do ${esc(p.nome)}" oninput="mt367IaCampo()" onkeydown="if(event.key==='Enter'){event.preventDefault();mt367IaConectar()}">
+        <button type="button" class="mt367-mini" onclick="mt367IaVer()" aria-label="Mostrar ou esconder a chave">${svg('olho')}</button>
+        <button type="button" class="mt367-mini mt367-colar" onclick="mt367IaColar()">${svg('colar')}Colar</button></label>
+      <button type="button" class="mt367-link" onclick="mt367IaTutorial('${esc(p.id)}')">${svg('ajuda')}Como obter a chave do ${esc(p.nome)}?</button>
+      <button type="button" class="btn btn-primary btn-block" id="mt367-conectar" disabled onclick="mt367IaConectar()">${ocupado === 'conectar' ? 'Testando a chave…' : 'Testar e conectar'}</button>
+      <small class="mt367-nota">A chave é testada antes de ser salva. Se o provedor recusar, nada é guardado.</small>
+      ${trocando ? `<button type="button" class="btn btn-ghost btn-block" onclick="mt367IaTrocar(false)">Cancelar</button>` : ''}
+    </div>`;
+  }
+  function modeloChaveHtml(e){
+    const m = modeloAtual(e), P = PERFIS[m.perfil] || PERFIS.equilibrado;
+    return `<div class="mt367-bloco">
+      <button type="button" class="mt367-linha" onclick="mt367IaModelos()">${svg('brilho')}<span><small>Modelo</small><b>${esc(m.nome || m.id)}</b><i>${esc(P[0])} · ${esc(P[1])}</i></span>${svg('seta', 'mt367-seta')}</button>
+      <div class="mt367-linha estatica">${svg('chave')}<span><small>Chave</small><b class="mt367-mascara">•••• •••• ${esc(e.final || '····')}</b><i>${esc(nomeProv(e.provedor))} · guardada cifrada no servidor</i></span></div>
+      <div class="mt367-acoes">
+        <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaTestar()">${ocupado === 'testar' ? 'Testando…' : 'Testar conexão'}</button>
+        <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaTrocar(true)">Substituir chave</button>
+      </div>
+      <div class="mt367-acoes">
+        <button type="button" class="btn btn-ghost" ${ocupado ? 'disabled' : ''} onclick="mt367IaAtivar(${e.conectado ? 'false' : 'true'})">${e.conectado ? 'Desconectar' : 'Reconectar'}</button>
+        <button type="button" class="btn btn-ghost mt367-perigo" ${ocupado ? 'disabled' : ''} onclick="mt367IaExcluirConfirma()">${svg('lixo')}Excluir chave</button>
+      </div>
+      <small class="mt367-nota">Desconectar pausa o envio e mantém a chave guardada. Excluir apaga a chave e o consumo do servidor.</small>
+    </div>`;
+  }
+  function permissoesHtml(e){
+    const on = new Set(e.permissoes || []);
+    return `<div class="mt367-bloco"><div class="mt367-tit">O que a IA pode ver</div>
+      <p class="mt367-nota">Vai só um resumo preparado pelo MetaTreino, de cada assunto ligado. Nunca vão o seu e-mail, o seu nome, fotos, a comunidade ou dados de outras pessoas.</p>
+      ${M().ASSUNTOS.map(([k, t, d]) => `<label class="mt367-perm"><span><b>${esc(t)}</b><small>${esc(d)}</small></span>
+        <input type="checkbox" class="mt367-sw" ${on.has(k) ? 'checked' : ''} ${ocupado ? 'disabled' : ''} onchange="mt367IaPermissao('${k}', this.checked)" aria-label="${esc(t)}"></label>`).join('')}
+      <div class="mt367-perm desligado"><span><b>Alimentação</b><small>Não existe no MetaTreino, então nada sobre alimentação é enviado.</small></span><input type="checkbox" class="mt367-sw" disabled aria-label="Alimentação (indisponível)"></div>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt367IaPrevia()">Ver o que vai ser enviado</button></div>`;
+  }
+  function limitesHtml(e){
+    const l = e.limites || {};
+    const passo = (campo, v, min, max, rot, uni) => `<div class="mt367-passo"><span><b>${rot}</b></span><div><button type="button" aria-label="Diminuir ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.max(min, v - (campo === 'porDia' ? 10 : 1))})">−</button><output>${v} ${uni}</output><button type="button" aria-label="Aumentar ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.min(max, v + (campo === 'porDia' ? 10 : 1))})">+</button></div></div>`;
+    return `<div class="mt367-bloco"><div class="mt367-tit">Limites de uso</div>
+      ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg')}
+      ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg')}
+      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>${e.semPreco ? 'Sem tabela de preço para este modelo: o orçamento não pode ser calculado. Use os limites de mensagens.' : 'Valor estimado em dólar; o provedor pode cobrar diferente.'}</small></span>
+        <div><input class="mt367-orc" type="number" inputmode="decimal" min="0" step="0.5" placeholder="sem limite" ${e.semPreco || ocupado ? 'disabled' : ''} value="${l.orcamentoUSD == null ? '' : esc(l.orcamentoUSD)}" aria-label="Orçamento do mês em dólares" onchange="mt367IaLimite('orcamentoUSD', this.value === '' ? null : +this.value)"></div></div>
+      <small class="mt367-nota">Os limites valem no servidor. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
+  }
+  function consumoHtml(e){
+    const u = e.consumo || {};
+    const custo = u.custo != null ? 'US$ ' + (typeof MTFmt !== 'undefined' ? MTFmt.num(u.custo, 4) : u.custo) + ' (estimado)' : 'sem estimativa de custo';
+    const mes = new Date().toLocaleDateString('pt-BR', { month:'long' });
+    return `<div class="mt367-bloco"><div class="mt367-tit">Consumo em ${esc(mes)}</div>
+      <div class="mt367-grade">
+        <div><b>${milhar(u.req)}</b><small>mensagens</small></div>
+        <div><b>${milhar(u.entrada)}</b><small>tokens enviados</small></div>
+        <div><b>${milhar(u.saida)}</b><small>tokens recebidos</small></div>
+        <div><b>${milhar(u.erros)}</b><small>erros</small></div></div>
+      <p class="mt367-nota">Último uso: ${esc(quando(e.ultimoUso))} · Custo: ${esc(custo)}. O valor real é o da fatura do provedor.</p></div>`;
+  }
+
+  // ---------------- ações ----------------
+  async function chamar(rotulo, fn, msgOk){
+    ocupado = rotulo; aviso = null; desenhar();
+    try{ const r = await fn(); M().aplicarEstado(r); if(msgOk) aviso = { tipo:'ok', txt: msgOk }; return r; }
+    catch(err){ aviso = { tipo:'erro', txt: err.message || 'Não deu certo.' }; return null; }
+    finally{ ocupado = ''; desenhar(); }
+  }
+  window.mt367IaRecarregar = async function(){ desenhar(); await M().carregar(); desenhar(); };
+  window.mt367IaCampo = function(){ const i = $id('mt367-chave'), b = $id('mt367-conectar'); if(b) b.disabled = !i || i.value.trim().length < 20 || !!ocupado; };
+  window.mt367IaVer = function(){ const i = $id('mt367-chave'); if(i) i.type = i.type === 'password' ? 'text' : 'password'; };
+  window.mt367IaColar = async function(){
+    const i = $id('mt367-chave'); if(!i) return;
+    try{ const t = await navigator.clipboard.readText(); i.value = String(t || '').trim(); window.mt367IaCampo(); }
+    catch(e){ i.focus(); try{ toast('Toque no campo e use "Colar" do teclado.'); }catch(x){} }
+  };
+  window.mt367IaConectar = async function(){
+    const i = $id('mt367-chave'); if(!i) return;
+    const chave = i.value.trim();
+    if(chave.length < 20){ aviso = { tipo:'erro', txt:'Isso não parece uma chave de API. Copie a chave inteira.' }; return desenhar(); }
+    ocupado = 'conectar'; aviso = null;
+    const b = $id('mt367-conectar'); if(b){ b.disabled = true; b.textContent = 'Testando a chave…'; }
+    i.disabled = true;
+    let r = null, erro = null;
+    try{ r = await M().api('POST', '/ia/conectar', { provedor: escolhido, chave }, 45000); }
+    catch(e){ erro = e; }
+    // a chave sai da tela e da memória da página em qualquer caso de sucesso
+    if(r){
+      i.value = '';
+      const antes = new Set(((M().estado && M().estado.permissoes) || []));
+      M().aplicarEstado(r); trocando = false;
+      // primeira conexão: os quatro assuntos começam ligados, e a prévia aparece antes do primeiro envio
+      if(!(r.permissoes || []).length && !antes.size){ try{ M().aplicarEstado(await M().api('POST', '/ia/permissoes', { assuntos: M().ASSUNTOS.map(a => a[0]) })); }catch(e){} }
+      aviso = { tipo:'ok', txt:'Conectado com ' + nomeProv(r.provedor) + '. A aba Conversar já está na central.' };
+    } else { aviso = { tipo:'erro', txt: erro.message }; }
+    ocupado = ''; desenhar();
+    if(!r){ const n = $id('mt367-chave'); if(n) n.value = chave; window.mt367IaCampo(); }   // deixa corrigir sem redigitar
+    try{ if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){}
+  };
+  window.mt367IaTestar = () => chamar('testar', () => M().api('POST', '/ia/modelos', {}), 'Conexão funcionando. Lista de modelos atualizada.');
+  window.mt367IaTrocar = function(on){ trocando = !!on; aviso = null; if(on) escolhido = (M().estado && M().estado.provedor) || escolhido; desenhar(); if(on) setTimeout(() => { const i = $id('mt367-chave'); if(i) i.focus(); }, 50); };
+  window.mt367IaAtivar = ativo => chamar('ativar', () => M().api('POST', '/ia/ativar', { ativo }), ativo ? 'IA reconectada.' : 'IA desconectada. A aba Conversar saiu da central até você reconectar.');
+  window.mt367IaExcluirConfirma = function(){
+    folha(`<h3>Excluir a chave?</h3><p>A chave cifrada e o consumo são apagados do servidor e a aba Conversar some. As conversas guardadas neste aparelho continuam aqui até você apagá-las.</p>
+      <button type="button" class="btn btn-primary btn-block mt367-perigo-cheio" onclick="mt367IaExcluir()">Excluir chave</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button>`);
+  };
+  window.mt367IaExcluir = async function(){
+    try{ closeModal(); }catch(e){}
+    ocupado = 'excluir'; aviso = null; desenhar();
+    try{ await M().api('DELETE', '/ia/chave'); M().aplicarEstado({ conectado:false, salvo:false }); M().estado = null; trocando = false; aviso = { tipo:'ok', txt:'Chave excluída. O Meta Assistente segue no modo local.' }; }
+    catch(e){ aviso = { tipo:'erro', txt: e.message }; }
+    ocupado = ''; await M().carregar(); desenhar();
+  };
+  window.mt367IaPermissao = async function(k, on){
+    const atual = new Set((M().estado && M().estado.permissoes) || []);
+    on ? atual.add(k) : atual.delete(k);
+    const r = await chamar('perm', () => M().api('POST', '/ia/permissoes', { assuntos: [...atual] }));
+    // desligar tira o assunto da autorização: ligar de novo mostra a prévia outra vez
+    if(r && !on && state.iaConsent && Array.isArray(state.iaConsent.assuntos)){ state.iaConsent.assuntos = state.iaConsent.assuntos.filter(a => a !== k); try{ saveData(); }catch(e){} }
+    // mudança relevante: assunto novo ligado → mostra o que passa a ser enviado
+    if(r && on && M().precisaConsentir()) window.mt367IaPrevia();
+  };
+  window.mt367IaLimite = function(campo, v){ const b = {}; b[campo] = v; return chamar('lim', () => M().api('POST', '/ia/limites', b), 'Limite salvo.'); };
+
+  // ---------------- folhas (provedor, tutorial, modelos, prévia) ----------------
+  function folha(html, cls){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    mi.innerHTML = `<div class="mt367-folha ${cls || ''}">${html}</div>`;
+    mi.dataset.tela = 'mt367-folha'; mb.classList.add('on'); mi.scrollTop = 0;
+  }
+  window.mt367IaEscolherProvedor = function(){
+    folha(`<h3>Provedor</h3><p>Escolha onde está (ou vai estar) a sua conta de API.</p>
+      ${M().provedores.map(p => `<button type="button" class="mt367-opc ${p.id === escolhido ? 'on' : ''}" onclick="mt367IaProvedor('${esc(p.id)}')"><span><b>${esc(p.nome)}</b><small>${esc(p.empresa)} · ${p.nivelGratuito ? 'tem nível gratuito' : 'exige créditos na conta'}</small></span>${p.id === escolhido ? '<i aria-label="escolhido">✓</i>' : ''}</button>`).join('')}
+      <button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button>`);
+  };
+  window.mt367IaProvedor = function(id){ escolhido = id; aviso = null; try{ closeModal(); }catch(e){} desenhar(); };
+  window.mt367IaTutorial = function(id){
+    const p = M().provedor(id); if(!p) return;
+    folha(`<h3>Como obter a chave do ${esc(p.nome)}</h3><p>${p.nivelGratuito ? 'Leva uns 2 minutos e o nível gratuito costuma bastar.' : 'Leva uns 5 minutos. Esta API é paga por uso: é preciso adicionar crédito na conta.'}</p>
+      <ol class="mt367-passos">${(p.tutorial.passos || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+      <p class="mt367-nota">Nunca mande a chave por mensagem para ninguém, nem para o suporte. Se ela vazar, apague-a na página do provedor e gere outra.</p>
+      <button type="button" class="btn btn-primary btn-block" onclick="window.open('${esc(p.tutorial.url)}','_blank','noopener')">Abrir a página do ${esc(p.nome)}</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Voltar</button>`);
+  };
+  window.mt367IaModelos = function(){
+    const e = M().estado; if(!e) return;
+    const grupos = ['rapido', 'equilibrado', 'caprichado'].map(g => [g, (e.modelos || []).filter(m => (m.perfil || 'equilibrado') === g)]).filter(([, l]) => l.length);
+    folha(`<h3>Modelo do ${esc(nomeProv(e.provedor))}</h3><p>A lista vem do próprio provedor, só com os modelos liberados para a sua chave. Modelos maiores gastam mais.</p>
+      ${grupos.map(([g, l]) => `<div class="mt367-grupo">${esc(PERFIS[g][0])} <small>${esc(PERFIS[g][1])}</small></div>` + l.map(m => `<button type="button" class="mt367-opc ${m.id === e.modelo ? 'on' : ''}" onclick="mt367IaModelo('${esc(m.id)}')"><span><b>${esc(m.nome || m.id)}</b><small>${esc(m.id)}</small></span>${m.id === e.modelo ? '<i aria-label="escolhido">✓</i>' : ''}</button>`).join('')).join('')}
+      <button type="button" class="btn btn-ghost btn-block" onclick="closeModal();mt367IaTestar()">Atualizar a lista com o provedor</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`);
+  };
+  window.mt367IaModelo = function(id){ try{ closeModal(); }catch(e){} return chamar('modelo', () => M().api('POST', '/ia/modelo', { modelo: id }), 'Modelo trocado.'); };
+
+  // prévia: exatamente o resumo que sai do aparelho (o mesmo objeto do envio)
+  window.mt367IaPrevia = function(opc){
+    const o = opc || {};
+    const ctx = window.mtIaContexto(o.cartao || null);
+    const linhas = M().resumoLegivel(ctx);
+    const assuntos = ((M().estado && M().estado.permissoes) || []).map(k => (M().ASSUNTOS.find(a => a[0] === k) || [k, k])[1]);
+    const precisa = M().precisaConsentir();
+    folha(`<h3>O que vai ser enviado</h3>
+      <p>Junto com cada pergunta vai este resumo, preparado pelo MetaTreino. ${assuntos.length ? 'Assuntos ligados: <b>' + esc(assuntos.join(', ')) + '</b>.' : 'Nenhum assunto ligado: só a pergunta e o perfil básico.'}</p>
+      <div class="mt367-previa" tabindex="0" aria-label="Resumo enviado">${linhas.map(l => `<div style="padding-left:${l.nivel * 12}px">${l.t ? '<b>' + esc(l.t) + '</b>' + (l.v ? ': ' : '') : '· '}${esc(l.v)}</div>`).join('')}</div>
+      <p class="mt367-nota">Não vão: e-mail, nome, foto, peso, comunidade, conversas guardadas neste aparelho ou dados de outras pessoas. A IA não muda nada no app: qualquer sugestão de mudança passa pela sua confirmação.</p>
+      ${precisa || o.paraEnviar ? `<button type="button" class="btn btn-primary btn-block" onclick="mt367IaConsentir()">Autorizar o envio</button><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Agora não</button>`
+        : `<button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button>`}`);
+    window.__mt367AposConsentir = o.depois || null;
+  };
+  window.mt367IaConsentir = function(){
+    M().consentir();
+    const depois = window.__mt367AposConsentir; window.__mt367AposConsentir = null;
+    try{ closeModal(); }catch(e){}
+    if(typeof depois === 'function') setTimeout(depois, 30); else try{ toast('Envio autorizado.'); }catch(e){}
+  };
+
+  // a seção abre → desenha e confere com o servidor
+  function abriu(){
+    if(!lista()) return;
+    if(!M().estado || Date.now() - (M().__visto || 0) > 30000){ M().__visto = Date.now(); desenhar(); M().carregar().then(desenhar); M().carregarCatalogo().then(desenhar); }
+    else desenhar();
+  }
+  window.mt367IaTela = abriu;
+  if(typeof mtGancho === 'function') try{ mtGancho('cfgIr', { depois(k){ if(k === 'ia') setTimeout(abriu, 0); } }); }catch(e){}
+  window.addEventListener('popstate', () => setTimeout(() => { try{ const s = $id('cfg-s-ia'); if(s && !s.hidden) abriu(); }catch(e){} }, 0));
+
+  if(!$id('rc367-ia-css')){
+    const s = document.createElement('style'); s.id = 'rc367-ia-css';
+    s.textContent = `
+.mt367-caixa{display:flex;flex-direction:column;gap:12px}
+.mt367-intro{font-size:14px;line-height:1.5;color:var(--text);padding:2px 2px 0}
+.mt367-intro small{display:block;margin-top:6px;font-size:12.5px;color:var(--text-dim);line-height:1.45}
+.mt367-ic{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--primary)}
+.mt367-ic-g{width:24px;height:24px;flex:0 0 24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;color:var(--primary)}
+.mt367-seta{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:var(--text-mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-left:auto}
+.mt367-status{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:16px;padding:14px;background:var(--surface)}
+.mt367-status b{display:block;font-size:15px;color:var(--text-strong)}.mt367-status small{display:block;font-size:12.5px;color:var(--text-dim);margin-top:2px;line-height:1.4}
+.mt367-status>div{flex:1;min-width:0}
+.mt367-ponto{width:12px;height:12px;border-radius:50%;background:var(--warn,#e0a63a);flex:0 0 12px}.mt367-ponto.ok{background:var(--ok,#3fb27f)}
+.mt367-bloco{border:1px solid var(--border);border-radius:16px;padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.mt367-tit{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
+.mt367-linha{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:6px 0;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.mt367-linha.estatica{cursor:default}
+.mt367-linha>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.mt367-linha small{font-size:12px;color:var(--text-mute)}.mt367-linha b{font-size:15.5px;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt367-linha i{font-style:normal;font-size:12.5px;color:var(--text-dim)}
+.mt367-mascara{letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.mt367-campo{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:14px;padding:6px 6px 6px 12px;background:var(--bg)}
+.mt367-campo input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:16px;padding:8px 0;outline:none}
+.mt367-mini{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--text-dim);font:inherit;font-size:13px;padding:8px;cursor:pointer;border-radius:10px}
+.mt367-colar{background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary);font-weight:700}
+.mt367-link{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;color:var(--primary);font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+.mt367-nota{font-size:12.5px;color:var(--text-mute);line-height:1.45;margin:0}
+.mt367-acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mt367-acoes .btn{padding:10px 8px;font-size:13.5px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.mt367-perigo{color:var(--danger,#e5484d)!important}.mt367-perigo .mt367-ic{color:var(--danger,#e5484d)}
+.mt367-perigo-cheio{background:var(--danger,#e5484d)!important;border-color:var(--danger,#e5484d)!important;color:#fff!important}
+.mt367-aviso{border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.45}
+.mt367-aviso.ok{background:color-mix(in srgb,var(--ok,#3fb27f) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--ok,#3fb27f) 45%,var(--border))}
+.mt367-aviso.erro{background:color-mix(in srgb,var(--danger,#e5484d) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--danger,#e5484d) 45%,var(--border))}
+.mt367-perm{display:flex;align-items:center;gap:12px;padding:4px 0;cursor:pointer}
+.mt367-perm>span{flex:1;min-width:0}.mt367-perm b{display:block;font-size:14.5px;color:var(--text)}.mt367-perm small{display:block;font-size:12px;color:var(--text-mute);line-height:1.4}
+.mt367-perm.desligado{opacity:.55;cursor:default}
+.mt367-sw{appearance:none;-webkit-appearance:none;width:44px;height:26px;flex:0 0 44px;border-radius:13px;background:var(--border-strong,var(--border));position:relative;cursor:pointer;transition:background .2s}
+.mt367-sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.mt367-sw:checked{background:var(--primary)}.mt367-sw:checked::after{transform:translateX(18px)}
+.mt367-sw:disabled{cursor:default}
+.mt367-passo{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.mt367-passo>span{flex:1;min-width:0}.mt367-passo b{display:block;font-size:14.5px;color:var(--text)}.mt367-passo small{display:block;font-size:12px;color:var(--text-mute);line-height:1.4}
+.mt367-passo>div{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.mt367-passo button{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:18px;cursor:pointer}
+.mt367-passo output{min-width:64px;text-align:center;font-weight:700;font-size:14px;white-space:nowrap}
+.mt367-orc{width:104px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;padding:8px}
+.mt367-grade{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.mt367-grade>div{border:1px solid var(--border);border-radius:12px;padding:10px}.mt367-grade b{display:block;font-size:18px;color:var(--text-strong)}.mt367-grade small{font-size:12px;color:var(--text-mute)}
+.mt367-rodape{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--text-mute);line-height:1.45;margin:2px 2px 8px}
+.mt367-carregando{font-size:13.5px;color:var(--text-dim)}
+.mt367-folha h3{margin:0 0 6px}
+.mt367-opc{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:14px;padding:12px 14px;margin:0 0 8px;font:inherit;text-align:left;cursor:pointer}
+.mt367-opc.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.mt367-opc span{flex:1;min-width:0}.mt367-opc b{display:block;font-size:15px}.mt367-opc small{display:block;font-size:12px;color:var(--text-mute);overflow:hidden;text-overflow:ellipsis}
+.mt367-opc i{font-style:normal;color:var(--primary);font-weight:800}
+.mt367-grupo{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute);margin:12px 0 6px}.mt367-grupo small{text-transform:none;letter-spacing:0;font-weight:500}
+.mt367-passos{margin:10px 0 12px;padding-left:22px;line-height:1.55;font-size:14.5px;color:var(--text)}.mt367-passos li{margin-bottom:6px}
+.mt367-previa{max-height:44vh;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:10px;background:var(--bg);font-size:12.5px;line-height:1.5;color:var(--text-dim);margin:8px 0}
+.mt367-previa b{color:var(--text)}
+`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.7 (parte C) — aba "Conversar" da central e "Perguntar à IA" nos cartões
+// • Aparece só com uma IA conectada e ativa (sem chave: nada de campo de texto).
+// • Tela cheia no celular, acompanhando o teclado (visualViewport): o campo de
+//   texto e o botão Enviar ficam sempre visíveis acima do teclado.
+// • Histórico SÓ neste aparelho (decisão do aluno): localStorage por conta,
+//   até 30 conversas. Nova conversa, abrir anteriores, excluir uma ou todas.
+// • O servidor não recebe o histórico guardado. Por padrão vai só a pergunta
+//   atual + o resumo autorizado. "Lembrar desta conversa" (desligado) manda
+//   também as últimas mensagens da conversa aberta, só para aquela resposta.
+// • A IA não muda nada: sugestões de mudança aparecem como cartão informativo;
+//   aplicar é sempre ação do aluno (Etapa D liga esses cartões ao app).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
+  const M = () => window.MTIA;
+  const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 6;
+  const PRONTAS = ['Por que não devo subir a carga agora?', 'Como foi a minha semana de treino?', 'Como estão o meu sono e a recuperação?',
+    'Meu ritmo de corrida está melhorando?', 'Monte uma ficha de 3 dias para mim', 'Que exercício troco pelo supino se o ombro incomoda?'];
+
+  // ---------- armazenamento local (por conta) ----------
+  function uid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : ''; }catch(e){ return ''; } }
+  const chave = () => 'mt_ia_conversas:' + uid();
+  function ler(){
+    try{ const j = JSON.parse(localStorage.getItem(chave()) || 'null'); if(j && j.v === 1 && Array.isArray(j.lista)) return j; }catch(e){}
+    return { v:1, lista:[], lembrar:false };
+  }
+  function gravar(d){
+    d.lista = d.lista.sort((a, b) => b.atualizada - a.atualizada).slice(0, MAX_CONVERSAS);
+    d.lista.forEach(c => { c.msgs = c.msgs.slice(-MAX_MSGS); });
+    for(let i = 0; i < 6; i++){
+      try{ localStorage.setItem(chave(), JSON.stringify(d)); return true; }
+      catch(e){ if(d.lista.length > 1) d.lista.pop(); else { d.lista.forEach(c => { c.msgs = c.msgs.slice(-10); }); } }
+    }
+    return false;
+  }
+  let atualId = null, vista = 'chat', enviando = false;
+  function atual(d){ return (d || ler()).lista.find(c => c.id === atualId) || null; }
+
+  // ---------- tela cheia acompanhando o teclado ----------
+  let vvLigado = false;
+  function ajustaAltura(){
+    const mb = $id('modal-back'); if(!mb || !mb.classList.contains('mt367-tela-chat')) return;
+    const vv = window.visualViewport;
+    const h = vv ? vv.height : window.innerHeight, top = vv ? vv.offsetTop : 0;
+    mb.style.setProperty('--mt367-h', Math.round(h) + 'px');
+    mb.style.setProperty('--mt367-top', Math.round(top) + 'px');
+    // teclado aberto (pouca altura): esconde abas e a explicação para sobrar espaço para a conversa
+    mb.classList.toggle('mt367-teclado', h < 560);
+  }
+  function ligaTeclado(){
+    if(vvLigado) return; vvLigado = true;
+    const vv = window.visualViewport;
+    const f = () => { ajustaAltura(); const l = $id('mt367-msgs'); if(l && document.activeElement && document.activeElement.id === 'mt367-entrada') l.scrollTop = l.scrollHeight; };
+    if(vv){ vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
+    window.addEventListener('resize', f);
+  }
+  // fechar a central desfaz a tela cheia (as próximas janelas voltam ao normal)
+  try{
+    const _fecha = window.closeModal;
+    if(typeof _fecha === 'function' && !_fecha.__mt367){
+      window.closeModal = function(){ const mb = $id('modal-back'); if(mb){ mb.classList.remove('mt367-tela-chat', 'mt367-teclado'); mb.style.removeProperty('--mt367-h'); mb.style.removeProperty('--mt367-top'); } return _fecha.apply(this, arguments); };
+      window.closeModal.__mt367 = true;
+      try{ closeModal = window.closeModal; }catch(e){}
+    }
+  }catch(e){}
+
+  // ---------- desenho ----------
+  function rotProv(){
+    const e = M().estado || {}, pr = (M().provedor(e.provedor) || {}).nome || 'IA';
+    const m = (e.modelos || []).find(x => x.id === e.modelo);
+    const perfil = m ? ({ rapido:'Rápido', equilibrado:'Equilibrado', caprichado:'Caprichado' })[m.perfil] || '' : '';
+    return pr + (perfil ? ' · ' + perfil : '');
+  }
+  function bolha(m, i){
+    if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
+    if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
+    const props = (m.propostas || []).map(p => `<div class="mt367-prop"><b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>${esc(p.motivo)}</small>` : ''}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small></div>`).join('');
+    return `<div class="mt367-b ia">${formata(m.texto)}${props}<small class="mt367-b-rod">${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
+  }
+  function tituloProposta(p){
+    if(p.tipo === 'trocar_exercicio') return 'Trocar ' + p.de + ' por ' + p.para;
+    if(p.tipo === 'ajustar_series') return p.exercicio + ': ' + p.series + ' séries de ' + p.repeticoes;
+    if(p.tipo === 'descanso') return 'Descanso: ' + p.dias + (String(p.dias) === '1' ? ' dia' : ' dias');
+    if(p.tipo === 'ficha') return 'Ficha sugerida: ' + (p.nome || '') + ' (' + (p.dias || []).length + ' dias)';
+    return 'Sugestão';
+  }
+  // texto da IA: parágrafos e listas simples, sem HTML vindo de fora
+  function formata(t){
+    const linhas = String(t || '').split(/\n/);
+    let html = '', lista = false;
+    linhas.forEach(l => {
+      const item = /^\s*([-*•]|\d+[.)])\s+(.*)$/.exec(l);
+      const neg = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      if(item){ if(!lista){ html += '<ul>'; lista = true; } html += '<li>' + neg(item[2]) + '</li>'; }
+      else { if(lista){ html += '</ul>'; lista = false; } if(l.trim()) html += '<p>' + neg(l.trim().replace(/^#+\s*/, '')) + '</p>'; }
+    });
+    if(lista) html += '</ul>';
+    return html;
+  }
+  function desenha(foco){
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    const d = ler(), c = atual(d);
+    const abas = typeof window.mt36AbasHtml === 'function' ? window.mt36AbasHtml('ia') : '';
+    let corpo;
+    if(vista === 'lista'){
+      corpo = `<div class="mt367-msgs" id="mt367-msgs"><div class="mt367-lista-cab"><b>Conversas neste aparelho</b><button type="button" class="mt367-link" onclick="mt367Nova()">+ Nova conversa</button></div>
+        ${d.lista.length ? d.lista.map(x => `<div class="mt367-conv ${x.id === atualId ? 'on' : ''}"><button type="button" class="mt367-conv-abre" onclick="mt367Abrir('${esc(x.id)}')"><b>${esc(x.titulo)}</b><small>${esc(new Date(x.atualizada).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }))} · ${x.msgs.length} mensagens</small></button>
+          <button type="button" class="mt367-mini" aria-label="Excluir a conversa ${esc(x.titulo)}" onclick="mt367Excluir('${esc(x.id)}')"><svg class="mt367-ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>`).join('')
+          : '<p class="mt367-vazio">Nenhuma conversa guardada.</p>'}
+        ${d.lista.length ? `<button type="button" class="btn btn-ghost btn-block mt367-perigo" onclick="mt367ExcluirTodas()">Apagar todas as conversas</button>` : ''}
+        <p class="mt367-nota">As conversas ficam só neste aparelho. Limpar os dados do app ou trocar de celular apaga o histórico.</p></div>`;
+    } else {
+      const msgs = c ? c.msgs : [];
+      const sobre = (c && c.cartao) || (!c && cartaoPendente);
+      corpo = `<div class="mt367-msgs" id="mt367-msgs" aria-live="polite">
+        ${sobre ? `<div class="mt367-sobre">Sobre o cartão: <b>${esc(sobre.titulo)}</b></div>` : ''}
+        ${msgs.length ? msgs.map(bolha).join('') : sobre ? '' : `<div class="mt367-boas"><b>Pergunte sobre os seus treinos</b><p>Eu uso o resumo que o MetaTreino prepara (só o que você autorizou) e não mudo nada no app.</p>
+          <div class="mt367-prontas">${PRONTAS.map(p => `<button type="button" onclick="mt367Pronta(this)">${esc(p)}</button>`).join('')}</div></div>`}
+        ${enviando ? '<div class="mt367-b ia digitando" role="status"><span></span><span></span><span></span><small class="mt367-sr">A IA está respondendo</small></div>' : ''}
+      </div>
+      <form class="mt367-barra" onsubmit="event.preventDefault();mt367Enviar()">
+        <textarea id="mt367-entrada" rows="1" maxlength="${MAX_TEXTO}" placeholder="Pergunte sobre o seu treino…" aria-label="Mensagem para a IA" enterkeyhint="send"
+          oninput="mt367Cresce(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&window.matchMedia('(pointer:fine)').matches){event.preventDefault();mt367Enviar()}">${esc(foco && foco.texto || '')}</textarea>
+        <button type="submit" class="mt367-enviar" ${enviando ? 'disabled' : ''} aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button></form>`;
+    }
+    mi.innerHTML = `<div class="mt36-central mt367-chat">
+      <div class="mt367-topo"><button type="button" class="mt367-mini" onclick="closeModal()" aria-label="Fechar">✕</button><div><b>Conversar</b><small>${esc(rotProv())}</small></div>
+        <button type="button" class="mt367-mini" onclick="mt367Vista('${vista === 'lista' ? 'chat' : 'lista'}')">${vista === 'lista' ? 'Voltar' : 'Conversas'}</button>
+        <button type="button" class="mt367-mini" onclick="mt367Nova()" aria-label="Nova conversa">+ Nova</button></div>
+      ${abas}
+      ${vista === 'chat' ? `<label class="mt367-lembrar"><input type="checkbox" ${d.lembrar ? 'checked' : ''} onchange="mt367Lembrar(this.checked)"> Lembrar desta conversa <small>(manda as últimas mensagens dela junto; o servidor não guarda)</small></label>` : ''}
+      ${corpo}</div>`;
+    mi.dataset.tela = 'mt36-central';
+    mb.classList.add('on', 'mt367-tela-chat');
+    ligaTeclado(); ajustaAltura();
+    const l = $id('mt367-msgs'); if(l) l.scrollTop = l.scrollHeight;
+    const t = $id('mt367-entrada'); if(t){ window.mt367Cresce(t); if(foco && foco.focar) setTimeout(() => t.focus(), 60); }
+  }
+
+  // ---------- ações ----------
+  window.mt367Conversa = function(opc){ desenha(opc && typeof opc === 'object' ? opc : null); if(M() && !M().carregando) M().carregar().then(() => { if(!window.mt367IaPronta()) { try{ window.mt36Central('voce', null, true); }catch(e){} } }); };
+  window.mt367Vista = function(v){ vista = v; desenha(); };
+  window.mt367Lembrar = function(on){ const d = ler(); d.lembrar = !!on; gravar(d); };
+  window.mt367Cresce = function(t){ t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; };
+  window.mt367Pronta = function(b){ const t = $id('mt367-entrada'); if(t){ t.value = b.textContent; window.mt367Enviar(); } };
+  window.mt367Nova = function(){ atualId = null; vista = 'chat'; desenha({ focar:true }); };
+  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; desenha(); };
+  window.mt367Excluir = function(id){
+    if(!confirm('Excluir esta conversa deste aparelho?')) return;
+    const d = ler(); d.lista = d.lista.filter(c => c.id !== id); if(atualId === id) atualId = null; gravar(d); desenha();
+  };
+  window.mt367ExcluirTodas = function(){
+    if(!confirm('Apagar todas as conversas guardadas neste aparelho?')) return;
+    const d = ler(); d.lista = []; atualId = null; gravar(d); try{ localStorage.removeItem(chave()); }catch(e){} desenha();
+  };
+  window.mt367Reenviar = function(i){
+    const d = ler(), c = atual(d); if(!c) return;
+    let j = i - 1; while(j >= 0 && c.msgs[j].papel !== 'aluno') j--;
+    const ant = j >= 0 ? c.msgs[j] : null;
+    c.msgs.splice(i, 1); if(ant) c.msgs.splice(j, 1);
+    gravar(d);
+    desenha({ texto: ant ? ant.texto : '' });
+    if(ant) window.mt367Enviar();
+  };
+  function erroBolha(e){
+    const cod = e && e.codigo;
+    if(cod === 'chave_invalida') return { texto:'O provedor recusou a sua chave (ela pode ter sido apagada ou revogada). Conecte uma chave nova em Inteligência Artificial.', acao:'config' };
+    if(cod === 'sem_credito') return { texto:'A conta no provedor está sem crédito. Adicione crédito na página do provedor ou troque de provedor.', acao:'config' };
+    if(cod === 'desconectado' || cod === 'sem_chave') return { texto:'A IA está desconectada. Reconecte em Inteligência Artificial.', acao:'config' };
+    if(cod === 'modelo_inexistente') return { texto:'O modelo escolhido não está mais disponível para a sua chave. Escolha outro em Inteligência Artificial.', acao:'config' };
+    if(cod === 'limite_dia' || cod === 'limite_orcamento') return { texto: e.message + ' Dá para mudar o limite em Inteligência Artificial.', acao:'config' };
+    return { texto: (e && e.message) || 'Não deu certo agora.' };
+  }
+  let cartaoPendente = null;
+  window.mt367Enviar = function(cartaoArg){
+    if(enviando) return;
+    const cartao0 = (cartaoArg && cartaoArg.titulo) ? cartaoArg : cartaoPendente;
+    const t = $id('mt367-entrada'); const texto = t ? t.value.trim().slice(0, MAX_TEXTO) : '';
+    if(!texto) return;
+    if(M().precisaConsentir()){ window.mt367IaPrevia({ paraEnviar:true, cartao: cartao0, depois: () => { window.mt36Central('ia', null, true); desenha({ texto }); window.mt367Enviar(cartao0); } }); return; }
+    cartaoPendente = null;
+    const d = ler();
+    let c = atual(d);
+    if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
+    const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
+    // o que vai ao servidor: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
+    const anteriores = d.lembrar ? c.msgs.filter(m => !m.erro).slice(-LEMBRAR).map(m => ({ papel: m.papel, texto: m.texto })) : [];
+    c.msgs.push({ papel:'aluno', texto, em: Date.now() }); c.atualizada = Date.now();
+    gravar(d);
+    enviando = true; vista = 'chat'; desenha();
+    const persona = (typeof mtPersona === 'function' ? mtPersona() : 'parceiro');
+    M().api('POST', '/ia/conversar', { mensagens: anteriores.concat([{ papel:'aluno', texto }]), contexto: window.mtIaContexto(cartao || null), persona }, 90000)
+      .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: rotProv(), repetida: !!r.repetida, em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
+        try{ M().carregar(); }catch(e){} })
+      .catch(e => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push(Object.assign({ papel:'ia', erro:true, em: Date.now() }, erroBolha(e))); gravar(d2); }
+        if(e && (e.codigo === 'chave_invalida' || e.codigo === 'sem_chave')) try{ M().carregar(); }catch(x){} })
+      .finally(() => { enviando = false; const mi = $id('modal-inner'); if(mi && mi.querySelector('.mt367-chat')) desenha(); });
+  };
+
+  // "Perguntar à IA" num cartão de "Para você": conversa nova já sobre ele, com o porquê
+  window.mt367PerguntarCartao = function(id){
+    const c = (typeof window.mt36AssistCartoes === 'function' ? window.mt36AssistCartoes() : []).find(x => x.id === id);
+    if(!c) return;
+    atualId = null; vista = 'chat';
+    window.mt36Central('ia', null, true);
+    cartaoPendente = { titulo: c.titulo, texto: c.texto, porque: c.porque || [] };
+    desenha({ texto: 'Por que isso apareceu e o que você recomenda?', focar:true });
+  };
+
+  if(!$id('rc367-chat-css')){
+    const s = document.createElement('style'); s.id = 'rc367-chat-css';
+    s.textContent = `
+.modal-back.mt367-tela-chat{padding:0;align-items:stretch;justify-content:stretch}
+.modal-back.mt367-tela-chat .modal{position:fixed;left:0;right:0;top:var(--mt367-top,0px);height:var(--mt367-h,100dvh);max-height:none;max-width:none;width:100%;border-radius:0;border:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.mt367-chat{display:flex;flex-direction:column;height:100%;min-height:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 0}
+.mt367-chat .mt36-abas{margin-bottom:8px;position:static}
+.mt367-topo{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.mt367-topo>div{flex:1;min-width:0}.mt367-topo b{display:block;font-size:17px;color:var(--text-strong)}.mt367-topo small{font-size:12px;color:var(--text-mute)}
+.mt367-lembrar{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-dim);margin:0 2px 6px;flex-wrap:wrap}
+.modal-back.mt367-teclado .mt367-chat .mt36-abas,.modal-back.mt367-teclado .mt367-lembrar small,.modal-back.mt367-teclado .mt367-topo small{display:none}
+.modal-back.mt367-teclado .mt367-topo{margin-bottom:4px}
+.mt367-lembrar small{color:var(--text-mute);font-size:11.5px}
+.mt367-msgs{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 2px 10px;display:flex;flex-direction:column;gap:10px}
+.mt367-b{max-width:88%;border-radius:16px;padding:10px 12px;font-size:14.5px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere}
+.mt367-b p{margin:0 0 6px;color:inherit;font-size:inherit}.mt367-b p:last-of-type{margin-bottom:0}
+.mt367-b ul{margin:4px 0 6px;padding-left:18px}
+.mt367-b.aluno{align-self:flex-end;background:var(--primary);color:#fff;border-bottom-right-radius:6px}
+.mt367-b.aluno p{color:#fff}
+.mt367-b.ia{align-self:flex-start;background:var(--surface);border:1px solid var(--border);color:var(--text);border-bottom-left-radius:6px}
+.mt367-b.erro{align-self:flex-start;background:color-mix(in srgb,var(--danger,#e5484d) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--danger,#e5484d) 40%,var(--border));color:var(--text)}
+.mt367-b-rod{display:block;margin-top:6px;font-size:11px;color:var(--text-mute)}
+.mt367-prop{margin-top:8px;border:1px dashed color-mix(in srgb,var(--primary) 55%,var(--border));border-radius:12px;padding:8px 10px}
+.mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
+.mt367-b.digitando{display:flex;gap:4px;padding:14px}
+.mt367-b.digitando span{width:7px;height:7px;border-radius:50%;background:var(--text-mute);animation:mt367pulo 1s infinite}
+.mt367-b.digitando span:nth-child(2){animation-delay:.15s}.mt367-b.digitando span:nth-child(3){animation-delay:.3s}
+@keyframes mt367pulo{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.mt367-b.digitando span{animation:none}}
+.mt367-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mt367-barra{display:flex;align-items:flex-end;gap:8px;padding:8px 0 calc(env(safe-area-inset-bottom) + 10px);border-top:1px solid var(--border);background:var(--bg-2)}
+.mt367-barra textarea{flex:1;min-width:0;resize:none;border:1px solid var(--border);border-radius:20px;background:var(--surface);color:var(--text);font:inherit;font-size:16px;line-height:1.35;padding:10px 14px;max-height:140px;outline:none}
+.mt367-enviar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:0;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.mt367-enviar svg{width:20px;height:20px;fill:currentColor}.mt367-enviar:disabled{opacity:.5}
+.mt367-boas{text-align:center;padding:16px 6px;color:var(--text-dim)}
+.mt367-boas b{display:block;font-size:16px;color:var(--text-strong);margin-bottom:4px}.mt367-boas p{font-size:13.5px;margin:0 0 12px}
+.mt367-prontas{display:flex;flex-direction:column;gap:8px;align-items:center}
+.mt367-prontas button{border:0;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--primary);font:inherit;font-size:14px;font-weight:600;padding:10px 16px;cursor:pointer;max-width:100%}
+.mt367-lista-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mt367-conv{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:14px;padding:4px 4px 4px 12px;background:var(--surface)}
+.mt367-conv.on{border-color:var(--primary)}
+.mt367-conv-abre{flex:1;min-width:0;background:none;border:0;text-align:left;color:var(--text);font:inherit;padding:6px 0;cursor:pointer}
+.mt367-conv-abre b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt367-conv-abre small{font-size:12px;color:var(--text-mute)}
+.mt367-vazio{text-align:center;color:var(--text-mute);font-size:13.5px}
+.mt367-sobre{align-self:center;font-size:12.5px;color:var(--text-dim);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt367-perguntar{color:var(--primary)!important;font-weight:600}
 `;
     document.head.appendChild(s);
   }
