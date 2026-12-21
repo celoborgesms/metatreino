@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.11 — app-plus.js
+// MetaTreino 2027 RC 36.13 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.11' };
+const MTP = { versao: '2027-rc.36.13' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -55731,6 +55731,56 @@ const MTIntel = (function(){
     return { periodo: 'últimos 7 dias', atividades: atual, totalAtividades: total, semanaAnterior: anterior, totalSemanaAnterior: totalAnt, pontosPositivos: pos.slice(0, 4), pontosDeAtencao: aten.slice(0, 4), recomendacao: rec };
   }
 
+  // ---------------- RC 36.12: evolução em 30, 60 e 90 dias ----------------
+  // Cada janela é comparada com a janela ANTERIOR de mesmo tamanho, e só quando as duas têm registros
+  // suficientes (senão: "dados insuficientes", com quantos registros há em cada uma). Números por semana,
+  // para períodos com quantidades diferentes de dias não parecerem melhores ou piores à toa.
+  function periodos(d, agora){
+    agora = agora || Date.now();
+    const L = ((d.lift || {}).history || []).filter(h => h && +h.at <= agora);
+    const C = ((d.run || {}).history || []).filter(h => h && +h.at <= agora);
+    const primeiro = Math.min(...L.map(h => +h.at), ...C.map(h => +h.at), agora);
+    const out = {};
+    [30, 60, 90].forEach(N => {
+      const a = agora - N * DIA, b = agora - 2 * N * DIA;
+      const sem = N / 7;
+      const cobreAtual = Math.min(N, Math.max(0, (agora - primeiro) / DIA)), cobreAnt = Math.max(0, Math.min(N, (a - primeiro) / DIA));
+      const o = { dias: N, comparadoCom: N + ' dias anteriores', dadosDe: Math.round(cobreAtual) + (Math.round(cobreAtual) === 1 ? ' dia' : ' dias') + ' com histórico nesta janela' };
+      // musculação: sessões por semana e carga estimada (melhor do início × melhor do fim da janela)
+      const la = L.filter(h => +h.at >= a), lb = L.filter(h => +h.at >= b && +h.at < a);
+      const m = { sessoes: la.length, porSemana: r1(la.length / sem) };
+      if(lb.length >= 3 && la.length >= 3 && cobreAnt >= N * 0.6) m.porSemanaAntes = r1(lb.length / sem);
+      const evo = [];
+      Object.entries(d.progress || {}).forEach(([id, P]) => {
+        const S = (P || []).map(p => ({ at: +(p.date || p.at) || 0, r: e1rm(p.sets) })).filter(x => x.at >= a && x.at <= agora && x.r && x.r.tipo === 'carga').sort((x, y) => x.at - y.at);
+        if(S.length >= 3 && (S[S.length - 1].at - S[0].at) >= 14 * DIA) evo.push((S[S.length - 1].r.v - S[0].r.v) / S[0].r.v * 100);
+      });
+      if(evo.length) m.cargaEstimada = { exerciciosComparados: evo.length, subindo: evo.filter(x => x >= 2.5).length, estaveis: evo.filter(x => x > -5 && x < 2.5).length, caindo: evo.filter(x => x <= -5).length, mediaPct: r1(media(evo)) };
+      else m.cargaEstimada = 'dados insuficientes (precisa de 3+ sessões do mesmo exercício em 2+ semanas)';
+      o.musculacao = la.length || lb.length ? m : 'sem registros';
+      // cardio, cada um com o seu critério
+      Object.entries(TIPOS).forEach(([mod, tipos]) => {
+        const A = C.filter(h => tipos.includes(h.activity || 'corrida') && +h.at >= a), B = C.filter(h => tipos.includes(h.activity || 'corrida') && +h.at >= b && +h.at < a);
+        if(!A.length && !B.length){ o[mod] = 'sem registros'; return; }
+        const usaVel = mod === 'ciclismo';
+        const ind = h => (+h.distance > 0.3 && +h.duration > 0) ? (usaVel ? +h.distance / (+h.duration / 60) : +h.duration / +h.distance) : null;
+        const ma = media(A.map(ind).filter(x => x)), mb = media(B.map(ind).filter(x => x));
+        const x = { atividades: A.length, porSemana: r1(A.length / sem), kmPorSemana: r1(A.reduce((s, h) => s + (+h.distance || 0), 0) / sem), minutosPorSemana: Math.round(A.reduce((s, h) => s + (+h.duration || 0), 0) / sem) };
+        if(ma) x[usaVel ? 'velocidadeMedia' : 'ritmoMedio'] = usaVel ? r1(ma) + ' km/h' : fmtRitmo(ma);
+        const ok = A.filter(ind).length >= 3 && B.filter(ind).length >= 3 && cobreAnt >= N * 0.6;
+        if(ok){ const pct = (ma - mb) / mb * 100, melhor = usaVel ? pct : -pct; x.antes = { porSemana: r1(B.length / sem), [usaVel ? 'velocidadeMedia' : 'ritmoMedio']: usaVel ? r1(mb) + ' km/h' : fmtRitmo(mb) };
+          x.mudanca = (melhor >= 2 ? 'melhorou ' : melhor <= -3 ? 'piorou ' : 'estável, ') + br(r1(Math.abs(melhor))) + '%'; }
+        else x.mudanca = 'dados insuficientes para comparar: ' + (A.filter(ind).length < 3 ? 'poucos registros com distância neste período' : 'os ' + N + ' dias anteriores têm poucos registros');
+        o[mod] = x;
+      });
+      // sono: registros e média (cobertura real)
+      const S = Object.entries(d.checkins || {}).filter(([k, v]) => v && v.sono && +v.sono.h > 0 && new Date(k + 'T12:00').getTime() >= a);
+      o.sono = S.length ? { registros: S.length, deNoites: N, media: fmtMin(media(S.map(([, v]) => +v.sono.h)) * 60), cobertura: S.length >= N * 0.6 ? 'boa' : S.length >= N * 0.25 ? 'parcial' : 'poucos registros' } : 'sem registros';
+      out['ultimos' + N + 'dias'] = o;
+    });
+    return out;
+  }
+
   function analisar(d, agora){
     agora = agora || Date.now(); d = d || {};
     const A = { geradoEm: new Date(agora).toISOString().slice(0, 10) };
@@ -55745,7 +55795,7 @@ const MTIntel = (function(){
     A.semana = semana(d, agora, A);
     return A;
   }
-  return { analisar, e1rm, fmtRitmo, fmtMin, TIPOS };
+  return { analisar, periodos, e1rm, fmtRitmo, fmtMin, TIPOS };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MTIntel;
 if(typeof window !== 'undefined'){
@@ -55763,9 +55813,13 @@ if(typeof window !== 'undefined'){
         let recup = null; try{ recup = window.mt36Recuperacao ? window.mt36Recuperacao() : null; }catch(e){}
         const v = MTIntel.analisar({ lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {}, recup,
           metasCardio: state.metasCardio || {}, iaHistorico: state.iaHistorico || [] }, Date.now());
-        cache = { k, v };
+        cache = { k, v, d: { lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {} } };
         return v;
       }catch(e){ try{ console.log('inteligência:', e && e.message); }catch(x){} return null; }
+    };
+    window.mtIntelPeriodos = function(){
+      try{ window.mtIntel(); const d = cache.d || { lift: state.modules.lift, progress: state.progress, run: state.modules.run, checkins: (state.recup || {}).c };
+        return MTIntel.periodos(d, Date.now()); }catch(e){ return null; }
     };
   })();
 }
@@ -55940,6 +55994,314 @@ if(typeof window !== 'undefined'){
         try{ (typeof db !== 'undefined' && db.waitForPendingWrites ? db.waitForPendingWrites() : Promise.resolve()).then(fim, fim); }catch(e){ fim(); } }
     }catch(e){}
   }, 1800);
+})();
+// =====================================================================
+// RC 36.12 — MEMÓRIA DO META ASSISTENTE e TREINO EM DUPLA COM IA
+//
+// MEMÓRIA (state.iaMemoria): o que o ALUNO confirmou sobre si — objetivo, preferência, restrição,
+// disponibilidade. Entra por dois caminhos: o aluno escreve, ou a IA propõe ("lembrar") e o aluno
+// toca em Guardar. Resposta da IA nunca vira memória sozinha. Fica na conta (sincroniza como o resto
+// do app), vai junto para a IA em cada pergunta e pode ser corrigida ou apagada a qualquer hora em
+// Configurações › Inteligência Artificial › Memória. As sugestões aplicadas (state.iaHistorico) e
+// recusadas (state.iaRecusadas) aparecem na mesma tela.
+//
+// DUPLA COM IA: usa o treino em dupla que já existe (grupo familias/{código}, cada pessoa só escreve
+// o PRÓPRIO perfil — regra atual do Firebase, sem mudança). Novidades:
+//  • "Permitir que a IA use meu resumo de treino na dupla" (desligado por padrão, cada um decide o seu):
+//    publica em perfis.<uid>.tr.ia só objetivo, nível, dias e grupos de cada treino, dias de corrida,
+//    metas e frequência das últimas 4 semanas. Nunca: cargas, histórico detalhado, sono, peso, e-mail, chave.
+//  • A IA de cada um só vê o resumo do parceiro se o PARCEIRO ligou essa opção.
+//  • Plano da dupla: ao confirmar, muda só o MEU plano. A parte do parceiro vai como sugestão
+//    (perfis.<uid>.tr.sug); o parceiro vê em "Para você", confere o antes/depois e aplica ou recusa no
+//    aparelho dele (com Desfazer). A resposta volta em perfis.<uid>.tr.resp.
+//  • Desligar a opção apaga o resumo e a sugestão publicados na próxima sincronização (uma escrita).
+//  • Cada um usa a própria chave de IA; nada de chave passa pelo grupo.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const $id = id => document.getElementById(id);
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
+  const CAT = { objetivo:'Objetivo', preferencia:'Preferência', restricao:'Restrição', disponibilidade:'Disponibilidade' };
+  const salvar = () => { try{ if(typeof saveData === 'function') saveData(); }catch(e){} };
+  const data = t => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
+
+  // ---------------- memória ----------------
+  function lista(){ if(!Array.isArray(state.iaMemoria)) state.iaMemoria = []; return state.iaMemoria; }
+  window.mt3612MemoriaParaIA = () => lista().slice(-30).map(m => ({ categoria: CAT[m.categoria] || m.categoria, texto: m.texto, desde: new Date(m.em).toISOString().slice(0, 10) }));
+  function guardar(categoria, texto, origem){
+    texto = String(texto || '').trim().slice(0, 200); if(!texto || !CAT[categoria]) return null;
+    const L = lista(); if(L.some(m => m.texto.toLowerCase() === texto.toLowerCase())) return L.find(m => m.texto.toLowerCase() === texto.toLowerCase()).id;
+    const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    L.push({ id, categoria, texto, origem: origem || 'aluno', em: Date.now() });
+    if(L.length > 40) L.splice(0, L.length - 40);
+    salvar(); return id;
+  }
+  window.mt3612MemoriaPropHtml = function(p, i, j){
+    const cab = `<b>Guardar na memória? ${esc(CAT[p.categoria] || '')}</b><small>"${esc(p.texto)}"</small>`;
+    if(p.guardada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Guardado na memória do Meta Assistente.</small><div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt3612MemoriaAbrir(true)">Ver memória</button></div></div>`;
+    if(p.recusada) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Não guardado.</small></div>`;
+    return `<div class="mt367-prop">${cab}${p.motivo ? `<small>Por quê: ${esc(p.motivo)}</small>` : ''}<small class="mt367-prop-n">Só guarda se você tocar em Guardar. Dá para corrigir ou apagar depois.</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt3612MemoriaProp(${i},${j},true)">Guardar</button><button type="button" class="btn btn-ghost" onclick="mt3612MemoriaProp(${i},${j},false)">Não guardar</button></div></div>`;
+  };
+  window.mt3612MemoriaProp = function(i, j, ok){
+    if(typeof window.mt367MudaProposta !== 'function') return;
+    window.mt367MudaProposta(i, j, p => { if(ok){ const id = guardar(p.categoria, p.texto, 'conversa'); if(id) p.guardada = id; } else p.recusada = true; });
+  };
+  function telaMemoria(daConversa){
+    const L = lista();
+    const grupos = Object.keys(CAT).map(c => { const it = L.filter(m => m.categoria === c); return it.length ? `<div class="mt3612-sec">${CAT[c]}</div>` + it.map(m => `<div class="mt3612-it"><span>${esc(m.texto)}<small>${m.origem === 'conversa' ? 'guardado de uma conversa' : 'você escreveu'} · ${data(m.em)}</small></span>
+      <button type="button" class="mt367-link" onclick="mt3612MemoriaEditar('${m.id}')">Corrigir</button><button type="button" class="mt367-link perigo" onclick="mt3612MemoriaApagar('${m.id}')">Apagar</button></div>`).join('') : ''; }).join('');
+    const H = (state.iaHistorico || []).slice(-10).reverse(), Rc = (state.iaRecusadas || []).slice(-10).reverse();
+    return `<div class="mt3612-mem"><h3>Memória do Meta Assistente</h3>
+      <p class="mt3612-sub">O que você confirmou sobre você. Vai junto para a sua IA em cada pergunta. A IA não guarda nada aqui sem você tocar em Guardar.</p>
+      ${grupos || '<p class="mt3612-vazio">Nada guardado ainda.</p>'}
+      <div class="mt3612-add"><select id="mt3612-cat" aria-label="Tipo">${Object.entries(CAT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        <input id="mt3612-txt" maxlength="200" placeholder="Ex.: prefere treinar de manhã" aria-label="O que guardar"><button type="button" class="btn btn-primary" onclick="mt3612MemoriaAdd()">Adicionar</button></div>
+      <div class="mt3612-sec">Sugestões da IA aplicadas</div>${H.length ? H.map(h => `<div class="mt3612-it"><span>${esc(h.resumo || h.tipo)}<small>${data(h.em)}${h.desfeitaEm ? ' · desfeita em ' + data(h.desfeitaEm) : ''}</small></span></div>`).join('') : '<p class="mt3612-vazio">Nenhuma.</p>'}
+      <div class="mt3612-sec">Sugestões recusadas</div>${Rc.length ? Rc.map(h => `<div class="mt3612-it"><span>${esc(h.resumo || h.tipo)}<small>${data(h.em)}</small></span></div>`).join('') : '<p class="mt3612-vazio">Nenhuma.</p>'}
+      ${H.length || Rc.length ? '<button type="button" class="mt367-link perigo" onclick="mt3612MemoriaLimparHist()">Apagar o histórico de sugestões</button>' : ''}
+      ${daConversa ? `<button type="button" class="btn btn-primary btn-block" style="margin-top:12px" onclick="mt36Central('ia')">Voltar à conversa</button>` : ''}
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
+  }
+  let daConversa = false;
+  function redesenhar(){ const mi = $id('modal-inner'); if(mi && mi.dataset.tela === 'mt3612-memoria'){ mi.innerHTML = telaMemoria(daConversa); } try{ if(window.mt367IaRecarregar) window.mt367IaRecarregar(); }catch(e){} }
+  window.mt3612MemoriaAbrir = function(conversa){
+    daConversa = !!conversa;
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    mi.innerHTML = telaMemoria(daConversa); mi.dataset.tela = 'mt3612-memoria'; mb.classList.add('on');
+  };
+  window.mt3612MemoriaAdd = function(){ const c = $id('mt3612-cat'), t = $id('mt3612-txt'); if(!c || !t || !t.value.trim()) return; guardar(c.value, t.value, 'aluno'); redesenhar(); };
+  window.mt3612MemoriaEditar = function(id){ const m = lista().find(x => x.id === id); if(!m) return; const v = prompt('Corrigir:', m.texto); if(v == null) return; if(!v.trim()) return window.mt3612MemoriaApagar(id); m.texto = v.trim().slice(0, 200); m.em = Date.now(); salvar(); redesenhar(); };
+  window.mt3612MemoriaApagar = function(id){ state.iaMemoria = lista().filter(x => x.id !== id); salvar(); redesenhar(); };
+  window.mt3612MemoriaLimparHist = function(){ if(!confirm('Apagar o histórico de sugestões aplicadas e recusadas? As mudanças no plano continuam como estão.')) return; state.iaHistorico = []; state.iaRecusadas = []; salvar(); redesenhar(); };
+
+  // ---------------- dupla ----------------
+  const chama = (n, a) => { try{ return typeof window[n] === 'function' ? window[n].apply(null, a || []) : (typeof eval(n) === 'function' ? eval(n).apply(null, a || []) : null); }catch(e){ return null; } };
+  const cfg = () => chama('_duplaCfg') || null;
+  const parceiro = () => chama('_duplaParceiro');
+  const eu = () => chama('_famUid');
+  const noGrupo = () => !!chama('famAtiva');
+  const publicar = () => { try{ chama('_duplaPublicaJa'); }catch(e){} };
+  const NOMES_D = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+  const diasTxt = csv => String(csv || '').split(',').map(Number).filter(d => d >= 1 && d <= 7).map(d => NOMES_D[d]).join(', ');
+  const nomeW = w => String(w.nomeBase || w.name || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0].trim();
+  // o MEU resumo (só se eu liguei a opção)
+  function meuResumo(){
+    const L = state.modules.lift || {}, R = state.modules.run || {}, p = (state.user && state.user.profile) || {};
+    const I = window.mtIntel && window.mtIntel();
+    const o = { v:1, em: Date.now(), objetivo: p.goal || '', nivel: p.level || '' };
+    if(L.plan) o.musculacao = { treinos: (L.plan.workouts || []).length, dias: (L.plan.workouts || []).map(w => w.dayIdx).join(','),
+      grupos: (L.plan.workouts || []).map(w => w.k + ':' + (nomeW(w) || [...new Set((w.exercises || []).map(e => e.part).filter(Boolean))].join('+'))).join('|'),
+      ficha: L.plan.ficha ? 'montada' : 'automática' };
+    if(R.plan) o.corrida = { treinos: (R.plan.workouts || []).length, dias: (R.plan.workouts || []).map(w => w.dayIdx).join(','), objetivo: (R.setup || {}).goal || '' };
+    const M = state.metasCardio || {}; const metas = {}; ['caminhada', 'ciclismo', 'corrida'].forEach(m => { if(M[m]) metas[m] = (M[m].min ? M[m].min + ' min' : '') + (M[m].vezes ? ' ' + M[m].vezes + 'x' : '') + ' por semana'; });
+    if(Object.keys(metas).length) o.metas = metas;
+    if(I){ o.frequencia4semanas = { musculacao: I.musculacao.temDados ? I.musculacao.ultimas4Semanas.diasPorSemana : 0 };
+      ['corrida', 'caminhada', 'ciclismo'].forEach(m => { o.frequencia4semanas[m] = I[m].temDados ? I[m].ultimas4Semanas.diasPorSemana : 0; }); }
+    return o;
+  }
+  // publica junto com o que a dupla já publica (mesma escrita, mesmo documento do grupo)
+  try{
+    if(typeof mtDuplaPublica === 'function' && !mtDuplaPublica.__mt3612){
+      const orig = mtDuplaPublica;
+      const novo = function(){
+        const tr = orig.apply(this, arguments);
+        try{
+          const c = cfg();
+          if(tr && c && c.ia){ tr.ia = meuResumo(); if(c.sug && Date.now() - c.sug.em < 21 * 864e5) tr.sug = c.sug; }
+          if(tr && state.duplaResp && state.duplaResp.em) tr.resp = state.duplaResp;
+        }catch(e){}
+        return tr;
+      };
+      novo.__mt3612 = true;
+      mtDuplaPublica = novo; window.mtDuplaPublica = novo;
+    }
+  }catch(e){}
+  window.mt3612DuplaParaIA = function(){
+    const c = cfg(); if(!c || !c.on || !noGrupo()) return null;
+    const P = parceiro(); if(!P) return null;
+    if(!(P.tr && P.tr.on && P.tr.ia)) return { parceiro: 'não autorizou mostrar o resumo de treino para a IA (ou ainda não sincronizou)' };
+    const x = P.tr.ia;
+    const out = { parceiro: { objetivo: x.objetivo || '', nivel: x.nivel || '' } };
+    if(x.musculacao) out.parceiro.musculacao = { treinosPorSemana: x.musculacao.treinos, dias: diasTxt(x.musculacao.dias), treinos: String(x.musculacao.grupos || '').split('|').filter(Boolean), ficha: x.musculacao.ficha };
+    if(x.corrida) out.parceiro.corrida = { treinosPorSemana: x.corrida.treinos, dias: diasTxt(x.corrida.dias), objetivo: x.corrida.objetivo };
+    if(x.metas) out.parceiro.metas = x.metas;
+    if(x.frequencia4semanas) out.parceiro.frequenciaReal4semanas = x.frequencia4semanas;
+    out.resumoAtualizadoEm = new Date(x.em || Date.now()).toISOString().slice(0, 10);
+    out.euAutorizeiMostrarOMeu = !!c.ia;
+    return out;
+  };
+  window.mt3612DuplaPodeEnviar = () => { const c = cfg(); const P = parceiro(); return !!(c && c.on && c.ia && noGrupo() && P && P.uid); };
+  const DIAS = { segunda:1, seg:1, terca:2, ter:2, quarta:3, qua:3, quinta:4, qui:4, sexta:5, sex:5, sabado:6, sab:6, domingo:7, dom:7 };
+  const diaN = t => DIAS[String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/-feira/, '').trim().split(/[\s,]/)[0]] || 0;
+  window.mt3612DuplaEnviar = function(p){
+    if(!window.mt3612DuplaPodeEnviar()) return { ok:false, porque:'Para enviar, ligue o treino em dupla e "Permitir que a IA use meu resumo de treino na dupla".' };
+    const P = parceiro(), c = cfg(), par = p.parceiro || {};
+    const sug = { para: P.uid, de: eu(), em: Date.now(), modo: p.modo === 'mesmo_treino' ? 'mesmo_treino' : 'individual', motivo: String(p.motivo || '').slice(0, 160), dias:{}, minutos:{} };
+    ['musculacao', 'corrida', 'caminhada', 'ciclismo'].forEach(m => { if(par[m] && par[m].dias){ sug.dias[m] = par[m].dias.map(diaN).filter(Boolean).join(','); } if(par[m] && par[m].minutos) sug.minutos[m] = Math.round(+par[m].minutos); });
+    if(Array.isArray(p.juntos)) sug.juntos = p.juntos.map(diaN).filter(Boolean).join(',');
+    if(sug.modo === 'mesmo_treino' && p.ficha && Array.isArray(p.ficha.dias))
+      sug.ficha = { nome: String(p.ficha.nome || 'Ficha da dupla').slice(0, 40), dias: p.ficha.dias.slice(0, 6).map(d => ({ dia: d.dia || '', nome: String(d.nome || '').slice(0, 40), ex: (d.exercicios || []).slice(0, 12).map(x => [x.nome, x.series || '', x.repeticoes || ''].join('|')).join(';') })) };
+    if(!Object.keys(sug.dias).length && !sug.ficha) return { ok:false, porque:'A sugestão não tem nada para a sua dupla.' };
+    c.sug = sug; salvar(); publicar();
+    return { ok:true };
+  };
+  // ---- lado de quem RECEBE: cartão em "Para você", conferir e aplicar/recusar no próprio plano ----
+  function sugRecebida(){
+    const c = cfg(); if(!c || !c.on || !noGrupo()) return null;
+    const P = parceiro(); const s = P && P.tr && P.tr.sug;
+    if(!s || s.para !== eu() || Date.now() - s.em > 21 * 864e5) return null;
+    if(state.duplaResp && state.duplaResp.em === s.em) return null;
+    return { s, nome: P.nome || 'Sua dupla' };
+  }
+  const NOME_DIA = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+  function propostaDe(s){
+    const parte = {};
+    Object.entries(s.dias || {}).forEach(([m, csv]) => { const ds = String(csv).split(',').map(Number).filter(d => d >= 1 && d <= 7).map(d => NOME_DIA[d]); if(ds.length) parte[m] = { dias: ds }; });
+    Object.entries(s.minutos || {}).forEach(([m, v]) => { parte[m] = Object.assign(parte[m] || {}, { minutos: v }); });
+    const p = { tipo:'plano_dupla', modo: s.modo, eu: parte, motivo: s.motivo };
+    if(s.ficha) p.ficha = { nome: s.ficha.nome, dias: (s.ficha.dias || []).map(d => ({ dia: d.dia, nome: d.nome, exercicios: String(d.ex || '').split(';').filter(Boolean).map(x => { const [nome, series, repeticoes] = x.split('|'); return { nome, series: +series || undefined, repeticoes: repeticoes || undefined }; }) })) };
+    return p;
+  }
+  window.mt3612SugAbrir = function(){
+    const r = sugRecebida(); if(!r) return;
+    const p = propostaDe(r.s), an = window.mt369Analisar ? window.mt369Analisar(p) : { ok:false, porque:'' };
+    const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
+    mi.innerHTML = `<div class="mt3612-mem"><h3>Sugestão da sua dupla</h3>
+      <p class="mt3612-sub">${esc(r.nome)} organizou os treinos de vocês com a IA. Nada muda no seu plano sem você confirmar, e dá para desfazer.</p>
+      ${r.s.motivo ? `<p class="mt3612-sub">Por quê: ${esc(r.s.motivo)}</p>` : ''}${r.s.juntos ? `<p class="mt3612-sub">Juntos: ${esc(diasTxt(r.s.juntos))}</p>` : ''}
+      ${an.ok ? `<div class="mt367-prop-ad"><span><small>Antes</small>${esc(an.antes)}</span><span><small>Depois</small>${esc(an.depois)}</span></div>
+        ${an.detalhes && an.detalhes.length ? `<ul class="mt367-prop-lista">${an.detalhes.map(d => `<li><b>${esc(d.t)}</b>${d.v ? ': ' + esc(d.v) : ''}</li>`).join('')}</ul>` : ''}
+        ${an.nota ? `<small class="mt367-prop-n">${esc(an.nota)}</small>` : ''}
+        <button type="button" class="btn btn-primary btn-block" style="margin-top:12px" onclick="mt3612SugResponder(true)">Confirmar no meu plano</button>`
+        : `<p class="mt3612-vazio">Não dá para aplicar no seu plano: ${esc(an.porque || '')}</p>`}
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt3612SugResponder(false)">Recusar</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Decidir depois</button></div>`;
+    mi.dataset.tela = 'mt3612-sug'; mb.classList.add('on');
+  };
+  window.mt3612SugResponder = function(aceita){
+    const r = sugRecebida(); if(!r) return;
+    let aplicadoId = null;
+    if(aceita){ const res = window.mt369Aplicar(propostaDe(r.s)); if(!res.ok){ try{ toast(res.porque, 4000); }catch(e){} return; } aplicadoId = res.id; }
+    state.duplaResp = { em: r.s.em, aceita: !!aceita, quando: Date.now() };
+    if(aplicadoId) state.duplaUltimaAplicada = aplicadoId;
+    salvar(); publicar();
+    try{ closeModal(); toast(aceita ? 'Aplicado no seu plano. Dá para desfazer em Configurações › Inteligência Artificial › Memória ou pela própria sugestão.' : 'Sugestão recusada. Sua dupla vai ver a resposta.', 3600); }catch(e){}
+  };
+  window.mt3612SugDesfazer = function(){ const id = state.duplaUltimaAplicada; if(!id) return; const r = window.mt369Desfazer(id); try{ toast(r.ok ? 'Mudança desfeita.' : r.porque, 3200); }catch(e){} if(r.ok){ delete state.duplaUltimaAplicada; salvar(); try{ window.mt367IaRecarregar && window.mt367IaRecarregar(); }catch(e){} } };
+  // cartão em "Para você" (uma vez por sugestão; some ao responder)
+  if(typeof window.mt36ParaVoceHtml === 'function' && !window.mt36ParaVoceHtml.__mt3612){
+    const orig = window.mt36ParaVoceHtml;
+    window.mt36ParaVoceHtml = function(){
+      let h = orig.apply(this, arguments);
+      try{ const r = sugRecebida(); if(r) h = h.replace('<div class="mt36-assist">', `<div class="mt36-assist"><button type="button" class="mt311-sem-atalho" onclick="mt3612SugAbrir()"><b>${esc(r.nome)} sugeriu uma organização para vocês</b><span>Confira o antes e depois e decida se aplica no seu plano.</span></button>`); }catch(e){}
+      return h;
+    };
+    window.mt36ParaVoceHtml.__mt3612 = true;
+  }
+  // ---- seções na tela de IA: memória e dupla ----
+  window.mt3612SecoesIA = function(){
+    const n = lista().length;
+    let html = `<div class="mt367-bloco"><div class="mt367-tit">Memória do Meta Assistente</div>
+      <p class="mt367-nota">${n ? n + ' informação(ões) que você confirmou (objetivos, preferências, restrições, disponibilidade). Vão junto em cada pergunta.' : 'Vazia. Guarde aqui o que a IA deve sempre considerar (ex.: "joelho incomoda em agachamento profundo").'}</p>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt3612MemoriaAbrir()">Ver, corrigir ou apagar</button></div>`;
+    const c = cfg();
+    if(c && c.on && noGrupo()){
+      const P = parceiro(); const autorizou = !!(P && P.tr && P.tr.ia);
+      const s = c.sug; const resp = P && P.tr && P.tr.resp && s && P.tr.resp.em === s.em ? P.tr.resp : null;
+      html += `<div class="mt367-bloco"><div class="mt367-tit">Treino em dupla e IA</div>
+        <label class="mt367-perm"><span><b>Permitir que a IA use meu resumo de treino na dupla</b><small>Vai para o grupo só: objetivo, nível, dias e grupos de cada treino, dias de corrida, metas e frequência das últimas 4 semanas. Nunca cargas, histórico detalhado, sono, peso, e-mail ou chave.</small></span>
+        <input type="checkbox" class="mt367-sw" ${c.ia ? 'checked' : ''} onchange="mt3612DuplaIA(this.checked)" aria-label="Permitir que a IA use meu resumo de treino na dupla"></label>
+        <p class="mt367-nota">${P ? esc(P.nome || 'Sua dupla') + (autorizou ? ' também permitiu: a IA pode organizar vocês dois.' : ' ainda não permitiu: a IA só vê o seu lado.') : 'Ninguém do grupo ligou o treino em dupla ainda.'}</p>
+        ${s ? `<p class="mt367-nota">Última sugestão enviada em ${data(s.em)}: ${resp ? (resp.aceita ? 'aceita' : 'recusada') : 'aguardando resposta'}.</p>` : ''}
+        ${state.duplaUltimaAplicada ? '<button type="button" class="btn btn-ghost btn-block" onclick="mt3612SugDesfazer()">Desfazer a sugestão da dupla que apliquei</button>' : ''}</div>`;
+    }
+    return html;
+  };
+  window.mt3612DuplaIA = function(on){
+    const c = cfg(); if(!c) return;
+    if(on && !confirm('Seu resumo de treino (objetivo, nível, dias, grupos de cada treino, frequência) vai ficar visível para a sua dupla e para a IA dela. Cargas, histórico detalhado, sono e chave nunca vão. Ligar?')) { try{ window.mt367IaRecarregar && window.mt367IaRecarregar(); }catch(e){} return; }
+    c.ia = !!on; if(!on) delete c.sug;
+    salvar(); publicar();
+    try{ window.mt367IaRecarregar && window.mt367IaRecarregar(); }catch(e){}
+  };
+  if(!$id('mt3612-css')){
+    const st = document.createElement('style'); st.id = 'mt3612-css';
+    st.textContent = `.mt3612-mem h3{margin:0 0 4px}.mt3612-sub{font-size:13px;color:var(--text-dim);margin:0 0 10px}
+.mt3612-sec{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);font-weight:800;margin:14px 0 6px}
+.mt3612-it{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}.mt3612-it span{flex:1;min-width:0;font-size:13.5px;color:var(--text-strong)}
+.mt3612-it small{display:block;font-size:11.5px;color:var(--text-mute)}.mt3612-vazio{font-size:13px;color:var(--text-mute);margin:4px 0}
+.mt3612-add{display:flex;gap:6px;margin:12px 0 4px;flex-wrap:wrap}.mt3612-add select,.mt3612-add input{height:42px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text-strong);padding:0 8px;font-size:14px}
+.mt3612-add input{flex:1;min-width:150px}.mt367-link.perigo{color:var(--danger,#e5484d)}`;
+    document.head.appendChild(st);
+  }
+})();
+// =====================================================================
+// RC 36.12 — EVOLUÇÃO DO ALUNO EM 30, 60 E 90 DIAS
+// Entra na tela "Sua evolução" que já existe (mtEvolucaoAbrir), no fim, sem mexer no que já estava.
+// Os números vêm de MTIntel.periodos (núcleo puro): cada janela comparada com a janela anterior de
+// mesmo tamanho, por semana, e só quando as duas têm registros suficientes (senão diz isso).
+// Musculação (sessões/semana, carga estimada), corrida e caminhada (ritmo), ciclismo (velocidade), sono
+// (registros e cobertura). Com IA conectada: "Perguntar à IA o que mudou" (só envia quando o aluno toca).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])));
+  const br = v => String(v).replace('.', ',');
+  let janela = 30;
+  function linhas(o){
+    const L = [];
+    const m = o.musculacao;
+    if(typeof m === 'string') L.push(['Musculação', m]);
+    else { let t = br(m.porSemana) + ' treinos por semana' + (m.porSemanaAntes != null ? ' (antes: ' + br(m.porSemanaAntes) + ')' : '');
+      t += typeof m.cargaEstimada === 'string' ? ' · carga: ' + m.cargaEstimada : ' · carga estimada em ' + m.cargaEstimada.exerciciosComparados + (m.cargaEstimada.exerciciosComparados === 1 ? ' exercício' : ' exercícios') + ': ' + m.cargaEstimada.subindo + ' subindo, ' + m.cargaEstimada.estaveis + ' estáveis, ' + m.cargaEstimada.caindo + ' caindo (média ' + (m.cargaEstimada.mediaPct > 0 ? '+' : '') + br(m.cargaEstimada.mediaPct) + '%)';
+      L.push(['Musculação', t]); }
+    [['corrida', 'Corrida'], ['caminhada', 'Caminhada'], ['ciclismo', 'Ciclismo']].forEach(([k, nome]) => {
+      const x = o[k]; if(typeof x === 'string'){ L.push([nome, x]); return; }
+      L.push([nome, br(x.porSemana) + ' atividades por semana · ' + br(x.kmPorSemana) + ' km/semana' + (x.ritmoMedio ? ' · ritmo ' + x.ritmoMedio : x.velocidadeMedia ? ' · ' + br(x.velocidadeMedia) : '') + ' · ' + x.mudanca]);
+    });
+    const s = o.sono; L.push(['Sono', typeof s === 'string' ? s + ' (a recuperação usa os treinos)' : s.registros + ' registro(s) em ' + s.deNoites + ' noites · média ' + s.media + ' · cobertura ' + s.cobertura]);
+    return L;
+  }
+  function bloco(){
+    const P = window.mtIntelPeriodos && window.mtIntelPeriodos(); if(!P) return '';
+    const o = P['ultimos' + janela + 'dias'];
+    const ia = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
+    return `<div id="mt3612-per"><h4>Evolução em ${janela} dias <small>comparado com os ${janela} dias anteriores</small></h4>
+      <div class="mt3612-seg" role="tablist">${[30, 60, 90].map(n => `<button type="button" role="tab" aria-selected="${n === janela}" class="${n === janela ? 'on' : ''}" onclick="mt3612Periodo(${n})">${n} dias</button>`).join('')}</div>
+      <p class="integ-mini">${esc(o.dadosDe)}. Números por semana; a comparação só aparece quando os dois períodos têm registros suficientes.</p>
+      ${linhas(o).map(([t, v]) => `<div class="mt3612-pl"><b>${esc(t)}</b><span>${esc(v)}</span></div>`).join('')}
+      ${ia ? `<button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" onclick="mt3612PerguntarPeriodo()">Perguntar à IA o que mudou</button>` : ''}</div>`;
+  }
+  window.mt3612Periodo = function(n){ janela = n; const b = document.getElementById('mt3612-per'); if(b) b.outerHTML = bloco(); };
+  window.mt3612PerguntarPeriodo = function(){
+    try{ closeModal(); }catch(e){}
+    if(window.mt3611PerguntarIA) window.mt3611PerguntarIA('O que mudou na minha evolução nos últimos ' + janela + ' dias em comparação com os ' + janela + ' anteriores? Considere todas as modalidades e diga onde os dados não bastam para comparar.');
+  };
+  window.mt3612EvolucaoBloco = bloco;
+  if(typeof window.mtEvolucaoAbrir === 'function' && !window.mtEvolucaoAbrir.__mt3612){
+    const _abrir = window.mtEvolucaoAbrir;
+    window.mtEvolucaoAbrir = function(){
+      const r = _abrir.apply(this, arguments);
+      try{
+        const ev = document.getElementById('ev');
+        if(ev && !document.getElementById('mt3612-per')){
+          const h = bloco(); if(h){ const fechar = [...ev.querySelectorAll('button')].pop(); const div = document.createElement('div'); div.innerHTML = h; ev.insertBefore(div.firstElementChild, fechar || null); }
+        }
+      }catch(e){}
+      return r;
+    };
+    window.mtEvolucaoAbrir.__mt3612 = true;
+    try{ mtEvolucaoAbrir = window.mtEvolucaoAbrir; }catch(e){}
+  }
+  if(!document.getElementById('mt3612b-css')){
+    const st = document.createElement('style'); st.id = 'mt3612b-css';
+    st.textContent = `.mt3612-seg{display:flex;gap:6px;margin:6px 0 8px;background:var(--surface-2);border-radius:12px;padding:4px}
+.mt3612-seg button{flex:1;border:0;background:none;padding:8px 6px;border-radius:9px;font-weight:700;font-size:13px;color:var(--text-dim);cursor:pointer}
+.mt3612-seg button.on{background:var(--surface);color:var(--text-strong);box-shadow:0 0 0 1px var(--border)}
+.mt3612-pl{display:flex;flex-direction:column;padding:7px 0;border-bottom:1px solid var(--border)}.mt3612-pl b{font-size:13.5px;color:var(--text-strong)}.mt3612-pl span{font-size:12.5px;color:var(--text-dim)}`;
+    document.head.appendChild(st);
+  }
 })();
 // =====================================================================
 // RC 36.6 (parte A) — CABEÇALHO DO INÍCIO que cabe em qualquer tela.
@@ -56536,6 +56898,8 @@ if(typeof window !== 'undefined'){
     });
     // RC 36.11: resumo da semana (local) e o que a IA já sugeriu, se foi aplicado e o que aconteceu depois
     try{ const I = window.mtIntel && window.mtIntel(); if(I){ out.resumoDaSemana = I.semana; out.sugestoesAnterioresDaIA = I.historicoIA.length ? I.historicoIA : 'nenhuma ainda'; } }catch(e){}
+    try{ if(window.mtIntelPeriodos){ out.evolucao30_60_90 = window.mtIntelPeriodos(); } }catch(e){}
+    try{ const rec = (state.iaRecusadas || []).slice(-8); if(rec.length) out.sugestoesRecusadas = rec.map(r => ({ em: new Date(r.em).toISOString().slice(0, 10), tipo: r.tipo, resumo: r.resumo })); }catch(e){}
     return out;
   }
   window.mtIaContexto = function(cartao, permitidos){
@@ -56547,6 +56911,24 @@ if(typeof window !== 'undefined'){
       assuntos: {}
     };
     try{ const R = window.mt36Recuperacao && window.mt36Recuperacao(); if(R && R.temDados && ok.has('recuperacao')) ctx.hoje.recuperacao = R.nota + '/100'; }catch(e){}
+    // RC 36.12: perfil de treino completo (para a IA não perguntar o que o app já sabe)
+    try{
+      const L = (state.modules.lift || {}), Rn = (state.modules.run || {});
+      const nomes = arr => (arr || []).map(Number).filter(d => d >= 1 && d <= 7).sort((a, b) => a - b).map(d => ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'][d]);
+      const disp = {};
+      if(L.plan) disp.musculacao = { treinosPorSemana: (L.plan.workouts || []).length, dias: nomes((L.plan.workouts || []).map(w => w.dayIdx)), treinos: (L.plan.workouts || []).map(w => 'Treino ' + w.k + ' (' + ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][w.dayIdx] + '): ' + String(w.nomeBase || w.name || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0]) };
+      if(Rn.plan) disp.corrida = { treinosPorSemana: (Rn.plan.workouts || []).length, dias: nomes((Rn.plan.workouts || []).map(w => w.dayIdx)), objetivo: (Rn.setup || {}).goal || '', nivel: (Rn.setup || {}).level || '' };
+      const metas = state.metasCardio || {}; ['caminhada', 'ciclismo'].forEach(m => { if(metas[m]) disp[m] = { metaMinutos: metas[m].min || null, metaVezes: metas[m].vezes || null, dias: nomes(metas[m].dias) }; });
+      ctx.perfil.disponibilidade = disp;
+      ctx.perfil.equipamento = (L.setup || {}).equip || '';
+      const H = (Rn.history || []).filter(h => +h.at >= Date.now() - 56 * DIA);
+      const prat = new Set(); if((L.history || []).some(h => +h.at >= Date.now() - 56 * DIA)) prat.add('musculação');
+      H.forEach(h => prat.add({ corrida:'corrida', caminhada:'caminhada', bike:'ciclismo', ciclismo:'ciclismo' }[h.activity || 'corrida'] || 'outra'));
+      ctx.perfil.modalidadesPraticadas = [...prat];
+    }catch(e){}
+    try{ if(typeof window.mt3612MemoriaParaIA === 'function'){ const m = window.mt3612MemoriaParaIA(); if(m.length) ctx.memoria = m; } }catch(e){}
+    ctx.naoAutorizados = ASSUNTOS.map(([k]) => k).filter(k => !ok.has(k));
+    try{ if(typeof window.mt3612DuplaParaIA === 'function'){ const d = window.mt3612DuplaParaIA(); if(d) ctx.dupla = d; } }catch(e){}
     const F = { musculacao, corrida, recuperacao, planejamento };
     ASSUNTOS.forEach(([k]) => { if(ok.has(k)) try{ ctx.assuntos[k] = F[k](); }catch(e){ ctx.assuntos[k] = { erro: 'sem dados' }; } });
     if(cartao) ctx.cartao = { titulo: String(cartao.titulo || ''), texto: String(cartao.texto || ''), porque: (cartao.porque || []).slice(0, 8).map(String) };
@@ -56639,7 +57021,7 @@ if(typeof window !== 'undefined'){
       ${avisoHtml(aviso)}
       ${conectada ? statusHtml(e) : ''}
       ${!conectada || trocando ? conectarHtml(e) : modeloChaveHtml(e)}
-      ${conectada ? permissoesHtml(e) + limitesHtml(e) + consumoHtml(e) : ''}
+      ${conectada ? permissoesHtml(e) + (typeof window.mt3612SecoesIA === 'function' ? window.mt3612SecoesIA() : '') + limitesHtml(e) + consumoHtml(e) : ''}
       <p class="mt367-rodape">${svg('escudo')}A chave fica guardada cifrada só neste aparelho e vai direto do aparelho para o provedor. Ela não vai para o MetaTreino, o Firebase ou qualquer outro lugar, e não é mostrada de novo: aqui aparecem só os 4 últimos caracteres. Em outro celular, cole a chave de novo.</p>
     </div>`;
   }
@@ -56696,28 +57078,115 @@ if(typeof window !== 'undefined'){
         <input type="checkbox" class="mt367-sw" ${on.has(k) ? 'checked' : ''} ${ocupado ? 'disabled' : ''} onchange="mt367IaPermissao('${k}', this.checked)" aria-label="${esc(t)}"></label>`).join('')}
       <button type="button" class="btn btn-ghost btn-block" onclick="mt367IaPrevia()">Ver o que vai ser enviado</button></div>`;
   }
+  // ---------------- RC 36.13: orçamento interno × consumo no provedor ----------------
+  // Endereços e orientações de cada provedor. Só páginas oficiais; o app não lê nada delas.
+  const PAINEL = {
+    gemini: { consumo:'https://aistudio.google.com/', limite:'https://aistudio.google.com/', auto:false, semAuto:'O Gemini não oferece uma consulta oficial de gasto ou saldo com a chave do aluno. Por isso o app não mostra valores do provedor.',
+      onde:[
+        ['Consumo', 'No Google AI Studio, entre na conta da chave e abra Dashboard › Usage.'],
+        ['Créditos ou saldo', 'Na página Billing do AI Studio. No plano pré-pago, o uso é descontado dos créditos quase em tempo real.'],
+        ['Gastos', 'Aba Spend do AI Studio (o detalhe da fatura fica na conta de faturamento do Google Cloud).'],
+        ['Limite de gasto', 'Aba Spend › Monthly spend cap: define um teto mensal em dólares por projeto. O Google avisa que o teto pode levar cerca de 10 minutos para valer.'],
+        ['Plano gratuito', 'Sem faturamento ligado, não há cobrança: quando a cota gratuita acaba, o Gemini só para de responder até a cota renovar.']] },
+    openai: { consumo:'https://platform.openai.com/usage', limite:'https://platform.openai.com/settings/organization/limits', auto:false, semAuto:'O OpenAI só libera uso e gastos por API com uma chave administrativa da organização, que o MetaTreino não pede nem guarda. Por isso o app não mostra valores do provedor.',
+      onde:[
+        ['Consumo', 'platform.openai.com › Usage: tokens e pedidos por dia, por modelo e por chave.'],
+        ['Créditos ou saldo', 'Settings › Billing: saldo pré-pago e recarga automática.'],
+        ['Gastos', 'Na mesma página de Usage aparece o gasto em dólares do período.'],
+        ['Limite de gasto', 'Settings › Organization › Limits › Spend: limite mensal e, se quiser, "Enforce a hard limit" para a API parar de responder ao chegar nele.'],
+        ['Atenção', 'Assinatura do ChatGPT não inclui crédito de API: a cobrança da API é separada.']] },
+    anthropic: { consumo:'https://platform.claude.com/spending', limite:'https://platform.claude.com/settings/spend-limits', auto:false, semAuto:'O Claude só libera uso e gastos por API com uma chave administrativa (Admin API), que o MetaTreino não pede nem guarda. Por isso o app não mostra valores do provedor.',
+      onde:[
+        ['Consumo', 'Claude Console › Spending & usage › API usage: tokens por dia e por modelo.'],
+        ['Créditos ou saldo', 'Spending & usage › Billing: créditos comprados e recarga automática.'],
+        ['Gastos', 'Spending & usage › Overview e Cost: quanto foi gasto no mês.'],
+        ['Limite de gasto', 'Spending & usage › Spend limits: limite mensal da organização e avisos por e-mail.'],
+        ['Atenção', 'Assinatura Claude Pro/Max não inclui crédito de API: a API é cobrada à parte, no Console.']] },
+    deepseek: { consumo:'https://platform.deepseek.com/', limite:'https://platform.deepseek.com/top_up', auto:true,
+      onde:[
+        ['Consumo', 'platform.deepseek.com › Usage: tokens e gasto por dia.'],
+        ['Créditos ou saldo', 'O saldo aparece no topo do painel. Neste app dá para consultar com o botão "Consultar saldo agora" (consulta oficial do DeepSeek).'],
+        ['Gastos', 'Billing: recargas e lançamentos. O saldo concedido (bônus) pode expirar; o recarregado não expira.'],
+        ['Limite de gasto', 'O DeepSeek é pré-pago e não tem limite mensal: o gasto máximo é o que você recarregar em Top up. Quando o saldo acaba, a API para.']] }
+  };
+  const dec = v => String(v).replace('.', ',');
+  let saldo = null;        // { provedor, ... } lido do provedor a pedido; nunca gravado
   function limitesHtml(e){
-    const l = e.limites || {};
-    const passo = (campo, v, min, max, rot, uni) => `<div class="mt367-passo"><span><b>${rot}</b></span><div><button type="button" aria-label="Diminuir ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.max(min, v - (campo === 'porDia' ? 10 : 1))})">−</button><output>${v} ${uni}</output><button type="button" aria-label="Aumentar ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.min(max, v + (campo === 'porDia' ? 10 : 1))})">+</button></div></div>`;
-    return `<div class="mt367-bloco"><div class="mt367-tit">Limites de uso</div>
-      ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg')}
-      ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg')}
-      <div class="mt367-passo"><span><b>Orçamento do mês</b><small>Para travar gastos de verdade, defina um limite de gasto ou de crédito no site do provedor. O app não sabe o preço que ele cobra.</small></span>
-        </div>
-      <small class="mt367-nota">Os limites são contados neste aparelho. Ao chegar neles, a conversa pausa e o resto do app continua igual.</small></div>`;
+    const l = e.limites || {}, u = e.consumo || {};
+    const usadas = +u.req || 0, lim = l.porMes == null ? null : +l.porMes;
+    const pct = lim ? Math.min(100, Math.round(usadas / lim * 100)) : 0;
+    const nivel = !lim ? '' : pct >= 100 ? 'cheio' : pct >= 85 ? 'alto' : pct >= 70 ? 'medio' : '';
+    const al = new Set(Array.isArray(l.alertas) ? l.alertas : [70, 85, 100]);
+    const passo = (campo, v, min, max, rot, uni, d) => `<div class="mt367-passo"><span><b>${rot}</b></span><div><button type="button" aria-label="Diminuir ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.max(min, v - d)})">−</button><output>${v} ${uni}</output><button type="button" aria-label="Aumentar ${rot}" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('${campo}', ${Math.min(max, v + d)})">+</button></div></div>`;
+    const passoMes = lim ? (lim < 100 ? 10 : lim < 1000 ? 50 : 500) : 50;
+    return `<div class="mt367-bloco mt313-int"><div class="mt367-tit">Orçamento interno do MetaTreino</div>
+      <p class="mt367-nota">Controle deste app, contado neste aparelho em mensagens respondidas. Não é dinheiro e não limita o gasto na conta do provedor.</p>
+      ${lim ? `<div class="mt313-num"><div><b>${milhar(usadas)}</b><small>usadas no mês</small></div><div><b>${milhar(Math.max(0, lim - usadas))}</b><small>restantes</small></div><div><b>${milhar(lim)}</b><small>limite mensal</small></div></div>
+      <div class="mt313-barra ${nivel}" role="progressbar" aria-label="Limite mensal usado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <small class="mt367-nota">${pct}% do limite mensal${pct >= 100 ? ' · conversa pausada até o mês que vem; o resto do app continua igual' : ''}</small>`
+      : `<div class="mt313-num"><div><b>${milhar(usadas)}</b><small>usadas no mês</small></div><div><b>—</b><small>sem limite mensal</small></div></div>`}
+      ${lim ? passo('porMes', lim, 10, 10000, 'Limite mensal', 'msg', passoMes) : ''}
+      <button type="button" class="mt367-link" ${ocupado ? 'disabled' : ''} onclick="mt367IaLimite('porMes', ${lim ? 'null' : 300})">${lim ? 'Tirar o limite mensal' : 'Definir limite mensal (300 mensagens)'}</button>
+      ${lim ? `<div class="mt313-sub">Avisar quando chegar em</div>
+      <div class="mt313-alertas">${[70, 85, 100].map(a => `<label><input type="checkbox" ${al.has(a) ? 'checked' : ''} ${ocupado ? 'disabled' : ''} onchange="mt367IaAlerta(${a}, this.checked)"> ${a}%</label>`).join('')}</div>` : ''}
+      <div class="mt313-sub">Ritmo</div>
+      ${passo('porMinuto', +l.porMinuto || 5, 1, 20, 'Por minuto', 'msg', 1)}
+      ${passo('porDia', +l.porDia || 50, 10, 500, 'Por dia', 'msg', 10)}
+      <small class="mt367-nota">Ao chegar em um limite, só a conversa com a IA pausa. Os avisos são do MetaTreino e não garantem limite de gasto no provedor.</small></div>`;
   }
   function consumoHtml(e){
     const u = e.consumo || {};
-    const custo = u.custo != null ? 'US$ ' + (typeof MTFmt !== 'undefined' ? MTFmt.num(u.custo, 4) : u.custo) + ' (estimado)' : 'sem estimativa de custo';
     const mes = new Date().toLocaleDateString('pt-BR', { month:'long' });
-    return `<div class="mt367-bloco"><div class="mt367-tit">Consumo em ${esc(mes)}</div>
+    const pv = e.provedor, P = PAINEL[pv], nome = nomeProv(pv);
+    const sd = saldo && saldo.provedor === pv ? saldo : null;
+    let saldoHtml = '';
+    if(P && P.auto){
+      saldoHtml = sd && sd.erro ? `<div class="mt367-aviso erro" role="alert">${esc(sd.erro)}</div>`
+        : sd && sd.automatico ? `<div class="mt313-saldo" role="status"><b>${sd.saldos.length ? sd.saldos.map(b => esc(dec(b.total) + ' ' + b.moeda)).join(' · ') : (sd.disponivel ? 'Com saldo' : 'Sem saldo')}</b>
+            <small>Saldo informado pelo ${esc(nome)} em ${esc(quando(sd.em))}${sd.saldos.length ? ' · recarregado ' + esc(sd.saldos.map(b => dec(b.recarregado) + ' ' + b.moeda).join(', ')) + ' · bônus ' + esc(sd.saldos.map(b => dec(b.concedido) + ' ' + b.moeda).join(', ')) : ''}. ${sd.disponivel ? 'A conta pode fazer chamadas.' : 'A conta está sem saldo para chamadas.'} Saldo não é o gasto do mês: o gasto fica no painel.</small></div>`
+        : '';
+      saldoHtml += `<button type="button" class="btn btn-ghost btn-block" ${ocupado ? 'disabled' : ''} onclick="mt367IaSaldo()">${ocupado === 'saldo' ? 'Consultando…' : 'Consultar saldo agora'}</button>
+        <small class="mt367-nota">Consulta oficial do ${esc(nome)} feita com a sua chave, direto deste aparelho. O resultado não é guardado.</small>`;
+    } else {
+      saldoHtml = `<p class="mt313-sem">Consulte seu consumo diretamente na plataforma do provedor.</p>
+        <small class="mt367-nota">${esc((P && P.semAuto) || 'Este provedor não oferece uma consulta oficial de gasto com a chave do aluno.')}</small>`;
+    }
+    return `<div class="mt367-bloco"><div class="mt367-tit">Uso contado pelo MetaTreino em ${esc(mes)}</div>
       <div class="mt367-grade">
         <div><b>${milhar(u.req)}</b><small>mensagens</small></div>
         <div><b>${milhar(u.entrada)}</b><small>tokens enviados</small></div>
         <div><b>${milhar(u.saida)}</b><small>tokens recebidos</small></div>
         <div><b>${milhar(u.erros)}</b><small>erros</small></div></div>
-      <p class="mt367-nota">Último uso: ${esc(quando(e.ultimoUso))} · Custo: ${esc(custo)}. O valor real é o da fatura do provedor.</p></div>`;
+      <p class="mt367-nota">Último uso: ${esc(quando(e.ultimoUso))}. Contagem deste aparelho, informada pelo provedor em cada resposta. O app não calcula valor em dinheiro.</p></div>
+    <div class="mt367-bloco"><div class="mt367-tit">Consumo real no provedor</div>
+      <div class="mt313-prov"><span>Provedor</span><b>${esc(nome)}</b></div>
+      ${saldoHtml}
+      ${P ? `<button type="button" class="btn btn-primary btn-block" onclick="mt367IaPainel('consumo')">Consultar consumo no provedor</button>
+      <button type="button" class="btn btn-ghost btn-block" onclick="mt367IaPainel('limite')">${pv === 'deepseek' ? 'Recarregar créditos (controla o gasto)' : 'Configurar limite de cobrança'}</button>
+      <details class="mt313-onde"><summary>Onde encontrar no ${esc(nome)}</summary>
+        <dl>${P.onde.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></details>
+      <small class="mt367-nota">Créditos são o dinheiro já colocado na conta; faturamento é o que o provedor cobra pelo uso. Os valores que contam são sempre os do painel do provedor.</small>` : ''}</div>`;
   }
+  window.mt367IaPainel = function(tipo){
+    const e = M().estado, P = e && PAINEL[e.provedor]; if(!P) return;
+    const url = tipo === 'limite' ? P.limite : P.consumo;
+    try{ window.open(url, '_blank', 'noopener'); }catch(x){ location.href = url; }
+  };
+  window.mt367IaSaldo = async function(){
+    const e = M().estado; if(!e) return;
+    ocupado = 'saldo'; desenhar();
+    try{ saldo = await M().api('GET', '/ia/saldo', null, 25000); }
+    catch(err){ saldo = { provedor: e.provedor, erro: (err && err.codigo === 'bloqueado_navegador')
+      ? 'O ' + nomeProv(e.provedor) + ' não permitiu a consulta direto do app. Veja o saldo no painel do provedor.' : ((err && err.message) || 'Não foi possível consultar o saldo agora.') + ' Veja o saldo no painel do provedor.' }; }
+    ocupado = ''; desenhar();
+  };
+  window.mt367IaAlerta = function(pct, on){
+    const l = ((M().estado || {}).limites || {});
+    const atual = new Set(Array.isArray(l.alertas) ? l.alertas : [70, 85, 100]);
+    on ? atual.add(pct) : atual.delete(pct);
+    return chamar('lim', () => M().api('POST', '/ia/limites', { alertas: [...atual] }), 'Avisos salvos.');
+  };
+  window.mt367PainelProvedor = id => PAINEL[id] || null;
 
   // ---------------- ações ----------------
   async function chamar(rotulo, fn, msgOk){
@@ -56842,7 +57311,7 @@ if(typeof window !== 'undefined'){
   function abriu(){
     if(!lista()) return;
     if(!M().estado || Date.now() - (M().__visto || 0) > 30000){ M().__visto = Date.now(); desenhar(); M().carregar().then(desenhar); M().carregarCatalogo().then(desenhar); }
-    else desenhar();
+    else { desenhar(); M().carregar().then(desenhar); }   // RC 36.13: o consumo é lido do aparelho (sem rede) e sempre aparece atualizado
   }
   window.mt367IaTela = abriu;
   if(typeof mtGancho === 'function') try{ mtGancho('cfgIr', { depois(k){ if(k === 'ia') setTimeout(abriu, 0); } }); }catch(e){}
@@ -56852,6 +57321,15 @@ if(typeof window !== 'undefined'){
     const s = document.createElement('style'); s.id = 'rc367-ia-css';
     s.textContent = `
 .mt367-caixa{display:flex;flex-direction:column;gap:12px}
+.mt313-num{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 8px}.mt313-num div{background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border);border-radius:12px;padding:10px}.mt313-num b{display:block;font-size:20px}.mt313-num small{color:var(--text-mute);font-size:12px}
+.mt313-barra{height:10px;border-radius:99px;background:var(--surface-2,rgba(255,255,255,.06));overflow:hidden;margin:2px 0 6px}.mt313-barra i{display:block;height:100%;background:var(--accent,#d9b86c);border-radius:99px;transition:width .3s}.mt313-barra.medio i{background:#e5b85c}.mt313-barra.alto i{background:#e8904f}.mt313-barra.cheio i{background:#e06b5f}
+.mt313-sub{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute);margin:12px 0 4px}
+.mt313-alertas{display:flex;gap:16px;flex-wrap:wrap}.mt313-alertas label{display:flex;align-items:center;gap:6px;font-size:15px;min-height:40px}.mt313-alertas input{width:20px;height:20px;accent-color:var(--accent,#d9b86c)}
+.mt313-prov{display:flex;justify-content:space-between;align-items:center;padding:6px 0 10px;border-bottom:1px solid var(--border);margin-bottom:10px}.mt313-prov span{color:var(--text-mute)}
+.mt313-sem{font-weight:600;margin:4px 0 2px}
+.mt313-saldo{border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mt313-saldo b{display:block;font-size:20px}.mt313-saldo small{color:var(--text-dim);font-size:12.5px;line-height:1.45}
+.mt313-onde{margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:8px 12px}.mt313-onde summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.mt313-onde dl{margin:6px 0 2px}.mt313-onde dt{font-weight:600;margin-top:8px}.mt313-onde dd{margin:2px 0 0;color:var(--text-dim);font-size:13.5px;line-height:1.45}
+.mt367-bloco .btn+.btn{margin-top:8px}
 .mt367-intro{font-size:14px;line-height:1.5;color:var(--text);padding:2px 2px 0}
 .mt367-intro small{display:block;margin-top:6px;font-size:12.5px;color:var(--text-dim);line-height:1.45}
 .mt367-ic{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:var(--primary)}
@@ -56930,7 +57408,7 @@ if(typeof window !== 'undefined'){
   const $id = id => document.getElementById(id);
   const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]));
   const M = () => window.MTIA;
-  const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 6;
+  const MAX_CONVERSAS = 30, MAX_MSGS = 60, MAX_TEXTO = 4000, LEMBRAR = 10;   // RC 36.12: 10 mensagens (continua o raciocínio)
   const PRONTAS_BASE = ['Como foi minha semana?', 'Estou evoluindo na musculação?', 'Como está minha recuperação?', 'O que devo melhorar na próxima semana?', 'Monte uma ficha de 3 dias para mim'];
   // RC 36.11: sugestões que mudam com os dados do aluno (só cita o que existe)
   function prontas(){
@@ -56957,7 +57435,7 @@ if(typeof window !== 'undefined'){
   const chave = () => 'mt_ia_conversas:' + uid();
   function ler(){
     try{ const j = JSON.parse(localStorage.getItem(chave()) || 'null'); if(j && j.v === 1 && Array.isArray(j.lista)) return j; }catch(e){}
-    return { v:1, lista:[], lembrar:false };
+    return { v:1, lista:[], lembrar:true };   // RC 36.12: ligado por padrão (dá para desligar)
   }
   function gravar(d){
     d.lista = d.lista.sort((a, b) => b.atualizada - a.atualizada).slice(0, MAX_CONVERSAS);
@@ -57008,17 +57486,29 @@ if(typeof window !== 'undefined'){
   }
   function bolha(m, i){
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
+    // RC 36.12: aviso do Meta Assistente LOCAL (sem IA): falta permissão para o que foi pedido
+    if(m.papel === 'local') return `<div class="mt367-b local" role="note"><small class="mt367-b-aviso">Meta Assistente local</small>
+      <p>${esc(m.texto)}</p>${m.pendente ? `<div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt3612Permitir(${i}, true)">Ligar e enviar</button>
+      <button type="button" class="btn btn-ghost" onclick="mt3612Permitir(${i}, false)">Enviar sem ligar</button></div>` : ''}</div>`;
     if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
     const props = (m.propostas || []).map((p, j) => propHtml(p, i, j)).join('');
-    return `<div class="mt367-b ia">${m.aviso ? `<small class="mt367-b-aviso">${esc(m.aviso)}</small>` : ''}${formata(m.texto)}${props}<small class="mt367-b-rod">IA externa · ${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small></div>`;
+    return `<div class="mt367-b ia">${m.aviso ? `<small class="mt367-b-aviso">${esc(m.aviso)}</small>` : ''}${formata(m.texto)}${props}<small class="mt367-b-rod">IA externa · ${esc(m.prov || '')}${m.repetida ? ' · resposta repetida, sem nova cobrança' : ''}</small>${m.alerta ? `<small class="mt367-b-alerta" role="status">${esc(m.alerta)}</small>` : ''}</div>`;
   }
   // RC 36.9 · Etapa D: Aplicar (com confirmação "antes → depois") e Desfazer
   let confirmando = '';
   function propHtml(p, i, j){
     const cab = `<b>${esc(tituloProposta(p))}</b>${p.motivo ? `<small>Por quê: ${esc(p.motivo)}</small>` : ''}`;
+    if(p.tipo === 'pedir_permissao'){
+      const ok = ((M().estado && M().estado.permissoes) || []).includes(p.assunto);
+      return `<div class="mt367-prop"><b>Preciso ver: ${esc(NOME_ASSUNTO[p.assunto] || p.assunto)}</b>${p.motivo ? `<small>Por quê: ${esc(p.motivo)}</small>` : ''}
+        ${ok ? '<small class="mt367-prop-n">Permissão ligada.</small>' : `<div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt3612PermitirIA('${esc(p.assunto)}')">Ligar e continuar</button></div>`}</div>`;
+    }
+    if(p.tipo === 'lembrar') return window.mt3612MemoriaPropHtml ? window.mt3612MemoriaPropHtml(p, i, j) : '';
     const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
-    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.</small>
-      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button></div></div>`;
+    const dupla = p.tipo === 'plano_dupla' && typeof window.mt3612DuplaPodeEnviar === 'function' && window.mt3612DuplaPodeEnviar();
+    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button>${dupla && !p.enviada ? `<button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'enviar')">Enviar sugestão à dupla</button>` : ''}</div></div>`;
+    if(p.recusada) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Recusada. A IA leva isso em conta nas próximas sugestões.</small></div>`;
     const an = typeof window.mt369Analisar === 'function' ? window.mt369Analisar(p) : { ok:false, porque:'' };
     if(!an.ok) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">${esc(an.porque || 'Sugestão da IA, só para você decidir.')}</small></div>`;
     if(confirmando === i + ':' + j) return `<div class="mt367-prop conf">${cab}
@@ -57027,8 +57517,13 @@ if(typeof window !== 'undefined'){
       ${an.nota ? `<small class="mt367-prop-n">${esc(an.nota)}</small>` : ''}
       <div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt369Prop(${i},${j},'confirmar')">Confirmar</button><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'cancelar')">Cancelar</button></div></div>`;
     return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Sugestão da IA. Nada muda no seu plano sem você aplicar.</small>
-      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button></div></div>`;
+      <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'aplicar')">Aplicar…</button><button type="button" class="btn btn-ghost mt367-recusar" onclick="mt369Prop(${i},${j},'recusar')">Recusar</button></div></div>`;
   }
+  window.mt367MudaProposta = function(i, j, fn){
+    const caixa = $id('mt367-msgs'), sc = caixa ? caixa.scrollTop : 0;
+    const d = ler(), c = atual(d); const p = c && c.msgs[i] && (c.msgs[i].propostas || [])[j]; if(!p) return;
+    fn(p); gravar(d); desenha(); const cx = $id('mt367-msgs'); if(cx) cx.scrollTop = sc;
+  };
   window.mt369Prop = function(i, j, acao){
     const caixa = $id('mt367-msgs'), sc = caixa ? caixa.scrollTop : 0;
     const d = ler(), c = atual(d); const m = c && c.msgs[i]; const p = m && (m.propostas || [])[j];
@@ -57040,6 +57535,13 @@ if(typeof window !== 'undefined'){
       const r = window.mt369Aplicar(p);
       if(r.ok){ p.aplicada = r.id; gravar(d); try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }
       else { try{ toast(r.porque, 4200); }catch(e){} }
+    } else if(acao === 'recusar'){
+      p.recusada = true; gravar(d);
+      try{ state.iaRecusadas = (Array.isArray(state.iaRecusadas) ? state.iaRecusadas : []).concat([{ em: Date.now(), tipo: p.tipo, resumo: tituloProposta(p) + (p.motivo ? ' (' + String(p.motivo).slice(0, 80) + ')' : '') }]).slice(-20); saveData(); }catch(e){}
+    } else if(acao === 'enviar'){
+      const r = typeof window.mt3612DuplaEnviar === 'function' ? window.mt3612DuplaEnviar(p) : { ok:false, porque:'Treino em dupla indisponível.' };
+      if(r.ok){ p.enviada = Date.now(); gravar(d); try{ toast('Sugestão enviada. Sua dupla decide no aparelho dela.', 3200); }catch(e){} }
+      else { try{ toast(r.porque, 4000); }catch(e){} }
     } else if(acao === 'desfazer'){
       const r = window.mt369Desfazer(p.aplicada);
       if(r.ok){ delete p.aplicada; gravar(d); try{ toast('Mudança desfeita. O plano voltou como estava.', 3000); }catch(e){} }
@@ -57055,6 +57557,8 @@ if(typeof window !== 'undefined'){
     if(p.tipo === 'ficha') return 'Ficha sugerida: ' + (p.nome || '') + ' (' + (p.dias || []).length + ' dias)';
     if(p.tipo === 'ajustar_descanso') return p.exercicio + ': descanso de ' + p.descanso;
     if(p.tipo === 'ajustar_corrida') return 'Ajustar plano de corrida' + (p.dias && p.dias.length ? ': ' + p.dias.join(', ') : '') + (p.volume_pct ? ' (volume ' + (p.volume_pct > 0 ? '+' : '') + p.volume_pct + '%)' : '');
+    if(p.tipo === 'plano_semanal') return 'Organizar a semana' + (p.motivo ? '' : '');
+    if(p.tipo === 'plano_dupla') return p.modo === 'mesmo_treino' ? 'Dupla: mesma ficha, cargas individuais' : 'Dupla: organizar os dias dos dois';
     if(p.tipo === 'meta_semanal') return 'Meta semanal de ' + p.modalidade + ': ' + [p.minutos ? p.minutos + ' min' : '', p.vezes ? p.vezes + 'x' : ''].filter(Boolean).join(' · ');
     return 'Sugestão';
   }
@@ -57117,8 +57621,8 @@ if(typeof window !== 'undefined'){
   window.mt367Lembrar = function(on){ const d = ler(); d.lembrar = !!on; gravar(d); };
   window.mt367Cresce = function(t){ t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; };
   window.mt367Pronta = function(b){ const t = $id('mt367-entrada'); if(t){ t.value = b.textContent; window.mt367Enviar(); } };
-  window.mt367Nova = function(){ atualId = null; vista = 'chat'; desenha({ focar:true }); };
-  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; desenha(); };
+  window.mt367Nova = function(){ atualId = null; vista = 'chat'; confirmando = ''; desenha({ focar:true }); };
+  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; confirmando = ''; desenha(); };
   window.mt367Excluir = function(id){
     if(!confirm('Excluir esta conversa deste aparelho?')) return;
     const d = ler(); d.lista = d.lista.filter(c => c.id !== id); if(atualId === id) atualId = null; gravar(d); desenha();
@@ -57142,7 +57646,7 @@ if(typeof window !== 'undefined'){
     if(cod === 'sem_credito') return { texto:'A conta no provedor está sem crédito. Adicione crédito na página do provedor ou troque de provedor.', acao:'config' };
     if(cod === 'desconectado' || cod === 'sem_chave') return { texto:'A IA está desconectada. Reconecte em Inteligência Artificial.', acao:'config' };
     if(cod === 'modelo_inexistente') return { texto:'O modelo escolhido não está mais disponível para a sua chave. Escolha outro em Inteligência Artificial.', acao:'config' };
-    if(cod === 'limite_dia' || cod === 'limite_orcamento') return { texto: e.message + ' Dá para mudar o limite em Inteligência Artificial.', acao:'config' };
+    if(cod === 'limite_dia' || cod === 'limite_mes' || cod === 'limite_orcamento') return { texto: e.message + ' Dá para mudar o limite em Inteligência Artificial.', acao:'config' };
     return { texto: (e && e.message) || 'Não deu certo agora.' };
   }
   let cartaoPendente = null;
@@ -57152,9 +57656,20 @@ if(typeof window !== 'undefined'){
     const t = $id('mt367-entrada'); const texto = t ? t.value.trim().slice(0, MAX_TEXTO) : '';
     if(!texto) return;
     if(M().precisaConsentir()){ window.mt367IaPrevia({ paraEnviar:true, cartao: cartao0, depois: () => { window.mt36Central('ia', null, true); desenha({ texto }); window.mt367Enviar(cartao0); } }); return; }
+    const forcar = forcarEnvio; forcarEnvio = false;
+    confirmando = '';   // um cartão em confirmação não continua aberto depois de uma pergunta nova
     cartaoPendente = null;
     const d = ler();
     let c = atual(d);
+    // RC 36.12: o pedido depende de um assunto não autorizado? O assistente local avisa ANTES de gastar a chamada.
+    const falta = forcar ? [] : faltaPermissao(texto);
+    if(falta.length){
+      if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: texto.slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: null }; d.lista.unshift(c); atualId = c.id; }
+      c.msgs.push({ papel:'aluno', texto, em: Date.now() });
+      c.msgs.push({ papel:'local', pendente:true, falta, pedido: texto, em: Date.now(),
+        texto: 'Para responder isso eu preciso ver ' + falta.map(a => '"' + NOME_ASSUNTO[a] + '"').join(' e ') + ', que está desligado em O que a IA pode ver. Quer ligar e enviar? Dá para desligar depois.' });
+      c.atualizada = Date.now(); gravar(d); if(t) t.value = ''; vista = 'chat'; desenha(); return;
+    }
     if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
     const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
     // o que vai à IA: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
@@ -57165,11 +57680,58 @@ if(typeof window !== 'undefined'){
     const persona = (typeof mtPersona === 'function' ? mtPersona() : 'parceiro');
     M().api('POST', '/ia/conversar', { mensagens: anteriores.concat([{ papel:'aluno', texto }]), contexto: window.mtIaContexto(cartao || null), persona }, 90000)
       .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: ((M().provedor(r.provedor) || {}).nome || 'IA') + (r.perfil ? ' · ' + r.perfil : ''), repetida: !!r.repetida,
-          aviso: r.trocouModelo ? 'O modelo ' + r.trocouModelo.de + ' não respondeu com a sua chave; passei a usar o ' + r.trocouModelo.para + '.' : '', em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
+          aviso: r.trocouModelo ? 'O modelo ' + r.trocouModelo.de + ' não respondeu com a sua chave; passei a usar o ' + r.trocouModelo.para + '.'
+            : r.socorro ? 'O ' + r.socorro.de + ' estava sobrecarregado; esta resposta veio do ' + r.socorro.para + '.' : '',
+          // RC 36.13: aviso de consumo interno (70/85/100% do limite mensal do MetaTreino)
+          alerta: r.alertaMes ? (r.alertaMes.pct >= 100
+            ? 'Você usou as ' + r.alertaMes.limite + ' mensagens do seu limite mensal no MetaTreino. A conversa pausa até o mês que vem; o resto do app continua igual. Dá para aumentar o limite em Inteligência Artificial.'
+            : 'Você já usou ' + r.alertaMes.pct + '% do seu limite mensal no MetaTreino (' + r.alertaMes.usadas + ' de ' + r.alertaMes.limite + ' mensagens). Este é um controle do app; o gasto real fica no painel do provedor.') : '', em: Date.now() }); c2.atualizada = Date.now(); gravar(d2); }
         try{ M().carregar(); }catch(e){} })
       .catch(e => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push(Object.assign({ papel:'ia', erro:true, em: Date.now() }, erroBolha(e))); gravar(d2); }
         if(e && (e.codigo === 'chave_invalida' || e.codigo === 'sem_chave')) try{ M().carregar(); }catch(x){} })
       .finally(() => { enviando = false; const mi = $id('modal-inner'); if(mi && mi.querySelector('.mt367-chat')) desenha(); });
+  };
+
+  // ---------- RC 36.12: permissões no meio da conversa ----------
+  let forcarEnvio = false;
+  const NOME_ASSUNTO = { musculacao:'Musculação', corrida:'Corrida, caminhada e ciclismo', recuperacao:'Recuperação e sono', planejamento:'Planejamento e evolução' };
+  const PISTAS = {
+    corrida: /\b(corr(i|e|o|er|ida|idas|endo)|pace|ritmo|caminh\w*|pedal\w*|bike|bicicleta|cicl\w*|km|quil[oô]metro|maratona|prova)\b/i,
+    recuperacao: /\b(sono|dorm\w*|recupera\w*|cansa\w*|fadiga|descans\w*|acord\w*)\b/i,
+    planejamento: /\b(plano|planej\w*|semana|rotina|organiz\w*|frequ[eê]ncia|evolu\w*|dupla|parceir\w*)\b/i,
+    musculacao: /\b(muscula\w*|ficha|exerc[ií]cio\w*|s[ée]ries?|carga|supino|agachamento|treino de (peito|costas|perna)\w*|academia)\b/i
+  };
+  function faltaPermissao(texto){
+    const ok = new Set((M().estado && M().estado.permissoes) || []);
+    return Object.keys(PISTAS).filter(a => !ok.has(a) && PISTAS[a].test(String(texto || '')));
+  }
+  window.mt3612FaltaPermissao = faltaPermissao;
+  // ligar (ou não) e enviar o pedido que ficou parado, sem o aluno digitar de novo
+  window.mt3612Permitir = async function(i, ligar){
+    const d = ler(), c = atual(d); const m = c && c.msgs[i]; if(!m || !m.pendente) return;
+    const pedido = m.pedido, falta = m.falta || [];
+    if(ligar){
+      try{
+        const atuais = new Set((M().estado && M().estado.permissoes) || []); falta.forEach(a => atuais.add(a));
+        const r = await M().api('POST', '/ia/permissoes', { assuntos: [...atuais] }); M().aplicarEstado(r);
+        M().consentir();   // o toque em "Ligar e enviar" é a autorização para estes assuntos
+      }catch(e){ try{ toast('Não foi possível ligar a permissão agora.', 3000); }catch(x){} return; }
+    }
+    // tira o aviso e a pergunta repetida; o envio normal coloca a pergunta de novo
+    c.msgs.splice(i - 1, 2); gravar(d);
+    forcarEnvio = true;
+    const t = $id('mt367-entrada'); if(t) t.value = pedido;
+    window.mt367Enviar();
+  };
+  // a IA também pode pedir uma permissão (proposta "pedir_permissao") → mesmo caminho
+  window.mt3612PermitirIA = async function(assunto){
+    try{
+      const atuais = new Set((M().estado && M().estado.permissoes) || []); atuais.add(assunto);
+      const r = await M().api('POST', '/ia/permissoes', { assuntos: [...atuais] }); M().aplicarEstado(r); M().consentir();
+    }catch(e){ try{ toast('Não foi possível ligar a permissão agora.', 3000); }catch(x){} return; }
+    forcarEnvio = true;
+    const t = $id('mt367-entrada'); if(t) t.value = 'Liguei "' + (NOME_ASSUNTO[assunto] || assunto) + '". Pode continuar o que eu pedi.';
+    window.mt367Enviar();
   };
 
   // "Perguntar à IA" num cartão de "Para você": conversa nova já sobre ele, com o porquê
@@ -57208,7 +57770,9 @@ if(typeof window !== 'undefined'){
 .mt367-prop b{display:block;font-size:13.5px}.mt367-prop small{display:block;font-size:12px;color:var(--text-dim)}.mt367-prop-n{color:var(--text-mute)!important;margin-top:4px}
 .mt367-prop.ok{border-style:solid;border-color:color-mix(in srgb,var(--success,#3a9) 60%,var(--border))}
 .mt367-prop.conf{border-style:solid}
+.mt367-b.local{align-self:flex-start;max-width:92%;border:1px dashed var(--border);background:var(--surface);border-radius:16px;padding:10px 12px}.mt367-b.local p{margin:0;font-size:14px}
 .mt367-b-aviso{display:block;font-size:12px;color:var(--text-mute);margin-bottom:6px}
+.mt367-b-alerta{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12.5px;line-height:1.4;background:rgba(229,184,92,.12);border:1px solid rgba(229,184,92,.35);color:var(--text)}
 .mt367-prop-lista{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--text-dim)}.mt367-prop-lista li{margin:2px 0}.mt367-prop-lista b{display:inline;font-size:12.5px}
 .mt367-prop-b{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.mt367-prop-b .btn{flex:1;min-width:110px;padding:8px 10px;font-size:13px}
 .mt367-prop-ad{display:grid;gap:6px;margin-top:8px}.mt367-prop-ad span{display:block;font-size:13px;color:var(--text-strong);background:var(--surface-2);border-radius:10px;padding:6px 8px}
@@ -57310,6 +57874,7 @@ if(typeof window !== 'undefined'){
     if(status === 404 || /model.*(not found|does not exist|not_found)|not supported for generatecontent/.test(t)) return erro('modelo_inexistente', 404);
     if(status === 429 && /limit"?\s*:\s*0\b|limit: 0|quota.*\b0\b.*free|free_tier/.test(t)) return erro('modelo_sem_cota', 429);
     if(status === 429 || /resource_exhausted|rate limit/.test(t)) return erro('limite_provedor', 429);
+    if(status >= 500 || /overloaded|unavailable|high demand|try again later/.test(t)) return new ErroIA('provedor_indisponivel', 'O modelo está sobrecarregado ou fora do ar agora. Tente de novo em alguns minutos ou escolha outro modelo.', 503);
     if(status === 400 && /api key not valid/.test(t)) return erro('chave_invalida', 401);
     return erro('provedor_indisponivel', 502);
   }
@@ -57356,6 +57921,9 @@ if(typeof window !== 'undefined'){
       a.id.localeCompare(b.id));
   }
   const NAO_SERVE = c => c === 'modelo_inexistente' || c === 'modelo_sem_cota';
+  // RC 36.12: falha passageira (sobrecarga 5xx, demora, limite por minuto). Não marca o modelo como ruim.
+  const TEMPORARIA = c => c === 'provedor_indisponivel' || c === 'tempo' || c === 'limite_provedor';
+  const espera = ms => new Promise(r => setTimeout(r, ms));
   // teste real e barato do modelo (resposta de poucas palavras). Resposta vazia conta como "funciona".
   async function testarModelo(provedor, k, modelo){
     try{ await ADAPT[provedor].conversar({ chave: k, modelo, sistema: 'Responda apenas: ok', mensagens: [{ papel:'aluno', texto:'Teste de conexão do MetaTreino.' }], maxTokens: 16 }); return null; }
@@ -57452,7 +58020,18 @@ if(typeof window !== 'undefined'){
       }
     },
     openai: compativelOpenAI('openai', BASE.openai, x => /^(gpt-|o\d|chatgpt-)/i.test(x)),
-    deepseek: compativelOpenAI('deepseek', BASE.deepseek, x => /^deepseek-/i.test(x), 'max_tokens')
+    deepseek: Object.assign(compativelOpenAI('deepseek', BASE.deepseek, x => /^deepseek-/i.test(x), 'max_tokens'), {
+      // RC 36.13: consulta OFICIAL de saldo do DeepSeek (GET /user/balance), com a mesma chave pessoal do aluno,
+      // direto do aparelho para o DeepSeek. Só lê o saldo; não é gasto no período nem fatura.
+      async saldo(k){
+        const r = await chamar('deepseek', BASE.deepseek + '/user/balance', { method:'GET', headers: { 'authorization': 'Bearer ' + k, 'accept': 'application/json' } }, 20000);
+        const lista = (Array.isArray(r.balance_infos) ? r.balance_infos : []).map(b => ({
+          moeda: String(b.currency || '').slice(0, 5), total: String(b.total_balance ?? ''), concedido: String(b.granted_balance ?? ''), recarregado: String(b.topped_up_balance ?? '') }))
+          .filter(b => b.moeda && /^-?\d+(\.\d+)?$/.test(b.total));
+        if(typeof r.is_available !== 'boolean' && !lista.length) throw new ErroIA('saldo_formato', 'O DeepSeek respondeu num formato que o app não reconhece. Consulte o saldo no painel.', 502);
+        return { disponivel: r.is_available === true, saldos: lista };
+      }
+    })
   };
 
   // ---------- instruções e propostas (as mesmas do servidor da Etapa B) ----------
@@ -57469,7 +58048,11 @@ if(typeof window !== 'undefined'){
     const c = contexto && typeof contexto === 'object' && !Array.isArray(contexto) ? contexto : {};
     const ok = new Set((permissoes || []).filter(a => ASSUNTOS.includes(a)));
     const out = {};
-    if(c.perfil && typeof c.perfil === 'object'){ const s = {}; ['nivel', 'objetivo', 'idade', 'sexo', 'modalidades', 'diasPorSemana', 'equipamento'].forEach(k => { if(c.perfil[k] != null) s[k] = c.perfil[k]; }); out.perfil = s; }
+    if(c.perfil && typeof c.perfil === 'object'){ const s = {}; ['nivel', 'objetivo', 'idade', 'sexo', 'modalidades', 'diasPorSemana', 'equipamento', 'disponibilidade', 'modalidadesPraticadas'].forEach(k => { if(c.perfil[k] != null) s[k] = c.perfil[k]; }); out.perfil = s; }
+    // RC 36.12: memória que o próprio aluno confirmou, o que não está autorizado (para pedir) e a dupla (só se o parceiro autorizou)
+    if(Array.isArray(c.memoria) && c.memoria.length) out.memoriaDoAluno = c.memoria.slice(0, 30);
+    if(Array.isArray(c.naoAutorizados)) out.assuntosNaoAutorizados = c.naoAutorizados.filter(a => ASSUNTOS.includes(a));
+    if(c.dupla && typeof c.dupla === 'object') out.dupla = c.dupla;
     if(c.hoje && typeof c.hoje === 'object') out.hoje = c.hoje;
     const ass = c.assuntos && typeof c.assuntos === 'object' ? c.assuntos : {};
     out.assuntos = {};
@@ -57492,9 +58075,14 @@ if(typeof window !== 'undefined'){
       'Progressão: só sugira subir carga quando o resumo mostrar evidência (evolução subindo, "prontos para progressão" ou repetições no topo da faixa). Com volume acima do habitual, aumento brusco de corrida ou recuperação baixa, prefira manter ou reduzir.',
       'Se houver sugestões anteriores da IA no resumo, considere se foram aplicadas e o que aconteceu depois; não repita a mesma sugestão sem dizer isso.',
       'Você PODE propor mudanças no planejamento. O app mostra cada proposta como um cartão: o que muda, o motivo, antes e depois, botão Confirmar e Desfazer. Quando o aluno pedir uma troca, um ajuste, uma ficha ou um plano, faça a proposta em vez de só descrever. Nunca proponha mexer em registros já feitos.',
+      'Conversa: continue o raciocínio das mensagens anteriores (o pedido inicial vale até o aluno mudar de ideia). Use o que já existe no perfil (disponibilidade, objetivo, nível, memória do aluno) sem perguntar de novo. Pergunte só o que for essencial e não estiver no resumo, uma pergunta por vez; se der para propor com o que tem, proponha e diga o que assumiu.',
+      'Permissões: se a resposta depender de um assunto em assuntosNaoAutorizados, não invente esses dados; diga em uma frase o que falta e inclua a proposta pedir_permissao (assunto: musculacao | corrida | recuperacao | planejamento, motivo). Responda o resto com o que tem.',
+      'Planejamento de várias modalidades: use plano_semanal. Distribua considerando recuperação (não coloque corrida forte no dia seguinte a treino de pernas, deixe ao menos 1 dia sem treino forte), a disponibilidade e o histórico real (frequência das últimas semanas), e a adaptação gradual de quem está começando uma modalidade. Mantenha a MESMA quantidade de treinos de musculação e de corrida do plano atual (para mudar a quantidade, o aluno ajusta em Treinos); caminhada e ciclismo viram metas com dias preferidos.',
+      'Memória: quando o aluno disser algo duradouro sobre si (objetivo, preferência, restrição, disponibilidade), proponha lembrar (categoria, texto curto em terceira pessoa, motivo). O aluno confirma antes de guardar. Nunca proponha lembrar uma conclusão sua.',
+      'Dupla: se houver "dupla" no resumo, o parceiro autorizou mostrar o resumo de treino dele. Nunca misture históricos. Para organizar os dois, use plano_dupla: modo "individual" (cada um com a sua ficha, dias combinados) ou "mesmo_treino" (mesma ficha, cargas individuais; inclua "ficha" no mesmo formato da proposta ficha). Se os objetivos forem muito diferentes, explique e prefira o modo individual. Só o plano do próprio aluno muda ao confirmar; a parte do parceiro vira uma sugestão que ele aceita ou não no aparelho dele.',
       'Para propor, termine a resposta com um bloco exatamente neste formato (o aluno não vê o bloco, vê o cartão):',
       '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome do catálogo","motivo":"frase curta"}]}\n```',
-      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (dias como ["terça","quinta"] com a MESMA quantidade de treinos do plano atual, e/ou volume_pct de -40 a 10 para mudar o tempo dos treinos, motivo; mudar a quantidade de dias ou o nível é feito pelo aluno em Treinos › Corrida, então só oriente); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo); descanso (dias, motivo; só informativo).',
+      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (dias como ["terça","quinta"] com a MESMA quantidade de treinos do plano atual, e/ou volume_pct de -40 a 10 para mudar o tempo dos treinos, motivo; mudar a quantidade de dias ou o nível é feito pelo aluno em Treinos › Corrida, então só oriente); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo); plano_semanal (musculacao: {dias:[...]}, corrida: {dias:[...]}, caminhada: {dias:[...], minutos}, ciclismo: {dias:[...], minutos}, motivo; inclua só as modalidades que mudam ou entram); plano_dupla (modo, eu: {musculacao:{dias}, corrida:{dias}, ...}, parceiro: {mesmo formato}, juntos: ["segunda",...], ficha (só no modo mesmo_treino), motivo); pedir_permissao (assunto, motivo); lembrar (categoria "objetivo" | "preferencia" | "restricao" | "disponibilidade", texto, motivo); descanso (dias, motivo; só informativo).',
       'Regras das propostas: em "de" e "exercicio" use o nome EXATO da ficha atual; em "para" e nos exercícios da ficha use SOMENTE nomes EXATOS do catálogo abaixo. Ficha: 2 a 6 dias, 4 a 8 exercícios por dia, 2 a 5 séries, repetições como 8-12 ou 30-45s, respeitando objetivo, nível e dias do aluno. Metas semanais devem ser graduais (no máximo cerca de 10% acima do que o aluno fez na média recente). No máximo 3 propostas por resposta (uma ficha conta como uma).',
       'Nunca fale de "bloco", "JSON", "sistema" ou "comando". Diga apenas que o aluno pode tocar em Aplicar no cartão abaixo da resposta.',
       'Não faça diagnóstico médico nem indique remédios. Dor forte, dor no peito, falta de ar, tontura ou dor articular que não melhora: oriente parar e procurar um profissional de saúde.',
@@ -57507,8 +58095,23 @@ if(typeof window !== 'undefined'){
     ].join('\n');
   }
   const TIPOS = { trocar_exercicio:['de', 'para', 'motivo'], ajustar_series:['exercicio', 'series', 'repeticoes', 'motivo'], descanso:['dias', 'motivo'], ficha:['nome', 'dias', 'motivo'],
-    ajustar_descanso:['exercicio', 'descanso', 'motivo'], ajustar_corrida:['dias_por_semana', 'dias', 'nivel', 'volume_pct', 'motivo'], meta_semanal:['modalidade', 'minutos', 'vezes', 'motivo'] };
-  const OPCIONAIS = { motivo:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1 };
+    ajustar_descanso:['exercicio', 'descanso', 'motivo'], ajustar_corrida:['dias_por_semana', 'dias', 'nivel', 'volume_pct', 'motivo'], meta_semanal:['modalidade', 'minutos', 'vezes', 'motivo'],
+    pedir_permissao:['assunto', 'motivo'], lembrar:['categoria', 'texto', 'motivo'],
+    plano_semanal:['musculacao', 'corrida', 'caminhada', 'ciclismo', 'motivo'], plano_dupla:['modo', 'eu', 'parceiro', 'juntos', 'ficha', 'motivo'] };
+  // partes de um plano semanal: { dias:["segunda",...], minutos } por modalidade
+  function parteSemana(v){
+    if(!v || typeof v !== 'object') return undefined;
+    const o = {};
+    if(Array.isArray(v.dias)) o.dias = v.dias.slice(0, 7).map(x => curto(x, 20)).filter(Boolean);
+    if(v.minutos != null && isFinite(+v.minutos)) o.minutos = Math.round(+v.minutos);
+    return o.dias || o.minutos != null ? o : undefined;
+  }
+  function planoDe(v){
+    if(!v || typeof v !== 'object') return undefined;
+    const o = {}; ['musculacao', 'corrida', 'caminhada', 'ciclismo'].forEach(m => { const x = parteSemana(v[m]); if(x) o[m] = x; });
+    return Object.keys(o).length ? o : undefined;
+  }
+  const OPCIONAIS = { motivo:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1, musculacao:1, corrida:1, caminhada:1, ciclismo:1, parceiro:1, juntos:1, ficha:1, eu:1 };
   const curto = (v, n) => typeof v === 'string' ? v.slice(0, n || 160) : typeof v === 'number' && isFinite(v) ? v : null;
   function separarPropostas(texto){
     const re = /```\s*(?:metatreino|json)?\s*(\{[\s\S]*?"propostas"[\s\S]*?\})\s*```/i;
@@ -57531,8 +58134,16 @@ if(typeof window !== 'undefined'){
           return;
         }
         if(k === 'dias' && p.tipo === 'ajustar_corrida'){ o.dias = Array.isArray(p.dias) ? p.dias.slice(0, 7).map(x => curto(x, 20)).filter(Boolean) : []; return; }
+        if(p.tipo === 'plano_semanal' && ['musculacao', 'corrida', 'caminhada', 'ciclismo'].includes(k)){ const x = parteSemana(p[k]); if(x) o[k] = x; return; }
+        if(p.tipo === 'plano_dupla' && (k === 'eu' || k === 'parceiro')){ const x = planoDe(p[k]); if(x) o[k] = x; return; }
+        if(p.tipo === 'plano_dupla' && k === 'juntos'){ o.juntos = Array.isArray(p.juntos) ? p.juntos.slice(0, 7).map(x => curto(x, 20)).filter(Boolean) : []; return; }
+        if(p.tipo === 'plano_dupla' && k === 'ficha'){ if(p.ficha && Array.isArray(p.ficha.dias)){ const f = separarPropostas('```metatreino\n' + JSON.stringify({ propostas:[Object.assign({ tipo:'ficha' }, p.ficha)] }) + '\n```').propostas[0]; if(f) o.ficha = f; } return; }
         const v = curto(p[k]); if(v == null && !OPCIONAIS[k]){ ok = false; return; } o[k] = v == null ? '' : v;
       });
+      if(ok && p.tipo === 'pedir_permissao' && !ASSUNTOS.includes(o.assunto)) ok = false;
+      if(ok && p.tipo === 'lembrar' && !['objetivo', 'preferencia', 'restricao', 'disponibilidade'].includes(o.categoria)) ok = false;
+      if(ok && p.tipo === 'plano_semanal' && !['musculacao', 'corrida', 'caminhada', 'ciclismo'].some(m => o[m])) ok = false;
+      if(ok && p.tipo === 'plano_dupla' && !o.eu) ok = false;
       if(ok) propostas.push(o);
     });
     return { texto: limpo, propostas };
@@ -57600,8 +58211,18 @@ if(typeof window !== 'undefined'){
   const finalDaChave = s => { s = String(s || '').trim(); return s.length >= 12 ? s.slice(-4) : ''; };
 
   // ---------- regras de uso (iguais às do servidor, agora contadas no aparelho) ----------
-  const LIMITES_PADRAO = { porMinuto: 5, porDia: 50, orcamentoUSD: null };
-  const TETO = { porMinuto: 20, porDia: 500 };
+  // RC 36.13: limite mensal interno (mensagens respondidas no mês) e avisos em 70/85/100%.
+  // São controles do MetaTreino, contados neste aparelho; não limitam o gasto no provedor.
+  const LIMITES_PADRAO = { porMinuto: 5, porDia: 50, porMes: 300, alertas: [70, 85, 100], orcamentoUSD: null };
+  const TETO = { porMinuto: 20, porDia: 500, porMes: 10000 };
+  const ALERTAS = [70, 85, 100];
+  // em qual aviso (maior percentual já alcançado) o uso está; null se nenhum ligado foi alcançado
+  function alertaDe(usadas, l){
+    if(!l.porMes) return null;
+    const pct = usadas / l.porMes * 100;
+    const ligados = (Array.isArray(l.alertas) ? l.alertas : []).filter(a => ALERTAS.includes(a)).sort((a, b) => b - a);
+    return ligados.find(a => pct >= a) || null;
+  }
   const MAX_MSGS = 12, MAX_MSG = 4000, MAX_TOTAL = 20000, MAX_SAIDA = 1800, JANELA_REPETIDA = 30000;
   const nomeModelo = (c, id) => ((c.modelos || []).find(m => m.id === id) || {}).nome || id;
   // catálogo de exercícios do app (para a IA só sugerir o que o MetaTreino conhece e consegue aplicar)
@@ -57693,12 +58314,29 @@ if(typeof window !== 'undefined'){
         for(const k of chaves) if(typeof k === 'string' && k.endsWith(':' + uid)) await apagar(k);   // cred, limites, uso, rl e a chave do aparelho
         return { conectado:false, excluido:true, noAparelho:true };
       },
+      // RC 36.13: saldo no provedor, só quando existe consulta oficial com a chave do aluno (hoje: DeepSeek).
+      // Não grava o resultado: é lido na hora, a pedido do aluno.
+      async saldo(){
+        const c = await exigir();
+        if(!ADAPT[c.provedor] || typeof ADAPT[c.provedor].saldo !== 'function') return { provedor: c.provedor, automatico:false };
+        const k = await decifrar(uid, c.provedor, c.caixa);
+        try{ return Object.assign({ provedor: c.provedor, automatico:true, em: Date.now() }, await ADAPT[c.provedor].saldo(k)); }
+        catch(e){ throw limpo(e, k); }
+      },
       async limites(n){
         const l = await limitesDe();
         if(n.porMinuto != null) l.porMinuto = Math.max(1, Math.min(TETO.porMinuto, Math.round(+n.porMinuto) || 1));
         if(n.porDia != null) l.porDia = Math.max(1, Math.min(TETO.porDia, Math.round(+n.porDia) || 1));
+        if('porMes' in n) l.porMes = n.porMes == null || n.porMes === '' ? null : Math.max(10, Math.min(TETO.porMes, Math.round(+n.porMes) || 10));
+        if(Array.isArray(n.alertas)) l.alertas = ALERTAS.filter(a => n.alertas.includes(a));
         if('orcamentoUSD' in n) l.orcamentoUSD = n.orcamentoUSD == null || n.orcamentoUSD === '' ? null : Math.max(0, Math.round(+n.orcamentoUSD * 100) / 100);
-        await gravar(K('limites'), l); return estado();
+        await gravar(K('limites'), l);
+        // limite ou avisos mudaram: as faixas que ainda não foram alcançadas com o novo limite podem avisar de novo
+        if('porMes' in n || Array.isArray(n.alertas)){
+          const u = await usoDe(Date.now());
+          if(u.avisados){ u.avisados = !l.porMes ? [] : ALERTAS.filter(a => u.req / l.porMes * 100 >= a); await gravar(K('uso:' + mesDe(Date.now())), u); }
+        }
+        return estado();
       },
       async conversar({ mensagens, contexto, persona }){
         const c = await exigir();
@@ -57720,6 +58358,8 @@ if(typeof window !== 'undefined'){
         if(rl.dia !== dia){ rl.dia = dia; rl.nDia = 0; }
         if(rl.nMin >= l.porMinuto) throw new ErroIA('limite_minuto', 'Muitas perguntas seguidas. Espere um minuto.', 429);
         if(rl.nDia >= l.porDia) throw new ErroIA('limite_dia', 'Você chegou ao limite de perguntas de hoje que definiu nas configurações.', 429);
+        const usoMes = await usoDe(agora);
+        if(l.porMes && usoMes.req >= l.porMes) throw new ErroIA('limite_mes', 'Você chegou ao limite mensal de ' + l.porMes + ' mensagens que definiu no MetaTreino. A conversa fica pausada até o mês que vem (ou aumente o limite nas configurações). O resto do app continua igual.', 429);
         ocupado[uid] = true;
         let k = '';
         try{
@@ -57727,10 +58367,26 @@ if(typeof window !== 'undefined'){
           rl.nMin++; rl.nDia++; await gravar(K('rl'), rl);
           const catalogo = (c.permissoes || []).includes('musculacao') ? catalogoTexto() : '';
           const sistema = instrucoes({ persona, contextoTexto: ctx.texto, assuntos: ctx.assuntos, hojeISO: diaDe(agora), catalogo });
-          let r, trocou = null;
-          try{ r = await ADAPT[c.provedor].conversar({ chave: k, modelo: c.modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA }); }
-          catch(e){
-            if(!e || !NAO_SERVE(e.codigo)) throw e;
+          let r, trocou = null, socorro = null;
+          const pede = modelo => ADAPT[c.provedor].conversar({ chave: k, modelo, sistema, mensagens: msgs, maxTokens: MAX_SAIDA });
+          try{ r = await pede(c.modelo); }
+          catch(e0){
+            let e = e0;
+            // RC 36.12: falha passageira → espera e tenta de novo; persistindo, responde com outro modelo (só desta vez)
+            if(e && TEMPORARIA(e.codigo)){
+              await espera(e.codigo === 'limite_provedor' ? 2500 : 1200);
+              try{ r = await pede(c.modelo); e = null; }catch(e2){ e = e2; }
+              if(e && TEMPORARIA(e.codigo)){
+                const outros = candidatos(c.modelos, c.ruins).filter(m => m.id !== c.modelo && !(c.ruins || {})[m.id]).slice(0, 2);
+                for(const m of outros){
+                  try{ r = await pede(m.id); socorro = { de: c.modelo, para: m.id }; e = null; break; }
+                  catch(e3){ if(!(TEMPORARIA(e3.codigo) || NAO_SERVE(e3.codigo))){ e = e3; break; } }
+                }
+              }
+            }
+            if(e && !NAO_SERVE(e.codigo)) throw e;
+          }
+          if(!r){   // o modelo escolhido não serve para esta chave (não é falha passageira)
             // RC 36.10: o modelo escolhido não serve para esta chave → acha outro que responda, troca e segue
             const ruins = Object.assign({}, c.ruins || {}, { [c.modelo]: Date.now() });
             const achado = await acharModelo(c.provedor, k, c.modelos, ruins, null, 4);
@@ -57741,10 +58397,16 @@ if(typeof window !== 'undefined'){
           }
           const sep = separarPropostas(semSegredo(r.texto, k));
           const u = await usoDe(agora); u.req++; u.entrada += r.uso.entrada; u.saida += r.uso.saida; u.ultimo = Date.now();
+          // aviso de consumo interno: só uma vez por faixa no mês
+          const al = alertaDe(u.req, l); let aviso = null;
+          if(al && !(u.avisados || []).includes(al)){ u.avisados = (u.avisados || []).concat(al); aviso = { pct: al, usadas: u.req, limite: l.porMes }; }
           await gravar(K('uso:' + mesDe(agora)), u);
           const resp = { texto: sep.texto, propostas: sep.propostas, provedor: c.provedor, modelo: c.modelo,
             perfil: ROTULO_PERFIL[(c.modelos.find(m => m.id === c.modelo) || {}).perfil] || '', uso: r.uso, custoEstimado: null, assuntos: ctx.assuntos,
-            trocouModelo: trocou ? { de: nomeModelo(c, trocou.de), para: nomeModelo(c, trocou.para) } : null };
+            trocouModelo: trocou ? { de: nomeModelo(c, trocou.de), para: nomeModelo(c, trocou.para) } : null,
+            socorro: socorro ? { de: nomeModelo(c, socorro.de), para: nomeModelo(c, socorro.para) } : null };
+          if(socorro) resp.modelo = socorro.para;
+          if(aviso) resp.alertaMes = aviso;
           ultimo[uid] = { h, em: Date.now(), r: resp };
           return resp;
         }catch(e){
@@ -57763,6 +58425,7 @@ if(typeof window !== 'undefined'){
     'POST /ia/permissoes': (a, b) => a.permissoes(b),
     'POST /ia/ativar': (a, b) => a.ativar(b),
     'POST /ia/limites': (a, b) => a.limites(b),
+    'GET /ia/saldo': a => a.saldo(),
     'POST /ia/conversar': (a, b) => a.conversar(b),
     'DELETE /ia/chave': a => a.excluir()
   };
@@ -57905,6 +58568,8 @@ if(typeof window !== 'undefined'){
     if(p.tipo === 'descanso') return { ok:false, info:true, porque:'Descanso é decisão sua: o app não muda o calendário por sugestão da IA. Se quiser, pule o treino do dia normalmente.' };
     if(p.tipo === 'ajustar_corrida') return analisarCorrida(p);
     if(p.tipo === 'meta_semanal') return analisarMeta(p);
+    if(p.tipo === 'plano_semanal') return analisarSemana(p);
+    if(p.tipo === 'plano_dupla') return analisarDupla(p);
     if(!lift()) return { ok:false, porque:'Você ainda não tem um plano de musculação para aplicar esta sugestão.' };
     if(p.tipo === 'ficha') return analisarFicha(p);
     if(p.tipo === 'trocar_exercicio'){
@@ -57948,7 +58613,7 @@ if(typeof window !== 'undefined'){
     if(Array.isArray(p.dias) && p.dias.length){
       const ds = p.dias.map(diaDe);
       if(ds.some(x => !x) || new Set(ds).size !== ds.length) return { ok:false, porque:'Dias da semana sugeridos não reconhecidos.' };
-      if(ds.length !== n) return { ok:false, porque:'A sugestão tem ' + ds.length + ' dias, mas o seu plano tem ' + n + ' treinos de corrida. Para mudar a quantidade, ajuste o plano em Treinos › Corrida.' };
+      if(ds.length !== n) return { ok:false, porque:'A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ', mas o seu plano tem ' + n + (n === 1 ? ' treino' : ' treinos') + ' de corrida. Para mudar a quantidade, ajuste o plano em Treinos › Corrida.' };
       novosDias = ds.slice().sort((a, b) => a - b);
       if(novosDias.every((d, i) => d === W[i].dayIdx)) novosDias = null;
     }
@@ -57962,6 +58627,83 @@ if(typeof window !== 'undefined'){
       antes: 'Dias: ' + W.map(w => NOME_DIA[w.dayIdx]).join(', ') + (pct != null ? ' · volume atual' : ''),
       depois: (novosDias ? 'Dias: ' + novosDias.map(d => NOME_DIA[d]).join(', ') : 'Mesmos dias') + (pct != null ? ' · volume ' + (pct > 0 ? '+' : '') + pct + '% no tempo' : ''),
       detalhes: det, nota: 'Só o planejamento muda; as corridas já registradas ficam como estão.', novosDias, pct };
+  }
+  // ---------------- RC 36.12: plano semanal de várias modalidades ----------------
+  // Muda só os DIAS (mesma quantidade de treinos de musculação e de corrida) e as metas de caminhada e
+  // ciclismo (minutos e dias preferidos). O app confere a recuperação e mostra avisos (não bloqueia):
+  // corrida no dia seguinte (ou no mesmo dia) de treino de pernas, semana sem nenhum dia livre.
+  const PERNA = /perna|inferior|quadr|posterior|gl[uú]teo|full|corpo inteiro|completo/i;
+  function diasDe(lista){ if(!Array.isArray(lista)) return null; const ds = lista.map(diaDe); if(ds.some(x => !x) || new Set(ds).size !== ds.length) return false; return ds.sort((a, b) => a - b); }
+  function semanaAtual(){
+    const L = lift(), R = runMod(), M = state.metasCardio || {};
+    const g = {}; for(let d = 1; d <= 7; d++) g[d] = [];
+    if(L) L.plan.workouts.forEach(w => g[w.dayIdx] && g[w.dayIdx].push({ mod:'musculacao', rot:'Musculação ' + w.k + (nomeW(w) ? ' (' + nomeW(w) + ')' : ''), perna: PERNA.test(nomeW(w) + ' ' + (w.parts || []).join(' ')) }));
+    if(R) R.plan.workouts.forEach(w => g[w.dayIdx] && g[w.dayIdx].push({ mod:'corrida', rot:'Corrida' + (w.duration ? ' ' + w.duration + ' min' : '') }));
+    ['caminhada', 'ciclismo'].forEach(m => ((M[m] || {}).dias || []).forEach(d => g[d] && g[d].push({ mod:m, rot:(m === 'caminhada' ? 'Caminhada' : 'Ciclismo') + (M[m].min ? ' (meta ' + M[m].min + ' min/sem)' : '') })));
+    return g;
+  }
+  function nomeW(w){ return String(w.nomeBase || w.name || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0].trim(); }
+  function linhaDia(g, d){ return g[d].length ? g[d].map(x => x.rot).join(' + ') : 'livre'; }
+  function analisarSemana(p, quem){
+    const L = lift(), R = runMod();
+    const mud = {}, faltas = [];
+    if(p.musculacao && p.musculacao.dias){
+      if(!L) faltas.push('Você não tem plano de musculação.');
+      else { const ds = diasDe(p.musculacao.dias); const n = L.plan.workouts.length;
+        if(ds === false) faltas.push('Dias de musculação não reconhecidos.');
+        else if(ds.length !== n) faltas.push('A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ' de musculação, mas o seu plano tem ' + n + (n === 1 ? ' treino.' : ' treinos.') + ' Para mudar a quantidade, ajuste em Treinos (ou peça uma ficha nova).');
+        else mud.musculacao = ds; }
+    }
+    if(p.corrida && p.corrida.dias){
+      if(!R) faltas.push('Você não tem plano de corrida; monte um em Treinos › Corrida.');
+      else { const ds = diasDe(p.corrida.dias); const n = R.plan.workouts.length;
+        if(ds === false) faltas.push('Dias de corrida não reconhecidos.');
+        else if(ds.length !== n) faltas.push('A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ' de corrida, mas o seu plano tem ' + n + (n === 1 ? ' treino.' : ' treinos.') + ' Para mudar a quantidade, ajuste em Treinos › Corrida.');
+        else mud.corrida = ds; }
+    }
+    ['caminhada', 'ciclismo'].forEach(m => {
+      const x = p[m]; if(!x) return;
+      const ds = x.dias ? diasDe(x.dias) : null;
+      if(ds === false){ faltas.push('Dias de ' + m + ' não reconhecidos.'); return; }
+      const min = x.minutos != null ? Math.round(+x.minutos) : null;
+      if(min != null && !(min >= 10 && min <= 900)){ faltas.push('Minutos de ' + m + ' fora do razoável.'); return; }
+      mud[m] = { dias: ds || ((state.metasCardio || {})[m] || {}).dias || [], min };
+    });
+    if(faltas.length && !Object.keys(mud).length) return { ok:false, porque: faltas.join(' ') };
+    if(!Object.keys(mud).length) return { ok:false, porque:'A sugestão não muda nada na sua semana.' };
+    // simula a semana nova
+    const antes = semanaAtual();
+    const novo = {}; for(let d = 1; d <= 7; d++) novo[d] = antes[d].filter(x => !(x.mod in mud));
+    if(mud.musculacao){ const W = L.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => novo[mud.musculacao[i]].push({ mod:'musculacao', rot:'Musculação ' + w.k + (nomeW(w) ? ' (' + nomeW(w) + ')' : ''), perna: PERNA.test(nomeW(w) + ' ' + (w.parts || []).join(' ')) })); }
+    else if(L) for(let d = 1; d <= 7; d++) antes[d].filter(x => x.mod === 'musculacao').forEach(x => { if(!novo[d].includes(x)) novo[d].push(x); });
+    if(mud.corrida){ const W = R.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => novo[mud.corrida[i]].push({ mod:'corrida', rot:'Corrida' + (w.duration ? ' ' + w.duration + ' min' : '') })); }
+    ['caminhada', 'ciclismo'].forEach(m => { if(mud[m]) mud[m].dias.forEach(d => novo[d].push({ mod:m, rot:(m === 'caminhada' ? 'Caminhada' : 'Ciclismo') + (mud[m].min ? ' (meta ' + mud[m].min + ' min/sem)' : '') })); });
+    // checagens de recuperação feitas pelo app
+    const avisos = [];
+    for(let d = 1; d <= 7; d++){
+      const ontem = novo[d === 1 ? 7 : d - 1];
+      if(novo[d].some(x => x.mod === 'corrida') && (ontem.some(x => x.perna) || novo[d].some(x => x.perna))) avisos.push(NOME_DIA[d] + ': corrida no mesmo dia ou no dia seguinte a treino de pernas; faça essa corrida leve.');
+    }
+    if(Object.values(novo).every(l => l.some(x => x.mod === 'musculacao' || x.mod === 'corrida'))) avisos.push('Nenhum dia livre de musculação e corrida na semana; deixe ao menos um.');
+    const det = []; for(let d = 1; d <= 7; d++){ const a = linhaDia(antes, d), b = linhaDia(novo, d); det.push({ t: NOME_DIA[d], v: a === b ? b : a + ' → ' + b }); }
+    return { ok:true, titulo: quem === 'dupla' ? 'Organização da dupla (a sua parte)' : 'Organizar a semana',
+      antes: 'Semana atual', depois: 'Semana nova (' + Object.keys(mud).map(m => ({ musculacao:'musculação', corrida:'corrida', caminhada:'caminhada', ciclismo:'ciclismo' })[m]).join(', ') + ')',
+      detalhes: det, nota: [faltas.length ? 'Não entrou: ' + faltas.join(' ') : '', avisos.length ? 'Atenção: ' + avisos.join(' ') : '', 'Só o planejamento muda; nada do que já foi registrado.'].filter(Boolean).join(' '),
+      mud, avisos };
+  }
+  // dupla: a MINHA parte vira um plano semanal (e a ficha, no modo "mesmo treino"); a parte do parceiro é só sugestão
+  function analisarDupla(p){
+    const a = analisarSemana(Object.assign({}, p.eu || {}), 'dupla');
+    let f = null;
+    if(p.modo === 'mesmo_treino' && p.ficha){ f = analisarFicha(p.ficha); if(!f.ok) return { ok:false, porque:'A ficha em comum não pode ser aplicada: ' + f.porque }; }
+    if(!a.ok && !f) return a;
+    const det = (f ? [{ t:'Ficha em comum', v: f.depois }].concat(f.detalhes) : []).concat(a.ok ? a.detalhes : []);
+    const P = p.parceiro || {};
+    const sug = ['musculacao', 'corrida', 'caminhada', 'ciclismo'].filter(m => P[m] && P[m].dias).map(m => m + ': ' + P[m].dias.join(', '));
+    return { ok:true, titulo: p.modo === 'mesmo_treino' ? 'Treinar a mesma ficha em dupla' : 'Organizar os treinos da dupla',
+      antes: 'Seu plano atual', depois: 'Sua parte' + (p.juntos && p.juntos.length ? ' · juntos: ' + p.juntos.join(', ') : ''), detalhes: det,
+      nota: ['Muda só o SEU plano.', sug.length ? 'Sugestão para a sua dupla (ela decide no aparelho dela): ' + sug.join('; ') + '.' : '', a.ok && a.avisos.length ? 'Atenção: ' + a.avisos.join(' ') : '', p.modo === 'mesmo_treino' ? 'Cargas continuam individuais.' : ''].filter(Boolean).join(' '),
+      mud: a.ok ? a.mud : {}, fichaAn: f };
   }
   function analisarMeta(p){
     const mod = MODS[norm(p.modalidade)];
@@ -57994,6 +58736,16 @@ if(typeof window !== 'undefined'){
       state.metasCardio = Object.assign({}, state.metasCardio || {}); state.metasCardio[an.mod] = Object.assign({}, an.meta, { em: Date.now(), origem:'ia' });
       return fecha(id, p, an, alvo, fotoAntes);
     }
+    if(alvo === 'semana'){
+      const mud = an.mud || {};
+      if(an.fichaAn && typeof mtFichaMonta === 'function'){ const P = lift().plan; if(!P.ficha) P.auto = { workouts: clone(P.workouts), em: Date.now() };
+        P.workouts = mtFichaMonta(an.fichaAn.treinos); P.ficha = true; P.fichaEm = Date.now(); state.fichaSalva = clone(P.workouts); }
+      if(mud.musculacao && !an.fichaAn){ const L = lift(); const W = L.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => { w.dayIdx = mud.musculacao[i]; w.dayName = NOME_DIA[mud.musculacao[i]]; }); L.setup = L.setup || {}; L.setup.selectedDays = mud.musculacao.slice(); }
+      if(mud.corrida){ const R = runMod(); const W = R.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx); W.forEach((w, i) => { w.dayIdx = mud.corrida[i]; w.dayName = NOME_DIA[mud.corrida[i]]; }); R.setup = R.setup || {}; R.setup.selectedDays = mud.corrida.slice(); }
+      ['caminhada', 'ciclismo'].forEach(m => { if(mud[m]){ state.metasCardio = Object.assign({}, state.metasCardio || {}); const atual = state.metasCardio[m] || {};
+        state.metasCardio[m] = Object.assign({}, atual, { dias: mud[m].dias, min: mud[m].min != null ? mud[m].min : (atual.min || null), vezes: mud[m].dias.length || atual.vezes || null, em: Date.now(), origem:'ia' }); } });
+      return fecha(id, p, an, alvo, fotoAntes);
+    }
     const m = lift();
     const P = m.plan;
     if(p.tipo === 'trocar_exercicio'){
@@ -58020,16 +58772,19 @@ if(typeof window !== 'undefined'){
     }
     return fecha(id, p, an, alvo, fotoAntes);
   };
-  const ALVO = { ajustar_corrida:'run', meta_semanal:'metas' };
+  const ALVO = { ajustar_corrida:'run', meta_semanal:'metas', plano_semanal:'semana', plano_dupla:'semana' };
   // cópia do que a mudança pode tocar (nunca o histórico de registros)
   function foto(alvo){
     if(alvo === 'run'){ const r = state.modules.run; return { plan: clone(r.plan), setup: clone(r.setup || {}) }; }
     if(alvo === 'metas') return { metas: state.metasCardio ? clone(state.metasCardio) : null };
+    if(alvo === 'semana'){ const L = lift(), R = state.modules.run; return { lift: L ? { plan: clone(L.plan), dias: clone((L.setup || {}).selectedDays || null) } : null,
+      run: R && R.plan ? { plan: clone(R.plan), setup: clone(R.setup || {}) } : null, metas: state.metasCardio ? clone(state.metasCardio) : null, fichaSalva: state.fichaSalva ? clone(state.fichaSalva) : null }; }
     return { plan: clone(lift().plan), fichaSalva: state.fichaSalva ? clone(state.fichaSalva) : null };
   }
   function assinatura(alvo){
     if(alvo === 'run'){ const r = state.modules.run || {}; return assinaturaPlano({ p: r.plan, s: r.setup }); }
     if(alvo === 'metas') return assinaturaPlano(state.metasCardio || null);
+    if(alvo === 'semana'){ const L = lift(), R = state.modules.run || {}; return assinaturaPlano({ l: L && L.plan, ld: L && (L.setup || {}).selectedDays, r: R.plan, rs: R.setup, m: state.metasCardio || null }); }
     return assinaturaPlano((lift() || {}).plan);
   }
   function fecha(id, p, an, alvo, fotoAntes){
@@ -58053,6 +58808,12 @@ if(typeof window !== 'undefined'){
     if(assinatura(alvo) !== reg.depois) return { ok:false, porque:'O planejamento mudou depois desta sugestão (troca manual, plano refeito ou outra mudança). Ajuste direto em Treinos.' };
     if(alvo === 'run'){ state.modules.run.plan = clone(antes.plan); state.modules.run.setup = clone(antes.setup); }
     else if(alvo === 'metas'){ if(antes.metas) state.metasCardio = clone(antes.metas); else delete state.metasCardio; }
+    else if(alvo === 'semana'){
+      if(antes.lift && lift()){ lift().plan = clone(antes.lift.plan); lift().setup = lift().setup || {}; if(antes.lift.dias) lift().setup.selectedDays = clone(antes.lift.dias); else delete lift().setup.selectedDays; }
+      if(antes.run && state.modules.run){ state.modules.run.plan = clone(antes.run.plan); state.modules.run.setup = clone(antes.run.setup); }
+      if(antes.metas) state.metasCardio = clone(antes.metas); else delete state.metasCardio;
+      if(antes.fichaSalva) state.fichaSalva = antes.fichaSalva; else if(reg.tipo === 'plano_dupla') delete state.fichaSalva;
+    }
     else {
       lift().plan = clone(antes.plan);
       if(reg.tipo === 'ficha'){ if(antes.fichaSalva) state.fichaSalva = antes.fichaSalva; else delete state.fichaSalva; }
