@@ -1,0 +1,22 @@
+// RC 36.15 — decisão do cenário (tema, horário, tempo real, datas e épocas). TZ=America/Manaus node testes/rc3615-cenario.test.js
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const src = fs.readFileSync(path.join(__dirname, '../fonte/app-plus/99999999-rc3615-b-cenario.js'), 'utf8');
+const corpo = src.slice(src.indexOf("  const MUNDO ="), src.indexOf("  window.MT3615C"));
+const { decide, epoca } = new Function(corpo + '; return { decide, epoca };')();
+let n = 0; const ok = (c, m) => { assert(c, m); n++; };
+const d = (tema, hora, clima, extra) => decide(Object.assign({ tema, hora, clima }, extra));
+ok(d('zepp', 'noite', 'limpo').aurora, 'Noite limpa tem aurora'); ok(!d('zepp', 'noite', 'chuva').aurora, 'com chuva não há aurora');
+ok(!d('zepp', 'noite', 'chuva').estrelas, 'com chuva não há estrelas'); ok(d('zepp', 'noite', null).chuva === 0, 'sem dado de clima, nada é inventado');
+ok(d('areia', 'dia', 'limpo').sol && !d('areia', 'dia', 'limpo').lua, 'Dia: sol'); ok(d('areia', 'noite', 'limpo').lua && !d('areia', 'noite', 'limpo').sol, 'Dia à noite: lua');
+ok(!d('areia', 'dia', 'tempestade').sol && d('areia', 'dia', 'tempestade').raio, 'tempestade: sem sol, com clarão');
+ok(d('areia', 'dia', 'garoa').chuva === 1 && d('areia', 'dia', 'chuva').chuva === 2 && d('areia', 'dia', 'tempestade').chuva === 3, 'intensidade da chuva');
+ok(d('ardosia', 'tarde', 'nublado').nuvens === 2 && d('ardosia', 'tarde', 'nublado').chuva === 0, 'nublado: nuvens sem chuva'); ok(d('ardosia', 'tarde', 'nevoa').nevoa, 'névoa');
+ok(d('natal', 'noite', 'limpo').neve && d('natal', 'noite', 'limpo').luzes, 'Natal: neve e luzes'); ok(!d('natal', 'noite', 'chuva').neve && d('natal', 'noite', 'chuva').chuva, 'Natal com chuva real: chove');
+ok(d('anonovo', 'noite', 'limpo').fogos && !d('anonovo', 'noite', 'chuva').fogos, 'Ano Novo: fogos, menos com chuva');
+ok(d('zepp', 'noite', 'limpo', { data:'anonovo' }).fogos && d('zepp', 'noite', 'limpo', { data:'natal' }).luzes, 'as datas valem em outros temas');
+ok(!d('areia', 'dia', 'limpo', { data:'anonovo' }).fogos, 'sem fogos com o sol alto');
+ok(d('zepp', 'dia', 'limpo', { epoca:'junina' }).varal && !d('natal', 'dia', 'limpo', { epoca:'junina' }).varal, 'época não entra em tema de temporada');
+ok(d('areia', 'dia', 'limpo', { epoca:'ipe' }).petalas, 'ipês'); ok(d('zepp', 'noite', null, { data:'prova' }).quadriculada, 'dia da prova');
+ok(epoca(new Date(2027, 5, 1)) === 'junina' && epoca(new Date(2027, 6, 31)) === 'junina' && epoca(new Date(2027, 7, 1)) === null, 'junho e julho');
+ok(epoca(new Date(2027, 8, 1)) === 'ipe' && epoca(new Date(2027, 9, 11)) === null, 'setembro a 10/10');
+console.log('rc3615-cenario: ' + n + ' ok');
