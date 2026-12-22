@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.22';
+const APP_VERSION = '2027-rc.36.25';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -9,15 +9,13 @@ const STATIC = ['./icon.svg', './icon-512.png', './icon-192.png', './icon-aviso-
 // quem nunca tinha gerado um PDF não conseguia gerar offline). Fica fora do addAll para não travar a instalação.
 // RC 36.15: cenários do Início (cada tema usa um monte; as matas e as nuvens são comuns)
 const CENARIOS = ['monte-noite', 'monte-cume', 'monte-dia', 'monte-neve', 'mata-longe', 'mata-perto', 'nuvens'].map(n => `./cena/${n}.webp`);
-const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js', ...CENARIOS,
-  // RC 36.22: objetos da montagem do plano
-  ...['anilha', 'halter', 'barra', 'kettlebell', 'ficha', 'pino', 'tenis', 'pista', 'cronometro'].map(n => `./metamorfose/${n}.webp`)];
+const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js', ...CENARIOS];
 // Beta 49: rede lenta não segura a abertura do app. Se a rede não responde em 4 s e já existe cópia guardada,
 // abre com a cópia; a resposta da rede, quando chegar, atualiza o cache para a próxima vez.
 const REDE_TIMEOUT_MS = 4000;
 // RC 36.17: imagens dos exercícios e das medalhas ficam num cache próprio, que NÃO é apagado a cada versão
 // (senão o aluno baixaria tudo de novo). Se alguma imagem mudar de desenho com o mesmo nome, troque o número.
-const IMAGENS = 'mtimg-1';
+const IMAGENS = 'mtimg-2';
 
 // Beta 33: a instalação baixa direto do servidor (cache:'reload'). Antes podia guardar o app.js
 // antigo que ainda estava no cache HTTP do navegador (o GitHub Pages guarda por 10 min) e,
@@ -156,3 +154,61 @@ self.addEventListener('fetch', (e) => {
     );
   }
 });
+
+// =====================================================================
+// RC 36.25: acompanhamento automático com o app fechado (só Android/computador, app instalado pelo
+// Chrome ou Edge, e só se o aluno ligou). O navegador decide quando acordar isto; no iPhone não existe.
+// O pedido foi montado pelo app na última visita e está no banco do aparelho SEM a chave. A chave é
+// aberta aqui, usada nesta chamada e descartada. Vai só para os 4 endereços abaixo. Nada passa pelo
+// MetaTreino nem pelo Firebase. A resposta fica guardada: quem interpreta e mostra é o app, ao abrir.
+// =====================================================================
+const IA_BASES = { gemini: 'https://generativelanguage.googleapis.com/v1beta/', openai: 'https://api.openai.com/v1/', anthropic: 'https://api.anthropic.com/v1/', deepseek: 'https://api.deepseek.com/' };
+const iaDB = () => new Promise((ok, falha) => {
+  const r = indexedDB.open('mt-ia-cofre', 1);
+  r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error);
+});
+async function iaAutomatica() {
+  const d = await iaDB();
+  const faz = (modo, fn) => new Promise((ok, falha) => { const tx = d.transaction('kv', modo), r = fn(tx.objectStore('kv')); let v; if (r) r.onsuccess = () => { v = r.result; }; tx.oncomplete = () => ok(v); tx.onerror = () => falha(tx.error); });
+  const ler = k => faz('readonly', s => s.get(k)), gravar = (k, v) => faz('readwrite', s => s.put(v, k)), apagar = k => faz('readwrite', s => s.delete(k));
+  try {
+    const uid = await ler('auto-dono'); if (!uid) return 'sem dono';
+    const [cfg, pac, cred, resp] = [await ler('auto:' + uid), await ler('autopac:' + uid), await ler('cred:' + uid), await ler('autoresp:' + uid)];
+    const agora = Date.now();
+    if (!cfg || !cfg.ligado || cfg.pausa || !pac || !cred || !cred.ativo || resp) return 'nada a fazer';
+    if (pac.provedor !== cred.provedor || cfg.provedor !== cred.provedor) return 'provedor mudou';
+    if (agora < pac.vence) return 'ainda nao venceu';
+    if (pac.tentou && agora - pac.tentou < 20 * 3600000) return 'ja tentou hoje';
+    const base = IA_BASES[pac.provedor]; if (!base || pac.req.url.indexOf(base) !== 0) return 'endereco';
+    const m = new Date(agora), mes = m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0');
+    const uso = await ler('uso:' + mes + ':' + uid);
+    if (pac.porMes && uso && uso.req >= pac.porMes) return 'limite do mes';
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (janelas.some(c => c.visibilityState === 'visible')) return 'app aberto';   // o próprio app faz
+    // trava: a mesma do app aberto
+    const pegou = await new Promise((ok, falha) => { const tx = d.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), r = st.get('autotrava:' + uid); let p = false;
+      r.onsuccess = () => { if (!(r.result > agora - 240000)) { st.put(agora, 'autotrava:' + uid); p = true; } }; tx.oncomplete = () => ok(p); tx.onerror = () => falha(tx.error); });
+    if (!pegou) return 'ocupado';
+    try {
+      pac.tentou = agora; await gravar('autopac:' + uid, pac);
+      const k = await ler('cripto:' + uid); if (!k) return 'sem cofre';
+      const chave = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: cred.caixa.iv, additionalData: new TextEncoder().encode('metatreino:aparelho:v1:' + uid + ':' + pac.provedor) }, k, cred.caixa.c));
+      const h = {}; Object.keys(pac.req.headers).forEach(n => { h[n] = String(pac.req.headers[n]).replace('{{CHAVE}}', chave); });
+      const hoje = mes + '-' + String(m.getDate()).padStart(2, '0');
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 60000);
+      let r; try { r = await fetch(pac.req.url, { method: 'POST', headers: h, body: pac.req.body.replace('{{HOJE}}', hoje), signal: ctl.signal, mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }); } finally { clearTimeout(t); }
+      if (!r.ok) return 'provedor ' + r.status;   // o app tenta de novo quando abrir
+      const corpo = await r.json();
+      // a chave ou a autorização podem ter sido retiradas durante a espera
+      const depois = await ler('auto:' + uid); if (!depois || !depois.ligado) return 'desligado';
+      await gravar('autoresp:' + uid, { v: 1, corpo, provedor: pac.provedor, modelo: pac.modelo, em: agora });
+      if (pac.avisar && self.Notification && Notification.permission === 'granted') {
+        const noite = m.getHours() >= 22 || m.getHours() < 7;
+        await self.registration.showNotification('Sua análise está pronta', { body: 'O Meta Assistente olhou seus registros. Toque para ver.', icon: './icon-192.png', badge: './icon-aviso-96.png', tag: 'mt3625-analise', silent: noite, data: { tipo: 'analise', destino: 'assistente' } });
+      }
+      return 'ok';
+    } finally { await apagar('autotrava:' + uid); }
+  } finally { d.close(); }
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'mt-acompanhamento') e.waitUntil(iaAutomatica().catch(() => {})); });

@@ -29,6 +29,8 @@
       if(temporada && conf === temporada) t = temporada;
       else { var fb = 'zepp'; try{ fb = localStorage.getItem('metatreino_tema_fora_natal') || 'zepp'; }catch(e){} t = aceita(fb); }
     } else t = aceita(t);
+    // RC 36.23: tema Automático (mesmas horas do cenário: noite das 18 h às 5 h)
+    try{ if(localStorage.getItem('mt_tema_auto') === '1'){ var hh = new Date().getHours(); t = hh >= 5 && hh < 18 ? 'areia' : 'zepp'; } }catch(e){}
     document.documentElement.setAttribute('data-theme', t);
     if(t==='areia') document.documentElement.classList.add('tema-claro');
     try{ if(localStorage.getItem('metatreino_estilo') !== 'colorido') document.documentElement.classList.add('sobrio'); }catch(e){ document.documentElement.classList.add('sobrio'); }
@@ -4106,7 +4108,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.22</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.25</span>
     </div>
   </div>
 </div>
@@ -4204,8 +4206,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.36.22"></script>
-<script src="./app-plus.js?v=2027-rc.36.22"></script>
+<script src="./app.js?v=2027-rc.36.25"></script>
+<script src="./app-plus.js?v=2027-rc.36.25"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
