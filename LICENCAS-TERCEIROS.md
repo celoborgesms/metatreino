@@ -103,3 +103,20 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 # Tabela TACO (RC 17) — removida na RC 22
 
 A alimentação saiu do app na RC 22, junto com a tabela TACO e os arquivos de `fonte/dados/`. Nenhum dado da TACO é distribuído a partir desta versão.
+
+
+# Archivo (letras/archivo.woff2)
+
+Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo). SIL Open Font License 1.1, texto completo em `letras/LICENCA-ARCHIVO.txt`.
+
+# Paisagens (cena/)
+
+Geradas por código para o MetaTreino. Não usam fotos nem material de terceiros.
+
+---
+
+# Imagens dos exercícios — RepDB (RC 36.17)
+
+Exercise data by RepDB (https://repdb.co). As imagens em `exercicios/` vêm da edição gratuita da RepDB (RepDB Free Tier License v1.0): uso livre dentro de aplicativos, inclusive comerciais, com crédito visível. O crédito com link aparece na ficha de cada exercício e no README.
+
+Condições que o projeto respeita: não republicar as imagens como conjunto de dados ou API; não usar as imagens para gerar outras com IA; não usar as animações de amostra do plano pago. As imagens foram reduzidas para 400 px, o que a licença permite.

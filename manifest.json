@@ -4,22 +4,148 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#070a1a",
-  "theme_color": "#070a1a",
-  "orientation": "portrait",
-  "description": "Treinos inteligentes de musculação e corrida",
+  "background_color": "#081a1e",
+  "theme_color": "#081a1e",
+  "orientation": "any",
+  "description": "Treinos de musculação, corrida e outras modalidades, com recuperação, metas e conquistas",
   "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-mascara-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-mono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
     },
     {
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": [
+    "fitness",
+    "health",
+    "sports"
+  ],
+  "shortcuts": [
+    {
+      "name": "Treino de hoje",
+      "short_name": "Treino",
+      "url": "./?mt359=treino",
+      "icons": [
+        {
+          "src": "atalhos/treino-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "atalhos/treino-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Fazer check-in",
+      "short_name": "Check-in",
+      "url": "./?mt359=checkin",
+      "icons": [
+        {
+          "src": "atalhos/checkin-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "atalhos/checkin-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Minhas conquistas",
+      "short_name": "Conquistas",
+      "url": "./?mt359=conquistas",
+      "icons": [
+        {
+          "src": "atalhos/conquistas-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "atalhos/conquistas-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Meu progresso",
+      "short_name": "Progresso",
+      "url": "./?mt359=progresso",
+      "icons": [
+        {
+          "src": "atalhos/progresso-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        },
+        {
+          "src": "atalhos/progresso-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "telas/inicio.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Início com o treino do dia"
+    },
+    {
+      "src": "telas/treino.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Plano de treino"
+    },
+    {
+      "src": "telas/conquistas.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Conquistas"
+    },
+    {
+      "src": "telas/progresso.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Progresso"
     }
   ]
 }

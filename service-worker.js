@@ -1,16 +1,23 @@
-const APP_VERSION = '2027-rc.36.13';
+const APP_VERSION = '2027-rc.36.22';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
 // recebia a versão antiga e o ícone nunca atualizava sozinho.
 const CRITICAL = ['./index.html', './app.js', './app-plus.js', './manifest.json']; // network-first
-const STATIC = ['./icon.svg', './icon-512.png']; // cache-first
+const STATIC = ['./icon.svg', './icon-512.png', './icon-192.png', './icon-aviso-96.png', './letras/archivo.woff2']; // cache-first
 // Beta 49: o gerador de PDF entra no cache já na instalação (antes só depois do primeiro PDF feito com internet:
 // quem nunca tinha gerado um PDF não conseguia gerar offline). Fica fora do addAll para não travar a instalação.
-const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js'];
+// RC 36.15: cenários do Início (cada tema usa um monte; as matas e as nuvens são comuns)
+const CENARIOS = ['monte-noite', 'monte-cume', 'monte-dia', 'monte-neve', 'mata-longe', 'mata-perto', 'nuvens'].map(n => `./cena/${n}.webp`);
+const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js', ...CENARIOS,
+  // RC 36.22: objetos da montagem do plano
+  ...['anilha', 'halter', 'barra', 'kettlebell', 'ficha', 'pino', 'tenis', 'pista', 'cronometro'].map(n => `./metamorfose/${n}.webp`)];
 // Beta 49: rede lenta não segura a abertura do app. Se a rede não responde em 4 s e já existe cópia guardada,
 // abre com a cópia; a resposta da rede, quando chegar, atualiza o cache para a próxima vez.
 const REDE_TIMEOUT_MS = 4000;
+// RC 36.17: imagens dos exercícios e das medalhas ficam num cache próprio, que NÃO é apagado a cada versão
+// (senão o aluno baixaria tudo de novo). Se alguma imagem mudar de desenho com o mesmo nome, troque o número.
+const IMAGENS = 'mtimg-1';
 
 // Beta 33: a instalação baixa direto do servidor (cache:'reload'). Antes podia guardar o app.js
 // antigo que ainda estava no cache HTTP do navegador (o GitHub Pages guarda por 10 min) e,
@@ -26,7 +33,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('metatreino-') && k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('metatreino-') && k !== CACHE) || (k.startsWith('mtimg-') && k !== IMAGENS)).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -73,7 +80,7 @@ self.addEventListener('notificationclick', (e) => {
   }
   // RC 35.9: tocar na notificação abre o lugar certo (treino, comunidade
   // ou conquistas), não só a raiz. Destino vem em data.destino.
-  const destino = ['treino', 'comunidade', 'conquistas'].includes(dados.destino)
+  const destino = ['treino', 'comunidade', 'conquistas', 'progresso', 'checkin', 'assistente', 'retomada', 'proposta'].includes(dados.destino)
     ? dados.destino : '';
   const urlDestino = destino
     ? (() => { const u = new URL('./', self.registration.scope);
@@ -143,7 +150,7 @@ self.addEventListener('fetch', (e) => {
     const mesmo = url.origin === self.location.origin;
     e.respondWith(
       caches.match(e.request).then(r => r || (mesmo ? caches.match(e.request, { ignoreSearch: true }) : undefined)).then(cached => cached || fetch(e.request).then(res => {
-        if (guardavel(res)) { const clone = res.clone(); caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
+        if (guardavel(res)) { const clone = res.clone(); caches.open(mesmo && /\/(exercicios|medalhas)\//.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
         return res;
       }))
     );

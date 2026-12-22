@@ -31,3 +31,7 @@ As RC 36.5 e 36.6 não exigiram nenhuma mudança nas regras (veja `docs/RELATORI
 ## Backup
 
 Antes da organização, o estado completo desta branch foi preservado em `backup/antes-limpeza-rc3512`.
+
+## Créditos
+
+Imagens dos exercícios: [Exercise data by RepDB (repdb.co)](https://repdb.co). Demais licenças em `LICENCAS-TERCEIROS.md`.
