@@ -1,0 +1,1342 @@
+[
+ {
+  "cenario": "evoluindo",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "📈 Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 42kg — o app sugere subir para 44,5kg hoje.",
+   "situacao": "subir",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 6 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (2): / • Agachamento Goblet — última: 42kg × 12. Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 42kg — o app sugere subir para 44,5kg hoje. / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 2 prontos para subir carga; 7 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "esforco_alto",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "😌 Último treino terminou em exaustão — hoje mantenha 50kg (ou um pouco menos) e priorize a execução.",
+   "situacao": "aliviar",
+   "prontidao": "manter — Manter cargas",
+   "prontidaoPorque": [
+    "esforço: as 2 últimas musculações foram 9 e 9/10"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "852 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔋 Hoje não é dia de subir carga — prontidão “manter cargas” (esforço: as 2 últimas musculações foram 9 e 9/10). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (9): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • o último treino terminou em exaustão: Supino Reto com Barra (32kg × 8), Puxada Frontal no Pulley (42kg × 8), Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) e mais 5 / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 9 para segurar hoje (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (esforço: as 2 últimas musculações foram 9 e 9/10). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (9): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • o último treino terminou em exaustão: Supino Reto com Barra (32kg × 8), Puxada Frontal no Pulley (42kg × 8), Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) e mais 5 / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (esforço: as 2 últimas musculações foram 9 e 9/10). O que está pronto fica para o próximo treino. / / Segurar hoje (9): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • o último treino terminou em exaustão: Supino Reto com Barra (32kg × 8), Puxada Frontal no Pulley (42kg × 8), Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) e mais 5 / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (esforço: as 2 últimas musculações foram 9 e 9/10). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (9): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • o último treino terminou em exaustão: Supino Reto com Barra (32kg × 8), Puxada Frontal no Pulley (42kg × 8), Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) e mais 5 / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (esforço: as 2 últimas musculações foram 9 e 9/10). O que está pronto fica para o próximo treino. / / Segurar hoje (9): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • o último treino terminou em exaustão: Supino Reto com Barra (32kg × 8), Puxada Frontal no Pulley (42kg × 8), Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) e mais 5 / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "😌 Último treino terminou em exaustão — hoje mantenha 50kg (ou um pouco menos) e priorize a execução.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "esforço: as 2 últimas musculações foram 9 e 9/10",
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "852 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "esforco_8",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "📈 Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 50kg — o app sugere subir para 52,5kg hoje.",
+   "situacao": "subir",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 8 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "852 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (2): / • Agachamento Goblet — última: 50kg × 12. Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 50kg — o app sugere subir para 52,5kg hoje. / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 2 prontos para subir carga; 7 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (50kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "852 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "pernas_corrida",
+  "alvo": {
+   "exId": "supino-reto-com-barra",
+   "nome": "Supino Reto com Barra",
+   "faixa": "8-12",
+   "corridaHoje": "Intervalado 6×400 m"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "manter — Manter cargas",
+   "prontidaoPorque": [
+    "recuperação: corrida forte com as pernas ainda carregadas"
+   ],
+   "motor": [
+    "pernas_corrida:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2771,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "870 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔋 Hoje não é dia de subir carga — prontidão “manter cargas” (recuperação: corrida forte com as pernas ainda carregadas). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, peito, costas, bíceps, ombro (registrado) / Corrida · 1 corrida(s), 6,2 km em 7 dias (registrado) / Recuperação · corrida forte com as pernas ainda carregadas (registrado) / Plano da semana · 3 de 3 treinos feitos até hoje (registrado) / Evolução da musculação · 8 em progressão de repetições; 1 para segurar hoje (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (3 de 3). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 3 de 3 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias",
+    "recuperação: corrida forte com as pernas ainda carregadas"
+   ],
+   "motor": [
+    "pernas_corrida:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2771,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "870 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "parado_15",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 Retomada após 16 dias: antes você usava 28 kg. Hoje, cerca de 22 kg (≈80%) e 2 séries. Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje",
+    "poucos registros nos últimos 14 dias: a leitura fica mais precisa com 2–3 semanas de treinos"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "retomada 16d",
+   "cardHoje": "Retomada: cerca de 80% das cargas de antes e uma série a menos por exercício. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 1670,
+    "nivel": "6 Constante",
+    "atr": {
+     "forca": "550 (nv 4)",
+     "resistencia": "336 (nv 3)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "295 (nv 3)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔁 Agora não. Você está em retomada (pausa de 16 dias): nesta semana a regra é cerca de 80% das cargas de antes e uma série a menos, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · nenhum treino em 7 dias (sem registro) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 0 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 9 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 3 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 8 corridas · 40 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔁 Agora não. Você está em retomada (pausa de 16 dias): nesta semana a regra é cerca de 80% das cargas de antes e uma série a menos, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "direto": "Agora não. Você está em retomada (pausa de 16 dias): nesta semana a regra é cerca de 80% das cargas de antes e uma série a menos, sem subir. Depois disso a progressão volta com base no que você fizer agora. / / Plano da semana: 0 de 2 feitos até hoje. Falta: Treino A, Caminhada + corrida · estágio 3. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.",
+   "calmo": "🔁 Agora não. Você está em retomada (pausa de 16 dias): nesta semana a regra é cerca de 80% das cargas de antes e uma série a menos, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "analitico": "Agora não. Você está em retomada (pausa de 16 dias): nesta semana a regra é cerca de 80% das cargas de antes e uma série a menos, sem subir. Depois disso a progressão volta com base no que você fizer agora. / / Base: 0 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 Retomada após 16 dias: antes você usava 28 kg. Hoje, cerca de 22 kg (≈80%) e 2 séries. Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias",
+    "poucos registros nos últimos 14 dias: a leitura fica mais precisa com 2–3 semanas de treinos"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "retomada 16d",
+   "cardHoje": "Retomada: cerca de 80% das cargas de antes e uma série a menos por exercício. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 1670,
+    "nivel": "6 Constante",
+    "atr": {
+     "forca": "550 (nv 4)",
+     "resistencia": "336 (nv 3)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "295 (nv 3)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "estagnado",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 60kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~54kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (1): / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🔁 Parados há semanas (1): Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 1 pronto para subir carga; 7 em progressão de repetições; 1 parado há 3+ semanas (Agachamento Goblet) (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🔁 Parados há semanas (1): Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Parados há semanas (1): Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🔁 Parados há semanas (1): Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Parados há semanas (1): Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 60kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~54kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "corrida_rapida",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "manter — Manter cargas",
+   "prontidaoPorque": [
+    "recuperação: pernas hoje depois de cardio forte",
+    "9 dias seguidos com atividade: um dia mais leve ajuda a recuperar"
+   ],
+   "motor": [
+    "corrida_pernas:atencao",
+    "carga_pico:atencao",
+    "corrida_volume:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2966,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "870 (nv 5)",
+     "resistencia": "820 (nv 5)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔋 Hoje não é dia de subir carga — prontidão “manter cargas” (recuperação: pernas hoje depois de cardio forte). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 5 corrida(s), 45 km em 7 dias (registrado) / Recuperação · pernas hoje depois de cardio forte; semana bem acima do seu normal; volume de corrida subiu rápido (registrado) / Plano da semana · 1 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 8 em progressão de repetições; 1 para segurar hoje (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 15 corridas · 97 km acumulados · maior distância: 9 km / • Ritmo atual (mediana das últimas): 6:40/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 50,2 km (mês passado: 41,3 km) / / ⚠️ Atenção: sua semana está bem acima da média (45 km vs 10,3 km). Subir volume rápido é a maior causa de lesão.",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana: 1 de 2 feitos até hoje. Falta: Caminhada + corrida · estágio 3. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 1 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias",
+    "recuperação: pernas hoje depois de cardio forte",
+    "9 dias seguidos com atividade: um dia mais leve ajuda a recuperar"
+   ],
+   "motor": [
+    "corrida_pernas:atencao",
+    "carga_pico:atencao",
+    "corrida_volume:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2966,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "870 (nv 5)",
+     "resistencia": "820 (nv 5)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "sem_evolucao",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 22kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~20kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2168,
+    "nivel": "7 Constante",
+    "atr": {
+     "forca": "420 (nv 4)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (1): / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🔁 Parados há semanas (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 1 pronto para subir carga; 8 parados há 3+ semanas (Supino Reto com Barra, Puxada Frontal no Pulley) (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🔁 Parados há semanas (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Parados há semanas (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🔁 Parados há semanas (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Parados há semanas (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet. Subir carga aqui não resolve: vale aliviar ~10% e reconstruir, ou trocar por uma variação por 4–6 semanas (o app explica na janela de registro). / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 22kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~20kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2168,
+    "nivel": "7 Constante",
+    "atr": {
+     "forca": "420 (nv 4)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "poucos",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7/10, dentro do normal",
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje",
+    "poucos registros nos últimos 14 dias: a leitura fica mais precisa com 2–3 semanas de treinos"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 57,
+    "nivel": "1 Novato",
+    "atr": {
+     "forca": "70 (nv 2)",
+     "resistencia": "0 (nv 1)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "10 (nv 1)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🎯 Manter e buscar +1 repetição (9): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Nordic Curl, Elevação Pélvica (Hip Thrust)…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 1 treino(s) em 7 dias: peito, costas, ombro, tríceps (registrado) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 1 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 9 em progressão de repetições (9 exercícios com histórico) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "Você tem 0 corridas registradas — ainda pouco para eu falar de tendência. 🏃 / / Com 3+ corridas eu já começo a te mostrar ritmo médio, evolução e previsão de tempo por distância. Vamos somar?",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / 🎯 Manter e buscar +1 repetição (9): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Nordic Curl, Elevação Pélvica (Hip Thrust)…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Manter e buscar +1 repetição (9): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Nordic Curl, Elevação Pélvica (Hip Thrust)…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana: 1 de 2 feitos até hoje. Falta: Caminhada + corrida · estágio 3. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / 🎯 Manter e buscar +1 repetição (9): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Nordic Curl, Elevação Pélvica (Hip Thrust)…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Manter e buscar +1 repetição (9): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Nordic Curl, Elevação Pélvica (Hip Thrust)…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 1 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias",
+    "poucos registros nos últimos 14 dias: a leitura fica mais precisa com 2–3 semanas de treinos"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 57,
+    "nivel": "1 Novato",
+    "atr": {
+     "forca": "70 (nv 2)",
+     "resistencia": "0 (nv 1)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "10 (nv 1)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "cansado",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "846 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 7 em progressão de repetições; 2 para segurar hoje (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "846 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "iniciante",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "📈 Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 10kg — o app sugere subir para 11kg hoje.",
+   "situacao": "subir",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 5 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "852 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (2): / • Agachamento Goblet — última: 10kg × 12. Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 10kg — o app sugere subir para 11kg hoje. / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 2 prontos para subir carga; 7 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (10kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (10kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (10kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Agachamento Goblet (10kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "852 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "avancado",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 120kg×10, 120kg×9, 120kg×9. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 8 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (1): / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 1 pronto para subir carga; 8 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 120kg×10, 120kg×9, 120kg×9. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "irregular",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 Retomada após 7 dias: antes você usava 28 kg. Hoje, cerca de 25 kg (≈90%). Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "retomada 7d",
+   "cardHoje": "Retomada: cerca de 90% das cargas de antes. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 766,
+    "nivel": "4 Novato",
+    "atr": {
+     "forca": "230 (nv 3)",
+     "resistencia": "172 (nv 3)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "120 (nv 2)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔁 Agora não. Você está em retomada (pausa de 7 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 1 treino(s) em 7 dias: pernas, glúteos, panturrilha, core (registrado) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 0 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 9 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 2 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 4 corridas · 21 km acumulados · maior distância: 5,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 5,2 km (mês passado: 10,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔁 Agora não. Você está em retomada (pausa de 7 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "direto": "Agora não. Você está em retomada (pausa de 7 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora. / / Plano da semana: 0 de 2 feitos até hoje. Falta: Treino A, Caminhada + corrida · estágio 3. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.",
+   "calmo": "🔁 Agora não. Você está em retomada (pausa de 7 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "analitico": "Agora não. Você está em retomada (pausa de 7 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora. / / Base: 0 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 Retomada após 7 dias: antes você usava 28 kg. Hoje, cerca de 25 kg (≈90%). Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "retomada 7d",
+   "cardHoje": "Retomada: cerca de 90% das cargas de antes. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 766,
+    "nivel": "4 Novato",
+    "atr": {
+     "forca": "230 (nv 3)",
+     "resistencia": "172 (nv 3)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "120 (nv 2)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "deload",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “manter cargas” (semana leve do ciclo (deload) — a cada 4 semanas o plano alivia para consolidar). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "manter — Manter cargas — semana leve",
+   "prontidaoPorque": [
+    "semana leve do ciclo (deload) — a cada 4 semanas o plano alivia para consolidar"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "recuperacao",
+   "cardHoje": null,
+   "ciclo": "Deload (sem. 8)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "😌 Esta é a semana leve do seu ciclo (deload). Nesta semana ninguém sobe carga: mantenha ou reduza e, se quiser, tire uma série. A subida volta na próxima semana. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • semana leve: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 7 em progressão de repetições; 2 para segurar hoje (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "😌 Esta é a semana leve do seu ciclo (deload). Nesta semana ninguém sobe carga: mantenha ou reduza e, se quiser, tire uma série. A subida volta na próxima semana. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • semana leve: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Esta é a semana leve do seu ciclo (deload). Nesta semana ninguém sobe carga: mantenha ou reduza e, se quiser, tire uma série. A subida volta na próxima semana. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • semana leve: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "😌 Esta é a semana leve do seu ciclo (deload). Nesta semana ninguém sobe carga: mantenha ou reduza e, se quiser, tire uma série. A subida volta na próxima semana. / / ⚖️ Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • semana leve: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "analitico": "Esta é a semana leve do seu ciclo (deload). Nesta semana ninguém sobe carga: mantenha ou reduza e, se quiser, tire uma série. A subida volta na próxima semana. / / Segurar hoje (2): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • semana leve: Agachamento Goblet (42kg × 12), Nordic Curl (12 reps) / / Manter e buscar +1 repetição (7): Supino Reto com Barra, Puxada Frontal no Pulley, Elevação Pélvica (Hip Thrust), Agachamento no Smith, Stiff com Halteres…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (semana leve do ciclo (deload) — a cada 4 semanas o plano alivia para consolidar). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "semana leve do ciclo (deload) — a cada 4 semanas o plano alivia para consolidar",
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "recuperacao",
+   "cardHoje": null,
+   "ciclo": "Deload (sem. 8)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "858 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "parado_9",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 Retomada após 12 dias: antes você usava 30 kg. Hoje, cerca de 27 kg (≈90%). Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "retomada 12d",
+   "cardHoje": "Retomada: cerca de 90% das cargas de antes. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 1947,
+    "nivel": "6 Constante",
+    "atr": {
+     "forca": "656 (nv 5)",
+     "resistencia": "387 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "345 (nv 3)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔁 Agora não. Você está em retomada (pausa de 12 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · nenhum treino em 7 dias (sem registro) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 0 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 9 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 9 corridas · 47 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔁 Agora não. Você está em retomada (pausa de 12 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "direto": "Agora não. Você está em retomada (pausa de 12 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora. / / Plano da semana: 0 de 2 feitos até hoje. Falta: Treino A, Caminhada + corrida · estágio 3. Recupere no próximo dia livre ou siga o plano a partir de agora — sem compensar tudo de uma vez.",
+   "calmo": "🔁 Agora não. Você está em retomada (pausa de 12 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora.",
+   "analitico": "Agora não. Você está em retomada (pausa de 12 dias): nesta semana a regra é cerca de 90% das cargas de antes, sem subir. Depois disso a progressão volta com base no que você fizer agora. / / Base: 0 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 Retomada após 12 dias: antes você usava 30 kg. Hoje, cerca de 27 kg (≈90%). Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "retomada 12d",
+   "cardHoje": "Retomada: cerca de 90% das cargas de antes. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 1947,
+    "nivel": "6 Constante",
+    "atr": {
+     "forca": "656 (nv 5)",
+     "resistencia": "387 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "345 (nv 3)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "consistente",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 32kg×12, 32kg×12, 32kg×11. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "864 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (1): / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 1 pronto para subir carga; 8 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15,5 km (mês passado: 41,3 km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 32kg×12, 32kg×12, 32kg×11. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2768,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "864 (nv 5)",
+     "resistencia": "516 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "multimodal",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7 e 6/10, dentro do normal",
+    "3 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "carga_pico:atencao",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2937,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "870 (nv 5)",
+     "resistencia": "614 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 Prontos para subir (1): / • Nordic Curl — última: 12 reps. Você bateu o topo da faixa (12 reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou avançar de variação quando o app confirmar o domínio. / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · semana bem acima do seu normal (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / Evolução da musculação · 1 pronto para subir carga; 8 em progressão de repetições (9 exercícios com histórico) / Ritmo da corrida · estável nas corridas de 5 a 8 km (últimas 2 × 4 anteriores) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62 km acumulados · maior distância: 6,2 km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 44,5 km (mês passado: 41,3 km) / / ⚠️ Atenção: sua semana está bem acima da média (39,3 km vs 10,3 km). Subir volume rápido é a maior causa de lesão.",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício",
+   "direto": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Plano da semana em dia (2 de 2). Mantenha.",
+   "calmo": "🔋 Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / ⚖️ Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / 🎯 Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Dias difíceis fazem parte. O que conta é o conjunto das semanas, não um dia.",
+   "analitico": "Hoje não é dia de subir carga — prontidão “pegue leve” (você contou que estava cansado nos últimos 2 dias). O que está pronto fica para o próximo treino. / / Segurar hoje (1): mantenha a carga da última vez (ou um pouco menos) e capriche na execução. / • prontidão de hoje: Nordic Curl (12 reps) / / Manter e buscar +1 repetição (8): Supino Reto com Barra, Puxada Frontal no Pulley, Agachamento Goblet, Elevação Pélvica (Hip Thrust), Agachamento no Smith…. / / Como eu decido: a carga sobe quando você fecha o topo da faixa em todas as séries (2 sessões seguidas, ou 1 com esforço até 7/10) — e não sobe com esforço 9–10 repetido, prontidão baixa, retomada ou semana leve. É a mesma regra da janela de registro. / / Ver exercício por exercício / / Base: 2 de 2 treinos do plano até hoje nesta semana."
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "carga_pico:atencao",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)",
+   "evolucao": {
+    "xp": 2937,
+    "nivel": "8 Constante",
+    "atr": {
+     "forca": "870 (nv 5)",
+     "resistencia": "614 (nv 4)",
+     "ritmo": "0 (nv 1)",
+     "disciplina": "445 (nv 4)"
+    }
+   }
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ }
+]

@@ -1,0 +1,767 @@
+[
+ {
+  "cenario": "evoluindo",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "📈 Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 42kg — o app sugere subir para 44,5kg hoje.",
+   "situacao": "subir",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 6 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "esforco_alto",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "😌 Último treino terminou em exaustão — hoje mantenha 50kg (ou um pouco menos) e priorize a execução.",
+   "situacao": "aliviar",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 9 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "😌 Último treino terminou em exaustão — hoje mantenha 50kg (ou um pouco menos) e priorize a execução.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "esforco_8",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "📈 Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 50kg — o app sugere subir para 52,5kg hoje.",
+   "situacao": "subir",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 8 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "pernas_corrida",
+  "alvo": {
+   "exId": "supino-reto-com-barra",
+   "nome": "Supino Reto com Barra",
+   "faixa": "8-12",
+   "corridaHoje": "Intervalado 6×400 m"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "manter — Manter cargas",
+   "prontidaoPorque": [
+    "recuperação: corrida forte com as pernas ainda carregadas"
+   ],
+   "motor": [
+    "pernas_corrida:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, peito, costas, bíceps, ombro (registrado) / Corrida · 1 corrida(s), 6,2 km em 7 dias (registrado) / Recuperação · corrida forte com as pernas ainda carregadas (registrado) / Plano da semana · 3 de 3 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 😴 Hoje já é seu dia de descanso, então aproveite para recarregar de verdade. Sono e hidratação fazem metade do trabalho."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias",
+    "recuperação: corrida forte com as pernas ainda carregadas"
+   ],
+   "motor": [
+    "pernas_corrida:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "parado_15",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 Retomada após 16 dias: antes você usava 28 kg. Hoje, cerca de 21 kg (≈75%) e 2 séries. Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "retomada 16d",
+   "cardHoje": "Retomada: cerca de 75% das cargas de antes e uma série a menos por exercício. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔁 Antes de tudo: você está em retomada (pausa de 16 dias). Por esta semana e a próxima, a regra é ~75% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · nenhum treino em 7 dias (sem registro) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 0 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 8 corridas · 40km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔁 Antes de tudo: você está em retomada (pausa de 16 dias). Por esta semana e a próxima, a regra é ~75% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "🔁 Antes de tudo: você está em retomada (pausa de 16 dias). Por esta semana e a próxima, a regra é ~75% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "🔁 Antes de tudo: você está em retomada (pausa de 16 dias). Por esta semana e a próxima, a regra é ~75% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "🔁 Antes de tudo: você está em retomada (pausa de 16 dias). Por esta semana e a próxima, a regra é ~75% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 Retomada após 16 dias: antes você usava 28 kg. Hoje, cerca de 21 kg (≈75%) e 2 séries. Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "retomada 16d",
+   "cardHoje": "Retomada: cerca de 75% das cargas de antes e uma série a menos por exercício. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "estagnado",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 60kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~54kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 60kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~54kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "corrida_rapida",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "manter — Manter cargas",
+   "prontidaoPorque": [
+    "recuperação: pernas hoje depois de cardio forte",
+    "9 dias seguidos com atividade: um dia mais leve ajuda a recuperar"
+   ],
+   "motor": [
+    "corrida_pernas:atencao",
+    "carga_pico:atencao",
+    "corrida_volume:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 5 corrida(s), 45 km em 7 dias (registrado) / Recuperação · pernas hoje depois de cardio forte; semana bem acima do seu normal; volume de corrida subiu rápido (registrado) / Plano da semana · 1 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 15 corridas · 97km acumulados · maior distância: 9km / • Ritmo atual (mediana das últimas): 6:40/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 50.2km (mês passado: 41.3km) / / ⚠️ Atenção: sua semana está bem acima da média (45km vs 10.3km). Subir volume rápido é a maior causa de lesão.",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias",
+    "recuperação: pernas hoje depois de cardio forte",
+    "9 dias seguidos com atividade: um dia mais leve ajuda a recuperar"
+   ],
+   "motor": [
+    "corrida_pernas:atencao",
+    "carga_pico:atencao",
+    "corrida_volume:atencao"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "sem_evolucao",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 22kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~20kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 4 sessões em cerca de 3 semanas sem evoluir no Agachamento Goblet — referência: 22kg × 8. Antes de forçar, confira sono, alimentação e se há pelo menos 48 h entre treinos do mesmo músculo. Saídas: hoje use ~20kg (−10%) e volte a subir aos poucos, ou troque por uma variação pelo botão de troca por 4 a 6 semanas.",
+   "situacao": "rever",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "estagnacao:info",
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "poucos",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 7/10, dentro do normal",
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 1 treino(s) em 7 dias: peito, costas, ombro, tríceps (registrado) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 1 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "Você tem 0 corridas registradas — ainda pouco para eu falar de tendência. 🏃 / / Com 3+ corridas eu já começo a te mostrar ritmo médio, evolução e previsão de tempo por distância. Vamos somar?",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 30kg×10, 30kg×10, 32kg×8. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": true,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "cansado",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "iniciante",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "📈 Você bateu o topo da faixa (12 reps) 2 sessões seguidas com 10kg — o app sugere subir para 11kg hoje.",
+   "situacao": "subir",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 5 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔋 Você está pronto para subir neste exercício, mas a prontidão de hoje está em “pegue leve” (você contou que estava cansado nos últimos 2 dias). Hoje mantenha a carga da última vez; a subida fica para o próximo treino.",
+   "situacao": "aliviar",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "progressao",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "avancado",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🎯 Última vez: 120kg×10, 120kg×9, 120kg×9. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — dia para progredir",
+   "prontidaoPorque": [
+    "esforço das últimas sessões: 8 e 6/10, dentro do normal",
+    "2 dias seguidos com atividade (o alerta é a partir de 6)",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 3 treino(s) em 7 dias: pernas, glúteos, panturrilha, core, peito (registrado) / Corrida · 2 corrida(s), 10,3 km em 7 dias (registrado) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 2 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 12 corridas · 62km acumulados · maior distância: 6.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 15.5km (mês passado: 41.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🎯 Última vez: 120kg×10, 120kg×9, 120kg×9. Hoje tente as mesmas cargas com +1 repetição — progresso constante vence pressa.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [
+    "evolucao_cargas:positivo"
+   ],
+   "motorPouco": false,
+   "estado": "normal",
+   "cardHoje": null,
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ },
+ {
+  "cenario": "irregular",
+  "alvo": {
+   "exId": "agachamento-goblet",
+   "nome": "Agachamento Goblet",
+   "faixa": "8-12"
+  },
+  "sonda": {
+   "dica": "🔁 Retomada após 7 dias: antes você usava 28 kg. Hoje, cerca de 20 kg (≈70%) e 2 séries. Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "boa — Boa — siga o plano",
+   "prontidaoPorque": [
+    "sem sequência longa de dias ativos",
+    "nenhum aviso de recuperação para hoje"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "retomada 7d",
+   "cardHoje": "Retomada: cerca de 70% das cargas de antes e uma série a menos por exercício. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "respostas": {
+   "posso aumentar a carga?": "🔁 Antes de tudo: você está em retomada (pausa de 7 dias). Por esta semana e a próxima, a regra é ~70% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "como estou indo?": "Visão geral dos últimos 7 dias / Musculação · 1 treino(s) em 7 dias: pernas, glúteos, panturrilha, core (registrado) / Corrida · nenhuma corrida em 7 dias (sem registro) / Recuperação · nada nos registros pede ajuste agora (registrado) / Plano da semana · 0 de 2 treinos feitos até hoje (registrado) / / Só uso o que você registrou. Não é avaliação médica.",
+   "como está minha corrida?": "🏃 Sua corrida em números / • 4 corridas · 21km acumulados · maior distância: 5.2km / • Ritmo atual (mediana das últimas): 6:23/km / • Ritmo estável em relação ao mês passado — consistência também é evolução. / • Este mês: 5.2km (mês passado: 10.3km)",
+   "quero trocar um exercício": "Sim! 🔀 Na aba Sessões, cada exercício tem o botão \"Trocar\" — ele substitui por outro do mesmo grupo muscular, mantendo o foco do treino (vale só para aquele dia). E o botão \"Ver como fazer\" abre o vídeo da execução. 💪",
+   "estou cansado": "Cansaço faz parte — escutar o corpo é maturidade, não fraqueza. 💚 Quer que eu deixe seus treinos mais leves (menos séries e volume reduzido) até você se sentir melhor? / / E se preferir simplesmente descansar hoje, isso também é válido."
+  },
+  "personas": {
+   "parceiro": "🔁 Antes de tudo: você está em retomada (pausa de 7 dias). Por esta semana e a próxima, a regra é ~70% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "tecnico": "🔁 Antes de tudo: você está em retomada (pausa de 7 dias). Por esta semana e a próxima, a regra é ~70% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "direto": "🔁 Antes de tudo: você está em retomada (pausa de 7 dias). Por esta semana e a próxima, a regra é ~70% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪",
+   "motivador": "🔁 Antes de tudo: você está em retomada (pausa de 7 dias). Por esta semana e a próxima, a regra é ~70% das cargas de antes e nada de subir carga — o que está abaixo vale para depois da retomada. / / 📈 A regra prática: quando você faz todas as séries no topo da faixa de repetições com boa técnica (ex.: 3×12 num alvo de 8-12), é hora de subir um pouco a carga na próxima vez (~2,5 a 5%). Isso é a sobrecarga progressiva — o que faz o corpo evoluir. 💪"
+  },
+  "depois_de_cansado": {
+   "dica": "🔁 Retomada após 7 dias: antes você usava 28 kg. Hoje, cerca de 20 kg (≈70%) e 2 séries. Mesmo que fique fácil, mantenha — a carga volta a subir depois da retomada.",
+   "situacao": "manter",
+   "prontidao": "leve — Pegue leve",
+   "prontidaoPorque": [
+    "você contou que estava cansado nos últimos 2 dias"
+   ],
+   "motor": [],
+   "motorPouco": false,
+   "estado": "retomada 7d",
+   "cardHoje": "Retomada: cerca de 70% das cargas de antes e uma série a menos por exercício. Não suba a carga nesta semana.",
+   "ciclo": "Sobrecarga (sem. 7)"
+  },
+  "personas_validas": [
+   "parceiro",
+   "direto",
+   "calmo",
+   "analitico"
+  ],
+  "erros": []
+ }
+]
