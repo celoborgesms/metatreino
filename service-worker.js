@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.25';
+const APP_VERSION = '2027-rc.36.26';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -13,6 +13,10 @@ const OPCIONAIS = ['./jspdf.umd.min.js', './fit-parser.min.js', ...CENARIOS];
 // Beta 49: rede lenta não segura a abertura do app. Se a rede não responde em 4 s e já existe cópia guardada,
 // abre com a cópia; a resposta da rede, quando chegar, atualiza o cache para a próxima vez.
 const REDE_TIMEOUT_MS = 4000;
+// RC 36.26: ao voltar para o app, o Android pode ter encerrado a página por falta de memória; ela recarrega com a internet ainda
+// "acordando". Esperar a rede deixava só a cor do fundo na tela por 4 a 8 s. Agora app.js e app-plus.js da MESMA versão saem do que está
+// guardado (são os mesmos bytes) e a página espera a rede no máximo 0,7 s. Versão nova continua chegando pela atualização de sempre.
+const REDE_PAGINA_MS = 700;
 // RC 36.17: imagens dos exercícios e das medalhas ficam num cache próprio, que NÃO é apagado a cada versão
 // (senão o aluno baixaria tudo de novo). Se alguma imagem mudar de desenho com o mesmo nome, troque o número.
 const IMAGENS = 'mtimg-2';
@@ -121,6 +125,10 @@ self.addEventListener('fetch', (e) => {
   const isCritical = CRITICAL.includes(path) || url.pathname === '/' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/app.js') || url.pathname.endsWith('/app-plus.js') || url.pathname.endsWith('/manifest.json');
 
   if (isCritical) {
+    if (url.searchParams.get('v') === APP_VERSION && /\/app(-plus)?\.js$/.test(url.pathname)) {
+      e.respondWith(caches.open(CACHE).then(c => c.match(path)).then(r => r || fetch(e.request, { cache: 'no-cache' })).catch(() => fetch(e.request)));
+      return;
+    }
     // Network-first com revalidação forçada (GitHub Pages usa cache HTTP de 10min)
     // Beta 33: sem internet, procura também sem o "?v=..." — a instalação guarda "app.js" e a
     // página pede "app.js?v=2027.1-beta.N". Antes isso não batia e o app abria em branco offline
@@ -135,7 +143,7 @@ self.addEventListener('fetch', (e) => {
       let feito = false;
       const entrega = r => { if (!feito && r) { feito = true; resolve(r); } };
       // rede lenta: depois de 4 s, abre com a cópia guardada (se houver); senão continua esperando a rede
-      const t = setTimeout(() => doCache().then(entrega).catch(() => {}), REDE_TIMEOUT_MS);
+      const t = setTimeout(() => doCache().then(entrega).catch(() => {}), e.request.mode === 'navigate' ? REDE_PAGINA_MS : REDE_TIMEOUT_MS);
       rede.then(r => { clearTimeout(t); entrega(r); })
         .catch(() => { clearTimeout(t); doCache().then(r => { if (!feito) { feito = true; resolve(r || Response.error()); } }); });
     }));

@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.25 — app-plus.js
+// MetaTreino 2027 RC 36.26 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.25' };
+const MTP = { versao: '2027-rc.36.26' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -24238,9 +24238,9 @@ mtGancho('renderMonthlyCard', { depois(){
 function mtIndicadoresAjusta(){
   try{
     const m = $('home-metrics'); if(!m) return;
-    const tiles = [...m.children]; tiles.forEach(t=>t.classList.remove('met-full'));
-    const vis = tiles.filter(t=>getComputedStyle(t).display !== 'none').map((t,i)=>({ t, o:parseInt(getComputedStyle(t).order,10)||0, i })).sort((a,b)=>(a.o-b.o)||(a.i-b.i)).map(x=>x.t);
-    if(vis.length % 2 === 1) vis[vis.length-1].classList.add('met-full');
+    const tiles = [...m.children];   // RC 36.26: lê antes, escreve depois e só o que mudou
+    const vis = tiles.map((t,i)=>{ const c = getComputedStyle(t); return { t, i, v:c.display !== 'none', o:parseInt(c.order,10)||0 }; }).filter(x=>x.v).sort((a,b)=>(a.o-b.o)||(a.i-b.i)).map(x=>x.t);
+    const cheio = vis.length % 2 === 1 ? vis[vis.length-1] : null; tiles.forEach(t=>{ if(t.classList.contains('met-full') !== (t === cheio)) t.classList.toggle('met-full', t === cheio); });
     m.dataset.n = String(vis.length); m.classList.toggle('met-vazio', !vis.length);
   }catch(e){}
 }
@@ -30056,20 +30056,22 @@ function mtProgressoSecoes(){
     const wrap = document.querySelector('#scr-perf .wrap'); if(!wrap) return;
     let personal = false; try{ personal = !!_pfCfg().ordem; }catch(e){}
     let st = document.getElementById('rc25-pf-css'); if(!st){ st = document.createElement('style'); st.id = 'rc25-pf-css'; document.head.appendChild(st); }
+    // RC 36.26: primeiro lê, depois escreve (misturado, cada leitura refazia o estilo da tela inteira: 108 vezes por visita)
+    const vis = personal ? [] : PF_SECOES.map(S=>S.ks.some(s=>{ const e = wrap.querySelector(':scope > ' + s); return !!e && getComputedStyle(e).display !== 'none'; }));
+    const k = personal ? 'p' : vis.join(); if(wrap.dataset.pfsec === k && wrap.querySelectorAll(':scope > .pf-sec').length === vis.filter(Boolean).length) return; wrap.dataset.pfsec = k;
     wrap.querySelectorAll('.pf-sec').forEach(e=>e.remove());
     if(personal){ st.textContent = ''; return; }
     const R = [];
-    PF_SECOES.forEach(S=>{
-      const vis = S.ks.map(s=>wrap.querySelector(':scope > ' + s)).filter(e=>e && getComputedStyle(e).display !== 'none');
+    PF_SECOES.forEach((S, n)=>{
       S.ks.forEach((s, i)=>R.push(`#scr-perf .wrap > ${s}{order:${S.o + 1 + i}!important}`));
-      if(!vis.length) return;
+      if(!vis[n]) return;
       const h = document.createElement('h2'); h.className = 'pf-sec'; h.dataset.sec = S.id; h.textContent = S.t; h.style.order = S.o; wrap.appendChild(h);
     });
-    st.textContent = R.join('\n');
+    if(st.textContent !== R.join('\n')) st.textContent = R.join('\n');
   }catch(e){ console.log('progresso (seções):', e); }
 }
-if(typeof window.perfAplica === 'function') mtGancho('perfAplica', { depois(){ setTimeout(mtProgressoSecoes, 0); } });
-mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(mtProgressoSecoes, 30); } });
+if(typeof window.perfAplica === 'function') mtGancho('perfAplica', { depois(){ clearTimeout(window._pfSecT); window._pfSecT = setTimeout(mtProgressoSecoes, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'perf'){ clearTimeout(window._pfSecT); window._pfSecT = setTimeout(mtProgressoSecoes, 30); } } });
 
 // ---------- 2. camada visual comum ----------
 (function(){ if(document.getElementById('rc25-visual-css')) return; const s = document.createElement('style'); s.id = 'rc25-visual-css';
@@ -42813,7 +42815,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
     }});
   }
   // Camadas antigas podem recriar FAB/balão/persona depois de renders; limpeza leve e idempotente.
-  setInterval(limparInterface, 2500);
+  setInterval(() => { if(!document.hidden) limparInterface(); }, 12000);
   limparInterface();
 
   Object.assign(window, { MT353, mt353Avisos:window.mt353Avisos, mt353LimparInterface:limparInterface,
@@ -43217,7 +43219,7 @@ const MT354 = (function(){
     mtGancho('goTab', { depois(){ setTimeout(limpar354, 30); } });
     mtGancho('restDesenha', { depois(){ garantirReiniciar(); } });
   }
-  setInterval(limpar354, 2500);
+  setInterval(() => { if(!document.hidden) limpar354(); }, 12000);
   [300,900,1800].forEach(ms => setTimeout(limpar354, ms));
   limpar354();
   Object.assign(window, { MT354, mt354Limpar:limpar354 });
@@ -43402,7 +43404,7 @@ const MT354 = (function(){
     mtGancho('renderSetLogModal', { depois(){ setTimeout(garantirBotaoVideo, 0); } });
     mtGancho('openSetLog', { depois(){ setTimeout(garantirBotaoVideo, 30); } });
   }
-  setInterval(garantirBotaoVideo, 1500);
+  setInterval(() => { const mb = document.getElementById('modal-back'); if(!document.hidden && mb && mb.classList.contains('on')) garantirBotaoVideo(); }, 3000);
 })();
 // =====================================================================
 // RC 35.5 — gráficos honestos, Perfil alcançável, fechamento semanal
@@ -43843,6 +43845,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
       const adminBtn = document.getElementById('pf-admin-btn');
       const admin = !!(adminBtn && adminBtn.offsetParent !== null);
       const botoes = [
+        ['biblioteca', 'Biblioteca', 'todos os exercícios', "goTab('library')"],
         ['plano', 'Meu plano', 'Básico/Premium e cupom', "openPlanos()"],
         ['notificacoes', 'Notificações e som', 'descanso, vibração e avisos', "cfgIr('sons',false,'pf')"],
         ['aparencia', 'Aparência e temas', 'tema, fundo e ícones', "cfgIr('aparencia',false,'pf')"],
@@ -44932,8 +44935,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     const alvo = document.getElementById('scr-sessions');
     if(alvo && typeof MutationObserver !== 'undefined'){
       let agendado = false;
-      new MutationObserver(() => {
-        if(agendado) return; agendado = true;
+      new MutationObserver(ms => {
+        if(agendado || ms.every(m => { const e = m.target.nodeType === 1 ? m.target : m.target.parentElement; return e && e.closest('[class*="tr-anda"]'); })) return;   // RC 36.26: o relógio do treino anda a cada segundo e não pede manutenção
+        agendado = true;
         setTimeout(() => { agendado = false; manutencao(); }, 250);
       }).observe(alvo, { childList:true, subtree:true });
     }
@@ -50717,7 +50721,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     try{ renderExerciseCard = window.renderExerciseCard; }catch(e){}
   }
   function arrumarExercicios(){
-    document.querySelectorAll('#scr-sessions .ex').forEach(card => {
+    document.querySelectorAll('#scr-sessions .ex:not(.mt3510-ex)').forEach(card => {   // RC 36.26: os da 35.10 já estão prontos
       card.classList.add('mt358-ex');
       const linha = card.querySelector('.row, .ex-acoes');
       if(!linha) return;
@@ -50847,7 +50851,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     const acoes = document.createElement('div');
     acoes.id = 'mt358-treinos-acoes';
     acoes.innerHTML = `<button type="button" onclick="mt358AjustarHoje('treinos')">Ajustar hoje</button>
-      <button type="button" onclick="mt353ResumoSemana()">Resumo da semana</button>`;
+      <button type="button" onclick="mt353ResumoSemana()">Resumo da semana</button>
+      <button type="button" class="mt26-bib" onclick="goTab('library')">Biblioteca de exercícios</button>`;
     const chips = $id('sessions-chips');
     if(chips && chips.parentNode === wrap) chips.after(acoes);
     else wrap.prepend(acoes);
@@ -51498,7 +51503,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   }
   function limparCartao(){
     removerSheets();
-    document.querySelectorAll('#scr-sessions .ex').forEach(card => {
+    document.querySelectorAll('#scr-sessions .ex:not(.mt3510-ex)').forEach(card => {
       card.querySelectorAll('button').forEach(b => {
         const t = b.textContent.trim();
         if(/Ver execução/.test(t)){ b.remove(); return; }
@@ -51634,7 +51639,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   consumirDestinoURL();
   fecharRepetitivas();
   [300, 900, 1800].forEach(ms => setTimeout(limpar359, ms));
-  setInterval(limpar359, 5000);
+  setInterval(() => { if(!document.hidden) limpar359(); }, 15000);
   limpar359();
 })();
 // =====================================================================
@@ -51888,10 +51893,12 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
   try{
     const alvo = $id('scr-sessions');
     if(alvo && window.MutationObserver){
-      let agendado = false;
+      let agendado = false, vezes = 0, janela = 0;
       new MutationObserver(() => {
         if(restaurando || agendado) return;
-        const precisa = [...alvo.querySelectorAll('.ex button')].some(b => {
+        // RC 36.26: só os botões da linha de ações. A miniatura do exercício também chama playExercise e não tem texto: aqui ela parecia
+        // um "Como fazer" sem rótulo, e o cartão era refeito sem parar, em todas as telas, gastando o celular inteiro.
+        const precisa = [...alvo.querySelectorAll('.ex .ex-acoes button')].some(b => {
           const acao = MT3510.acaoDoBotao(b.getAttribute('onclick') || '', b.textContent);
           return acao === 'pular' || acao === 'ver-execucao' ||
             (acao !== 'outro' &&
@@ -51900,6 +51907,7 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
           ![...linha.querySelectorAll('button')].some(b =>
             MT3510.acaoDoBotao(b.getAttribute('onclick') || '', b.textContent) === 'como'));
         if(!precisa) return;
+        const ag = Date.now(); if(ag - janela > 10000){ janela = ag; vezes = 0; } if(++vezes > 15) return;   // trava: nunca vira laço
         agendado = true;
         setTimeout(() => { agendado = false; restaurarCartoes(); }, 0);
       }).observe(alvo, { childList:true, subtree:true, characterData:true });
@@ -52019,6 +52027,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   let saltoT = 0, saltando = 0;
   function espera(liga){ clearTimeout(saltoT); saltoT = 0; if(liga) saltoT = setTimeout(() => { saltoT = 0; if(!nivel() && !alheio() && saltando){ const n = saltando; saltando = 0; ignora = true; history.go(n); } }, MT3511.janelaMs + 150); }
   let ignora = false;
+  document.addEventListener('visibilitychange', () => { if(document.hidden){ clearTimeout(saltoT); saltoT = 0; saltando = 0; armadoEm = 0; esconderToast(); } });   // RC 36.26
   function mostrarToast(){
     let el = $id('mt3511-toast');
     if(!el){
@@ -52310,12 +52319,15 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     ultimaRecuperacao = Date.now();
     return ultimasAcoes;
   }
+  // RC 36.26: depois de um tempo fora, pede ao navegador um quadro novo da tela inteira (a imagem antiga pode ter sido descartada)
+  function redesenha(){ const h = document.documentElement; h.style.opacity = '.999'; setTimeout(() => { h.style.removeProperty('opacity'); }, 60); }
   function agendar(motivo){
     if(agendado) return;
     const ocultoMs = ocultoEm ? Date.now() - ocultoEm : 0;
     agendado = setTimeout(() => {
       agendado = null;
       recuperar(motivo, ocultoMs);
+      if(ocultoMs >= 5000) redesenha();
       // Segunda conferência curta: timers vencidos durante o bloqueio podem
       // recriar/remover camadas logo após o primeiro retorno.
       if(ocultoMs >= 3000) setTimeout(() => recuperar(motivo + '-2', ocultoMs), 700);
@@ -59540,8 +59552,10 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
 //   3. TEMPO REAL, com _cenaClima() (o mesmo dado da linha de clima; sem dado, nada é inventado);
 //   4. datas (prova, véspera, aniversário) e épocas (festa junina em junho e julho, ipês em setembro).
 // Trilha: um ponto por treino previsto na semana (mtSemanaIntegrada); os feitos ficam acesos.
-// Bateria: até 30 quadros por segundo, parado com o app em segundo plano, janela aberta, fora do Início
-// ou com a cena fora da tela. "Reduzir movimento" = a mesma cena, imóvel. Some com "Fundo decorativo" desligado.
+// RC 36.26: UM só ritmo move tudo (nuvens, aurora, árvores, neve, bandeira). Antes cada camada era uma animação CSS sem fim, e o celular
+// remontava a tela 120 vezes por segundo mesmo com quase nada mudando. O ritmo se mede sozinho: 60, 30 ou 15 quadros por segundo, ou parado,
+// conforme o aparelho aguenta (Aparência › Movimento da paisagem escolhe na mão). Para ao rolar a tela, com janela aberta, fora do Início e
+// em segundo plano, quando também devolve a memória dos desenhos. "Reduzir movimento" = a mesma cena, imóvel. Some com "Fundo decorativo" desligado.
 // =====================================================================
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
@@ -59612,15 +59626,15 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
 #mt-cena[data-epoca="anonovo"][data-modo="home"] .c-ano{display:block}
 #mt-cena .c-astro{display:none;border-radius:50%}
 #mt-cena .c-aurora{display:none;inset:0 0 auto;height:260px}
-#mt-cena .c-aurora i{position:absolute;opacity:.62;filter:blur(9px);-webkit-mask-image:radial-gradient(60% 55% at 50% 62%,#000 0,transparent 100%);mask-image:radial-gradient(60% 55% at 50% 62%,#000 0,transparent 100%);transform:skewY(-10deg)}
-#mt-cena .c-aurora i:nth-child(1){left:-15%;top:10px;width:85%;height:230px;background:repeating-linear-gradient(94deg,transparent 0 9px,#2ff0a855 15px,#2ff0a8aa 22px,#2ff0a833 31px,transparent 40px)}
-#mt-cena .c-aurora i:nth-child(2){left:31%;top:-10px;width:87%;height:210px;background:repeating-linear-gradient(94deg,transparent 0 11px,#38c8ff44 17px,#38c8ff99 25px,#38c8ff2b 34px,transparent 44px)}
-#mt-cena .c-aurora i:nth-child(3){left:5%;top:46px;width:77%;height:190px;background:repeating-linear-gradient(94deg,transparent 0 8px,#8df5c944 14px,#8df5c977 20px,transparent 34px)}
+#mt-cena .c-aurora i{position:absolute;opacity:.62;background-size:100% 100%;transform:skewY(-10deg)}
+#mt-cena .c-aurora i:nth-child(1){left:-15%;top:10px;width:85%;height:230px}
+#mt-cena .c-aurora i:nth-child(2){left:31%;top:-10px;width:87%;height:210px}
+#mt-cena .c-aurora i:nth-child(3){left:5%;top:46px;width:77%;height:190px}
 #mt-cena .c-nuvens{left:0;width:calc(100% + 1000px);height:257px;background:url('./cena/nuvens.webp') repeat-x 0 0/1000px 257px;opacity:0;transition:opacity .8s}
 #mt-cena .c-nuvens.n1{top:52px}
 #mt-cena .c-nuvens.n2{top:-46px;background-size:760px 195px;width:calc(100% + 760px)}
 #mt-cena .c-cinza{opacity:0;transition:opacity .8s;background:linear-gradient(180deg,#4e6172,#8496a4)}
-#mt-cena .c-nevoa{left:-30%;right:-30%;top:calc(var(--py,62px) + 222px*var(--e,1));height:92px;opacity:.36;background:radial-gradient(50% 50% at 30% 50%,var(--nv,#8ff5dc),transparent),radial-gradient(44% 50% at 74% 56%,var(--nv,#8ff5dc),transparent);filter:blur(7px)}
+#mt-cena .c-nevoa{left:-30%;right:-30%;top:calc(var(--py,62px) + 222px*var(--e,1));height:92px;opacity:.36;background:radial-gradient(50% 50% at 30% 50%,var(--nv,#8ff5dc),transparent),radial-gradient(44% 50% at 74% 56%,var(--nv,#8ff5dc),transparent)}
 #mt-cena .c-mata{left:-60px;right:-60px;background:var(--m);-webkit-mask:url('./cena/mata-longe.webp') repeat-x 0 0/560px 168px;mask:url('./cena/mata-longe.webp') repeat-x 0 0/560px 168px}
 #mt-cena .c-mata.longe{bottom:0;height:168px;--m:linear-gradient(180deg,var(--m1,#16423f),var(--m1b,#0d2c2e))}
 #mt-cena .c-mata.perto{bottom:-46px;height:192px;--m:var(--m2,#081a1e);-webkit-mask-image:url('./cena/mata-perto.webp');mask-image:url('./cena/mata-perto.webp');-webkit-mask-size:640px 192px;mask-size:640px 192px}
@@ -59637,9 +59651,6 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
 #mt-cena.cabe[data-modo="home"] .c-monte{transform:scaleX(var(--k,1));transform-origin:258px 0}
 #mt-cena.cabe[data-modo="home"] .c-nevoa{height:70px}
 #mt-cena.cabe .c-ano{left:auto;right:var(--vd,46px);width:auto;top:176px;font-size:56px;letter-spacing:-2px}
-#mt-cena.anda.cabe .c-pinhos svg{animation:cnPinho 4s ease-in-out infinite}
-#mt-cena.anda.cabe.agua .c-pinhos svg{animation-duration:1.9s!important}
-@keyframes cnPinho{0%,100%{transform:rotate(calc(var(--g)*-.55))}38%{transform:rotate(calc(var(--g)*1.25))}62%{transform:rotate(calc(var(--g)*.55))}78%{transform:rotate(var(--g))}}
 /* mundos */
 #mt-cena[data-mundo="noite"] .c-ceu{background:linear-gradient(180deg,#04111c 0,#0a2f3c 50%,#1b6a66 100%)}
 #mt-cena[data-mundo="cume"]{--nv:#ffcf9a;--m1:#3a3a40;--m1b:#22262f;--m2:#141a24;--ct:rgba(13,20,32,.62)}
@@ -59705,25 +59716,8 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
 #mt-cena[data-modo="calma"] .c-fim{top:0;height:auto;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 52%,transparent),var(--bg) 96%)}
 html.tema-claro #mt-cena[data-modo="calma"]{opacity:.5}
 /* movimento */
-#mt-cena.anda .c-aurora i:nth-child(1){animation:cnAur 13s ease-in-out infinite alternate}
-#mt-cena.anda .c-aurora i:nth-child(2){animation:cnAur 17s ease-in-out -6s infinite alternate}
-#mt-cena.anda .c-aurora i:nth-child(3){animation:cnAur 21s ease-in-out -11s infinite alternate}
-#mt-cena.anda .c-nuvens.n1{animation:cnNuv 150s linear infinite}
-#mt-cena.anda .c-nuvens.n2{animation:cnNuv2 210s linear infinite}
-#mt-cena.anda.agua .c-nuvens.n1{animation-duration:70s}
-#mt-cena.anda .c-nevoa{animation:cnNev 19s ease-in-out infinite alternate}
-#mt-cena.anda .c-mata.longe{animation:cnMata 26s ease-in-out infinite alternate}
-#mt-cena.anda .c-mata.perto{animation:cnMata 16s ease-in-out infinite alternate}
-#mt-cena.anda .c-onda{animation:cnOnda 2.6s ease-out infinite}
-#mt-cena.anda[data-epoca="junina"] .c-brilho{animation:cnBril 3.4s ease-in-out infinite alternate}
-#mt-cena.para *{animation-play-state:paused!important}
-@keyframes cnAur{from{transform:translateX(-26px) skewY(-10deg) scaleY(.88)}50%{opacity:.9}to{transform:translateX(38px) skewY(-5deg) scaleY(1.16)}}
-@keyframes cnNuv{to{transform:translateX(-1000px)}}
-@keyframes cnNuv2{to{transform:translateX(-760px)}}
-@keyframes cnNev{from{transform:translateX(-46px)}to{transform:translateX(60px)}}
-@keyframes cnMata{from{transform:translateX(-12px)}to{transform:translateX(14px)}}
-@keyframes cnOnda{0%{transform:scale(1);opacity:1}100%{transform:scale(2.6);opacity:0}}
-@keyframes cnBril{to{opacity:.72}}
+#mt-cena.anda.nv1 .c-nuvens.n1,#mt-cena.anda.nv2 .c-nuvens,#mt-cena.anda.aurora .c-aurora i{will-change:transform}
+#mt-cena.anda.rico .c-pinhos svg{will-change:transform}
 @media (prefers-reduced-motion:reduce){#mt-cena *{animation:none!important}}
 /* o Início conversa com o cenário */
 html.com-cena #scr-home .greet{min-height:var(--mt-greet,240px);align-items:flex-start;margin-bottom:0}
@@ -59766,7 +59760,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     const k = [corTema().join(), E.mundo, completa, E.quadriculada].join('|'); if(k === kTex && tex) return tex; kTex = k;
     const W2 = 196, H2 = 124, t = new Float32Array(W2*H2*3), M = [[.17,.76],[.35,.34],[.48,.57],[.62,.20],[.83,.76]].map(p => [p[0]*PANO.L, p[1]*PANO.A]);
     // cor de tecido tingido: menos luminosa que a cor da tela
-    const c0 = completa ? [214, 160, 58] : E.mundo === 'natal' ? [186, 40, 46] : corTema(), md = (c0[0]+c0[1]+c0[2])/3, f = md > 150 ? .70 : .92, base = c0.map(v => (v*.86 + md*.14)*f), claro = (base[0]*.3+base[1]*.6+base[2]*.1) > 120 ? [24, 34, 38] : [240, 238, 228];
+    const c0 = completa ? [214, 160, 58] : corTema() /* RC 36.26: sem vermelho em nenhum tema (era vermelha no Natal); usa a cor do tema */, md = (c0[0]+c0[1]+c0[2])/3, f = md > 150 ? .70 : .92, base = c0.map(v => (v*.86 + md*.14)*f), claro = (base[0]*.3+base[1]*.6+base[2]*.1) > 120 ? [24, 34, 38] : [240, 238, 228];
     for(let j = 0; j < H2; j++) for(let i = 0; i < W2; i++){
       const x = i/(W2-1)*PANO.L, y = j/(H2-1)*PANO.A; let c = base, a = 0;
       if(E.quadriculada) c = (Math.floor(x/(PANO.L/6)) + Math.floor(y/(PANO.A/4))) % 2 ? [26, 28, 32] : [238, 236, 230];
@@ -59777,7 +59771,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     return tex = { t, W2, H2 };
   }
   function bandeira(t){
-    const S = Math.min(3.2, Math.max(2, (window.devicePixelRatio || 1)*esc*1.05)), w = Math.round(PANO.w*S), h = Math.round(PANO.h*S);
+    const S = Math.min(nivel > 1 ? 3 : nivel ? 2.4 : 1.8, Math.max(1.8, (window.devicePixelRatio || 1)*esc*1.05)), w = Math.round(PANO.w*S), h = Math.round(PANO.h*S);
     if(cvP.width !== w || cvP.height !== h){ cvP.width = w; cvP.height = h; imgP = null; }
     const g = cvP.getContext('2d'); if(!imgP) imgP = g.createImageData(w, h);
     const D = imgP.data, T = tecido(E.completa), { L, A, x0, y0 } = PANO; D.fill(0);
@@ -59818,19 +59812,20 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   }
 
   // ---------- partículas ----------
-  let nQ = 0, E = null, W = 0, H = 0, esc = 1, dpr = 1, P = [], F = [], est = [], tQ = 0, tFogo = 0, tRaio = 0, raf = 0, ultimo = 0;
+  let nQ = 0, E = null, W = 0, H = 0, esc = 1, dpr = 1, P = [], F = [], est = [], tQ = 0, tPano = 9, tFundo = 9, tFogo = 0, tRaio = 0, raf = 0, ultimo = 0;
   const R = (a, b) => a + Math.random() * (b - a);
   const semente = n => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
   // RC 36.24: cada cor de luz é desenhada uma vez e depois só carimbada (antes criava um degradê por luz, por quadro)
   const selo = {};
   const luz = (g, x, y, r, c, a) => { let S = selo[c]; if(!S){ S = selo[c] = document.createElement('canvas'); S.width = S.height = 96; const k = S.getContext('2d'), G = k.createRadialGradient(48, 48, 0, 48, 48, 48); G.addColorStop(0, `rgba(${c},1)`); G.addColorStop(.28, `rgba(${c},.46)`); G.addColorStop(1, `rgba(${c},0)`); k.fillStyle = G; k.fillRect(0, 0, 96, 96); }
     const o = g.globalAlpha; g.globalAlpha = o*Math.max(0, Math.min(1, a)); g.drawImage(S, x - r, y - r, r*2, r*2); g.globalAlpha = o; };
+  let _fl = null; const floco = () => { if(!_fl){ _fl = document.createElement('canvas'); _fl.width = _fl.height = 24; const k = _fl.getContext('2d'); k.fillStyle = '#fff'; k.beginPath(); k.arc(12, 12, 10.2, 0, 7); k.fill(); } return _fl; };
   function prepara(){
     P = []; F = []; est = []; tFogo = 0;
     [cvA, cvF].forEach(c => { const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); });   // nada da cena anterior sobra na tela
     const s = semente(77);
     if(E.estrelas) for(let i = 0; i < 46; i++) est.push([s()*W, s()*H*.44, .5 + s()*1.1, s()*6, .7 + s()*1.6]);
-    const n = Math.max(.8, W/390);
+    const n = Math.max(.8, W/390)*(nivel ? 1 : .55);
     if(E.chuva) for(let i = 0; i < [0, 46, 96, 140][E.chuva]*n; i++) P.push({ t:'c', x:R(-20, W+40), y:R(-H, H), v:R(520, 760)*(E.chuva === 1 ? .6 : 1), l:E.chuva === 1 ? R(5, 9) : R(13, 26), a:R(.25, .75) });
     if(E.neve) for(let i = 0; i < 70*n; i++){ const z = Math.random(); P.push({ t:'n', x:R(0, W), y:R(-20, H), z, v:14 + z*34, r:.7 + z*z*3, f:R(0, 6), a:.35 + z*.55 }); }
     if(E.petalas) for(let i = 0; i < 20*n; i++) P.push({ t:'p', x:R(0, W), y:R(-H*.3, H), v:R(18, 40), w:R(4, 8), g:R(0, 6), f:R(0, 6), c:['#ffd21f','#ffc107','#ffe04f'][i%3] });
@@ -59853,12 +59848,11 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
         else { const a = .82 + .18*Math.sin(t*1.3 + i*2.1); luz(g, x, y+5, 17, '255,190,96', .62*a); g.fillStyle = 'rgba(255,240,206,.98)'; g.beginPath(); g.arc(x, y+5, 2.6, 0, 7); g.fill(); } }
     });
   }
-  let nF = 0;
   function quadro(dt, t){
-    if(((nQ = (nQ + 1) % 2) === 0 || dt < .01)) bandeira(t);   // o pano muda a cada 2 quadros
+    tPano += dt; if(tPano >= .06 || dt < .01){ tPano = 0; bandeira(t); }   // o pano: 15 por segundo bastam
     const a = cvA.getContext('2d'), g = cvF.getContext('2d');
     a.setTransform(dpr, 0, 0, dpr, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    const fundo = E.fogos || E.raio || dt < .01 || (nF = (nF + 1) % 3) === 0;   // estrelas e brilho do mastro mudam devagar: 1 a cada 3 quadros
+    tFundo += dt; const fundo = E.fogos || E.raio || dt < .01 || tFundo >= .1; if(fundo) tFundo = 0;   // estrelas e brilho do mastro mudam devagar: 10 por segundo
     if(fundo) a.clearRect(0, 0, W, H);
     if(fundo) est.forEach(s => { a.globalAlpha = .55 + .4*Math.sin(t*s[4] + s[3]); a.fillStyle = '#fff'; a.beginPath(); a.arc(s[0], s[1], s[2], 0, 7); a.fill(); }); a.globalAlpha = 1;
     if(E.luzes && !E.chuva){ // Natal: uma luz acesa na ponta do mastro (a bandeira continua no cume)
@@ -59873,30 +59867,81 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     if(E.chuva){ g.lineCap = 'round'; g.lineWidth = 1.3; }
     P.forEach(p => {
       if(p.t === 'c'){ p.y += p.v*dt; p.x -= p.v*.16*dt; if(p.y > H){ p.y = R(-60, 0); p.x = R(-10, W+70); } g.strokeStyle = `rgba(214,232,248,${p.a})`; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + p.l*.16, p.y - p.l); g.stroke(); }
-      else if(p.t === 'n'){ p.y += p.v*dt; p.x += Math.sin(t*.7 + p.f)*8*dt; if(p.y > H){ p.y = -6; p.x = R(0, W); } g.globalAlpha = p.a*Math.min(1, Math.max(0, (H-40-p.y)/70)); g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); g.globalAlpha = 1; }
+      else if(p.t === 'n'){ p.y += p.v*dt; p.x += Math.sin(t*.7 + p.f)*8*dt; if(p.y > H){ p.y = -6; p.x = R(0, W); } g.globalAlpha = p.a*Math.min(1, Math.max(0, (H-40-p.y)/70)); const q = p.r*1.18; g.drawImage(floco(), p.x - q, p.y - q, q*2, q*2); g.globalAlpha = 1; }
       else if(p.t === 'l'){ const o = .42 + .58*Math.pow(.5 + .5*Math.sin(t*p.v + p.f), 1.6); luz(g, p.x, p.y, p.r*2.6, p.c, .72*o); }
       else if(p.t === 'b'){ p.i += dt/p.d; if(p.i > 1){ p.i = 0; p.ox = R(-46, 46); } const x = W*.24 + p.ox + Math.sin(t*1.3 + p.f)*12*p.i, y = H*.86 - p.i*H*.46, o = Math.sin(p.i*3.14); luz(g, x, y, 5, '255,170,80', .9*o); }
       else { p.y += p.v*dt; p.x += Math.sin(t*.9 + p.f)*22*dt; p.g += dt*1.4; if(p.y > H){ p.y = -10; p.x = R(0, W); } g.save(); g.translate(p.x, p.y); g.rotate(p.g); g.scale(1, Math.abs(Math.cos(t*1.6 + p.f))*.8 + .2); g.globalAlpha = .92*Math.min(1, Math.max(0, (H-30-p.y)/60)); g.fillStyle = p.c; g.beginPath(); if(p.t === 'p') g.ellipse(0, 0, p.w*.8, p.w*.5, 0, 0, 7); else g.rect(-p.w/2, -p.w/3, p.w, p.w*.66); g.fill(); g.restore(); }
     });
   }
-  function topo(){ const r = q('.c-palco'), cs = getComputedStyle(cena), px = parseFloat(cs.getPropertyValue('--px')) || 0, py = parseFloat(cs.getPropertyValue('--py')) || 0; const f = TR[TR.length-1]; return [px + f[0]*esc, py + (f[1]-6)*esc]; }
+  let _topo = null; function topo(){ if(_topo) return _topo; const cs = getComputedStyle(cena), px = parseFloat(cs.getPropertyValue('--px')) || 0, py = parseFloat(cs.getPropertyValue('--py')) || 0; const f = TR[TR.length-1]; return _topo = [px + f[0]*esc, py + (f[1]-6)*esc]; }
+
+  // faixas da aurora: desenhadas uma vez em tela pequena; ampliadas, já ficam macias (antes eram 3 desfoques e 3 máscaras refeitos sem parar)
+  let _au = false;
+  function auroras(){
+    if(_au) return; _au = true;
+    [['47,240,168', 40, [15,22,31], [.33,.67,.20]], ['56,200,255', 44, [17,25,34], [.27,.60,.17]], ['141,245,201', 34, [14,20,28], [.27,.47,.1]]].forEach(([c, per, pos, al], i) => {
+      const w = 88, h = 56, k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'), G = g.createLinearGradient(0, 0, w, 0), ciclos = Math.round(350/per);
+      for(let n = 0; n < ciclos; n++){ const o = n/ciclos, u = 1/ciclos; G.addColorStop(o, `rgba(${c},.05)`); pos.forEach((x, j) => G.addColorStop(Math.min(1, o + u*x/per), `rgba(${c},${al[j]})`)); }
+      g.fillStyle = G; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in';
+      g.translate(w/2, h*.62); g.scale(w*.6, h*.55); const R2 = g.createRadialGradient(0, 0, 0, 0, 0, 1); R2.addColorStop(0, '#000'); R2.addColorStop(.35, 'rgba(0,0,0,.8)'); R2.addColorStop(.85, 'rgba(0,0,0,.12)'); R2.addColorStop(1, 'transparent'); g.fillStyle = R2; g.fillRect(-2, -2, 4, 4);
+      cam.au[i].style.backgroundImage = 'url(' + k.toDataURL() + ')';
+    });
+  }
 
   // ---------- ligar, pausar, medir ----------
   let mqm = null; try{ mqm = matchMedia('(prefers-reduced-motion: reduce)'); }catch(e){}
   // RC 36.24: paisagem em movimento é do Premium; Natal e Ano Novo (tema ou data) se movem para todos. No Básico ela fica parada, mas continua
   // mudando com a hora. Parada não custa bateria: desenha um quadro e para.
   const animaPlano = () => { try{ if(E && (E.mundo === 'natal' || E.mundo === 'anonovo' || E.data === 'natal' || E.data === 'anonovo')) return true; return typeof mtPremium !== 'function' || (typeof _planoConhecido === 'function' && !_planoConhecido()) || mtPremium(); }catch(e){ return true; } };
-  const parado = () => !!(mqm && mqm.matches) || !animaPlano();
-  let visivel = true;
-  function pode(){ const mb = $id('modal-back'); return !cena.hidden && cena.dataset.modo === 'home' && visivel && !document.hidden && !parado() && !(mb && mb.classList.contains('on')); }
-  // RC 36.24: o laço só acorda quando tem o que desenhar: 30 vezes por segundo com neve, chuva ou fogos; 15 só com a bandeira. Antes rodava a 60
-  // o tempo todo e limpava dois quadros do tamanho da tela mesmo vazios.
+  const parado = () => !!(mqm && mqm.matches) || nivel < 0 || !animaPlano();
+  // ---------- ritmo (RC 36.26) ----------
+  // nível 2 = 60 quadros por segundo, 1 = 30, 0 = 15 com metade da neve, -1 = parado. Começa em 30; sobe se sobrar folga e desce se o
+  // aparelho não acompanhar. O que ele aguenta fica guardado por 14 dias. 'leve' e 'parado' são escolha da pessoa.
+  const lsg = (k, v) => { try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){} return null; };
+  const escolha = () => { const v = lsg('mt_cena_mov'); return v === 'leve' || v === 'parado' ? v : 'auto'; };
+  let teto = 2, nivel = 1;
+  function lerNivel(){
+    const e = escolha(); if(e === 'leve'){ teto = nivel = 0; return; } if(e === 'parado'){ teto = nivel = -1; return; }
+    teto = 2; nivel = 1; try{ const g = JSON.parse(lsg('mt_cena_nivel') || 'null'); if(g && Date.now() - g.em < 14*864e5){ teto = Math.max(-1, Math.min(2, +g.teto)); nivel = Math.min(teto, g.teto === 2 ? 2 : 1); } }catch(x){}
+  }
+  lerNivel();
+  const guarda = t => { teto = t; lsg('mt_cena_nivel', JSON.stringify({ teto:t, em:Date.now() })); };
+  let am = [], cu = [], aquece = 75, ruins = 0;   // os primeiros segundos do app não contam
+  function mudaNivel(n){ nivel = n; ruins = 0; am = []; cu = []; aquece = 12; const cls = n > 0; cena.classList.toggle('rico', cls); mede(); prepara(); if(n < 0){ kVisto = ''; atualiza(); } }
+  function avalia(iv, custo){   // iv = tempo real entre quadros; custo = tempo desenhando
+    if(escolha() !== 'auto' || nivel < 0) return; if(aquece > 0){ aquece--; return; } if(iv > .4) return;   // voltou de uma pausa: não conta
+    am.push(iv*1000); cu.push(custo); if(am.length < (nivel > 1 ? 90 : nivel ? 50 : 34)) return;
+    const o = am.slice().sort((a, b) => a - b), alvo = nivel > 1 && rapido() ? 16.7 : nivel ? 33.4 : 66.7, meio = o[o.length >> 1], p80 = o[Math.floor(o.length*.8)], c = cu.reduce((a, b) => a + b, 0)/cu.length; am = []; cu = [];
+    if(p80 > alvo*1.42 || meio > alvo*1.25 || c > alvo*.45){ if(++ruins < 2) return; guarda(nivel - 1); mudaNivel(nivel - 1); }   // um engasgo só não rebaixa o aparelho
+    else if(ruins = 0, nivel === 1 && teto === 2 && rapido() && p80 < 36 && c < 2.6 && (navigator.hardwareConcurrency || 8) >= 6) mudaNivel(2);
+    else if(nivel === 2 && teto === 2 && !lsg('mt_cena_nivel')) guarda(2);
+  }
+  let visivel = true, rolando = 0;
+  const rola = () => { const era = !!rolando; clearTimeout(rolando); rolando = setTimeout(() => { rolando = 0; aquece = 4; pausa(); }, 180); if(!era) pausa(); };
+  window.addEventListener('scroll', rola, { passive:true, capture:true });
+  function pode(){ const mb = $id('modal-back'); return !rolando && !cena.hidden && cena.dataset.modo === 'home' && visivel && !document.hidden && !parado() && !(mb && mb.classList.contains('on')); }
+  // o laço só acorda na hora do próximo quadro; entre um e outro o celular descansa
   const cheio = () => !!(est.length || P.length || E.fogos || E.varal || E.raio || (E.luzes && !E.chuva));
+  const cam = { n1:q('.c-nuvens.n1'), n2:q('.c-nuvens.n2'), au:[...cena.querySelectorAll('.c-aurora i')] };
+  function camadas(t){
+    const S = (T, f) => Math.sin(t*6.283/T + f), v = E.chuva ? 14.3 : 6.67;
+    if(E.nuvens){ cam.n1.style.transform = `translate3d(${(-(t*v) % 1000).toFixed(2)}px,0,0)`; if(E.nuvens > 1) cam.n2.style.transform = `translate3d(${(-(t*3.62) % 760).toFixed(2)}px,0,0)`; }
+    if(E.aurora) cam.au.forEach((e, i) => { const k = S([26, 34, 42][i], i*2.1); e.style.transform = `translate3d(${(6 + 32*k).toFixed(2)}px,0,0) skewY(${(-7.5 + 2.5*k).toFixed(2)}deg) scaleY(${(1.02 + .14*k).toFixed(3)})`; });
+    if(nivel > 0 && cam.pi) cam.pi.forEach((e, i) => { const g = cam.g[i], u = t*(E.chuva ? 3.3 : 1.65) - i*.42; e.style.transform = `rotate(${(g*(.45 + .55*Math.sin(u) + .25*Math.sin(u*2.3 + 1))).toFixed(2)}deg)`; });
+    if(cam.on){ const f = (t % 2.6)/2.6; cam.on.style.transform = `scale(${(1 + 1.6*f).toFixed(3)})`; cam.on.style.opacity = (1 - f).toFixed(3); }
+  }
+  const rapido = () => !!(P.length || E.fogos);   // 60 por segundo só para o que cai ou voa; nuvem, aurora e árvore não ganham nada com isso
   let espera = 0;
-  function laco(ts){ raf = 0; if(!pode()) return pausa(); const dt = Math.min(.09, Math.max(.001, (ts - ultimo)/1000) || .033); ultimo = ts; tQ += dt; try{ if(cheio()) quadro(dt, tQ); else bandeira(tQ); }catch(e){ console.log('cenário:', e); return; }
-    espera = setTimeout(() => { espera = 0; if(!raf) raf = requestAnimationFrame(laco); }, !cheio() ? 54 : E.chuva || E.fogos ? 20 : 32); }
-  const temQuadro = () => E && (!E.luzes || est.length || P.length || E.fogos || E.varal || E.raio);
-  function pausa(){ cena.classList.toggle('para', !pode()); if(!pode()){ clearTimeout(espera); espera = 0; if(raf){ cancelAnimationFrame(raf); raf = 0; } } if(!raf && !espera && pode() && temQuadro()) raf = requestAnimationFrame(laco); }
+  function laco(ts){ raf = 0; if(!pode()) return pausa(); const iv = (ts - ultimo)/1000, dt = Math.min(.09, Math.max(.011, iv || .033)); ultimo = ts; tQ += dt; const a = performance.now();
+    try{ if(cheio()) quadro(dt, tQ); else { tPano += dt; if(tPano >= .06){ tPano = 0; bandeira(tQ); } } camadas(tQ); }catch(e){ console.log('cenário:', e); return; }
+    const custo = performance.now() - a; avalia(iv, custo); if(!pode()) return pausa();
+    // marca o próximo quadro um pouco ANTES da hora: o rAF completa até a virada da tela, e o intervalo sai igual em 60, 90 e 120 Hz
+    const alvo = nivel > 1 && !rapido() ? 33.4 : nivel > 1 ? 16.7 : nivel ? 33.4 : 66.7;
+    espera = setTimeout(() => { espera = 0; if(!raf) raf = requestAnimationFrame(laco); }, Math.max(0, alvo - 7 - custo)); }
+  const temQuadro = () => !!E;
+  function pausa(){ if(!pode()){ clearTimeout(espera); espera = 0; if(raf){ cancelAnimationFrame(raf); raf = 0; } } else if(!raf && !espera && temQuadro()) raf = requestAnimationFrame(laco); }
+  // em segundo plano, devolve a memória dos desenhos: menos motivo para o Android encerrar o app
+  function solta(){ [cvA, cvF, cvP].forEach(c => { c.width = c.height = 0; }); imgP = null; tex = null; kTex = ''; P = []; F = []; est = []; kVisto = ''; }
   // RC 36.23: a montanha se ajusta ao espaço que sobra de verdade entre a marca e o cartão da Semana. Antes a posição era
   // fixa: com nome comprido, letra maior ou outra largura de tela, o cartão cobria a base da trilha e as árvores.
   function encaixa(){
@@ -59917,9 +59962,10 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     q('.c-pinhos').innerHTML = P.map(([x, h], n) => { const l = h*.46, N = Math.round(4 + h/11); let d = 'M50 0', e = '';
       for(let i = 1; i <= N; i++){ const y = 6 + 86*i/N, a = 7 + 41*i/N, j = ((n*7 + i*5) % 5) - 2; d += `L${50 + a + j} ${y}L${50 + a*.42} ${y - 3}`; e = `L${50 - a*.42} ${y - 3}L${50 - a + j} ${y}` + e; }
       const lado = d; d += 'L54 93V100H46V93' + e + 'Z';
-      return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="left:${x}%;width:${l.toFixed(1)}px;height:${h}px;margin-left:${(-l/2).toFixed(1)}px;--g:${(1.5 + (58 - h)*.03).toFixed(2)}deg;animation-duration:${(3.2 + h*.03).toFixed(2)}s;animation-delay:${(-6 + x*.028).toFixed(2)}s"><path class="pn" d="${d}"/><path class="pl" d="${lado}L53 93L50 0Z"/></svg>`; }).join('');
+      return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="left:${x}%;width:${l.toFixed(1)}px;height:${h}px;margin-left:${(-l/2).toFixed(1)}px"><path class="pn" d="${d}"/><path class="pl" d="${lado}L53 93L50 0Z"/></svg>`; }).join('');
+    cam.pi = [...q('.c-pinhos').children]; cam.g = P.map(p => 1.5 + (58 - p[1])*.03);
   }
-  function mede(){
+  function mede(){ _topo = null;
     W = cena.clientWidth || innerWidth; const largo = W > 600;
     esc = largo ? 1.3   /* RC 36.21: em tela larga a montanha fica inteira, à direita (antes esticava com a tela e só aparecia o pico) */ : Math.max(.8, W/390);
     const home = cena.dataset.modo === 'home', sr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mt-topo')) || 0;
@@ -59931,7 +59977,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     cena.style.setProperty('--px', (largo ? W - 440*e2 - Math.max(16, W*.06) : home ? -10*esc : v[0]*esc - 20).toFixed(1) + 'px');
     cena.style.setProperty('--py', (home ? baixo ? 40 : (largo ? 64 : 92 + sr) : -6).toFixed(1) + 'px');
     const cabe = home && !largo && !baixo && encaixa(alt); cena.classList.toggle('cabe', !!cabe);
-    H = cabe || alt; dpr = Math.min(E && E.chuva ? 2 : 1.5, window.devicePixelRatio || 1);
+    H = cabe || alt; dpr = Math.min(nivel > 1 ? (E && E.chuva ? 2 : 1.5) : nivel ? 1.5 : 1, window.devicePixelRatio || 1);
     if(home) [cvA, cvF].forEach(c => { const w = Math.round(W*dpr), h = Math.round(H*dpr); if(c.width !== w || c.height !== h){ c.width = w; c.height = h; } });
   }
   let kVisto = '', kSem = '';
@@ -59947,14 +59993,15 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     if(troca){
       cena.dataset.mundo = E.mundo; cena.dataset.hora = E.hora; cena.dataset.epoca = E.epoca || '';
       const c = { sol:E.sol, lua:E.lua, aurora:E.aurora, nv1:E.nuvens === 1, nv2:E.nuvens === 2, agua:E.chuva > 0, nevoado:E.nevoa, escuro:E.hora === 'noite', anda:!parado() };
-      Object.keys(c).forEach(n => cena.classList.toggle(n, !!c[n]));
+      c.rico = nivel > 0; Object.keys(c).forEach(n => cena.classList.toggle(n, !!c[n])); if(E.aurora) auroras();
+      if(parado()) [cam.n1, cam.n2, ...cam.au, ...(cam.pi || [])].forEach(e => { e.style.transform = ''; });
       const src = './cena/monte-' + MONTE[E.mundo] + '.webp'; if(monte.getAttribute('src') !== src) monte.src = src;
       try{ q('.c-ano').textContent = E.epoca === 'anonovo' ? (typeof anoDaVirada === 'function' ? anoDaVirada() : '') : ''; }catch(e){}
       mede();
       if(modo === 'home'){ prepara(); E.completa = S.tot > 0 && S.f >= S.tot; if(!E.luzes) bandeira(tQ || 1.2); if(parado()){ if(E.fogos){ estoura(W*.2, H*.28, 0); estoura(W*.84, H*.2, 1); for(let i = 0; i < 14; i++) quadro(.05, i*.05); tFogo = 9; } quadro(.001, 1.2); } }
     }
     E.completa = S.tot > 0 && S.f >= S.tot; 
-    if(modo === 'home') q('.c-trilha').innerHTML = trilhaSvg(E, S);
+    if(modo === 'home' && (troca || !q('.c-trilha').firstChild || ks !== q('.c-trilha').dataset.k)){ q('.c-trilha').innerHTML = trilhaSvg(E, S); q('.c-trilha').dataset.k = ks; cam.on = parado() ? null : q('.c-onda'); }
     pausa();
   }
   function atualiza(){
@@ -59967,7 +60014,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     }catch(e){ console.log('cenário:', e); }
   }
   window.updateDeco = atualiza; try{ updateDeco = atualiza; }catch(e){}
-  window.mt3615Cena = { atualiza, custoBandeira:() => { const a = performance.now(); for(let i = 0; i < 20; i++) bandeira(tQ + i*.03); return Math.round((performance.now() - a)/20*10)/10; }, estado:() => E, quadros:() => !!(raf || espera) };
+  window.mt3615Cena = { atualiza, custoBandeira:() => { const a = performance.now(); for(let i = 0; i < 20; i++) bandeira(tQ + i*.03); return Math.round((performance.now() - a)/20*10)/10; }, estado:() => E, quadros:() => !!(raf || espera), nivel:() => nivel, avalia, movimento(v){ if(v === undefined) return escolha(); try{ v === 'auto' ? localStorage.removeItem('mt_cena_mov') : localStorage.setItem('mt_cena_mov', v); localStorage.removeItem('mt_cena_nivel'); }catch(e){} lerNivel(); am = []; cu = []; aquece = 12; kVisto = ''; atualiza(); } };
   // o topo mudou de tamanho (frase do dia, clima, letra do aparelho): a montanha acompanha
   try{ let hAnt = 0; const g = $id('home-greet-row'); if(g && window.ResizeObserver) new ResizeObserver(() => { const h = g.offsetHeight; if(!h || h === hAnt) return; hAnt = h; if(cena.dataset.modo === 'home' && !cena.hidden){ mede(); prepara(); } }).observe(g); }catch(e){}
   try{ [...document.querySelectorAll('.screen')].forEach(s => new MutationObserver(atualiza).observe(s, { attributes:true, attributeFilter:['class'] })); }catch(e){}
@@ -59975,7 +60022,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   try{ const mb = $id('modal-back'); if(mb) new MutationObserver(pausa).observe(mb, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ const hh = $id('home-hero'); if(hh) new MutationObserver(atualiza).observe(hh, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ new IntersectionObserver(es => { visivel = es[es.length-1].isIntersecting; pausa(); }).observe(cena); }catch(e){}
-  document.addEventListener('visibilitychange', pausa);
+  document.addEventListener('visibilitychange', () => { pausa(); if(document.hidden) solta(); });
   // a hora virou com o app aberto (ou ele voltou do fundo): o céu muda junto
   setInterval(() => { if(document.visibilityState === 'visible') atualiza(); }, 60000);
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') atualiza(); });
@@ -60461,6 +60508,7 @@ svg text[fill="#e2e8f0"]{fill:var(--text-strong)}
     paradas:'<circle cx="12" cy="12" r="8.5"/><path d="M10 9v6M14 9v6"/>', pausa:'<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4.5h4.5"/>', motor:'<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>', proposta:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
     mt36CheckIn:'<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>', mt353FluxoCansaco:'<rect x="3" y="7" width="15" height="10" rx="2.5"/><path d="M21 10.5v3M6.5 10.5v3"/>', mt353FluxoTempo:'<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.6 1.6M9.5 2.8h5"/>',
     mt353FluxoDor:'<path d="M12 20.5S3.5 15.5 3.5 9.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.7c0 6.2-8.5 11.2-8.5 11.2z"/><path d="M12 9v3.4M12 15.2v.1"/>', mt353ResumoSemana:'<path d="M5 20v-6M10 20V9M15 20v-8M20 20V5"/>',
+    biblioteca:'<path d="M12 6.5C10 5 7 4.6 4 5v13.5c3-.4 6 0 8 1.500 2-1.500 5-1.900 8-1.500V5c-3-.4-6 0-8 1.500z"/><path d="M12 6.500V20"/>',
     plano:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/>', notificacoes:'<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>', aparencia:'<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 1.6-2.1-.5-1.4.3-2.4 1.7-2.4h2.2a3 3 0 0 0 3-3c0-5.3-3.8-9.5-8.5-9.500z"/><path d="M8 12.500v.1M10 8.300v.1M14.8 8.300v.1"/>',
     privacidade:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/>', personalizar:'<rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="7" height="6.5" rx="2"/><rect x="14" y="13.5" width="6" height="6.5" rx="2"/>', conta:'<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>', sair:'<path d="M10 4H6.500A2.5 2.5 0 0 0 4 6.500v11A2.5 2.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9.5"/>'
   };
@@ -61215,18 +61263,18 @@ window.MT_EXA = {"archer-pull-ups-start":[-0.09,1.55,1.04],"arnold-press-start":
 .exm-q{position:relative;background:#d8f0fb;overflow:hidden;aspect-ratio:1;max-height:min(41vh,330px);width:100%;display:grid;place-items:center}
 .exm-q img{position:absolute;top:0;left:50%;height:100%;width:auto;aspect-ratio:1;transform:translateX(-50%)}
 .exm-q .i2{transform:translateX(-50%) translate(var(--dx),var(--dy)) scale(var(--es));opacity:0}
-.exm[data-m="0"] .i2{animation:exmV 2.6s linear infinite;will-change:opacity}
+.exm .i2,.exm .i1{transition:opacity .2s linear}.exm[data-m="0"] .i2{will-change:opacity}.exm.vai[data-m="0"] .i2{opacity:1}
 .exm[data-m="2"] .i2{opacity:1}.exm[data-m="2"] .i1{opacity:0}
-@keyframes exmV{0%,40%{opacity:0}47%,90%{opacity:1}97%,100%{opacity:0}}
 .exm-b{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#0f2a3d;transform-origin:0 50%;transform:scaleX(0);opacity:.55}
-.exm[data-m="0"] .exm-b{animation:exmB 2.6s ease-in-out infinite}@keyframes exmB{0%,40%{transform:scaleX(.06)}47%,90%{transform:scaleX(1)}97%,100%{transform:scaleX(.06)}}
+.exm[data-m="0"] .exm-b{transform:scaleX(.06);transition:transform .2s ease-in-out}.exm.vai[data-m="0"] .exm-b{transform:scaleX(1)}
 .exm-t{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;padding:8px;background:var(--surface)}
 .exm-t button{min-height:42px;border:0;border-radius:11px;background:transparent;color:var(--text-dim);font:inherit;font-size:14px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .exm-t button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary,#111)}
-html:not(.tema-claro) .exm-q img{filter:brightness(.93)}
-#modal-back.jan-indo .exm *{animation-play-state:paused!important}
+html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;background:rgba(0,0,0,.07);pointer-events:none}
 `;
   document.head.appendChild(s);
+  // RC 36.26: um relógio só, a cada 1,3 s; entre uma troca e outra o aparelho não desenha nada
+  setInterval(() => { if(document.hidden) return; const mb = document.getElementById('modal-back'); if(mb && mb.classList.contains('jan-indo')) return; document.querySelectorAll('.exm[data-m="0"]').forEach(f => f.classList.toggle('vai')); }, 1300);
 })();
 // =====================================================================
 // RC 36.24 — acabamentos
@@ -61593,4 +61641,31 @@ html:not(.tema-claro) .exm-q img{filter:brightness(.93)}
 .mt367-opc .mt25-res{white-space:normal;line-height:1.4;margin:2px 0}`;
     document.head.appendChild(s);
   }
+})();
+// =====================================================================
+// RC 36.26 — "Movimento da paisagem" em Aparência
+//  • Automático: o app mede o aparelho e escolhe 60, 30 ou 15 quadros por segundo, ou deixa parado.
+//  • Leve: 15 quadros por segundo, com menos neve e árvores paradas.   • Parado: a paisagem fica, sem movimento.
+// O motor está na parte rc3615-b (window.mt3615Cena). A escolha fica só neste aparelho: cada celular aguenta uma coisa.
+// =====================================================================
+(function(){
+  if(typeof document === 'undefined' || typeof mtGancho !== 'function' || !window.mt3615Cena) return;
+  const OP = [['auto', 'Automático'], ['leve', 'Leve'], ['parado', 'Parado']];
+  function poe(){
+    const mi = document.getElementById('modal-inner'); if(!mi) return; let on = true; try{ on = decoEnabled(); }catch(e){}
+    const sw = [...mi.querySelectorAll('.ap-switch')].find(x => /Fundo decorativo/.test(x.textContent)); const velho = document.getElementById('mt26-mov'); if(velho) velho.remove(); if(!sw || !on) return;
+    const v = window.mt3615Cena.movimento(), n = window.mt3615Cena.nivel(), d = document.createElement('div'); d.id = 'mt26-mov';
+    d.innerHTML = `<b>Movimento da paisagem</b><div class="mt26-op" role="group" aria-label="Movimento da paisagem">${OP.map(o => `<button type="button" aria-pressed="${o[0] === v}" onclick="mt3626Mov('${o[0]}')">${o[1]}</button>`).join('')}</div>
+      <small>${v === 'auto' ? n < 0 ? 'Este aparelho não acompanhou o movimento, então a paisagem ficou parada.' : 'O app se ajusta ao que este aparelho aguenta.' : v === 'leve' ? 'Menos movimento e menos bateria.' : 'A paisagem continua mudando com o horário e o tempo.'} Vale só neste aparelho.</small>`;
+    sw.after(d);
+  }
+  window.mt3626Mov = v => { window.mt3615Cena.movimento(v); poe(); };
+  mtGancho('openAparencia', { depois(){ poe(); } });
+  const s = document.createElement('style'); s.id = 'rc3626-css'; s.textContent = `
+#mt26-mov{padding:12px 0 4px}#mt26-mov b{font-size:14px}#mt26-mov small{display:block;color:var(--text-mute);font-size:12px;line-height:1.45}
+.mt26-op{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.mt26-op button{min-height:44px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.mt26-op button[aria-pressed="true"]{border-color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary);color:var(--text-strong)}
+#mt358-treinos-acoes{flex-wrap:wrap}#mt358-treinos-acoes button{flex:1 1 calc(50% - .5rem)}#mt358-treinos-acoes .mt26-bib{flex:1 1 100%}
+.mt355-atalho[data-atalho="privacidade"]{grid-column:1/-1}`;
+  document.head.appendChild(s);
 })();
