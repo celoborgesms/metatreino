@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.27 — app-plus.js
+// MetaTreino 2027 RC 36.28 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.27' };
+const MTP = { versao: '2027-rc.36.28' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -55988,7 +55988,7 @@ if(typeof window !== 'undefined'){
   // abriu o app sem internet: avisa uma vez, sem bloquear nada
   setTimeout(() => {
     try{
-      if(navigator.onLine === false) pill('Sem conexão · o app funciona normalmente e salva neste aparelho', 'off', 4200);
+      if(navigator.onLine === false) pill('Sem conexão · tudo é salvo neste aparelho', 'off', 4200);
       else if(window.mt3611Pendente()){ pill('Sincronizando suas informações…', 'sync'); try{ if(typeof syncToCloud === 'function') syncToCloud(); }catch(e){}
         const fim = () => { try{ localStorage.removeItem(PEND); }catch(e){} pill('Informações sincronizadas', 'ok', 2200); };
         try{ (typeof db !== 'undefined' && db.waitForPendingWrites ? db.waitForPendingWrites() : Promise.resolve()).then(fim, fim); }catch(e){ fim(); } }
@@ -60272,7 +60272,14 @@ window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak
   const EXI = window.MT_EXI || {}, pasta = './exercicios/';
   const chave = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const achar = (nome, id) => { const x = EXI[chave(nome)] || (id && EXI[id]); return x ? { fotos:x[0], nota:x[1] || '' } : null; };
-  const some = 'onerror="this.closest(\'.exi,.exi-mini\').classList.add(\'exi-falhou\')"';
+  const some = 'onerror="mt3628Faltou(this)"';
+  // faltou uma das duas posições: mostra a que existe; só some quando não há nenhuma
+  window.mt3628Faltou = function(im){
+    const f = im.closest('.exi,.exi-mini'); if(!f) return; im.dataset.falta = '1';
+    if(![...f.querySelectorAll('img')].some(x => !x.dataset.falta)){ f.classList.add('exi-falhou'); return; }
+    if(f.classList.contains('exm')){ f.dataset.m = im.classList.contains('i1') ? '2' : '1'; const t = f.querySelector('.exm-t'); if(t) t.style.display = 'none'; const b = f.querySelector('.exm-b'); if(b) b.style.display = 'none'; }
+    else if(im.parentElement !== f){ im.parentElement.style.display = 'none'; const p = f.querySelector('.exi-par'); if(p) p.className = 'exi-par n1'; }
+  };
   function painel(nome, id){
     const x = achar(nome, id); if(!x) return '';
     const n = x.fotos.length;
@@ -60312,18 +60319,36 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
     if(mi) mi.querySelectorAll('.tx-item').forEach(el => { if(el.querySelector('.exi-mini')) return; const n = el.querySelector('.tx-nome'), h = n && mini(n.textContent); if(h) el.insertAdjacentHTML('afterbegin', h); });
     return r;
   };
-  // guarda para usar sem internet: só o plano do aluno e as medalhas que ele tem
-  function lista(){
+  // RC 36.28: guarda para usar sem internet TODOS os desenhos (cerca de 2,5 MB, uma vez só). Antes eram só os do plano: na Biblioteca, sem
+  // internet, o exercício abria sem o desenho. Ordem: plano do aluno, medalhas que ele tem, o resto dos exercícios e, fora dos dados móveis,
+  // as outras medalhas. Continua de onde parou. Com a economia de dados do aparelho ligada, sozinho baixa só o plano e as medalhas dele.
+  function essenciais(){
       const u = new Set(); ((((state.modules || {}).lift || {}).plan || {}).workouts || []).forEach(w => (w.exercises || []).forEach(e => { const x = achar(e.name, e.id); if(x) x.fotos.forEach(f => u.add(pasta + f + '.webp')); }));
       (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) u.add('./medalhas/' + k + '.webp'); });
-      return [...u];
+      return u;
   }
-  // pediu = o aluno tocou em "Guardar agora": aí baixa mesmo com a economia de dados ligada
-  async function guardar(pediu){
-    try{
-      if(!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller || (pediu !== true && navigator.connection && navigator.connection.saveData) || !window.caches) return 0;
-      let n = 0; for(const a of lista()){ if(await caches.match(a)) continue; await fetch(a); n++; } return n;
-    }catch(e){ return 0; }
+  function lista(){ const u = essenciais(); Object.keys(EXI).forEach(k => EXI[k][0].forEach(f => u.add(pasta + f + '.webp'))); return [...u]; }
+  const rede = () => navigator.connection || {};
+  async function guardadas(){ const o = new Set(); for(const n of await caches.keys()) if(n.startsWith('mtimg-')) (await (await caches.open(n)).keys()).forEach(r => o.add(new URL(r.url).pathname)); return o; }
+  let baixando = null;
+  // pediu = o aluno tocou em "Guardar agora"; anda(feitas, total) = progresso na tela
+  function guardar(pediu, anda){
+    if(baixando) return baixando;
+    return baixando = (async () => {
+      let n = 0;
+      try{
+        if(!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller || !window.caches) return 0;
+        const l = pediu !== true && rede().saveData ? [...essenciais()] : lista();
+        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) IDS.forEach(k => { const m = './medalhas/' + k + '.webp'; if(!l.includes(m)) l.push(m); });
+        const tem = await guardadas(), falta = l.filter(a => !tem.has(new URL(a, document.baseURI).pathname)); let i = 0, erros = 0;
+        if(!falta.length) return 0;
+        try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}   // pede ao navegador para não apagar por falta de espaço
+        const um = async () => { while(i < falta.length && erros < 4 && navigator.onLine){ const a = falta[i++]; try{ const r = await fetch(a); if(r.ok){ await r.arrayBuffer(); n++; } }catch(e){ erros++; } if(anda) try{ anda(n, falta.length); }catch(e){} if(pediu !== true) await new Promise(o => setTimeout(o, 60)); } };
+        await Promise.all(pediu === true ? [um(), um(), um(), um()] : [um(), um()]);
+        if(n) await new Promise(o => setTimeout(o, 500));   // o service worker termina de gravar
+      }catch(e){}
+      return n;
+    })().finally(() => { baixando = null; });
   }
   setTimeout(() => guardar(), 9000); const salvaPlano = () => { clearTimeout(salvaPlano.t); salvaPlano.t = setTimeout(() => guardar(), 5000); };
   window.addEventListener('online', salvaPlano); document.addEventListener('visibilitychange', () => { if(!document.hidden) salvaPlano(); });
@@ -60665,14 +60690,14 @@ html[data-theme="natal"] .mt3619-oi{background:linear-gradient(180deg,#081238,#1
       <h4>Funciona sem internet</h4><ul class="mt3620-l">
         ${li(true, 'Treinos, séries e descanso', 'Fica salvo aqui e vai para a sua conta quando a internet voltar.')}
         ${li(true, 'Check-in, histórico, progresso e conquistas', 'Com os dados que já estavam neste aparelho.')}
-        ${li(!!r.precisa && !falta, 'Imagens do seu plano', !r.precisa ? 'São guardadas quando você tiver um plano de treino.' : falta ? `${r.imagens} de ${r.precisa} guardadas. O resto baixa sozinho com internet.` : `${r.precisa} ${r.precisa === 1 ? 'imagem guardada' : 'imagens guardadas'}.`)}
+        ${li(!!r.precisa && !falta, 'Desenhos dos exercícios', falta ? `${r.imagens} de ${r.precisa} guardadas. O resto baixa sozinho com internet.` : `Todos guardados: ${r.precisa} imagens, incluindo a Biblioteca.`)}
         ${li(true, 'Meta Assistente do aparelho', 'As análises e sugestões que não usam a sua chave de IA.')}
       </ul><h4>Precisa de internet</h4><ul class="mt3620-l">
         ${li(false, 'Comunidade, vídeos, mapa e clima', 'Vêm da internet na hora.')}
         ${li(false, 'Conversa com IA pela sua chave', 'A resposta vem do provedor que você escolheu.')}
         ${li(false, 'Entrar na conta pela primeira vez', 'Depois disso, o app abre sem internet.')}
       </ul>${falta > 0 && navigator.onLine !== false && r.app ? '<button type="button" class="btn btn-primary btn-block" id="mt3620-img">Guardar as imagens agora</button>' : ''}<button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button>`, 'mt3620-off');
-    const b = $id('mt3620-img'); if(b) b.onclick = async () => { b.disabled = true; b.textContent = 'Guardando…'; try{ await window.mt3617.guardar(true); }catch(e){} if($id('mt3620-img')) window.mt3620SemInternet(); };
+    const b = $id('mt3620-img'); if(b) b.onclick = async () => { b.disabled = true; b.textContent = 'Guardando…'; try{ await window.mt3617.guardar(true); await window.mt3617.guardar(true, (n, t) => { const x = $id('mt3620-img'); if(x) x.textContent = 'Guardando ' + n + ' de ' + t; }); }catch(e){} if($id('mt3620-img')) window.mt3620SemInternet(); };
   };
 
   // ---------------- linhas em Configurações › Ajuda e sobre ----------------
@@ -61256,7 +61281,7 @@ window.MT_EXA = {"archer-pull-ups-start":[-0.09,1.55,1.04],"arnold-press-start":
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
   window.mt3624Movimento = function(nome, x, pasta){
     const A = (window.MT_EXA || {})[x.fotos[0]]; if(!A) return '';
-    const parado = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, img = (f, k, n) => `<img class="${k}" src="${pasta}${f}.webp" width="400" height="400" decoding="async" alt="${esc(nome)}: ${n}" onerror="this.closest('.exi').classList.add('exi-falhou')">`;
+    const parado = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, img = (f, k, n) => `<img class="${k}" src="${pasta}${f}.webp" width="400" height="400" decoding="async" alt="${esc(nome)}: ${n}" onerror="mt3628Faltou(this)">`;
     return `<figure class="exi exm" data-m="${parado ? 1 : 0}" style="--dx:${A[0]}%;--dy:${A[1]}%;--es:${A[2]}"><div class="exm-q">${img(x.fotos[0], 'i1', 'posição inicial')}${img(x.fotos[1], 'i2', 'posição final')}<i class="exm-b" aria-hidden="true"></i></div>
 <div class="exm-t" role="group" aria-label="Ver o exercício">${['Movimento', 'Início', 'Final'].map((t, k) => `<button type="button" aria-pressed="${k === (parado ? 1 : 0)}" onclick="mt3624Ver(this,${k})">${t}</button>`).join('')}</div>${x.nota ? `<figcaption>${esc(x.nota)}</figcaption>` : ''}</figure>`;
   };
