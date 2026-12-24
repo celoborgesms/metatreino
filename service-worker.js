@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.28';
+const APP_VERSION = '2027-rc.36.30';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -156,7 +156,7 @@ self.addEventListener('fetch', (e) => {
     const mesmo = url.origin === self.location.origin;
     e.respondWith(
       caches.match(e.request).then(r => r || (mesmo ? caches.match(e.request, { ignoreSearch: true }) : undefined)).then(cached => cached || fetch(e.request).then(res => {
-        if (guardavel(res)) { const clone = res.clone(); caches.open(mesmo && /\/(exercicios|medalhas)\//.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
+        if (guardavel(res)) { const clone = res.clone(); caches.open(mesmo && /\/(exercicios|medalhas)\/|\/cena\/vale-/.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
         return res;
       }))
     );
