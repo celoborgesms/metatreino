@@ -4,8 +4,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#081a1e",
-  "theme_color": "#081a1e",
+  "background_color": "#0a1420",
+  "theme_color": "#0a1420",
   "orientation": "any",
   "description": "Treinos de musculação, corrida e outras modalidades, com recuperação, metas e conquistas",
   "icons": [

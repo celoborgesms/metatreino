@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.30 — app-plus.js
+// MetaTreino 2027 RC 36.31 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.30' };
+const MTP = { versao: '2027-rc.36.31' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -8095,7 +8095,7 @@ const MTS_FORMATOS = {
   feed:    { w:1080, h:1350, nome:'Feed', sub:'4:5' },
   quadrado:{ w:1080, h:1080, nome:'Quadrado', sub:'1:1' }
 };
-const MTS_ESTILOS = { escuro:'Noite', cume:'Cume', claro:'Dia', tema:'Meu tema' };
+const MTS_ESTILOS = { escuro:'Noite', tarde:'Entardecer', claro:'Dia', tema:'Meu tema' };
 const MTS_DISP = { destaque:'Destaque', grade:'Números', compacto:'Faixa' };
 const MTS_COR = { musculacao:'#ff7a3d', corrida:'#2fd4b5', bike:'#ffb648', caminhada:'#34d399', conquista:'#f5c451', colecao:'#f5c451',
   especial:'#f2c66d', desafio:'#f5c451', recorde:'#f5c451', evolucao:'#5ac8fa', semana:'#45e0a8' };
@@ -21547,7 +21547,7 @@ s.textContent = `
 .rt2.f-aviso{--rt-cor:#f2b705}
 .rt2.f-fim{--rt-cor:var(--danger)}
 .rt2.f-pausa{--rt-cor:var(--text-mute)}
-[data-theme="claro"] .rt2.f-aviso,[data-theme="areia"] .rt2.f-aviso{--rt-cor:#b7791f}
+[data-theme="ardosia"] .rt2.f-aviso,[data-theme="areia"] .rt2.f-aviso{--rt-cor:#b7791f}
 .rt2 svg{display:block}
 .rt2 .rt2-ic svg,.rt2 .rt2-b svg,.rt2-tit svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rt2-trilho{fill:none;stroke:var(--surface-2);stroke-width:8}
@@ -21950,7 +21950,7 @@ s.textContent = `
 .pg-subir{color:var(--prep-soft,#99f6e4);border-color:rgba(var(--prep-rgb,45,212,191),.45);background:rgba(var(--prep-rgb,45,212,191),.1)}
 .pg-aliviar{color:var(--danger-soft);border-color:var(--line-danger,rgba(244,63,94,.35));background:var(--tint-danger,rgba(244,63,94,.08))}
 .pg-rever{color:#f2b705;border-color:rgba(242,183,5,.45);background:rgba(242,183,5,.08)}
-[data-theme="claro"] .pg-rever,[data-theme="areia"] .pg-rever{color:#975a16}
+[data-theme="ardosia"] .pg-rever,[data-theme="areia"] .pg-rever{color:#975a16}
 .pg-manter{color:var(--text-dim)}
 .pg-novo{color:var(--text-mute)}
 .pg-como{margin-top:12px;font-size:13px;line-height:1.55}
@@ -26271,12 +26271,11 @@ Object.assign(window, { MTS_CARGAS, mtsCargas, mtsPace, mtsSemana, mtsAplicaPriv
 // =====================================================================
 // 97. RC 18 — Etapa 3: abertura, carregamentos, modalidade do dia, aniversário e frase do dia
 // ---------------------------------------------------------------------
-// 1) Abertura: a montanha do Início é desenhada, a bandeirinha sobe até o cume e o "M" aparece nela;
+// 1) Abertura: o vale da paisagem e a marca;
 //    a cena some e o app aparece. Ajuste RC 18: animação completa de ~2,5 s, sem corte; depois, transição de
 //    0,6 s se o app já está pronto, ou a cena final parada até o carregamento real terminar (máx. 9 s).
 //    Só na abertura do app (não volta ao trocar de aba nem ao recarregar na mesma sessão). Não roda com
 //    "reduzir movimento", com descanso do cronômetro em andamento ou com o diagnóstico de abertura na tela.
-//    A bandeira do Início ganhou o mesmo "M" (CENA.bandeira, parte 28).
 // 2) Carregamentos por etapas: uma etapa de cada vez (a anterior some, a próxima entra), avançando a cada etapa
 //    REAL concluída (sem porcentagem inventada). A montanha ficou só na abertura e no relatório em PDF.
 //    • montagem do plano (runBuildingScreen): "Metamorfose" — um traço contínuo que vira os objetos de cada
@@ -26328,16 +26327,11 @@ function mtAbertura(){
   setTimeout(()=>{ if(ov.isConnected) ov.remove(); }, MT_ABERTURA_MAX + 1500);   // nunca fica na frente
   return ov;
 }
-// a bandeira do Início ganha o mesmo "M"
-try{ if(typeof CENA === 'object' && CENA.bandeira && !/c-bandm/.test(CENA.bandeira)) CENA.bandeira += '<path class="c-bandm" d="M339.2 17.6v-5.2l2.9 3.4 2.9-3.4v5.2" stroke-width="1.3"/>'; }catch(e){}
 mtAbertura();
 
 // ---------- 2. carregamentos por etapas ----------
-// RC 36.21: a montanha do tema (fundo em CSS) com a trilha até o cume; a bandeira aparece no fim
-const MT_ETAPAS_CENA = `<svg viewBox="0 0 440 270" class="et-svg" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <path class="et-trilha" d="M90 223 165 217 126 192 210 180 230 149 268 126 250 88 258 37"/><path class="et-trilha-feita" pathLength="100" d="M90 223 165 217 126 192 210 180 230 149 268 126 250 88 258 37"/>
-  <g class="et-band"><path d="M258 37V-8" stroke="#fff" stroke-width="3"/><path d="M259 -8h38l-9 12 9 12h-38z" fill="var(--primary)"/></g>
-</svg>`;
+// a paisagem do tema e, embaixo, a linha que avança a cada etapa real
+const MT_ETAPAS_CENA = `<svg viewBox="0 0 440 14" class="et-svg" aria-hidden="true" fill="none" stroke-linecap="round"><path class="et-linha-base" d="M6 7H434"/><path class="et-linha-feita" pathLength="100" d="M6 7H434"/></svg>`;
 // ---------- montagem do plano: "Metamorfose" (RC 18, ajuste 2) ----------
 // Um único traço contínuo que se transforma, etapa por etapa, nos objetos do esporte — como a bola que vira
 // outra bola. Linha fina, sem boneco e sem cenário: o desenho é ÍCONE, não mascote.
@@ -26482,7 +26476,7 @@ function mtMetamorfose(mod, vis, aoFim){
   document.querySelectorAll('#mt-monta-ov').forEach(e=>e.remove());
   const ov = document.createElement('div'); ov.id = 'mt-monta-ov'; ov.className = 'mf mf-' + mod; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
   const formas = _mtFormasDasEtapas(mod, vis).map((k, i)=>(vis[i] && vis[i].forma) || k);
-  ov.innerHTML = `<i class="mf-monte"></i><div class="mf-box">
+  ov.innerHTML = `<i class="mf-vale"></i><div class="mf-box">
     <div class="mf-cab"><span class="mf-marca">METATREINO</span><span class="mf-tag">${mod === 'run' ? 'Plano de corrida' : 'Plano de musculação'}</span></div>
     <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><defs><linearGradient id="mf-metal" gradientUnits="userSpaceOnUse" x1="18" y1="6" x2="80" y2="98"><stop class="mf-m1" offset="0"/><stop class="mf-m2" offset=".34"/><stop class="mf-m3" offset=".78"/><stop class="mf-m4" offset="1"/></linearGradient><linearGradient id="mf-brilho" gradientUnits="userSpaceOnUse" x1="14" y1="4" x2="70" y2="84"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".55" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle class="mf-orbita" cx="50" cy="50" r="56"/><g class="mf-corpo"><path class="mf-forma" d=""/><path class="mf-luz" d=""/><g class="mf-det"></g></g></svg></div>
     <div class="mf-txt"><div class="mf-fase"></div><div class="mf-real"></div></div>
@@ -26556,7 +26550,7 @@ function mtEtapasAbrir(titulo, op){
   const troca = (t)=>{ const el = tx(); if(!el) return; el.classList.remove('et-entra'); void el.offsetWidth; el.textContent = t; el.classList.add('et-entra'); };
   const ctl = {
     passo(t){ if(fechado) return; n++; troca(t); const p = total ? Math.min(95, n/(total+1)*100) : Math.min(90, n*25); box.style.setProperty('--et-p', p); },
-    fim(t){ if(fechado) return; box.style.setProperty('--et-p', 100); ov.classList.add('et-cume'); if(t) troca(t); fecha(t ? 700 : 150); },
+    fim(t){ if(fechado) return; box.style.setProperty('--et-p', 100); if(t) troca(t); fecha(t ? 700 : 150); },
     erro(t){ if(fechado) return; ov.classList.add('et-erro'); troca(t || 'Não foi possível concluir.'); const a = ov.querySelector('.et-acoes'); a.hidden = false; a.querySelector('button').onclick = ()=>fecha(0); clearTimeout(prazo); },
     fechar(){ fecha(0); }
   };
@@ -26714,10 +26708,10 @@ s.textContent = `
 .mf-det.on .f,.mf-det.on .fu,.mf-det.on .mf-tx,.mf-det.on .mf-pont,.mf-det.on .mf-centro{opacity:1}
 .mf-det.on .mf-pont-s{animation:mfGira 2.4s linear infinite}
 .mf-det.on .mf-pont-m{animation:mfGira 28s linear infinite}
-/* no fim, a montanha do tema sobe por trás da marca */
-.mf-monte{position:absolute;left:50%;bottom:0;width:max(118vw,min(100%,760px));aspect-ratio:936/560;transform:translate(-56%,40%);opacity:0;background:url(./cena/monte-noite.webp) 50% 0/100% auto no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent 96%);mask-image:linear-gradient(180deg,#000 40%,transparent 96%);transition:opacity .9s ease,transform 1.5s cubic-bezier(.16,.8,.24,1);pointer-events:none}
-html[data-theme="ardosia"] .mf-monte{background-image:url(./cena/monte-cume.webp)}html[data-theme="areia"] .mf-monte{background-image:url(./cena/monte-dia.webp)}html[data-theme="natal"] .mf-monte{background-image:url(./cena/monte-neve.webp)}
-.mf-pronto .mf-monte{opacity:1;transform:translate(-56%,24%)}
+/* no fim, o vale do tema sobe por trás da marca */
+.mf-vale{position:absolute;left:50%;bottom:0;width:max(118vw,min(100%,760px));aspect-ratio:610/400;transform:translate(-56%,62%);opacity:0;background:url(./cena/vale-morro-noite.webp) 50% 0/100% auto no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 40%,transparent 96%);mask-image:linear-gradient(180deg,#000 40%,transparent 96%);transition:opacity .9s ease,transform 1.5s cubic-bezier(.16,.8,.24,1);pointer-events:none}
+html[data-theme="ardosia"] .mf-vale{background-image:url(./cena/vale-morro-tarde.webp)}html[data-theme="areia"] .mf-vale{background-image:url(./cena/vale-morro-dia.webp)}
+.mf-pronto .mf-vale{opacity:1;transform:translate(-56%,46%)}
 #mt-monta-ov{overflow:hidden}#mt-monta-ov.mf-toque{cursor:pointer}
 .mf-txt{min-height:92px;display:grid;align-content:start;gap:8px}
 .mf-fase{font:800 21px/1.2 Outfit,system-ui,sans-serif;letter-spacing:-.01em;color:var(--text-strong,#fff)}
@@ -26742,9 +26736,7 @@ html[data-theme="ardosia"] .mf-monte{background-image:url(./cena/monte-cume.webp
 @keyframes mfGira{to{transform:rotate(360deg)}}
 @keyframes mfRespira{0%,100%{opacity:.7;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
 @media (max-height:640px){.mf-palco{width:min(44vw,170px)}.mf-box{gap:12px}.mf-fase{font-size:20px}}
-@media (prefers-reduced-motion:reduce){.mf-obj,.mf-monte{transition:none}.mf-det .d,.mf-det .f,.mf-det .fu,.mf-det .mf-tx{transition:none}.mf-det.on .mf-pont-s,.mf-det.on .mf-pont-m{animation:none}.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
-/* bandeira do Início com M */
-#app-deco .c-bandm,.c-bandm{stroke:var(--bg,#0b0e12);fill:none}
+@media (prefers-reduced-motion:reduce){.mf-obj,.mf-vale{transition:none}.mf-det .d,.mf-det .f,.mf-det .fu,.mf-det .mf-tx{transition:none}.mf-det.on .mf-pont-s,.mf-det.on .mf-pont-m{animation:none}.mf-entra,.mf-halo,.mf-orbita,#mt-abertura.ab-espera .ab-marca{animation:none}.mf-fim-nome{transition:none}}
 /* carregamento por etapas */
 .mt-etapas .mb-list li{display:none}
 .mt-etapas .mb-list li.now{display:flex;animation:etEntra .35s ease-out both}
@@ -26754,13 +26746,11 @@ html[data-theme="ardosia"] .mf-monte{background-image:url(./cena/monte-cume.webp
 .mt-etapas .mb-list li.now .mb-ck{display:none}
 .mt-etapas .mb-anel,.mt-etapas .mb-spin{display:none}
 .mt-etapas .mb-s{display:none}
-.mt-etapas .et-cena{width:min(72vw,290px);margin:0 auto 14px;background:url(./cena/monte-noite.webp) 0 0/100% auto no-repeat;-webkit-mask-image:linear-gradient(180deg,#000 72%,transparent 98%);mask-image:linear-gradient(180deg,#000 72%,transparent 98%);padding-top:0;overflow:visible}
-html[data-theme="ardosia"] .mt-etapas .et-cena{background-image:url(./cena/monte-cume.webp)}html[data-theme="areia"] .mt-etapas .et-cena{background-image:url(./cena/monte-dia.webp)}html[data-theme="natal"] .mt-etapas .et-cena{background-image:url(./cena/monte-neve.webp)}
+.mt-etapas .et-cena{width:min(72vw,290px);margin:0 auto 14px;padding-top:min(35vw,142px);background:url(./cena/vale-faixa-noite.webp) 0 0/100% auto no-repeat;overflow:visible}
+html[data-theme="ardosia"] .mt-etapas .et-cena{background-image:url(./cena/vale-faixa-tarde.webp)}html[data-theme="areia"] .mt-etapas .et-cena{background-image:url(./cena/vale-faixa-dia.webp)}html[data-theme="natal"] .mt-etapas .et-cena{background-image:url(./cena/vale-faixa-natal.webp)}
 .mt-etapas .et-svg{width:100%;height:auto;overflow:visible}
-.et-trilha{stroke:rgba(255,255,255,.75);stroke-width:3;stroke-dasharray:1 9}
-.et-trilha-feita{stroke:var(--primary,#ff6a2b);stroke-width:5;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--et-p,0));transition:stroke-dashoffset .6s ease}
-.mt-etapas .et-band{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(0);opacity:0;transition:transform .4s cubic-bezier(.2,.8,.3,1.2),opacity .3s}
-.mt-etapas.et-cume .et-band,.mt-etapas.mb-pronto .et-band{transform:none;opacity:1}
+.et-linha-base{stroke:var(--surface-2);stroke-width:6}
+.et-linha-feita{stroke:var(--cheio,var(--primary));stroke-width:5;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--et-p,0));transition:stroke-dashoffset .6s ease}
 #mt-etapas-ov{position:fixed;inset:0;z-index:9500;display:grid;place-items:center;background:var(--bg,#0b0e12);opacity:0;transition:opacity .25s}
 #mt-etapas-ov.on{opacity:1}
 #mt-etapas-ov .mb-box{width:min(88vw,360px);text-align:center;padding:22px 18px}
@@ -27328,11 +27318,11 @@ function mtSazonalAtual(d){
 function _mtSazNoTema(o){ try{ return !!o && document.documentElement.getAttribute('data-theme') === o.id && temporadaAtual() === o.id; }catch(e){ return false; } }
 const _mtSazFaseKey = o => o ? `${o.id}-${o.fase}-${o.ano}` : '';
 function _mtSazTextos(o){ return o.id === 'natal' ? (o.fase === 'dia' ? MT_SAZ_MSG.natal : MT_SAZ_MSG.natalPreparo) : (o.fase === 'dia' ? MT_SAZ_MSG.anoNovo : MT_SAZ_MSG.anoAntes); }
-// RC 36.20: nada de árvore, presépio ou estrela desenhados. Natal = neve e luzes na mata; Ano Novo = fogos no céu e o ano.
+// RC 36.20: nada de árvore, presépio ou estrela desenhados. Natal = estrela, luzes e vaga-lumes; Ano Novo = fogos no céu e o ano.
 function _sazSorte(seed){ let s = seed; return ()=>(s = s*16807 % 2147483647)/2147483647; }
 function _sazNatal(){ const r = _sazSorte(2412); let o = '';
   for(let i=0;i<20;i++) o += `<i class="szt-luz" style="left:${(r()*100).toFixed(1)}%;bottom:${(4 + r()*17).toFixed(1)}%;animation-delay:${(r()*2).toFixed(2)}s"></i>`;
-  for(let i=0;i<46;i++){ const t = (2 + r()*5).toFixed(1); o += `<i class="szt-neve" style="left:${(r()*104 - 2).toFixed(1)}%;width:${t}px;height:${t}px;opacity:${(.45 + r()*.5).toFixed(2)};--k:${Math.round(r()*100)};animation-duration:${(5 + r()*6).toFixed(1)}s;animation-delay:-${(r()*10).toFixed(1)}s"></i>`; }
+  o += '<i class="szt-estrela"></i>';
   return `<div class="szt" aria-hidden="true">${o}</div>`; }
 function _sazAnoNovo(){ const F = [[22,17,150,'255,214,130',.3],[76,11,190,'255,120,150',.9],[52,6,130,'130,214,255',1.5],[88,30,120,'255,236,190',2.0],[10,33,120,'170,255,210',2.4]];
   return `<div class="szt" aria-hidden="true">${F.map(([x,y,t,c,d])=>`<i class="szt-fogo" style="left:${x}%;top:${y}%;animation-delay:${d}s;--c:${c}"><svg viewBox="-50 -50 100 100" width="${t}" height="${t}">${Array.from({length:22},(_,i)=>{ const a = i*Math.PI/11, k = i%2 ? 46 : 34; return `<line x1="${(Math.cos(a)*k*.32).toFixed(1)}" y1="${(Math.sin(a)*k*.32).toFixed(1)}" x2="${(Math.cos(a)*k).toFixed(1)}" y2="${(Math.sin(a)*k + 3).toFixed(1)}" stroke="rgba(${c},.95)" stroke-width="1.3" stroke-linecap="round"/><circle cx="${(Math.cos(a)*(k+2)).toFixed(1)}" cy="${(Math.sin(a)*(k+2) + 3).toFixed(1)}" r="1.1" fill="#fff"/>`; }).join('')}</svg></i>`).join('')}</div>`; }
@@ -27429,17 +27419,16 @@ s.textContent = `
 .ab-saz-msg{font:500 15px/1.45 Archivo,system-ui,sans-serif;color:rgba(255,255,255,.92);max-width:32ch;animation:abSobe .7s 1.35s ease-out both}
 .saz-anonovo .ab-saz{bottom:auto;top:calc(44% + env(safe-area-inset-top,0px))}
 .szt{position:absolute;inset:0;overflow:hidden}
-.szt-neve{top:-3%;border-radius:50%;background:#fff;animation:sztCai linear infinite}
+.szt-estrela{left:50%;top:6%;width:min(38vw,170px);aspect-ratio:210/260;margin-left:min(12vw,70px);background:url(./cena/vale-estrela.webp) center/100% 100% no-repeat;animation:sztPisca 2.4s ease-in-out infinite alternate}
 .szt-luz{width:26px;height:26px;margin:-13px;border-radius:50%;background:radial-gradient(circle,rgba(255,238,200,.95) 0 10%,rgba(255,200,110,.5) 26%,transparent 68%);animation:sztPisca 2.6s ease-in-out infinite alternate}
 .szt-fogo{transform:translate(-50%,-50%)}.szt-fogo svg{display:block;overflow:visible;filter:drop-shadow(0 0 8px rgba(var(--c),.9));opacity:0;animation:sztFogo 2.6s cubic-bezier(.1,.7,.3,1) infinite;animation-delay:inherit}
-@keyframes sztCai{to{transform:translate3d(-26px,112vh,0)}}
 @keyframes sztPisca{from{opacity:.35}to{opacity:1}}
 @keyframes sztFogo{0%{opacity:0;transform:scale(.05)}8%{opacity:1}45%{opacity:1;transform:scale(1)}80%,100%{opacity:0;transform:scale(1.08) translateY(6px)}}
 @keyframes abxNome2{from{opacity:0;transform:scale(.86)}}
 #mt-saz-ov{z-index:99000;cursor:pointer}
 #mt-saz-ov .saz-fechar{position:absolute;right:16px;top:calc(14px + env(safe-area-inset-top,0px));min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(4,12,24,.4);color:#fff;font:600 14px Archivo,system-ui,sans-serif;cursor:pointer}
 #mt-saz-ov.ab-estatico *{animation:none!important}#mt-saz-ov.ab-estatico .abx-p{stroke-dashoffset:0}
-#mt-saz-ov.ab-estatico .szt-neve{top:auto;bottom:0;transform:translateY(calc(var(--k,0)*-1vh))}#mt-saz-ov.ab-estatico .szt-fogo svg{opacity:1}
+#mt-saz-ov.ab-estatico .szt-fogo svg{opacity:1}
 /* aviso de temporada no Início */
 .tt-aviso{position:relative;order:11!important;padding:14px 16px;border:1px solid color-mix(in srgb,var(--primary) 35%,transparent)}
 .tt-aviso .tt-tit{font-weight:800;font-size:16px;margin-right:28px}
@@ -32230,8 +32219,6 @@ html .r28-alerta svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linec
 html #pf-mod{padding:12px 14px}
 html #pf-mod .btn{min-height:38px}
 /* ===== B6 · temas: contraste dos textos discretos e do dia de hoje ===== */
-html[data-theme="ardosia"]{--text-mute:#aab6c2}
-html[data-theme="natal"],html[data-theme="anonovo"]{--text-mute:#a6ad9b}
 html:not(.tema-claro) .si-dia.hoje .si-n{color:var(--primary-2)}
 /* rubi: o rosa do tema com texto branco não alcança o contraste em marcas pequenas (✓, números) → tom mais escuro do próprio rubi */
 html[data-theme="rubi"] .ex-num[style*="background:var(--cheio,var(--primary))"],html[data-theme="rubi"] .ev-mission.ok .ev-mcheck,html[data-theme="rubi"] .dia-chip.on,html[data-theme="rubi"] .ap-opt.on .ap-name span{background:var(--primary-dark,#8f3f51)!important;background-image:none!important}
@@ -42936,7 +42923,7 @@ const MT354 = (function(){
       ['PDF dos treinos e relatório detalhado de evolução', false, true],
       ['Personalização do Início e do Progresso', 'básica', 'completa'],
       ['Paisagem do Início em movimento (Natal e Ano Novo: para todos)', 'parada', 'animada'],
-      ['Chuva, nuvens e neve de verdade na paisagem', false, true]
+      ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true]
     ];
   }
   return { prontidaoDecisao, semanaMusculacao, porqueDia, descansoTexto, temasResumo, planosLinhas };
@@ -42953,7 +42940,7 @@ const MT354 = (function(){
       delete MT_RECURSOS.assistente; // avisos/prontidão/resumo são do treino, não paywall
       if(MT_RECURSOS.temas){
         MT_RECURSOS.temas.nome = 'Temas';
-        MT_RECURSOS.temas.txt = 'Noite, Cume, Dia e os de temporada (Natal e Ano Novo) são iguais para todos os planos.';
+        MT_RECURSOS.temas.txt = 'Automático, Dia, Entardecer, Noite, Foco e os de temporada (Natal e Ano Novo) são iguais para todos os planos.';
       }
     }
   }catch(e){}
@@ -47572,7 +47559,7 @@ const MT357D = (function(){
       ['PDF dos treinos e relatório detalhado de evolução', false, true],
       ['Personalização do Início e do Progresso', 'básica', 'completa'],
       ['Paisagem do Início em movimento (Natal e Ano Novo: para todos)', 'parada', 'animada'],
-      ['Chuva, nuvens e neve de verdade na paisagem', false, true]
+      ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true]
     ];
   }
 
@@ -59425,7 +59412,7 @@ if(typeof window !== 'undefined') (function(){
 })();
 // =====================================================================
 // RC 36.15 (parte A) — TRÊS TEMAS, liberados para todos, e a marca nova.
-//   Noite = chave "zepp" (padrão) · Cume = "ardosia" · Dia = "areia" (claro).
+//   Noite = chave "zepp" (padrão) · Entardecer = "ardosia" (claro e quente) · Dia = "areia" (claro).
 //   As chaves antigas ficaram porque dezenas de pontos do app usam "zepp" e "areia"
 //   como reserva; mudar só o nome e as cores evita quebrar esses caminhos.
 //   Natal e Ano Novo continuam como temas de temporada, com as mesmas regras (parte 990).
@@ -59441,15 +59428,15 @@ if(typeof window !== 'undefined') (function(){
     Object.assign(MT_TEMA_SAIU, TROCA);
     Object.assign(RC29_TEMAS_SAIRAM, { oceano:'zepp', aurora:'zepp' });
     Object.keys(THEMES).forEach(k => { if(!SO.includes(k)) delete THEMES[k]; });
-    Object.assign(THEMES.zepp, { nome:'Noite', sub:'Escuro, aurora e verde', bar:'#081a1e', premium:false, prev:{ bg:'#0b3540', a:'#3fe3a4', b:'#ff9a4d', c:'#6cb8ff' } });
-    Object.assign(THEMES.ardosia, { nome:'Cume', sub:'Escuro, entardecer e âmbar', bar:'#141a24', premium:false, prev:{ bg:'#40434d', a:'#f5a868', b:'#5fd0c4', c:'#8ab8ff' } });
-    Object.assign(THEMES.areia, { nome:'Dia', sub:'Claro, céu aberto e verde', bar:'#2f8be0', premium:false, prev:{ bg:'#6db3ec', a:'#0c7a58', b:'#ffffff', c:'#b9480f' } });
-    Object.assign(THEMES.natal, { sub:'Temporada: neve e luzes, até 26/12', bar:'#0a1a35', prev:{ bg:'#17305a', a:'#ffd27a', b:'#ff8c84', c:'#8cc6ff' } });
-    Object.assign(THEMES.anonovo, { sub:'Temporada: fogos, até 2/1', bar:'#0b0f2c', prev:{ bg:'#1a2150', a:'#ffd98a', b:'#7fe3f5', c:'#ff9fc4' } });
+    Object.assign(THEMES.zepp, { nome:'Noite', sub:'Escuro, azul da noite', bar:'#0a1420', premium:false, prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
+    Object.assign(THEMES.ardosia, { nome:'Entardecer', sub:'Claro e quente', bar:'#a8907f', premium:false, prev:{ bg:'#e9b98a', a:'#f3a22c', b:'#fffaf5', c:'#1f6ba4' } });
+    Object.assign(THEMES.areia, { nome:'Dia', sub:'Claro, painel branco', bar:'#5c9fc8', premium:false, prev:{ bg:'#7fb8dc', a:'#f3a22c', b:'#ffffff', c:'#1f6ba4' } });
+    Object.assign(THEMES.natal, { sub:'Temporada: pisca-pisca e estrela, até 26/12', bar:'#182441', prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
+    Object.assign(THEMES.anonovo, { sub:'Temporada: fogos, até 2/1', bar:'#182441', prev:{ bg:'#162241', a:'#f3a22c', b:'#101a33', c:'#62b7ea' } });
     const fica = (L, novos) => { if(Array.isArray(L)){ const s = L.filter(k => SO.includes(k)); novos.forEach(k => { if(!s.includes(k)) s.push(k); }); L.length = 0; L.push(...s); } };
     fica(TEMAS_GRATIS, SO);
-    fica(TEMAS_NOTURNOS, ['zepp', 'ardosia']);
-    fica(TEMAS_CLAROS, ['areia']);
+    fica(TEMAS_NOTURNOS, ['zepp']); { const i = TEMAS_NOTURNOS.indexOf('ardosia'); if(i >= 0) TEMAS_NOTURNOS.splice(i, 1); }
+    fica(TEMAS_CLAROS, ['areia', 'ardosia']);
     TEMA_ORDEM_CAD.splice(0, TEMA_ORDEM_CAD.length, 'zepp', 'ardosia', 'areia', ...((typeof temporadaAtual === 'function' && temporadaAtual()) ? [temporadaAtual()] : []));
     if(typeof MT_RECURSOS !== 'undefined') delete MT_RECURSOS.temas;   // tema não é mais diferença entre os planos
   }catch(e){ console.log('temas (36.15):', e); }
@@ -59459,7 +59446,7 @@ if(typeof window !== 'undefined') (function(){
     if(typeof MT354 !== 'undefined' && MT354.planosLinhas){
       const _l = MT354.planosLinhas;
       MT354.planosLinhas = function(){ return _l.apply(this, arguments).map(x => x[0] === 'Temas' ? ['Temas', 'todos', 'todos'] : x); };
-      MT354.temasResumo = function(){ return 'Noite, Cume e Dia, liberados para todos.'; };
+      MT354.temasResumo = function(){ return 'Automático, Dia, Entardecer, Noite e Foco, liberados para todos.'; };
     }
   }catch(e){}
 
@@ -59494,9 +59481,7 @@ if(typeof window !== 'undefined') (function(){
   const PICOS = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24' fill='none'%3E%3Cpath d='M2 21 10 8l5 7 5-12 8 18' stroke='%23000' stroke-width='3.2' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E\")";
   const s = document.createElement('style'); s.id = 'rc3615-base';
   s.textContent = `
-:root{--t-rc:20px;--t-rb:14px;--radius-card:20px;--radius-btn:14px;--radius-note:14px}
-[data-theme="ardosia"]{--t-rc:14px;--t-rb:10px;--radius-card:14px;--radius-btn:10px}
-[data-theme="areia"]{--t-rc:22px;--t-rb:16px;--radius-card:22px;--radius-btn:16px}
+:root{--t-rc:22px;--t-rb:16px;--radius-card:22px;--radius-btn:16px;--radius-note:14px}
 html h1,html h2,html h3{font-stretch:108%;letter-spacing:-.01em}
 #scr-home .greet h1{font-stretch:112%;font-weight:750}
 .mono,.stat-val,.stat-mini-val,.set-in,.ex-meta,.rec-val,.qs-v,.ev-mv{font-variant-numeric:tabular-nums}
@@ -59532,17 +59517,14 @@ html.tema-claro #scr-home .today,html.tema-claro #scr-sessions .today{background
 .mt354-tema{position:relative}
 .mt354-tema .mt354-tema-prev{position:relative;display:flex!important;align-items:flex-end;gap:6px;height:84px!important;padding:8px!important;border-radius:calc(var(--t-rb) - 4px)!important;overflow:hidden;box-sizing:border-box}
 .mt354-tema-prev::before,.mt354-tema-prev::after{content:'';position:absolute;inset:0}
-.mt354-tema-prev::before{background:url('./cena/monte-noite.webp') center 24%/104% auto no-repeat}
-.mt354-tema-prev::after{background:linear-gradient(180deg,transparent 50%,rgba(4,14,20,.72))}
+.mt354-tema-prev::before{background:url('./cena/vale-faixa-noite.webp') 50% 60%/cover no-repeat}
+.mt354-tema-prev::after{background:linear-gradient(180deg,transparent 50%,rgba(4,14,20,.6))}
 .mt354-tema-prev i{position:relative;z-index:1;flex:0 0 22px!important;width:22px!important;height:8px!important;border-radius:4px!important}
-.mt354-tema[data-k="zepp"] .mt354-tema-prev{background:linear-gradient(180deg,#04111c,#1b6a66)!important}
-.mt354-tema[data-k="ardosia"] .mt354-tema-prev{background:linear-gradient(180deg,#14304a,#d48f56)!important}
-.mt354-tema[data-k="ardosia"] .mt354-tema-prev::before{background-image:url('./cena/monte-cume.webp')}
-.mt354-tema[data-k="areia"] .mt354-tema-prev{background:linear-gradient(180deg,#2f8be0,#cfe9f8)!important}
-.mt354-tema[data-k="areia"] .mt354-tema-prev::before{background-image:url('./cena/monte-dia.webp')}
-.mt354-tema[data-k="natal"] .mt354-tema-prev{background:linear-gradient(180deg,#081238,#5880bc)!important}
-.mt354-tema[data-k="natal"] .mt354-tema-prev::before{background-image:url('./cena/monte-neve.webp')}
-.mt354-tema[data-k="anonovo"] .mt354-tema-prev{background:linear-gradient(180deg,#070a28,#3d5a9a)!important}
+.mt354-tema[data-k="areia"] .mt354-tema-prev::before{background-image:url('./cena/vale-faixa-dia.webp')}
+.mt354-tema[data-k="ardosia"] .mt354-tema-prev::before{background-image:url('./cena/vale-faixa-tarde.webp')}
+.mt354-tema[data-k="natal"] .mt354-tema-prev::before{background-image:url('./cena/vale-faixa-natal.webp')}
+.mt354-tema[data-k="foco"] .mt354-tema-prev{background:#050505!important}
+.mt354-tema[data-k="foco"] .mt354-tema-prev::before{filter:grayscale(1) brightness(.6)}
 html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
 #app-deco,#natal-orn,#anonovo-orn{display:none!important}
 @media (prefers-reduced-motion:reduce){html:not(.mt-desk) .tab.active .tab-icon{animation:none}.btn:active{transform:none}}
@@ -59550,61 +59532,31 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
   document.head.appendChild(s);
 })();
 // =====================================================================
-// RC 36.15 (parte B) — CENÁRIO VIVO do MetaTreino.
-// Substitui os desenhos de linha (#app-deco), que podiam aparecer atrás de textos e botões.
-// É uma camada única (#mt-cena), sempre ATRÁS das telas e sem toque:
-//   céu → astros/estrelas/fogos → nuvens → montanha + trilha da semana → névoa → matas → chuva/neve/pétalas → fundo do tema.
-// O que decide a cena, nesta ordem:
-//   1. tema (Noite, Cume, Dia, Natal, Ano Novo);
-//   2. horário (amanhecer, dia, tarde, noite), com _cenaHora();
-//   3. TEMPO REAL, com _cenaClima() (o mesmo dado da linha de clima; sem dado, nada é inventado);
-//   4. datas (prova, véspera, aniversário) e épocas (festa junina em junho e julho, ipês em setembro).
-// Trilha: um ponto por treino previsto na semana (mtSemanaIntegrada); os feitos ficam acesos.
-// RC 36.27: NADA é redesenhado por programa. Cada coisa que se move (neve, chuva, nuvens, aurora, árvores, bandeira, luzes, fogos) é desenhada
-// UMA vez num bitmap pequeno e quem move é a placa de vídeo (animação CSS só de transform e opacity), na velocidade da tela, mesmo com o app
-// ocupado e enquanto se rola. O que não se move (céu, montanha, matas, filtros e máscaras) fica em duas camadas prontas, que não são refeitas.
-// Medido: o laço por programa das versões 36.15 a 36.26 custava o dobro do app antigo e aparecia "travado" em telas de 120 Hz.
-// Pausa com janela aberta e fora do Início; em segundo plano devolve a memória. "Reduzir movimento" e plano Básico = a mesma cena, imóvel.
+// RC 36.31 — CENÁRIO VIVO: o motor. A paisagem em si (o vale brasileiro com espaço de treino, pista e varanda) está na parte rc3630-a.
+// Uma camada única (#mt-cena), sempre ATRÁS das telas e sem toque. O que decide a cena, nesta ordem:
+//   1. horário (amanhecer, dia, tarde, noite), com _cenaHora();   2. TEMPO REAL, com _cenaClima() (sem dado, nada é inventado);
+//   3. temporada e datas (Natal, Ano Novo, aniversário) e épocas (festa junina em junho e julho).
+// Aqui ficam: a decisão, o nível de movimento por aparelho, a "corda" das animações, as pausas e a medida do topo do Início.
+// Pausa com janela aberta e fora do Início. "Reduzir movimento", plano Básico e tema Foco = a mesma cena, imóvel.
 // =====================================================================
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
   const $id = i => document.getElementById(i);
-  const VALE = document.documentElement.dataset.visual === 'vale';   // RC 36.30: visual novo (parte rc3630-a); aqui só ficam o nível, a corda e as pausas
-  const MUNDO = { zepp:'noite', ardosia:'cume', areia:'dia', natal:'natal', anonovo:'anonovo' };
-  const MONTE = { noite:'noite', cume:'cume', dia:'dia', natal:'neve', anonovo:'noite' };
-  const TELAS_CALMAS = { 'scr-sessions':[0, 1.1], 'scr-challenges':[-70, 1.35], 'scr-perf':[40, 1.2], 'scr-history':[-30, 1.5], 'scr-plan':[20, 1.35], 'scr-library':[-60, 1.15], 'scr-auth':[0, 1.05] };
-  const TR = [[80,198],[146,192],[112,170],[186,160],[204,132],[238,112],[222,78],[229,33]].map(p => [p[0]*1.128, p[1]*1.128]);
-  const COMP = TR.slice(1).map((p, i) => Math.hypot(p[0]-TR[i][0], p[1]-TR[i][1]));
-  const TOTAL = COMP.reduce((a, b) => a + b, 0);
+  const MUNDO = { zepp:'noite', ardosia:'entardecer', areia:'dia', natal:'natal', anonovo:'anonovo' };
+  const TELAS_CALMAS = new Set(['scr-sessions', 'scr-challenges', 'scr-perf', 'scr-history', 'scr-plan', 'scr-library', 'scr-auth']);
 
   // ---------- decisões (testadas em Node) ----------
-  function epoca(d){ d = d || new Date(); const m = d.getMonth() + 1, dia = d.getDate();
-    if(m === 6 || m === 7) return 'junina';
-    if(m === 9 || (m === 10 && dia <= 10)) return 'ipe';
-    return null; }
+  function epoca(d){ d = d || new Date(); const m = d.getMonth() + 1; return m === 6 || m === 7 ? 'junina' : null; }
   function decide(o){
     const mundo = MUNDO[o.tema] || 'noite', c = o.clima || null, noite = o.hora === 'noite';
     const agua = c === 'chuva' || c === 'tempestade' || c === 'garoa';
-    const fechado = agua || c === 'nublado' || c === 'nevoa' || c === 'neve';
-    const temporada = mundo === 'natal' || mundo === 'anonovo';
-    const ep = temporada ? mundo : (o.epoca || null);
-    const ceuEscuro = noite;   // RC 36.23: o céu segue a hora de verdade em TODOS os temas (antes Noite, Natal e Ano Novo eram sempre noite)
+    const ep = mundo === 'natal' || mundo === 'anonovo' ? mundo : (o.epoca || null);
     const r = { mundo, hora:o.hora, clima:c, epoca:ep, data:o.data || null,
-      estrelas: ceuEscuro && !fechado,
-      aurora: mundo === 'noite' && noite && !fechado,
-      sol: !noite && !agua && c !== 'nevoa',
-      lua: (mundo === 'dia' || mundo === 'cume') && noite && !agua,
-      nuvens: c === 'nublado' || agua ? 2 : c === 'neve' ? 2 : !noite && mundo !== 'cume' ? 1 : 0,
-      nevoa: c === 'nevoa',
       chuva: c === 'tempestade' ? 3 : c === 'chuva' ? 2 : c === 'garoa' ? 1 : 0,
       raio: c === 'tempestade',
-      neve: c === 'neve' || (mundo === 'natal' && !agua),          // Natal com chuva de verdade: chove, não neva
-      fogos: (mundo === 'anonovo' || o.data === 'anonovo') && ceuEscuro && !agua   /* 31/12 e 1º/1: em todos os temas */,
-      luzes: (mundo === 'natal' && o.hora !== 'dia') || (o.data === 'natal' && ceuEscuro)   /* 24 e 25/12: em todos os temas */,
+      fogos: (mundo === 'anonovo' || o.data === 'anonovo') && noite && !agua,
       varal: ep === 'junina', brasas: ep === 'junina' && !agua,
-      petalas: ep === 'ipe' && !agua,
-      confete: o.data === 'aniversario',
-      quadriculada: o.data === 'prova' || o.data === 'vespera' };
+      confete: o.data === 'aniversario' };
     r.k = [r.mundo, r.hora, r.clima, r.epoca, r.data].join('-');
     return r;
   }
@@ -59612,345 +59564,37 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
 
   // ---------- estrutura ----------
   const cena = document.createElement('div'); cena.id = 'mt-cena'; cena.setAttribute('aria-hidden', 'true'); cena.hidden = true;
-  cena.innerHTML = '<div class="c-base c-tras"><div class="c-ceu"></div><div class="c-astro"></div></div>'
-    + '<div class="c-vivo c-atras"></div><div class="c-aurora"><i></i><i></i></div>'
-    + '<div class="c-nuvens n2"></div><div class="c-nuvens n1"></div>'
-    + '<div class="c-base c-meio"><div class="c-cinza"></div><div class="c-palco"><img class="c-monte" alt="" decoding="async"><div class="c-ano"></div><div class="c-trilha"></div></div>'
-    + '<div class="c-nevoa"></div><div class="c-mata longe"></div><div class="c-brilho"></div><div class="c-mata perto"></div><div class="c-texto"></div></div>'
-    + '<div class="c-palco c-solto"><div class="c-pano"><div><canvas></canvas></div></div></div>'
-    + '<div class="c-pinhos"></div><div class="c-vivo c-frente"></div><div class="c-fim"></div>';
   const deco = $id('app-deco');
   if(deco && deco.parentNode) deco.parentNode.insertBefore(cena, deco); else document.body.prepend(cena);
-  const q = c => cena.querySelector(c);
-  const atras = q('.c-atras'), frente = q('.c-frente'), monte = q('.c-monte');
   const css = document.createElement('style'); css.id = 'rc3615-cena';
   css.textContent = `
-#mt-cena{position:absolute;top:0;left:0;right:0;height:var(--ch,430px);overflow:hidden;z-index:0;pointer-events:none;contain:strict}
+#mt-cena{position:absolute;top:0;left:0;right:0;overflow:hidden;z-index:0;pointer-events:none;contain:strict}
 #mt-cena[hidden]{display:none}
-#mt-cena>*,#mt-cena .c-base>*,#mt-cena .c-vivo>*,#mt-cena .c-palco>*{position:absolute}
-#mt-cena .c-base,#mt-cena .c-vivo{inset:0;overflow:hidden}
-#mt-cena .c-base{will-change:transform;contain:strict}
-#mt-cena .c-ceu,#mt-cena .c-cinza,#mt-cena .c-texto{inset:0}
-#mt-cena .c-palco{left:var(--px,0);top:var(--py,62px);width:440px;height:357px;transform-origin:0 0;transform:scale(var(--e,1))}
-#mt-cena .c-monte{inset:0;width:440px;height:357px;max-width:none}
-#mt-cena .c-trilha svg{display:block;overflow:visible}
-#mt-cena .c-onda{position:absolute;width:14px;height:14px;box-sizing:border-box;border:2px solid #fff;border-radius:50%}
-#mt-cena .c-palco .c-pano{left:249px;top:-22px;width:76px;height:66px;overflow:hidden}
-#mt-cena .c-pano>div{position:absolute;left:0;top:0;width:608px;height:528px}#mt-cena .c-pano canvas{display:block;width:608px;height:528px}
-#mt-cena .c-ano{left:0;width:400px;top:148px;text-align:center;font:800 104px/1 Archivo,system-ui,sans-serif;font-stretch:112%;letter-spacing:-4px;color:#ffdc96;text-shadow:0 0 32px rgba(255,190,90,.6);display:none}
-#mt-cena[data-epoca="anonovo"][data-modo="home"] .c-ano{display:block}
-#mt-cena .c-astro{display:none;border-radius:50%}
-#mt-cena .c-aurora{display:none;inset:0 0 auto;height:260px}
-#mt-cena .c-aurora i{position:absolute;opacity:.62;background-size:100% 100%;transform:skewY(-10deg)}
-#mt-cena .c-aurora i:nth-child(1){left:-15%;top:10px;width:85%;height:230px}
-#mt-cena .c-aurora i:nth-child(2){left:31%;top:-10px;width:87%;height:210px}
-#mt-cena .c-nuvens{left:0;width:2000px;height:257px;display:none}
-#mt-cena .c-nuvens canvas{position:absolute;left:0;top:0;width:100%;height:100%}
-#mt-cena .c-nuvens.n1{top:52px}
-#mt-cena .c-nuvens.n2{top:-46px;height:195px;width:1520px}
-#mt-cena .c-cinza{opacity:0;background:linear-gradient(180deg,#4e6172,#8496a4)}
-#mt-cena .c-nevoa{left:-30%;right:-30%;top:calc(var(--py,62px) + 222px*var(--e,1));height:92px;opacity:.36;background:radial-gradient(50% 50% at 30% 50%,var(--nv,#8ff5dc),transparent),radial-gradient(44% 50% at 74% 56%,var(--nv,#8ff5dc),transparent)}
-#mt-cena .c-mata{left:-60px;right:-60px;background:var(--m);-webkit-mask:url('./cena/mata-longe.webp') repeat-x 0 0/560px 168px;mask:url('./cena/mata-longe.webp') repeat-x 0 0/560px 168px}
-#mt-cena .c-mata.longe{bottom:0;height:168px;--m:linear-gradient(180deg,var(--m1,#16423f),var(--m1b,#0d2c2e))}
-#mt-cena .c-mata.perto{bottom:-46px;height:192px;--m:var(--m2,#081a1e);-webkit-mask-image:url('./cena/mata-perto.webp');mask-image:url('./cena/mata-perto.webp');-webkit-mask-size:640px 192px;mask-size:640px 192px}
-#mt-cena .c-brilho{display:none;left:-10%;right:-10%;bottom:20px;height:170px}
-#mt-cena .c-texto{background:radial-gradient(120% 60% at 0 34%,var(--ct,rgba(4,18,26,.55)),transparent 62%)}
-#mt-cena .c-fim{left:0;right:0;bottom:0;height:120px;background:linear-gradient(180deg,transparent,var(--bg) 92%)}
-#mt-cena .c-pinhos{display:none;left:0;right:0;bottom:var(--chao,74px);height:0}
-#mt-cena .c-pinhos>div{position:absolute;left:0;right:0;bottom:-3px;height:64px;transform-origin:50% 100%}
-#mt-cena .c-pinhos svg{position:absolute;bottom:0;overflow:visible}
-#mt-cena .pn{fill:var(--m2,#081a1e)}#mt-cena .pl{fill:var(--nv,#8ff5dc);opacity:.17}
-#mt-cena.cabe[data-modo="home"] .c-pinhos{display:block}
-#mt-cena.cabe[data-modo="home"] .c-fim{height:70px}
-#mt-cena.cabe[data-modo="home"] .c-mata.perto{display:none}
-#mt-cena.cabe[data-modo="home"] .c-mata.longe{bottom:calc(var(--chao,74px) - 90px);opacity:.92}
-#mt-cena.cabe[data-modo="home"] .c-monte{transform:scaleX(var(--k,1));transform-origin:258px 0}
-#mt-cena.cabe[data-modo="home"] .c-nevoa{height:70px}
-#mt-cena.cabe .c-ano{left:auto;right:var(--vd,46px);width:auto;top:176px;font-size:56px;letter-spacing:-2px}
-/* mundos */
-#mt-cena[data-mundo="noite"] .c-ceu{background:linear-gradient(180deg,#04111c 0,#0a2f3c 50%,#1b6a66 100%)}
-#mt-cena[data-mundo="cume"]{--nv:#ffcf9a;--m1:#3a3a40;--m1b:#22262f;--m2:#141a24;--ct:rgba(13,20,32,.62)}
-#mt-cena[data-mundo="cume"] .c-ceu{background:linear-gradient(180deg,#14304a 0,#56646e 40%,#d48f56 74%,#ffc582 100%)}
-#mt-cena[data-mundo="cume"][data-hora="noite"] .c-ceu{background:linear-gradient(180deg,#0a1422 0,#1d3148 52%,#7a5c4a 100%)}
-#mt-cena[data-mundo="cume"][data-hora="noite"] .c-monte{filter:brightness(.68) saturate(.8)}
-#mt-cena[data-mundo="cume"][data-hora="amanhecer"] .c-ceu{background:linear-gradient(180deg,#1d4460 0,#7f97a0 42%,#f0b988 78%,#ffdfae 100%)}
-#mt-cena[data-mundo="dia"]{--nv:#ffffff;--m1:#4b8a6b;--m1b:#a9ccb8;--m2:#2c6a50;--ct:rgba(12,62,116,.66)}
-#mt-cena[data-mundo="dia"] .c-ceu{background:linear-gradient(180deg,#2f8be0 0,#7cc0f2 52%,#e2f3fb 100%)}
-#mt-cena[data-mundo="dia"][data-hora="amanhecer"] .c-ceu{background:linear-gradient(180deg,#3f93d8 0,#a8d0ea 50%,#ffe3bf 100%)}
-#mt-cena[data-mundo="dia"][data-hora="tarde"] .c-ceu{background:linear-gradient(180deg,#2f78bd 0,#8fb9d6 48%,#ffcf98 100%)}
-#mt-cena[data-mundo="dia"][data-hora="tarde"] .c-monte{filter:sepia(.28) saturate(1.2)}
-#mt-cena[data-mundo="dia"][data-hora="noite"]{--m1:#2c5a62;--m1b:#8fb1ab;--m2:#1c4650;--nv:#b9d6ec;--ct:rgba(8,30,58,.55)}
-#mt-cena[data-mundo="dia"][data-hora="noite"] .c-ceu{background:linear-gradient(180deg,#0f2d52 0,#2f618f 56%,#8db4cf 100%)}
-#mt-cena[data-mundo="dia"][data-hora="noite"] .c-monte{filter:brightness(.62) saturate(.8) hue-rotate(8deg)}
-#mt-cena[data-mundo="natal"]{--nv:#dfeaff;--m1:#4b6da2;--m1b:#1f3a68;--m2:#0a1a35;--ct:rgba(6,14,40,.55)}
-#mt-cena[data-mundo="natal"] .c-ceu{background:linear-gradient(180deg,#081238 0,#1a3a78 55%,#5880bc 100%)}
-#mt-cena[data-mundo="anonovo"]{--nv:#a9c4ff;--m1:#27356e;--m1b:#151c48;--m2:#0b0f2c;--ct:rgba(6,8,34,.55)}
-#mt-cena[data-mundo="anonovo"] .c-ceu{background:linear-gradient(180deg,#070a28 0,#18235e 52%,#3d5a9a 100%)}
-#mt-cena[data-mundo="anonovo"] .c-monte{filter:hue-rotate(28deg) saturate(.75)}
-/* RC 36.23: os temas escuros também têm manhã, dia e fim de tarde (a cor de cada tema continua a dele) */
-#mt-cena[data-mundo="noite"]:not([data-hora="noite"]){--nv:#c9f3ea;--m1:#2f7f74;--m1b:#17494a;--m2:#0a2b2e;--ct:rgba(3,34,44,.66)}
-#mt-cena[data-mundo="noite"][data-hora="dia"] .c-ceu{background:linear-gradient(180deg,#0f6377 0,#3aa5ac 52%,#bfeadd 100%)}
-#mt-cena[data-mundo="noite"][data-hora="amanhecer"] .c-ceu{background:linear-gradient(180deg,#14586c 0,#5fa7a6 48%,#ffd9a8 100%)}
-#mt-cena[data-mundo="noite"][data-hora="tarde"] .c-ceu{background:linear-gradient(180deg,#0d4257 0,#4b8788 48%,#f4a86c 100%)}
-#mt-cena[data-mundo="noite"]:not([data-hora="noite"]):not(.agua) .c-monte{filter:brightness(1.55) saturate(.62) contrast(.94)}
-#mt-cena[data-mundo="cume"][data-hora="dia"] .c-ceu{background:linear-gradient(180deg,#24587f 0,#6f9bb0 46%,#f0c793 100%)}
-#mt-cena[data-mundo="cume"][data-hora="dia"]:not(.agua) .c-monte{filter:brightness(1.12)}
-#mt-cena[data-mundo="natal"]:not([data-hora="noite"]){--nv:#fff;--m1:#7fa3cf;--m1b:#3e629a;--m2:#1a3566;--ct:rgba(10,40,92,.66)}
-#mt-cena[data-mundo="natal"][data-hora="dia"] .c-ceu{background:linear-gradient(180deg,#2a6fbd 0,#86b9e6 52%,#eef6fc 100%)}
-#mt-cena[data-mundo="natal"][data-hora="amanhecer"] .c-ceu{background:linear-gradient(180deg,#2c67ad 0,#9bbbdd 48%,#ffdcc0 100%)}
-#mt-cena[data-mundo="natal"][data-hora="tarde"] .c-ceu{background:linear-gradient(180deg,#1f4c8c 0,#7f97c4 48%,#ffb98a 100%)}
-#mt-cena[data-mundo="natal"]:not([data-hora="noite"]):not(.agua) .c-monte{filter:brightness(1.5) saturate(.6)}
-#mt-cena[data-epoca="natal"][data-hora="dia"] .c-brilho{display:none}
-#mt-cena[data-mundo="anonovo"]:not([data-hora="noite"]){--nv:#eef1ff;--m1:#5a6fb4;--m1b:#2f3f80;--m2:#161f52;--ct:rgba(14,24,78,.62)}
-#mt-cena[data-mundo="anonovo"][data-hora="dia"] .c-ceu{background:linear-gradient(180deg,#2c4aa6 0,#7f9be0 52%,#e6ebfb 100%)}
-#mt-cena[data-mundo="anonovo"][data-hora="amanhecer"] .c-ceu{background:linear-gradient(180deg,#2d479c 0,#92a0d8 48%,#ffd6bd 100%)}
-#mt-cena[data-mundo="anonovo"][data-hora="tarde"] .c-ceu{background:linear-gradient(180deg,#1f327e 0,#7d80bf 48%,#ffb184 100%)}
-#mt-cena[data-mundo="anonovo"]:not([data-hora="noite"]):not(.agua) .c-monte{filter:hue-rotate(24deg) brightness(1.5) saturate(.5)}
-/* astros */
-#mt-cena.sol .c-astro{display:block;right:-22px;top:-26px;width:132px;height:132px;background:radial-gradient(circle,#fffbe8 0 30%,#ffe596 44%,rgba(255,226,140,.34) 58%,transparent 72%)}
-#mt-cena.sol[data-hora="tarde"] .c-astro,#mt-cena.sol[data-hora="amanhecer"] .c-astro,#mt-cena.sol[data-mundo="cume"] .c-astro{right:-6px;top:118px;width:170px;height:170px;background:radial-gradient(circle,#fff6dc 0 18%,#ffd98e 30%,rgba(255,190,110,.36) 48%,transparent 70%)}
-#mt-cena.lua .c-astro{display:block;right:22px;top:82px;width:46px;height:46px;background:radial-gradient(circle at 36% 34%,#fdfdf6,#dfe6ee 62%,#b8c6d4);box-shadow:0 0 34px 10px rgba(220,234,250,.35)}
-#mt-cena.aurora .c-aurora{display:block}
-/* tempo */
-#mt-cena.nv1 .c-nuvens.n1,#mt-cena.nv2 .c-nuvens{display:block}
-#mt-cena.nv2 .c-cinza{opacity:.42}
-#mt-cena.agua .c-cinza{opacity:.62;background:linear-gradient(180deg,#2b3b4b,#5f7687)}
-#mt-cena.agua .c-monte{filter:brightness(.74) saturate(.65)}
-#mt-cena.escuro .c-cinza{background:linear-gradient(180deg,#16222e,#33485a)}
-#mt-cena.nevoado .c-nevoa{opacity:.95;height:210px;top:120px}
-#mt-cena.nevoado .c-cinza{opacity:.4}
-#mt-cena.nevoado .c-monte{opacity:.62}
-/* épocas */
-#mt-cena[data-epoca="junina"] .c-brilho{display:block;background:radial-gradient(38% 62% at 24% 70%,rgba(255,150,50,.75),rgba(255,120,40,.26) 52%,transparent 76%)}
-#mt-cena[data-epoca="natal"] .c-brilho{display:block;background:radial-gradient(44% 46% at 22% 78%,rgba(255,196,110,.52),transparent 74%),radial-gradient(36% 40% at 80% 82%,rgba(255,196,110,.36),transparent 74%)}
-/* outras telas: só o topo, calmo, sem trilha nem partículas */
-#mt-cena[data-modo="calma"]{--ch:216px;opacity:.62}
-#mt-cena[data-modo="calma"] .c-mata,#mt-cena[data-modo="calma"] .c-brilho,#mt-cena[data-modo="calma"] .c-trilha,#mt-cena[data-modo="calma"] .c-vivo,#mt-cena[data-modo="calma"] .c-solto,#mt-cena[data-modo="calma"] .c-aurora,#mt-cena[data-modo="calma"] .c-astro,#mt-cena[data-modo="calma"] .c-texto,#mt-cena[data-modo="calma"] .c-nuvens{display:none}
-#mt-cena[data-modo="calma"] .c-fim{top:0;height:auto;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 52%,transparent),var(--bg) 96%)}
-html.tema-claro #mt-cena[data-modo="calma"]{opacity:.5}
-/* movimento */
-@keyframes cn-desce{from{transform:translate3d(0,-50%,0)}to{transform:translate3d(0,0,0)}}
-@keyframes cn-vento{from{transform:translate3d(-9px,0,0)}to{transform:translate3d(9px,0,0)}}
-@keyframes cn-chuva{from{transform:translate3d(var(--cx),-50%,0)}to{transform:translate3d(0,0,0)}}
-@keyframes cn-anda{to{transform:translate3d(-50%,0,0)}}
-@keyframes cn-au{from{transform:translate3d(-26px,0,0) skewY(-10deg) scaleY(.88)}to{transform:translate3d(38px,0,0) skewY(-5deg) scaleY(1.16)}}
-@keyframes cn-pinho{from{transform:skewX(calc(var(--g)*-.5))}to{transform:skewX(var(--g))}}
-@keyframes cn-luz{from{opacity:.38}to{opacity:1}}
-@keyframes cn-astro{from{opacity:.82;transform:scale(.95)}to{opacity:1;transform:scale(1.05)}}
-@keyframes cn-onda{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(2.6)}}
-@keyframes cn-px{to{transform:translate3d(-608px,0,0)}}
-@keyframes cn-py{to{transform:translate3d(0,-528px,0)}}
-@keyframes cn-fogo{0%{opacity:0;transform:scale(.06)}2%{opacity:1}16%{opacity:1;transform:scale(.86)}34%,100%{opacity:0;transform:translate3d(0,16px,0) scale(1)}}
-@keyframes cn-brasa{0%{opacity:0;transform:translate3d(0,0,0)}18%{opacity:.95}100%{opacity:0;transform:translate3d(var(--bx),-190px,0)}}
-@keyframes cn-raio{0%,93.6%,96.4%,100%{opacity:0}94.6%{opacity:.34}95.4%{opacity:.08}95.8%{opacity:.26}}
-#mt-cena .c-cai{left:-12px;top:0}#mt-cena .c-cai canvas{display:block;width:100%;height:100%}
-#mt-cena .c-fogo,#mt-cena .c-raio{opacity:0}#mt-cena .c-raio{inset:0;background:#d6e6ff}
-#mt-cena.anda .c-vento{animation:cn-vento 7s ease-in-out infinite alternate}
-#mt-cena.anda .c-cai{animation:cn-desce var(--d) linear infinite;will-change:transform}
-#mt-cena.anda .c-cai.agua{animation-name:cn-chuva}
-#mt-cena.anda .c-nuvens canvas{animation:cn-anda 150s linear infinite;will-change:transform}#mt-cena.anda .c-nuvens.n2 canvas{animation-duration:210s}#mt-cena.anda.agua .c-nuvens canvas{animation-duration:72s}
-#mt-cena.anda .c-aurora i{animation:cn-au 13s ease-in-out infinite alternate;will-change:transform}#mt-cena.anda .c-aurora i:nth-child(2){animation-duration:17s;animation-delay:-6s}
-#mt-cena.anda .c-pinhos>div{animation:cn-pinho 1.9s ease-in-out infinite alternate;will-change:transform}#mt-cena.anda .c-pinhos>div:nth-child(2){animation-duration:2.3s;animation-delay:-.7s}#mt-cena.anda .c-pinhos>div:nth-child(3){animation-duration:2.1s;animation-delay:-1.5s}
-#mt-cena.anda .c-luz{animation:cn-luz var(--d) ease-in-out infinite alternate;will-change:opacity}
-#mt-cena.anda .c-estrela{animation:cn-astro 2.6s ease-in-out infinite alternate;will-change:transform,opacity}
-#mt-cena.anda .c-onda{animation:cn-onda 2.6s linear infinite}
-#mt-cena.anda .c-pano.pronto>div{animation:cn-py 2.4s steps(8) infinite;will-change:transform}#mt-cena.anda .c-pano.pronto canvas{animation:cn-px .3s steps(8) infinite;will-change:transform}
-#mt-cena.anda .c-fogo{animation:cn-fogo var(--d) cubic-bezier(.1,.7,.3,1) infinite;will-change:transform,opacity}
-#mt-cena.anda .c-brasa{animation:cn-brasa var(--d) linear infinite;will-change:transform,opacity}#mt-cena .c-brasa{opacity:0}
-#mt-cena.anda .c-raio{animation:cn-raio 9s linear infinite}
-/* Leve: só peças pequenas se movem; nada que ocupe a largura da tela */
-#mt-cena.leve .c-pinhos>div,#mt-cena.leve .c-aurora i,#mt-cena.leve .c-nuvens canvas,#mt-cena.leve .c-vento{animation:none!important;will-change:auto!important}
-@keyframes cn-solto{from{transform:translate3d(0,-20px,0)}50%{transform:translate3d(var(--sx),calc(var(--sy)*.5),0)}to{transform:translate3d(0,var(--sy),0)}}
-@keyframes cn-gota{from{transform:translate3d(0,-30px,0)}to{transform:translate3d(calc(var(--sy)*-.16),var(--sy),0)}}
-#mt-cena .c-um{top:0}#mt-cena.anda .c-um{animation:cn-solto var(--d) linear infinite;will-change:transform}#mt-cena.anda .c-um.agua{animation-name:cn-gota}
+#mt-cena>*{position:absolute}
 #mt-cena.espera *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){#mt-cena *{animation:none!important}}
 /* o Início conversa com o cenário */
-html.com-cena #scr-home .greet{min-height:var(--mt-greet,240px);align-items:flex-start;margin-bottom:0}
+html.com-cena #scr-home .greet{min-height:var(--vg,330px);align-items:flex-start;margin-bottom:0}
 html.com-cena #scr-home .greet>div:not(.avatar){padding-right:0!important}
-html.com-cena #scr-home .greet h1{color:#fff;font-size:28px;line-height:1.08;max-width:60%;text-shadow:0 1px 14px rgba(3,14,26,.55)}
-html.com-cena #scr-home .greet-sub{color:#fff;max-width:57%;font-size:14.5px;text-shadow:0 1px 8px rgba(3,14,26,.8),0 0 2px rgba(3,14,26,.5)}
+html.com-cena #scr-home .greet h1{color:#fff;font-size:36px;line-height:1;max-width:92%;text-shadow:0 1px 14px rgba(3,14,26,.55)}
+html.com-cena #scr-home .greet-sub{color:#fff;max-width:88%;font-size:15px;text-shadow:0 1px 8px rgba(3,14,26,.8),0 0 2px rgba(3,14,26,.5)}
 html.com-cena #scr-home .greet-sub *{color:#fff!important}
 html.com-cena #home-brand-row .brand-name{color:#fff!important}
 html.com-cena #home-brand-row .brand-logo{color:#fff!important}
 html:not(.mt-desk) #scr-home .wrap > #home-quick.si-card.rc29-faixa,#scr-home #home-quick.si-card{background:var(--surface)!important;border:1px solid var(--border)!important;border-radius:var(--radius-card)!important;padding:14px 12px 12px!important}
 html.mt-desk #mt-cena{left:228px}
-html.com-cena.cena-baixa #scr-home .greet{min-height:128px}
-html.mt-desk.com-cena #scr-home .greet{min-height:250px}
 html.mt-desk.com-cena #scr-home .greet h1{font-size:40px}
 html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
 @media (max-width:1279px){html.mt-desk #mt-cena{left:196px}}
 `;
   document.head.appendChild(css);
 
-  // ---------- trilha da semana ----------
-  function ponto(t){ t *= TOTAL; for(let i = 0; i < COMP.length; i++){ if(t <= COMP[i]){ const f = t / COMP[i]; return [TR[i][0] + (TR[i+1][0]-TR[i][0])*f, TR[i][1] + (TR[i+1][1]-TR[i][1])*f]; } t -= COMP[i]; } return TR[TR.length-1]; }
-  function semana(){ try{ const W = mtSemanaIntegrada(); return { tot:Math.max(0, Math.min(10, W.plan||0)), f:Math.max(0, W.feitos||0) }; }catch(e){ return { tot:0, f:0 }; } }
-  function trilhaSvg(E, W){
-    const d = 'M' + TR.map(p => p.map(n => n.toFixed(1)).join(' ')).join(' L'), n = W.tot, f = Math.min(W.f, n);
-    const pos = i => n > 1 ? .04 + .88 * i / (n - 1) : .5;
-    let onda = '', o = `<path d="${d}" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="2.6" stroke-dasharray="1 7" stroke-linecap="round"/>`;
-    if(f) o += `<path d="${d}" fill="none" stroke="var(--primary)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" pathLength="100" stroke-dasharray="${f >= n ? 100 : (100*pos(f-1)).toFixed(1)} 200"/>`;
-    for(let i = 0; i < n; i++){ const [x, y] = ponto(pos(i)), on = i < f;
-      if(i === f) onda = `<i class="c-onda" style="left:${(x - 7).toFixed(1)}px;top:${(y - 7).toFixed(1)}px"></i>`;
-      o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 6 : 4.6}" fill="${on ? 'var(--primary)' : 'rgba(10,20,30,.6)'}" stroke="#fff" stroke-width="${on || i === f ? 2 : 1.4}"/>`; }
-    return `<svg width="440" height="357" viewBox="0 0 440 357">${o}</svg>${onda}`;
-  }
-
-  // ---------- bandeira (RC 36.16): tecido simulado ponto a ponto ----------
-  // Cada ponto do pano recebe a onda do vento, a inclinação da dobra e a luz; o M é estampado no tecido (não desenhado por cima).
-  const PANO = { L:49, A:31, x0:8.4, y0:7, w:76, h:66 };
-  const cvP = q('.c-pano canvas'); let tex = null, kTex = '', imgP = null;
-  function corTema(){ const c = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim(), m = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(c); return m ? [1, 2, 3].map(i => parseInt(m[i], 16)) : [63, 227, 164]; }
-  function tecido(completa){
-    const k = [corTema().join(), E.mundo, completa, E.quadriculada].join('|'); if(k === kTex && tex) return tex; kTex = k;
-    const W2 = 196, H2 = 124, t = new Float32Array(W2*H2*3), M = [[.17,.76],[.35,.34],[.48,.57],[.62,.20],[.83,.76]].map(p => [p[0]*PANO.L, p[1]*PANO.A]);
-    // cor de tecido tingido: menos luminosa que a cor da tela
-    const c0 = completa ? [214, 160, 58] : corTema() /* RC 36.26: sem vermelho em nenhum tema (era vermelha no Natal); usa a cor do tema */, md = (c0[0]+c0[1]+c0[2])/3, f = md > 150 ? .70 : .92, base = c0.map(v => (v*.86 + md*.14)*f), claro = (base[0]*.3+base[1]*.6+base[2]*.1) > 120 ? [24, 34, 38] : [240, 238, 228];
-    for(let j = 0; j < H2; j++) for(let i = 0; i < W2; i++){
-      const x = i/(W2-1)*PANO.L, y = j/(H2-1)*PANO.A; let c = base, a = 0;
-      if(E.quadriculada) c = (Math.floor(x/(PANO.L/6)) + Math.floor(y/(PANO.A/4))) % 2 ? [26, 28, 32] : [238, 236, 230];
-      else { let d = 99; for(let s2 = 0; s2 < 4; s2++){ const [ax, ay] = M[s2], [bx, by] = M[s2+1], vx = bx-ax, vy = by-ay, u = Math.max(0, Math.min(1, ((x-ax)*vx + (y-ay)*vy)/(vx*vx+vy*vy))); d = Math.min(d, Math.hypot(x-ax-u*vx, y-ay-u*vy)); } a = Math.max(0, Math.min(1, (1.75 - d)*2.4)); }
-      const bainha = Math.min(y, PANO.A-y, PANO.L-x) < 1.1 ? .84 : 1, tralha = x < 2.6 ? 1 : 0;   // costura nas bordas e reforço claro junto ao mastro
-      const trama = 1 + (((i & 1) ^ (j & 1)) ? .022 : -.022) + Math.sin(i*12.9 + j*78.2)*.016, o = (j*W2+i)*3;
-      for(let q2 = 0; q2 < 3; q2++){ let v = c[q2]*(1-a) + claro[q2]*a; if(tralha) v = v*.25 + 226*.75; t[o+q2] = v*bainha*trama; } }
-    return tex = { t, W2, H2 };
-  }
-  // Os 64 quadros da onda (2,4 s, sem emenda) são calculados aos poucos, uma vez, numa folha 8x8; depois é só a placa de vídeo passando a folha.
-  let cvU = null, kPano = '', tPano = 0;
-  function bandeira(t, S, dest, dx, dy){
-    const w = Math.round(PANO.w*S), h = Math.round(PANO.h*S); if(!cvU) cvU = document.createElement('canvas');
-    if(cvU.width !== w || cvU.height !== h){ cvU.width = w; cvU.height = h; imgP = null; }
-    const g = cvU.getContext('2d', { willReadFrequently:true }); if(!imgP) imgP = g.createImageData(w, h);
-    const D = imgP.data, T = tecido(E.completa), { L, A, x0, y0 } = PANO; D.fill(0);
-    const forte = E.chuva > 1 ? 1.25 : 1, amb = E.chuva ? [.62, .68, .74] : E.mundo !== 'cume' && E.hora !== 'noite' ? [1.04, 1.03, 1] : E.mundo === 'cume' && E.hora !== 'noite' ? [1.05, .93, .82] : [.74, .84, .92];
-    const Q = 6.28319*t/2.4, W1 = 2*Q, W2 = (E.chuva > 1 ? 4 : 3)*Q, W3 = Q, rajada = 1 + .16*Math.sin(Q + .6);
-    for(let px = Math.floor(x0*S); px < w; px++){
-      const X = px/S - x0, u0 = X/(L*.955); if(u0 > 1.05) break;
-      const a = Math.pow(Math.max(0, Math.min(1, u0)), .75)*rajada;
-      const cai = 4.6*u0*u0/forte;
-      // as três ondas avançam por rotação ao longo da coluna: sem seno nem cosseno por ponto (leve em celular simples)
-      const p0 = Math.max(0, Math.floor((y0 - 7)*S)), p1 = Math.min(h, Math.ceil((y0 + A + 13)*S)), dv = 1/(S*A), v00 = (p0/S - y0 - cai)/A;
-      const F1 = 7.4*u0 - W1 + v00*1.9, F2 = 13.1*u0 - W2 - v00*1.9 + 1, F3 = 3.6*u0 - W3 + v00*2.7;
-      let s1 = Math.sin(F1), c1 = Math.cos(F1), s2 = Math.sin(F2), c2 = Math.cos(F2), s3 = Math.sin(F3), c3 = Math.cos(F3);
-      const rs1 = Math.sin(1.9*dv), rc1 = Math.cos(1.9*dv), rs3 = Math.sin(2.7*dv), rc3 = Math.cos(2.7*dv);
-      for(let py = p0; py < p1; py++){
-        const S1 = s1, C1 = c1, S2 = s2, C2 = c2, S3 = s3, C3 = c3;
-        s1 = S1*rc1 + C1*rs1; c1 = C1*rc1 - S1*rs1; s2 = S2*rc1 - C2*rs1; c2 = C2*rc1 + S2*rs1; s3 = S3*rc3 + C3*rs3; c3 = C3*rc3 - S3*rs3;
-        const v = (py/S - y0 - cai)/A - a*(2.5*(S1*.6216 + C1*.7833) + .55*S2 + .9*S3)/A;
-        const by = (v < .5 ? v : 1-v)*A*S; if(by <= -.5) continue;
-        const u = u0/(1.012 - .035*a*(1 + S1)), bx = (u < .5 ? u : 1-u)*L*S, b = (bx < by ? bx : by) + .5; if(b <= 0) continue;
-        const dzu = a*(.82*C1 + .34*C2 + .16*C3), dzv = a*(.12*C1 - .06*C2 + .20*C3) - .05;
-        let lz = (.78*dzu + .588*dzv + .74)/Math.sqrt(1 + dzu*dzu*1.7 + dzv*dzv); if(lz < 0) lz = 0;
-        const oc = -(S1*.9553 + C1*.2955), sh = .34 + .86*lz - (oc > 0 ? .19*oc*a : 0), l2 = lz*lz, l4 = l2*l2, br = l4*l4*l4*l2*.10;
-        const i = Math.min(T.W2-1, Math.max(0, (u*(T.W2-1)) | 0)), j = Math.min(T.H2-1, Math.max(0, (v*(T.H2-1)) | 0)), o = (j*T.W2+i)*3, k = (py*w+px)*4;
-        D[k] = Math.min(255, (T.t[o]*sh + 255*br)*amb[0]); D[k+1] = Math.min(255, (T.t[o+1]*sh + 255*br)*amb[1]); D[k+2] = Math.min(255, (T.t[o+2]*sh + 255*br)*amb[2]); D[k+3] = Math.min(1, b)*255;
-      }
-    }
-    g.putImageData(imgP, 0, 0); g.save(); g.scale(S, S); g.globalCompositeOperation = 'destination-over';
-    // mastro: tubo de alumínio, ponteira e pedras na base
-    const G = g.createLinearGradient(x0-1.5, 0, x0+.3, 0), z = amb.map(v => Math.round(v*255)); const tom = v => `rgb(${z.map(c => Math.round(Math.min(255, c*v))).join()})`;
-    G.addColorStop(0, tom(.36)); G.addColorStop(.36, tom(.95)); G.addColorStop(.6, tom(.7)); G.addColorStop(1, tom(.26));
-    g.fillStyle = G; g.beginPath(); g.moveTo(x0-1.35, 4.4); g.lineTo(x0+.15, 4.4); g.lineTo(x0+.35, 61); g.lineTo(x0-1.55, 61); g.fill();
-    g.globalCompositeOperation = 'source-over';
-    const P2 = g.createRadialGradient(x0-1, 3, .2, x0-.6, 3.4, 1.9); P2.addColorStop(0, tom(1.1)); P2.addColorStop(1, tom(.42)); g.fillStyle = P2; g.beginPath(); g.arc(x0-.6, 3.5, 1.65, 0, 7); g.fill();
-    [y0+1.3, y0+A-1.3].forEach(y => { g.fillStyle = tom(.5); g.fillRect(x0-1.7, y-.5, 3, 1); });
-    [[-3.4, 61.6, 3.1, 2.1, .30], [2.6, 61.9, 2.9, 1.9, .24], [-.6, 60.4, 2.7, 2, .40], [-1.2, 63, 3.6, 1.8, .22]].forEach(p => { g.fillStyle = tom(p[4]); g.beginPath(); g.ellipse(x0+p[0], p[1], p[2], p[3], .1, 0, 7); g.fill(); g.fillStyle = tom(p[4]*1.9); g.beginPath(); g.ellipse(x0+p[0]-.4, p[1]-p[3]*.5, p[2]*.6, p[3]*.35, .1, 0, 7); g.fill(); });
-    g.restore(); dest.clearRect(dx, dy, w, h); dest.drawImage(cvU, dx, dy);
-  }
-  function pano(){
-    const S = Math.max(1.6, Math.min(2.2, (window.devicePixelRatio || 1)*esc*.9)), w = Math.round(PANO.w*S), h = Math.round(PANO.h*S), k = [S, w, corTema().join(), E.mundo, E.hora, E.chuva, E.completa, E.quadriculada, parado()].join('|');
-    if(k === kPano && cvP.width) return; kPano = k; clearTimeout(tPano); const caixa = q('.c-pano'); caixa.classList.remove('pronto');
-    cvP.width = w*8; cvP.height = h*8; const g = cvP.getContext('2d'); let n = 0; bandeira(0, S, g, 0, 0); if(parado()) return;
-    const passo = () => { if(kPano !== k || document.hidden) return; const a = performance.now(); do{ n++; bandeira(n*2.4/64, S, g, (n % 8)*w, (n >> 3)*h); }while(n < 63 && performance.now() - a < 5); if(n < 63) tPano = setTimeout(passo, 24); else caixa.classList.add('pronto'); };
-    tPano = setTimeout(passo, 500);
-  }
-
-  // ---------- o que se move: folhas desenhadas uma vez ----------
-  let E = null, W = 0, H = 0, esc = 1, dpr = 1, kFolhas = '';
-  const R = (a, b) => a + Math.random() * (b - a);
-  const semente = n => { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
-  function tela(w, h, r){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w*r)); c.height = Math.max(1, Math.round(h*r)); const g = c.getContext('2d'); g.scale(r, r); return [c, g]; }
-  const luz = (g, x, y, r, c, a) => { const G = g.createRadialGradient(x, y, 0, x, y, r); G.addColorStop(0, `rgba(${c},${a})`); G.addColorStop(.28, `rgba(${c},${a*.46})`); G.addColorStop(1, `rgba(${c},0)`); g.fillStyle = G; g.fillRect(x - r, y - r, r*2, r*2); };
-  const poe = (pai, cls, el, st) => { const d = document.createElement('div'); d.className = cls; Object.keys(st || {}).forEach(k => k[0] === '-' ? d.style.setProperty(k, st[k]) : (d.style[k] = st[k])); if(el){ el.style.cssText = 'display:block;width:100%;height:100%'; d.appendChild(el); } pai.appendChild(d); return d; };
-  // folha que cai sem emenda: o desenho se repete duas vezes na altura e desce exatamente metade
-  function folha(pai, n, vel, desenho, cls, desvio){
-    const alt = H + 30, larg = W + 24 + (desvio || 0), [c, g] = tela(larg, alt*2, Math.min(1.5, window.devicePixelRatio || 1));
-    for(let i = 0; i < n; i++){ const x = R(0, larg), y = R(0, alt); [y - alt, y, y + alt, y + alt*2].forEach(yy => { if(yy > -40 && yy < alt*2 + 40){ g.save(); desenho(g, x, yy, i); g.restore(); } }); }
-    const v = poe(pai, desvio ? '' : 'c-vento', null, { inset:'0' }); return poe(v, 'c-cai ' + (cls || ''), c, { width:larg + 'px', height:alt*2 + 'px', '--d':(alt/vel).toFixed(2) + 's', '--cx':(desvio || 0) + 'px', left:(-12 - (desvio || 0)/2) + 'px' });
-  }
-  // Leve: em vez da folha inteira, poucas peças do tamanho do próprio desenho (a placa de vídeo só mexe nesses pontinhos)
-  function soltas(n, vel, tam, desenho, cls){
-    for(let i = 0; i < n; i++){ const t = tam(), [c, g] = tela(t[0] + 2, t[1] + 2, 1.5); g.translate(t[0]/2 + 1, t[1]/2 + 1); desenho(g, i, t); const d = (H + 40)/(vel*R(.75, 1.25));
-      poe(frente, 'c-um ' + (cls || ''), c, { left:(W*(i + R(.15, .85))/n + (cls ? H*.08 : 0)).toFixed(0) + 'px', width:(t[0] + 2) + 'px', height:(t[1] + 2) + 'px', '--d':d.toFixed(2) + 's', '--sy':(H + 20).toFixed(0) + 'px', '--sx':R(-14, 14).toFixed(0) + 'px', animationDelay:(-R(0, d)).toFixed(2) + 's' }); }
-  }
-  function folhas(){
-    const k = [E.k, W, Math.round(H), leve(), parado()].join('|'); if(k === kFolhas && (atras.firstChild || frente.firstChild || !temVivo())) return; kFolhas = k;
-    atras.textContent = ''; frente.textContent = ''; const n = Math.max(.8, W/390)*(leve() ? .6 : 1), s = semente(77), r2 = Math.min(1.5, window.devicePixelRatio || 1);
-    q('.c-tras').querySelectorAll('.fixas').forEach(e => e.remove()); if(E.estrelas) for(let j = 0; j < 2; j++){ const a = H*.46, [c, g] = tela(W, a, r2); g.fillStyle = '#fff'; for(let i = 0; i < 24; i++){ g.globalAlpha = .5 + s()*.5; g.beginPath(); g.arc(s()*W, s()*a, .5 + s()*1.1, 0, 7); g.fill(); } poe(j && !leve() ? atras : q('.c-tras'), j && !leve() ? 'c-luz' : 'fixas', c, { position:'absolute', left:'0', top:'0', width:W + 'px', height:a + 'px', '--d':'2.2s' }); }
-    if(E.fogos){ const C = [['255,214,140','255,246,220'],['127,227,245','230,250,255'],['255,190,120','255,236,214'],['150,240,190','232,255,240'],['160,186,255','232,238,255']], N = leve() ? 2 : 5;
-      for(let i = 0; i < N; i++){ const L = (leve() ? 170 : 250)*esc, m = L/2, [c, g] = tela(L, L, 1.5); g.lineCap = 'round'; luz(g, m, m, L*.2, C[i][1], .55);
-        for(let a = 0; a < 64; a++){ const an = 6.283*a/64 + R(-.04, .04), r1 = m*(a % 2 ? R(.82, .97) : R(.4, .68)), r0 = r1*.62, G = g.createLinearGradient(m + Math.cos(an)*r0, m + Math.sin(an)*r0, m + Math.cos(an)*r1, m + Math.sin(an)*r1); G.addColorStop(0, `rgba(${C[i][0]},0)`); G.addColorStop(1, `rgba(${C[i][a % 5 ? 0 : 1]},1)`); g.strokeStyle = G; g.lineWidth = 2.1; g.beginPath(); g.moveTo(m + Math.cos(an)*r0, m + Math.sin(an)*r0); g.lineTo(m + Math.cos(an)*r1, m + Math.sin(an)*r1); g.stroke(); }
-        const f = poe(atras, 'c-fogo', c, { width:L + 'px', height:L + 'px', '--d':(N*1.1).toFixed(1) + 's', animationDelay:(-i*1.1).toFixed(2) + 's' }), lugar = () => { f.style.left = (R(.08, .95)*W - m).toFixed(0) + 'px'; f.style.top = (R(.10, .40)*H - m).toFixed(0) + 'px'; }; lugar();
-        f.addEventListener('animationiteration', lugar); if(parado() && i < 2) f.style.opacity = '.9'; } }
-    if(E.raio) poe(atras, 'c-raio', null, {});
-    if(E.luzes && !E.chuva){   // Natal: a estrela de Belém acima do cume, com o facho descendo até a montanha
-      const f = topo(), px = f[0], py = f[1] - 58*esc, a = 150*esc, b = 230*esc, [c, g] = tela(a, b, 1.5), x = a/2, y = a*.42; luz(g, x, y, a*.42, '255,226,170', .55); g.globalCompositeOperation = 'lighter';
-      [[a*.30, 0], [0, a*.40], [a*.12, a*.12], [a*.12, -a*.12]].forEach((v, i) => { const G = g.createLinearGradient(x-v[0], y-v[1], x+v[0], y+v[1]); G.addColorStop(0, 'rgba(255,240,205,0)'); G.addColorStop(.5, `rgba(255,248,228,${i < 2 ? .95 : .55})`); G.addColorStop(1, 'rgba(255,240,205,0)'); g.strokeStyle = G; g.lineWidth = i < 2 ? 1.6 : 1; g.beginPath(); g.moveTo(x-v[0], y-v[1]); g.lineTo(x+v[0], y+v[1]); g.stroke(); });
-      const F = g.createLinearGradient(0, y, 0, b); F.addColorStop(0, 'rgba(255,240,205,.34)'); F.addColorStop(1, 'rgba(255,240,205,0)'); g.fillStyle = F; g.beginPath(); g.moveTo(x-1.2, y); g.lineTo(x+1.2, y); g.lineTo(x+11*esc, b); g.lineTo(x-11*esc, b); g.fill(); luz(g, x, y, 11*esc, '255,252,240', 1);
-      poe(atras, 'c-estrela', c, { left:(px - x).toFixed(1) + 'px', top:(py - y).toFixed(1) + 'px', width:a + 'px', height:b + 'px', transformOrigin:'50% ' + (y/b*100).toFixed(1) + '%' }); }
-    if(E.luzes && leve()){ const l = semente(31), y0 = H*.62, a = H*.34, [c, g] = tela(W, a, 1); for(let i = 0; i < 40*n; i++) luz(g, l()*W, H*(.70 + .20*l()) - y0, (3 + l()*l()*9)*2.6, l() < .78 ? '255,206,128' : '255,176,130', .55); poe(q('.c-tras'), 'fixas luzes', c, { position:'absolute', left:'0', top:y0 + 'px', width:W + 'px', height:a + 'px' }); frente.appendChild(q('.c-tras .luzes'));
-      for(let i = 0; i < 9; i++){ const t = 26 + l()*14, [c2, g2] = tela(t, t, 1); luz(g2, t/2, t/2, t/2, '255,214,140', 1); poe(frente, 'c-luz', c2, { left:(l()*W - t/2).toFixed(0) + 'px', top:(H*(.70 + .20*l()) - t/2).toFixed(0) + 'px', width:t + 'px', height:t + 'px', '--d':(1.4 + l()*2).toFixed(1) + 's', animationDelay:(-l()*3).toFixed(1) + 's' }); } }
-    else if(E.luzes){ const l = semente(31), y0 = H*.62, a = H*.34; for(let j = 0; j < 2; j++){ const [c, g] = tela(W, a, 1); for(let i = 0; i < 23*n; i++) luz(g, l()*W, H*(.70 + .20*l()) - y0, (3 + l()*l()*9)*2.6, l() < .78 ? '255,206,128' : l() < .5 ? '255,176,130' : '170,214,255', .72); poe(frente, 'c-luz', c, { left:'0', top:y0 + 'px', width:W + 'px', height:a + 'px', '--d':[1.9, 2.9][j] + 's', animationDelay:-j + 's' }); } }
-    if(E.varal){ const [c, g] = tela(W, H, r2), [c2, g2] = tela(W, H*.7, 1); varal(g, g2); poe(frente, '', c, { inset:'0' }); poe(frente, leve() ? '' : 'c-luz', c2, { left:'0', top:'0', width:W + 'px', height:H*.7 + 'px', '--d':'1.6s' }); }
-    if(E.brasas) for(let i = 0; i < 10; i++){ const [c, g] = tela(10, 10, 1.5); luz(g, 5, 5, 5, '255,170,80', 1); poe(frente, 'c-brasa', c, { left:(W*.24 + R(-46, 46)).toFixed(0) + 'px', top:(H*.86).toFixed(0) + 'px', width:'10px', height:'10px', '--bx':R(-18, 18).toFixed(0) + 'px', '--d':R(2.8, 5.4).toFixed(1) + 's', animationDelay:-R(0, 5).toFixed(1) + 's' }); }
-    if(E.chuva && leve()) soltas(12, 620, () => [6, 26], g => { g.strokeStyle = 'rgba(214,232,248,.6)'; g.lineWidth = 1.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(2, -11); g.lineTo(-2, 11); g.stroke(); }, 'agua');
-    else if(E.chuva){ const q2 = [0, 46, 96, 140][E.chuva]*n, garoa = E.chuva === 1; [[.62, 760], [.38, 560]].forEach(([p, v]) => folha(frente, q2*p*1.1, garoa ? v*.6 : v, (g, x, y) => { const l = garoa ? R(5, 9) : R(13, 26); g.strokeStyle = 'rgba(214,232,248,.52)'; g.lineWidth = 1.3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l*.16, y - l); g.stroke(); }, 'agua', Math.round((H + 30)*.16))); }
-    // neve: longe (miúda e lenta), meio e perto (maior e mais rápida) dão a profundidade
-    if(E.neve && leve()) soltas(12, 30, () => { const r = R(3, 6.6); return [r, r]; }, (g, i, t) => { g.globalAlpha = .88; g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, t[0]/2, 0, 7); g.fill(); });
-    else if(E.neve) [[48, 21, .7, 1.7, .6], [18, 40, 1.7, 3.4, .88]].forEach(([q2, v, a, b, o]) => { const tam = Array.from({ length:64 }, () => R(a, b)); folha(frente, q2*n, v, (g, x, y, i) => { g.globalAlpha = o; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, tam[i % 64], 0, 7); g.fill(); }); });
-    if(E.petalas || E.confete){ const C = E.petalas ? ['#ffd21f','#ffc107','#ffe04f'] : ['#ffd27a','#5fe0b0','#7cc8ff','#ff9f8f','#fff'], V = E.petalas ? [22, 36] : [30, 52]; if(leve()) soltas(10, V[0]*1.2, () => [9, 9], (g, i) => { g.rotate(R(0, 6)); g.scale(1, R(.45, 1)); g.fillStyle = C[i % C.length]; g.beginPath(); if(E.petalas) g.ellipse(0, 0, 4.4, 2.8, 0, 0, 7); else g.rect(-3.4, -2.3, 6.8, 4.6); g.fill(); }); else V.forEach(v => { const an = Array.from({ length:40 }, () => [R(0, 6), R(.35, 1), R(4, 8)]); folha(frente, (E.petalas ? 10 : 17)*n, v, (g, x, y, i) => { const z = an[i % 40]; g.translate(x, y); g.rotate(z[0]); g.scale(1, z[1]); g.fillStyle = C[i % C.length]; g.beginPath(); if(E.petalas) g.ellipse(0, 0, z[2]*.8, z[2]*.5, 0, 0, 7); else g.rect(-z[2]/2, -z[2]/3, z[2], z[2]*.66); g.fill(); }); }); }
-  }
-  const temVivo = () => !!(E.estrelas || E.fogos || E.raio || E.luzes || E.varal || E.brasas || E.chuva || E.neve || E.petalas || E.confete);
-  function varal(g, brilho){
-    [[-10, H*.505, W+10, H*.455, 30], [-10, H*.60, W*.62, H*.475, 22]].forEach((v, j) => {
-      const [x0, y0, x1, y1, q] = v, cx = (x0+x1)/2, cy = (y0+y1)/2 + q*2, B = u => [(1-u)*(1-u)*x0 + 2*u*(1-u)*cx + u*u*x1, (1-u)*(1-u)*y0 + 2*u*(1-u)*cy + u*u*y1];
-      g.strokeStyle = 'rgba(20,14,12,.75)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke();
-      const n = Math.round((x1-x0)/(j ? 19 : 34));
-      for(let i = 1; i < n; i++){ const [x, y] = B(i/n);
-        if(j){ g.save(); g.translate(x, y); g.rotate(Math.sin(i*.9)*.14); const L = g.createLinearGradient(0, 0, 10, 15), c = [['#b4533c','#8e3d2b'],['#d9a441','#ad7d27'],['#3f7f8c','#2c5e69'],['#e6dcc6','#b9ad92']][i%4]; L.addColorStop(0, c[0]); L.addColorStop(1, c[1]); g.fillStyle = L; g.beginPath(); g.moveTo(-5, 0); g.lineTo(5, 0); g.lineTo(5, 14); g.lineTo(0, 10); g.lineTo(-5, 14); g.closePath(); g.fill(); g.restore(); }
-        else { luz(brilho, x, y+5, 17, '255,190,96', .7); g.fillStyle = 'rgba(255,240,206,.98)'; g.beginPath(); g.arc(x, y+5, 2.6, 0, 7); g.fill(); } }
-    });
-  }
-  // nuvens: a cor de chuva ou de noite já vai pintada no bitmap (antes era um filtro refeito a cada quadro)
-  const imgN = new Image(); let kNuvem = ''; imgN.decoding = 'async'; imgN.onload = () => { kNuvem = ''; if(E) nuvens(); };
-  function nuvens(){
-    if(!E.nuvens){ [...cena.querySelectorAll('.c-nuvens')].forEach(n => { n.textContent = ''; }); kNuvem = ''; return; }
-    if(!imgN.getAttribute('src')){ imgN.src = './cena/nuvens.webp'; return; } if(!imgN.complete || !imgN.naturalWidth) return;
-    const tom = E.chuva ? '20,30,42' : E.hora === 'noite' && E.nuvens > 1 ? '10,20,32' : '', k = E.nuvens + tom + E.hora; if(k === kNuvem) return; kNuvem = k;
-    [['.n1', 1000, 257], ['.n2', 760, 195]].slice(0, E.nuvens).forEach(([s, w, h]) => { const [c, g] = tela(w*2, h, 1); g.globalAlpha = .93; g.drawImage(imgN, 0, 0, w, h); g.drawImage(imgN, w, 0, w, h); if(tom){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(${tom},.52)`; g.fillRect(0, 0, w*2, h); } const e = q('.c-nuvens' + s); e.textContent = ''; e.appendChild(c); });
-  }
-  let _topo = null; function topo(){ if(_topo) return _topo; const cs = getComputedStyle(cena), px = parseFloat(cs.getPropertyValue('--px')) || 0, py = parseFloat(cs.getPropertyValue('--py')) || 0, e = parseFloat(cs.getPropertyValue('--e')) || esc; const f = TR[TR.length-1]; return _topo = [px + f[0]*e, py + (f[1]-6)*e]; }
-
-  // faixas da aurora: desenhadas uma vez em tela pequena; ampliadas, já ficam macias (antes eram 3 desfoques e 3 máscaras refeitos sem parar)
-  let _au = false; const AU = [...cena.querySelectorAll('.c-aurora i')];
-  function auroras(){
-    if(_au) return; _au = true;
-    [['47,240,168', 40, [15,22,31], [.38,.74,.24]], ['56,200,255', 44, [17,25,34], [.30,.66,.2]]].forEach(([c, per, pos, al], i) => {
-      const w = 88, h = 56, k = document.createElement('canvas'); k.width = w; k.height = h; const g = k.getContext('2d'), G = g.createLinearGradient(0, 0, w, 0), ciclos = Math.round(350/per);
-      for(let n = 0; n < ciclos; n++){ const o = n/ciclos, u = 1/ciclos; G.addColorStop(o, `rgba(${c},.05)`); pos.forEach((x, j) => G.addColorStop(Math.min(1, o + u*x/per), `rgba(${c},${al[j]})`)); }
-      g.fillStyle = G; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in';
-      g.translate(w/2, h*.62); g.scale(w*.6, h*.55); const R2 = g.createRadialGradient(0, 0, 0, 0, 0, 1); R2.addColorStop(0, '#000'); R2.addColorStop(.35, 'rgba(0,0,0,.8)'); R2.addColorStop(.85, 'rgba(0,0,0,.12)'); R2.addColorStop(1, 'transparent'); g.fillStyle = R2; g.fillRect(-2, -2, 4, 4);
-      AU[i].style.backgroundImage = 'url(' + k.toDataURL() + ')';
-    });
-  }
-
-  // ---------- ligar, pausar, medir ----------
+  // ---------- ligar e pausar ----------
+  let E = null;
   let mqm = null; try{ mqm = matchMedia('(prefers-reduced-motion: reduce)'); }catch(e){}
-  // RC 36.24: paisagem em movimento é do Premium; Natal e Ano Novo (tema ou data) se movem para todos. No Básico ela fica parada, mas continua
-  // mudando com a hora. Parada não custa bateria: desenha um quadro e para.
+  // paisagem em movimento é do Premium; Natal e Ano Novo (tema ou data) se movem para todos. No Básico ela fica parada, mas muda com a hora.
   const animaPlano = () => { try{ if(E && (E.mundo === 'natal' || E.mundo === 'anonovo' || E.data === 'natal' || E.data === 'anonovo')) return true; return typeof mtPremium !== 'function' || (typeof _planoConhecido === 'function' && !_planoConhecido()) || mtPremium(); }catch(e){ return true; } };
-  const parado = () => !!(mqm && mqm.matches) || nivel() === 0 || !animaPlano() || (VALE && document.documentElement.hasAttribute('data-foco'));
+  const parado = () => !!(mqm && mqm.matches) || nivel() === 0 || !animaPlano() || document.documentElement.hasAttribute('data-foco');
   // ---------- Automático, Leve, Parado ----------
   // RC 36.29. Automático: o app lê o nome da placa de vídeo. As modestas (Adreno até 619, Mali-G57/G68 e anteriores, PowerVR) vão para o Leve;
   // nas outras, tudo se move, e uma medição com o Início quieto ainda pode passar para o Leve. Se nem o Leve der conta, a paisagem para sozinha.
@@ -59987,69 +59631,17 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   function pode(){ const mb = $id('modal-back'); return !cena.hidden && cena.dataset.modo === 'home' && visivel && !document.hidden && performance.now() >= chegou && !parado() && !(mb && mb.classList.contains('on')); }
   let chegou = 0, tChegou = 0;   // ao entrar no Início, a tela nova é desenhada primeiro; a paisagem começa a andar meio segundo depois
   function pausa(){ const p = !pode(); if(cena.classList.contains('espera') !== p) cena.classList.toggle('espera', p); if(!p){ confere(); corda(); } }
-  // em segundo plano, devolve a memória dos desenhos: menos motivo para o Android encerrar o app
-  function solta(){ cvP.width = cvP.height = 0; if(cvU) cvU.width = cvU.height = 0; imgP = null; tex = null; kTex = kPano = kFolhas = kNuvem = ''; atras.textContent = ''; frente.textContent = ''; cena.querySelectorAll('.fixas').forEach(e => e.remove()); [...cena.querySelectorAll('.c-nuvens')].forEach(n => { n.textContent = ''; }); kVisto = ''; }
-  // RC 36.23: a montanha se ajusta ao espaço que sobra de verdade entre a marca e o cartão da Semana. Antes a posição era
-  // fixa: com nome comprido, letra maior ou outra largura de tela, o cartão cobria a base da trilha e as árvores.
-  function encaixa(){
-    const g = $id('home-greet-row'), m = $id('home-brand-row'); if(!g || !g.offsetHeight) return 0;
-    const t0 = cena.getBoundingClientRect().top, chao = Math.round(g.getBoundingClientRect().bottom - t0 + (parseFloat(getComputedStyle(g).marginBottom) || 0) + 10);
-    const teto = m && m.offsetHeight ? m.getBoundingClientRect().bottom - t0 + 4 : 60;
-    if(chao < 200) return 0;
-    const e = Math.max(.72, Math.min(1.16, (chao - 24 - teto) / 245)), pico = W*.655, k = Math.max(1, pico/(258*e), (W - pico)/(182*e)) + .01;   // 245 = ponta do mastro até o começo da trilha
-    const alt = chao + 74, v = (n, x) => cena.style.setProperty(n, x);
-    v('--ch', alt + 'px'); v('--e', e.toFixed(3)); v('--py', (chao - 24 - 223*e).toFixed(1) + 'px'); v('--px', (pico - 258*e).toFixed(1) + 'px'); v('--k', k.toFixed(3)); v('--vd', (440 - (W - (pico - 258*e))/e + 12).toFixed(1) + 'px'); v('--chao', (alt - chao) + 'px');
-    pinhos(); return alt;
-  }
-  // árvores de verdade na beira do cartão: cada uma balança sozinha, presa pelo pé, e o vento passa da esquerda para a direita
-  let kPinhos = 0;
-  function pinhos(){
-    if(kPinhos === W) return; kPinhos = W;
-    const P = [[-1,46],[5.5,31],[11,20],[50,18],[56,30],[62.5,24],[69,44],[76,33],[83,58],[90.5,40],[97.5,50]];
-    const V = P.map(([x, h], n) => { const l = h*.46, N = Math.round(4 + h/11); let d = 'M50 0', e = '';
-      for(let i = 1; i <= N; i++){ const y = 6 + 86*i/N, a = 7 + 41*i/N, j = ((n*7 + i*5) % 5) - 2; d += `L${50 + a + j} ${y}L${50 + a*.42} ${y - 3}`; e = `L${50 - a*.42} ${y - 3}L${50 - a + j} ${y}` + e; }
-      const lado = d; d += 'L54 93V100H46V93' + e + 'Z';
-      return `<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="left:${x}%;width:${l.toFixed(1)}px;height:${h}px;margin-left:${(-l/2).toFixed(1)}px"><path class="pn" d="${d}"/><path class="pl" d="${lado}L53 93L50 0Z"/></svg>`; });
-    q('.c-pinhos').innerHTML = [0, 1, 2].map(j => `<div style="--g:${[1.7, 2.3, 2][j]}deg">${V.filter((v, n) => n % 3 === j).join('')}</div>`).join('');
-  }
-  function mede(){ _topo = null;
-    W = cena.clientWidth || innerWidth; const largo = W > 600;
-    esc = largo ? 1.3   /* RC 36.21: em tela larga a montanha fica inteira, à direita (antes esticava com a tela e só aparecia o pico) */ : Math.max(.8, W/390);
-    const home = cena.dataset.modo === 'home', sr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mt-topo')) || 0;
-    const baixo = innerHeight < 500; document.documentElement.classList.toggle('cena-baixa', baixo);
-    const alt = home ? baixo ? 236 : (largo ? 440 : Math.round(350 + 100*Math.min(1.1, esc))) : 216;
-    const v = TELAS_CALMAS[(document.querySelector('.screen.active') || {}).id] || [0, 1];
-    const e2 = home ? esc : esc*v[1];
-    cena.style.setProperty('--ch', alt + 'px'); cena.style.setProperty('--e', e2.toFixed(3));
-    cena.style.setProperty('--px', (largo ? W - 440*e2 - Math.max(16, W*.06) : home ? -10*esc : v[0]*esc - 20).toFixed(1) + 'px');
-    cena.style.setProperty('--py', (home ? baixo ? 40 : (largo ? 64 : 92 + sr) : -6).toFixed(1) + 'px');
-    const cabe = home && !largo && !baixo && encaixa(alt); cena.classList.toggle('cabe', !!cabe);
-    H = cabe || alt;
-  }
-  let kVisto = '', kSem = ''; const pronta = {};   // RC 36.27: medidas de cada tela guardadas; voltar para uma aba já vista não mede nada de novo
+
+  let kVisto = '';
   function desenha(modo){
     const h = document.documentElement;
     if(modo === 'home' && cena.dataset.modo !== 'home'){ chegou = performance.now() + 550; clearTimeout(tChegou); tChegou = setTimeout(pausa, 570); }
     cena.dataset.modo = modo; cena.hidden = modo === 'sem'; h.classList.toggle('com-cena', modo === 'home');
     if(modo === 'sem'){ kVisto = ''; pausa(); return; }
-    const o = { tema:h.getAttribute('data-theme'), hora:_cenaHora(), clima:_cenaClima(), data:_cenaData(), epoca:epoca() };
-    E = decide(o);
-    const S = modo === 'home' ? semana() : { tot:0, f:0 }, ks = modo === 'home' ? S.tot + '/' + S.f : kSem, tela = (document.querySelector('.screen.active') || {}).id, k = modo + tela + E.k + innerWidth + 'x' + innerHeight + 'n' + nivel() + (parado() ? 'p' : 'm');
-    if(VALE) window.mtValeCena && window.mtValeCena(modo, E, parado(), leve());
-    if(k === kVisto && ks === kSem) return pausa();
-    const troca = k !== kVisto; kVisto = k; kSem = ks;
-    if(troca){
-      cena.dataset.mundo = E.mundo; cena.dataset.hora = E.hora; cena.dataset.epoca = E.epoca || '';
-      const c = { sol:E.sol, lua:E.lua, aurora:E.aurora, nv1:E.nuvens === 1, nv2:E.nuvens === 2, agua:E.chuva > 0, nevoado:E.nevoa, escuro:E.hora === 'noite', anda:!parado(), leve:leve() };
-      Object.keys(c).forEach(n => cena.classList.toggle(n, !!c[n])); if(E.aurora && !VALE) auroras();
-      const src = './cena/monte-' + MONTE[E.mundo] + '.webp'; if(!VALE && monte.getAttribute('src') !== src) monte.src = src;
-      try{ q('.c-ano').textContent = E.epoca === 'anonovo' ? (typeof anoDaVirada === 'function' ? anoDaVirada() : '') : ''; }catch(e){}
-      const g = modo === 'home' ? ($id('home-greet-row') || {}).offsetHeight : 0, m = pronta[k];
-      if(m && m.g === g){ cena.style.cssText = m.css; W = m.W; H = m.H; esc = m.esc; _topo = null; cena.classList.toggle('cabe', m.cabe); } else { mede(); pronta[k] = { css:cena.style.cssText, W, H, esc, g, cabe:cena.classList.contains('cabe') }; }
-    }
-    E.completa = S.tot > 0 && S.f >= S.tot; if(VALE) return pausa();
-    if(modo === 'home'){ folhas(); nuvens(); pano(); }
-    if(modo === 'home' && (troca || !q('.c-trilha').firstChild || ks !== q('.c-trilha').dataset.k)){ q('.c-trilha').innerHTML = trilhaSvg(E, S); q('.c-trilha').dataset.k = ks; const v = q('.c-solto .c-onda'), o = q('.c-trilha .c-onda'); if(v) v.remove(); if(o) q('.c-solto').appendChild(o); }
+    E = decide({ tema:h.getAttribute('data-theme'), hora:_cenaHora(), clima:_cenaClima(), data:_cenaData(), epoca:epoca() });
+    const k = [modo, E.k, nivel(), parado()].join('|');
+    if(window.mtValeCena) window.mtValeCena(modo, E, parado(), leve());
+    if(k !== kVisto){ kVisto = k; cena.dataset.mundo = E.mundo; cena.dataset.hora = E.hora; cena.dataset.epoca = E.epoca || ''; cena.classList.toggle('anda', !parado()); cena.classList.toggle('leve', leve()); }
     pausa();
   }
   function atualiza(){
@@ -60058,19 +59650,19 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
       document.body.classList.toggle('no-deco', !liga);
       if(!liga || !id) return desenha('sem');
       if(id === 'scr-home'){ const c = $id('home-hero'); return desenha(c && !c.classList.contains('hidden') ? 'sem' : 'home'); }   // capa do mural: a foto é o topo
-      desenha(TELAS_CALMAS[id] ? 'calma' : 'sem');
+      desenha(TELAS_CALMAS.has(id) ? 'calma' : 'sem');
     }catch(e){ console.log('cenário:', e); }
   }
   window.updateDeco = atualiza; try{ updateDeco = atualiza; }catch(e){}
   window.mt3615Cena = { atualiza, estado:() => E, nivel, placa:nomePlaca, modesta:n => PLACA_MODESTA.test(n), rebaixa, corda, anda:() => !cena.classList.contains('espera') && cena.classList.contains('anda'), leve, julga, movimento(v){ if(v === undefined) return escolha(); try{ v === 'auto' ? localStorage.removeItem('mt_cena_mov') : localStorage.setItem('mt_cena_mov', v); ['mt_cena_29', 'mt_cena_27', 'mt_cena_nivel'].forEach(k => localStorage.removeItem(k)); }catch(e){} kVisto = ''; atualiza(); } };
-  // o topo mudou de tamanho (frase do dia, clima, letra do aparelho): a montanha acompanha
-  try{ let hAnt = 0; const g = $id('home-greet-row'); if(g && window.ResizeObserver) new ResizeObserver(() => { const h = g.offsetHeight; if(!h || h === hAnt) return; hAnt = h; if(cena.dataset.modo === 'home' && !cena.hidden){ if(VALE) return window.mtValeCena && window.mtValeCena('mede'); mede(); folhas(); pronta[kVisto] = { css:cena.style.cssText, W, H, esc, g:h, cabe:cena.classList.contains('cabe') }; } }).observe(g); }catch(e){}
+  // o topo mudou de tamanho (frase do dia, clima, letra do aparelho): a paisagem acompanha
+  try{ let hAnt = 0; const g = $id('home-greet-row'); if(g && window.ResizeObserver) new ResizeObserver(() => { const h = g.offsetHeight; if(!h || h === hAnt) return; hAnt = h; if(cena.dataset.modo === 'home' && !cena.hidden){ if(window.mtValeCena) window.mtValeCena('mede'); } }).observe(g); }catch(e){}
   try{ [...document.querySelectorAll('.screen')].forEach(s => new MutationObserver(atualiza).observe(s, { attributes:true, attributeFilter:['class'] })); }catch(e){}
   try{ new MutationObserver(atualiza).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] }); }catch(e){}
   try{ const mb = $id('modal-back'); if(mb) new MutationObserver(pausa).observe(mb, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ const hh = $id('home-hero'); if(hh) new MutationObserver(atualiza).observe(hh, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ new IntersectionObserver(es => { visivel = es[es.length-1].isIntersecting; pausa(); }).observe(cena); }catch(e){}
-  document.addEventListener('visibilitychange', () => { pausa(); if(document.hidden && !VALE) solta(); });
+  document.addEventListener('visibilitychange', () => { pausa(); });
   // a hora virou com o app aberto (ou ele voltou do fundo): o céu muda junto
   setInterval(() => { if(document.visibilityState === 'visible') atualiza(); }, 60000);
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') atualiza(); });
@@ -60426,7 +60018,7 @@ html.tema-claro .tbadge.dim{filter:grayscale(.72);opacity:.55}
 .ev-art{right:4px;top:6px;width:128px;height:128px;opacity:1}
 .ev-art .tb-med{filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
 .jan-topo.sem-titulo ~ * button[onclick*="openTrophiesKeepScroll"][aria-label="Fechar"]{visibility:hidden}
-html.tema-claro .mt36r-fat li b{color:#a8480f}html.tema-claro .mt36r-fat li.pos b,html.tema-claro .mt36r-fat li.pos span::before{color:#0c7a58}
+html.tema-claro .mt36r-fat li b{color:#a8480f}html.tema-claro .mt36r-fat li.pos b,html.tema-claro .mt36r-fat li.pos span::before{color:#1f7049}
 .cq-rar + .cq-med{margin-top:14px}
 .mt357e-hist .md-p{text-align:left;font-weight:500}
 .tx-item .exi-mini{width:60px;height:60px;border-radius:14px;margin-right:12px}
@@ -60569,7 +60161,7 @@ svg text[fill="#e2e8f0"]{fill:var(--text-strong)}
 })();
 // RC 36.19 — fim da Etapa D e Etapa E.
 //  • Meta Assistente com identidade própria (os dois picos), cartões com ícone, atalhos ilustrados e conversa redesenhada.
-//  • Cartão de compartilhar com os cenários do app (Noite, Cume, Dia, Meu tema, Natal, Ano Novo) e a marca nova.
+//  • Cartão de compartilhar com os cenários do app (Noite, Entardecer, Dia, Meu tema, Natal, Ano Novo) e a marca nova.
 //  • Configurações e Acesso rápido com ícones na cor do tema.
 // Só aparência: regras, permissões, confirmações, Desfazer e envio para a IA continuam os mesmos.
 (function(){
@@ -60594,41 +60186,32 @@ svg text[fill="#e2e8f0"]{fill:var(--text-strong)}
   if(typeof mtGancho === 'function'){ mtGancho('renderProfile', { depois(){ atalhos(); setTimeout(atalhos, 80); } }); mtGancho('goTab', { depois(t){ if(t === 'profile'){ atalhos(); setTimeout(atalhos, 120); } } }); }
 
   // ---------- cartão de compartilhar ----------
-  const CENA = { escuro:'noite', cume:'cume', claro:'dia', natal:'neve', anonovo:'noite' }, DO_TEMA = { zepp:'escuro', ardosia:'cume', areia:'claro', natal:'natal', anonovo:'anonovo' };
-  const CEU = { escuro:['#04111c', '#0a2f3c', '#1b6a66'], cume:['#14304a', '#56646e', '#e09a60'], claro:['#2f8be0', '#7cc0f2', '#e2f3fb'], natal:['#081238', '#1a3a78', '#5880bc'], anonovo:['#070a28', '#18235e', '#3d5a9a'] };
-  const MATA = { escuro:['#0f3a40', '#06181f'], cume:['#3a3a40', '#141a24'], claro:['#6fa98c', '#cfe3d8'], natal:['#3c5a8f', '#0a1a35'], anonovo:['#27356e', '#0b0f2c'] };
-  const FIM = { escuro:'6,20,27', cume:'20,24,33', claro:'246,250,248', natal:'9,22,48', anonovo:'10,13,42' };
+  const CENA = { escuro:'noite', tarde:'tarde', claro:'dia', natal:'natal', anonovo:'ano' }, DO_TEMA = { zepp:'escuro', ardosia:'tarde', areia:'claro', natal:'natal', anonovo:'anonovo' };
+  const FIM = { escuro:'10,20,32', tarde:'42,26,16', claro:'247,250,249', natal:'10,20,38', anonovo:'11,18,38' };
   const real = e => e === 'tema' ? (DO_TEMA[document.documentElement.getAttribute('data-theme')] || 'escuro') : e;
-  const img = {}; const pega = n => img[n] || (img[n] = new Promise(r => { const i = new Image(); i.onload = () => { img['_' + n] = i; r(i); }; i.onerror = () => { delete img[n]; r(null); }; i.src = './cena/' + n + '.webp'; }));
-  const tinge = (i, cor) => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = cor; g.fillRect(0, 0, c.width, c.height); return c; };
+  const img = {}; const pega = n => img[n] || (img[n] = new Promise(r => { const i = new Image(); i.onload = () => { img['_' + n] = i; r(i); }; i.onerror = () => { delete img[n]; r(null); }; i.src = './cena/vale-cartao-' + n + '.webp'; }));
   function cenario(x, W, H, est){
-    const e = CEU[est] ? est : 'escuro', r = H/W, claro = e === 'claro'; x.save();
-    let g = x.createLinearGradient(0, 0, 0, H*.62); CEU[e].forEach((c, i) => g.addColorStop(i/2, c)); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    const luz = (cx, cy, R, c, a) => { const q = x.createRadialGradient(cx, cy, 0, cx, cy, R); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); x.fillStyle = q; x.fillRect(0, 0, W, H); };
-    if(e === 'cume') luz(W*.80, H*.36, W*.62, '255,214,140', .85); else if(claro) luz(W*.90, H*.27, W*.42, '255,246,214', .55); else if(e === 'escuro') luz(W*.22, H*.16, W*.75, '63,227,164', .20);
-    if(!claro && e !== 'cume'){ let s = 77; const a = () => (s = s*16807 % 2147483647)/2147483647; for(let i = 0; i < 90; i++){ x.fillStyle = `rgba(255,255,255,${.25 + a()*.6})`; x.beginPath(); x.arc(a()*W, a()*H*.42, W*(.0008 + a()*.0016), 0, 7); x.fill(); } }
-    const m = img['_monte-' + CENA[e]], L = W*(r > 1.5 ? 1.62 : 1.34), A = L*760/936, y0 = r > 1.5 ? H*.115 : r > 1.1 ? H*.09 : H*.06;
-    if(m){ if(e === 'anonovo') x.filter = 'hue-rotate(28deg) saturate(.75)'; x.drawImage(m, W*.60 - L*.62, y0, L, A); x.filter = 'none'; }
-    const base = y0 + A*.80; ['mata-longe', 'mata-perto'].forEach((n, i) => { const f = img['_' + n]; if(!f) return; const l = W*1.5, h = l*330/1100; x.drawImage(tinge(f, MATA[e][i]), i ? -W*.32 : -W*.1, base - h*(i ? .50 : .74), l, h); if(i){ x.fillStyle = MATA[e][1]; x.fillRect(0, base + h*.48, W, H); } });
-    if(e === 'natal'){ let s = 2412; const a = () => (s = s*16807 % 2147483647)/2147483647; for(let i = 0; i < 120; i++){ x.fillStyle = `rgba(255,255,255,${.3 + a()*.6})`; x.beginPath(); x.arc(a()*W, a()*H*.7, W*(.001 + a()*.0034), 0, 7); x.fill(); } for(let i = 0; i < 26; i++) luz(a()*W, base - W*.02 + a()*W*.10, W*.022, '255,206,120', .55); }
+    const e = CENA[est] ? est : 'escuro', r = H/W, claro = e === 'claro', c = FIM[e], m = img['_' + CENA[e]]; x.save();
+    x.fillStyle = `rgb(${c})`; x.fillRect(0, 0, W, H);
+    if(m){ const L = W*(r > 1.5 ? 1.18 : 1), A = L*m.height/m.width; x.drawImage(m, (W - L)*.5, r > 1.1 ? 0 : -W*.10, L, A); }
     // o pé do cartão fica liso para os números continuarem legíveis
-    const i0 = r > 1.5 ? .36 : r > 1.1 ? .20 : .10, i1 = r > 1.5 ? .60 : r > 1.1 ? .50 : .42; g = x.createLinearGradient(0, H*i0, 0, H); const c = FIM[e];
-    g.addColorStop(0, `rgba(${c},0)`); g.addColorStop((i1 - i0)/(1 - i0)*.55, `rgba(${c},${claro ? .62 : .50})`); g.addColorStop((i1 - i0)/(1 - i0), `rgba(${c},${claro ? .93 : .88})`); g.addColorStop(1, `rgba(${c},.98)`); x.fillStyle = g; x.fillRect(0, H*i0, W, H);
-    g = x.createLinearGradient(0, 0, 0, W*.24); g.addColorStop(0, claro ? 'rgba(10,50,100,.38)' : 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, W*.24);
+    const i0 = r > 1.5 ? .36 : r > 1.1 ? .20 : .10, i1 = r > 1.5 ? .60 : r > 1.1 ? .50 : .42; let g = x.createLinearGradient(0, H*i0, 0, H);
+    g.addColorStop(0, `rgba(${c},0)`); g.addColorStop((i1 - i0)/(1 - i0)*.55, `rgba(${c},${claro ? .70 : .55})`); g.addColorStop((i1 - i0)/(1 - i0), `rgba(${c},${claro ? .95 : .90})`); const fimImg = m ? Math.min(1, (W*(r > 1.5 ? 1.18 : 1)*m.height/m.width - (r > 1.1 ? 0 : W*.10))/H) : 1; g.addColorStop(Math.max(.01, (fimImg - i0)/(1 - i0)), `rgba(${c},1)`); x.fillStyle = g; x.fillRect(0, H*i0, W, H);
+    g = x.createLinearGradient(0, 0, 0, W*.24); g.addColorStop(0, claro ? 'rgba(10,50,90,.46)' : 'rgba(0,0,0,.40)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, W*.24);
     x.restore();
   }
-  window.mt3619Fundo = (x, W, H, est) => { const e = real(est); if(CEU[est] || est === 'tema') cenario(x, W, H, e); };
+  window.mt3619Fundo = (x, W, H, est) => { const e = real(est); if(CENA[est] || est === 'tema') cenario(x, W, H, e); };
   window.mt3619Marca = (x, px, py, l, cor) => { const e = l/30; x.save(); x.translate(px, py + (l*.8 - 24*e)/2); x.scale(e, e); x.strokeStyle = cor; x.lineWidth = 3.2; x.lineJoin = x.lineCap = 'round'; x.beginPath(); x.moveTo(2, 21); x.lineTo(10, 8); x.lineTo(15, 15); x.lineTo(20, 3); x.lineTo(28, 21); x.stroke(); x.restore(); };
   const palAntes = window._mtsPaleta;
   if(typeof palAntes === 'function') window._mtsPaleta = function(est, d, foto){
-    const P = palAntes.call(this, est === 'cume' ? 'escuro' : est, d, foto); if(foto || est === 'mapa') return P; P.cab = '#ffffff';
-    if(real(est) === 'claro'){ P.txt = '#0b211b'; P.dim = 'rgba(11,33,27,.74)'; P.linha = 'rgba(11,33,27,.16)'; P.painel = 'rgba(255,255,255,.72)'; P.acc = est === 'tema' ? '#0c7a58' : _mtsEscurece((d && d.cor) || MTS_COR[d && d.tipo] || '#ff7a3d', .48); }
+    const P = palAntes.call(this, est === 'tarde' ? 'escuro' : est, d, foto); if(foto || est === 'mapa') return P; P.cab = '#ffffff';
+    if(real(est) === 'claro'){ P.txt = '#0b211b'; P.dim = 'rgba(11,33,27,.74)'; P.linha = 'rgba(11,33,27,.16)'; P.painel = 'rgba(255,255,255,.72)'; P.acc = est === 'tema' ? '#8a4d00' : _mtsEscurece((d && d.cor) || MTS_COR[d && d.tipo] || '#ff7a3d', .48); }
     else { P.txt = '#ffffff'; P.dim = 'rgba(255,255,255,.80)'; P.linha = 'rgba(255,255,255,.20)'; P.painel = 'rgba(8,16,26,.58)'; }
     return P; };
   ['_mtsFundoNatal', '_mtsFundoAnoNovo'].forEach((f, i) => { if(typeof window[f] === 'function') window[f] = (x, W, H) => cenario(x, W, H, i ? 'anonovo' : 'natal'); });
   const desAntes = window.mtsDesenhar;
   if(typeof desAntes === 'function') window.mtsDesenhar = async function(cv, d, o){ const q = o || MTS;
-    if(!q.foto){ const e = real(q.estilo); await Promise.all([pega('monte-' + (CENA[e] || 'noite')), pega('mata-longe'), pega('mata-perto')]); }
+    if(!q.foto){ const e = real(q.estilo); await pega(CENA[e] || 'noite'); }
     return desAntes.apply(this, arguments); };
 
   // ---------- estilos ----------
@@ -60640,13 +60223,9 @@ svg text[fill="#e2e8f0"]{fill:var(--text-strong)}
 .mt3619-av.g{width:72px;height:72px;border-radius:24px;margin:0 auto 14px}.mt3619-av.g::before{inset:18px 14px}
 .jan-topo .mt36-central-cab,.mt36-central-cab{margin:0}.mt36-central-cab h3{margin:0}
 .mt36-central-cab small{color:var(--text-dim)}
-.mt3619-oi{position:relative;overflow:hidden;border-radius:20px;margin-bottom:12px;min-height:128px;display:flex;align-items:flex-end;padding:16px;background:linear-gradient(180deg,#04111c,#0a2f3c 60%,#1b6a66);isolation:isolate}
-.mt3619-oi::before{content:'';position:absolute;z-index:-1;right:-34px;top:2px;width:264px;height:215px;background:url(./cena/monte-noite.webp) center/contain no-repeat}
-.mt3619-oi::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(4,14,22,.86) 0,rgba(4,14,22,.62) 58%,rgba(4,14,22,.10) 100%)}
-html[data-theme="ardosia"] .mt3619-oi{background:linear-gradient(180deg,#14304a,#56646e 55%,#d48f56)}html[data-theme="ardosia"] .mt3619-oi::before{background-image:url(./cena/monte-cume.webp)}
-html[data-theme="areia"] .mt3619-oi{background:linear-gradient(180deg,#2f8be0,#7cc0f2)}html[data-theme="areia"] .mt3619-oi::before{background-image:url(./cena/monte-dia.webp)}
-html[data-theme="areia"] .mt3619-oi::after{background:linear-gradient(90deg,rgba(8,46,92,.88) 0,rgba(8,46,92,.66) 58%,rgba(8,46,92,.08) 100%)}
-html[data-theme="natal"] .mt3619-oi{background:linear-gradient(180deg,#081238,#1a3a78 60%,#5880bc)}html[data-theme="natal"] .mt3619-oi::before{background-image:url(./cena/monte-neve.webp)}
+.mt3619-oi{position:relative;overflow:hidden;border-radius:22px;margin-bottom:12px;min-height:128px;display:flex;align-items:flex-end;padding:16px;background:#13253a url('./cena/vale-faixa-noite.webp') 100% 55%/cover no-repeat;isolation:isolate}
+.mt3619-oi::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(6,18,30,.86) 0,rgba(6,18,30,.6) 58%,rgba(6,18,30,.1) 100%)}
+html[data-theme="ardosia"] .mt3619-oi{background-image:url('./cena/vale-faixa-tarde.webp')}html[data-theme="areia"] .mt3619-oi{background-image:url('./cena/vale-faixa-dia.webp')}html[data-theme="natal"] .mt3619-oi{background-image:url('./cena/vale-faixa-natal.webp')}
 .mt3619-oi .mt36-a-resumo{margin:0;max-width:88%;color:rgba(255,255,255,.94);font-size:14px;line-height:1.45}.mt3619-oi .mt36-a-resumo b{display:block;font-size:20px;line-height:1.2;color:#fff;margin-bottom:4px}
 .mt36-a-card,.mt36-a-card[class*="t-"]{border:1px solid var(--border);border-radius:20px;padding:14px 16px}
 .mt3619-cab{display:flex;align-items:center;gap:12px}.mt3619-ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--tint-primary);color:var(--primary)}
@@ -60682,7 +60261,7 @@ html[data-theme="natal"] .mt3619-oi{background:linear-gradient(180deg,#081238,#1
 .mt3619-at{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;margin-bottom:8px;background:var(--tint-primary);color:var(--primary)}
 .mt355-atalho.perigo .mt3619-at{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
 `; document.head.appendChild(s);
-  window.mt3619 = { cenario, atalhos, carrega: est => Promise.all([pega('monte-' + (CENA[real(est)] || 'noite')), pega('mata-longe'), pega('mata-perto')]) };
+  window.mt3619 = { cenario, atalhos, carrega: est => pega(CENA[real(est)] || 'noite') };
 })();
 // =====================================================================
 // RC 36.20 — INSTALAÇÃO E USO SEM INTERNET (Configurações › Ajuda e sobre)
@@ -60822,7 +60401,7 @@ html[data-theme="natal"] .mt3619-oi{background:linear-gradient(180deg,#081238,#1
     const [W, H] = FMT[o.fmt], x = cv.getContext('2d'), F = 'Archivo, system-ui, sans-serif'; cv.width = W; cv.height = H;
     try{ await window.mt3619.carrega('tema'); await document.fonts.load('800 40px Archivo'); }catch(e){}
     let P = { txt:'#fff', dim:'rgba(255,255,255,.8)', linha:'rgba(255,255,255,.2)' };
-    try{ window.mt3619Fundo(x, W, H, 'tema'); P = Object.assign(P, _mtsPaleta('tema', { tipo:'semana' }, null)); }catch(e){ x.fillStyle = '#081a1e'; x.fillRect(0, 0, W, H); }
+    try{ window.mt3619Fundo(x, W, H, 'tema'); P = Object.assign(P, _mtsPaleta('tema', { tipo:'semana' }, null)); }catch(e){ x.fillStyle = '#0a1420'; x.fillRect(0, 0, W, H); }
     x.textBaseline = 'alphabetic'; try{ window.mt3619Marca(x, 60, 62, 76, '#fff'); }catch(e){}
     x.fillStyle = '#fff'; x.font = `800 27px ${F}`; try{ x.letterSpacing = '5px'; }catch(e){} x.fillText('METATREINO', 156, 103); try{ x.letterSpacing = '0px'; }catch(e){}
     const M = 48, G = 20, w = (W - 2*M - G)/2, y = o.fmt === 'story' ? 510 : 168, h = o.fmt === 'story' ? 1090 : o.fmt === 'feed' ? 890 : 650;
@@ -60830,8 +60409,8 @@ html[data-theme="natal"] .mt3619-oi{background:linear-gradient(180deg,#081238,#1
       const px = M + i*(w + G), k = Math.max(w/im.width, h/im.height), iw = im.width*k, ih = im.height*k;
       x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 40; x.shadowOffsetY = 14; x.fillStyle = '#10181c'; x.beginPath(); x.roundRect(px, y, w, h, 36); x.fill(); x.restore();
       x.save(); x.beginPath(); x.roundRect(px, y, w, h, 36); x.clip(); x.drawImage(im, px + (w - iw)/2, y + (h - ih)/2, iw, ih); x.restore();
-      x.font = `800 26px ${F}`; const lw = x.measureText(rot).width + 44; x.fillStyle = i ? (P.acc || '#3fe3a4') : 'rgba(8,16,22,.78)'; x.beginPath(); x.roundRect(px + 20, y + 20, lw, 54, 27); x.fill();
-      x.fillStyle = i ? (/^#0c7a58/i.test(P.acc || '') ? '#fff' : '#04130d') : '#fff'; x.fillText(rot, px + 42, y + 57);
+      x.font = `800 26px ${F}`; const lw = x.measureText(rot).width + 44; x.fillStyle = i ? (P.acc || '#f3a22c') : 'rgba(8,16,22,.78)'; x.beginPath(); x.roundRect(px + 20, y + 20, lw, 54, 27); x.fill();
+      x.fillStyle = i ? (/^#8a4d00/i.test(P.acc || '') ? '#fff' : '#1d1303') : '#fff'; x.fillText(rot, px + 42, y + 57);
       let ty = y + h + 58; x.fillStyle = P.txt;
       if(o.datas){ x.font = `800 38px ${F}`; x.fillText(fotoDataTxt(f.data, true), px + 6, ty); ty += 48; }
       if(o.peso && f.peso){ x.fillStyle = o.datas ? P.dim : P.txt; x.font = `${o.datas ? 500 : 800} ${o.datas ? 34 : 38}px ${F}`; x.fillText(pesoTxt(f.peso), px + 6, ty); }
@@ -60877,23 +60456,22 @@ html[data-theme="natal"] .mt3619-oi{background:linear-gradient(180deg,#081238,#1
   document.head.appendChild(s);
 })();
 // =====================================================================
-// RC 36.21 — ENTRADA (login) com o mesmo cenário da abertura, no celular e no computador. Só aparência: o login não muda.
+// RC 36.21 — ENTRADA (login) com a paisagem do app, no celular e no computador. Só aparência: o login não muda.
 // Computador: Início em duas colunas cheias e Treinos em uma coluna centralizada (a lateral ficava vazia).
 // =====================================================================
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined' || !document.getElementById) return;
   const t = document.getElementById('scr-auth'); if(!t || !t.querySelector('.auth-hero')) return;
   const cena = document.createElement('div'); cena.className = 'ent-cena'; cena.setAttribute('aria-hidden', 'true');
-  cena.innerHTML = '<div class="abx"><i class="abx-luz"></i><i class="abx-est"></i><i class="abx-monte"></i><i class="abx-ma"></i><i class="abx-ma p"></i></div>'; t.prepend(cena);
+  cena.innerHTML = '<i></i>'; t.prepend(cena);
   const l = t.querySelector('.auth-logo'); if(l){ l.removeAttribute('style'); l.innerHTML = '<svg viewBox="0 0 30 24" role="img" aria-label="MetaTreino"><path d="M2 21 10 8l5 7 5-12 8 18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/></svg>'; }
   const s = document.createElement('style'); s.id = 'mt3621h-css'; s.textContent = `
 #scr-auth.active{position:relative;min-height:100dvh}
-.ent-cena{position:absolute;inset:0 0 auto;height:380px;overflow:hidden;z-index:0}
-.ent-cena .abx i{animation:none!important}
-.ent-cena .abx-monte{width:470px;margin-left:-270px;bottom:-46%}
+.ent-cena{position:absolute;inset:0 0 auto;height:392px;overflow:hidden;z-index:0;background:#182441}
+.ent-cena i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,34,.5),rgba(8,20,34,.12) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-noite.webp') 50% 72%/cover no-repeat}
+html[data-theme="areia"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,40,66,.5),rgba(8,40,66,.1) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-dia.webp')}html[data-theme="ardosia"] .ent-cena i{background-image:linear-gradient(180deg,rgba(40,24,14,.5),rgba(40,24,14,.1) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-tarde.webp')}html[data-theme="natal"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,20,34,.5),rgba(8,20,34,.12) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-natal.webp')}
+html[data-foco] .ent-cena i{filter:grayscale(.88) brightness(.7)}
 body:has(#scr-auth.active) #mt-cena{display:none!important}
-.ent-cena .abx-ma,.ent-cena .abx-ma.p{left:-4%;width:108%;aspect-ratio:auto;height:96px;bottom:26px;-webkit-mask-size:auto 100%;mask-size:auto 100%;-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x}
-.ent-cena .abx-ma.p{height:104px;bottom:-14px;background:var(--bg)}
 #scr-auth .auth-wrap{position:relative;z-index:1;justify-content:flex-start;padding-top:calc(44px + env(safe-area-inset-top,0px))}
 #scr-auth .auth-hero{margin:0 0 172px;color:#fff}
 #scr-auth .auth-logo{width:68px;height:54px;flex-basis:54px;aspect-ratio:auto;margin:0 auto 14px;background:none!important;border-radius:0;box-shadow:none!important;color:#fff;filter:drop-shadow(0 3px 14px rgba(0,0,0,.35))}#scr-auth .auth-logo svg{width:100%;height:100%;overflow:visible}
@@ -60902,13 +60480,10 @@ body:has(#scr-auth.active) #mt-cena{display:none!important}
 #scr-auth .auth-restoring{color:#fff}
 #scr-auth .auth-google-sub{font-size:14px;color:var(--text-dim);margin:8px 0 6px}#scr-auth .auth-teste{font-size:14px;padding:12px 14px}
 #scr-auth #auth-toggle-lbl,#scr-auth #auth-forgot{font-size:14.5px}#scr-auth #auth-form .btn-ghost{min-height:46px;padding:8px 14px!important}
-@media (max-height:500px){.ent-cena{height:230px}html:not(.mt-desk) .ent-cena .abx-monte{width:320px;margin-left:120px;bottom:-24%}#scr-auth .auth-hero{margin-bottom:70px}}
+@media (max-height:500px){.ent-cena{height:230px}#scr-auth .auth-hero{margin-bottom:70px}}
 html.mt-desk .ent-cena{height:auto;bottom:0;right:min(46%,620px)}
-html.mt-desk .ent-cena .abx-monte{width:min(92vh,92%);margin-left:calc(min(92vh,92%)*-.55);bottom:0;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 20%,#000 84%,transparent);mask-image:linear-gradient(90deg,transparent 0,#000 20%,#000 84%,transparent)}
-html.mt-desk .ent-cena .abx-ma{height:21vh;bottom:4vh}html.mt-desk .ent-cena .abx-ma.p{height:22vh;bottom:-3vh;background:var(--m2)}
 html.mt-desk #scr-auth .auth-wrap{max-width:none;min-height:100vh;margin:0;padding:40px 0;grid-template-columns:minmax(0,1fr) min(46%,620px);column-gap:0;align-content:center}
 html.mt-desk #scr-auth .auth-wrap>*{width:400px;max-width:calc(100% - 64px);justify-self:center}
-html.mt-desk .ent-cena .abx::after{content:'';position:absolute;inset:auto 0 0;height:2.4vh;background:var(--m2)}
 html.mt-desk #scr-auth .auth-wrap>.auth-hero{grid-column:auto;grid-row:auto;justify-self:start;align-self:start;width:auto;max-width:480px;position:absolute;left:56px;top:52px;padding:0;margin:0;background:none!important;border:0!important;box-shadow:none!important}
 html.mt-desk #scr-auth .auth-hero .auth-logo{width:76px;height:60px;margin:0 0 16px}html.mt-desk #scr-auth .auth-hero h1{font-size:30px}html.mt-desk #scr-auth .auth-hero>p{font-size:19px}
 html.mt-desk #scr-auth .auth-desk{display:none}
@@ -60970,15 +60545,15 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   if(typeof document === 'undefined' || document.getElementById('rc3623-mf-css')) return;
   const css = document.createElement('style'); css.id = 'rc3623-mf-css';
   css.textContent = `
-.mf-forma{fill:url(#mf-metal);stroke:var(--primary);stroke-width:1.1;filter:drop-shadow(0 5px 7px rgba(0,0,0,.34));transition:none}
-.mf-m1{stop-color:color-mix(in srgb,var(--primary) 46%,#fff)}.mf-m2{stop-color:var(--primary)}.mf-m3{stop-color:color-mix(in srgb,var(--primary) 52%,#0b1118)}.mf-m4{stop-color:color-mix(in srgb,var(--primary) 78%,#fff)}
+.mf-forma{fill:url(#mf-metal);stroke:var(--cheio,var(--primary));stroke-width:1.1;filter:drop-shadow(0 5px 7px rgba(0,0,0,.34));transition:none}
+.mf-m1{stop-color:color-mix(in srgb,var(--cheio,var(--primary)) 46%,#fff)}.mf-m2{stop-color:var(--cheio,var(--primary))}.mf-m3{stop-color:color-mix(in srgb,var(--cheio,var(--primary)) 52%,#0b1118)}.mf-m4{stop-color:color-mix(in srgb,var(--cheio,var(--primary)) 78%,#fff)}
 .mf-luz{fill:none;stroke:url(#mf-brilho);stroke-width:1.5;stroke-linejoin:round;transform:translate(.9px,1.1px) scale(.982)}
 .mf-det .d{stroke:#0b1118;stroke-opacity:.72;transition:stroke-dashoffset .5s ease,opacity .2s ease;opacity:0}
 .mf-det .d.fino{stroke-opacity:.5}
 .mf-det.on .d{opacity:1}
 .mf-det .f{fill:#0b1118;transition:opacity .22s ease}.mf-det.on .f{opacity:.1}
 .mf-det .f.forte{fill:#0b1118;fill-opacity:1}.mf-det.on .f.forte{opacity:.72}
-.mf-det .fu{transition:opacity .22s ease;stroke:color-mix(in srgb,var(--primary) 45%,#0b1118);stroke-width:1}
+.mf-det .fu{transition:opacity .22s ease;stroke:color-mix(in srgb,var(--cheio,var(--primary)) 45%,#0b1118);stroke-width:1}
 .mf-det .mf-tx{fill:#0b1118;fill-opacity:.8;transition:opacity .2s ease}
 .mf-det .mf-pont,.mf-det .mf-centro{transition:opacity .2s ease}
 .mf-pronto .mf-forma{fill:url(#mf-metal)}
@@ -61241,7 +60816,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   document.head.appendChild(css);
 })();
 // =====================================================================
-// RC 36.23 — tema Automático: Dia enquanto há sol, Noite depois que escurece
+// RC 36.23 — tema Automático: Dia, Entardecer e Noite conforme a hora
 // ---------------------------------------------------------------------
 // A PAISAGEM já segue a hora em todos os temas (parte rc3615-b). Aqui é a cor do app inteiro, só para quem escolher "Automático".
 // Vale por aparelho (localStorage mt_tema_auto). Escolher qualquer outro tema desliga. O index.html lê a mesma chave antes do
@@ -61250,23 +60825,26 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined') return;
   const ligado = () => { try{ return localStorage.getItem('mt_tema_auto') === '1'; }catch(e){ return false; } };
-  let daHora = () => (typeof _cenaHora === 'function' ? _cenaHora() : 'dia') === 'noite' ? 'zepp' : 'areia';
+  const daHora = () => { const h = typeof _cenaHora === 'function' ? _cenaHora() : 'dia'; return h === 'noite' ? 'zepp' : h === 'tarde' ? 'ardosia' : 'areia'; };
+  // O app novo abre no Automático. Se a pessoa entra numa conta que já tinha um tema escolhido, o tema dela vale.
+  function conta(){ try{ if(localStorage.getItem('mt_tema_auto_ini') !== '1') return; localStorage.removeItem('mt_tema_auto_ini'); const e = JSON.parse(localStorage.getItem('mt_tema_escolha') || 'null'), t = state && state.user && state.user.profile && state.user.profile.quiz_done && state.prefs && state.prefs.tema; if(t && THEMES[t] && !(e && e.auto)){ localStorage.removeItem('mt_tema_auto'); setTheme(t); } }catch(e){} }
   let trocando = false;
   function aplica(){
-    if(!ligado() || trocando) return; const t = daHora(); if(document.documentElement.getAttribute('data-theme') === t && currentTheme() === t) return;
+    if(!ligado() || trocando) return; try{ const s = typeof temporadaAtual === 'function' && temporadaAtual(); if(s && currentTheme() === s) return; }catch(e){}   // Natal e Ano Novo: o tema da temporada fica até o fim dela
+    const t = daHora(); if(document.documentElement.getAttribute('data-theme') === t && currentTheme() === t) return;
     trocando = true; try{ setTheme(t); }catch(e){ console.log('tema automático:', e); } finally { trocando = false; }
   }
-  window.mt3623TemaAuto = { ligado, daHora:() => daHora(), aplica, definir(f){ daHora = f; aplica(); } };
+  window.mt3623TemaAuto = { ligado, daHora, aplica };
   const escolhe = window.mt354EscolherTema;
   window.mt354EscolherTema = function(k){
-    try{ k === 'auto' ? localStorage.setItem('mt_tema_auto', '1') : localStorage.removeItem('mt_tema_auto'); }catch(e){}
+    try{ k === 'auto' ? localStorage.setItem('mt_tema_auto', '1') : localStorage.removeItem('mt_tema_auto'); localStorage.removeItem('mt_tema_auto_ini'); }catch(e){}
     const r = escolhe.call(this, k === 'auto' ? daHora() : k); marca(document); return r;
   };
   function marca(raiz){
     raiz.querySelectorAll('.mt354-temas').forEach(g => {
       let b = g.querySelector('[data-k="auto"]');
       if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'mt354-tema'; b.dataset.k = 'auto'; b.setAttribute('onclick', "mt354EscolherTema('auto')");
-        b.innerHTML = '<span class="mt354-tema-prev"><i style="background:#0c7a58"></i><i style="background:#fff"></i><i style="background:#3fe3a4"></i></span><b>Automático</b><small>Dia com sol, Noite depois que escurece</small>'; g.prepend(b); }
+        b.innerHTML = '<span class="mt354-tema-prev"></span><b>Automático</b><small>Dia, Entardecer e Noite, conforme a hora</small>'; g.prepend(b); }
       const a = ligado(), cur = currentTheme();
       g.querySelectorAll('.mt354-tema').forEach(x => { const on = a ? x.dataset.k === 'auto' : x.dataset.k === cur; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on);
         const n = (x.querySelector('b') || {}).textContent || ''; x.setAttribute('aria-label', 'Tema ' + n + (on ? ' (em uso)' : '')); let u = x.querySelector('.mt354-tema-uso'); if(on && !u) x.insertAdjacentHTML('beforeend', '<span class="mt354-tema-uso">Em uso</span>'); else if(!on && u) u.remove(); });
@@ -61275,15 +60853,15 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   }
   ['mtTemaCarrossel', 'mt354GradeTemas'].forEach(f => { const a = window[f]; if(typeof a !== 'function') return; window[f] = function(host){ const r = a.apply(this, arguments); try{ if(host) marca(host); }catch(e){} return r; }; });
   try{ mtTemaCarrossel = window.mtTemaCarrossel; }catch(e){}
-  try{ mtGancho('openAparencia', { depois(){ marca(document); setTimeout(() => marca(document), 60); } }); mtGancho('bootAfterAuth', { depois(){ aplica(); setTimeout(aplica, 1500); } });
+  try{ mtGancho('openAparencia', { depois(){ marca(document); setTimeout(() => marca(document), 60); } }); mtGancho('bootAfterAuth', { depois(){ conta(); aplica(); setTimeout(aplica, 1500); } });
     mtGancho('renderProfile', { depois(){ if(ligado()){ const v = document.getElementById('theme-row-val'); if(v) v.textContent = 'Automático ›'; } } }); }catch(e){}
   setInterval(() => { if(document.visibilityState === 'visible') aplica(); }, 60000);
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') aplica(); });
   aplica();
   const s = document.createElement('style'); s.textContent = `
 .mt354-tema[data-k="auto"]{grid-column:1/-1}
-.mt354-tema[data-k="auto"] .mt354-tema-prev{background:linear-gradient(100deg,#2f8be0 0 42%,#8ec7ef 49%,#0a2f3c 51%,#04111c)!important}
-.mt354-tema[data-k="auto"] .mt354-tema-prev::before{background-image:url('./cena/monte-dia.webp');background-size:58% auto;background-position:18% 16%}
+.mt354-tema[data-k="auto"] .mt354-tema-prev::before{background:url('./cena/vale-faixa-dia.webp') 0 55%/auto 170% no-repeat;right:50%}
+.mt354-tema[data-k="auto"] .mt354-tema-prev::after{background:linear-gradient(180deg,transparent 50%,rgba(4,14,20,.6)),url('./cena/vale-faixa-noite.webp') 100% 55%/auto 170% no-repeat;-webkit-mask:linear-gradient(90deg,transparent 44%,#000 54%);mask:linear-gradient(90deg,transparent 44%,#000 54%)}
 `; document.head.appendChild(s);
 })();
 // =====================================================================
@@ -61753,8 +61331,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const s = document.createElement('style'); s.textContent = '#auth-conhecer{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:14px;min-height:48px;text-decoration:none;font-size:15px}.restaurando #auth-conhecer{display:none}'; document.head.appendChild(s);
 })();
 // =====================================================================
-// RC 36.30 (parte A) — VISUAL NOVO ("vale"): a paisagem brasileira com espaço de treino, pista e varanda.
-// Só existe em aparelho que ligou (metatreino.app/?novo=1). Desligado, esta parte não faz nada.
+// RC 36.31 — A PAISAGEM: o vale brasileiro com espaço de treino, pista e varanda (motor na parte rc3615-b).
 //  • A vista segue o treino de hoje: musculação, corrida (ou caminhada e bike) ou descanso.
 //  • A hora escolhe a pintura; o tempo de verdade é do Premium (_cenaClima já respeita o plano); Natal e Ano Novo valem para todos.
 //  • Cada cenário é UMA imagem com as peças dentro. O celular só desliza e gira peças pequenas (transform e opacity).
@@ -61763,7 +61340,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
 (function(){
   if(typeof document === 'undefined') return;
   const R = document.documentElement, cena = document.getElementById('mt-cena');
-  if(R.dataset.visual !== 'vale' || !cena) return;
+  if(!cena) return;
   const $id = i => document.getElementById(i);
   const MP = {"m":{"tam":[860,2538],"px":{"ceu":[0,0,860,654],"terra":[0,656,860,575],"frente":[0,1233,860,629],"a1":[0,1864,431,447],"a2":[0,2313,418,223]},"un":{"ceu":[0,0,1000,760],"terra":[0,321,1000,669],"frente":[0,468,1000,732],"a1":[-154,409,501,520],"a2":[-141,410,486,260]},"pe":[97.2,930]},"c":{"tam":[860,2566],"px":{"ceu":[0,0,860,654],"terra":[0,656,860,575],"frente":[0,1233,860,537],"a1":[0,1772,298,506],"a2":[0,2280,313,284]},"un":{"ceu":[0,0,1000,760],"terra":[0,321,1000,669],"frente":[0,575,1000,625],"a1":[751,339,347,588],"a2":[740,348,364,331]},"pe":[953.6,930]},"d":{"tam":[860,2561],"px":{"ceu":[0,0,860,654],"terra":[0,656,860,543],"frente":[0,1201,860,662],"a1":[0,1865,445,462],"a2":[0,2329,434,230]},"un":{"ceu":[0,0,1000,760],"terra":[0,358,1000,632],"frente":[0,430,1000,770],"a1":[-160,432,517,537],"a2":[-148,434,504,268]},"pe":[98.4,970]},"p":{"tam":[1760,2236],"px":{"ceu":[0,0,1760,480],"terra":[0,482,1760,551],"frente":[0,1035,1760,530],"a1":[0,1567,426,443],"a2":[0,2012,414,222]},"un":{"ceu":[0,0,2200,600],"terra":[0,151,2200,689],"frente":[0,377,2200,663],"a1":[1743,166,533,554],"a2":[1757,168,518,277]},"pe":[2009.6,720]},"nuvens":{"tam":[708,407],"px":[[0,0,325,148],[356,0,352,164],[0,152,261,154],[356,168,170,107],[356,279,165,110],[0,310,157,93]]}};
   // cachoeira e brilho do lago, na medida de cada vista: [x, y] e [x0, x1, y0, y1]
@@ -61863,39 +61440,28 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
 
   // ---------- temas: nomes, Automático com entardecer, Foco ----------
   try{
-    Object.assign(THEMES.ardosia, { nome:'Entardecer', sub:'Claro e quente', bar:'#a8907f', prev:{ bg:'#e9b98a', a:'#f3a22c', b:'#fffaf5', c:'#1f6ba4' } });
-    Object.assign(THEMES.areia, { nome:'Dia', sub:'Claro, painel branco', bar:'#5c9fc8', prev:{ bg:'#7fb8dc', a:'#f3a22c', b:'#ffffff', c:'#1f6ba4' } });
-    Object.assign(THEMES.zepp, { nome:'Noite', sub:'Escuro, azul da noite', bar:'#0a1420', prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
-    Object.assign(THEMES.natal, { sub:'Temporada: pisca-pisca e estrela, até 26/12', bar:'#182441' }); Object.assign(THEMES.anonovo, { bar:'#182441' });
-    if(!TEMAS_CLAROS.includes('ardosia')) TEMAS_CLAROS.push('ardosia'); const i = TEMAS_NOTURNOS.indexOf('ardosia'); if(i >= 0) TEMAS_NOTURNOS.splice(i, 1);
     if(typeof MT354 !== 'undefined') MT354.temasResumo = () => 'Automático, Dia, Entardecer, Noite e Foco, liberados para todos.';
     const L0 = MT354.planosLinhas; MT354.planosLinhas = function(){ const l = L0.apply(this, arguments).filter(x => !/^(Paisagem do Início|Chuva, nuvens|Temas)/.test(x[0]));
       return l.concat([['Vista do Início conforme o treino do dia: musculação, corrida ou descanso', true, true], ['Paisagem do Início, do amanhecer à noite', 'parada', 'em movimento'], ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true], ['Natal e Ano Novo', 'em movimento', 'em movimento'], ['Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada', 'todos', 'todos']]); };
-  }catch(e){ console.log('temas (vale):', e); }
+  }catch(e){ console.log('temas:', e); }
   const ls = (k, v) => { try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
   const claroSync = () => { const t = R.getAttribute('data-theme'), c = t === 'areia' || t === 'ardosia'; if(R.classList.contains('tema-claro') !== c) R.classList.toggle('tema-claro', c); };
   new MutationObserver(claroSync).observe(R, { attributes:true, attributeFilter:['data-theme', 'class'] }); claroSync();
-  const daHora = () => { const h = _cenaHora(); return h === 'noite' ? 'zepp' : h === 'tarde' ? 'ardosia' : 'areia'; };
-  if(window.mt3623TemaAuto) window.mt3623TemaAuto.definir(daHora);
   const esc0 = window.mt354EscolherTema;
   window.mt354EscolherTema = function(k){ const f = k === 'foco'; ls('mt_foco', f ? '1' : null); R.toggleAttribute('data-foco', f); chave = ''; const r = esc0.call(this, f ? 'zepp' : k); marca(document); window.mt3615Cena.atualiza(); return r; };
   function marca(raiz){ const f = R.hasAttribute('data-foco'); raiz.querySelectorAll('.mt354-temas').forEach(g => { let b = g.querySelector('[data-k="foco"]');
       if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'mt354-tema'; b.dataset.k = 'foco'; b.setAttribute('onclick', "mt354EscolherTema('foco')"); b.innerHTML = '<span class="mt354-tema-prev"><i style="background:#f3a22c"></i><i style="background:#0c0c0c"></i><i style="background:#7fb6d6"></i></span><b>Foco</b><small>Preto, paisagem parada e apagada</small>'; g.append(b); }
       const uso = (x, on) => { x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); const s = x.querySelector('.mt354-tema-uso'); if(on && !s) x.insertAdjacentHTML('beforeend', '<span class="mt354-tema-uso">Em uso</span>'); else if(!on && s) s.remove(); };
-      if(f) g.querySelectorAll('.mt354-tema').forEach(x => uso(x, x === b)); else uso(b, false);
-      const a = g.querySelector('[data-k="auto"] small'); if(a) a.textContent = 'Dia, Entardecer e Noite, conforme a hora'; }); }
+      if(f) g.querySelectorAll('.mt354-tema').forEach(x => uso(x, x === b)); else uso(b, false); }); }
   ['mtTemaCarrossel', 'mt354GradeTemas'].forEach(f => { const a = window[f]; if(typeof a !== 'function') return; window[f] = function(h){ const r = a.apply(this, arguments); try{ if(h) marca(h); }catch(e){} return r; }; }); try{ mtTemaCarrossel = window.mtTemaCarrossel; }catch(e){}
   try{
-    mtGancho('openAparencia', { depois(){ marca(document); setTimeout(() => marca(document), 80);
-      const mi = $id('modal-inner'); if(mi && !$id('mt30-volta')){ const d = document.createElement('div'); d.id = 'mt30-volta'; d.innerHTML = '<b>Visual novo em teste</b><small>Ligado só neste aparelho. Seus treinos e dados são os mesmos nos dois visuais.</small><button type="button" class="btn btn-ghost btn-block" onclick="mt3630Desliga()">Voltar ao visual atual</button>'; (mi.querySelector('.mj-corpo') || mi).appendChild(d); } } });
+    mtGancho('openAparencia', { depois(){ marca(document); setTimeout(() => marca(document), 80); } });
     mtGancho('renderHome', { depois(){ const g = $id('home-goal'), h = document.querySelector('.vl-festa'); if(h) h.remove(); if(!g) return; const dt = _cenaData(), x = dt === 'natal' ? 'Feliz Natal!' : dt === 'anonovo' ? 'Feliz ' + (typeof anoDaVirada === 'function' ? anoDaVirada() : '') + '!' : ''; if(x) g.insertAdjacentHTML('afterbegin', `<b class="vl-festa">${x}</b>`); } });
     mtGancho('renderProfile', { depois(){ if(R.hasAttribute('data-foco')){ const v = $id('theme-row-val'); if(v) v.textContent = 'Foco ›'; } } });
   }catch(e){}
-  window.mt3630Desliga = () => { ls('mt_visual', null); ls('mt_foco', null); location.reload(); };
 
-  const s = document.createElement('style'); s.id = 'rc3630-cena'; const V = 'html[data-visual="vale"]'; s.textContent = `
+  const s = document.createElement('style'); s.id = 'rc3630-cena'; const V = 'html[data-theme]'; s.textContent = `
 ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:background .3s}
-${V} #mt-cena>*:not(.vl):not(.vl-tx):not(.vl-fim){display:none!important}
 #mt-cena .vl{inset:0;overflow:hidden}#mt-cena .vl-q{position:absolute;left:0;top:0;width:100%;height:100%;transform:translate3d(var(--vx,0),var(--vy,0),0)}
 #mt-cena .vl-q i,#mt-cena .vl-g,#mt-cena .vl-ag{position:absolute;display:block}#mt-cena .vl-g{left:0;top:0;width:0;height:0}
 #mt-cena .vl-img{background-size:100% 100%;background-repeat:no-repeat}
@@ -61932,6 +61498,7 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 @keyframes vl-pet{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}50%{transform:translate(900%,1600%) rotate(200deg)}88%{opacity:1}100%{opacity:0;transform:translate(1300%,3600%) rotate(520deg)}}
 @keyframes vl-brasa{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translate(20px,-120px)}}
 @keyframes vl-cai{from{transform:translate3d(0,calc(var(--h)*-1),0)}to{transform:translate3d(0,0,0)}}
+@keyframes vl-raio{0%,93.6%,96.4%,100%{opacity:0}94.6%{opacity:.34}95.4%{opacity:.08}95.8%{opacity:.26}}
 @keyframes vl-gota{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(-60px,480px,0)}}
 #mt-cena.anda .vl-nu{animation:vl-nu var(--d) linear infinite;will-change:transform}
 #mt-cena.anda .vl-a1{animation:vl-a1 7.3s ease-in-out infinite alternate;will-change:transform}#mt-cena.anda .vl-a2{animation:vl-a2 4.9s ease-in-out -1.7s infinite alternate;will-change:transform}
@@ -61944,23 +61511,14 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 #mt-cena.anda .vl-vaga{animation:vl-vaga 9s ease-in-out infinite alternate,vl-pisca 1.9s ease-in-out infinite alternate;will-change:transform,opacity}
 #mt-cena.anda .vl-pet{animation:vl-pet 9.3s linear infinite;will-change:transform,opacity}#mt-cena.anda .vl-brasa{animation:vl-brasa 4.4s linear infinite}
 #mt-cena.anda .vl-cai{animation:vl-cai var(--d) linear infinite;will-change:transform}#mt-cena.anda .vl-gota{animation:vl-gota var(--d) linear infinite;will-change:transform}
-#mt-cena.anda .vl-raio{animation:cn-raio 9s linear infinite}
+#mt-cena.anda .vl-raio{animation:vl-raio 9s linear infinite}
 #mt-cena.leve .vl-bruma,#mt-cena .vl-fixo,#mt-cena .vl-fixo *{animation:none!important;will-change:auto!important}
 /* o topo do Início sobre a paisagem */
 ${V}.com-cena #scr-home .greet{min-height:var(--vg,330px)!important}
-${V}.com-cena #scr-home .greet h1{font-size:36px;line-height:1;max-width:92%;font-stretch:78%;text-shadow:0 1px 12px rgba(4,14,26,.6)}
-${V}.com-cena #scr-home .greet-sub{max-width:88%;font-size:15px;text-shadow:0 1px 8px rgba(4,14,26,.75)}
+${V}.com-cena #scr-home .greet h1{font-stretch:78%;text-shadow:0 1px 12px rgba(4,14,26,.6)}
 ${V}.com-cena.vl-claro #scr-home :is(.greet h1,.greet-sub,.greet-sub *,#home-brand-row .brand-name,#home-brand-row .brand-logo,#home-brand-row .brand-tag){color:#0c2630!important;text-shadow:0 0 12px rgba(255,255,255,.65)!important}
 ${V}.com-cena #scr-home #home-quick.si-card{border-radius:22px!important}
-${V} .vl-festa{display:block;font-size:19px;font-weight:800;font-stretch:82%;color:#ffd28c!important}#mt30-mov{margin-top:14px}#mt30-mov b,#mt30-volta b{font-size:14px;display:block}#mt30-volta{margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}#mt30-volta small{display:block;color:var(--text-dim);font-size:13px;margin:4px 0 10px}
-/* onde ainda aparecia a montanha antiga */
-${V} .mt354-tema[data-k] .mt354-tema-prev::before{background:url('./cena/vale-faixa-noite.webp') 50% 60%/cover no-repeat}
-${V} .mt354-tema[data-k="areia"] .mt354-tema-prev::before{background-image:url('./cena/vale-faixa-dia.webp')}${V} .mt354-tema[data-k="ardosia"] .mt354-tema-prev::before{background-image:url('./cena/vale-faixa-tarde.webp')}${V} .mt354-tema[data-k="natal"] .mt354-tema-prev::before{background-image:url('./cena/vale-faixa-natal.webp')}
-${V} .mt354-tema[data-k="foco"] .mt354-tema-prev::before{filter:grayscale(1) brightness(.6)}
-${V} .mt354-tema[data-k="auto"] .mt354-tema-prev::before{background:url('./cena/vale-faixa-dia.webp') 0 55%/auto 170% no-repeat;right:50%}${V} .mt354-tema[data-k="auto"] .mt354-tema-prev::after{background:linear-gradient(180deg,transparent 50%,rgba(4,14,20,.6)),url('./cena/vale-faixa-noite.webp') 100% 55%/auto 170% no-repeat;-webkit-mask:linear-gradient(90deg,transparent 44%,#000 54%);mask:linear-gradient(90deg,transparent 44%,#000 54%)}
-${V} .mt354-tema[data-k="auto"] .mt354-tema-prev i{display:none}
-${V} .mf-monte,${V} .mt-etapas .et-cena{background-image:url('./cena/vale-morro-noite.webp')}${V}.tema-claro .mf-monte,${V}.tema-claro .mt-etapas .et-cena{background-image:url('./cena/vale-morro-dia.webp')}${V}[data-theme="ardosia"] .mf-monte,${V}[data-theme="ardosia"] .mt-etapas .et-cena{background-image:url('./cena/vale-morro-tarde.webp')}
-${V} .mt3619-oi{background:#13253a url('./cena/vale-faixa-noite.webp') 100% 55%/cover no-repeat!important}${V}.tema-claro .mt3619-oi{background-image:url('./cena/vale-faixa-dia.webp')!important}${V}[data-theme="ardosia"] .mt3619-oi{background-image:url('./cena/vale-faixa-tarde.webp')!important}${V} .mt3619-oi::before{display:none}${V} .mt3619-oi::after{background:linear-gradient(90deg,rgba(6,18,30,.86) 0,rgba(6,18,30,.6) 58%,rgba(6,18,30,.1) 100%)!important}
+${V} .vl-festa{display:block;font-size:19px;font-weight:800;font-stretch:82%;color:#ffd28c!important}#mt30-mov{margin-top:14px}#mt30-mov b{font-size:14px;display:block}
 ${V} .avatar:not(:has(img)){background:#f3a22c;color:#1d1303}
 `; document.head.appendChild(s);
   window.mt3615Cena.atualiza();
