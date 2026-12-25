@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.31 =====
-const APP_VERSION = '2027-rc.36.31';
+// ===== MetaTreino 2027 RC 36.32 =====
+const APP_VERSION = '2027-rc.36.32';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -278,9 +278,19 @@ let cloudSyncTimer = null;
 
 function localCacheKey(uid){ return DATA_PREFIX + uid; }
 
+// RC 36.32: se a memória do navegador encher, solta o que dá para baixar de novo e tenta outra vez. Antes a
+// falha era ignorada: sem internet, o treino ficava só na tela e sumia ao fechar o app, sem nenhum aviso.
+let _memoriaAvisada = false;
+function gravaLocal(uid){
+  const k = localCacheKey(uid), txt = JSON.stringify(state);
+  try{ localStorage.setItem(k, txt); return true; }catch(e){}
+  try{ localStorage.removeItem('mt_sinc_' + uid); localStorage.setItem(k, txt); return true; }catch(e){}
+  if(!_memoriaAvisada){ _memoriaAvisada = true; try{ toast('A memória do navegador está cheia. Mantenha o app aberto e com internet para o treino ir para a nuvem.', 9000); }catch(e){} }
+  return false;
+}
 function salvarLocal(){
   if(!state.user || !fbUser) return;
-  try{ localStorage.setItem(localCacheKey(uidDados()), JSON.stringify(state)); }catch(e){}
+  gravaLocal(uidDados());
 }
 // Beta 35: cada plano (musculação e corrida) guarda QUANDO foi mudado (planAt). Assim, se dois aparelhos
 // mexem ao mesmo tempo — um refaz o plano, o outro registra um treino — vale o plano mais recente E
@@ -292,7 +302,7 @@ function saveData(){
   if(!state.user || !fbUser) return;
   ['lift','run'].forEach(m=>{ const a = planoAssinatura(m); if(_planoAssinatura[m] !== undefined && a && a !== _planoAssinatura[m] && state.modules[m]) state.modules[m].planAt = Date.now(); _planoAssinatura[m] = a; });
   state._savedAt = Date.now(); // carimbo para decidir quem é mais novo (nuvem × local)
-  try{ localStorage.setItem(localCacheKey(uidDados()), JSON.stringify(state)); }catch(e){}
+  gravaLocal(uidDados());
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(syncToCloud, 800);
 }
@@ -338,13 +348,15 @@ function syncToCloud(){
     try{ localStorage.setItem('mt_sane', JSON.stringify(achados.slice(0,8))); }catch(e){}
     // Beta 33: trocar de aba chamava saveData e regravava o documento inteiro na nuvem a cada toque.
     // Se só mudou a aba aberta, não grava (economiza a cota gratuita do Firestore e bateria).
-    const assinatura = JSON.stringify(Object.assign({}, limpo, { ui:null, _savedAt:null }));
+    const assinatura = JSON.stringify(Object.assign({}, limpo, { ui:null, _savedAt:null, _viu:null }));
     if(assinatura === _assinaturaNuvem) return;
     // Beta 34: toda mudança de conteúdo enviada leva um carimbo NOVO (o outro aparelho usa o carimbo
     // para saber que há novidade; antes uma mudança gravada sem saveData podia passar despercebida)
     if((+state._savedAt||0) <= _carimboEnviado){ state._savedAt = Math.max(Date.now(), _carimboEnviado + 1); limpo._savedAt = state._savedAt; }
     _carimboEnviado = +state._savedAt || Date.now();
     const enviadoEm = state._savedAt || Date.now(), uidEnvio = uidDados();
+    MTSinc.meus.add(enviadoEm); if(MTSinc.meus.size > 60) MTSinc.meus.delete(MTSinc.meus.values().next().value);
+    limpo._viu = MTSinc.ultima || 0;   // qual versão da nuvem este aparelho já tinha juntado
     // set SEM merge: substitui o documento inteiro. Com merge, campos apagados
     // localmente (ex: foto removida) "ressuscitavam" da nuvem no próximo login.
     const p = db.collection('usuarios').doc(uidEnvio).set({
@@ -354,7 +366,7 @@ function syncToCloud(){
       estadoApp: limpo
     });
     window.__mtUltimoEnvio = p;   // RC 3: o "Sair" espera este envio (com limite) antes de desconectar
-    if(p && p.then) p.then(()=>{ _assinaturaNuvem = assinatura; try{ localStorage.removeItem('mt_syncerr'); localStorage.setItem('mt_nuvem_ok_'+uidEnvio, String(enviadoEm)); }catch(_){} }, e=>{ console.log('Erro ao salvar na nuvem:', e); try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){} });
+    if(p && p.then) p.then(()=>{ _assinaturaNuvem = assinatura; MTSinc.guarda(uidEnvio, limpo); try{ localStorage.removeItem('mt_syncerr'); localStorage.setItem('mt_nuvem_ok_'+uidEnvio, String(enviadoEm)); }catch(_){} }, e=>{ console.log('Erro ao salvar na nuvem:', e); try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){} });
   }catch(e){
     console.log('Falha ao preparar o salvamento na nuvem:', e);
     try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){}
@@ -399,11 +411,13 @@ async function loadData(){
     // aparelho ou sem internet). Da cópia LOCAL mais antiga só entra o que foi registrado depois da
     // última gravação confirmada na nuvem por este aparelho (o resto foi excluído em outro aparelho).
     try{
-      if(chosen === local) mesclaEstado(local, cloud);
-      else { const ack = +localStorage.getItem('mt_nuvem_ok_'+uid) || 0; if(ack && mesclaEstado(cloud, local, { desde: ack }).daOutra) needPush = true; }
+      const ack = +localStorage.getItem('mt_nuvem_ok_'+uid) || 0, remoto = JSON.parse(JSON.stringify(cloud));
+      if(chosen === local) juntaCopias(local, cloud, { baseLocal:true, uid });
+      else if((ack || MTSinc.tem(uid)) && juntaCopias(cloud, local, { desde: ack, uid }).daOutra) needPush = true;
+      MTSinc.guarda(uid, remoto);
     }catch(e){ console.log('mesclar cópias', e); }
   }
-  else chosen = cloud || local;
+  else { chosen = cloud || local; if(cloud) MTSinc.guarda(uid, cloud); }
   if(chosen && localOutro){
     try{ const ack = +localStorage.getItem('mt_nuvem_ok_'+fbUser.uid) || 0; if(mesclaEstado(chosen, localOutro, { desde: ack }).daOutra) needPush = true; }catch(e){}
   } else if(!chosen && localOutro && !cloud && nuvemOk){ chosen = localOutro; needPush = true; }
@@ -415,7 +429,7 @@ async function loadData(){
   if(chosen){
     state = {...state, ...chosen, ui:{...state.ui, ...(chosen.ui||{})}};
     _nuvemVistaEm = cloudAt; planoMarcaBase();
-    try{ localStorage.setItem(localCacheKey(uid), JSON.stringify(state)); }catch(e){}
+    gravaLocal(uid);
     if(needPush){ state._savedAt = Date.now(); syncToCloud(); } // devolve para nuvem a versão mais completa
   }
 }
@@ -563,6 +577,107 @@ function mesclaEstado(base, outra, opts){
     outra.weights.forEach(w=>{ if(w && !ds.has(w.date) && w.date >= limite && w.date > desde){ base.weights.push(w); ds.add(w.date); r.daOutra++; } }); base.weights.sort((a,b)=>a.date-b.date); }
   return r;
 }
+// ===== RC 36.32: junção em três vias (aparelho × nuvem × última versão em comum) =====
+// CAUSA da perda: mesclaEstado junta treinos, pesos, recordes e conquistas; o RESTO (check-ins, metas, preferências,
+// medalhas, perfil, treino editado) valia inteiro da cópia mais nova, e o que o outro aparelho tinha mudado sumia.
+// Treino retroativo feito sem internet também sumia, porque era comparado pela data do TREINO, não do registro.
+// Agora cada aparelho guarda um resumo (códigos curtos, sem conteúdo) das últimas versões que viu na nuvem. Assim ele sabe
+// QUEM mudou cada item: só um mudou, vale esse; os dois mudaram o mesmo item, vale a cópia mais nova.
+const MTSinc = (function(){
+  const NAO = new Set(['ui','user','modules','progress','prs','trophies','weights','stats','histExcluidos','conqRevogadas','sono','zeradoEm','_savedAt','_viu']);
+  const U = '';   // "não existe"
+  const obj = v=>v && typeof v === 'object' && !Array.isArray(v);
+  function canon(v){
+    if(v === undefined || typeof v === 'function') return U;
+    if(v === null || typeof v !== 'object') return JSON.stringify(v);
+    if(Array.isArray(v)) return '[' + v.map(x=>canon(x) || 'null').join(',') + ']';
+    return '{' + Object.keys(v).sort().map(k=>{ const c = canon(v[k]); return c === U ? '' : JSON.stringify(k) + ':' + c; }).filter(Boolean).join(',') + '}';
+  }
+  function cod(s){ let a = 0xdeadbeef, b = 0x41c6ce57; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
+  const H = v=>{ const c = canon(v); return c === U ? U : cod(c); };
+  const chave = x=>{ if(!obj(x)) return null; for(const k of ['sid','id','k','key','at','date','em']) if(typeof x[k] === 'string' || typeof x[k] === 'number') return k + ':' + x[k]; return null; };
+  function porChave(a){ const m = new Map(); for(const x of a){ const k = chave(x); if(!k || m.has(k)) return null; m.set(k, x); } return m; }   // lista de registros com identificação única
+  const simples = a=>a.every(x=>x === null || typeof x !== 'object');
+  const MAX = 4;
+  function anda(m, p, v, d){
+    const h = H(v); if(h === U) return; m[cod(p)] = h; if(d >= MAX) return;
+    if(obj(v)) Object.keys(v).forEach(k=>anda(m, p + '/' + k, v[k], d + 1));
+    else if(Array.isArray(v) && v.length){ const c = porChave(v); if(c) c.forEach((x, k)=>{ m[cod(p + '/' + k)] = H(x); }); else if(simples(v)) v.forEach(x=>{ m[cod(p + '#' + canon(x))] = 1; }); }
+  }
+  function resumo(e){
+    const m = {};
+    Object.keys(e).forEach(k=>{ if(!NAO.has(k)) anda(m, k, e[k], 1); });
+    if(e.user && e.user.profile) anda(m, 'perfil', e.user.profile, 1);
+    if(e.progress) anda(m, 'progress', e.progress, 1);
+    ['lift','run'].forEach(q=>(((e.modules||{})[q]||{}).history||[]).forEach(x=>{ if(x) m[cod('h/' + chaveHist(q, x))] = H(x); }));
+    return m;
+  }
+  // novaL: em empate (os dois mudaram) vale o lado L; certo: a versão em comum é exatamente a que o outro tinha visto
+  function tres(p, L, R, A, novaL, certo, d){
+    const hl = H(L), hr = H(R); if(hl === hr) return R;
+    // sem certeza da versão em comum, um bloco (check-ins, metas…) é comparado item por item, nunca trocado inteiro
+    const bloco = !certo && ((obj(L) && obj(R)) || (Array.isArray(L) && Array.isArray(R)));
+    if(A && !bloco){ const ha = A[cod(p)] || U;
+      if(hl === ha) return hr === U && !certo ? L : R;
+      if(hr === ha) return hl === U && !certo ? R : L;
+    }
+    if(hl === U) return R; if(hr === U) return L;
+    if(d < MAX && obj(L) && obj(R)){ const o = {}; new Set([...Object.keys(R), ...Object.keys(L)]).forEach(k=>{ const v = tres(p + '/' + k, L[k], R[k], A, novaL, certo, d + 1); if(v !== undefined) o[k] = v; }); return o; }
+    if(d < MAX && Array.isArray(L) && Array.isArray(R)){
+      const cl = porChave(L), cr = porChave(R);
+      if(cl && cr){ const o = []; new Set([...cr.keys(), ...cl.keys()]).forEach(k=>{ const v = tres(p + '/' + k, cl.get(k), cr.get(k), A, novaL, certo, MAX); if(v !== undefined) o.push(v); });
+        const q = o.length && ['at','date'].find(c=>o.every(x=>typeof x[c] === 'number')); if(q) o.sort((a, b)=>a[q] - b[q]); return o; }
+      if(simples(L) && simples(R)){ const sl = new Set(L), sr = new Set(R); return [...new Set([...R, ...L])].filter(x=>(sl.has(x) && sr.has(x)) || !A || !certo || !A[cod(p + '#' + canon(x))]); }
+    }
+    return novaL ? L : R;
+  }
+  const K = uid=>'mt_sinc_' + uid;
+  function le(uid){ try{ const l = JSON.parse(localStorage.getItem(K(uid)) || '[]'); return Array.isArray(l) ? l : []; }catch(e){ return []; } }
+  const S = { meus:new Set(), ultima:0, H, cod, tres, resumo, NAO,
+    tem: uid=>le(uid).length > 0,
+    guarda(uid, e){
+      const at = +(e && e._savedAt) || 0; if(!at) return; S.ultima = at;
+      try{ const l = le(uid).filter(x=>x.at !== at).concat([{ at, m:resumo(limpaParaNuvem(e, '', [])) }]).slice(-6);
+        while(l.length){ try{ localStorage.setItem(K(uid), JSON.stringify(l)); return; }catch(q){ l.shift(); } } localStorage.removeItem(K(uid)); }catch(q){ console.log('resumo da sincronização:', q); }
+    },
+    // versão em comum: a que o outro aparelho diz ter visto; senão, a última que este aparelho conhece
+    comum(uid, remoto){ const l = le(uid), v = +(remoto && remoto._viu) || 0, x = v && l.find(q=>q.at === v); if(x) return { A:x.m, certo:true }; const u = l[l.length - 1]; return u ? { A:u.m, certo:false } : { A:null, certo:false }; }
+  };
+  return S;
+})();
+// base = cópia que fica (recebe o resultado); opts.baseLocal: a base é a deste aparelho (senão, a da nuvem)
+function juntaCopias(base, outra, opts){
+  const o = opts || {}, cB = JSON.parse(JSON.stringify(base)), cO = JSON.parse(JSON.stringify(outra));
+  const r = mesclaEstado(base, outra, o); r.falta = 0;
+  if((+cB.zeradoEm||0) !== (+cO.zeradoEm||0)) return r;   // "Começar do zero" já foi resolvido acima
+  try{
+    const L = limpaParaNuvem(o.baseLocal ? cB : cO, '', []), N = limpaParaNuvem(o.baseLocal ? cO : cB, '', []);
+    const { A, certo } = MTSinc.comum(o.uid, N), nl = !!o.baseLocal, T = (p, a, b, d)=>MTSinc.tres(p, a, b, A, nl, certo, d || 1), H = MTSinc.H;
+    const poe = (alvo, k, v, antes, nuvem)=>{ const h = H(v); if(h !== H(antes)) r.daOutra++; if(h !== H(nuvem)) r.falta++; if(v === undefined) delete alvo[k]; else if(h !== H(alvo[k])) alvo[k] = JSON.parse(JSON.stringify(v)); };
+    new Set([...Object.keys(L), ...Object.keys(N)]).forEach(k=>{ if(!MTSinc.NAO.has(k)) poe(base, k, T(k, L[k], N[k]), cB[k], N[k]); });
+    if(base.user && ((L.user||{}).profile || (N.user||{}).profile)) poe(base.user, 'profile', T('perfil', (L.user||{}).profile, (N.user||{}).profile), (cB.user||{}).profile, (N.user||{}).profile);
+    const excl = new Set(base.histExcluidos || []), limite = Date.now() - HISTORY_RETENTION_DAYS*86400000;
+    ['lift','run'].forEach(m=>{
+      const B = base.modules && base.modules[m], hl = ((L.modules||{})[m]||{}).history, hn = ((N.modules||{})[m]||{}).history;
+      if(!B || !Array.isArray(hl) || !Array.isArray(hn)) return;
+      const ml = new Map(hl.filter(Boolean).map(x=>[chaveHist(m, x), x])), mn = new Map(hn.filter(Boolean).map(x=>[chaveHist(m, x), x]));
+      const pos = new Map((B.history||[]).map((x, i)=>[chaveHist(m, x), i]));
+      new Set([...ml.keys(), ...mn.keys()]).forEach(k=>{
+        const x = ml.get(k), y = mn.get(k); if(excl.has(k) || H(x) === H(y)) return;
+        const conhecido = A && A[MTSinc.cod('h/' + k)];
+        if(x && y){ const v = MTSinc.tres('h/' + k, x, y, A, nl, certo, 9); if(pos.has(k) && H(B.history[pos.get(k)]) !== H(v)){ B.history[pos.get(k)] = v; r.daOutra++; } if(H(v) !== H(y)) r.falta++; return; }
+        // só numa cópia: treino sai apenas pela marca de exclusão. Se a versão em comum não o tinha, é registro novo, mesmo com data antiga
+        if(!pos.has(k) && A && !conhecido && (x||y).at >= limite){ B.history.push(x||y); pos.set(k, B.history.length - 1); r.daOutra++; }
+        if(x && pos.has(k)) r.falta++;
+      });
+      B.history.sort((a, b)=>a.at - b.at);
+    });
+    if(A && (L.progress || N.progress)) poe(base, 'progress', T('progress', L.progress, N.progress), base.progress, N.progress);
+  }catch(e){ console.log('juntar cópias:', e); }
+  return r;
+}
 // Com o app aberto em dois aparelhos: quando a nuvem muda por causa do OUTRO aparelho, junta aqui.
 let _ouvinteNuvem = null, _nuvemVistaEm = 0;
 function ouveNuvem(){
@@ -573,8 +688,11 @@ function ouveNuvem(){
         if(!doc || !doc.exists || (doc.metadata && (doc.metadata.hasPendingWrites || doc.metadata.fromCache))) return;
         const remoto = doc.data() && doc.data().estadoApp; if(!remoto || !state || !state.user) return;
         const at = +remoto._savedAt || 0;
-        if(at <= _nuvemVistaEm || at === state._savedAt) { _nuvemVistaEm = Math.max(_nuvemVistaEm, at); return; }
-        _nuvemVistaEm = at;
+        // RC 36.32: só ignora o que ESTE aparelho mandou ou o que já juntou. Antes valia "mais antigo que o último
+        // visto": a mudança de um celular com o relógio atrasado era ignorada e depois apagada pela próxima gravação.
+        if(MTSinc.meus.has(at) || at === MTSinc.ultima || at === state._savedAt) { _nuvemVistaEm = Math.max(_nuvemVistaEm, at); return; }
+        _nuvemVistaEm = Math.max(_nuvemVistaEm, at);
+        const copia = JSON.parse(JSON.stringify(remoto));
         // Beta 34: se a nuvem tem uma versão MAIS NOVA que a deste aparelho (perfil, plano, conquistas
         // mudados no outro aparelho), ela passa a valer aqui — mantendo o que este aparelho registrou e
         // ainda não chegou à nuvem. Antes só os treinos do histórico eram juntados.
@@ -582,24 +700,24 @@ function ouveNuvem(){
           // tudo o que este aparelho tem e a nuvem não tem volta a entrar (exclusões têm marca e não voltam).
           // Importante quando a nuvem recebeu uma gravação atrasada (feita offline em outro aparelho).
           const base = JSON.parse(JSON.stringify(remoto));
-          const r2 = mesclaEstado(base, state);
+          const r2 = juntaCopias(base, state, { uid:uidDados() }); MTSinc.guarda(uidDados(), copia);
           const user = Object.assign({}, base.user||{}, { email: state.user.email, isAdmin: state.user.isAdmin });
           state = Object.assign({}, state, base, { ui: state.ui, user }); planoMarcaBase();
           _carimboEnviado = Math.max(_carimboEnviado, at);
-          try{ localStorage.setItem(localCacheKey(uidDados()), JSON.stringify(state)); }catch(e){}
+          gravaLocal(uidDados());
           try{ ensureStats(); }catch(e){}
           try{ const t = (state.ui && state.ui.tab) || 'home'; if(!document.querySelector('#modal-back.on')) goTabSemSalvar(t); }catch(e){}
           if(r2.daOutra) saveData();   // este aparelho tinha registros que a nuvem ainda não tinha
           return;
         }
-        const r = mesclaEstado(state, remoto);
+        const r = juntaCopias(state, remoto, { baseLocal:true, uid:uidDados() }); MTSinc.guarda(uidDados(), copia);
         if(r.daOutra) planoMarcaBase();   // plano que veio do outro aparelho não é "mudança deste aparelho"
         if(r.daOutra){
           try{ ensureStats(); }catch(e){}
           try{ const t = state.ui && state.ui.tab; if(t==='home') renderHome(); else if(t==='history') renderHistory(); else if(t==='perf') renderPerf(); }catch(e){}
           toast('🔄 Treinos do seu outro aparelho sincronizados.');
         }
-        if(r.daOutra) saveData();   // a nuvem passa a ter a soma das duas cópias (o outro aparelho recebe e para por aí)
+        if(r.daOutra || r.daBase || r.falta) saveData();   // a nuvem passa a ter a soma das duas cópias (o outro aparelho recebe e para por aí)
       }catch(e){ console.log('nuvem (tempo real):', e); }
     }, ()=>{ _ouvinteNuvem = null; });
   }catch(e){ _ouvinteNuvem = null; }
@@ -614,7 +732,7 @@ function mostraSemDados(){
   const rt = $('noaccess-retry'); if(rt){ rt.classList.remove('hidden'); rt.textContent = '🔄 Tentar de novo'; }
   showScreen('scr-noaccess');
 }
-function paraDeOuvirNuvem(){ try{ if(_ouvinteNuvem) _ouvinteNuvem(); }catch(e){} _ouvinteNuvem = null; _nuvemVistaEm = 0; }
+function paraDeOuvirNuvem(){ MTSinc.ultima = 0; MTSinc.meus.clear(); try{ if(_ouvinteNuvem) _ouvinteNuvem(); }catch(e){} _ouvinteNuvem = null; _nuvemVistaEm = 0; }
 
 // ---------- AUTH (Google) ----------
 // ===== LOGIN POR E-MAIL/USUÁRIO + SENHA =====

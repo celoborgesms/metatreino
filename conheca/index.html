@@ -39,7 +39,7 @@
 <link rel="manifest" href="../manifest.json">
 <link rel="preload" as="font" href="../letras/archivo.woff2" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="img/inicio.webp" type="image/webp">
-<link rel="stylesheet" href="conheca.css?v=4">
+<link rel="stylesheet" href="conheca.css?v=5">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"MetaTreino","url":"https://metatreino.app/",
  "applicationCategory":"HealthApplication","operatingSystem":"Web, Android, iOS (pelo navegador)","inLanguage":"pt-BR",
@@ -101,7 +101,7 @@
     <div class="hero-txt">
       <p class="selo-30"><svg class="ic"><use href="#i-estrela"/></svg><span><b data-dias>30</b> dias de Premium para novos alunos</span></p>
       <h1 id="hero-t">Seu treino. Sua evolução. Tudo em um só lugar.</h1>
-      <p class="hero-sub">Musculação, corrida e recuperação no mesmo app. Ele monta o plano com o equipamento que você tem, acompanha as suas cargas e avisa quando é hora de subir ou de descansar.</p>
+      <p class="hero-sub">Musculação, corrida, caminhada, bike e recuperação no mesmo app. Ele monta o plano com o equipamento que você tem, acompanha as suas cargas e avisa quando é hora de subir ou de descansar.</p>
       <div class="hero-bts">
         <a class="btn btn-pri" href="/" data-app>Experimentar grátis</a>
         <a class="btn btn-sec" href="#planos">Conhecer os planos</a>
@@ -123,8 +123,8 @@
     <div class="modulos">
       <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-peso"/></svg></span><h3>Musculação</h3>
         <p>Plano para academia, halteres ou casa, com desenho em movimento e vídeo dos exercícios, aquecimento, bi-set, cronômetro de descanso e progressão pelo seu desempenho.</p></article>
-      <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-corre"/></svg></span><h3>Corrida</h3>
-        <p>Do primeiro passo à prova. Aceita as atividades do relógio em GPX, FIT e TCX.</p></article>
+      <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-corre"/></svg></span><h3>Corrida, caminhada e bike</h3>
+        <p>Do primeiro passo à prova, com plano de caminhada e de ciclismo que evolui por semanas. Aceita as atividades do relógio em GPX, FIT e TCX.</p></article>
       <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-grafico"/></svg></span><h3>Evolução e histórico</h3>
         <p>Cargas, volume, quilômetros, ritmo e recordes, em qualquer aparelho com a mesma conta. As fotos de antes e depois ficam só no seu celular.</p></article>
       <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-livro"/></svg></span><h3>Biblioteca de exercícios</h3>
@@ -135,8 +135,8 @@
         <p>Mostra o que merece atenção e explica o motivo. Nada muda sem o seu aceite. Funciona no aparelho; quem quiser pode conectar a própria chave de IA e deixar que ela analise os treinos de tempos em tempos.</p></article>
       <article class="mod revela" data-comunidade hidden><span class="mod-ic"><svg class="ic"><use href="#i-gente"/></svg></span><h3>Comunidade</h3>
         <p>Siga amigos e compartilhe só o que escolher. As publicações somem em 48 horas.</p></article>
-      <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-trofeu"/></svg></span><h3>Desafios e conquistas</h3>
-        <p>Desafio do mês, missões da semana e medalhas para cada marco da sua constância.</p></article>
+      <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-trofeu"/></svg></span><h3>Constância sem cobrança</h3>
+        <p>A sequência é contada em semanas no ritmo, não em dias: descansar não quebra nada, e as férias ficam congeladas. O desafio do mês acompanha o seu plano.</p></article>
       <article class="mod revela"><span class="mod-ic"><svg class="ic"><use href="#i-casa"/></svg></span><h3>Treine onde estiver</h3>
         <p>Diga o que você tem à mão e o plano se adapta. Os treinos também funcionam sem internet.</p></article>
     </div>
@@ -160,12 +160,45 @@
         <button role="tab" type="button" aria-selected="false" data-img="recuperacao" data-t="Recuperação e mapa muscular" data-d="A nota do dia, o mapa de frente e costas com cada músculo recuperado ou em recuperação, e o que pesou na conta.">Recuperação</button>
         <button role="tab" type="button" aria-selected="false" data-img="assistente" data-t="Meta Assistente" data-d="O que vale a sua atenção, com o motivo de cada sugestão. Você aceita, recusa ou deixa para depois.">Assistente</button>
         <button role="tab" type="button" aria-selected="false" data-img="desafios" data-t="Desafios" data-d="Desafio do mês e missões semanais para manter o ritmo.">Desafios</button>
+        <button role="tab" type="button" aria-selected="false" data-img="conquistas" data-t="Conquistas" data-d="A sua coleção de cartas. As que faltam aparecem apagadas, com o quanto já andou.">Conquistas</button>
       </div>
     </div>
     <figure class="demo-vis" aria-live="polite">
       <div class="fone fone-demo"><img id="demo-img" src="img/inicio.webp" alt="Tela Início do MetaTreino" width="600" height="1298" loading="lazy" decoding="async"></div>
       <figcaption><b id="demo-t2">Início</b><span id="demo-d">O dia organizado: treino de hoje, semana e o que vem a seguir.</span></figcaption>
     </figure>
+  </div>
+</section>
+
+<!-- C2. CARTAS -------------------------------------------------------------------------------------->
+<section class="cartas" id="cartas" aria-labelledby="cart-t">
+  <div class="caixa">
+    <h2 id="cart-t">Cada marco vira uma carta.</h2>
+    <p class="intro">São 51 conquistas em seis raridades, cada uma com a própria ilustração e o próprio significado. Nada de sorteio ou compra: a carta é sua porque você treinou.</p>
+  </div>
+  <ul class="mao" aria-label="Uma carta de cada raridade" tabindex="0">
+    <li><img src="img/carta-first_pr.webp" alt="Carta comum: Primeiro PR" width="420" height="588" loading="lazy" decoding="async"></li>
+    <li><img src="img/carta-dupla_5.webp" alt="Carta incomum: Um Apoia o Outro" width="420" height="588" loading="lazy" decoding="async"></li>
+    <li><img src="img/carta-run_km_100.webp" alt="Carta rara: 100 km acumulados" width="420" height="588" loading="lazy" decoding="async"></li>
+    <li><img src="img/carta-streak_30.webp" alt="Carta épica: Sequência de 30 dias" width="420" height="588" loading="lazy" decoding="async"></li>
+    <li><img src="img/carta-run_42k_run.webp" alt="Carta lendária: Maratona" width="420" height="588" loading="lazy" decoding="async"></li>
+    <li><img src="img/carta-night_owl.webp" alt="Carta secreta: Coruja Fitness" width="420" height="588" loading="lazy" decoding="async"></li>
+  </ul>
+</section>
+
+<!-- C3. O VALE AO LONGO DO ANO ------------------------------------------------------------------------>
+<section class="secao" id="vale" aria-labelledby="vale-t">
+  <div class="caixa">
+    <h2 id="vale-t">O lugar muda com o dia e com o ano.</h2>
+    <p class="intro">A tela inicial é um vale brasileiro que segue a hora, a estação e o treino de hoje: área de musculação, pista, trilha ou varanda de descanso.</p>
+    <ul class="ano">
+      <li><img src="img/vale-verao.webp" alt="" width="600" height="450" loading="lazy" decoding="async"><span>Verão</span></li>
+      <li><img src="img/vale-pascoa.webp" alt="" width="600" height="450" loading="lazy" decoding="async"><span>Páscoa</span></li>
+      <li><img src="img/vale-junina.webp" alt="" width="600" height="450" loading="lazy" decoding="async"><span>Festa junina</span></li>
+      <li><img src="img/vale-ipes.webp" alt="" width="600" height="450" loading="lazy" decoding="async"><span>Florada dos ipês</span></li>
+      <li><img src="img/vale-primavera.webp" alt="" width="600" height="450" loading="lazy" decoding="async"><span>Primavera</span></li>
+      <li><img src="img/vale-natal.webp" alt="" width="600" height="450" loading="lazy" decoding="async"><span>Natal</span></li>
+    </ul>
   </div>
 </section>
 
@@ -217,13 +250,6 @@
         <caption class="so-leitor">Comparação entre o plano Básico e o plano Premium</caption>
         <thead><tr><th scope="col">Recurso</th><th scope="col"><span class="th-plano">Básico</span><small>gratuito</small></th><th scope="col" class="col-prem"><span class="th-plano">Premium</span><small>experiência completa</small></th></tr></thead>
         <tbody>
-          <tr><th scope="row">Musculação e corrida: planos, execução e registro de cargas, séries e repetições</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Vídeos dos exercícios durante o treino</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Troca inteligente de exercícios e favoritos</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Minha ficha (monte o seu treino), bi-set e tri-set</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Histórico de treinos e evolução</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Desafios, conquistas, metas e provas</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Recuperação do dia, Meta Assistente, notificações e resumo da semana</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">Ajuste semanal inteligente: uma mudança principal, com motivo, antes/depois e desfazer</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">Plano B do dia: academia fechada, viagem, 20/30 min, dor leve ou sem dupla</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">Diagnóstico de equilíbrio e estagnação</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
@@ -234,16 +260,27 @@
           <tr><th scope="row">Ficha assistida: trocas, semana de recuperação e renovação com antes e depois</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">Biblioteca completa (consultar qualquer exercício, fora do seu treino)</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">PDF do plano de treino e relatório completo de evolução</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">Personalização do Início e do Progresso</th><td class="txt">básica</td><td class="txt">completa</td></tr>
-          <tr><th scope="row">Desenho do exercício em movimento, também sem internet</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
-          <tr><th scope="row">Vista do Início conforme o treino do dia: musculação, corrida ou descanso</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
           <tr><th scope="row">Paisagem do Início, do amanhecer à noite</th><td class="txt">parada</td><td class="txt">em movimento</td></tr>
-          <tr><th scope="row">Datas especiais na paisagem</th><td class="txt">em movimento</td><td class="txt">em movimento</td></tr>
+          <tr><th scope="row">Temporadas na paisagem: verão, Carnaval, Páscoa, outono, festa junina, ipês e primavera</th><td class="txt">paradas</td><td class="txt">em movimento</td></tr>
           <tr><th scope="row">Clima de verdade na paisagem: chuva, nuvens e neblina</th><td><svg class="ic nao"><use href="#i-menos"/></svg><span class="so-leitor">não</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+        </tbody>
+        <tbody id="iguais" hidden>
+          <tr><th scope="row">Musculação e corrida: planos, execução e registro de cargas, séries e repetições</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Vídeos dos exercícios durante o treino</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Troca inteligente de exercícios e favoritos</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Minha ficha (monte o seu treino), bi-set e tri-set</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Histórico de treinos e evolução</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Desafios, conquistas, metas e provas</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Recuperação do dia, Meta Assistente, notificações e resumo da semana</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Desenho do exercício em movimento, também sem internet</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Vista do Início conforme o treino do dia: musculação, calistenia, corrida, caminhada, ciclismo ou descanso</th><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td><td><svg class="ic ok"><use href="#i-check"/></svg><span class="so-leitor">sim</span></td></tr>
+          <tr><th scope="row">Natal e Ano Novo na paisagem</th><td class="txt">em movimento</td><td class="txt">em movimento</td></tr>
         </tbody>
       </table>
     </div>
+    <button type="button" class="btn btn-sec btn-p mais-comp" id="ver-iguais" aria-expanded="false" aria-controls="iguais">Ver os 11 recursos iguais nos dois planos</button>
     <p class="nota-pequena">Ao mudar de plano nada é apagado: o que é do Premium fica guardado e volta quando o Premium volta.</p>
   </div>
 </section>
@@ -367,6 +404,6 @@
 </footer>
 
 <script src="config.js?v=2"></script>
-<script src="conheca.js?v=3" defer></script>
+<script src="conheca.js?v=4" defer></script>
 </body>
 </html>

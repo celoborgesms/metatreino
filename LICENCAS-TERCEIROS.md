@@ -115,7 +115,7 @@ Geradas por código para o MetaTreino. Não usam fotos nem material de terceiros
 
 ---
 
-# Imagens dos exercícios — RepDB (RC 36.17)
+# Imagens dos exercícios — RepDB (RC 36.17; mais duas na RC 36.32)
 
 Exercise data by RepDB (https://repdb.co). As imagens em `exercicios/` vêm da edição gratuita da RepDB (RepDB Free Tier License v1.0): uso livre dentro de aplicativos, inclusive comerciais, com crédito visível. O crédito com link aparece na ficha de cada exercício e no README.
 

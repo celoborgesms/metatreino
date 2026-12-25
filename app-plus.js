@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.31 — app-plus.js
+// MetaTreino 2027 RC 36.32 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.31' };
+const MTP = { versao: '2027-rc.36.32' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -37,6 +37,10 @@ function mtGancho(nome, g){
   if(g.antes) reg.antes.push(g.antes);
   if(g.depois) reg.depois.push(g.depois);
 }
+// RC 36.32: ajustes que precisam MEDIR a tela (e obrigam o navegador a recalcular tudo na hora) rodam uma vez só, no fim da
+// tarefa e antes de a tela ser pintada — antes rodavam a cada pedaço do Início que era redesenhado.
+const _umaVez = new Set();
+function mtUmaVez(f){ if(_umaVez.has(f)) return; _umaVez.add(f); Promise.resolve().then(()=>{ _umaVez.delete(f); try{ f(); }catch(e){ console.log('ajuste da tela:', e); } }); }
 const DIA_MS = 86400000;
 function mtNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
 function mtEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
@@ -45,10 +49,22 @@ function mtDia0(t){ const d = new Date(t==null?Date.now():t); d.setHours(0,0,0,0
 function mtLS(k, v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
 function mtAllHist(){ return [...((state.modules.lift&&state.modules.lift.history)||[]), ...((state.modules.run&&state.modules.run.history)||[])].filter(x=>x&&x.at).sort((a,b)=>a.at-b.at); }
 // histórico unificado com o tipo de cada sessão: musculacao | corrida | caminhada | bike
+// RC 36.32: uma abertura do Início pede esta lista dezenas de vezes, e copiar e ordenar anos de treino a cada pedido travava
+// a tela por segundos. A lista pronta vale só até o fim da mesma tarefa, e só enquanto os registros forem os mesmos.
+let _histC = null; const _HIST_CAMPOS = ['at','distance','duration','activity','adicional','rpe','feel','name','exercisesDone'];
+function _histIgual(c, L, R){
+  if(c.L !== L || c.R !== R || c.o.length !== L.length + R.length) return false;
+  for(let i = 0; i < c.o.length; i++){ const x = i < L.length ? L[i] : R[i - L.length], y = c.c[i]; if(c.o[i] !== x) return false; if(x) for(const k of _HIST_CAMPOS) if(x[k] !== y[k]) return false; }
+  return true;
+}
 function mtHist(){
-  const L = ((state.modules.lift&&state.modules.lift.history)||[]).map(x=>Object.assign({}, x, {_t:'musculacao'}));
-  const R = ((state.modules.run&&state.modules.run.history)||[]).map(x=>Object.assign({}, x, {_t: (!x.activity||x.activity==='corrida') ? 'corrida' : x.activity}));
-  return [...L, ...R].filter(x=>x&&x.at).sort((a,b)=>a.at-b.at);
+  const L = (state.modules.lift&&state.modules.lift.history)||[], R = (state.modules.run&&state.modules.run.history)||[];
+  if(_histC && _histIgual(_histC, L, R)) return _histC.r.slice();
+  const c = [...L.map(x=>Object.assign({}, x, {_t:'musculacao'})), ...R.map(x=>Object.assign({}, x, {_t: (!x.activity||x.activity==='corrida') ? 'corrida' : x.activity}))];
+  const r = c.filter(x=>x&&x.at).sort((a,b)=>a.at-b.at);
+  if(!_histC) Promise.resolve().then(()=>{ _histC = null; });
+  _histC = { L, R, o:[...L, ...R], c, r };
+  return r.slice();
 }
 function mtDiasAtivos(desde, ate){ const s = new Set(); mtAllHist().forEach(x=>{ if(x.at>=desde && x.at<(ate||Infinity)) s.add(mtDia0(x.at)); }); return s; }
 function mtFmtKm(v){ return (Math.round((+v||0)*10)/10).toLocaleString('pt-BR',{minimumFractionDigits:(Math.round(v*10)%10)?1:0, maximumFractionDigits:1}); }
@@ -2508,6 +2524,7 @@ const CALI_CADEIAS = [
 ];
 // índices rápidos
 let CALI_EX = {};      // id → {nome, nivel, unit, equip, grupo, faixa, mus, exec, erro, seg, cadeia, idx}
+let _caliFora = [];    // desativados pelo administrador: [item, cadeia]
 function caliIndexar(){
   CALI_EX = {};
   CALI_CADEIAS.forEach(c=>c.itens.forEach((it,i)=>{
@@ -2516,6 +2533,9 @@ function caliIndexar(){
     const obj = { id, nome:it[0], nivel:it[1], unit:it[2], equip:it[3], grupo:it[4], faixa:it[5], mus:it[6], exec:it[7], erro:it[8], seg:it[9]||'', cadeia:c.id, idx:i, area:c.area, pad:c.pad, skill:!!c.skill, outras: prev ? [...(prev.outras||[]), prev.cadeia] : [] };
     if(!prev) CALI_EX[id] = obj; else prev.outras = [...(prev.outras||[]), c.id];
   }));
+  // RC 36.32: exercício desativado sai das listas e dos planos, mas nome, músculos e conquistas do histórico continuam (não enumerável)
+  _caliFora.forEach(([it, c])=>{ const id = slug(it[0]); if(CALI_EX[id]) return;
+    Object.defineProperty(CALI_EX, id, { enumerable:false, configurable:true, value:{ id, nome:it[0], nivel:it[1], unit:it[2], equip:it[3], grupo:it[4], faixa:it[5], mus:it[6], exec:it[7], erro:it[8], seg:it[9]||'', cadeia:c.id, idx:-2, area:c.area, pad:c.pad, skill:!!c.skill, outras:[], fora:true } }); });
 }
 caliIndexar();
 function caliCadeia(id){ return CALI_CADEIAS.find(c=>c.id===id) || null; }
@@ -2548,12 +2568,43 @@ function caliItemPermitido(item, st){
   if(lim.includes('ombro') && /dips nas argolas|skin the cat|back lever|handstand push/i.test(nome)) return false;
   return true;
 }
+// RC 36.32: o nível é guardado pelo EXERCÍCIO (st.caliEx[fila] = {id, i, r}), não só pela posição na fila. Antes, desativar um exercício
+// empurrava os seguintes e o aluno saltava para um mais difícil. st.caliPos continua gravado: aparelhos com a versão antiga seguem lendo.
+let _caliAdmOk = false;   // só anota o exercício de quem ainda não tem depois de conhecer as mudanças do administrador
+function _caliOrig(cid){ const k = CALI_CADEIAS.findIndex(c=>c.id===cid); return k<0 ? [] : _CALI_ORIG[k]; }
+// ordem estável: posição na fila original; item criado pelo administrador fica meio degrau depois do anterior
+function caliOrdem(cid, k){
+  const c = caliCadeia(cid), o = _caliOrig(cid); let mais = 0;
+  for(let j=k; c && j>=0; j--){ const n = o.findIndex(x=>slug(x[0])===slug(c.itens[j][0])); if(n>=0) return n + mais; mais = .5; }
+  return -.5;
+}
+function caliGuarda(st, cid, idx){
+  const c = caliCadeia(cid); st.caliPos = st.caliPos || {}; st.caliPos[cid] = idx;
+  st.caliEx = st.caliEx || {}; if(c && c.itens[idx]) st.caliEx[cid] = { id:slug(c.itens[idx][0]), i:idx, r:caliOrdem(cid, idx) };
+}
+function _caliBase(st, cid){
+  const c = caliCadeia(cid), p = (st.caliPos||{})[cid]; if(p==null) return caliPosInicial(st, cid);
+  // último degrau disponível que não é mais difícil que "r"
+  const ate = r=>{ let m = 0; c.itens.forEach((x, k)=>{ if(caliOrdem(cid, k) <= r) m = k; }); return m; };
+  const g = (st.caliEx||{})[cid];
+  if(g && g.id && g.i===p){ const k = c.itens.findIndex(x=>slug(x[0])===g.id); return k>=0 ? k : ate(+g.r||0); }
+  let k = Math.max(0, Math.min(c.itens.length-1, p));
+  if(!g){ // só a posição, de versões anteriores: pode ter sido gravada antes ou depois de o administrador mexer na fila
+    const o = _caliOrig(cid), n = Math.max(0, Math.min(o.length-1, p)), agora = slug(c.itens[k][0]);
+    if(o[n] && slug(o[n][0]) !== agora){
+      const L = ((state.modules||{}).lift)||{}, plano = (L.setup===st && L.plan && L.plan.workouts || []).flatMap(w=>w.exercises||[]).find(e=>e.cadeia===cid);
+      if(!(plano && plano.id===agora)) k = Math.min(k, ate(n));   // na dúvida, o mais fácil
+    }
+    if(!_caliAdmOk) return k;
+  }
+  st.caliEx = st.caliEx || {}; st.caliEx[cid] = { id:slug(c.itens[k][0]), i:p, r:caliOrdem(cid, k) };
+  return k;
+}
 // posição atual do aluno numa cadeia (índice), respeitando equipamento e limitações
 function caliPos(st, cid){
   const c = caliCadeia(cid); if(!c) return -1;
   st.caliPos = st.caliPos || {};
-  let i = st.caliPos[cid];
-  if(i==null) i = caliPosInicial(st, cid);
+  let i = _caliBase(st, cid);
   i = Math.max(0, Math.min(c.itens.length-1, i));
   // se o item atual não é possível (equipamento/limitação), desce até um possível; se nenhum abaixo, sobe
   for(let k=i; k>=0; k--) if(caliEquipOk(c.itens[k], st) && caliItemPermitido(c.itens[k], st)) return k;
@@ -2578,11 +2629,11 @@ function caliPosInicial(st, cid){
 // pré-requisitos das habilidades (posição mínima em outras cadeias)
 function caliReqOk(st, cid){
   const c = caliCadeia(cid); if(!c || !c.req) return true;
-  return c.req.every(([outra, min])=>{ const p = caliPos(st, outra); return p >= min; });
+  return c.req.every(([outra, min])=>{ const p = caliPos(st, outra); return p >= 0 && caliOrdem(outra, p) >= min; });
 }
 function caliReqTexto(cid){
   const c = caliCadeia(cid); if(!c || !c.req) return '';
-  return c.req.map(([o,min])=>{ const oc = caliCadeia(o); return `${oc.itens[min][0]} (${oc.titulo.toLowerCase()})`; }).join(' + ');
+  return c.req.map(([o,min])=>{ const oc = caliCadeia(o); return `${(_caliOrig(o)[min]||oc.itens[0])[0]} (${oc.titulo.toLowerCase()})`; }).join(' + ');
 }
 
 // ---- prescrição (séries, faixa, descanso) ----
@@ -2769,6 +2820,7 @@ window.openSwapExercise = function(exId){
 };
 function caliAbrirTroca(cid){
   const st = state.modules.lift.setup; const c = caliCadeia(cid); const i = caliPos(st, cid);
+  if(i<0){ toast('Nenhuma variação desta fila é possível com os seus equipamentos.'); return; }
   const linha = (it, k)=>{ const ok = caliEquipOk(it, st) && caliItemPermitido(it, st); const atual = k===i;
     return `<div class="cl-step ${atual?'on':''} ${ok?'':'off'}"><span class="cl-nv n${it[1]}">${CALI_NIVEL[it[1]]}</span><div style="flex:1;min-width:0"><b>${mtEsc(it[0])}</b>${ok?'':`<small>precisa de: ${(it[3]||[]).map(x=>CALI_EQUIP_LBL[x]).join(' ou ')}</small>`}</div>${atual?'<span class="pill on">atual</span>':(ok && k<i?`<button class="btn btn-ghost" onclick="caliDefinirPos('${cid}',${k},true)">Voltar</button>`:'')}</div>`; };
   const prox = c.itens.slice(i+1).findIndex(it=>caliEquipOk(it,st) && caliItemPermitido(it,st));
@@ -2818,7 +2870,7 @@ function caliDefinirPos(cid, idx, regressao){
     if(k<0){ toast('Não há próxima variação disponível com seus equipamentos.'); return; }
     idx = de+1+k;
   }
-  st.caliPos = st.caliPos || {}; st.caliPos[cid] = idx;
+  caliGuarda(st, cid, idx);
   st.caliHist = st.caliHist || []; st.caliHist.push({ c:cid, de, para:idx, at:Date.now() }); st.caliHist = st.caliHist.slice(-200);
   caliRegenTudo(); saveData(); closeModal();
   toast(regressao ? `Ajustado para ${c.itens[idx][0]}. Volte a subir quando estiver sólido.` : `🎉 Progressão: ${c.itens[idx][0]}`);
@@ -2894,7 +2946,7 @@ function caliLerSetup(){
   if(m==='hibrido') ex.goal = goalGym;   // Beta 38: objetivo único no Híbrido (a pergunta repetida da musculação saiu)
   // recriar: mantém posições e histórico de progressão já conquistados
   const prev = state.modules.lift && state.modules.lift.setup;
-  if(prev && prev.caliPos){ ex.caliPos = prev.caliPos; ex.caliHist = prev.caliHist; ex.caliPref = prev.caliPref; }
+  if(prev && prev.caliPos){ ex.caliPos = prev.caliPos; ex.caliEx = prev.caliEx; ex.caliHist = prev.caliHist; ex.caliPref = prev.caliPref; }
   return ex;
 }
 const _finishSetupCali = finishSetup;
@@ -3188,25 +3240,26 @@ async function loadCaliAdmin(){
     const mods = []; mo.forEach(d=>mods.push(Object.assign({id:d.id}, d.data())));
     caliModelos = mods; mtLS('mt_cali_modelos', JSON.stringify(mods));
     if(cf.exists && cf.data().sessoesDominio) caliConfig.sessoesDominio = Math.max(1, Math.min(4, +cf.data().sessoesDominio));
-    mtLS('mt_cali_ex', JSON.stringify(exs)); caliAplicarAdmin(exs);
+    mtLS('mt_cali_ex', JSON.stringify(exs)); caliAplicarAdmin(exs); _caliAdmOk = true;
   }catch(e){ try{ caliAplicarAdmin(JSON.parse(mtLS('mt_cali_ex')||'[]')); }catch(err){} }
 }
 // exercícios do administrador entram na cadeia escolhida, na posição escolhida; também permite ajustar/desativar os padrões
 const _CALI_ORIG = JSON.parse(JSON.stringify(CALI_CADEIAS.map(c=>c.itens)));
 function caliAplicarAdmin(lista){
-  CALI_CADEIAS.forEach((c,i)=>{ c.itens = JSON.parse(JSON.stringify(_CALI_ORIG[i])); });
+  CALI_CADEIAS.forEach((c,i)=>{ c.itens = JSON.parse(JSON.stringify(_CALI_ORIG[i])); }); _caliFora = [];
   (lista||[]).forEach(x=>{
     const c = caliCadeia(x.cadeia); if(!c) return;
     const k = c.itens.findIndex(it=>slug(it[0])===x.id);
     if(k>=0){
-      if(x.ativo===false && c.itens.length>1){ c.itens.splice(k,1); return; }
+      if(x.ativo===false && c.itens.length>1){ _caliFora.push([c.itens.splice(k,1)[0], c]); return; }
       if(x.nivel) c.itens[k][1] = +x.nivel;
       if(x.execucao) c.itens[k][7] = String(x.execucao).split('\n').filter(Boolean);
       if(x.erro) c.itens[k][8] = x.erro;
       return;
     }
-    if(x.ativo===false || !x.nome) return;
+    if(!x.nome) return;
     const it = [x.nome, +x.nivel||1, x.unidade==='t'?'t':'r', x.equip||[], x.grupo||c.itens[0][4], x.faixa||'', x.musculos||'', String(x.execucao||'').split('\n').filter(Boolean), x.erro||'', x.seguranca||''];
+    if(x.ativo===false){ _caliFora.push([it, c]); return; }
     const pos = Math.max(0, Math.min(c.itens.length, x.posicao==null ? c.itens.length : +x.posicao));
     c.itens.splice(pos, 0, it);
   });
@@ -3232,8 +3285,15 @@ async function openCaliAdmin(){
 function openCaliCadeias(){
   const princ = mtAdmin();
   $('modal-inner').innerHTML = `<h3>Exercícios e progressões</h3><p class="mt-muted" style="margin:0 0 8px">A ordem é a ordem de progressão. ${princ?'Toque num exercício para editar nível e textos, ou adicione um novo numa posição da cadeia.':'Somente administradores editam.'}</p>
-    <div style="max-height:58vh;overflow:auto">${CALI_CADEIAS.map(c=>`<div class="mt-sec">${mtEsc(c.titulo)} · ${c.area}${c.req?' · pré-req.':''}</div>${c.itens.map((it,k)=>`<div class="cl-step" ${princ?`onclick="caliEditarEx('${c.id}',${k})"`:''}><span class="cl-nv n${it[1]}">${CALI_NIVEL[it[1]]}</span><b style="flex:1;font-size:13px">${k+1}. ${mtEsc(it[0])}</b></div>`).join('')}${princ?`<button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;margin:4px 0 8px" onclick="caliEditarEx('${c.id}',-1)">+ Adicionar em ${mtEsc(c.titulo)}</button>`:''}`).join('')}</div>
+    <div style="max-height:58vh;overflow:auto">${CALI_CADEIAS.map(c=>`<div class="mt-sec">${mtEsc(c.titulo)} · ${c.area}${c.req?' · pré-req.':''}</div>${c.itens.map((it,k)=>`<div class="cl-step" ${princ?`onclick="caliEditarEx('${c.id}',${k})"`:''}><span class="cl-nv n${it[1]}">${CALI_NIVEL[it[1]]}</span><b style="flex:1;font-size:13px">${k+1}. ${mtEsc(it[0])}</b></div>`).join('')}${princ?`<button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;margin:4px 0 8px" onclick="caliEditarEx('${c.id}',-1)">+ Adicionar em ${mtEsc(c.titulo)}</button>`:''}`).join('')}
+    ${princ && _caliFora.length ? `<div class="mt-sec">Desativados</div>${_caliFora.map(([it])=>`<div class="cl-step"><b style="flex:1;font-size:13px">${mtEsc(it[0])}</b><button class="btn btn-ghost" style="padding:6px 12px;font-size:12px" onclick="caliReativar('${slug(it[0])}')">Reativar</button></div>`).join('')}` : ''}</div>
     <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="openCaliAdmin()">Voltar</button>`;
+}
+// RC 36.32: antes, um exercício desativado sumia da lista e não havia como trazê-lo de volta
+async function caliReativar(id){
+  if(!mtAdmin()) return;
+  try{ await db.collection('caliExercicios').doc(id).set({ ativo:true, atualizadoEm:Date.now(), atualizadoPor:state.user.email }, { merge:true }); await loadCaliAdmin(); toast('Exercício reativado.'); openCaliCadeias(); }
+  catch(e){ toast('Não consegui reativar agora. Tente de novo.'); }
 }
 function caliEditarEx(cid, k){
   if(!mtAdmin()) return;
@@ -3249,7 +3309,7 @@ function caliEditarEx(cid, k){
       <label>Músculos trabalhados</label><input class="input" id="ce-mus">`:''}
       <label>Como executar (uma etapa por linha)</label><textarea class="input" id="ce-exec">${mtEsc((it[7]||[]).join('\n'))}</textarea>
       <label>Erro comum</label><input class="input" id="ce-erro" value="${mtEsc(it[8]||'')}">
-      ${novo?'':`<label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)"><input type="checkbox" id="ce-off"> Desativar este exercício (sai dos planos novos)</label>`}
+      ${novo?'':`<label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)"><input type="checkbox" id="ce-off"> Desativar este exercício (sai dos planos novos; quem está nele volta um degrau e o histórico continua)</label>`}
     </div>
     <button class="btn btn-primary btn-block" style="margin-top:12px" id="ce-salvar" onclick="caliSalvarEx('${cid}',${k})">Salvar</button>
     <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="openCaliCadeias()">Voltar</button>`;
@@ -3264,6 +3324,8 @@ async function caliSalvarEx(cid, k){
   const dados = { cadeia:cid, nivel:+$('ce-nivel').value, execucao:$('ce-exec').value.trim(), erro:$('ce-erro').value.trim(), atualizadoEm:Date.now(), atualizadoPor:state.user.email };
   if(novo) Object.assign(dados, { nome, unidade:$('ce-un').value, posicao:+$('ce-pos').value, equip:[...document.querySelectorAll('.ce-eq:checked')].map(x=>x.value), musculos:$('ce-mus').value.trim(), grupo:c.itens[0][4], ativo:true });
   else dados.ativo = !$('ce-off').checked;
+  // RC 36.32: sem o primeiro degrau, o iniciante começaria num exercício mais difícil
+  if(dados.ativo===false && k===0){ toast('Este é o primeiro degrau da fila. Adicione um exercício mais fácil antes dele para poder desativar.'); return; }
   await mtComBotao('ce-salvar','Salvando…', async ()=>{
     await db.collection('caliExercicios').doc(id).set(dados, {merge:true});
     await loadCaliAdmin(); toast('✅ Salvo. Vale para os próximos planos gerados.'); openCaliCadeias();
@@ -3320,7 +3382,7 @@ mtGancho('goAdmin', { depois(){
 }});
 const _bootCali = bootAfterAuth;
 window.bootAfterAuth = function(){ const r = _bootCali.apply(this, arguments); setTimeout(()=>{ loadCaliAdmin().then(()=>{ try{ if(temCali()){ caliRegenTudo(); } }catch(e){} }); }, 2200); return r; };
-try{ caliAplicarAdmin(JSON.parse(mtLS('mt_cali_ex')||'[]')); }catch(e){}
+try{ caliAplicarAdmin(JSON.parse(mtLS('mt_cali_ex')||'[]')); _caliAdmOk = !!mtLS('mt_cali_ex'); }catch(e){}
 
 Object.assign(window, { caliAbrirTroca, caliDefinirPos, caliPreferir, caliQual, caliMostrarSetup, openModalidade, openCaliAdmin, openCaliCadeias, caliEditarEx, caliSalvarEx, openCaliModelos, caliEditarModelo, caliSalvarModelo, caliConfigDominio,
   caliGerarWorkouts, caliNivelReal, caliDominio, CALI_CADEIAS });
@@ -7658,7 +7720,7 @@ mtGancho('openTrophyDetail', { depois(id){
   const nome = box.querySelector('h3'); const nv = medalNivel(t);
   if(nome && !box.querySelector('.tr-nivel')){
     const s = document.createElement('div'); s.className = 'tr-nivel nv-' + nv;
-    s.textContent = nv === 'especial' ? 'Especial' : nv === 'rara' ? 'Rara' : 'Comum';
+    s.textContent = CQ_NV[nv] || 'Comum';
     nome.before(s);
   }
 }});
@@ -8186,7 +8248,7 @@ function mtsDeConquista(id){
   const nv = typeof medalNivel==='function' ? medalNivel(t) : 'comum';
   return { tipo:'conquista', titulo:t.name, desc:t.desc, data:(state.trophyDates||{})[id] || null,
     medalha:{ svg:medalSvg(def[0], def[1], '', nv), cor:_mtsCatCor(t.secret ? 'secret' : t.cat) },
-    nivel: nv==='especial' ? 'Especial' : nv==='rara' ? 'Rara' : '', texto:`Desbloqueei "${t.name}" no MetaTreino` };
+    nivel: nv==='comum' ? '' : (CQ_NV[nv] || ''), texto:`Desbloqueei "${t.name}" no MetaTreino` };
 }
 function mtsDeColecao(){
   const tem = state.trophies || [];
@@ -8195,10 +8257,10 @@ function mtsDeColecao(){
   // as mais recentes primeiro (pela data em que foram ganhas; sem data, a ordem da lista)
   const recentes = des.map((t,i)=>({ t, q: datas[t.id] || i })).sort((a,b)=>b.q - a.q).slice(0,5).map(x=>x.t);
   const niv = t=>typeof medalNivel==='function' ? medalNivel(t) : 'comum';
-  const raras = des.filter(t=>niv(t)==='rara').length, esp = des.filter(t=>niv(t)==='especial').length;
+  const raras = des.filter(t=>niv(t)==='rara').length, esp = des.filter(t=>['epica','lendaria'].includes(niv(t))).length;
   const nums = [{ l:'Coleção', v:String(Math.round(des.length/TROPHIES.length*100)), u:'%' }];
   if(raras) nums.push({ l:'Raras', v:String(raras), u:'' });
-  if(esp) nums.push({ l:'Especiais', v:String(esp), u:'' });
+  if(esp) nums.push({ l:'Épicas e lendárias', v:String(esp), u:'' });
   if(nums.length < 3){ const l = des.filter(t=>t.cat==='lift').length, r = des.filter(t=>t.cat==='run').length;
     if(l) nums.push({ l:'Musculação', v:String(l), u:'' }); if(r && nums.length < 3) nums.push({ l:'Corrida', v:String(r), u:'' }); }
   return { tipo:'colecao', titulo:'Coleção de medalhas', data:Date.now(),
@@ -8351,7 +8413,7 @@ async function mtsDesenhar(cv, d, o){
   const altNums = nums.length ? tamNum + tamLbl + W*0.045 : 0;
   const tamDesc = W*0.034; x.font = `400 ${tamDesc}px ${FF}`; const linDesc = d.desc ? _mtsQuebra(x, d.desc, maxW, 3) : [];
   const rowGap = W*0.025, rowTam = medRow.length ? Math.min(o.fmt==='quadrado' ? W*0.13 : W*0.16, (maxW - rowGap*(medRow.length-1))/medRow.length) : 0;
-  const medTam = medImg ? (o.fmt==='quadrado' ? W*(disp==='destaque'?0.26:0.2) : o.fmt==='feed' ? W*0.28 : W*0.34) : rowTam;
+  const medTam = medImg && d.carta ? W*(o.fmt==='quadrado' ? 0.42 : o.fmt==='feed' ? 0.6 : 0.96) : medImg ? (o.fmt==='quadrado' ? W*(disp==='destaque'?0.26:0.2) : o.fmt==='feed' ? W*0.28 : W*0.34) : rowTam;
   const chipsH = (d.extra && d.extra.length) ? W*0.07 : 0;
   // Beta 36: o nome entra no bloco e a altura do bloco é MEDIDA (passada de ensaio sem desenhar). Antes era uma
   // estimativa que não contava o número grande, as fichas e as linhas extras: com "Faixa" + "Mostrar meu nome",
@@ -8474,9 +8536,9 @@ async function mtsDesenhar(cv, d, o){
     const my2 = Math.max(my+ms+W*0.03, y - rowTam - (disp==='compacto' ? W*0.08 : W*0.03));
     medRow.forEach(m=>{ x.save(); x.shadowColor = _mtsRgba(m.cor, .5); x.shadowBlur = W*0.03; x.drawImage(m.img, mx, my2, rowTam, rowTam); x.restore(); mx += rowTam + rowGap; });
   } else if(medImg){
-    const mx = (disp==='grade' || o.fmt!=='story' && disp!=='destaque') ? (W-medTam)/2 : pad - medTam*0.06;
+    const mx = (disp==='grade' || o.fmt!=='story' && disp!=='destaque') ? (W-(d.carta ? medTam*5/7 : medTam))/2 : d.carta ? pad : pad - medTam*0.06;
     const my2 = y - medTam - W*0.03;
-    x.save(); x.shadowColor = _mtsRgba(d.medalha.cor, .55); x.shadowBlur = W*0.05; x.drawImage(medImg, mx, Math.max(my+ms+W*0.03, my2), medTam, medTam); x.restore();
+    x.save(); x.shadowColor = _mtsRgba(d.medalha.cor, .55); x.shadowBlur = W*0.05; x.drawImage(medImg, mx, Math.max(my+ms+W*0.03, my2), d.carta ? medTam*5/7 : medTam, medTam); x.restore();
   } else if(d.rota && d.rota.length > 1){
     // Beta 55: percurso da atividade importada (desenhado a partir dos pontos guardados neste aparelho)
     const topo = my + ms + W*0.07, base = y - W*0.06, alt = base - topo;
@@ -9265,7 +9327,7 @@ function dkKpis(){
   const dur = ws.totalMin >= 60 ? `${Math.floor(ws.totalMin/60)}h${String(ws.totalMin%60).padStart(2,'0')}` : `${ws.totalMin}<small>min</small>`;
   const tiles = [
     { l: lift ? 'Treinos na semana' : 'Atividades na semana', v: `${feitos}<small>/${meta}</small>`, s: meta ? `${Math.min(100, Math.round(feitos/meta*100))}% da meta` : '', go:"goTab('perf')", bar: meta ? Math.min(1, feitos/meta) : 0 },
-    { l:'Sequência', v:`${seq}<small>${seq===1?'dia':'dias'}</small>`, s:'dias seguidos com atividade', go:"goTab('perf')" },
+    window.mtRitmo && mtRitmo().melhor ? { l:'Semanas no ritmo', v:`${mtRitmo().semanas}<small>sem</small>`, s:`melhor fase: ${mtRitmo().melhor}`, go:"openAwDetalhe('semanas')" } : { l:'Sequência', v:`${seq}<small>${seq===1?'dia':'dias'}</small>`, s:'dias seguidos com atividade', go:"goTab('perf')" },
     { l:'Tempo na semana', v: dur, s:`${ws.total} ${ws.total===1?'registro':'registros'} desde segunda`, go:"goTab('history')" },
     lift ? { l:'Volume registrado', v: `${Math.round(vol).toLocaleString('pt-BR')}<small>kg</small>`, s:'soma de carga × repetições na semana', go:"goTab('history')" }
          : { l:'Distância na semana', v:`${km.toLocaleString('pt-BR',{maximumFractionDigits:1})}<small>km</small>`, s:'corrida, caminhada e bike', go:"goTab('history')" }
@@ -9438,10 +9500,12 @@ async function syncAgora(){
     const remoto = doc.exists && doc.data().estadoApp;
     let novos = 0;
     if(remoto){
+      const copia = JSON.parse(JSON.stringify(remoto));   // mesclaEstado altera a cópia recebida
       if((+remoto._savedAt||0) > (+state._savedAt||0)){
-        const base = JSON.parse(JSON.stringify(remoto)); novos = mesclaEstado(base, state).daOutra;
+        const base = JSON.parse(JSON.stringify(remoto)); novos = juntaCopias(base, state, { uid:uidDados() }).daOutra;
         state = Object.assign({}, state, base, { ui: state.ui, user: Object.assign({}, base.user||{}, { email: state.user.email, isAdmin: state.user.isAdmin }) });
-      } else novos = mesclaEstado(state, remoto).daOutra;
+      } else novos = juntaCopias(state, remoto, { baseLocal:true, uid:uidDados() }).daOutra;
+      MTSinc.guarda(uidDados(), copia);
     }
     try{ ensureStats(); }catch(e){}
     _assinaturaNuvem = ''; state._savedAt = Date.now(); saveData(); syncToCloud();
@@ -10801,7 +10865,7 @@ function evoResponder(m, aceitar){
   const E = evoE(); const o = E[m] && E[m].oferta;
   const aberto = !!document.getElementById('ma-input');
   const diz = t=>{ if(aberto){ try{ maThread.push({ who:'user', txt: aceitar ? 'Aceitar' : 'Continuar como está' }); renderAssistant(); maReply(t); }catch(e){ toast(t.replace(/<[^>]+>/g,'')); } } else toast(t.replace(/<[^>]+>/g,'').slice(0,140)); };
-  if(!o){ diz('Essa sugestão já foi respondida. Se quiser rever, me peça "quero subir de nível".'); return; }
+  if(!o){ diz('Essa sugestão já foi respondida. Ela volta a aparecer se você continuar evoluindo.'); return; }
   E.log.push({ m, de:o.de, para:o.para, d: aceitar ? 'aceitou' : 'continuar', em:Date.now() }); E.log = E.log.slice(-30);
   delete E[m].oferta;
   let msg;
@@ -10813,7 +10877,7 @@ function evoResponder(m, aceitar){
     E[m].recusa = { para:o.para, em:Date.now(), ate: Date.now() + EVO_PAUSA_DIAS*E[m].recusas*DIA_MS };
     const M = m === 'run' && state.modules.run && state.modules.run.plan && state.modules.run.plan.motor;
     if(M){ delete M.ofertaNivel; delete M.ofertaMotivo; delete M.ofertaEm; }
-    msg = `Combinado: seguimos no nível <b>${evoNomeNivel(m, o.de)}</b>, sem mudar nada. Não vou insistir nisso; se mudar de ideia, é só me dizer "quero subir de nível".`;
+    msg = `Combinado: seguimos no nível <b>${evoNomeNivel(m, o.de)}</b>, sem mudar nada. Volto a perguntar daqui a ${EVO_PAUSA_DIAS*E[m].recusas} dias, se ainda fizer sentido.`;
   }
   saveData();
   try{ if(typeof renderHome === 'function' && state.ui && state.ui.tab === 'home') renderHome(); }catch(e){}
@@ -10851,7 +10915,8 @@ function evoPorque(m){
   } else { const r = evoLiftAvaliar(); if(r) L = r.lista.map(x=>(x.ok?'✓ ':'✗ ')+x.txt); }
   const t = L.length ? `Eu não olho só a quantidade de treinos. Para sugerir o próximo nível, tudo isto precisa estar em dia:<br>${L.join('<br>')}` : 'No momento não há uma sugestão de nível em aberto.';
   if(document.getElementById('ma-input')){ maThread.push({ who:'user', txt:'Por que agora?' }); renderAssistant(); maReply(t); }
-  else { try{ openAssistant(); setTimeout(()=>maReply(t), 400); }catch(e){} }
+  // RC 36.32: a conversa antiga saiu na RC 36 e esta resposta não aparecia em lugar nenhum
+  else { $('modal-inner').innerHTML = `<h3>Por que agora?</h3><p style="line-height:1.6">${t}</p><button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button>`; $('modal-back').classList.add('on'); }
 }
 // "quero subir de nível", "mudei de ideia", "está fácil demais"
 function evoComando(t){
@@ -13533,7 +13598,7 @@ function cqNovoItem(p, i){
   return `<div class="cq-novo nv-${nv}" style="--i:${i}" data-k="${mtEsc(p.k)}" role="button" tabindex="0" onclick="cqVerNova('${mtJsStr(p.k)}')" onkeydown="if(event.key==='Enter')cqVerNova('${mtJsStr(p.k)}')">
     <span class="cq-novo-luz" aria-hidden="true"></span>
     <div class="cq-med">${ico}</div>
-    <div class="cq-novo-txt"><small>${mtEsc(tipo)}${nv!=='comum'?' · '+CQ_NV[nv]:''}</small><b>${mtEsc(t ? t.name : p.nome)}</b><span>${mtEsc(t ? t.desc : p.desc)}</span></div></div>`;
+    <div class="cq-novo-txt"><small>${mtEsc(tipo)}</small><b>${mtEsc(t ? t.name : p.nome)}</b><span>${mtEsc(t ? t.desc : p.desc)}</span></div></div>`;
 }
 function cqGrade(){
   const cats = ['streak','lift','cali','hibrido','run','walk','bike','dupla','body','geral'];   // Beta 63: calistenia, híbrido e treinando juntos
@@ -13574,7 +13639,7 @@ window.openTrophies = function(){
   const animar = !semAnim && (pend.itens.some(p=>!_cqJaAnimadas.has(p.k)) || pend.meses.length > 0);
   pend.itens.forEach(p=>_cqJaAnimadas.add(p.k));
   const tot = TROPHIES.length, tenho = state.trophies.length;
-  const porNv = { comum:[0,0], rara:[0,0], especial:[0,0] };
+  const porNv = { comum:[0,0], incomum:[0,0], rara:[0,0], epica:[0,0], lendaria:[0,0], secreta:[0,0], especial:[0,0] };
   TROPHIES.forEach(t=>{ const n = medalNivel(t); porNv[n][1]++; if(state.trophies.includes(t.id)) porNv[n][0]++; });
   const pctAll = Math.round(tenho/tot*100);
   const encerrados = s.desafiosEncerrados.slice().sort((a,b)=>b.key.localeCompare(a.key));
@@ -13659,7 +13724,7 @@ function cqVerItem(p){
   $('modal-inner').innerHTML = `<div class="cq-item nv-${nv}">
     <div style="display:flex;justify-content:flex-end;margin:-4px -4px 0 0"><button class="cq-x" onclick="cqVoltarLista()" aria-label="Voltar às conquistas">✕</button></div>
     <div class="cq-item-med tr-medal"><span class="tr-glow" aria-hidden="true"></span><span class="tr-ring" aria-hidden="true"></span><div class="tr-ico">${ico}</div></div>
-    <div class="cq-item-tipo">${mtEsc(tipo)}${nivelMes ? ' · ' + { bronze:'Bronze', prata:'Prata', ouro:'Ouro' }[nivelMes] : nv!=='comum' ? ' · ' + CQ_NV[nv] : ''}</div>
+    <div class="cq-item-tipo">${mtEsc(tipo)}${nivelMes ? ' · ' + { bronze:'Bronze', prata:'Prata', ouro:'Ouro' }[nivelMes] : ''}</div>
     <h3 class="tr-nome">${mtEsc(nivelMes ? String(p.nome || '').replace(/\s*[🥉🥈🥇]\s*$/u, '') : (p.nome || ''))}</h3>
     ${p.desc ? `<p class="cq-item-desc">${mtEsc(p.desc)}</p>` : ''}
     ${quando ? `<div class="cq-item-data">Conquistada em ${quando}</div>` : ''}
@@ -16767,7 +16832,7 @@ function cqAgrupar(pend){
     (grupos[g] = grupos[g] || []).push({ p, peso });
   });
   const ordemKind = p=>{ const t = p.tid ? TROPHIES.find(x=>x.id===p.tid) : null; const nv = t ? medalNivel(t) : null;
-    return p.kind === 'secreto' || nv === 'especial' ? 1 : p.kind === 'evento' ? 2 : (nv === 'rara' || p.kind === 'marco') ? 4 : p.kind === 'medalha' ? 6 : 5; };
+    return p.kind === 'secreto' || ['epica','lendaria','secreta'].includes(nv) ? 1 : p.kind === 'evento' ? 2 : (nv === 'rara' || p.kind === 'marco') ? 4 : p.kind === 'medalha' ? 6 : 5; };
   Object.values(grupos).forEach(arr=>{
     arr.sort((a,b)=>b.peso - a.peso);
     const main = arr[0].p;
@@ -17493,7 +17558,7 @@ function mmRenderEntradaProgresso(){
     if(state.active !== 'lift' || !state.modules.lift){ if(velho) velho.remove(); return; }
     if(velho) return;
     const evo = $('perf-evo');
-    const html = `<button type="button" class="card mm-entrada${_mmTemaClaro() ? ' mm-claro' : ''}" id="mm-entrada" onclick="mmAbrir({modo:'semana'})"><span class="mm-ent-ico">${mmCorpoSVG('frente', _mmSexo())}</span><span class="mm-ent-tx"><b>Mapa muscular</b><small>Músculos trabalhados na semana, localização, função e exercícios</small></span><span class="mm-ent-seta">›</span></button>`;
+    const html = `<button type="button" class="card mm-entrada${_mmTemaClaro() ? ' mm-claro' : ''}" id="mm-entrada" onclick="mmAbrir({modo:'semana'})"><span class="mm-ent-ico">${mmCorpoSVG('frente', _mmSexo(), true)}</span><span class="mm-ent-tx"><b>Mapa muscular</b><small>Músculos trabalhados na semana, localização, função e exercícios</small></span><span class="mm-ent-seta">›</span></button>`;
     if(evo) evo.insertAdjacentHTML('beforebegin', html); else { const wrap = scr.querySelector('.wrap'); if(wrap) wrap.insertAdjacentHTML('beforeend', html); }
   }catch(e){}
 }
@@ -20154,13 +20219,13 @@ window.pdfArteMarca = function(){ return _svgFig('', '0 0 10 10'); };
 // mapa anatômico da semana (frente e costas lado a lado), com estilo próprio para impressão
 function _pdfCorpoSVG(papeis, C){
   const sexo = (typeof _mmSexo === 'function') ? _mmSexo() : null;
-  const corpo = v=>mmCorpoSVG(v, sexo).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const corpo = v=>mmCorpoSVG(v, sexo, true).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
   const P = _pdfHexDe(C.p), S2 = _pdfHexDe(_pdfMistura(C.p, 0.55));
   const regras = Object.keys(papeis).map(k=>`.mm-m[data-m="${k}"]{fill:${papeis[k] === 'prim' ? P : S2}}`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 392 440"><style>
     path,ellipse{stroke-linejoin:round}.mm-sil,.mm-ext,.mm-est{fill:#eef0f3;stroke:#a9b0bb;stroke-width:.9}
     .mm-cab{fill:#c9ced6;stroke:#a9b0bb;stroke-width:.8}.mm-lin{fill:none;stroke:#a9b0bb;stroke-width:.6}
-    .mm-m{fill:#e3e6eb;stroke:#a9b0bb;stroke-width:.8}${regras}</style>
+    .mm-m{fill:#e3e6eb;stroke:#a9b0bb;stroke-width:.8}.mm-dl{fill:none;stroke:#a9b0bb;stroke-width:5;stroke-linecap:round}.mm-dd{fill:none;stroke:#eef0f3;stroke-width:3.7;stroke-linecap:round}.mm-pl{opacity:.06}${regras}</style>
     <g transform="translate(-12,2)">${corpo('frente')}</g><g transform="translate(192,2)">${corpo('costas')}</g></svg>`;
 }
 function _pdfPapeisSemana(ws){
@@ -24244,8 +24309,8 @@ function mtIndicadoresAjusta(){
     m.dataset.n = String(vis.length); m.classList.toggle('met-vazio', !vis.length);
   }catch(e){}
 }
-mtGancho('renderHomeMetrics', { depois(){ mtIndicadoresAjusta(); } });
-mtGancho('aplicaInicio', { depois(){ mtIndicadoresAjusta(); } });
+mtGancho('renderHomeMetrics', { depois(){ mtUmaVez(mtIndicadoresAjusta); } });
+mtGancho('aplicaInicio', { depois(){ mtUmaVez(mtIndicadoresAjusta); } });
 
 (function(){ if(document.getElementById('rc4-e2-css')) return; const s = document.createElement('style'); s.id = 'rc4-e2-css';
 s.textContent = `
@@ -25077,16 +25142,17 @@ function _natalFioSvg(w){
   }
   return `<svg width="${w}" height="18" viewBox="0 0 ${w} 18" fill="none" aria-hidden="true" focusable="false"><path d="${fio}" stroke="var(--primary)" stroke-opacity=".42" stroke-width="1"/>${luzes}</svg>`;
 }
+let _natalFioT = 0, _natalW = 0;
 function mtNatalEnfeites(){
   let el = document.getElementById('natal-orn');
   if(!_natalAtivo()){ if(el) el.remove(); return; }
   if(!el){ el = document.createElement('div'); el.id = 'natal-orn'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
-  const w = Math.min(innerWidth || 360, 600);
+  const w = _natalW || (_natalW = Math.min(innerWidth || 360, 600));   // RC 36.32: ler a largura obriga a recalcular a tela; ela só muda no resize
   if(el.dataset.w !== String(w)){ el.dataset.w = String(w); el.innerHTML = _natalFioSvg(w); }
   const aba = (state && state.ui && state.ui.tab) || 'home';
   el.classList.toggle('na-home', aba === 'home');
 }
-let _natalFioT = 0; window.addEventListener('resize', ()=>{ clearTimeout(_natalFioT); _natalFioT = setTimeout(()=>{ try{ mtNatalEnfeites(); }catch(e){} }, 250); }, { passive:true });
+window.addEventListener('resize', ()=>{ clearTimeout(_natalFioT); _natalFioT = setTimeout(()=>{ _natalW = 0; try{ mtNatalEnfeites(); }catch(e){} }, 250); }, { passive:true });
 mtGancho('goTab', { depois(){ try{ mtNatalEnfeites(); }catch(e){} } });
 mtGancho('renderHome', { depois(){ try{ mtNatalEnfeites(); }catch(e){} } });
 
@@ -25229,62 +25295,16 @@ apagarEventoAdmin = async function(id, personalizacao){
 };
 
 // ---------------- B) imagem do perfil ----------------
-const AV_PELE = ['#f6d7c3','#eec0a0','#d9a07a','#b97b55','#8d5a3b','#5e3b27'];
-const AV_CAB = { preto:'#231a14', castanho:'#4a3020', ruivo:'#8a4a26', loiro:'#c9a36a', grisalho:'#a3a3a3' };
-// 12 pessoas (tons de pele, cabelos e estilos variados, roupa neutra) + 6 símbolos de esporte
-const AVATARES = [
-  { id:'p01', p:0, h:'curto',  c:'castanho', r:'#5b7a99', f:'#dfe8f1' },
-  { id:'p02', p:3, h:'crespo', c:'preto',    r:'#6f8f6a', f:'#e6efe3' },
-  { id:'p03', p:1, h:'longo',  c:'loiro',    r:'#8a6f9e', f:'#ece5f3' },
-  { id:'p04', p:5, h:'careca', c:'preto',    r:'#b0745c', f:'#f3e7df', barba:true },
-  { id:'p05', p:2, h:'coque',  c:'preto',    r:'#4f6d7a', f:'#e3eef0' },
-  { id:'p06', p:4, h:'bone',   c:'preto',    r:'#7d7d8a', f:'#ebeaf0' },
-  { id:'p07', p:1, h:'curto',  c:'ruivo',    r:'#6f8f6a', f:'#f3e7df', barba:true },
-  { id:'p08', p:4, h:'longo',  c:'preto',    r:'#b0745c', f:'#e6efe3' },
-  { id:'p09', p:2, h:'lenco',  c:'#5b7a99',  r:'#5b7a99', f:'#dfe8f1' },
-  { id:'p10', p:0, h:'curto',  c:'grisalho', r:'#4f6d7a', f:'#ebeaf0' },
-  { id:'p11', p:5, h:'coque',  c:'preto',    r:'#8a6f9e', f:'#ece5f3' },
-  { id:'p12', p:3, h:'crespo', c:'castanho', r:'#7d7d8a', f:'#e3eef0' },
-  { id:'s01', s:'corrida',  f:'#5f86a8' }, { id:'s02', s:'halter',   f:'#7b9a70' }, { id:'s03', s:'bike',  f:'#9b7aa8' },
-  { id:'s04', s:'natacao',  f:'#4f8a95' }, { id:'s05', s:'montanha', f:'#a9806a' }, { id:'s06', s:'pulso', f:'#7f7f95' }
-];
-const AV_POR_ID = {}; AVATARES.forEach(a=>{ AV_POR_ID[a.id] = a; });
-const AV_SIMB = {
-  corrida: '<circle cx="38" cy="15" r="4.2" fill="#fff"/><g stroke="#fff" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M35 22l-5 11 7 5-3 10"/><path d="M25 27l7-4 6 3 5 6"/><path d="M30 33l-9 5"/></g>',
-  halter: '<rect x="20" y="30" width="24" height="4" rx="2" fill="#fff"/><rect x="14" y="23" width="6" height="18" rx="2" fill="#fff"/><rect x="44" y="23" width="6" height="18" rx="2" fill="#fff"/><rect x="9" y="27" width="4" height="10" rx="1.5" fill="#fff"/><rect x="51" y="27" width="4" height="10" rx="1.5" fill="#fff"/>',
-  bike: '<g stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"><circle cx="20" cy="38" r="8"/><circle cx="44" cy="38" r="8"/><path d="M20 38l8-12h10l6 12M28 26l6 12h-14M36 22h5"/></g>',
-  natacao: '<g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"><path d="M12 38c4 0 4-3 8-3s4 3 8 3 4-3 8-3 4 3 8 3 4-3 8-3"/><path d="M12 45c4 0 4-3 8-3s4 3 8 3 4-3 8-3 4 3 8 3 4-3 8-3" opacity=".6"/><path d="M22 31l9-7 8 5"/></g><circle cx="40" cy="22" r="3.5" fill="#fff"/>',
-  montanha: '<path d="M10 46l14-20 8 10 6-7 16 17z" fill="#fff"/><path d="M24 26l4 6-4-1-4 3z" fill="#a9806a" opacity=".5"/><circle cx="45" cy="18" r="3.5" fill="#fff"/>',
-  pulso: '<path d="M32 46s-16-9-16-20c0-5 4-9 9-9 3 0 5 2 7 4 2-2 4-4 7-4 5 0 9 4 9 9 0 11-16 20-16 20z" fill="#fff"/><path d="M18 31h8l3-5 4 9 3-4h10" stroke="#7f7f95" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'
-};
-function mtAvatarSvg(id){
-  const a = AV_POR_ID[id]; if(!a) return '';
-  const abre = `<svg class="mt-av" viewBox="0 0 64 64" role="img" aria-label="Avatar" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="32" fill="${a.f}"/>`;
-  if(a.s) return abre + (AV_SIMB[a.s] || '') + '</svg>';
-  const pele = AV_PELE[a.p] || AV_PELE[0], cab = AV_CAB[a.c] || a.c;
-  let atras = '', frente = '';
-  if(a.h === 'longo') { atras = `<path d="M19 29c0-10 6-17 13-17s13 7 13 17v15c-3 2-6 2-8 1V29H27v16c-2 1-5 1-8-1z" fill="${cab}"/>`; frente = `<path d="M20.5 26c1-8 6-12.5 11.5-12.5S42.5 18 43.5 26c-4-3.5-7.5-5-11.5-5s-7.5 1.5-11.5 5z" fill="${cab}"/>`; }
-  if(a.h === 'curto') frente = `<path d="M20.5 27c-.5-9 5-14.5 11.5-14.5S44 18 43.5 27c-2-4.5-6-7-11.5-7s-9.5 2.5-11.5 7z" fill="${cab}"/>`;
-  if(a.h === 'crespo'){ atras = `<ellipse cx="32" cy="21" rx="16" ry="13" fill="${cab}"/>`; }
-  if(a.h === 'coque') { atras = `<circle cx="32" cy="10.5" r="5.5" fill="${cab}"/>`; frente = `<path d="M20.5 26c.5-8 5.5-12.5 11.5-12.5S43 18 43.5 26c-3-3.5-7-5-11.5-5s-8.5 1.5-11.5 5z" fill="${cab}"/>`; }
-  if(a.h === 'bone')  { frente = `<path d="M20.5 23c.5-7 5.5-11 11.5-11s11 4 11.5 11z" fill="${a.r}"/><path d="M31 21.5h18c0 2.2-1.4 3.5-3.6 3.5H31z" fill="${a.r}"/><path d="M20.5 23h23" stroke="#000" stroke-opacity=".15"/>`; }
-  if(a.h === 'lenco') { atras = `<path d="M18.5 31c0-12 6-19 13.5-19s13.5 7 13.5 19v9c0 4-3 7-7 7.5H25.5c-4-.5-7-3.5-7-7.5z" fill="${cab}"/>`; }
-  const rosto = a.h === 'lenco' ? `<ellipse cx="32" cy="29" rx="9.5" ry="11" fill="${pele}"/>` : `<ellipse cx="32" cy="27.5" rx="11" ry="12.5" fill="${pele}"/>`;
-  const barba = a.barba ? `<path d="M21.5 29c1 8.5 5 13 10.5 13s9.5-4.5 10.5-13c-2 3-5.5 4.5-10.5 4.5S23.5 32 21.5 29z" fill="${cab}"/>` : '';
-  const olhos = `<circle cx="28" cy="28.5" r="1.25" fill="#2b2420" fill-opacity=".8"/><circle cx="36" cy="28.5" r="1.25" fill="#2b2420" fill-opacity=".8"/>`;
-  const boca = a.barba ? '' : `<path d="M29 34.2c1.8 1.3 4.2 1.3 6 0" stroke="#2b2420" stroke-opacity=".55" stroke-width="1.2" fill="none" stroke-linecap="round"/>`;
-  return abre + atras + `<path d="M9 64c0-13 10.5-21 23-21s23 8 23 21z" fill="${a.r}"/><rect x="27.5" y="36" width="9" height="9" rx="3" fill="${pele}"/>`
-    + rosto + barba + frente + olhos + boca + '</svg>';
-}
+// RC 36.32: os avatares desenhados saíram do app (pedido do Marcelo): a imagem do perfil é a foto da pessoa ou a inicial do nome.
+// Quem usava avatar passa a ver a inicial. Nada é apagado da conta: profile.avatar continua guardado, só não é mais lido.
 function mtImgModo(p){
   p = p || {};
-  if(p.imgModo === 'foto' || p.imgModo === 'avatar' || p.imgModo === 'nenhuma') return p.imgModo;
-  return p.photo ? 'foto' : (p.avatar && AV_POR_ID[p.avatar] ? 'avatar' : 'nenhuma');   // contas antigas: como antes
+  if(p.imgModo) return p.imgModo === 'foto' ? 'foto' : 'nenhuma';   // quem tinha avatar vê a inicial; a foto guardada não aparece sem a pessoa pedir
+  return p.photo ? 'foto' : 'nenhuma';
 }
 // usado também na ficha do aluno no painel (app.js): devolve '' para manter o comportamento antigo (foto)
 function mtAvatarDoPerfil(p, fotoOk){
   const m = mtImgModo(p);
-  if(m === 'avatar' && p && AV_POR_ID[p.avatar]) return mtAvatarSvg(p.avatar);
   if(m === 'nenhuma' || (m === 'foto' && !fotoOk)) return mtEsc(String((p && p.nickname) || '?').charAt(0).toUpperCase());
   return '';
 }
@@ -25292,7 +25312,6 @@ const _renderAvatarRC12 = renderAvatar;
 renderAvatar = function(id){
   const el = $(id); if(!el) return;
   const p = (state.user && state.user.profile) || {}; const m = mtImgModo(p);
-  if(m === 'avatar' && AV_POR_ID[p.avatar]){ el.innerHTML = mtAvatarSvg(p.avatar); return; }
   if(m === 'nenhuma' || !p.photo){ el.textContent = (firstName() || 'A').charAt(0).toUpperCase(); return; }
   return _renderAvatarRC12.apply(this, arguments);
 };
@@ -25303,10 +25322,9 @@ let _ip = null;
 function mtImagemPerfil(){
   if(!state.user) return;
   const p = state.user.profile || {};
-  if(!_ip) _ip = { modo: mtImgModo(p), avatar: AV_POR_ID[p.avatar] ? p.avatar : null };
+  if(!_ip) _ip = { modo: mtImgModo(p) };
   const temFoto = !!p.photo;
-  const prev = _ip.modo === 'avatar' && _ip.avatar ? mtAvatarSvg(_ip.avatar)
-    : (_ip.modo === 'foto' && temFoto ? `<img src="${String(p.photo).replace(/"/g,'%22')}" alt="">` : mtEsc((firstName() || 'A').charAt(0).toUpperCase()));
+  const prev = (_ip.modo === 'foto' && temFoto ? `<img src="${String(p.photo).replace(/"/g,'%22')}" alt="">` : mtEsc((firstName() || 'A').charAt(0).toUpperCase()));
   const aba = (m, t)=>`<button type="button" class="ip-seg${_ip.modo === m ? ' on' : ''}" onclick="_ipModo('${m}')">${t}</button>`;
   let corpo = '';
   if(_ip.modo === 'foto') corpo = temFoto
@@ -25314,31 +25332,27 @@ function mtImagemPerfil(){
        <div class="ip-2"><button type="button" class="btn btn-ghost" onclick="_ipEscolheFoto()">Trocar foto</button><button type="button" class="btn btn-ghost ip-del" onclick="_ipApagaFoto()">Apagar foto</button></div>`
     : `<p class="mt-muted ip-txt">Escolha uma foto do celular. Ela não é obrigatória e não fica pública.</p>
        <button type="button" class="btn btn-ghost btn-block" onclick="_ipEscolheFoto()">Escolher foto</button>`;
-  if(_ip.modo === 'avatar') corpo = `<div class="ip-grade" role="listbox" aria-label="Avatares">${AVATARES.map(a=>`<button type="button" role="option" aria-selected="${_ip.avatar === a.id}" class="ip-av${_ip.avatar === a.id ? ' on' : ''}" data-av="${a.id}" onclick="_ipAvatar('${a.id}')">${mtAvatarSvg(a.id)}</button>`).join('')}</div>
-    ${temFoto ? '<p class="mt-muted ip-txt" style="margin-top:8px">Sua foto continua guardada só na sua conta; dá para voltar a ela depois.</p>' : ''}`;
   if(_ip.modo === 'nenhuma') corpo = `<p class="mt-muted ip-txt">Mostra só a inicial do seu nome.${temFoto ? ' Sua foto continua guardada só na sua conta.' : ''}</p>`;
   $('modal-inner').innerHTML = `<h3>Imagem do perfil</h3>
     <div class="ip-prev profile-avatar" id="ip-prev">${prev}</div>
-    <div class="ip-segs">${aba('foto','Minha foto')}${aba('avatar','Avatar')}${aba('nenhuma','Sem imagem')}</div>
+    <div class="ip-segs">${aba('foto','Minha foto')}${aba('nenhuma','Sem imagem')}</div>
     <div class="ip-corpo">${corpo}</div>
     <button type="button" class="btn btn-primary btn-block" id="ip-salvar" onclick="_ipSalva()">Salvar</button>
     <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="_ip=null; closeModal()">Cancelar</button>`;
   $('modal-back').classList.add('on');
 }
-function _ipModo(m){ _ip.modo = m; if(m === 'avatar' && !_ip.avatar) _ip.avatar = AVATARES[0].id; mtImagemPerfil(); }
-function _ipAvatar(id){ _ip.avatar = id; mtImagemPerfil(); }
+function _ipModo(m){ _ip.modo = m; mtImagemPerfil(); }
 function _ipSalva(){
   const p = state.user.profile = state.user.profile || {};
   if(_ip.modo === 'foto' && !p.photo){ toast('Escolha uma foto primeiro.'); return; }
-  if(_ip.modo === 'avatar' && !AV_POR_ID[_ip.avatar]){ toast('Escolha um avatar.'); return; }
-  p.imgModo = _ip.modo; if(_ip.modo === 'avatar') p.avatar = _ip.avatar;
+  p.imgModo = _ip.modo;
   _ip = null; saveData(); try{ syncToCloud(); }catch(e){}
   closeModal(); _ipRedesenhaTodos(); try{ renderProfile(); }catch(e){}
   toast('✅ Imagem do perfil salva');
 }
 function _ipEscolheFoto(){ const i = $('photo-input'); if(i){ i.value = ''; i.click(); } }
 function _ipApagaFoto(){
-  appConfirm('A foto sai da sua conta. Depois dá para escolher outra, usar um avatar ou ficar sem imagem.', ()=>{
+  appConfirm('A foto sai da sua conta. Depois dá para escolher outra ou ficar sem imagem.', ()=>{
     const p = state.user.profile || {}; p.photo = null; delete p.fotoLeve; if(p.imgModo === 'foto') p.imgModo = 'nenhuma';
     _ip = null; saveData(); try{ syncToCloud(); }catch(e){}
     _ipRedesenhaTodos(); try{ renderProfile(); }catch(e){}
@@ -25388,7 +25402,6 @@ mtGancho('renderProfile', { depois(){ try{
 
 (function(){ if(document.getElementById('ip-css')) return; const s = document.createElement('style'); s.id = 'ip-css';
   s.textContent = `
-.profile-avatar svg.mt-av,#home-avatar svg.mt-av,#desk-avatar svg.mt-av{width:100%;height:100%;display:block}
 .ip-prev{width:88px;height:88px;margin:4px auto 12px;overflow:hidden;font-size:34px}
 .ip-prev img,.ip-prev svg{width:100%;height:100%;object-fit:cover;display:block}
 .ip-peq{width:64px;height:64px;font-size:24px}
@@ -25398,17 +25411,11 @@ mtGancho('renderProfile', { depois(){ try{
 .ip-corpo{min-height:64px;margin-bottom:12px}
 .ip-txt{font-size:12px;margin:0 0 10px;line-height:1.4}
 .ip-2{display:flex;gap:8px}.ip-2 .btn{flex:1}.ip-del{color:var(--danger-soft)!important}
-.ip-grade{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.ip-av{aspect-ratio:1;padding:0;border-radius:50%;border:2px solid transparent;background:none;cursor:pointer;overflow:hidden;display:block}
-.ip-av svg{width:100%;height:100%;display:block}
-.ip-av.on{border-color:var(--primary);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--primary)}
-.ip-av:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .ip-compara{display:flex;align-items:center;justify-content:center;gap:14px;text-align:center;color:var(--text-dim)}
 .ip-compara small{display:block;font-size:12px;margin-top:-6px}
-@media (max-width:350px){.ip-grade{grid-template-columns:repeat(5,1fr)}}
 `;
   document.head.appendChild(s); })();
-Object.assign(window, { mtLimpaEventosOrfaos, mtAplicaEventosApagados, mtAvatarSvg, mtImgModo, mtAvatarDoPerfil, mtImagemPerfil, _ipModo, _ipAvatar, _ipSalva, _ipEscolheFoto, _ipApagaFoto, _ipUsaFoto, AVATARES });
+Object.assign(window, { mtLimpaEventosOrfaos, mtAplicaEventosApagados, mtImgModo, mtAvatarDoPerfil, mtImagemPerfil, _ipModo, _ipSalva, _ipEscolheFoto, _ipApagaFoto, _ipUsaFoto });
 // =====================================================================
 // 89. RC 13 — Perfil sem ilustração, animações de clima (Premium; Natal para todos) e Natal como tema padrão
 // ---------------------------------------------------------------------
@@ -28485,7 +28492,7 @@ function _mtProntidaoCalc(){
         const rc = REC.recomendacao;
         R.nivel = rc.prontidao || R.nivel;
         R.titulo = rc.titulo; R.txt = rc.texto;
-        R.motivos = ['recuperação ' + REC.nota + '/100 (' + REC.faixa.rotulo.toLowerCase() + ', confiança ' + ({ alta:'alta', media:'média', baixa:'baixa' })[REC.confianca] + ')']
+        R.motivos = [REC.soMusculos ? 'músculos ' + REC.ind.mus.rot.toLowerCase() + ' (sem registro de sono)' : 'recuperação ' + REC.nota + '/100 (' + REC.faixa.rotulo.toLowerCase() + ', confiança ' + ({ alta:'alta', media:'média', baixa:'baixa' })[REC.confianca] + ')']
           .concat(REC.fatores.filter(f => f.tipo === 'neg').map(f => f.t.charAt(0).toLowerCase() + f.t.slice(1)));
         R.rec = true;
         return R;
@@ -30173,143 +30180,6 @@ ${(typeof TEMAS_CLAROS !== 'undefined' ? TEMAS_CLAROS : ['claro','areia']).map(t
 `; document.head.appendChild(s); })();
 Object.assign(window, { mtSiDia, mtSiAbrir, mtSemanaIntegrada, mtSemanaCartaoHTML, mtSemanaCartao, mtInicioEvo, mtInicioEvoHTML, mtProgressoSecoes, mtInicioOrdemRC25 });
 // =====================================================================
-// 9993. RC 25 — nova coleção de avatares (ilustração vetorial com volume)
-// ---------------------------------------------------------------------
-// 24 avatares desenhados em SVG (nada de imagem baixada; leve, nítido em qualquer tela e em qualquer tema, porque
-// cada um tem o próprio fundo). Variedade: masculino, feminino e neutro; 6 tons de pele; 13 cortes e penteados
-// (inclusive crespo, black power, tranças, careca e lenço); barba cheia e por fazer; óculos, fone, faixa e boné;
-// camiseta, regata e jaqueta. Luz vinda da esquerda (rosto e roupa com degradê), olhos com íris e brilho.
-// Regras: ninguém perde a escolha — os 18 avatares antigos continuam valendo e aparecem em "Clássicos" na
-// mesma tela; a foto continua como antes; a escolha fica em profile.avatar (vai para a nuvem como já ia).
-// =====================================================================
-const AVN_PELE = [['#f7dcc8','#e3b89d'],['#eec4a4','#d6a07c'],['#dba57f','#bf855f'],['#bd8159','#9b6340'],['#8f5c3d','#72452b'],['#603b27','#47291a']];
-const AVN_CAB = { preto:'#1f1a17', castanho:'#4a2f22', ruivo:'#a24b25', loiro:'#d5ad68', grisalho:'#a9a6a2', mel:'#7a5230' };
-const AVN_FUNDO = { verde:['#2f7d5b','#163f2e'], ouro:['#d8b46e','#8f6a2c'], azul:['#4d7fb3','#22415f'], vinho:['#a0475a','#55212d'], areia:['#e2cfae','#a88f68'], grafite:['#5d6670','#2b3036'], lilas:['#8f78c0','#463469'], coral:['#e48a6c','#8e4130'] };
-// id, g (m/f/n), p (pele), h (cabelo), c (cor), b (barba: cheia/curta), a (acessório), r (roupa), rc (cor da roupa), f (fundo)
-const AVATARES_NOVOS = [
-  { id:'v01', g:'m', p:1, h:'curto',    c:'castanho', b:'curta', r:'cam', rc:'#2f6f52', f:'ouro' },
-  { id:'v02', g:'f', p:0, h:'rabo',     c:'loiro',    a:'faixa', r:'reg', rc:'#c9566b', f:'verde' },
-  { id:'v03', g:'m', p:4, h:'raspado',  c:'preto',    b:'cheia', r:'jaq', rc:'#26313b', f:'ouro' },
-  { id:'v04', g:'f', p:5, h:'afro',     c:'preto',    r:'cam', rc:'#d8b46e', f:'verde' },
-  { id:'v05', g:'m', p:2, h:'topete',   c:'preto',    r:'cam', rc:'#3a5d8f', f:'areia' },
-  { id:'v06', g:'f', p:2, h:'longo',    c:'castanho', r:'jaq', rc:'#2f6f52', f:'coral' },
-  { id:'v07', g:'m', p:0, h:'careca',   c:'castanho', b:'cheia', a:'oculos', r:'cam', rc:'#1e2a24', f:'azul' },
-  { id:'v08', g:'f', p:3, h:'trancas',  c:'preto',    a:'fone', r:'reg', rc:'#2b3a55', f:'ouro' },
-  { id:'v09', g:'n', p:1, h:'chanel',   c:'ruivo',    a:'oculos', r:'cam', rc:'#3d4a43', f:'verde' },
-  { id:'v10', g:'m', p:5, h:'crespo',   c:'preto',    b:'curta', a:'fone', r:'reg', rc:'#c9a45c', f:'grafite' },
-  { id:'v11', g:'f', p:1, h:'coque',    c:'mel',      r:'reg', rc:'#2f6f52', f:'lilas' },
-  { id:'v12', g:'m', p:3, h:'bone',     c:'preto',    b:'curta', a:'bone', r:'cam', rc:'#b8473c', f:'verde' },
-  { id:'v13', g:'f', p:4, h:'lenco',    c:'#2f6f52',  r:'jaq', rc:'#1f2d27', f:'areia' },
-  { id:'v14', g:'m', p:2, h:'cacheado', c:'castanho', r:'cam', rc:'#4f6fa0', f:'coral' },
-  { id:'v15', g:'f', p:0, h:'chanel',   c:'preto',    r:'jaq', rc:'#8f3b4f', f:'azul' },
-  { id:'v16', g:'m', p:1, h:'curto',    c:'grisalho', b:'cheia', r:'jaq', rc:'#2a3440', f:'ouro' },
-  { id:'v17', g:'f', p:2, h:'cacheado', c:'preto',    a:'faixa', r:'reg', rc:'#2f6f52', f:'vinho' },
-  { id:'v18', g:'n', p:3, h:'raspado',  c:'mel',      a:'fone', r:'jaq', rc:'#3b4651', f:'verde' },
-  { id:'v19', g:'f', p:4, h:'rabo',     c:'preto',    r:'cam', rc:'#c9a45c', f:'grafite' },
-  { id:'v20', g:'m', p:0, h:'topete',   c:'ruivo',    b:'curta', r:'reg', rc:'#2f4f7a', f:'areia' },
-  { id:'v21', g:'f', p:5, h:'coque',    c:'preto',    a:'oculos', r:'jaq', rc:'#2f6f52', f:'ouro' },
-  { id:'v22', g:'m', p:4, h:'curto',    c:'preto',    r:'cam', rc:'#e0e4e1', f:'vinho' },
-  { id:'v23', g:'f', p:1, h:'longo',    c:'loiro',    a:'fone', r:'cam', rc:'#26313b', f:'verde' },
-  { id:'v24', g:'n', p:2, h:'careca',   c:'preto',    a:'oculos', r:'jaq', rc:'#5a4636', f:'lilas' }
-];
-const AVN_POR_ID = {}; AVATARES_NOVOS.forEach(a=>AVN_POR_ID[a.id] = a);
-const AVN_NOME_CAB = { curto:'cabelo curto', topete:'topete', raspado:'cabelo raspado', careca:'careca', afro:'black power', crespo:'cabelo crespo curto', cacheado:'cabelo cacheado', longo:'cabelo longo', rabo:'rabo de cavalo', coque:'coque', trancas:'tranças', chanel:'cabelo chanel', lenco:'lenço', bone:'boné' };
-const AVN_NOME_ACE = { oculos:'óculos', fone:'fone de ouvido', faixa:'faixa', bone:'boné' };
-function mtAvatarNovoRotulo(a){
-  const g = a.g === 'f' ? 'Mulher' : a.g === 'm' ? 'Homem' : 'Pessoa';
-  return [g, AVN_NOME_CAB[a.h], a.b === 'cheia' ? 'barba' : a.b === 'curta' ? 'barba por fazer' : '', a.a && a.a !== a.h ? AVN_NOME_ACE[a.a] : ''].filter(Boolean).join(', ');
-}
-let _avnSeq = 0;
-function _escurece(hex, f){ const n = parseInt(hex.slice(1), 16); const c = s=>Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f))); return '#' + [16, 8, 0].map(s=>c(s).toString(16).padStart(2, '0')).join(''); }
-function mtAvatarNovoSvg(id){
-  const a = AVN_POR_ID[id]; if(!a) return '';
-  const u = 'avn' + (++_avnSeq) + id; const [pele, sombra] = AVN_PELE[a.p] || AVN_PELE[0];
-  const cab = AVN_CAB[a.c] || a.c, cabL = _escurece(cab, 1.35), cabD = _escurece(cab, .72);
-  const [f1, f2] = AVN_FUNDO[a.f] || AVN_FUNDO.verde; const rc = a.rc, rcD = _escurece(rc, .7);
-  const defs = `<defs>
-    <radialGradient id="${u}b" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${f1}"/><stop offset="1" stop-color="${f2}"/></radialGradient>
-    <radialGradient id="${u}r" cx=".38" cy=".36" r=".72"><stop offset=".55" stop-color="${pele}"/><stop offset="1" stop-color="${sombra}"/></radialGradient>
-    <linearGradient id="${u}c" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${_escurece(rc, 1.12)}"/><stop offset="1" stop-color="${rcD}"/></linearGradient>
-    <linearGradient id="${u}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cabL}"/><stop offset=".55" stop-color="${cab}"/><stop offset="1" stop-color="${cabD}"/></linearGradient>
-    <clipPath id="${u}k"><circle cx="32" cy="32" r="32"/></clipPath></defs>`;
-  const H = `url(#${u}h)`;
-  let atras = '', frente = '', topo = '';
-  switch(a.h){
-    case 'curto': frente = `<path d="M21.3 27C20.5 16 26 13 32 13c7 0 11.6 3.8 10.7 14-.9-4.5-2.7-7-5.7-7.8-4 1.8-10 1.8-13.5 1.3-1.2 1.5-1.9 4-2.2 6.5z" fill="${H}"/>`; break;
-    case 'topete': frente = `<path d="M21.3 26.5C20.5 15.5 26 11.5 33 11.5c7 0 11 4.5 9.7 15-1.2-4.5-3.2-6.5-6.7-7.2-5 1-10 .7-13 .2-1 2-1.5 4.5-1.7 7z" fill="${H}"/><path d="M24 16.5c3-6.5 13-7.5 17-2-4-1.4-10-1-17 2z" fill="${cabL}" opacity=".75"/>`; break;
-    case 'raspado': frente = `<path d="M21.4 26C21 17 26 13.8 32 13.8S43 17 42.6 26c-2.6-4.5-6.1-6.4-10.6-6.4S24 21.5 21.4 26z" fill="${cab}" opacity=".82"/>`; break;
-    case 'careca': topo = `<ellipse cx="27.5" cy="18.5" rx="4" ry="2" fill="#fff" opacity=".22" transform="rotate(-20 27.5 18.5)"/>`; break;
-    case 'afro': atras = `<circle cx="32" cy="22" r="16" fill="${H}"/><circle cx="18.5" cy="27" r="5" fill="${cab}"/><circle cx="45.5" cy="27" r="5" fill="${cabD}"/>`;
-      frente = `<path d="M21.5 25.5c.5-6 4.5-8 10.5-8s10 2 10.5 8c-2.5-4-6.5-5-10.5-5s-8 1-10.5 5z" fill="${cab}"/>`; break;
-    case 'crespo': frente = `<path d="M20.8 26.5c-.8-9.5 4.2-14.3 11.2-14.3s12 4.8 11.2 14.3c-1.5-4.2-4-6.4-6.4-6.9-3.2 1.1-6.4 1.1-9.6 0-2.4.5-4.9 2.7-6.4 6.9z" fill="${H}"/><path d="M22 18c2-4 6-5.8 10-5.8s8 1.8 10 5.8" stroke="${cabL}" stroke-width=".8" stroke-dasharray=".1 1.6" stroke-linecap="round" fill="none" opacity=".7"/>`; break;
-    case 'cacheado': atras = [[19.5,22,5],[22,15.5,5],[28,11.5,5.2],[35,11,5.2],[41.5,14.5,5],[44.5,21,5],[19,29,4.4],[45,28.5,4.4],[19.8,35,3.8],[44.4,35,3.8]].map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${i%2 ? cab : H}"/>`).join('');
-      frente = [[24,19.5,3.4],[29,17.5,3.4],[35,17.5,3.4],[40,19.5,3.4]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${H}"/>`).join(''); break;
-    case 'longo': atras = `<path d="M19.5 27c0-12 5.5-15.5 12.5-15.5S44.5 15 44.5 27l.6 19c-3 2-6 1.5-7.1.5V30H26v16.5c-1 1-4 1.5-7.1-.5z" fill="${H}"/>`;
-      frente = `<path d="M21.3 27c-.3-10 4.7-14.5 11.2-14.5S43.3 17 42.7 27c-1.7-6-5.7-8.5-11.7-8.8-3 2.3-6.5 5.3-9.7 8.8z" fill="${H}"/>`; break;
-    case 'rabo': atras = `<path d="M40.5 17.5c8 0 9.5 12.5 5 23.5-1-7.5-2.3-14.5-5.5-18.5z" fill="${H}"/>`;
-      frente = `<path d="M21.3 26.5C21 16.5 26 13 32 13s11 3.5 10.7 13.5c-2.2-6-6.2-7.9-10.7-7.9s-8.5 1.9-10.7 7.9z" fill="${H}"/><circle cx="41.8" cy="18.6" r="1.6" fill="${rc}"/>`; break;
-    case 'coque': atras = `<circle cx="32" cy="10" r="5.8" fill="${H}"/>`;
-      frente = `<path d="M21.3 26.5C21 16.5 26 13 32 13s11 3.5 10.7 13.5c-2.2-6-6.2-7.9-10.7-7.9s-8.5 1.9-10.7 7.9z" fill="${H}"/><path d="M27.5 13.6h9" stroke="${rc}" stroke-width="1.6" stroke-linecap="round"/>`; break;
-    case 'trancas': atras = `<path d="M19.8 27c0-12 5.2-15.5 12.2-15.5S44.2 15 44.2 27v20.5H39V30H25v17.5h-5.2z" fill="${H}"/><path d="M21.2 31v15M23.4 31v15M40.6 31v15M42.8 31v15" stroke="${cabL}" stroke-width=".7" stroke-dasharray="1.2 1.2" opacity=".6"/>`;
-      frente = `<path d="M21.3 26.5C21 17 26 12.8 32 12.8s11 4.2 10.7 13.7c-2.2-5.6-5.9-8-10.7-8s-8.5 2.4-10.7 8z" fill="${H}"/>`; break;
-    case 'chanel': atras = `<path d="M19.5 27c0-12 5.5-15.5 12.5-15.5S44.5 15 44.5 27v11c-2.5 1.5-4.5 1-5.5 0v-8H25v8c-1 1-3 1.5-5.5 0z" fill="${H}"/>`;
-      frente = `<path d="M21.3 25.5C21 16.3 26 12.6 32 12.6s11 3.7 10.7 12.9c-2.7-2-6.7-2.5-10.7-2.5s-8 .5-10.7 2.5z" fill="${H}"/>`; break;
-    case 'lenco': atras = `<path d="M17.5 30c0-14 6.5-19.5 14.5-19.5S46.5 16 46.5 30v14c0 4-4.5 7-14.5 7s-14.5-3-14.5-7z" fill="${H}"/>`;
-      topo = `<path d="M21.2 24.5c3-6.5 7-8.6 10.8-8.6s7.8 2.1 10.8 8.6" stroke="${cabD}" stroke-width="1.1" fill="none" opacity=".6"/>`; break;
-    case 'bone': frente = `<path d="M21.3 27c-.4-3 .1-5 1-6.5h19.4c.9 1.5 1.4 3.5 1 6.5-1-2.6-2.4-4-4-4.5H25.3c-1.6.5-3 1.9-4 4.5z" fill="${cab}"/>`; break;
-  }
-  // acessórios por cima (boné, faixa, fone, óculos)
-  let ace = '';
-  if(a.a === 'bone') ace = `<path d="M20.6 23.5c0-8.5 5.2-11.8 11.4-11.8s11.4 3.3 11.4 11.8z" fill="${rc}"/><path d="M20.6 23.5c0-8.5 5.2-11.8 11.4-11.8" stroke="#fff" stroke-opacity=".18" stroke-width="1.2" fill="none"/><path d="M19.3 23.6Q32 29.5 44.7 23.6q-12.7 1.9-25.4 0z" fill="${rcD}"/><circle cx="32" cy="12" r="1" fill="${rcD}"/>`;
-  if(a.a === 'faixa') ace = `<path d="M21.1 22.8c3.8-3 18-3 21.8 0l-.2 2.6c-3.6-2.7-17.8-2.7-21.4 0z" fill="${rc === '#e0e4e1' ? '#c9a45c' : '#f1f1ee'}"/><path d="M21.1 22.8c3.8-3 18-3 21.8 0" stroke="${rc}" stroke-width=".9" fill="none"/>`;
-  if(a.a === 'fone') ace = `<path d="M20.3 28C19.8 14 44.2 14 43.7 28" stroke="#1c1f22" stroke-width="2.2" fill="none"/><rect x="17.9" y="24.8" width="4.8" height="8.6" rx="2.2" fill="#1c1f22"/><rect x="41.3" y="24.8" width="4.8" height="8.6" rx="2.2" fill="#1c1f22"/><rect x="18.7" y="26" width="1.3" height="6" rx=".6" fill="#c9a45c"/>`;
-  if(a.a === 'oculos') ace = `<g fill="#fff" fill-opacity=".14" stroke="#16181a" stroke-width="1.05"><rect x="24.2" y="26.6" width="6.4" height="4.6" rx="1.8"/><rect x="33.4" y="26.6" width="6.4" height="4.6" rx="1.8"/></g><path d="M30.6 28.2q1.4-.9 2.8 0M24.2 28h-2.6M39.8 28h2.6" stroke="#16181a" stroke-width="1" fill="none"/>`;
-  // corpo: camiseta, regata ou jaqueta
-  let corpo = `<path d="M8 64c0-12.5 10-19 24-19s24 6.5 24 19z" fill="url(#${u}c)"/>`;
-  if(a.r === 'cam') corpo += `<path d="M26.3 45.4q5.7 5.4 11.4 0" fill="${sombra}"/><path d="M26.3 45.4q5.7 5.4 11.4 0" stroke="${rcD}" stroke-width="1.2" fill="none"/>`;
-  if(a.r === 'reg') corpo = `<path d="M8 64c0-12.5 10-19 24-19s24 6.5 24 19z" fill="${sombra}"/><path d="M15.5 64c1-8 4.5-13.5 9-16.5 2.5 4 4.5 5.5 7.5 5.5s5-1.5 7.5-5.5c4.5 3 8 8.5 9 16.5z" fill="url(#${u}c)"/>`;
-  if(a.r === 'jaq') corpo += `<path d="M27 45.3l5 6.2 5-6.2" fill="${_escurece(rc, 1.35)}"/><path d="M32 51.5V64" stroke="#fff" stroke-opacity=".35" stroke-width=".9"/><path d="M27 45.3l5 6.2 5-6.2" stroke="${rcD}" stroke-width="1.1" fill="none"/><path d="M14 56l3 8M50 56l-3 8" stroke="${rcD}" stroke-width="1" opacity=".7"/>`;
-  const pescoco = `<path d="M27.6 35.5h8.8V45c-2.4 2.4-6.4 2.4-8.8 0z" fill="${sombra}"/><path d="M27.6 38.5c2.6 1.8 6.2 1.8 8.8 0" stroke="${_escurece(sombra, .85)}" stroke-width="1" fill="none" opacity=".55"/>`;
-  const orelhas = a.h === 'lenco' ? '' : `<ellipse cx="21.3" cy="29" rx="2.1" ry="3.1" fill="${sombra}"/><ellipse cx="42.7" cy="29" rx="2.1" ry="3.1" fill="${sombra}"/>`;
-  const rosto = a.h === 'lenco' ? `<ellipse cx="32" cy="28.6" rx="9.6" ry="11.2" fill="url(#${u}r)"/>` : `<ellipse cx="32" cy="27.8" rx="10.7" ry="12.6" fill="url(#${u}r)"/>`;
-  const barba = a.b === 'cheia' ? `<path d="M21.5 28.5c.3 9.5 4.5 15 10.5 15s10.2-5.5 10.5-15c-1 2.5-2 4.5-3.5 5.5-2 2.6-4.5 3-7 3s-5-.4-7-3c-1.5-1-2.5-3-3.5-5.5z" fill="${H}"/><path d="M28 34.6c2-1.3 6-1.3 8 0-2 .6-6 .6-8 0z" fill="${cab}"/>`
-    : a.b === 'curta' ? `<path d="M21.6 29c.4 9 4.6 14 10.4 14s10-5 10.4-14c-1.4 3-3 5.3-5 6.4-1.6 1-3.4 1.3-5.4 1.3s-3.8-.3-5.4-1.3c-2-1.1-3.6-3.4-5-6.4z" fill="${cab}" opacity=".32"/>` : '';
-  const sob = a.h === 'careca' || a.h === 'bone' && !a.a ? .9 : 1;
-  const olho = x=>`<ellipse cx="${x}" cy="29" rx="1.75" ry="1.2" fill="#fff" opacity=".92"/><circle cx="${x + .1}" cy="29.05" r="1" fill="#3a2a20"/><circle cx="${x + .45}" cy="28.6" r=".32" fill="#fff"/>`;
-  const sobr = `<path d="M25.6 25.9q2-1.3 4.2-.4M38.4 25.9q-2-1.3-4.2-.4" stroke="${a.h === 'careca' ? _escurece(sombra, .7) : cabD}" stroke-width="${a.g === 'f' ? .95 : 1.25}" stroke-linecap="round" fill="none" opacity="${sob}"/>`;
-  const nariz = `<path d="M32.4 29.8c-.5 1.8-1.4 3.2-1.6 3.9.6.5 1.6.5 2.4.2" stroke="${_escurece(sombra, .85)}" stroke-width=".95" stroke-linecap="round" fill="none"/>`;
-  const boca = `<path d="M28.9 35.4q3.1 2.3 6.2 0" stroke="${a.g === 'f' ? '#a9584f' : '#7b4136'}" stroke-width="${a.g === 'f' ? 1.35 : 1.1}" stroke-linecap="round" fill="none"/>`;
-  const bochecha = a.g === 'm' || a.p >= 3 ? '' : `<circle cx="25.8" cy="33" r="2" fill="#e88" opacity=".13"/><circle cx="38.2" cy="33" r="2" fill="#e88" opacity=".13"/>`;
-  return `<svg class="mt-av mt-av2" viewBox="0 0 64 64" role="img" aria-label="Avatar: ${mtAvatarNovoRotulo(a)}" xmlns="http://www.w3.org/2000/svg">${defs}<g clip-path="url(#${u}k)">`
-    + `<circle cx="32" cy="32" r="32" fill="url(#${u}b)"/><circle cx="32" cy="32" r="31.4" fill="none" stroke="#fff" stroke-opacity=".10"/>`
-    + atras + corpo + pescoco + orelhas + rosto + topo + bochecha + barba + frente + sobr + olho(27.6) + olho(36.4) + nariz + boca + ace + '</g></svg>';
-}
-// registra: os novos aparecem primeiro; os antigos continuam válidos (Clássicos)
-try{
-  const antigos = AVATARES.map(a=>a.id);
-  AVATARES_NOVOS.slice().reverse().forEach(a=>{ if(!AV_POR_ID[a.id]){ AVATARES.unshift(a); AV_POR_ID[a.id] = a; } });
-  window.MT_AV_CLASSICOS = antigos;
-}catch(e){ console.log('avatares RC25:', e); }
-if(typeof window.mtAvatarSvg === 'function'){
-  const _avSvgRC25 = window.mtAvatarSvg;
-  window.mtAvatarSvg = function(id){ return AVN_POR_ID[id] ? mtAvatarNovoSvg(id) : _avSvgRC25.apply(this, arguments); };
-}
-// a tela de escolha: títulos "Coleção MetaTreino" e "Clássicos"; quem usa um clássico continua vendo-o marcado
-mtGancho('mtImagemPerfil', { depois(){
-  try{
-    const g = document.querySelector('#modal-inner .ip-grade'); if(!g || g.dataset.rc25) return; g.dataset.rc25 = '1';
-    const t = (txt)=>{ const p = document.createElement('p'); p.className = 'ip-grp'; p.textContent = txt; return p; };
-    g.prepend(t('Coleção MetaTreino'));
-    const prim = g.querySelector(`[data-av="${(window.MT_AV_CLASSICOS || [])[0]}"]`); if(prim) prim.before(t('Clássicos'));
-  }catch(e){}
-} });
-(function(){ if(document.getElementById('rc25-av-css')) return; const s = document.createElement('style'); s.id = 'rc25-av-css';
-s.textContent = `.ip-grade .ip-grp{grid-column:1/-1;margin:6px 2px 0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-mute)}
-.ip-grade .ip-grp:first-child{margin-top:0}
-.mt-av2{display:block;width:100%;height:100%;border-radius:50%}`;
-document.head.appendChild(s); })();
-Object.assign(window, { AVATARES_NOVOS, mtAvatarNovoSvg, mtAvatarNovoRotulo });
-// =====================================================================
 // 9994. RC 25.1 — revisão corretiva: temas, abertura, aniversário, semana, Desafios e acabamento
 // ---------------------------------------------------------------------
 // 1) TEMA "MetaTreino" (esmeralda) RETIRADO: quase igual ao Natal (fundo verde-escuro + dourado). Quem estava nele
@@ -31277,8 +31147,8 @@ const MT_EX_O_QUE_SAI = `<ul class="ex-lista-m" id="ex-o-que-sai">
   <li>metas, conquistas e recordes</li>
   <li>o arquivo anual e os registros de backup na nuvem</li>
   <li>preferências, tema e a organização do Início</li>
-  <li>sua participação nos desafios</li>
-  <li>fotos de progresso e percursos guardados neste aparelho</li>
+  <li>sua participação nos desafios e, se você usa, o perfil, as publicações e os comentários na Comunidade</li>
+  <li>fotos de progresso, percursos e a chave da sua IA guardados neste aparelho</li>
   <li>seu login no MetaTreino</li></ul>`;
 // 1ª confirmação = a janela "Vai nos deixar?" que já existia, agora dizendo exatamente o que será apagado
 mtGancho('openModal', { depois(k){
@@ -31582,9 +31452,10 @@ function _exLimpaLocal(uids, email, soIds){
   let n = 0;
   try{
     Object.keys(localStorage).forEach(k=>{
-      if(k === MT_EX_PEND || !/^(mt_|mt-|metatreino)/i.test(k)) return;      // chaves de fora do app (e do simulador de testes)
+      if(k === MT_EX_PEND || !/^(mt_|mt-|mt\d+[a-z]?_|metatreino)/i.test(k)) return;      // chaves de fora do app (e do simulador de testes)
       const kl = k.toLowerCase();
       if(ids.some(id=>kl.includes(id))){ localStorage.removeItem(k); n++; return; }
+      if(/^mt\d/i.test(k)) return;                                              // RC 36.32: mt3621_, mt353_…: só as que têm o id da conta
       if(soIds) return;                                                         // outra conta está logada: só o que tem o id da excluída
       if(prefixosId.some(p=>k.startsWith(p))) return;                         // de outra conta usada neste aparelho
       if(/@/.test(k) || /[A-Za-z0-9]{20,}/.test(k)) return;                   // idem (e-mail ou uid no nome)
@@ -31599,7 +31470,8 @@ async function _exAparelho(){
   const { uids, email } = _mtEx.ctx;
   _exMarca('aparelho', 'rodando');
   _exLimpaLocal([...uids], email);
-  try{ if(typeof fotoApagarTodas === 'function') await _exPrazo(fotoApagarTodas(), 4000); }catch(e){}
+  try{ if(typeof fotoApagarTodas === 'function') await _exPrazo(fotoApagarTodas([...uids]), 4000); }catch(e){}
+  try{ if(typeof mt32ApagaChaveIA === 'function') await _exPrazo(mt32ApagaChaveIA([...uids]), 3000); }catch(e){}   // RC 36.32
   // percursos/arquivos de atividades: só os que pertencem a esta conta (citados no estado dela)
   try{
     const txt = _mtEx.estadoTxt || '';
@@ -31730,6 +31602,9 @@ function _exOuve(){
   }catch(e){ _exOuvinte = null; }
 }
 mtGancho('ouveNuvem', { depois(){ _exOuve(); } });
+// RC 36.32: no carregamento normal o ouvinte da nuvem liga sem passar pelo gancho acima, e este detector nunca começava:
+// com a conta excluída em outro aparelho, este seguia gravando e recriava a conta. Agora o Início também o liga (uma vez só).
+mtGancho('renderHome', { depois(){ _exOuve(); } });
 mtGancho('paraDeOuvirNuvem', { depois(){ _exParaOuvinte(); } });
 // a tela de retomada
 function mtExRetomaTela(){
@@ -32067,8 +31942,8 @@ function r28PesoUmaVez(){
     document.querySelectorAll('#home-evo .sp-l').forEach(l=>{ if(l.querySelector('[data-i="scale"]')) l.classList.toggle('r28-oculta', visivel); });
   }catch(e){}
 }
-mtGancho('renderHome', { depois(){ r28PesoUmaVez(); setTimeout(r28PesoUmaVez, 60); } });
-if(typeof window.aplicaInicio === 'function') mtGancho('aplicaInicio', { depois(){ r28PesoUmaVez(); } });
+mtGancho('renderHome', { depois(){ mtUmaVez(r28PesoUmaVez); setTimeout(r28PesoUmaVez, 60); } });
+if(typeof window.aplicaInicio === 'function') mtGancho('aplicaInicio', { depois(){ mtUmaVez(r28PesoUmaVez); } });
 
 // links soltos e pequenos (Personalizar início, Termos, Sair do desafio…): área de toque ampliada por fora,
 // sem mudar o desenho. Links dentro de parágrafos ficam como estão.
@@ -32700,7 +32575,10 @@ const _rc29MmCache = {}; let _rc29MmN = 0;
       // ajusta à caixa de cada peça). Funciona com qualquer cor de preenchimento e não recebe toque.
       let vol = '';
       s.replace(/<path class="mm-(?:m|est|ext)"(?: data-m="\w+")? d="([^"]+)"\/>/g, (_, d)=>{ vol += `<path class="mm-vol" d="${d}" fill="url(#${id}r)"/>`; return _; });
-      const extra = vol + `<path class="mm-fib" d="${fib}"/><rect class="mm-luz" x="12" y="2" width="176" height="434" fill="url(#${id}h)"/><rect class="mm-luz" x="12" y="2" width="176" height="434" fill="url(#${id}v)"/>`;
+      // RC 36.32: a luz leva o próprio recorte da silhueta. De frente o último grupo do desenho é o rosto, fora do recorte,
+      // e a luz aparecia como um retângulo cinza atrás do corpo.
+      const rec = (s.match(/clip-path="url\(#[^)]+\)"/) || [''])[0];
+      const extra = vol + `<path class="mm-fib" d="${fib}"/>` + (rec ? `<rect class="mm-luz" ${rec} x="12" y="2" width="176" height="434" fill="url(#${id}h)"/><rect class="mm-luz" ${rec} x="12" y="2" width="176" height="434" fill="url(#${id}v)"/>` : '');
       // dentro do grupo recortado pela silhueta, depois das peças (as fibras e a luz não recebem toque)
       const i = s.lastIndexOf('</g>');
       if(i > 0) s = s.slice(0, i) + extra + s.slice(i);
@@ -33648,7 +33526,7 @@ function mtEvolucao(){
   try{
     const T = (typeof TROPHIES !== 'undefined' ? TROPHIES : []); const datas = state.trophyDates || {};
     (state.trophies||[]).forEach(id=>{ const t = T.find(x=>x.id === id); if(!t) return; let nv = 'comum'; try{ nv = medalNivel(t) || 'comum'; }catch(e){}
-      add(Math.min(agora, +datas[id] || t0), 'trofeu', `Troféu: ${t.name}`, EVO_XP.trofeu[nv] || 40); });
+      add(Math.min(agora, +datas[id] || t0), 'trofeu', `Troféu: ${t.name}`, typeof cqXpDe === 'function' ? cqXpDe(t) : EVO_XP.trofeu[nv] || 40); });
   }catch(e){}
   try{
     const M = (state.medals||[]).slice(); const mesAt = (state.monthly && state.monthly.key) || '';
@@ -34033,7 +33911,7 @@ async function cfgSocial(){
   const box = $('cfg-social'); if(!box) return;
   if(typeof socCarregar !== 'function'){ box.innerHTML = ''; return; }
   await socCarregar();
-  if(MTC.desativado){ box.innerHTML = `<p class="cfg-nota">A comunidade ainda não está ativada no servidor. Nada seu é compartilhado.</p>`; return; }
+  if(MTC.desativado){ box.innerHTML = `<p class="cfg-nota">${socFaltaEmail() ? 'Confirme seu e-mail para usar a Comunidade.' : 'A Comunidade não abriu para esta conta agora.'} Nada seu é compartilhado.</p>`; return; }
   if(!MTC.perfil){ box.innerHTML = `<div class="list-row" onclick="socAbrir()"><span>👥</span> <span>Criar perfil na comunidade</span><span class="cfg-val">opcional ›</span></div><p class="cfg-nota">Sem perfil, ninguém encontra você e nada é compartilhado.</p>`; return; }
   box.innerHTML = `<div class="list-row" onclick="socEditarPerfil()"><span>👤</span> <span>Perfil na comunidade</span><span class="cfg-val">@${mtEsc(MTC.perfil.usuario)} ›</span></div>
     <label class="pf-toggle-row"><span><b>Perfil privado</b><small>${MTC.perfil.privado ? 'Só seguidores aprovados por você veem suas publicações.' : 'Qualquer pessoa do app pode ver o que você compartilhar e te seguir sem pedir.'}</small></span><input type="checkbox" id="cfg-privado" ${MTC.perfil.privado ? 'checked' : ''} onchange="socUiPrivado(this)"></label>
@@ -34264,9 +34142,36 @@ Object.assign(window, { pfVista, pfEstrutura, cfgOrganiza, cfgRender, cfgIr, cfg
 const MTC = { perfil:null, carregado:false, desativado:false, seguidores:null, seguindo:null, pend:null, meus:null, cacheEm:0, ultComentario:0 };
 const _socFV = ()=>firebase.firestore.FieldValue;
 function socUid(){ try{ const u = firebase.auth().currentUser; return u ? u.uid : null; }catch(e){ return null; } }
+// RC 36.32: sem internet, a gravação do Firestore fica esperando para sempre e o botão ficava preso, sem aviso.
+// Agora responde na hora quando não há conexão e desiste de esperar depois de 20 s (o envio ainda pode sair).
+function socRede(){ if(navigator.onLine === false) throw Object.assign(new Error('sem internet'), { code:'unavailable' }); }
+async function socEnvia(f){
+  socRede(); let t;
+  try{ return await Promise.race([f(), new Promise((_, erro)=>{ t = setTimeout(()=>erro(Object.assign(new Error('demorou'), { code:'demorou' })), 20000); })]); }
+  finally{ clearTimeout(t); }
+}
+// e-mail sem confirmar: as regras recusam tudo na comunidade. Dizer isso, e não "não foi ativada"
+function socFaltaEmail(){ try{ const u = firebase.auth().currentUser; return !!(u && !u.emailVerified && !/@aluno[.]metatreino[.]app$/i.test(u.email || '')); }catch(e){ return false; } }
+function socSemAcessoHTML(){
+  return socFaltaEmail() ? `<div class="card soc-vazio"><b>Confirme seu e-mail para entrar na Comunidade</b><p>Enviamos um link para <b>${mtEsc(firebase.auth().currentUser.email)}</b>. Abra o link e volte aqui. Seus treinos funcionam normalmente sem isso.</p>
+      <button type="button" class="btn btn-primary btn-block" style="margin-top:12px" onclick="socUiConfirmei(this)">Já confirmei</button><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="socUiReenviaEmail(this)">Enviar o link de novo</button></div>`
+    : `<div class="card soc-vazio"><b>A Comunidade não abriu para esta conta</b><p>Pode ser algo passageiro. Tente de novo em instantes; se continuar, fale com o suporte. Nada seu foi compartilhado.</p><button type="button" class="btn btn-ghost btn-block" style="margin-top:12px" onclick="socRender()">Tentar de novo</button></div>`;
+}
+async function socUiConfirmei(bt){
+  bt.disabled = true;
+  try{ socRede(); const u = firebase.auth().currentUser; await u.reload(); const v = firebase.auth().currentUser; if(v && v.emailVerified && v.getIdToken) await v.getIdToken(true); if(socFaltaEmail()) toast('O e-mail ainda não aparece como confirmado. Abra o link que enviamos e tente de novo.'); }
+  catch(e){ toast(_socErro(e)); }
+  bt.disabled = false; if(!socFaltaEmail()) socRender();
+}
+async function socUiReenviaEmail(bt){
+  bt.disabled = true;
+  try{ socRede(); await firebase.auth().currentUser.sendEmailVerification(); toast('Link enviado. Veja também a caixa de spam.'); }
+  catch(e){ toast(/too-many/.test((e && e.code) || '') ? 'Já enviamos há pouco. Espere alguns minutos.' : _socErro(e)); bt.disabled = false; }
+}
 function _socErro(e){
   const c = (e && e.code) || '';
-  if(/permission/.test(c)) return 'A comunidade ainda não está ativada no servidor (regras do Firestore) ou você não tem acesso a isso.';
+  if(c === 'demorou') return 'A internet demorou a responder. Confira se já apareceu antes de tentar de novo.';
+  if(/permission/.test(c)) return socFaltaEmail() ? 'Confirme seu e-mail para usar a Comunidade.' : 'Isso não está disponível para você agora. Se for uma publicação, ela pode ter expirado ou sido apagada.';
   if(/unavailable|network/.test(c)) return 'Sem conexão agora. Tente de novo quando a internet voltar.';
   return 'Não deu certo agora. Tente de novo em instantes.';
 }
@@ -34358,7 +34263,7 @@ async function _socTodosMeusPosts(){   // em páginas de 30 (limite das regras)
 }
 async function _socAtualizaMeusPosts(campos){
   const docs = await _socTodosMeusPosts();
-  for(let i = 0; i < docs.length; i += 400){ const b = db.batch(); docs.slice(i, i + 400).forEach(d=>b.update(d.ref, campos)); await b.commit(); }
+  for(let i = 0; i < docs.length; i += 400){ const b = db.batch(); docs.slice(i, i + 400).forEach(d=>b.update(d.ref, campos)); await socEnvia(()=>b.commit()); }
 }
 // vitrine: os ids das publicações PÚBLICAS mais recentes (só existe com perfil público)
 async function _socVitrine(){
@@ -34369,7 +34274,7 @@ async function _socVitrine(){
 }
 async function socDefinirPrivado(privado){
   const uid = socUid(); if(!MTC.perfil) return;
-  await db.collection('perfis').doc(uid).update({ privado: !!privado, atualizadoEm: Date.now() });
+  await socEnvia(()=>db.collection('perfis').doc(uid).update({ privado: !!privado, atualizadoEm: Date.now() }));
   MTC.perfil.privado = !!privado;
   await _socAtualizaMeusPosts({ publico: !privado });
   await _socVitrine();
@@ -34415,12 +34320,12 @@ async function socSeguir(alvo){
   const b = db.batch();
   b.set(db.collection('perfis').doc(alvo).collection('seguidores').doc(uid), { fid:uid, status, em:agora, nome:MTC.perfil.nome, usuario:MTC.perfil.usuario });
   b.set(db.collection('perfis').doc(uid).collection('seguindo').doc(alvo), { alvo, em:agora, nome:P.nome, usuario:P.usuario });
-  await b.commit();
+  await socEnvia(()=>b.commit());
   if(status === 'aceito'){   // perfil público: entra como leitor das publicações recentes (o feed é "onde eu sou leitor")
     try{
       const v = await db.collection('perfis').doc(alvo).collection('vitrine').doc('ids').get();
       const posts = await _socPostsPorIds(v.exists ? v.data().ids : []);
-      const bb = db.batch(); let n = 0; posts.forEach(x=>{ if(!(x.leitores||[]).includes(uid)){ bb.update(db.collection('posts').doc(x.id), { leitores:_socFV().arrayUnion(uid) }); n++; } }); if(n) await bb.commit();
+      const bb = db.batch(); let n = 0; posts.forEach(x=>{ if(!(x.leitores||[]).includes(uid)){ bb.update(db.collection('posts').doc(x.id), { leitores:_socFV().arrayUnion(uid) }); n++; } }); if(n) await socEnvia(()=>bb.commit());
     }catch(e){ console.log('comunidade (publicações recentes):', e); }
   }
   MTC.cacheEm = 0; return status;
@@ -34429,12 +34334,12 @@ async function socDeixarDeSeguir(alvo){
   const uid = socUid();
   try{   // em páginas de 30 (limite das regras): sai de TODAS as publicações dessa pessoa
     for(let i = 0; i < 20; i++){ const q = await db.collection('posts').where('autor', '==', alvo).where('leitores', 'array-contains', uid).limit(30).get(); if(!q.docs.length) break;
-      const b = db.batch(); q.docs.forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(uid) })); await b.commit(); if(q.docs.length < 30) break; }
+      const b = db.batch(); q.docs.forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(uid) })); await socEnvia(()=>b.commit()); if(q.docs.length < 30) break; }
   }catch(e){ console.log('comunidade (sair das publicações):', e); }
   const b = db.batch();
   b.delete(db.collection('perfis').doc(alvo).collection('seguidores').doc(uid));
   b.delete(db.collection('perfis').doc(uid).collection('seguindo').doc(alvo));
-  await b.commit(); MTC.cacheEm = 0;
+  await socEnvia(()=>b.commit()); MTC.cacheEm = 0;
 }
 async function _socPostsComLeitor(fid){
   const uid = socUid(); let ult = null; const out = [];
@@ -34443,16 +34348,17 @@ async function _socPostsComLeitor(fid){
 }
 async function mtcTiraLeitor(fid){
   const docs = await _socPostsComLeitor(fid);
-  for(let i = 0; i < docs.length; i += 400){ const b = db.batch(); docs.slice(i, i+400).forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(fid) })); await b.commit(); }
+  for(let i = 0; i < docs.length; i += 400){ const b = db.batch(); docs.slice(i, i+400).forEach(x=>b.update(x.ref, { leitores:_socFV().arrayRemove(fid) })); await socEnvia(()=>b.commit()); }
 }
 async function socAceitar(fid){
   const uid = socUid();
-  await db.collection('perfis').doc(uid).collection('seguidores').doc(fid).update({ status:'aceito' });
-  try{ const docs = await _socMeusPostsRefs(30); const b = db.batch(); docs.forEach(d=>b.update(d.ref, { leitores:_socFV().arrayUnion(fid) })); if(docs.length) await b.commit(); }catch(e){}
+  await socEnvia(()=>db.collection('perfis').doc(uid).collection('seguidores').doc(fid).update({ status:'aceito' }));
+  try{ const docs = await _socMeusPostsRefs(30); const b = db.batch(); docs.forEach(d=>b.update(d.ref, { leitores:_socFV().arrayUnion(fid) })); if(docs.length) await socEnvia(()=>b.commit()); }catch(e){}
   MTC.cacheEm = 0;
 }
 async function socRemoverSeguidor(fid){   // recusar pedido e remover seguidor são a mesma coisa
   const uid = socUid();
+  socRede();
   try{ await mtcTiraLeitor(fid); }catch(e){ console.log('comunidade (tirar leitor):', e); }
   await db.collection('perfis').doc(uid).collection('seguidores').doc(fid).delete();
   MTC.cacheEm = 0;
@@ -34468,9 +34374,9 @@ async function socBloquear(bid){
   b.delete(db.collection('perfis').doc(uid).collection('seguidores').doc(bid));
   b.delete(db.collection('perfis').doc(bid).collection('seguidores').doc(uid));
   b.delete(db.collection('perfis').doc(uid).collection('seguindo').doc(bid));
-  await b.commit();
+  await socEnvia(()=>b.commit());
   if(posts.length > 450){ try{ await mtcTiraLeitor(bid); }catch(e){} }
-  try{ const s = await db.collection('posts').where('autor', '==', bid).where('leitores', 'array-contains', uid).limit(30).get(); if(s.docs.length){ const bb = db.batch(); s.docs.forEach(x=>bb.update(x.ref, { leitores:_socFV().arrayRemove(uid) })); await bb.commit(); } }catch(e){}
+  try{ const s = await db.collection('posts').where('autor', '==', bid).where('leitores', 'array-contains', uid).limit(30).get(); if(s.docs.length){ const bb = db.batch(); s.docs.forEach(x=>bb.update(x.ref, { leitores:_socFV().arrayRemove(uid) })); await socEnvia(()=>bb.commit()); } }catch(e){}
   MTC.cacheEm = 0;
 }
 async function socDesbloquear(bid){ await db.collection('perfis').doc(socUid()).collection('bloqueados').doc(bid).delete(); }
@@ -34529,6 +34435,7 @@ function socResumoAtividade(x){
 }
 const _socLimRef = ()=>db.collection('limites').doc(socUid());
 async function socCompartilhar(ativ, legenda, op){
+  socRede();
   const uid = socUid(); if(!MTC.perfil) throw Object.assign(new Error('crie seu perfil'), { code:'sem-perfil' });
   const R = socResumoAtividade(ativ); if(!R) throw new Error('atividade inválida');
   if(op && op.rota && R.tipo !== 'musculacao'){ const f = socRotaForma(await socTrackDe(ativ), op.corte == null ? 300 : op.corte); if(f) R.resumo.rota = f; }
@@ -34552,7 +34459,7 @@ async function socCompartilhar(ativ, legenda, op){
   b.set(db.collection('posts').doc(id), post);
   if(fid){ b.set(db.collection('fotos').doc(fid), { img: op.foto, em: _socFV().serverTimestamp(), pid: id, autor: uid });
     b.set(db.collection('fotosVencem').doc(fid), { em: Date.now() }); }
-  try{ await b.commit(); }catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
+  try{ await socEnvia(()=>b.commit()); }catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
   MTC._ultPost = Date.now(); MTC.cacheEm = 0;
   if(fid) try{ socFotoGuardaLocal(fid, op.foto); }catch(e){}
   try{ await _socVitrine(); }catch(e){}
@@ -34573,11 +34480,13 @@ async function socFeed(cursor){
 }
 async function socCurtir(pid, on){
   const uid = socUid();
-  await db.collection('posts').doc(pid).update({ curtidas: on ? _socFV().arrayUnion(uid) : _socFV().arrayRemove(uid) });
+  await socEnvia(()=>db.collection('posts').doc(pid).update({ curtidas: on ? _socFV().arrayUnion(uid) : _socFV().arrayRemove(uid) }));
 }
+async function socBloqueadosIds(){ try{ return new Set(((await socListas()).bloqueados || []).map(b=>b.bid)); }catch(e){ return new Set(); } }
 async function socComentarios(pid){
   const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get();
-  return s.docs.map(d=>Object.assign({ id:d.id }, d.data())).sort((a,b)=>a.em - b.em);
+  const B = await socBloqueadosIds(), L = s.docs.map(d=>Object.assign({ id:d.id }, d.data())).sort((a,b)=>a.em - b.em), fora = new Set(L.filter(c=>B.has(c.autor)).map(c=>c.id));
+  return fora.size ? L.filter(c=>!fora.has(c.id) && !fora.has(c.parentId)) : L;   // RC 36.32: quem eu bloqueei não aparece para mim
 }
 async function socComentar(pid, texto){
   const uid = socUid(); texto = String(texto||'').trim().slice(0, 300); if(!texto) return null;
@@ -34588,7 +34497,7 @@ async function socComentar(pid, texto){
   b.set(_socLimRef(), { com: _socFV().serverTimestamp() }, { merge:true });   // limite no servidor: 1 a cada 5 s
   b.set(db.collection('posts').doc(pid).collection('comentarios').doc(id), c);
   if(MTC.perfil) b.set(db.collection('perfis').doc(uid).collection('meusComentarios').doc(pid + '__' + id), { post:pid, com:id });
-  await b.commit();
+  await socEnvia(()=>b.commit());
   MTC.ultComentario = Date.now();
   return Object.assign({ id }, c);
 }
@@ -34596,12 +34505,18 @@ async function socApagarComentario(pid, cid){
   const uid = socUid(); const b = db.batch();
   b.delete(db.collection('posts').doc(pid).collection('comentarios').doc(cid));
   if(String(cid).endsWith('_' + uid.slice(0, 8)) && MTC.perfil) b.delete(db.collection('perfis').doc(uid).collection('meusComentarios').doc(pid + '__' + cid));
-  await b.commit();
+  await socEnvia(()=>b.commit());
+}
+// RC 36.32: em páginas (antes só os 100 primeiros; o resto ficava guardado sem a publicação)
+async function _socApagaComentarios(pid){
+  for(let i = 0; i < 20; i++){ const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get(); if(!s.docs.length) return;
+    const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await socEnvia(()=>b.commit()); if(s.docs.length < 100) return; }
 }
 async function socApagarPost(pid){
+  socRede();
   try{ const d = await db.collection('posts').doc(pid).get(); const fid = d.exists && (d.data() || {}).fotoId; if(fid) await socFotoApagar(fid); }catch(e){}   // RC 30.4: foto + índice
-  try{ const s = await db.collection('posts').doc(pid).collection('comentarios').limit(100).get(); if(s.docs.length){ const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){}
-  await db.collection('posts').doc(pid).delete();
+  try{ await _socApagaComentarios(pid); }catch(e){}
+  await socEnvia(()=>db.collection('posts').doc(pid).delete());
   MTC.cacheEm = 0;
   try{ await _socVitrine(); }catch(e){}
 }
@@ -34615,11 +34530,11 @@ async function socApagarTudo(){
   try{ const s = await base.collection('meusComentarios').limit(500).get(); for(const d of s.docs){ const x = d.data(); try{ await db.collection('posts').doc(x.post).collection('comentarios').doc(x.com).delete(); }catch(e){} try{ await d.ref.delete(); }catch(e){} } }catch(e){}
   // RC 30.1: em páginas (antes só as 30 publicações mais recentes; curtidas em publicações antigas ficavam)
   try{ let ult = null; for(let i = 0; i < 20; i++){ let q = db.collection('posts').where('leitores', 'array-contains', uid).limit(30); if(ult) q = q.startAfter(ult);
-    const s = await q.get(); const b = db.batch(); let n = 0; s.docs.forEach(x=>{ if((x.data().curtidas||[]).includes(uid)){ b.update(x.ref, { curtidas:_socFV().arrayRemove(uid) }); n++; } }); if(n) await b.commit();
+    const s = await q.get(); const b = db.batch(); let n = 0; s.docs.forEach(x=>{ if((x.data().curtidas||[]).includes(uid)){ b.update(x.ref, { curtidas:_socFV().arrayRemove(uid) }); n++; } }); if(n) await socEnvia(()=>b.commit());
     if(s.docs.length < 30) break; ult = s.docs[s.docs.length - 1]; } }catch(e){}
   try{ const sq = await base.collection('seguindo').limit(500).get(); for(const d of sq.docs){ try{ await socDeixarDeSeguir(d.id); }catch(e){} } }catch(e){}
   try{ await base.collection('vitrine').doc('ids').delete(); }catch(e){}
-  for(const sub of ['seguidores','bloqueados']){ try{ const s = await base.collection(sub).limit(500).get(); for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){} }
+  for(const sub of ['seguidores','bloqueados']){ try{ const s = await base.collection(sub).limit(500).get(); for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await socEnvia(()=>b.commit()); } }catch(e){} }
   try{ await db.collection('nomesUsuario').doc(MTC.perfil.usuario).delete(); }catch(e){}
   try{ await base.collection('foto').doc('a').delete(); }catch(e){}   // RC 30.3: foto do perfil
   // limites/{uid} fica: só horários e contadores, sem dado pessoal. Apagar zeraria os limites (a regra não deixa)
@@ -34690,7 +34605,7 @@ async function socRender(){
   const box = $('com-corpo'); if(!box) return;
   box.innerHTML = '<div class="soc-carr">Carregando…</div>';
   await socCarregar(true);
-  if(MTC.desativado){ box.innerHTML = `<div class="card soc-vazio"><b>A comunidade ainda não foi ativada</b><p>Ela precisa das regras novas do Firestore (arquivo <code>firestore.rules.social-rc30</code>, publicadas no Console do Firebase). Até lá, nada é enviado e nada seu fica visível.</p></div>`; return; }
+  if(MTC.desativado){ box.innerHTML = socSemAcessoHTML(); return; }
   if(!MTC.perfil){ box.innerHTML = _socCadastroHTML(); return; }
   let L; try{ L = await socListas(true); }catch(e){ box.innerHTML = `<div class="card soc-vazio">${_socErro(e)}</div>`; return; }
   const tabs = [['feed','Feed'],['pessoas','Pessoas'],['pedidos','Solicitações' + (L.pend.length ? ` <i class="soc-badge">${L.pend.length}</i>` : '')]];
@@ -34767,7 +34682,7 @@ async function socUiComentarios(pid){
     ${MTC.perfil ? `<div class="soc-novo"><textarea id="soc-c" maxlength="300" rows="2" placeholder="Escreva um comentário"></textarea><button type="button" class="btn btn-primary" onclick="socUiComentar('${mtEsc(pid)}')">Enviar</button></div>` : '<p class="soc-p">Crie seu perfil na comunidade para comentar.</p>'}
     <button class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button></div>`;
 }
-async function socUiComentar(pid){ const t = $('soc-c'); if(!t || !t.value.trim()) return; try{ await socComentar(pid, t.value); socUiComentarios(pid); }catch(e){ toast(e.code === 'devagar' || _socPerm(e) ? 'Espere uns segundos entre um comentário e outro.' : _socErro(e)); } }
+async function socUiComentar(pid){ const t = $('soc-c'); if(!t || !t.value.trim()) return; try{ await socComentar(pid, t.value); socUiComentarios(pid); }catch(e){ toast(e.code === 'devagar' ? 'Espere uns segundos entre um comentário e outro.' : _socErro(e)); } }
 function socUiApagarCom(pid, cid){ appConfirm('Apagar este comentário?', async ()=>{ try{ await socApagarComentario(pid, cid); }catch(e){ toast(_socErro(e)); } socUiComentarios(pid); }, { title:'Apagar comentário', okLabel:'Apagar' }); }
 function socUiEscolherAtividade(){
   const L = mtHist().slice().sort((a,b)=>b.at - a.at).slice(0, 15);
@@ -34805,7 +34720,9 @@ async function socUiPublicar(bt){
 async function socUiBloqueados(){
   $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
   let L; try{ L = await socListas(true); }catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
-  $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Pessoas bloqueadas</h3>${L.bloqueados.length ? L.bloqueados.map(b=>`<div class="soc-pessoa"><span class="soc-autor">${socAvatar('?', b.bid, 32)}<span><b>Bloqueada em ${new Date(b.em).toLocaleDateString('pt-BR')}</b></span></span><button class="btn btn-ghost soc-pq" onclick="socDesbloquear('${mtEsc(b.bid)}').then(socUiBloqueados).catch(e=>toast(_socErro(e)))">Desbloquear</button></div>`).join('') : '<p class="soc-p">Ninguém bloqueado.</p>'}<button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
+  // RC 36.32: diz quem é (antes só a data, e não dava para saber quem desbloquear)
+  await Promise.all(L.bloqueados.slice(0, 60).map(async b=>{ if(b.nome) return; try{ const d = await db.collection('perfis').doc(b.bid).get(); if(d.exists){ b.nome = d.data().nome; b.usuario = d.data().usuario; } }catch(e){} }));
+  $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Pessoas bloqueadas</h3>${L.bloqueados.length ? L.bloqueados.map(b=>`<div class="soc-pessoa"><span class="soc-autor">${socAvatar(b.nome || '?', b.bid, 32)}<span><b>${mtEsc(b.nome || 'Perfil indisponível')}</b><small>${b.usuario ? '@' + mtEsc(b.usuario) + ' · ' : ''}desde ${new Date(b.em).toLocaleDateString('pt-BR')}</small></span></span><button class="btn btn-ghost soc-pq" onclick="socDesbloquear('${mtEsc(b.bid)}').then(socUiBloqueados).catch(e=>toast(_socErro(e)))">Desbloquear</button></div>`).join('') : '<p class="soc-p">Ninguém bloqueado.</p>'}<button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`;
 }
 function socUiSairDaComunidade(){
   appConfirm('Apagar seu perfil da comunidade? Suas publicações, comentários nelas, seguidores e quem você segue saem da comunidade. Seus treinos continuam no app.', async ()=>{ try{ await socApagarTudo(); toast('Perfil da comunidade apagado'); }catch(e){ toast(_socErro(e)); } try{ pfRenderSocial(true); cfgRender(); }catch(e){} }, { title:'Sair da comunidade', okLabel:'Apagar' });
@@ -35683,12 +35600,12 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
     if(!MT31.deveNotificar(dest, uid)) return false;
     const nid = MT31.notifId(tipo, postId, uid, comId);
     try{
-      await _notifRef(dest, nid).set({ tipo, de:uid,
+      await socEnvia(()=>_notifRef(dest, nid).set({ tipo, de:uid,
         deNome: MTC.perfil ? MTC.perfil.nome : _socNomeExib(),
         deUsuario: MTC.perfil ? MTC.perfil.usuario : '',
         post: String(postId || ''), com: String(comId || ''),
         trecho: String(trecho || '').slice(0, 80),
-        em: _socFV().serverTimestamp(), lida:false });
+        em: _socFV().serverTimestamp(), lida:false }));
       return true;
     }catch(e){ return false; }   // regras antigas sem notificações: a ação principal já valeu
   }
@@ -35699,13 +35616,24 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   const _emMs = v=> v && v.toMillis ? v.toMillis() : (+v || 0);
   async function soc31Notificacoes(){
     const uid = socUid(); if(!uid) return [];
-    const s = await db.collection('perfis').doc(uid).collection('notificacoes').limit(50).get();
-    return s.docs.map(d=>Object.assign({ id:d.id }, d.data(), { emMs:_emMs(d.data().em) }))
+    // RC 36.32: as 50 MAIS NOVAS. Sem ordem, vinham as 50 primeiras pelo nome do documento e as novas sumiam
+    const s = await db.collection('perfis').doc(uid).collection('notificacoes').orderBy('em', 'desc').limit(50).get();
+    const B = await socBloqueadosIds();
+    return s.docs.map(d=>Object.assign({ id:d.id }, d.data(), { emMs:_emMs(d.data().em) })).filter(n=>!B.has(n.de))
       .sort((a,b)=>b.emMs - a.emMs);
   }
   async function soc31NotifBadge(){
-    try{ const L = await soc31Notificacoes(); MTC._notifN = MT31.naoLidas(L); return MTC._notifN; }
+    try{ const L = await window.soc31Notificacoes(); MTC._notifN = MT31.naoLidas(L); soc31LimpaNotif().catch(()=>{}); return MTC._notifN; }
     catch(e){ MTC._notifN = 0; return 0; }
+  }
+
+  // publicação some em 48 h, então aviso com mais de 14 dias não leva a lugar nenhum: apaga até 20, uma vez por dia
+  async function soc31LimpaNotif(){
+    const uid = socUid(), k = 'mt_notif_limpa_' + uid; if(!uid || Date.now() - (+localStorage.getItem(k) || 0) < 86400000) return 0;
+    localStorage.setItem(k, String(Date.now()));
+    const s = await db.collection('perfis').doc(uid).collection('notificacoes').orderBy('em', 'asc').limit(20).get();
+    const V = s.docs.filter(d=>{ const t = _emMs(d.data().em); return t && t < Date.now() - 14 * 86400000; }); if(!V.length) return 0;
+    const b = db.batch(); V.forEach(d=>b.delete(d.ref)); await socEnvia(()=>b.commit()); return V.length;
   }
 
   // ---------- expiração: feed/perfil nunca mostram vencida; limpeza oportunista ----------
@@ -35732,8 +35660,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
       for(const p of vencidas.slice(0, 10)){
         try{
           if(p.fotoId && typeof socFotoApagar === 'function') await socFotoApagar(p.fotoId);
-          try{ const s = await db.collection('posts').doc(p.id).collection('comentarios').limit(100).get();
-            if(s.docs.length){ const b = db.batch(); s.docs.forEach(d=>b.delete(d.ref)); await b.commit(); } }catch(e){}
+          try{ await _socApagaComentarios(p.id); }catch(e){}
           await db.collection('posts').doc(p.id).delete(); n++;
         }catch(e){ /* sem permissão nas regras atuais: fica oculta até o autor/admin limpar */ }
       }
@@ -35764,6 +35691,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   };
   async function soc31PublicarLivre(texto, foto){
     const uid = socUid(); if(!MTC.perfil) throw Object.assign(new Error('crie seu perfil'), { code:'sem-perfil' });
+    socRede();
     texto = String(texto || '').trim().slice(0, 280);
     if(!texto && !foto) throw Object.assign(new Error('escreva algo ou adicione uma foto'), { code:'vazia' });
     const L = await socListas(true);
@@ -35787,7 +35715,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
     b.set(db.collection('posts').doc(id), post);
     if(fid){ b.set(db.collection('fotos').doc(fid), { img:foto, em:_socFV().serverTimestamp(), pid:id, autor:uid });
              b.set(db.collection('fotosVencem').doc(fid), { em:Date.now() }); }
-    try{ await b.commit(); }
+    try{ await socEnvia(()=>b.commit()); }
     catch(e){ if(_socPerm(e) && MTC._ultPost && Date.now() - MTC._ultPost < 60000) throw Object.assign(new Error('espere'), { code:'devagar-post' }); throw e; }
     MTC._ultPost = Date.now(); MTC.cacheEm = 0;
     if(fid) try{ socFotoGuardaLocal(fid, foto); }catch(e){}
@@ -35823,7 +35751,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
     b.set(_socLimRef(), { com:_socFV().serverTimestamp() }, { merge:true });
     b.set(db.collection('posts').doc(pid).collection('comentarios').doc(id), c);
     if(MTC.perfil) b.set(db.collection('perfis').doc(uid).collection('meusComentarios').doc(pid + '__' + id), { post:pid, com:id });
-    await b.commit();
+    await socEnvia(()=>b.commit());
     MTC.ultComentario = Date.now();
     try{ const pai = await db.collection('posts').doc(pid).collection('comentarios').doc(parentId).get();
       await soc31Notificar(pai.exists ? pai.data().autor : null, 'resposta', pid, id, texto); }catch(e){}
@@ -35831,8 +35759,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   }
   async function soc31CurtirComentario(pid, cid, on){
     const uid = socUid();
-    await db.collection('posts').doc(pid).collection('comentarios').doc(cid)
-      .update({ curtidas: on ? _socFV().arrayUnion(uid) : _socFV().arrayRemove(uid) });
+    await socEnvia(()=>db.collection('posts').doc(pid).collection('comentarios').doc(cid)
+      .update({ curtidas: on ? _socFV().arrayUnion(uid) : _socFV().arrayRemove(uid) }));
     try{ const d = await db.collection('posts').doc(pid).collection('comentarios').doc(cid).get();
       const autor = d.exists ? d.data().autor : null;
       if(on) await soc31Notificar(autor, 'curtida-comentario', pid, cid, '');
@@ -35892,7 +35820,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
       bt.disabled = false;
       toast(e.code === 'devagar-post' ? 'Espere um minuto entre uma publicação e outra.'
         : e.code === 'fotos-dia' ? `Você já publicou ${SOC_FOTO_DIA_MAX} fotos hoje. Tire a foto ou publique amanhã.`
-        : _socPerm(e) ? 'A publicação livre precisa das regras RC31 do Firestore publicadas (veja COMUNIDADE-ATIVACAO.md).'
+        : _socPerm(e) && !socFaltaEmail() ? 'A publicação foi recusada. Confira se a data e a hora do aparelho estão certas e tente de novo.'
         : _socErro(e));
     }
   }
@@ -35938,7 +35866,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   async function socUiComentar31(pid){
     const t = $('soc-c'); if(!t || !t.value.trim()) return;
     try{ await soc31Comentar(pid, t.value, _socComPai); socUiComentarios(pid); }
-    catch(e){ toast(e.code === 'devagar' || _socPerm(e) ? 'Espere uns segundos entre um comentário e outro.' : _socErro(e)); }
+    catch(e){ toast(e.code === 'devagar' ? 'Espere uns segundos entre um comentário e outro.' : _socErro(e)); }
   }
   async function socUiCurtirCom(pid, cid, el){
     const on = !el.classList.contains('on');
@@ -35947,14 +35875,14 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
     n.textContent = (atual + (on ? 1 : -1)) || '';
     try{ await soc31CurtirComentario(pid, cid, on); }
     catch(e){ el.classList.toggle('on', !on); n.textContent = atual || '';
-      toast(_socPerm(e) ? 'Curtir comentário precisa das regras RC31 do Firestore.' : _socErro(e)); }
+      toast(_socErro(e)); }
   }
 
   // ---------- interface: notificações (aba + badge) ----------
   async function socUiNotificacoes(){
     $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
     let L = []; try{ L = await soc31Notificacoes(); }
-    catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socPerm(e) ? 'As notificações precisam das regras RC31 do Firestore publicadas.' : _socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
+    catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><p>${_socErro(e)}</p><button class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>`; return; }
     MTC._notifN = MT31.naoLidas(L);
     $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Notificações</h3>
       ${L.length ? `<div class="soc-notifs">${L.map(n=>`<button type="button" class="soc-notif${n.lida ? '' : ' nova'}" onclick="socUiAbrirNotif('${mtEsc(n.id)}','${mtEsc(n.post)}','${mtEsc(n.com)}')">
@@ -35978,7 +35906,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   async function socUiNotifTodasLidas(){
     try{ const L = await soc31Notificacoes(); const b = db.batch(); let n = 0;
       L.filter(x=>!x.lida).forEach(x=>{ b.update(_notifRef(socUid(), x.id), { lida:true }); n++; });
-      if(n) await b.commit(); MTC._notifN = 0; toast('Tudo lido');
+      if(n) await socEnvia(()=>b.commit()); MTC._notifN = 0; toast('Tudo lido');
     }catch(e){ toast(_socErro(e)); }
     socUiNotificacoes();
   }
@@ -36010,7 +35938,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   socApagarTudo = async function(){
     try{ const uid = socUid();
       const s = await db.collection('perfis').doc(uid).collection('notificacoes').limit(500).get();
-      for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i, i+400).forEach(d=>b.delete(d.ref)); await b.commit(); }
+      for(let i = 0; i < s.docs.length; i += 400){ const b = db.batch(); s.docs.slice(i, i+400).forEach(d=>b.delete(d.ref)); await socEnvia(()=>b.commit()); }
     }catch(e){}
     return _apagarTudo0();
   };
@@ -38147,115 +38075,6 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   document.head.appendChild(css);
 
   Object.assign(window, { rc32HomeEnxutaAplica: homeEnxutaAplica });
-})();
-// ============================================================================================
-// RC 32.2 — PERSONAGEM DO META ASSISTENTE (RC33: sem voz; símbolo do boné/peito = M dourado)
-// Personagem aprovado pelo Marcelo: treinador de boné com apito (sem seta na orelha).
-// Uniforme acompanha o tema do app; rosto, apito e símbolo M são sempre os mesmos.
-// Variantes geradas por fonte/gerar-vetor.py em img/vetor/*.webp (~7 KB cada, cache
-// offline no service worker). Na página conheca ele é verde/dourado fixo (marca).
-// RC33: a voz (botão Ouvir + configuração) foi removida a pedido do Marcelo; a
-// preferência antiga mt_vetor_voz_genero, se existir no aparelho, é só ignorada.
-// ============================================================================================
-(function(){
-  'use strict';
-
-  // ---------- lógica pura (testável em Node) ----------
-  // Mapa tema -> variante, pelas cores --primary reais de cada tema (index.html):
-  // aurora #7c6cff · classico #10b981 · oceano #06b6d4 · zepp #ff6a2b · amoled #b6f23a
-  // claro #5b4bdb · rubi #c76b80 · areia #0f766e · ametista #b197fc · coral #d9482b
-  // ardosia #86a7c8 · natal #d8bd7c (fundo verde: uniforme verde/dourado da marca)
-  // anonovo #e3c77e (champanhe)
-  const MAPA_TEMA = {
-    aurora: 'roxo', ametista: 'roxo', claro: 'roxo',
-    classico: 'verde', areia: 'verde', natal: 'verde',
-    oceano: 'azul', ardosia: 'azul',
-    zepp: 'laranja',
-    rubi: 'vermelho', coral: 'vermelho',
-    anonovo: 'dourado',
-    amoled: 'lima'
-  };
-  function varianteDoTema(tema){
-    return MAPA_TEMA[String(tema || '').toLowerCase()] || 'verde';
-  }
-  function caminhoAvatar(tema){
-    return 'img/vetor/' + varianteDoTema(tema) + '.webp';
-  }
-
-  const MT322 = { MAPA_TEMA, varianteDoTema, caminhoAvatar };
-  if(typeof module !== 'undefined' && module.exports) module.exports = MT322;
-  if(typeof window !== 'undefined') window.MT322 = MT322;
-  if(typeof document === 'undefined') return;
-
-  // ---------- avatar do personagem ----------
-  function temaAtual(){
-    return document.documentElement.getAttribute('data-theme') || 'zepp';
-  }
-  function imgAvatar(classe){
-    const img = document.createElement('img');
-    img.className = classe;
-    img.src = caminhoAvatar(temaAtual());
-    img.alt = '';
-    img.setAttribute('aria-hidden', 'true');
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    return img;
-  }
-  function aplicarAvatares(){
-    try{
-      const caminho = caminhoAvatar(temaAtual());
-      // cartões da Home (e qualquer .vetor-avatar): o "V" vira o personagem
-      document.querySelectorAll('.vetor-avatar').forEach(el => {
-        let img = el.querySelector('img.mt322-avatar');
-        if(!img){
-          el.textContent = '';
-          img = imgAvatar('mt322-avatar');
-          el.appendChild(img);
-        }
-        if(img.getAttribute('src') !== caminho) img.src = caminho;
-      });
-      // botão flutuante: personagem em círculo, anel do tema continua no CSS
-      const fab = document.getElementById('ma-fab');
-      if(fab){
-        let img = fab.querySelector('img.mt322-fab-img');
-        if(!img){
-          fab.textContent = '';
-          img = imgAvatar('mt322-fab-img');
-          fab.appendChild(img);
-        }
-        if(img.getAttribute('src') !== caminho) img.src = caminho;
-        fab.setAttribute('aria-label', 'Meta Assistente');
-        fab.setAttribute('title', 'Meta Assistente');
-      }
-      // chat (cabeçalho e bolhas): o maAvatar do app.js já é a imagem do
-      // personagem; aqui só o uniforme acompanha o tema, sem duplicar avatar
-      // dentro da bolha (era o que acontecia até a RC32.2).
-      document.querySelectorAll('img[data-ma-avatar]').forEach(img => {
-        if(img.getAttribute('src') !== caminho) img.src = caminho;
-      });
-    }catch(e){}
-  }
-
-  const css = document.createElement('style'); css.id = 'rc322-personagem-css';
-  css.textContent = `
-.vetor-avatar{overflow:hidden;padding:0}
-.vetor-avatar .mt322-avatar{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
-#ma-fab{overflow:hidden;padding:0}
-#ma-fab .mt322-fab-img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
-.ma-avatar-img{object-fit:cover;display:block;border:1.5px solid var(--primary)}`;
-  document.head.appendChild(css);
-
-  // troca de tema troca o uniforme na hora; cartões/bolhas novos ganham avatar
-  let pendente = false;
-  const agendar = () => {
-    if(pendente) return; pendente = true;
-    requestAnimationFrame(() => { pendente = false; aplicarAvatares(); });
-  };
-  new MutationObserver(agendar).observe(document.documentElement,
-    { attributes: true, attributeFilter: ['data-theme'] });
-  new MutationObserver(agendar).observe(document.body, { childList: true, subtree: true });
-  aplicarAvatares();
-  window.vetor322AplicarAvatares = aplicarAvatares;
 })();
 // ============================================================================================
 // RC 33 — CORREÇÕES DO MARCELO (relato com capturas do aparelho, 2026-12-15):
@@ -44911,7 +44730,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     try{ garantirVideoRegistro(); }catch(e){}
     try{ // linha "Semana:" sempre com o fechamento real e o link (sem corrida de render)
       const el = document.querySelector('.mt354-semana');
-      if(el && !/Fechamento da semana/.test(el.innerText) &&
+      if(el && !/Fechamento da semana/.test(el.textContent) &&
          typeof window.mt355Fechamento === 'function'){
         const f = window.mt355Fechamento();
         el.innerHTML = '<b>Semana:</b> ' + esc(f.decisao.texto) +
@@ -46886,6 +46705,10 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357C;
             if(op.comentario && op.post){ try{ socUiComentarios(op.post); }catch(e){} }
             else { try{ closeModal(); }catch(e){} aplicarFiltro(); }
           } });
+      if(a === 'silenciar' && op.post && typeof soc32Denuncias === 'function' && soc32Denuncias()){   // RC 36.32: desligada até o dono ativar
+        const c = op.comentario ? (comCache.get(String(op.post)) || []).find(x => String(x.id) === String(op.comentario)) : null, q = c || postsCache.get(String(op.post)) || {};
+        out.push({ rotulo:'Denunciar', fazer:() => soc32Denunciar({ autor, nome, post:String(op.post), com:op.comentario ? String(op.comentario) : '', copia:q.texto || q.legenda || q.titulo || '' }) });
+      }
       if(a === 'bloquear')
         out.push({ rotulo:'Bloquear', perigo:true,
           fazer:() => confirmarBloquear(autor, nome) });
@@ -49191,18 +49014,18 @@ const MT357E = (function(){
   function sessoesValidas(hist, agora){
     const now = agora || Date.now();
     const ordenadas = (hist || []).filter(x => sessaoValida(x, now)).slice().sort((a, b) => num(a.at) - num(b.at));
-    const vistas = [];
+    const vistas = [], porSig = new Map();   // RC 36.32: procura só entre os de mesmo conteúdo (antes comparava cada treino com todos)
     ordenadas.forEach(x => {
       const sig = assinatura(x);
-      const dup = vistas.find(v => v._sig === sig && Math.abs(num(v.at) - num(x.at)) <= 30 * 60000);
-      if(dup){
+      const iguais = porSig.get(sig) || []; if(!iguais.length) porSig.set(sig, iguais);
+      const i = iguais.find(n => Math.abs(num(vistas[n].at) - num(x.at)) <= 30 * 60000);
+      if(i !== undefined){ const dup = vistas[i];
         if(seriesDe(x) > seriesDe(dup) || num(x.duration) > num(dup.duration)){
-          const i = vistas.indexOf(dup);
           vistas[i] = Object.assign({}, x, { _sig: sig });
         }
         return;
       }
-      vistas.push(Object.assign({}, x, { _sig: sig }));
+      iguais.push(vistas.length); vistas.push(Object.assign({}, x, { _sig: sig }));
     });
     const porDiaTipo = {}, out = [];
     vistas.forEach(x => {
@@ -49580,11 +49403,13 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
     }catch(e){}
     return ctx;
   }
-  function relevante(t){
+  const novoRelevante = () => { let c0 = null;   // RC 36.32: a contagem do histórico é feita uma vez por lista, e não uma vez por medalha
+    return t => relevante(t, () => c0 || (c0 = E.contagens(histBruto()))); };
+  function relevante(t, conta){
     try{
       const lift = !!(state.modules.lift && (state.modules.lift.plan || (state.modules.lift.history || []).length));
       const run = !!(state.modules.run && (state.modules.run.plan || (state.modules.run.history || []).length));
-      const c = E.contagens(histBruto());
+      const c = conta();
       if(t.cat === 'lift' || t.cat === 'cali') return lift || c.lift > 0;
       if(t.cat === 'run') return run || c.run > 0;
       if(t.cat === 'walk') return run || c.walk > 0 || c.run > 0;
@@ -49632,6 +49457,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
 
   // ---------- plano do mês (para tetos e constância) ----------
   function diasPlanejados(ini, fim){
+    try{ const z = window.mtMarcoZero ? mtMarcoZero() : 0; if(z > ini) ini = E.dia0(z); }catch(e){}   // RC 36.32: mês do recomeço conta a partir dele
     // datas em que algum plano prevê treino (união), a partir do início de cada plano
     const out = [];
     if(!temState()) return out;
@@ -49949,7 +49775,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
   // RC 36.18: a conquista mais próxima, para o cartão "Seu progresso" do Início
   window.mt357eProxima = function(){
     try{ const ctx = ctxProgresso(), p = {}; TROPHIES.forEach(t => { const q = E.progressoConquista(t.id, ctx); if(q) p[t.id] = q; });
-      const l = E.proximas(TROPHIES, state.trophies || [], p, relevante, 12).filter(x => x.atual < x.alvo); return l[0] || null; }catch(e){ return null; }
+      const l = E.proximas(TROPHIES, state.trophies || [], p, novoRelevante(), 12).filter(x => x.atual < x.alvo); return l[0] || null; }catch(e){ return null; }
   };
   // ---------- telas ----------
   function proximasHTML(){
@@ -49957,7 +49783,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
     const ctx = ctxProgresso();
     const progressos = {};
     TROPHIES.forEach(t => { const p = E.progressoConquista(t.id, ctx); if(p) progressos[t.id] = p; });
-    const lista = E.proximas(TROPHIES, state.trophies || [], progressos, relevante, 3);
+    const lista = E.proximas(TROPHIES, state.trophies || [], progressos, novoRelevante(), 3);
     if(!lista.length) return '';
     const fmt = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR');
     return `<section class="mt357e-prox" aria-label="Próximas conquistas alcançáveis">
@@ -51865,10 +51691,25 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
       // origem 'registro' (nunca 'manual'): a trava da 35.6 só deixa começar
       // de parado; pausado não retoma e encerrado não religa.
       if(typeof mtSessaoIniciar === 'function') mtSessaoIniciar(wk, Date.now(), 'registro');
+      porAbertura = state.liftSessao && state.liftSessao.inicio ? { inicio:state.liftSessao.inicio, exId } : null;
       return typeof mt356EstadoSessao === 'function' && mt356EstadoSessao() === 'rodando';
     }catch(e){ console.log('sessão 1º registro (35.10):', e); return false; }
   }
   window.mt3510IniciarSeParado = iniciarSeParado;
+  // RC 36.32: o tempo que começou só por ABRIR o registro volta a zero se a pessoa cancela ou não salva nenhuma série.
+  // Antes, abrir e voltar deixava o cronômetro rodando e a duração do treino saía errada.
+  let porAbertura = null;
+  function desfazAbertura(){
+    const p = porAbertura; porAbertura = null; if(!p) return;
+    try{
+      const s = state.liftSessao; if(!s || s.inicio !== p.inicio || s.origem !== 'registro') return;
+      const h0 = new Date(); h0.setHours(0, 0, 0, 0);
+      const fez = Object.values(state.progress || {}).some(L => (L || []).some(x => x && x.date >= h0.getTime() && (x.sets || []).length));
+      if(fez) return;
+      state.liftSessao = null; saveData();
+      const a = document.querySelector('.screen.active'); if(a && a.id === 'scr-sessions' && typeof renderSessions === 'function') renderSessions();
+    }catch(e){ console.log('tempo do registro cancelado:', e); }
+  }
 
   if(typeof mtGancho === 'function'){
     mtGancho('openSetLog', { depois(exId){
@@ -51876,6 +51717,7 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
       setTimeout(restaurar, 0);
     }});
     mtGancho('renderSetLogModal', { depois(){ restaurarRegistro(); } });
+    mtGancho('closeSetLog', { depois(){ setTimeout(desfazAbertura, 0); } });
     ['renderSessions', 'selectSession', 'goTab'].forEach(fn => {
       try{ mtGancho(fn, { depois(){ setTimeout(restaurar, 60); } }); }catch(e){}
     });
@@ -53298,6 +53140,8 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     evo:       { dias:14, volta:'antes, se outro exercício evoluir mais', muda:'quando outro exercício evoluir' },
     motor:     { dias:1, volta:'antes, se o sinal ficar mais forte', muda:'quando o sinal mudar' },
     checkin:   { dias:1, volta:'amanhã, se houver treino no plano', muda:'nunca mais pede (dá para fazer pelo cartão da recuperação)' },
+    nivel:     { dias:7, volta:'', muda:'daqui a algumas semanas, se você continuar evoluindo' },
+    comecar:   { dias:3, volta:'', muda:'nunca mais aparece' },
     volume:    { dias:3, volta:'antes, se outra modalidade ou grupo passar do habitual', muda:'quando o volume voltar ao habitual e subir de novo' }
   };
 
@@ -53315,12 +53159,14 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
 
   // ---------- leitura do dia (uma vez por montagem) ----------
   function contexto(){
-    const C = { ativo: state.active === 'run' ? 'run' : 'lift', pausas:{}, hoje:{}, prox:{} };
+    const C = { ativo: state.active === 'run' ? 'run' : 'lift', pausas:{}, hoje:{}, prox:{}, n:{} };
+    try{ C.ferias = typeof vacationActive === 'function' && !!vacationActive(); }catch(e){}
     try{ C.REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null; }catch(e){ C.REC = null; }
     const dHoje = (new Date().getDay() + 6) % 7 + 1, h0 = dia0();
     ['lift', 'run'].forEach(mk => {
       const mod = state.modules && state.modules[mk]; if(!mod || !mod.plan) return;
       try{ const p = window.mt36Pausa ? window.mt36Pausa(mk) : null; if(p && p.emPausa && !p.encerrada && ['curta', 'intermediaria', 'prolongada'].includes(p.faixa)) C.pausas[mk] = p; }catch(e){}
+      C.n[mk] = (mod.history || []).filter(x => x && x.id !== 'ma').length;
       const ws = (mod.plan.workouts || []).slice().sort((a, b) => a.dayIdx - b.dayIdx);
       const feitoHoje = (mod.history || []).some(x => x && x.id !== 'ma' && dia0(x.at) === h0);
       const w = ws.find(x => x.dayIdx === dHoje);
@@ -53339,6 +53185,9 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   function focoDoDia(C){
     const partes = [];
     const mk = C.ativo, H = C.hoje[mk] || {}, P = C.pausas[mk], R = C.REC;
+    // RC 36.32: a outra modalidade do plano também conta (antes, "hoje é descanso" num dia com corrida marcada)
+    const ok2 = mk === 'run' ? 'lift' : 'run', O = C.hoje[ok2] || {}, outro = O.w && !O.feito && !C.pausas[ok2] ? nomeW(ok2, O.w) : '';
+    if(C.ferias) return 'Você está de férias: nada de cobrança por aqui. Se quiser se mexer, faça algo leve; o plano volta quando as férias acabarem.';
     if(P){
       const prox = C.prox[mk];
       const carga = P.faixa === 'curta' ? 'com as mesmas cargas de antes, sem subir carga nessa primeira sessão'
@@ -53347,17 +53196,20 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
         (H.w && !H.feito ? 'Hoje tem ' + nomeW(mk, H.w) + ' no plano: volte ' + carga + '.'
           : prox ? 'No próximo treino (' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '), volte ' + carga + '.' : 'Ao voltar, ' + carga + '.'));
     } else if(H.feito){
-      partes.push('Treino de hoje registrado. Agora é recuperação.');
+      partes.push(outro ? (mk === 'run' ? 'Corrida' : 'Musculação') + ' de hoje registrada. Ainda há ' + outro + ' no plano de hoje.' : 'Treino de hoje registrado. Agora é recuperação.');
     } else if(H.w){
       const rc = R && R.temDados && R.recomendacao;
-      partes.push('Hoje tem ' + nomeW(mk, H.w) + ' no plano.' + (rc ? ' ' + rc.titulo + '.' : ''));
+      partes.push('Hoje tem ' + nomeW(mk, H.w) + (outro ? ' e ' + outro : '') + ' no plano.' + (rc ? ' ' + rc.titulo + '.' : ''));
+    } else if(outro){
+      partes.push('Hoje não tem ' + nomeMod(mk) + ', mas tem ' + outro + ' no plano.');
     } else {
       const prox = C.prox[mk];
-      partes.push('Hoje é dia de descanso no plano' + (prox ? '; o próximo é ' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '.' : '.'));
+      partes.push(O.feito ? 'Treino de hoje registrado' : 'Hoje é dia de descanso no plano' + (prox ? '; o próximo é ' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '.' : '.'));
     }
     if(R && R.temDados){
       const baixos = (R.recomendacao && R.recomendacao.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m).toLowerCase());
-      partes.push('Recuperação ' + R.nota + '/100 (' + R.faixa.rotulo.toLowerCase() + ')' + (baixos.length ? ', com ' + baixos.join(' e ') + ' ainda se recuperando' : '') + '.');
+      if(R.soMusculos) partes.push('Músculos ' + R.ind.mus.rot.toLowerCase() + '; o app ainda não sabe como você dormiu.');
+      else partes.push('Recuperação ' + R.nota + '/100 (' + R.faixa.rotulo.toLowerCase() + ')' + (baixos.length ? ', com ' + baixos.join(' e ') + ' ainda se recuperando' : '') + '.');
     }
     if(R && !R.checkinHoje && (H.w && !H.feito)) partes.push('Um check-in rápido deixa essa leitura mais precisa.');
     return partes.join(' ');
@@ -53392,7 +53244,8 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
         const H = window.mt36PausaHome && mk === C.ativo ? window.mt36PausaHome() : null;
         const card = { base:'pausa:' + mk + ':' + i.inicioPausa, sig:i.faixa, regra:'pausa', prio:85, tipo:'retomada',
           titulo: H ? H.titulo : i.dias + ' dias sem ' + (mk === 'run' ? 'correr' : 'treinar'),
-          texto: H ? H.texto : 'Há um plano de retomada pronto para ' + nomeMod(mk) + '.',
+          texto: (H ? H.texto : 'Há um plano de retomada pronto para ' + nomeMod(mk) + '.') +
+            (mk === C.ativo && C.REC && C.REC.temDados && !C.REC.soMusculos && C.REC.recomendacao && ['leve', 'descanso'].includes(C.REC.recomendacao.nivel) ? ' Hoje a recuperação está em ' + C.REC.nota + '/100: não precisa voltar hoje. Se continuar assim no próximo treino, faça a versão leve.' : ''),
           porque:['último treino há ' + i.dias + ' dias (o seu intervalo normal é de até ' + i.esperado + ')',
                   i.base + ' dias de treino nas 6 semanas antes da pausa'].concat(i.pct < 100 ? ['referência de carga: ' + i.pct + '%'] : []),
           acao:{ rot:'Ver plano de retomada', fn:`closeModal();mt36PlanoRetomada('${mk}')` } };
@@ -53412,8 +53265,10 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     // 3) recuperação do dia: só quando pede ajuste no treino de hoje (e não durante a pausa, que já orienta)
     try{
       const R = C.REC, rc = R && R.temDados && R.recomendacao;
-      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel) && !C.pausas[C.ativo]) add({ base:'rec:' + dia0(), sig:rc.nivel, regra:'rec', prio:80, tipo:'atencao',
-        titulo:rc.titulo, texto:rc.texto + ' Recuperação ' + R.nota + '/100.',
+      // RC 36.32: só quando ainda há treino para fazer hoje
+      const pend = ['lift', 'run'].filter(m => C.hoje[m] && C.hoje[m].w && !C.hoje[m].feito && !C.pausas[m]), soRun = pend.length === 1 && pend[0] === 'run' && rc && rc.nivel !== 'descanso';
+      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel) && pend.length && !C.ferias && !C.pausas[C.ativo]) add({ base:'rec:' + dia0(), sig:rc.nivel, regra:'rec', prio:80, tipo:'atencao',
+        titulo:soRun ? 'Vá mais leve na corrida de hoje' : rc.titulo, texto:(soRun ? 'Corra menos tempo e em ritmo de conversa. Se não der para falar frases inteiras, caminhe.' : rc.texto) + (R.soMusculos ? '' : ' Recuperação ' + R.nota + '/100.'),
         porque:R.fatores.filter(f => f.tipo === 'neg').map(f => f.t).concat((rc.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m) + ': ' + R.musculos[m].rec + '% recuperado')),
         acao:{ rot:'Ver recuperação', fn:'mt36RecDetalhe()' },
         aplicar: typeof window.mt358AjustarHoje === 'function' ? { rot:'Ajustar o treino de hoje', fn:"closeModal();mt358AjustarHoje('home')" } : null });
@@ -53422,7 +53277,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     // 4) treinos desta semana que ficaram para trás (sem cobrar). Durante a pausa, o cartão da pausa já cobre isso.
     try{
       ['lift', 'run'].forEach(mk => {
-        const mod = state.modules[mk]; if(!mod || !mod.plan || typeof missedWorkoutsThisWeek !== 'function' || C.pausas[mk]) return;
+        const mod = state.modules[mk]; if(!mod || !mod.plan || typeof missedWorkoutsThisWeek !== 'function' || C.pausas[mk] || C.ferias || !(C.n.lift || C.n.run)) return;
         let f = missedWorkoutsThisWeek(mod);
         try{ const corte = typeof window.mt36CorteFaltas === 'function' ? +window.mt36CorteFaltas(mk) || 0 : 0; const ini = typeof MT36 !== 'undefined' ? MT36.inicioSemana(Date.now()) : dia0(); if(corte) f = f.filter(w => ini + (w.dayIdx - 1) * D >= corte); }catch(e){}
         if(!f.length) return;
@@ -53434,7 +53289,17 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       });
     }catch(e){}
 
-    const travaCarga = !!C.pausas.lift || !!(C.REC && C.REC.temDados && C.REC.recomendacao && ['leve', 'descanso'].includes(C.REC.recomendacao.nivel));
+    // RC 36.32: subir de nível (musculação ou corrida). O app já tinha a pergunta, mas ela só aparecia no Início e podia passar despercebida
+    try{
+      if(typeof evoAtualizar === 'function') evoAtualizar();
+      const o = typeof evoOfertaPendente === 'function' ? evoOfertaPendente() : null;
+      if(o && !C.pausas[o.m]){ const nv = evoNomeNivel(o.m, o.o.para);
+        add({ base:'nivel:' + o.m + ':' + o.o.para, sig:'', regra:'nivel', prio:58, tipo:'positivo', titulo:'Pronto para o nível ' + nv + (o.m === 'run' ? ' na corrida' : ' na musculação'),
+          texto: o.m === 'run' ? 'O plano muda a partir da próxima semana. Se preferir ficar como está, nada muda.' : 'O plano ganha os exercícios do nível ' + nv + '; nas 2 primeiras semanas as séries continuam as de hoje. Se preferir ficar como está, nada muda.',
+          porque:(o.o.motivos || []).map(tira), aplicar:{ rot:'Avançar de nível', fn:`mt36AssistNivel('${o.m}',1)` }, recusar:`mt36AssistNivel('${o.m}',0)` }); }
+    }catch(e){}
+
+    const travaCarga = !!C.pausas.lift || !!(C.REC && C.REC.temDados && !C.REC.soMusculos && C.REC.nota < 50) || !!(C.REC && C.REC.temDados && C.REC.recomendacao && ['leve', 'descanso'].includes(C.REC.recomendacao.nivel));
 
     // 5) sinais do motor de recuperação/progressão
     try{
@@ -53469,7 +53334,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     // 7) frequência abaixo do plano nas últimas 2 semanas
     try{
       ['lift', 'run'].forEach(mk => {
-        const mod = state.modules[mk]; if(!mod || !mod.plan || C.pausas[mk]) return;
+        const mod = state.modules[mk]; if(!mod || !mod.plan || C.pausas[mk] || C.ferias || !(C.n.lift || C.n.run)) return;
         const ws = mod.plan.workouts || []; if(ws.length < 2) return;
         const iniPlano = (typeof planStartTs === 'function' ? planStartTs(mod) : 0) || mod.createdAt || 0;
         const ini = (typeof MT36 !== 'undefined' ? MT36.inicioSemana(Date.now()) : dia0()) - 14 * D;
@@ -53478,20 +53343,20 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
         const plan = ws.length * 2;
         if(dias / plan <= 0.5) add({ base:'freq:' + mk + ':' + ini, sig:String(dias), regra:'freq', prio:50, tipo:'freq',
           titulo:'Sua rotina de ' + nomeMod(mk) + ' está abaixo do plano',
-          texto:'Nas últimas 2 semanas foram ' + dias + ' de ' + plan + ' treinos. Um plano com menos dias, que caiba na sua semana, costuma render mais do que um plano cheio pela metade.',
-          porque:['semana passada e a anterior: ' + dias + ' dias com treino', 'plano atual: ' + ws.length + ' dias por semana'],
+          texto:'Nas últimas 2 semanas, você fez ' + dias + ' de ' + plan + ' treinos. Um plano com menos dias, que caiba na sua semana, costuma render mais do que um plano cheio pela metade.',
+          porque:['semana passada e a anterior: ' + dias + (dias === 1 ? ' dia' : ' dias') + ' com treino', 'plano atual: ' + ws.length + ' dias por semana'],
           acao:{ rot:'Rever o plano', fn:"closeModal();goTab('plan')" } });
       });
     }catch(e){}
 
     // 8) equilíbrio entre grupos (só com volume suficiente)
     try{
-      if(typeof mtEquilibrio === 'function' && state.modules.lift && !C.pausas.lift){
+      if(typeof mtEquilibrio === 'function' && state.modules.lift && !travaCarga){
         const E = mtEquilibrio() || []; const g = n => (E.find(x => x.grupo === n) || {}).porSemana || 0;
         const peito = g('Peito'), costas = g('Costas');
         if(peito >= 8 && costas > 0 && costas < peito * 0.6) add({ base:'equilibrio:costas', sig:String(Math.round(costas / peito * 10)), regra:'equilibrio', prio:35, tipo:'info',
           titulo:'Costas com menos volume que o peito',
-          texto:'Equilibrar empurrar e puxar ajuda a postura e os ombros. Acrescentar 2 a 4 séries de remada ou puxada por semana já aproxima.',
+          texto:'Você treina bem mais empurrar do que puxar. Acrescentar 2 a 4 séries de remada ou puxada por semana já aproxima os dois.',
           porque:['peito: ' + MTFmt.num(peito, 1) + ' séries por semana', 'costas: ' + MTFmt.num(costas, 1) + ' séries por semana (últimas 4 semanas)'],
           acao:{ rot:'Abrir a ficha', fn:"closeModal();goTab('plan')" } });
       }
@@ -53511,8 +53376,8 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
 
     // 10) check-in: só em dia com treino no plano, sem check-in e com leitura de confiança baixa
     try{
-      const H = C.hoje[C.ativo] || {}, R = C.REC;
-      if(R && !R.checkinHoje && H.w && !H.feito && R.confianca === 'baixa' && typeof window.mt36CheckIn === 'function')
+      const temT = m => C.hoje[m] && C.hoje[m].w && !C.hoje[m].feito, H = temT(C.ativo) ? C.hoje[C.ativo] : temT('lift') ? C.hoje.lift : temT('run') ? C.hoje.run : {}, R = C.REC;
+      if(R && !C.ferias && !R.checkinHoje && H.w && !H.feito && R.confianca === 'baixa' && typeof window.mt36CheckIn === 'function')
         add({ base:'checkin:' + dia0(), sig:'', regra:'checkin', prio:30, tipo:'info', titulo:'Check-in de 10 segundos',
           texto:'Sono, despertares, estresse e cansaço deixam a recuperação de hoje mais precisa. Tudo opcional.',
           porque:['hoje tem treino no plano', 'com poucos dados a avaliação fica conservadora; o check-in completa a confiabilidade'],
@@ -53529,11 +53394,25 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
         if(I.musculacao.temDados) I.musculacao.alertasVolume.forEach(v => itens.push(v.grupo.toLowerCase() + ': ' + v.series7d + ' séries em 7 dias (' + v.motivo + ')'));
         if(itens.length) add({ base:'volume', sig: itens.map(x => x.split(':')[0]).join(','), regra:'volume', prio:55, tipo:'info',
           titulo:'Volume acima do habitual nesta semana',
-          texto:'Aumentar de uma vez pesa mais na recuperação do que aumentar aos poucos. Na próxima semana, segure perto do que vinha fazendo.',
+          texto:'Aumentar de uma vez pesa mais na recuperação do que aumentar aos poucos. ' + (['corrida', 'caminhada', 'ciclismo'].map(m => I[m] && I[m].temDados && I[m].aumentoBrusco ? MT32A.alvoTxt(m, I[m].aumentoBrusco) : '').filter(Boolean).join(' ') || 'Na próxima semana, segure perto do que vinha fazendo.'),
           porque: itens.concat(['comparação com as suas próprias semanas anteriores, só com o que foi registrado']),
           acao: typeof window.mt3611ResumoSemana === 'function' ? { rot:'Ver resumo da semana', fn:'mt3611ResumoSemana()' } : null });
       }
     }catch(e){}
+
+    // RC 36.32: a mesma semana puxada virava até 5 cartões. Fica um de volume, com os motivos dos outros
+    const acha = b => out.find(x => x.base.startsWith(b)), tiraC = c => { const i = out.indexOf(c); if(i >= 0) out.splice(i, 1); };
+    const vol = acha('volume'), pico = acha('motor:carga_pico'), cvol = acha('motor:corrida_volume');
+    if(vol){ if(cvol) tiraC(cvol); if(pico){ vol.porque = vol.porque.concat(pico.porque.slice(1).map((x, i) => i ? x : 'carga (minutos × esforço): ' + x)); tiraC(pico); } } else if(pico && cvol){ pico.porque = pico.porque.concat(cvol.porque); tiraC(cvol); }
+    const esf = acha('motor:esforco_seguido'), prop = acha('prop:'), rcd = acha('rec:'); if(esf && prop) tiraC(esf);
+    // ajuste do dia e recuperação falavam do mesmo treino com conselhos diferentes: fica um conselho principal
+    if(prop && rcd && rcd.sig === 'leve'){ prop.porque = prop.porque.concat(rcd.porque.slice(0, 3)); tiraC(rcd); }
+    else if(prop && rcd && rcd.sig === 'descanso'){ rcd.prio = 95; prop.titulo = 'Se for treinar mesmo assim'; }
+    // rotina abaixo do plano já resume os treinos que ficaram para trás
+    ['lift', 'run'].forEach(m => { const f = acha('faltas:' + m); if(f && acha('freq:' + m)) tiraC(f); });
+    // ninguém treinou ainda: um convite só, sem cobrança
+    if(!C.n.lift && !C.n.run && !C.ferias){ const w = (C.hoje[C.ativo] || {}).w || (C.prox[C.ativo] || {}).w;
+      if(w) add({ base:'comecar', sig:'', regra:'comecar', prio:60, tipo:'info', titulo:'Seu primeiro treino', texto:'Comece por ' + nomeW(C.ativo, w) + ', no dia que der. Use cargas confortáveis: o primeiro registro serve de referência para os próximos.', porque:['ainda não há treino registrado'], acao:{ rot:'Abrir Treinos', fn:"closeModal();goTab('sessions')" } }); }
 
     // coerência: o que ficou de fora entra como "por quê" no cartão principal
     if(notas.length){ const alvo = out.find(c => c.tipo === 'retomada') || out.find(c => c.base.startsWith('rec:')); if(alvo) alvo.porque = (alvo.porque || []).concat(notas); }
@@ -53674,6 +53553,10 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     redesenha();
   };
   window.mt36AssistMostrarOcultos = function(){ const A = memoria(); A.ocultos = {}; A.recusados = {}; try{ saveData(); }catch(e){} redesenha(); };
+  window.mt36AssistNivel = function(m, sim){
+    try{ evoResponder(m, !!sim); ultimoAviso = sim ? 'Nível novo aplicado. Se ficar pesado, dá para voltar ao anterior ajustando o plano.' : 'Combinado: o plano continua como está.'; }catch(e){ console.log('assistente (nível):', e); }
+    redesenha();
+  };
   // semana de retomada (volume reduzido de verdade) — aplicar e desfazer sem sair da central
   window.mt36AssistRetomada = function(ligar){
     try{
@@ -53936,6 +53819,15 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
 //  • sono por horários (dormiu/acordou, atravessando a meia-noite) vira tempo na cama e tempo
 //    dormindo = cama − tempo acordado; registros antigos (só a duração) continuam valendo como estão.
 // Não é medição fisiológica nem avaliação médica: é estimativa pelos registros.
+//
+// RC 36.32 — três indicadores separados, cada um de 0 a 100, em vez de uma nota que partia de 100 e só perdia pontos:
+//  • MÚSCULOS: carga recente, semana acima do habitual, dias seguidos, esforço alto e dor;
+//  • SONO: horas, despertares, qualidade e sono em falta. Sem registro desta noite, usa as 3 noites anteriores
+//    (antes elas eram ignoradas e quem dormia mal amanhecia com 100);
+//  • DISPOSIÇÃO: cansaço e estresse que a pessoa contou hoje.
+// Nota geral = 60% da média dos três (músculos 35, sono 40, disposição 25; só os que existem) + 40% do PIOR deles:
+// músculo descansado não compensa noite ruim. Só com treinos não há nota geral na tela (soMusculos).
+// Os pesos são escolha de produto, não medida fisiológica. Dias sem treinar não são "recuperação": viram orientação de volta.
 // =====================================================================
 const MT36R = (function(){
   const H = 3600000, DIA = 86400000;
@@ -54072,79 +53964,107 @@ const MT36R = (function(){
     if(n28 < 3 && !checkHoje){ R.semDados = n28 ? 'poucos-treinos' : 'sem-treinos'; R.cobertura = cobertura(sessoes, ck, null, agora, n28); R.sono = Object.assign({ hoje:null }, R.cobertura.sono, regularidade(ck, agora)); return comRecomendacao(R, o); }
     R.temDados = true;
     const F = R.fatores;
-    const pen = (pts, t, tipo) => { if(pts) F.push({ t, pts: -Math.round(pts), tipo: tipo || 'neg' }); return pts; };
-    // RC 36.11: parte de 100 sempre; o que não foi registrado não entra (nem como bom, nem como ruim)
-    let nota = 100;
     const cob = cobertura(sessoes, ck, checkHoje, agora, n28);
     R.cobertura = cob;
     R.limitada = cob.nivel === 'poucos';
+    // perda de pontos dentro de um indicador, com o motivo
+    const perde = (g, pts, t) => { pts = Math.round(pts); if(pts > 0) F.push({ t, pts: -pts, tipo:'neg', g }); return Math.max(0, pts); };
 
+    // ---- 1. músculos ----
+    let mus = 100;
     // fadiga acumulada (todos os músculos, peso maior para os grandes) + o mais cansado
     const peso = m => GRANDE[m] ? 2 : 1;
     let sf = 0, sw = 0, maxF = 0, maxM = null;
     MUSCULOS.forEach(m => { const f = Math.min(1, R.musculos[m].fadiga); sf += f * peso(m); sw += peso(m); if(GRANDE[m] && f > maxF){ maxF = f; maxM = m; } });
-    const sistem = 100 * sf / sw;
-    const pc = Math.min(35, 0.6 * sistem + 15 * maxF);
-    if(pc >= 1) nota -= pen(pc, 'Carga recente ainda sendo recuperada' + (maxM && maxF > 0.25 ? ' (mais em ' + NOME[maxM].toLowerCase() + ')' : ''));
-
+    mus -= perde('mus', Math.min(50, 0.9 * 100 * sf / sw + 20 * maxF), 'Carga recente ainda sendo recuperada' + (maxM && maxF > 0.25 ? ' (mais em ' + NOME[maxM].toLowerCase() + ')' : ''));
     // carga da semana × habitual (só com 3+ semanas de histórico)
     const total = (a, b) => sessoes.filter(s => s.at >= a && s.at < b).reduce((t, s) => t + Object.values(doseSessao(s).d).reduce((x, y) => x + y, 0), 0);
     const primeira = sessoes.length ? sessoes[0].at : agora;
     if(agora - primeira >= 21 * DIA){
       const aguda = total(agora - 7 * DIA, agora), cronica = total(agora - 28 * DIA, agora) / 4;
-      if(cronica > 0){
-        const razao = aguda / cronica;
-        if(razao > 1.3) nota -= pen(Math.min(15, (razao - 1.3) * 40), 'Semana ' + Math.round((razao - 1) * 100) + '% acima da sua média das últimas 4 semanas');
-      }
+      const razao = cronica > 0 ? aguda / cronica : 0;
+      if(razao > 1.3) mus -= perde('mus', Math.min(18, (razao - 1.3) * 45), 'Semana ' + Math.round((razao - 1) * 100) + '% acima da sua média das últimas 4 semanas');
     }
     // dias seguidos com atividade (qualquer modalidade)
     let seq = 0; for(let d = dia0(agora); ; d -= DIA){ if(sessoes.some(s => dia0(s.at) === d)) seq++; else if(d === dia0(agora)) continue; else break; if(seq > 30) break; }
-    if(seq >= 4) nota -= pen(Math.min(12, (seq - 3) * 4), seq + ' dias seguidos com atividade');
+    if(seq >= 4) mus -= perde('mus', Math.min(16, (seq - 3) * 5), seq + ' dias seguidos com atividade');
     // esforço alto nas 2 últimas sessões (4 dias)
     const ult2 = sessoes.filter(s => s.at >= agora - 4 * DIA && +s.rpe).slice(-2);
-    if(ult2.length === 2 && ult2.every(s => +s.rpe >= 9)) nota -= pen(8, 'Esforço 9–10 nas duas últimas sessões');
+    if(ult2.length === 2 && ult2.every(s => +s.rpe >= 9)) mus -= perde('mus', 10, 'Esforço 9–10 nas duas últimas sessões');
+    const dor = checkHoje && checkHoje.dor && +checkHoje.dor.n;
+    if(dor) mus -= perde('mus', { 1:6, 2:15, 3:28 }[dor], 'Dor muscular ' + ['', 'leve', 'moderada', 'forte'][dor] + (dorReg.length ? ' (' + dorReg.join(', ') + ')' : ''));
 
-    // check-in
-    if(checkHoje){
-      const c = checkHoje;
-      if(c.sono && +c.sono.h > 0){
-        const noites = Object.entries(ck).filter(([k, v]) => k !== hojeK && v && v.sono && +v.sono.h > 0 &&
-          new Date(k + 'T12:00').getTime() >= agora - 21 * DIA).map(([, v]) => +v.sono.h);
-        const habitual = noites.length >= 5 ? mediana(noites) : 7.5;
-        const alvo = Math.max(7, habitual);
-        const def = Math.max(0, alvo - c.sono.h);
-        if(def >= 0.5) nota -= pen(Math.min(20, def * 6), 'Dormiu ' + fmtH(c.sono.h) + ', ' + fmtH(def) + ' abaixo do ' + (noites.length >= 5 ? 'seu habitual (' + fmtH(habitual) + ')' : 'recomendado (7 h ou mais)'));
-        else if(c.sono.h >= alvo + 0.5) F.push({ t:'Sono acima do habitual (' + fmtH(c.sono.h) + ')', pts:0, tipo:'pos' });
-        // qualidade só conta à parte quando foi a pessoa que escolheu: a estimada já vem das horas e dos despertares
-        const q = c.sono.qAuto ? 0 : +c.sono.q;
-        if(q) { const p = { 1:10, 2:6, 3:2, 4:0, 5:-2 }[q] || 0; if(p > 0) nota -= pen(p, 'Qualidade do sono ' + ['', 'muito ruim', 'ruim', 'regular'][q]); else if(p < 0){ nota += 2; F.push({ t:'Sono de boa qualidade', pts:2, tipo:'pos' }); } }
-        // RC 36.6: despertares e tempo acordado no meio da noite (o tempo acordado NÃO entra nas horas de sono)
-        const rt = interrupcoes(c.sono);
-        if(rt.pts) nota -= pen(rt.pts, rt.t);
-        // dívida de sono: 3 noites anteriores somadas
-        const ant = [1, 2, 3].map(i => ck[chaveDia(agora - i * DIA)]).filter(v => v && v.sono && +v.sono.h > 0).map(v => Math.max(0, alvo - v.sono.h));
-        const divida = ant.reduce((a, b) => a + b, 0);
-        if(ant.length >= 2 && divida >= 3) nota -= pen(5, 'Sono abaixo do habitual nas últimas noites (' + fmtH(divida) + ' acumuladas)');
-      }
-      const est = +c.est; if(est){ const p = { 1:0, 2:0, 3:4, 4:9, 5:14 }[est]; if(p) nota -= pen(p, 'Estresse ' + ['', '', '', 'moderado', 'alto', 'muito alto'][est]); }
-      const can = +c.can; if(can){ const p = { 1:-2, 2:0, 3:5, 4:11, 5:18 }[can]; if(p > 0) nota -= pen(p, 'Cansaço ' + ['', '', '', 'moderado', 'alto', 'muito alto'][can]); else if(p < 0){ nota += 2; F.push({ t:'Você se sente descansado', pts:2, tipo:'pos' }); } }
-      const dor = c.dor && +c.dor.n; if(dor){ const p = { 1:3, 2:7, 3:12 }[dor]; nota -= pen(p, 'Dor muscular ' + ['', 'leve', 'moderada', 'forte'][dor] + (dorReg.length ? ' (' + dorReg.join(', ') + ')' : '')); }
-    } else {
-      const rel = (o.relatosCansaco || []).filter(t => t >= agora - 2 * DIA).length;
-      if(rel) nota -= pen(8, 'Você contou que estava cansado nos últimos 2 dias');
+    // ---- 2. sono ----
+    const SO = sonoIndicador(ck, agora);
+    (SO.motivos || []).forEach(m => F.push(m));
+
+    // ---- 3. disposição (o que a pessoa contou hoje; nada é deduzido) ----
+    let disp = null;
+    if(checkHoje && (+checkHoje.can || +checkHoje.est)){
+      disp = 100;
+      const can = +checkHoje.can, est = +checkHoje.est;
+      if(can) disp -= perde('disp', { 1:0, 2:0, 3:20, 4:45, 5:70 }[can], 'Cansaço ' + ['', '', '', 'moderado', 'alto', 'muito alto'][can]);
+      if(can === 1) F.push({ t:'Você se sente descansado', pts:0, tipo:'pos', g:'disp' });
+      if(est) disp -= perde('disp', { 1:0, 2:0, 3:15, 4:30, 5:45 }[est], 'Estresse ' + ['', '', '', 'moderado', 'alto', 'muito alto'][est]);
+    } else if((o.relatosCansaco || []).some(t => t >= agora - 2 * DIA && t <= agora)){
+      disp = 100 - perde('disp', 45, 'Você contou que estava cansado nos últimos 2 dias');
     }
-    nota = clamp(Math.round(nota), 0, cob.nivel === 'poucos' ? 85 : 100);
-    if(!(checkHoje && checkHoje.sono && +checkHoje.sono.h > 0)) F.push({ t:'Sem registro de sono desta noite: a nota usa os treinos' + (checkHoje ? ' e o que você informou' : '') + ' (não conta como sono ruim)', pts:0, tipo:'info' });
+    mus = clamp(Math.round(mus), 5, 100); if(disp != null) disp = clamp(Math.round(disp), 5, 100);
+    R.ind = { mus:{ v:mus, rot: mus >= 85 && maxF <= 0.25 ? 'Descansados' : mus >= 60 ? 'Em recuperação' : 'Cansados' },
+      sono:{ v:SO.v, origem:SO.origem, noites:SO.noites, rot: SO.v == null ? 'Sem registro' : SO.v >= 80 ? 'Bom' : SO.v >= 60 ? 'Regular' : SO.v >= 40 ? 'Ruim' : 'Muito ruim' },
+      disp:{ v:disp, rot: disp == null ? 'Não informada' : disp >= 80 ? 'Boa' : disp >= 55 ? 'Média' : 'Baixa' } };
+    R.soMusculos = SO.v == null && disp == null;
+
+    // ---- nota geral ----
+    const partes = [[mus, 0.35], [SO.v, 0.40], [disp, 0.25]].filter(x => x[0] != null);
+    let nota = partes.reduce((t, x) => t + x[0] * x[1], 0) / partes.reduce((t, x) => t + x[1], 0);
+    nota = 0.6 * nota + 0.4 * Math.min(...partes.map(x => x[0]));   // o pior item puxa a nota
+    if(R.soMusculos || cob.nivel === 'poucos') nota = Math.min(nota, 85);
+    nota = clamp(Math.round(nota), 0, 100);
+    if(SO.origem === 'anteriores') F.push({ t:'Sem registro desta noite: o sono usa ' + (SO.noites === 1 ? 'a noite anterior registrada' : 'as ' + SO.noites + ' noites anteriores'), pts:0, tipo:'info', g:'sono' });
+    else if(SO.v == null) F.push({ t:'Sem registro de sono: esse item não entra na conta (não conta como sono ruim nem como bom)', pts:0, tipo:'info', g:'sono' });
     if(cob.nivel === 'poucos') F.push({ t:'Poucos dados: avaliação conservadora (no máximo 85)', pts:0, tipo:'info' });
     const reg = regularidade(ck, agora);
     R.sono = Object.assign({ hoje: checkHoje && checkHoje.sono && +checkHoje.sono.h > 0 ? +checkHoje.sono.h : null }, cob.sono, reg);
     if(reg.irregular) F.push({ t:'Horários de dormir variando bastante nas últimas noites (' + reg.variacaoMin + ' min)', pts:0, tipo:'info' });
     if(estimado) F.push({ t:'Esforço de algumas sessões estimado (sem nota de esforço registrada)', pts:0, tipo:'info' });
-    if(!F.some(f => f.tipo === 'neg')) F.unshift({ t:'Nenhum sinal de carga acima do que você costuma recuperar', pts:0, tipo:'pos' });
+    if(!F.some(f => f.g === 'mus')) F.unshift({ t:'Nenhuma carga recente pesando nos músculos', pts:0, tipo:'pos', g:'mus' });
 
     R.confianca = { boa:'alta', parcial:'media', poucos:'baixa' }[cob.nivel];   // nome antigo, mantido para quem já usa
     R.nota = nota; R.faixa = faixaDe(nota);
     return comRecomendacao(R, o);
+  }
+  // ---------------- RC 36.32: sono de 0 a 100 ----------------
+  function perdasNoite(s, alvo, habitual){
+    const L = [], def = +s.h > 0 ? Math.max(0, alvo - s.h) : 0;
+    if(def >= 0.5) L.push([Math.min(65, def * 16), 'Dormiu ' + fmtH(s.h) + ', ' + fmtH(def) + ' abaixo ' + (habitual != null && habitual > 7 ? 'do seu habitual (' + fmtH(habitual) + ')' : 'do recomendado (7 h ou mais)')]);
+    const it = interrupcoes(s); if(it.pts) L.push([it.pts, it.t]);
+    const q = s.qAuto ? 0 : +s.q;   // a estimada já vem das horas e dos despertares: não conta de novo
+    if(q >= 1 && q <= 3) L.push([{ 1:25, 2:15, 3:6 }[q], 'Qualidade do sono ' + ['', 'muito ruim', 'ruim', 'regular'][q]]);
+    return L;
+  }
+  const temNoite = v => !!(v && v.sono && (+v.sono.h > 0 || v.sono.q || v.sono.desp != null || v.sono.acordado != null || v.sono.acordou));
+  function sonoIndicador(ck, agora){
+    const hojeK = chaveDia(agora), dorm = Object.entries(ck).filter(([k, v]) => k !== hojeK && v && v.sono && +v.sono.h > 0 &&
+      new Date(k + 'T12:00').getTime() >= agora - 21 * DIA && new Date(k + 'T00:00').getTime() <= agora).map(([, v]) => +v.sono.h);
+    const habitual = dorm.length >= 5 ? mediana(dorm) : null, alvo = Math.max(7, habitual == null ? 7.5 : habitual);
+    const ant = [1, 2, 3].map(i => ck[chaveDia(agora - i * DIA)]).filter(temNoite);
+    const falta = ant.filter(v => +v.sono.h > 0).map(v => Math.max(0, alvo - v.sono.h)), divida = falta.reduce((a, b) => a + b, 0);
+    const pDiv = falta.length >= 2 && divida >= 1.5 ? Math.min(28, divida * 5) : 0;
+    const motivos = []; const bota = (pts, t) => { pts = Math.round(pts); if(pts > 0) motivos.push({ t, pts:-pts, tipo:'neg', g:'sono' }); return pts; };
+    const hoje = ck[hojeK];
+    let v = 100, origem = null;
+    if(temNoite(hoje)){
+      origem = 'hoje';
+      perdasNoite(hoje.sono, alvo, habitual).forEach(x => { v -= bota(x[0], x[1]); });
+      if(!motivos.length && +hoje.sono.h >= alvo) motivos.push({ t:'Dormiu bem (' + fmtH(hoje.sono.h) + ')', pts:0, tipo:'pos', g:'sono' });
+    } else if(ant.length){
+      origem = 'anteriores';
+      const media = ant.reduce((t, n) => t + Math.min(70, perdasNoite(n.sono, alvo, habitual).reduce((a, x) => a + x[0], 0)), 0) / ant.length;
+      v -= bota(media, ant.length === 1 ? 'Noite anterior ruim' : 'Noites anteriores ruins (média de ' + ant.length + ')');
+    } else return { v:null, origem:null, noites:0, motivos:[] };
+    if(pDiv && origem === 'hoje') v -= bota(pDiv, 'Sono em falta nas últimas noites (' + fmtH(divida) + ' somando)');
+    return { v: clamp(Math.round(v), 10, 100), origem, noites: ant.length, motivos };
   }
   // ---------------- RC 36.11: confiabilidade (separada da nota) ----------------
   // pontos: treinos registrados (até 2), sono desta noite (2), sono em 4+ das últimas 7 noites (1),
@@ -54203,10 +54123,10 @@ const MT36R = (function(){
     const s = sono || {};
     const desp = s.desp == null ? null : +s.desp, acc = s.acordado == null ? null : +s.acordado;
     let pts = 0, t = '';
-    if(acc != null && acc >= 60){ pts = 6; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
-    else if(acc != null && acc >= 30){ pts = 4; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
-    if(desp != null && desp >= 3 && pts < 3){ pts = 3; t = 'Acordou ' + desp + ' vezes durante a noite'; }
-    if(!pts && s.acordou && desp == null && acc == null){ pts = 3; t = 'Acordou várias vezes à noite'; }   // registro antigo (RC 36.1–36.5)
+    if(acc != null && acc >= 60){ pts = 22; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
+    else if(acc != null && acc >= 30){ pts = 14; t = 'Ficou ' + fmtH(acc / 60) + ' acordado durante a noite'; }
+    if(desp != null && desp >= 3 && pts < (desp >= 5 ? 16 : 10)){ pts = desp >= 5 ? 16 : 10; t = 'Acordou ' + desp + ' vezes durante a noite'; }
+    if(!pts && s.acordou && desp == null && acc == null){ pts = 10; t = 'Acordou várias vezes à noite'; }   // registro antigo (RC 36.1–36.5)
     return { pts, t };
   }
   // qualidade estimada a partir do que foi informado (1 muito ruim … 5 ótima); null se não há o que estimar
@@ -54235,15 +54155,23 @@ const MT36R = (function(){
     const medios = alvo.filter(m => R.musculos[m].rec >= 60 && R.musculos[m].rec < 75);
     const lista = ms => { const n = ms.map(m => NOME[m].toLowerCase()); return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1]; };
     let r;
+    // volta de pausa: mesma regra do Início, do Assistente e das notificações (mt36Pausa), nunca uma segunda conta
+    const pz = o.pausa && +o.pausa.dias > 0 ? { dias:+o.pausa.dias, pct:Math.min(100, +o.pausa.pct || 100), nome:o.pausa.nome || 'treino', run:!!o.pausa.run } : null;
+    const volta = pz ? 'Faz ' + pz.dias + ' dias desde o último registro de ' + pz.nome + '. Os músculos estão descansados, mas isso não quer dizer que estejam no mesmo ritmo.' : '';
     if(th.feito){
       const rec = Object.keys(R.musculos).filter(m => R.musculos[m].carga48 && R.musculos[m].rec < 85);
       r = { nivel:'feito', titulo:'Treino de hoje feito', texto: rec.length ? 'Recuperação em andamento: ' + lista(rec.slice(0, 3)) + '.' : 'Agora é recuperação.' };
+    } else if(pz && th.tipo && !(R.temDados && R.nota < 40)){
+      r = pz.run ? { nivel:'retomada', titulo:'Volte com uma corrida mais curta e leve', texto: volta + ' Corra em ritmo de conversa e encurte o treino; caminhar em parte dele também vale.' }
+        : { nivel:'retomada', titulo: pz.pct < 100 ? 'Volte com cerca de ' + pz.pct + '% das cargas de antes' : 'Volte com as mesmas cargas, sem subir hoje',
+        texto: volta + (R.temDados && R.nota < 60 ? ' Como a recuperação está ' + R.faixa.rotulo.toLowerCase() + ', faça também uma série a menos por exercício.' : pz.pct < 100 ? ' Deixe 2 a 3 repetições de folga.' : ' Faça uma série de aquecimento a mais.') };
     } else if(!R.temDados){
       r = { nivel:'sem-dados', titulo: th.tipo ? 'Siga o treino planejado' : 'Dia sem treino no plano',
         texto:'A estimativa de recuperação começa depois de alguns treinos registrados. Se quiser, faça o check-in de hoje.' };
     } else if(!th.tipo){
       r = { nivel:'descanso-plano', titulo:'Hoje é dia de descanso no plano',
-        texto: R.nota < 60 ? 'Sua recuperação está ' + R.faixa.rotulo.toLowerCase() + ': aproveite para descansar de verdade.' : 'Se quiser se mexer, uma caminhada leve não atrapalha.' };
+        texto: pz ? volta + ' No próximo treino, ' + (pz.run ? 'corra mais curto e leve.' : pz.pct < 100 ? 'volte com cerca de ' + pz.pct + '% das cargas de antes.' : 'use as mesmas cargas, sem subir.') + (R.ind && R.ind.sono.v != null && R.ind.sono.v < 60 ? ' Hoje, o que mais ajuda é dormir melhor.' : '')
+          : R.nota < 60 ? 'Sua recuperação está ' + R.faixa.rotulo.toLowerCase() + ': aproveite para descansar de verdade.' : 'Se quiser se mexer, uma caminhada leve não atrapalha.' };
     } else if(R.nota < 40){
       r = { nivel:'descanso', titulo:'Hoje vale priorizar o descanso', texto:'A recuperação está muito baixa. Descansar ou fazer só uma caminhada leve rende mais do que forçar o treino.' };
     } else if(R.nota < 60){
@@ -54257,10 +54185,12 @@ const MT36R = (function(){
         ? { nivel:'manter', titulo:'Corra o planejado, sem forçar além', texto:'Mantenha o ritmo previsto para o treino' + (medios.length ? '; ' + lista(medios) + ' ainda não estão 100%.' : '.') }
         : { nivel:'manter', titulo:'Treine normalmente, sem buscar recorde', texto:'Mantenha as cargas da última vez' + (medios.length ? '; ' + lista(medios) + ' ainda não estão 100%.' : '.') };
     } else {
-      r = { nivel:'boa', titulo:'Pode seguir o treino planejado', texto: alvo.length ? 'Recuperação ' + R.faixa.rotulo.toLowerCase() + ' e os músculos do treino de hoje estão prontos.' : 'Recuperação ' + R.faixa.rotulo.toLowerCase() + '.' };
+      r = { nivel:'boa', titulo:'Pode seguir o treino planejado', texto: R.soMusculos ? 'Os músculos ' + (alvo.length ? 'do treino de hoje ' : '') + 'estão descansados. O app não sabe como você dormiu nem como se sente: se o corpo pedir, pegue mais leve.'
+        : alvo.length ? 'Recuperação ' + R.faixa.rotulo.toLowerCase() + ' e os músculos do treino de hoje estão prontos.' : 'Recuperação ' + R.faixa.rotulo.toLowerCase() + '.' };
     }
     r.alvo = alvo; r.baixos = baixos; r.medios = medios;
-    r.prontidao = { boa:'boa', 'descanso-plano':'boa', feito:'boa', 'sem-dados':'boa', manter:'manter', ajustar:'manter', leve:'leve', descanso:'leve' }[r.nivel];
+    r.prontidao = { boa:'boa', 'descanso-plano':'boa', feito:'boa', 'sem-dados':'boa', manter:'manter', retomada:'manter', ajustar:'manter', leve:'leve', descanso:'leve' }[r.nivel];
+    if(pz && r.nivel === 'descanso-plano') r.prontidao = 'manter';
     R.recomendacao = r;
     return R;
   }
@@ -54270,8 +54200,8 @@ const MT36R = (function(){
     const out = [], hoje = dia0(o.agora || Date.now());
     for(let i = (n || 14) - 1; i >= 0; i--){
       const t = hoje - i * DIA + 8 * H;
-      const r = calcular(Object.assign({}, o, { agora: Math.min(t, o.agora || Date.now()), treinoHoje:null }));
-      out.push({ dia: hoje - i * DIA, nota: r.temDados ? r.nota : null, confianca: r.confianca });
+      const r = calcular(Object.assign({}, o, { agora: Math.min(t, o.agora || Date.now()), treinoHoje:null, pausa:null }));
+      out.push({ dia: hoje - i * DIA, nota: r.temDados ? r.nota : null, soMusculos: !!r.soMusculos, confianca: r.confianca });
     }
     return out;
   }
@@ -54279,7 +54209,7 @@ const MT36R = (function(){
   function dicas(R){
     const d = [];
     const tem = re => R.fatores.some(f => f.tipo === 'neg' && re.test(f.t));
-    if(tem(/^Dormiu|Qualidade do sono|Acordou|acordado durante|Sono abaixo/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
+    if(tem(/^Dormiu|Qualidade do sono|Acordou|acordado durante|Sono em falta|Noites? anterior/)) d.push('Dormir mais cedo hoje ajuda mais do que qualquer ajuste no treino.');
     if(tem(/Carga recente|acima da sua média/)) d.push('Alterne grupos musculares e intensidade: um dia leve entre dois fortes acelera a recuperação.');
     if(tem(/dias seguidos/)) d.push('Um dia de descanso completo na semana mantém a evolução.');
     if(tem(/Esforço 9–10/)) d.push('Deixe 1 a 2 repetições de folga nas próximas sessões.');
@@ -54291,7 +54221,7 @@ const MT36R = (function(){
   }
 
   return { T95, MUSCULOS, NOME, REGIAO, CARDIO, FAIXAS, chaveDia, esforco, faixaDe, semDuplicatas, doseSessao,
-    referencia, calcular, historico, dicas, fmtH, interrupcoes, qualidadeEstimada, cobertura, regularidade, sonoDeHorarios, minutoDoDia };
+    referencia, calcular, historico, dicas, fmtH, interrupcoes, qualidadeEstimada, cobertura, sonoIndicador, regularidade, sonoDeHorarios, minutoDoDia };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MT36R;
 if(typeof window !== 'undefined') window.MT36R = MT36R;
@@ -54389,12 +54319,21 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   function checkins(){ try{ return (state.recup && state.recup.c) || {}; }catch(e){ return {}; } }
   function relatos(){ try{ return (state.relatosCansaco || []).map(x => +(x && x.at || x)).filter(Boolean); }catch(e){ return []; } }
   let cache = { k:'', r:null };
-  function entrada(){ return { agora:Date.now(), sessoes:sessoes(), checkins:checkins(), relatosCansaco:relatos(), treinoHoje:treinoHoje() }; }
+  function entrada(){ return { agora:Date.now(), sessoes:sessoes(), checkins:checkins(), relatosCansaco:relatos(), treinoHoje:treinoHoje(), pausa:pausaHoje() }; }
+  // RC 36.32: volta de pausa pela mesma regra do Início (mt36Pausa); na corrida a volta é por ritmo e duração, não por carga
+  function pausaHoje(){
+    try{
+      const th = treinoHoje(), mk = th.tipo === 'run' ? 'run' : th.tipo === 'lift' ? 'lift' : state.active === 'run' ? 'run' : 'lift';
+      const p = window.mt36Pausa ? window.mt36Pausa(mk) : null;
+      if(!p || !p.emPausa || p.encerrada || !['curta', 'intermediaria', 'prolongada'].includes(p.faixa)) return null;
+      return { dias:p.dias, pct:p.faixa === 'curta' ? 100 : (p.pct || p.pctBase || 100), nome: mk === 'run' ? 'corrida' : 'musculação', run: mk === 'run' };
+    }catch(e){ return null; }
+  }
   window.mt36Recuperacao = function(forcar){
     try{
       const L = ((state.modules.lift || {}).history || []), Rn = ((state.modules.run || {}).history || []);
       const k = [Math.floor(Date.now() / (10 * 60000)), L.length, Rn.length, L.length ? L[L.length - 1].at : 0, Rn.length ? Rn[Rn.length - 1].at : 0,
-        JSON.stringify(checkins()[MT36R.chaveDia(Date.now())] || null), state.active, (state.relatosCansaco || []).length].join('|');
+        JSON.stringify([0, 1, 2, 3].map(i => checkins()[MT36R.chaveDia(Date.now() - i * DIA)] || null)), state.active, (state.relatosCansaco || []).length].join('|');
       if(!forcar && cache.k === k && cache.r) return cache.r;
       const r = MT36R.calcular(entrada());
       cache = { k, r };
@@ -54412,6 +54351,15 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
       <text x="50%" y="50%" dy=".35em" text-anchor="middle" class="mt36r-anel-n">${nota == null ? '–' : nota}</text></svg>`;
   }
   function nomesBaixos(R){ return (R.recomendacao.baixos || []).map(m => MT36R.NOME[m]); }
+
+  // ---------- RC 36.32: os três indicadores ----------
+  const corInd = v => v == null ? 'var(--border)' : v >= 80 ? '#3fb27f' : v >= 60 ? '#e0a63a' : v >= 40 ? '#e07a3a' : '#d9534f';
+  function indicadores(R){
+    const I = R.ind; if(!I) return '';
+    const um = (rot, x) => `<div class="mt32-i"><small>${rot}</small><b>${esc(x.rot)}</b><i><em style="width:${x.v == null ? 0 : x.v}%;background:${corInd(x.v)}"></em></i><span>${x.v == null ? '–' : x.v}</span></div>`;
+    return `<div class="mt32-ind">${um('Músculos', I.mus)}${um('Sono', I.sono)}${um('Disposição', I.disp)}</div>`;
+  }
+  const semNota = '<div class="mt32-semnota" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.500 10.500z"/></svg></div>';
 
   // ---------- cartão do Início ----------
   window.mt36RecCartao = function(){
@@ -54432,9 +54380,10 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     const cor = COR[R.faixa.k];
     const chips = (rc.baixos || []).length ? `<div class="mt36r-chips">${nomesBaixos(R).map(n => `<span>${esc(n)}</span>`).join('')}</div>` : '';
     return { nivel: rc.prontidao || 'boa', html:`<div class="mt36r-card" data-faixa="${R.faixa.k}">
-      <div class="mt36r-cab">${anel(R.nota, cor, 52)}
-        <div class="mt36r-tit"><small>Recuperação<span class="mt3618-cf" data-c="${/pouco/i.test(confTxt(R)) ? 'pouco' : 'ok'}"> · ${esc(confTxt(R))}</span></small><b>${esc(R.faixa.rotulo)}</b></div></div>
-      <div class="mt36r-rec"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p>${chips}</div>${cobLinha(R)}
+      <div class="mt36r-cab">${R.soMusculos ? semNota : anel(R.nota, cor, 52)}
+        <div class="mt36r-tit"><small>Recuperação${R.soMusculos ? '' : `<span class="mt3618-cf" data-c="${/pouco/i.test(confTxt(R)) ? 'pouco' : 'ok'}"> · ${esc(confTxt(R))}</span>`}</small><b>${R.soMusculos ? 'Como você dormiu?' : esc(R.faixa.rotulo)}</b></div></div>
+      <div class="mt36r-rec"><b>${esc(rc.titulo)}</b>${['ajustar', 'leve', 'descanso'].includes(rc.nivel) ? `<p>${esc(rc.texto)}</p>` : ''}${chips}</div>${indicadores(R)}${R.soMusculos ? '' : cobLinha(R)}
+      ${typeof window.mt32EnergiaMini === 'function' ? window.mt32EnergiaMini() : ''}
       <div class="mt36r-acoes">${acoesBase}</div></div>` };
   };
   window.mtProntidaoHTML = function(){ return window.mt36RecCartao().html; };
@@ -54712,7 +54661,7 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     try{ if(typeof window.mt36NotifAtualizar === 'function') window.mt36NotifAtualizar(); }catch(e){}
     let msg;
     if(dia !== hoje) msg = (apagou ? 'Check-in de ' : 'Check-in de ') + rotDia(dia, true).replace(/^(hoje|ontem), /, '') + (apagou ? ' apagado.' : ' salvo.') + ' O histórico da recuperação foi recalculado.';
-    else msg = apagou ? 'Check-in de hoje apagado.' : (R && R.temDados ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.');
+    else msg = apagou ? 'Check-in de hoje apagado.' : (R && R.temDados && !R.soMusculos ? 'Check-in salvo. Recuperação: ' + R.nota + '/100.' : 'Check-in salvo.');
     try{ if(typeof toast === 'function') toast(msg, 3600); }catch(e){}
   }
   window.mt36CkSalvar = function(){
@@ -54740,16 +54689,17 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
         <button type="button" class="${vista === 'costas' ? 'on' : ''}" onclick="mt36RecVista('costas')">Costas</button></div>
       <div class="mt36r-corpo" id="mt36r-corpo">${svg}</div>
       <div class="mt36r-info" id="mt36r-info">Toque em um músculo para ver os detalhes.</div>
-      <div class="mt36r-leg"><span><i style="background:${COR_M.ok}"></i>Recuperado</span><span><i style="background:${COR_M.rec}"></i>Em recuperação</span><span><i style="background:${COR_M.baixa}"></i>Recuperação baixa</span><span><i class="contorno"></i>Carga nas últimas 48 h</span></div></div>`;
+      <div class="mt36r-leg"><span><i style="background:${COR_M.ok}"></i>Recuperado</span><span><i style="background:${COR_M.rec}"></i>Em recuperação</span><span><i style="background:${COR_M.baixa}"></i>Recuperação baixa</span><span><i class="cinza"></i>Sem treino há 10 dias ou mais</span><span><i class="contorno"></i>Carga nas últimas 48 h</span></div></div>`;
   }
   function pintaMapa(R){
     const box = $id('mt36r-corpo'); if(!box) return;
     box.querySelectorAll('.mm-m[data-m]').forEach(p => {
       const k = p.getAttribute('data-m'), m = R.musculos[k]; if(!m) return;
-      // recuperado e sem carga nos últimos 4 dias: cor neutra (o corpo não fica todo verde; destaca o que importa)
-      const neutro = m.estado === 'ok' && !m.carga48 && !(m.ultima && Date.now() - m.ultima < 96 * H);
+      // RC 36.32: a cor segue a legenda e a lista. Recuperado é sempre verde (suave se o treino já tem dias); cinza é só o
+      // músculo sem nenhum treino registrado nos últimos 10 dias. Antes, 100% na lista aparecia cinza no corpo.
+      const neutro = m.estado === 'ok' && !m.ultima, antigo = m.ultima && Date.now() - m.ultima >= 96 * H;
       p.style.fill = neutro ? '' : COR_M[m.estado];
-      p.style.fillOpacity = neutro ? '' : (m.estado === 'ok' ? '.55' : '.9');
+      p.style.fillOpacity = neutro ? '' : (m.estado === 'ok' ? (antigo ? '.4' : '.62') : '.9');
       p.style.stroke = m.carga48 ? 'var(--text-strong)' : '';
       p.style.strokeWidth = m.carga48 ? '1.6' : '';
       p.onclick = ev => { ev.stopPropagation(); mostraMusculo(R, k); };
@@ -54766,15 +54716,23 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     const R = window.mt36Recuperacao(true); if(!R) return;
     const rc = R.recomendacao;
     const lista = Object.entries(R.musculos).filter(([, m]) => m.ultima || m.rec < 100).sort((a, b) => a[1].rec - b[1].rec);
-    const cab = R.temDados ? `<div class="mt36r-dcab">${anel(R.nota, COR[R.faixa.k], 76)}
+    const cab = R.temDados && R.soMusculos ? `<div class="mt36r-dcab">${semNota}<div><small>Recuperação geral</small><b>Falta saber de você</b>
+        <span class="mt36r-conf">O app só tem os seus treinos. Conte como dormiu ou como se sente para ver a nota.</span></div></div>`
+      : R.temDados ? `<div class="mt36r-dcab">${anel(R.nota, COR[R.faixa.k], 76)}
         <div><small>Recuperação geral</small><b>${R.nota}/100 · ${esc(R.faixa.rotulo)}</b><span class="mt36r-conf">${esc(confTxt(R))}</span></div></div>`
       : `<div class="mt36r-dcab">${anel(null, 'var(--border)', 76)}<div><small>Recuperação geral</small><b>Ainda sem estimativa</b>
         <span class="mt36r-conf">${R.sessoes28 ? R.sessoes28 + (R.sessoes28 === 1 ? ' treino' : ' treinos') + ' nos últimos 28 dias; a estimativa começa com 3' : 'registre os primeiros treinos'}</span></div></div>`;
-    const fatores = R.temDados ? `<div class="mt36r-dsec">O que pesou na nota</div><ul class="mt36r-fat">${R.fatores.map(f =>
-      `<li class="${f.tipo}"><span>${esc(f.t)}</span>${f.pts ? `<b>${f.pts > 0 ? '+' : ''}${f.pts}</b>` : ''}</li>`).join('')}</ul>` : '';
+    // RC 36.32: os motivos ficam juntos do indicador que eles mudam (os pontos somam certo dentro de cada um)
+    const grupo = (g, rot, x) => { const L = R.fatores.filter(f => f.g === g); return `<div class="mt32-g"><div class="mt32-gc"><b>${rot}</b><span>${esc(x.rot)}${x.v == null ? '' : ' · ' + x.v}</span></div>${L.length ? `<ul class="mt36r-fat">${L.map(f => `<li class="${f.tipo}"><span>${esc(f.t)}</span>${f.pts ? `<b>${f.pts}</b>` : ''}</li>`).join('')}</ul>` : ''}</div>`; };
+    const soltos = R.temDados ? R.fatores.filter(f => !f.g) : [];
+    const fatores = R.temDados ? `<div class="mt36r-dsec">De onde vem</div>${grupo('mus', 'Músculos', R.ind.mus)}${grupo('sono', 'Sono', R.ind.sono)}${grupo('disp', 'Disposição', R.ind.disp)}
+      ${soltos.length ? `<ul class="mt36r-fat">${soltos.map(f => `<li class="${f.tipo}"><span>${esc(f.t)}</span></li>`).join('')}</ul>` : ''}
+      <details class="mt32-como"><summary>Como a nota é feita</summary><p>Cada item começa em 100 e perde pontos pelos motivos acima. A nota é a média de sono, músculos e disposição, com o sono valendo um pouco mais, e o pior dos três puxa o resultado. Só entra o que você registrou. Por isso, músculo descansado não compensa uma noite ruim. Os pesos são uma escolha do app, não uma medida do corpo.</p></details>` : '';
     const dicas = R.temDados ? MT36R.dicas(R) : [];
     mi.innerHTML = `<div class="mt36r-det"><h3>Recuperação</h3>${cab}
+      ${indicadores(R)}
       <div class="mt36r-rec destaque"><b>${esc(rc.titulo)}</b><p>${esc(rc.texto)}</p></div>
+      ${typeof window.mt32EnergiaBloco === 'function' ? window.mt32EnergiaBloco() : ''}
       ${R.cobertura ? `<div class="mt36r-dsec">Confiabilidade da avaliação: ${esc(R.cobertura.rotulo)}</div>
         <p class="mt36r-txt">${esc(R.cobertura.texto)}${R.cobertura.falta.length ? ' Para deixar mais completa: ' + esc(R.cobertura.falta.join(', ')) + '.' : ''} A confiabilidade diz quanto o app sabe; não é a nota de recuperação.</p>` : ''}
       <div class="mt36r-dsec">Recuperação muscular</div>${mapaHtml(R)}
@@ -54800,8 +54758,8 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
       const H14 = MT36R.historico(entrada(), 14);
       const barras = H14.map((h, i) => { const v = h.nota; const alt = v == null ? 4 : Math.max(4, v * 0.42);
         const k = MT36R.chaveDia(h.dia), ck = checkins()[k];
-        return `<g class="mt36r-barra" onclick="mt36CheckIn('${k}')"><title>${esc(new Date(h.dia).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }))}: ${v == null ? 'sem estimativa' : v + '/100'}${ck ? ' · com check-in' : ''}</title><rect x="${i * 14}" y="0" width="14" height="48" fill="transparent"/><rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : COR[MT36R.faixaDe(v).k]}"/>${ck ? `<circle cx="${i * 14 + 7}" cy="${46 - alt - 4}" r="1.6" fill="var(--text-dim)"/>` : ''}</g>`; }).join('');
-      const html = `<div class="mt36r-perf-cab"><div><small>Recuperação</small><b>${R.temDados ? R.nota + '/100 · ' + esc(R.faixa.rotulo) : 'Ainda sem estimativa'}</b></div>
+        return `<g class="mt36r-barra" onclick="mt36CheckIn('${k}')"><title>${esc(new Date(h.dia).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }))}: ${v == null ? 'sem estimativa' : h.soMusculos ? 'só treinos, sem sono' : v + '/100'}${ck ? ' · com check-in' : ''}</title><rect x="${i * 14}" y="0" width="14" height="48" fill="transparent"/><rect x="${i * 14 + 2}" y="${46 - alt}" width="10" height="${alt}" rx="2" fill="${v == null ? 'var(--border)' : h.soMusculos ? 'color-mix(in srgb,var(--text) 22%,var(--surface))' : COR[MT36R.faixaDe(v).k]}"/>${ck ? `<circle cx="${i * 14 + 7}" cy="${46 - alt - 4}" r="1.6" fill="var(--text-dim)"/>` : ''}</g>`; }).join('');
+      const html = `<div class="mt36r-perf-cab"><div><small>Recuperação</small><b>${R.temDados && R.soMusculos ? 'Músculos ' + esc(R.ind.mus.rot.toLowerCase()) + ' · falta o sono' : R.temDados ? R.nota + '/100 · ' + esc(R.faixa.rotulo) : 'Ainda sem estimativa'}</b></div>
           <button type="button" class="mt36r-link forte" onclick="mt36RecDetalhe()">Detalhes ›</button></div>
         <svg class="mt36r-hist" viewBox="0 0 196 48" preserveAspectRatio="none" role="img" aria-label="Recuperação nos últimos 14 dias">${barras}</svg>
         <div class="mt36r-hist-leg"><span>14 dias atrás</span><span>hoje</span></div>
@@ -54824,6 +54782,17 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     const s = document.createElement('style'); s.id = 'mt36r-css';
     s.textContent = `
 #home-pront{padding:14px 16px}
+.mt32-ind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 2px}
+.mt32-i{display:grid;grid-template-columns:1fr auto;gap:2px 4px;align-items:center;min-width:0}
+.mt32-i small{grid-column:1/-1;font-size:12px;color:var(--text-mute)}
+.mt32-i b{grid-column:1/-1;font-size:13px;line-height:1.25;color:var(--text-strong);align-self:end}
+#home-pront .mt32-ind{margin:10px 0 0}#home-pront .mt32-semnota{grid-row:1/3}#home-pront .mt32-mini{margin-top:10px;padding-top:6px}
+@media (max-width:359px){.mt32-ind{gap:10px}.mt32-i b{font-size:12px}}
+.mt32-i i{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;display:block}.mt32-i em{display:block;height:100%;border-radius:3px}
+.mt32-i span{font-size:12px;font-weight:700;color:var(--text-dim);font-variant-numeric:tabular-nums}
+.mt32-semnota{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:2px dashed var(--border);color:var(--text-dim)}
+.mt32-g{margin:0 0 12px}.mt32-gc{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--text-strong)}.mt32-gc span{color:var(--text-dim);font-size:13px}
+.mt32-como{font-size:13px;color:var(--text-dim);line-height:1.5}.mt32-como summary{cursor:pointer;padding:10px 0;font-weight:600;color:var(--text)}.mt32-como p{margin:0 0 6px}
 .mt36r-cab{display:flex;align-items:center;gap:12px}
 .mt36r-anel-n{font-size:17px;font-weight:800;fill:var(--text-strong);font-family:inherit}
 .mt36r-tit{min-width:0}.mt36r-tit small{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-mute)}
@@ -54897,6 +54866,7 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
 .mt36r-info b{color:var(--text-strong)}
 .mt36r-leg{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;margin-top:8px;font-size:12px;color:var(--text-dim)}
 .mt36r-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mt36r-leg i.cinza{background:color-mix(in srgb,var(--text) 28%,var(--surface))}
 .mt36r-leg i.contorno{background:transparent;border:1.6px solid var(--text-strong)}
 .mt36r-mus{list-style:none;margin:10px 0 0;padding:0}
 .mt36r-mus li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 40px;gap:10px;align-items:center;padding:6px 0;font-size:13px}
@@ -55645,7 +55615,7 @@ const MTIntel = (function(){
     const R = d.recup;
     if(!R) return { temDados:false };
     if(!R.temDados) return { temDados:false, motivo: 'Ainda sem estimativa (poucos treinos).', confiabilidade: R.cobertura ? R.cobertura.rotulo : null };
-    return { temDados:true, nota: R.nota + '/100', faixa: R.faixa && R.faixa.rotulo, confiabilidade: R.cobertura ? R.cobertura.rotulo : R.confianca,
+    return { temDados:true, nota: R.soMusculos ? 'sem nota geral: só há treinos, sem sono nem disposição informados' : R.nota + '/100', indicadores: R.ind ? { musculos: R.ind.mus.rot, sono: R.ind.sono.rot + (R.ind.sono.v == null ? '' : ' (' + R.ind.sono.v + '/100' + (R.ind.sono.origem === 'anteriores' ? ', pelas noites anteriores' : '') + ')'), disposicao: R.ind.disp.rot } : undefined, faixa: R.faixa && R.faixa.rotulo, confiabilidade: R.cobertura ? R.cobertura.rotulo : R.confianca,
       baseDaAvaliacao: R.cobertura ? R.cobertura.texto : '', faltaParaCompletar: R.cobertura ? R.cobertura.falta : [],
       fatores: (R.fatores || []).filter(f => f.tipo !== 'info').slice(0, 6).map(f => f.t + (f.pts ? ' (' + f.pts + ')' : '')),
       recomendacaoDoApp: R.recomendacao ? R.recomendacao.titulo : '' };
@@ -55694,8 +55664,8 @@ const MTIntel = (function(){
     const total = Object.values(atual).reduce((a, b) => a + b, 0), totalAnt = Object.values(anterior).reduce((a, b) => a + b, 0);
     const pos = [], aten = [];
     const M = A.musculacao, plano = (((d.lift || {}).plan || {}).workouts || []).length;
-    if(M.temDados && plano && atual.musculacao >= plano) pos.push('Fez os ' + plano + ' treinos de musculação do plano.');
-    if(M.temDados && M.subindo.length) pos.push('Carga subindo em ' + M.subindo.slice(0, 3).join(', ') + '.');
+    if(M.temDados && plano && atual.musculacao >= plano) pos.push(plano === 1 ? 'Fez o treino de musculação do plano.' : 'Fez os ' + plano + ' treinos de musculação do plano.');
+    if(M.temDados && atual.musculacao && M.subindo.length) pos.push('Força estimada subindo nas últimas 8 semanas: ' + M.subindo.slice(0, 3).join(', ') + '.');
     ['corrida', 'caminhada', 'ciclismo'].forEach(mod => {
       const c = A[mod]; if(!c.temDados) return;
       if(c.tendencia === 'melhorando') pos.push((mod === 'ciclismo' ? 'Velocidade no ciclismo' : 'Ritmo na ' + mod) + ' melhorou ' + br(c.variacaoPct) + '% em relação às 4 semanas anteriores.');
@@ -55712,17 +55682,20 @@ const MTIntel = (function(){
       else if(h && h >= 7) pos.push('Média de sono de ' + fmtMin(h * 60) + ' nos dias registrados.');
       if(S.regularidadeHorarios && S.regularidadeHorarios.irregular) aten.push('Horários de dormir variando bastante.');
     }
-    if(!total) aten.push('Nenhuma atividade registrada nos últimos 7 dias.');
+    if(!total && !d.ferias) aten.push('Nenhuma atividade registrada nos últimos 7 dias.');
     // uma recomendação prática, pela ordem de prioridade
     let rec;
     const brusco = ['corrida', 'caminhada', 'ciclismo'].map(m => [m, A[m]]).find(([, c]) => c.temDados && c.aumentoBrusco);
-    if(brusco) rec = 'Segure o volume de ' + brusco[0] + ' na próxima semana perto de ' + br(brusco[1].mediaDas3SemanasAnteriores[brusco[1].aumentoBrusco.unidade === 'km' ? 'km' : 'minutos']) + ' ' + brusco[1].aumentoBrusco.unidade + ', em vez de aumentar de novo.';
+    const V = typeof MT32A !== 'undefined' ? MT32A : typeof require === 'function' ? require('./9999999-rc3632-f-assistente-nucleo.js') : null, temL = M.temDados && atual.musculacao > 0;
+    if(d.ferias) rec = 'Aproveite as férias. O plano volta quando elas acabarem.';
+    else if(brusco) rec = V.alvoTxt(brusco[0], brusco[1].aumentoBrusco);
     else if(M.temDados && M.alertasVolume.length) rec = 'Reduza algumas séries de ' + M.alertasVolume[0].grupo.toLowerCase() + ' na próxima semana.';
+    else if(!total && !((d.lift || {}).history || []).length && !((d.run || {}).history || []).length) rec = 'Comece com uma sessão leve e curta e registre: é a partir daí que o app acompanha a sua evolução.';
     else if(!total) rec = 'Recomece com uma sessão leve e curta; o importante é voltar à rotina.';
     else if(S.temDados && aten.some(a => /Média de sono/.test(a))) rec = 'Priorize dormir mais cedo antes de aumentar a intensidade.';
     else if(M.temDados && M.estagnados.length) rec = 'Varie o estímulo de ' + M.estagnados[0] + ': mude a faixa de repetições ou troque por uma variação.';
-    else if(M.temDados && plano && atual.musculacao < plano) rec = 'Tente encaixar os ' + plano + ' treinos de musculação do plano.';
-    else rec = 'Mantenha a rotina e busque subir carga ou repetições onde a última série ficou fácil.';
+    else if(M.temDados && plano && atual.musculacao < plano) rec = plano === 1 ? 'Tente encaixar o treino de musculação do plano.' : 'Tente encaixar os ' + plano + ' treinos de musculação do plano.';
+    else rec = temL ? 'Mantenha a rotina e busque subir carga ou repetições onde a última série ficou fácil.' : 'Mantenha a rotina, com a maior parte das atividades em ritmo leve.';
     return { periodo: 'últimos 7 dias', atividades: atual, totalAtividades: total, semanaAnterior: anterior, totalSemanaAnterior: totalAnt, pontosPositivos: pos.slice(0, 4), pontosDeAtencao: aten.slice(0, 4), recomendacao: rec };
   }
 
@@ -55802,11 +55775,12 @@ if(typeof window !== 'undefined'){
       try{
         if(typeof state === 'undefined' || !state) return null;
         const L = ((state.modules || {}).lift || {}), Rn = ((state.modules || {}).run || {});
-        const k = [Math.floor(Date.now() / 300000), (L.history || []).length, (Rn.history || []).length, JSON.stringify((state.recup || {}).c || {}).length,
+        const k = [typeof vacationActive === 'function' && !!vacationActive(), Math.floor(Date.now() / 300000), (L.history || []).length, (Rn.history || []).length, JSON.stringify((state.recup || {}).c || {}).length,
           JSON.stringify(state.metasCardio || {}), (state.iaHistorico || []).length, L.plan ? JSON.stringify(L.plan).length : 0].join('|');
         if(!forcar && cache.k === k && cache.v) return cache.v;
         let recup = null; try{ recup = window.mt36Recuperacao ? window.mt36Recuperacao() : null; }catch(e){}
-        const v = MTIntel.analisar({ lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {}, recup,
+        let ferias = false; try{ ferias = typeof vacationActive === 'function' && !!vacationActive(); }catch(e){}
+        const v = MTIntel.analisar({ ferias, lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {}, recup,
           metasCardio: state.metasCardio || {}, iaHistorico: state.iaHistorico || [] }, Date.now());
         cache = { k, v, d: { lift: L, progress: state.progress || {}, run: Rn, checkins: (state.recup || {}).c || {} } };
         return v;
@@ -56552,6 +56526,9 @@ if(typeof window !== 'undefined') (function(){
     if(!plano || !plano.sessoes || !plano.sessoes.length){ delete P[mod]; if(M[mod] && M[mod].plano) delete M[mod]; }
     else {
       P[mod] = { sessoes: clone(plano.sessoes), local: plano.local || (P[mod] || {}).local || '', desde: plano.desde || mtDia0(), em: Date.now(), origem: plano.origem || 'aluno' };
+      // RC 36.32: plano que evolui por semanas (parte rc3632-g). Mudou os dias ou o tempo: recomeça a contar daqui, com a mesma escolha
+      const evolui = plano.evolui != null ? !!plano.evolui : !!(state.planosCardio && state.planosCardio[mod] && state.planosCardio[mod].prog);
+      if(evolui && typeof MT32C !== 'undefined') P[mod].prog = MT32C.nova(mod, plano.sessoes, Date.now());
       M[mod] = { min: plano.sessoes.reduce((s, x) => s + x.min, 0), vezes: plano.sessoes.length, dias: plano.sessoes.map(x => x.dia), plano:true, em: Date.now(), origem: P[mod].origem };
     }
     if(Object.keys(P).length) state.planosCardio = P; else delete state.planosCardio;
@@ -56573,6 +56550,7 @@ if(typeof window !== 'undefined') (function(){
     const hoje = new Date().getDay() || 7, tot = P.sessoes.reduce((s, x) => s + x.min, 0);
     abre(`<div class="mt3614"><h3>Plano de ${mod}</h3><p class="mt3614-sub">${P.sessoes.length} ${P.sessoes.length === 1 ? 'dia' : 'dias'} · ${tot} min por semana${P.local ? ' · ' + esc(P.local) : ''}</p>
       ${P.sessoes.map(s => `<div class="mt3614-l${s.dia === hoje ? ' hoje' : ''}"><b>${NOME[s.dia]}${s.dia === hoje ? ' · hoje' : ''}</b><span>${esc(txtS(s))}</span></div>`).join('')}
+      ${MTPlan.blocoEvolui ? MTPlan.blocoEvolui(mod) : ''}
       <button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="mt3614Registrar('${mod}')">Registrar ${mod}</button>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt3614CardioEditar('${mod}')">Ajustar dias e tempo</button>
       <button type="button" class="mt367-link" style="margin-top:8px" onclick="mt3614CardioRemover('${mod}')">Remover este plano</button></div>`, 'mt3614-cardio');
@@ -56582,7 +56560,7 @@ if(typeof window !== 'undefined') (function(){
   };
   window.mt3614CardioRemover = async function(mod){ if(!await mtPerguntar({ titulo:'Remover o plano de ' + mod + '?', texto:'As atividades registradas continuam salvas.', sim:'Remover', perigo:true })) return; MTPlan.gravaCardio(mod, null); fim('Plano de ' + mod + ' removido.'); };
   window.mt3614CardioEditar = function(mod){
-    const P = MTPlan.cardio(mod); ed = { mod, s:{}, local: P ? P.local : mod === 'caminhada' ? 'Ao ar livre' : '' };
+    const P = MTPlan.cardio(mod); ed = { mod, s:{}, local: P ? P.local : mod === 'caminhada' ? 'Ao ar livre' : '', ev: P ? !!P.prog : true };
     (P ? P.sessoes : []).forEach(x => { ed.s[x.dia] = clone(x); }); desenhaEd();
   };
   function desenhaEd(){
@@ -56593,6 +56571,7 @@ if(typeof window !== 'undefined') (function(){
       ${ds.map(d => `<div class="mt3614-ed"><b>${NOME[d]}</b><div><button type="button" aria-label="Menos tempo na ${NOME[d]}" onclick="mt3614Ed('min',${d},-5)">−</button><output>${ed.s[d].min} min</output><button type="button" aria-label="Mais tempo na ${NOME[d]}" onclick="mt3614Ed('min',${d},5)">+</button></div>
         <select aria-label="Intensidade na ${NOME[d]}" onchange="mt3614Ed('int',${d},this.value)">${Object.keys(INT).map(i => `<option value="${i}" ${ed.s[d].int === i ? 'selected' : ''}>${INT[i]}</option>`).join('')}</select></div>`).join('')}
       <label class="mt3614-local"><span>Onde</span><select onchange="mt3614Ed('local',0,this.value)">${['', ...locais].map(l => `<option ${ed.local === l ? 'selected' : ''} value="${l}">${l || 'Não definido'}</option>`).join('')}</select></label>
+      <label class="mt32c-op"><span><b>Evoluir por semanas</b><small>Sobe até 10% quando você cumpre a semana. Desligado, o tempo fica fixo.</small></span><input type="checkbox" id="mt32c-ev" ${ed.ev ? 'checked' : ''} onchange="mt3614Ed('ev',0,this.checked)"></label>
       <p class="mt3614-sub">${ds.length ? ds.length + (ds.length === 1 ? ' dia' : ' dias') + ' · ' + tot + ' min por semana' : 'Nenhum dia escolhido.'}</p>
       <button type="button" class="btn btn-primary btn-block" ${ds.length ? '' : 'disabled'} onclick="mt3614Ed('salvar')">Salvar plano</button>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button></div>`, 'mt3614-cardio-ed');
@@ -56603,10 +56582,11 @@ if(typeof window !== 'undefined') (function(){
     else if(a === 'min'){ ed.s[d].min = Math.max(10, Math.min(R, ed.s[d].min + v)); ed.s[d].km = null; }
     else if(a === 'int'){ ed.s[d].int = v; return; }
     else if(a === 'local'){ ed.local = v; return; }
+    else if(a === 'ev'){ ed.ev = !!v; return; }
     else if(a === 'salvar'){
       const S = Object.values(ed.s).sort((x, y) => x.dia - y.dia); if(!S.length) return;
       if(ed.mod === 'ciclismo') state.equipCardio = Object.assign({}, state.equipCardio || {}, { bike:true });
-      MTPlan.gravaCardio(ed.mod, { sessoes:S, local:ed.local, origem:'aluno' }); return fim('Plano de ' + ed.mod + ' salvo. Ele aparece na Semana do Início.');
+      MTPlan.gravaCardio(ed.mod, { sessoes:S, local:ed.local, origem:'aluno', evolui:ed.ev }); return fim('Plano de ' + ed.mod + ' salvo. Ele aparece na Semana do Início.');
     }
     desenhaEd(); if(mi) mi.scrollTop = sc;
   };
@@ -56651,6 +56631,285 @@ if(typeof window !== 'undefined') (function(){
 .mt367-prop ul.mt3614-sem{margin:8px 0 0;padding:0;list-style:none}.mt3614-sem li{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;line-height:1.4}.mt3614-sem li>b{flex:0 0 34px;font-size:13px}.mt3614-sem li>span{flex:1}.mt3614-sem li.muda>b{color:var(--primary)}.mt3614-sem del{display:block;color:var(--text-mute);font-size:12px}`;
     document.head.appendChild(s);
   }
+})();
+// =====================================================================
+// RC 36.32 — ENERGIA AO LONGO DO DIA: núcleo puro (Node).
+// Teste: testes/rc3632-recuperacao-energia.test.js.
+//
+// O que é: uma PREVISÃO de disposição pelo horário da própria pessoa. Não mede nada e não entra na nota de recuperação.
+//  • começa num nível que depende do sono (sem registro, um nível comum, e a tela diz isso);
+//  • cai com as horas acordado, com a baixa do começo da tarde e uma leve melhora no fim da tarde — tudo contado a partir
+//    da hora em que a PESSOA acorda (quem trabalha à noite tem a curva dela), nunca do relógio;
+//  • treino registrado hoje derruba na hora e devolve parte em algumas horas;
+//  • "Como você está agora?" corrige a curva, e a correção vai perdendo força ao longo do dia.
+// Sem os horários de acordar e dormir não há curva: o app pergunta, não supõe. Não separa pessoas por idade ou sexo.
+// =====================================================================
+const MT36E = (function(){
+  const H = 3600000, DIA = 24 * H;
+  const FAIXAS = [[65, 'alta', 'Alta'], [42, 'boa', 'Boa'], [24, 'media', 'Caindo'], [0, 'baixa', 'Baixa']];
+  const SENTE = { 1:20, 2:48, 3:80 };   // baixa, média, alta
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const gauss = (x, m, d) => Math.exp(-((x - m) * (x - m)) / (2 * d * d));
+  function minuto(hhmm){ const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '')); if(!m || +m[1] > 23 || +m[2] > 59) return null; return +m[1] * 60 + +m[2]; }
+  function hhmm(min){ const m = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+  // mediana de horários em círculo (23:50 e 00:10 dão 00:00, não meio-dia)
+  function medianaHora(L){
+    if(!L.length) return null;
+    const ang = L.map(m => m / 1440 * 2 * Math.PI), c = Math.atan2(ang.reduce((t, a) => t + Math.sin(a), 0), ang.reduce((t, a) => t + Math.cos(a), 0)) / (2 * Math.PI) * 1440;
+    const d = L.map(m => ((m - c + 720) % 1440 + 1440) % 1440 - 720).sort((a, b) => a - b), n = d.length;
+    return (((n % 2 ? d[n >> 1] : (d[n / 2 - 1] + d[n / 2]) / 2) + c) % 1440 + 1440) % 1440;
+  }
+  // horários da pessoa: o que ela definiu; senão, o costume das últimas noites (3+). O "acordou" de hoje vale para hoje.
+  function rotina(ck, manual, agora, chaveDia){
+    const ac = [], dr = [];
+    for(let i = 0; i < 14; i++){ const s = ((ck || {})[chaveDia(agora - i * DIA)] || {}).sono || {}; const a = minuto(s.levantou), d = minuto(s.deitou); if(a != null) ac.push(a); if(d != null) dr.push(d); }
+    const m = manual || {}, hoje = minuto((((ck || {})[chaveDia(agora)] || {}).sono || {}).levantou);
+    const acorda = minuto(m.a) != null ? minuto(m.a) : ac.length >= 3 ? medianaHora(ac) : null;
+    const dorme = minuto(m.d) != null ? minuto(m.d) : dr.length >= 3 ? medianaHora(dr) : null;
+    if(dorme == null || (acorda == null && hoje == null)) return null;
+    return { acorda: hoje != null ? hoje : acorda, dorme, origem: minuto(m.a) != null && minuto(m.d) != null ? 'definida' : 'costume', acordouHoje: hoje != null };
+  }
+  function base(x, ini){ return ini * (1 - 0.8 * Math.pow(clamp(x, 0, 1.3), 1.15) - 0.07 * gauss(x, 0.48, 0.07) + 0.06 * gauss(x, 0.7, 0.07)); }
+  // o = { agora, rotina, sono:0–100|null, disp:0–100|null, sessoes:[{at,min,rpe}], sente:{t,v:1..3} }
+  function dia(o){
+    const r = o.rotina; if(!r) return null;
+    const d0 = new Date(o.agora); d0.setHours(0, 0, 0, 0);
+    let W = d0.getTime() + r.acorda * 60000; if(o.agora < W) W -= DIA;   // ainda não acordou hoje: é a noite do dia anterior
+    const T = clamp((((r.dorme - r.acorda) % 1440 + 1440) % 1440) * 60000, 8 * H, 22 * H), B = W + T;
+    const ini = clamp((o.sono == null ? 82 : 45 + 0.5 * o.sono) - (o.disp == null ? 0 : (100 - o.disp) * 0.15), 25, 95);
+    const treinos = (o.sessoes || []).filter(s => s && s.at >= W && s.at <= o.agora && +s.min > 0).map(s => ({ at:s.at, q: clamp(s.min / 60 * 13 * (+s.rpe > 0 ? clamp(s.rpe / 7, 0.5, 1.4) : 1), 2, 22) }));
+    const semAjuste = t => base((t - W) / T, ini) - treinos.reduce((a, s) => t >= s.at ? a + s.q * (0.5 + 0.5 * Math.exp(-(t - s.at) / (2 * H))) : a, 0);
+    const st = o.sente && SENTE[o.sente.v] && o.sente.t >= W && o.sente.t <= o.agora ? o.sente : null, dif = st ? SENTE[st.v] - semAjuste(st.t) : 0;
+    const em = t => clamp(semAjuste(t) + (st && t >= st.t ? dif * Math.exp(-(t - st.t) / (5 * H)) : 0), 4, 98);
+    const curva = []; for(let i = 0; i <= 48; i++) curva.push({ t: W + T * i / 48, v: em(W + T * i / 48) });
+    const fase = o.agora > B ? 'noite' : 'dia', v = Math.round(em(Math.min(o.agora, B)) / 5) * 5, f = FAIXAS.find(x => v >= x[0]);
+    return { fase, v, faixa:{ k:f[1], rotulo:f[2] }, W, B, curva, ini: Math.round(ini), treinos: treinos.length, corrigida: !!st, semSono: o.sono == null, origem: r.origem, em };
+  }
+  return { FAIXAS, minuto, hhmm, medianaHora, rotina, dia };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT36E;
+if(typeof window !== 'undefined') window.MT36E = MT36E;
+// =====================================================================
+// RC 36.32 — ENERGIA AO LONGO DO DIA: telas. Cálculo em MT36E (parte b).
+//  • Início: uma linha com a curva, dentro do cartão de recuperação. Detalhe: curva com horas, "Como você está agora?"
+//    e os horários da pessoa. Sem horários, só um convite; nada é suposto.
+//  • Dados em state.recup: rotina { a, d } · en { t, v } (última resposta) · enOff (desligada).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof MT36E === 'undefined' || typeof MT36R === 'undefined') return;
+  const COR = { alta:'#3fb27f', boa:'#6cbf5a', media:'#e0a63a', baixa:'#e07a3a' };
+  const rec = () => (state.recup = state.recup && typeof state.recup === 'object' ? state.recup : {});
+  const hora = t => { const d = new Date(t); return MT36E.hhmm(d.getHours() * 60 + d.getMinutes()); };
+  function rot(){ const r = (state && state.recup) || {}; return MT36E.rotina(r.c || {}, r.rotina, Date.now(), MT36R.chaveDia); }
+  function sessoesHoje(){
+    const out = [], ini = Date.now() - 86400000;
+    ['lift', 'run'].forEach(m => ((((state.modules || {})[m] || {}).history) || []).forEach(h => { if(h && +h.at >= ini && +h.at <= Date.now()) out.push({ at:+h.at, min:+h.duration || 0, rpe:+h.rpe || null }); }));
+    return out;
+  }
+  window.mt32Energia = function(){
+    try{
+      const r = (state && state.recup) || {}; if(r.enOff) return null;
+      const R = window.mt36Recuperacao ? window.mt36Recuperacao() : null, I = (R && R.ind) || {};
+      return MT36E.dia({ agora:Date.now(), rotina:rot(), sono:I.sono ? I.sono.v : null, disp:I.disp ? I.disp.v : null, sessoes:sessoesHoje(), sente:r.en });
+    }catch(e){ console.log('energia:', e); return null; }
+  };
+  function svg(E, w, h, eixo){
+    const X = t => 4 + (w - 8) * (t - E.W) / (E.B - E.W), Y = v => 5 + (h - 10) * (1 - v / 100), ag = Math.min(Date.now(), E.B);
+    const ant = E.curva.filter(p => p.t <= ag).concat([{ t:ag, v:E.em(ag) }]), dep = [{ t:ag, v:E.em(ag) }].concat(E.curva.filter(p => p.t > ag));
+    const d = L => L.map((p, i) => (i ? 'L' : 'M') + X(p.t).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join('');
+    const c = COR[E.faixa.k];
+    return `<svg class="mt32-cv" viewBox="0 0 ${w} ${h}" ${eixo ? '' : 'preserveAspectRatio="none"'} role="img" aria-label="Previsão de energia: agora ${E.faixa.rotulo.toLowerCase()}, caindo até a hora de dormir"><path d="${d(ant)}L${X(ag).toFixed(1)} ${h - 3}L${X(E.W)} ${h - 3}Z" fill="${c}" fill-opacity=".16"/>
+      <path d="${d(dep)}" fill="none" stroke="var(--text-mute)" stroke-width="1.8" stroke-dasharray="3 4" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="${d(ant)}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>${eixo ? `<circle cx="${X(ag).toFixed(1)}" cy="${Y(E.em(ag)).toFixed(1)}" r="5" fill="${c}" stroke="var(--surface)" stroke-width="2"/>` : ''}</svg>`;
+  }
+  function frase(E){
+    if(E.fase === 'noite') return 'Passou da sua hora de dormir. O descanso de agora é a energia de amanhã.';
+    if(E.v < 24) return 'Fim do seu dia: a tendência é só cair até a hora de dormir.';
+    const q = (Date.now() - E.W) / (E.B - E.W);
+    return q < 0.4 ? 'A primeira metade do seu dia costuma ser a de mais energia.' : q < 0.58 ? 'É comum cair nesta hora e melhorar um pouco no fim da tarde.' : 'A energia diminui aos poucos até a hora de dormir.';
+  }
+  window.mt32EnergiaMini = function(){
+    const r = (state && state.recup) || {}; if(r.enOff) return '';
+    const E = window.mt32Energia(); if(!E) return '';   // sem horários: nada no Início (o convite fica no detalhe)
+    return `<button type="button" class="mt32-mini" onclick="mt36RecDetalhe()"><span><small>Energia agora · previsão</small><b>${E.fase === 'noite' ? 'Hora de descansar' : E.faixa.rotulo}</b></span>${E.fase === 'noite' ? '' : svg(E, 150, 40, false)}</button>`;
+  };
+  window.mt32EnergiaBloco = function(){
+    const r = (state && state.recup) || {};
+    if(r.enOff) return '<button type="button" class="mt36r-mini mt32-lig" onclick="mt32EnergiaLiga(1)">Mostrar a energia ao longo do dia</button>';
+    const R0 = rot(), E = window.mt32Energia(), h = (r.rotina || {}), v = k => h[k] || (R0 ? MT36E.hhmm(k === 'a' ? R0.acorda : R0.dorme) : '');
+    const horas = `<div class="mt311-horas"><label class="mt311-hora"><span>Costumo acordar</span><input type="time" id="mt32-a" value="${v('a')}"></label><label class="mt311-hora"><span>Costumo dormir</span><input type="time" id="mt32-d" value="${v('d')}"></label></div><button type="button" class="btn btn-ghost btn-block" onclick="mt32Rotina()">Salvar horários</button>`;
+    if(!E) return `<div class="mt36r-dsec">Energia ao longo do dia</div><div class="mt32-en"><p>Diga seus horários e o app mostra como a sua energia tende a cair ao longo do dia.</p>${horas}</div>`;
+    const st = E.corrigida ? r.en.v : 0;
+    return `<div class="mt36r-dsec">Energia ao longo do dia</div><div class="mt32-en" id="mt32-en">
+      <div class="mt32-enc"><b>${E.fase === 'noite' ? 'Hora de descansar' : E.faixa.rotulo}</b><span>${E.fase === 'noite' ? '' : 'cerca de ' + E.v + '% · '}previsão, não medição</span></div>
+      ${svg(E, 320, 110, true)}<div class="mt32-eixo"><span>${hora(E.W)}<small>acordou</small></span><span>${hora((E.W + E.B) / 2)}</span><span>${hora(E.B)}<small>dormir</small></span></div>
+      <p>${frase(E)}${E.semSono ? ' Sem o registro do sono, a curva parte de um nível comum.' : ''}${E.treinos ? ' O treino de hoje já está na conta.' : ''}</p>
+      ${E.fase === 'noite' ? '' : `<span class="mt36r-rot">Não é isso? Como você está agora?</span><div class="mt36r-opc">${[[3, 'Com energia'], [2, 'Mais ou menos'], [1, 'Sem energia']].map(([n, t]) => `<button type="button" class="${st === n ? 'on' : ''}" aria-pressed="${st === n}" onclick="mt32Sente(${n})">${t}</button>`).join('')}</div>`}
+      <details class="mt32-como"><summary>Meus horários e como funciona</summary>${horas}<p>A curva usa a hora em que você acorda e dorme${E.origem === 'costume' ? ' (pelo costume das suas últimas noites)' : ''}, o sono, o que você contou no check-in e os treinos de hoje. É uma tendência comum das pessoas, não um sensor: o app não mede a sua energia, e ela não entra na nota de recuperação.</p>
+      <button type="button" class="mt36r-mini" onclick="mt32EnergiaLiga(0)">Não mostrar a energia</button></details></div>`;
+  };
+  function refaz(){ try{ saveData(); }catch(e){} try{ if(typeof mtProntidaoHome === 'function') mtProntidaoHome(); }catch(e){} const mi = document.getElementById('modal-inner'); if(mi && mi.dataset.tela === 'mt36-recuperacao'){ const y = mi.scrollTop; window.mt36RecDetalhe(); mi.scrollTop = y; } }
+  window.mt32Sente = function(v){ const r = rec(); r.en = window.mt32Energia() && window.mt32Energia().corrigida && r.en.v === v ? { t:0, v:0 } : { t:Date.now(), v }; refaz(); };
+  window.mt32Rotina = function(){
+    const a = (document.getElementById('mt32-a') || {}).value, d = (document.getElementById('mt32-d') || {}).value, x = MT36E.minuto(a), y = MT36E.minuto(d);
+    const vig = x == null || y == null ? 0 : ((y - x) % 1440 + 1440) % 1440;
+    if(vig < 480 || vig > 1320){ try{ toast('Confira os horários: entre acordar e dormir precisa haver de 8 a 22 horas.', 4200); }catch(e){} return; }
+    rec().rotina = { a, d }; try{ toast('Horários salvos.', 2200); }catch(e){} refaz();
+  };
+  window.mt32EnergiaLiga = function(l){ const r = rec(); if(l) delete r.enOff; else r.enOff = 1; refaz(); };
+  if(!document.getElementById('mt32-en-css')){
+    const s = document.createElement('style'); s.id = 'mt32-en-css'; s.textContent = `
+.mt32-mini{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:12px;padding:10px 0 2px;border:0;border-top:1px solid var(--border);background:none;text-align:left;font:inherit;color:var(--text);cursor:pointer;min-height:48px}
+.mt32-mini small{display:block;font-size:12px;color:var(--text-mute)}.mt32-mini b{font-size:15px;color:var(--text-strong)}.mt32-mini .mt32-cv{flex:0 1 150px;height:40px;min-width:0}
+.mt32-en{border:1px solid var(--border);border-radius:16px;padding:12px;background:var(--surface)}.mt32-en p{margin:8px 0;font-size:13px;line-height:1.45;color:var(--text-dim)}
+.mt32-enc{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.mt32-enc b{font-size:18px;color:var(--text-strong)}.mt32-enc span{font-size:12px;color:var(--text-dim)}
+.mt32-cv{display:block;width:100%;height:auto;overflow:visible}.mt32-eixo{display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}.mt32-eixo small{display:block;color:var(--text-mute)}.mt32-eixo span:last-child{text-align:right}
+.mt32-en .mt36r-opc button{min-height:44px}.mt32-lig{margin:14px 0;min-height:44px}`;
+    document.head.appendChild(s);
+  }
+})();
+// =====================================================================
+// RC 36.32 — META ASSISTENTE: contas puras usadas pelos cartões, pelo resumo da semana e pela IA.
+// Teste: testes/rc3632-assistente.test.js
+//  alvoVolume: depois de uma semana muito acima do normal, voltar à média antiga pode ser irreal (de 20 km para 2,5 km).
+//     A referência é a maior entre metade desta semana e 10% acima da média, sem passar do que foi feito.
+//  filtraPlanejamento: o assunto "Planejamento" levava à IA frases e médias de sono, cargas e corrida mesmo com esses
+//     assuntos desligados. Agora cada parte só vai se o assunto dela estiver ligado.
+//  aumentaEsforco: uma sugestão aumenta séries, repetições, dias ou volume?
+// =====================================================================
+const MT32A = (function(){
+  const n1 = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  function alvoVolume(semana, media, un){
+    semana = +semana || 0; media = +media || 0; if(!(semana > 0)) return null;
+    let v = Math.min(semana, Math.max(semana / 2, media * 1.1)); const passo = un === 'min' ? 5 : v >= 10 ? 1 : .5;
+    v = Math.max(passo, Math.round(v / passo) * passo); return Math.min(v, semana);
+  }
+  const alvoTxt = (mod, b) => { const v = alvoVolume(b.semana, b.mediaAnterior, b.unidade); return v ? 'Na próxima semana, fique perto de ' + n1(v) + ' ' + b.unidade + ' de ' + mod + ', com a maior parte leve, e volte a subir aos poucos.' : ''; };
+  // P = assuntos.planejamento; ok = Set dos assuntos autorizados. Devolve uma cópia.
+  function filtraPlanejamento(P, ok){
+    if(!P || typeof P !== 'object') return P; const o = JSON.parse(JSON.stringify(P)), tem = k => ok.has(k);
+    if(o.resumoDaSemana && !(tem('musculacao') && tem('corrida') && tem('recuperacao'))) ['pontosPositivos', 'pontosDeAtencao', 'recomendacao'].forEach(k => delete o.resumoDaSemana[k]);
+    Object.values(o.evolucao30_60_90 || {}).forEach(j => { if(!j || typeof j !== 'object') return;
+      if(!tem('musculacao')) delete j.musculacao; if(!tem('corrida')) ['corrida', 'caminhada', 'ciclismo'].forEach(k => delete j[k]); if(!tem('recuperacao')) delete j.sono; });
+    return o;
+  }
+  const maior = s => Math.max(0, ...(String(s == null ? '' : s).match(/\d+/g) || []).map(Number));
+  // ex = exercício como está hoje (só para ajustar_series)
+  function aumentaEsforco(p, ex){
+    if(!p) return false;
+    if(p.tipo === 'ajustar_series') return !!ex && (+p.series > +ex.sets || maior(p.repeticoes) > maior(ex.reps));
+    if(p.tipo === 'ajustar_corrida') return +p.volume_pct > 0;
+    return ['ficha', 'plano_semanal', 'plano_dupla', 'meta_semanal'].includes(p.tipo);
+  }
+  return { alvoVolume, alvoTxt, filtraPlanejamento, aumentaEsforco, n1 };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
+// =====================================================================
+// RC 36.32 — CAMINHADA E CICLISMO QUE EVOLUEM POR SEMANAS
+//  • O plano continua o mesmo de antes (state.planosCardio[mod].sessoes = a semana atual): Início, calendário, metas e assistente leem igual.
+//  • Quem quer evoluir ganha .prog = { base, pico, sem, passo, boas, alvo }. Sem .prog, o plano fica fixo, como sempre foi.
+//  • Uma vez por semana o app olha o que foi REGISTRADO e decide: cumpriu 3/4 do tempo → sobe até 10%; ficou perto → repete;
+//    ficou longe → alivia; a cada 3 semanas boas, uma mais leve; férias → congela. Nada sobe sem registro.
+//  • Só o tempo muda. A intensidade é a que a pessoa escolheu.
+// =====================================================================
+const MT32C = (function(){
+  const SEM = 7 * 86400000, TETO = { caminhada:{ sessao:90, semana:300 }, ciclismo:{ sessao:150, semana:450 } };
+  const cinco = n => Math.max(10, Math.round(n / 5) * 5), soma = S => S.reduce((a, s) => a + (+s.min || 0), 0), copia = o => JSON.parse(JSON.stringify(o));
+  const semanaDe = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+  const proxima = t => { const d = new Date(t); d.setDate(d.getDate() + 7); return d.getTime(); };   // pelo calendário: atravessa a troca de horário
+  // tempo máximo por semana que o plano busca: metade a mais que o começo, dentro do teto (quem já faz mais que o teto não perde nada)
+  function alvoDe(mod, base){ const t = soma(base); return Math.max(t, Math.min(TETO[mod].semana, cinco(Math.max(t * 1.5, t + 30)))); }
+  function nova(mod, sessoes, agora){ const base = copia(sessoes); return { base, pico:soma(base), sem:semanaDe(agora), passo:1, boas:0, alvo:alvoDe(mod, base) }; }
+  // reparte o tempo da semana na proporção que a pessoa escolheu, em múltiplos de 5, sem estourar o teto de uma sessão
+  function reparte(mod, base, total){
+    const t0 = soma(base) || 1, f = total / t0;
+    const S = base.map(s => Object.assign({}, s, { min: Math.min(Math.max(TETO[mod].sessao, s.min), cinco(s.min * f)) }));
+    let falta = Math.round((total - soma(S)) / 5), i = 0; const ordem = S.map((s, n) => n).sort((a, b) => base[b].min - base[a].min || a - b);
+    while(falta && i < 60){ const s = S[ordem[i % S.length]], p = Math.sign(falta) * 5, n = s.min + p; if(n >= 10 && n <= Math.max(TETO[mod].sessao, base[ordem[i % S.length]].min)){ s.min = n; falta -= Math.sign(falta); } i++; }
+    S.forEach((s, n) => { s.km = base[n].km ? Math.round(base[n].km * s.min / base[n].min * 10) / 10 : null; });
+    return S;
+  }
+  // uma virada: P = prog, plan = tempo planejado da semana que acabou, feito = tempo registrado nela
+  function vira(mod, P, plan, feito, ferias, leve){
+    const N = copia(P), r = plan ? feito / plan : 0; N.sem = proxima(P.sem); N.passo = (P.passo || 1) + 1; delete N.leve;
+    if(ferias){ N.passo = P.passo || 1; N.motivo = 'ferias'; return N; }
+    if(r < .4){ N.boas = 0; N.pico = Math.max(Math.min(soma(P.base), 30), cinco(P.pico * (feito ? .9 : .8))); N.motivo = feito ? 'pouco' : 'parada'; return N; }
+    if(leve){ N.boas = 0; N.motivo = 'voltou'; return N; }
+    if(r < .75){ N.motivo = 'repete'; return N; }
+    N.boas = (P.boas || 0) + 1;
+    if(N.boas >= 3){ N.leve = true; N.motivo = 'leve'; return N; }
+    const sobe = Math.min(N.alvo, Math.max(P.pico + 5, Math.floor(P.pico * 1.1 / 5) * 5)); N.motivo = sobe > P.pico ? 'subiu' : 'alvo'; N.pico = Math.max(P.pico, sobe); return N;
+  }
+  const daSemana = (mod, P) => reparte(mod, P.base, P.leve ? cinco(P.pico * .7) : P.pico);
+  // traz o plano até a semana atual. feitoEm(ini, fim) → minutos registrados; ferias(ini) → a semana foi de férias
+  function emDia(mod, P, agora, feitoEm, ferias){
+    let N = copia(P), mudou = false; const atual = semanaDe(agora);
+    if(N.sem > atual) return { prog:N, mudou:false, sessoes:daSemana(mod, N) };   // relógio voltou: não mexe
+    for(let i = 0; N.sem < atual && i < 60; i++){ const fim = proxima(N.sem); N = vira(mod, N, soma(daSemana(mod, N)), feitoEm(N.sem, fim), ferias(N.sem), !!N.leve); mudou = true; }
+    N.sem = atual; return { prog:N, mudou, sessoes:daSemana(mod, N) };
+  }
+  const MOT = { subiu:'Você cumpriu a semana passada: esta tem um pouco mais de tempo.', alvo:'Você chegou ao tempo que este plano busca. Agora é manter.', repete:'A semana passada ficou quase lá: esta repete o mesmo tempo.', pouco:'A semana passada foi curta: esta ficou mais leve para retomar.', parada:'Sem registros na semana passada: a volta é com menos tempo.', leve:'Semana mais leve, para o corpo descansar antes de subir de novo.', voltou:'Depois da semana leve, o tempo volta ao de antes.', ferias:'O plano ficou parado durante as férias e continua de onde estava.' };
+  // o que fazer na sessão: aquecer, parte principal e soltar
+  function roteiro(mod, s){
+    const m = s.min, a = m >= 30 ? 5 : 3, c = m >= 30 ? 5 : 2, r = m - a - c, ped = mod === 'ciclismo', L = ped ? 'Pedale leve' : 'Ande devagar';
+    const fala = ped ? 'dá para conversar sem ofegar' : 'passo firme, dá para conversar';
+    if(s.int === 'leve' || r < 12) return [[a, L + ' para aquecer'], [r, (ped ? 'Ritmo constante e leve: ' : 'Ritmo leve: ') + fala], [c, L + ' para soltar']];
+    const bl = s.int === 'forte' ? 2 : r >= 40 ? 8 : 5, d = s.int === 'forte' ? 3 : 2, n = Math.max(2, Math.floor((r + d) / (bl + d))), sobra = r - (n * bl + (n - 1) * d);
+    return [[a + sobra, L + ' para aquecer'], [r - sobra, `${n} vezes: ${bl} min ${s.int === 'forte' ? 'forte (só frases curtas)' : 'em ritmo moderado (fala, mas ofega um pouco)'}, com ${d} min leves entre elas`], [c, L + ' para soltar']];
+  }
+  return { nova, vira, emDia, daSemana, reparte, alvoDe, roteiro, soma, semanaDe, TETO, MOT };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT32C;
+
+if(typeof window !== 'undefined') (function(){
+  window.MT32C = MT32C;
+  const ATIV = { caminhada:['caminhada'], ciclismo:['bike', 'ciclismo'] };
+  const hist = mod => (((state.modules || {}).run || {}).history || []).filter(h => h && ATIV[mod].includes(h.activity) && !(typeof mtAtvInvalida === 'function' && mtAtvInvalida(h)));
+  const feito = mod => { const H = hist(mod); return (a, b) => H.reduce((s, h) => s + (h.at >= a && h.at < b ? +h.duration || 0 : 0), 0); };
+  const ferias = ini => { if(typeof isVacationDay !== 'function') return false; let n = 0; for(let i = 0; i < 7; i++){ const d = new Date(ini); d.setDate(d.getDate() + i); d.setHours(12); try{ if(isVacationDay(d)) n++; }catch(e){} } return n >= 4; };
+  // vira a semana dos planos que evoluem. Os dois aparelhos chegam ao mesmo resultado: a conta sai dos registros.
+  function viraSemana(){
+    const PC = state && state.planosCardio; if(!PC) return false; let mudou = false;
+    ['caminhada', 'ciclismo'].forEach(mod => { const p = PC[mod]; if(!p || !p.prog || !Array.isArray(p.prog.base) || !p.prog.base.length) return;
+      const R = MT32C.emDia(mod, p.prog, Date.now(), feito(mod), ferias); if(!R.mudou) return;
+      p.prog = R.prog; p.sessoes = R.sessoes; const M = (state.metasCardio || {})[mod]; if(M && M.plano) M.min = MT32C.soma(R.sessoes); mudou = true; });
+    if(mudou) try{ saveData(); }catch(e){}
+    return mudou;
+  }
+  window.mt32CardioSemana = viraSemana;
+  if(typeof mtGancho === 'function') ['renderHome', 'renderSessions'].forEach(n => { try{ mtGancho(n, { antes(){ try{ viraSemana(); }catch(e){ console.log('plano por semanas:', e); } } }); }catch(e){} });
+
+  // Início: caminhada ou ciclismo marcados para hoje também são o treino de hoje (antes o cartão dizia só "descanso")
+  function cartaoHoje(){
+    const slot = document.getElementById('today-slot'), velho = document.getElementById('mt32c-hoje'); if(velho) velho.remove(); if(!slot) return;
+    const PC = state.planosCardio; if(!PC) return; const W = mtSemanaIntegrada(); if(W.ferias) return; const h = W.dias.find(x => x.hoje);
+    const L = ((h && h.itens) || []).filter(i => (i.m === 'walk' || i.m === 'bike') && i.st === 'hoje'); if(!L.length) return;
+    const outro = h.itens.some(i => (i.m === 'lift' || i.m === 'run') && i.st === 'hoje'), d = document.createElement('div'); d.id = 'mt32c-hoje';
+    d.innerHTML = L.map(i => { const mod = i.m === 'walk' ? 'caminhada' : 'ciclismo', p = MTPlan.cardio(mod), s = p && p.sessoes.find(x => x.dia === (new Date().getDay() || 7)); if(!s) return '';
+      return `<div class="mt32c-c"><small>${outro ? 'Também hoje' : 'Treino de hoje'}</small><b>${mod === 'caminhada' ? 'Caminhada' : 'Ciclismo'}</b><p>${MTPlan.txtSessao(s)}</p><div><button type="button" class="btn btn-primary" onclick="mt3614Registrar('${mod}')">Registrar</button><button type="button" class="btn btn-ghost" onclick="mt3614CardioAbrir('${mod}')">Como fazer</button></div></div>`; }).join('');
+    if(d.innerHTML) outro ? slot.append(d) : slot.prepend(d);
+  }
+  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ try{ cartaoHoje(); }catch(e){ console.log('cardio de hoje:', e); } } }); }catch(e){}
+
+  // liga ou desliga a evolução num plano que já existe
+  window.mt32CardioEvoluir = function(mod, liga){
+    const p = MTPlan.cardio(mod); if(!p) return;
+    if(liga) p.prog = MT32C.nova(mod, p.sessoes, Date.now()); else delete p.prog;
+    p.em = Date.now(); try{ saveData(); }catch(e){} window.mt3614CardioAbrir(mod);
+  };
+  // bloco da tela do plano
+  MTPlan.blocoEvolui = function(mod){
+    const p = MTPlan.cardio(mod); if(!p) return ''; const g = p.prog;
+    const hoje = new Date().getDay() || 7, s = p.sessoes.find(x => x.dia === hoje) || p.sessoes[0];
+    const rot = `<div class="mt32c-r"><b>${s.dia === hoje ? 'Como fazer hoje' : 'Como fazer · ' + MTPlan.NOME[s.dia]}</b>${MT32C.roteiro(mod, s).map(l => `<div><span>${l[0]} min</span><p>${l[1]}</p></div>`).join('')}</div>`;
+    if(!g) return rot + `<div class="mt32c-e"><b>Este plano está fixo</b><p>Ele pode evoluir por semanas: sobe até 10% quando você cumpre, alivia quando a semana foi curta. Só o tempo muda.</p><button type="button" class="btn btn-ghost btn-block" onclick="mt32CardioEvoluir('${mod}',1)">Fazer este plano evoluir</button></div>`;
+    const t = MT32C.soma(p.sessoes);
+    return rot + `<div class="mt32c-e"><b>Semana ${g.passo || 1} · ${t} min</b><p>${MT32C.MOT[g.motivo] || 'Primeira semana: é o tempo que você escolheu.'}</p><div class="mt32c-b" role="img" aria-label="${t} de ${g.alvo} minutos por semana"><i style="width:${Math.min(100, Math.round(t / g.alvo * 100))}%"></i></div><small>O plano busca ${g.alvo} min por semana, sem pressa.</small><button type="button" class="mt367-link" onclick="mt32CardioEvoluir('${mod}',0)">Manter o tempo fixo</button></div>`;
+  };
+  if(!document.getElementById('mt32c-css')){ const s = document.createElement('style'); s.id = 'mt32c-css'; s.textContent = `
+#mt32c-hoje{display:grid;gap:12px}#mt32c-hoje:not(:last-child){margin-bottom:12px}#mt32c-hoje:not(:first-child){margin-top:12px}.mt32c-c{padding:16px;border:1px solid var(--border);border-radius:20px;background:var(--surface)}.mt32c-c small{font-size:13px;font-weight:700;color:var(--text-dim)}.mt32c-c>b{display:block;font-size:21px;font-weight:800;color:var(--text-strong);line-height:1.2}.mt32c-c p{margin:4px 0 12px;color:var(--text-dim);font-size:15px}.mt32c-c>div{display:flex;gap:8px}.mt32c-c .btn{flex:1;min-height:48px;margin:0}.v9-junto #mt32c-hoje:first-child>:first-child{border-top-left-radius:0;border-top-right-radius:0}
+.mt32c-r,.mt32c-e{margin-top:14px;padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--surface-2)}.mt32c-r>b,.mt32c-e>b{display:block;font-size:15px;color:var(--text-strong);margin-bottom:6px}.mt32c-r div{display:flex;gap:10px;padding:5px 0;font-size:14px}.mt32c-r span{flex:0 0 52px;font-weight:700;color:var(--text-strong)}.mt32c-r p,.mt32c-e p{margin:0;color:var(--text-dim);font-size:14px;line-height:1.45}
+.mt32c-e .btn{margin-top:10px}.mt32c-e small{display:block;color:var(--text-dim);font-size:13px;margin-top:4px}.mt32c-b{height:7px;border-radius:4px;background:var(--border);margin-top:10px;overflow:hidden}.mt32c-b i{display:block;height:100%;background:var(--cheio,var(--primary))}
+.mt32c-op{display:flex;align-items:center;gap:12px;min-height:52px;margin:6px 0;font-size:14px}.mt32c-op span{flex:1}.mt32c-op small{display:block;color:var(--text-dim);font-size:13px}.mt32c-op input{width:24px;height:24px;flex:none;accent-color:#f3a22c}`; document.head.appendChild(s); }
 })();
 // =====================================================================
 // RC 36.6 (parte A) — CABEÇALHO DO INÍCIO que cabe em qualquer tela.
@@ -57218,7 +57477,8 @@ if(typeof window !== 'undefined') (function(){
     try{
       const R = window.mt36Recuperacao && window.mt36Recuperacao();
       if(R && R.temDados){
-        out.nota = R.nota + '/100'; out.faixa = R.faixa && R.faixa.rotulo; out.confianca = R.confianca;
+        out.nota = R.soMusculos ? 'sem nota geral: só há treinos, sem sono nem disposição informados' : R.nota + '/100'; if(R.ind) out.indicadores = { musculos: R.ind.mus.rot, sono: R.ind.sono.rot + (R.ind.sono.origem === 'anteriores' ? ' (pelas noites anteriores)' : ''), disposicao: R.ind.disp.rot };
+        try{ const En = window.mt32Energia && window.mt32Energia(); if(En && En.fase === 'dia') out.energiaPrevistaAgora = En.faixa.rotulo.toLowerCase() + (En.corrigida ? ' (corrigida pelo aluno)' : ' (previsão pelo horário, não medida)'); }catch(e){} out.faixa = R.faixa && R.faixa.rotulo; out.confianca = R.confianca;
         if(R.cobertura){ out.confiabilidade = R.cobertura.rotulo; out.baseDaAvaliacao = R.cobertura.texto; out.faltaParaCompletar = R.cobertura.falta; }
         out.recomendacaoDoApp = R.recomendacao ? R.recomendacao.titulo : '';
         out.fatores = (R.fatores || []).slice(0, 8).map(f => f.t);
@@ -57260,7 +57520,7 @@ if(typeof window !== 'undefined') (function(){
       hoje: { data: dataISO(Date.now()), diaDaSemana: DSEM[new Date().getDay()] },
       assuntos: {}
     };
-    try{ const R = window.mt36Recuperacao && window.mt36Recuperacao(); if(R && R.temDados && ok.has('recuperacao')) ctx.hoje.recuperacao = R.nota + '/100'; }catch(e){}
+    try{ const R = window.mt36Recuperacao && window.mt36Recuperacao(); if(R && R.temDados && !R.soMusculos && ok.has('recuperacao')) ctx.hoje.recuperacao = R.nota + '/100'; }catch(e){}
     // RC 36.12: perfil de treino completo (para a IA não perguntar o que o app já sabe)
     try{
       const L = (state.modules.lift || {}), Rn = (state.modules.run || {});
@@ -57284,6 +57544,7 @@ if(typeof window !== 'undefined') (function(){
     try{ if(typeof window.mt3612DuplaParaIA === 'function'){ const d = window.mt3612DuplaParaIA(); if(d) ctx.dupla = d; } }catch(e){}
     const F = { musculacao, corrida, recuperacao, planejamento };
     ASSUNTOS.forEach(([k]) => { if(ok.has(k)) try{ ctx.assuntos[k] = F[k](); }catch(e){ ctx.assuntos[k] = { erro: 'sem dados' }; } });
+    try{ if(ctx.assuntos.planejamento) ctx.assuntos.planejamento = MT32A.filtraPlanejamento(ctx.assuntos.planejamento, ok); }catch(e){ delete ctx.assuntos.planejamento; }   // RC 36.32: sono, cargas e corrida só com o assunto ligado
     if(cartao) ctx.cartao = { titulo: String(cartao.titulo || ''), texto: String(cartao.texto || ''), porque: (cartao.porque || []).slice(0, 8).map(String) };
     return ctx;
   };
@@ -59150,7 +59411,7 @@ if(typeof window !== 'undefined') (function(){
   function montarSemana(p, quem){
     const L = lift(), R = runMod(), C = state.planosCardio || {};
     const mud = {}, faltas = [], avisos = [], notas = [], secoes = [];
-    let nota = null; try{ const r = window.mt36Recuperacao && window.mt36Recuperacao(); if(r && r.temDados && r.confianca !== 'baixa') nota = r.nota; }catch(e){}
+    let nota = null; try{ const r = window.mt36Recuperacao && window.mt36Recuperacao(); if(r && r.temDados && !r.soMusculos && r.confianca !== 'baixa') nota = r.nota; }catch(e){}
     const diasOuQtd = (v, padrao) => { const d = MTPlan.dias(v.dias); return d === null && +v.vezes >= 1 ? padrao(Math.round(+v.vezes)) : d; };
     // ---- musculação ----
     let lNovo = null;
@@ -59543,10 +59804,14 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
   if(typeof window === 'undefined' || typeof document === 'undefined' || !document.body) return;
   const $id = i => document.getElementById(i);
   const MUNDO = { zepp:'noite', ardosia:'entardecer', areia:'dia', natal:'natal', anonovo:'anonovo' };
-  const TELAS_CALMAS = new Set(['scr-sessions', 'scr-challenges', 'scr-perf', 'scr-history', 'scr-plan', 'scr-library', 'scr-auth']);
+  const TELAS_CALMAS = new Set(['scr-plan', 'scr-library', 'scr-auth'])   /* RC 36.32: Treinos, Desafios, Progresso e Perfil têm topo próprio */;
 
   // ---------- decisões (testadas em Node) ----------
-  function epoca(d){ d = d || new Date(); const m = d.getMonth() + 1; return m === 6 || m === 7 ? 'junina' : null; }
+  // RC 36.32: temporadas o ano todo, pelo calendário do Brasil. Carnaval e Páscoa são móveis (contados a partir do domingo de Páscoa).
+  function pascoa(Y){ const a = Y % 19, b = Math.floor(Y/100), c = Y % 100, d = b >> 2, e = b % 4, g = Math.floor((8*b + 13)/25), h = (19*a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 19*l)/433), n = Math.floor((h + l - 7*m + 90)/25); return new Date(Y, n - 1, (h + l - 7*m + 33*n + 19) % 32); }
+  function epoca(d){ d = d || new Date(); const m = d.getMonth() + 1, q = m*100 + d.getDate(), dif = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - pascoa(d.getFullYear()))/864e5);
+    if(dif >= -51 && dif <= -46) return 'carnaval'; if(dif >= -7 && dif <= 0) return 'pascoa';
+    if(m === 6 || m === 7) return 'junina'; if(q >= 801 && q <= 921) return 'ipe'; if(q >= 922 && q <= 1231) return 'primavera'; if(q >= 321 && q <= 531) return 'outono'; return 'verao'; }
   function decide(o){
     const mundo = MUNDO[o.tema] || 'noite', c = o.clima || null, noite = o.hora === 'noite';
     const agua = c === 'chuva' || c === 'tempestade' || c === 'garoa';
@@ -59556,11 +59821,11 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
       raio: c === 'tempestade',
       fogos: (mundo === 'anonovo' || o.data === 'anonovo') && noite && !agua,
       varal: ep === 'junina', brasas: ep === 'junina' && !agua,
-      confete: o.data === 'aniversario' };
+      confete: o.data === 'aniversario' || ep === 'carnaval' };
     r.k = [r.mundo, r.hora, r.clima, r.epoca, r.data].join('-');
     return r;
   }
-  window.MT3615C = { decide, epoca };
+  window.MT3615C = { decide, epoca, pascoa };
 
   // ---------- estrutura ----------
   const cena = document.createElement('div'); cena.id = 'mt-cena'; cena.setAttribute('aria-hidden', 'true'); cena.hidden = true;
@@ -59657,7 +59922,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   window.mt3615Cena = { atualiza, estado:() => E, nivel, placa:nomePlaca, modesta:n => PLACA_MODESTA.test(n), rebaixa, corda, anda:() => !cena.classList.contains('espera') && cena.classList.contains('anda'), leve, julga, movimento(v){ if(v === undefined) return escolha(); try{ v === 'auto' ? localStorage.removeItem('mt_cena_mov') : localStorage.setItem('mt_cena_mov', v); ['mt_cena_29', 'mt_cena_27', 'mt_cena_nivel'].forEach(k => localStorage.removeItem(k)); }catch(e){} kVisto = ''; atualiza(); } };
   // o topo mudou de tamanho (frase do dia, clima, letra do aparelho): a paisagem acompanha
   try{ let hAnt = 0; const g = $id('home-greet-row'); if(g && window.ResizeObserver) new ResizeObserver(() => { const h = g.offsetHeight; if(!h || h === hAnt) return; hAnt = h; if(cena.dataset.modo === 'home' && !cena.hidden){ if(window.mtValeCena) window.mtValeCena('mede'); } }).observe(g); }catch(e){}
-  try{ [...document.querySelectorAll('.screen')].forEach(s => new MutationObserver(atualiza).observe(s, { attributes:true, attributeFilter:['class'] })); }catch(e){}
+  try{ const ob = new MutationObserver(atualiza); [...document.querySelectorAll('.screen')].forEach(s => ob.observe(s, { attributes:true, attributeFilter:['class'] })); }catch(e){}
   try{ new MutationObserver(atualiza).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] }); }catch(e){}
   try{ const mb = $id('modal-back'); if(mb) new MutationObserver(pausa).observe(mb, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ const hh = $id('home-hero'); if(hh) new MutationObserver(atualiza).observe(hh, { attributes:true, attributeFilter:['class'] }); }catch(e){}
@@ -59800,8 +60065,8 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   try{
     const ro = new ResizeObserver(agenda), vistos = new WeakSet();
     const liga = () => { document.querySelectorAll('.wrap.dk-grade > *').forEach(e => { if(!vistos.has(e)){ vistos.add(e); ro.observe(e); } }); agenda(); };
-    document.querySelectorAll('.screen .wrap').forEach(w => new MutationObserver(liga).observe(w, { childList:true, attributes:true, attributeFilter:['class'] }));
-    document.querySelectorAll('.screen').forEach(s => new MutationObserver(liga).observe(s, { attributes:true, attributeFilter:['class'] }));
+    const ob = new MutationObserver(liga); document.querySelectorAll('.screen .wrap').forEach(w => ob.observe(w, { childList:true, attributes:true, attributeFilter:['class'] }));
+    document.querySelectorAll('.screen').forEach(s => ob.observe(s, { attributes:true, attributeFilter:['class'] }));
     addEventListener('resize', liga); liga();
   }catch(e){}
 
@@ -59860,7 +60125,7 @@ html.tema-claro .mp-perigo{color:#fff}
   if(mb.classList.contains('on')) arruma();
 })();
 // RC 36.17 — gerado por fonte/arte/exercicios.py (não editar à mão). Imagens: RepDB (repdb.co), uso no app com crédito.
-window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak"]],"supino-inclinado-com-barra":[["incline-bench-press-start","incline-bench-press-peak"]],"supino-na-maquina-hammer":[["chest-press-machine-start","chest-press-machine-peak"]],"crucifixo-no-voador-peck-deck":[["pec-deck-start","pec-deck-peak"]],"crossover-no-cabo-alto":[["cable-fly-start","cable-fly-peak"]],"supino-reto-com-halteres":[["db-bench-press-start","db-bench-press-peak"]],"supino-inclinado-com-halteres":[["incline-db-press-start","incline-db-press-peak"]],"crucifixo-com-halteres":[["db-fly-start","db-fly-peak"]],"flexao-de-braco":[["push-up-start","push-up-peak"]],"flexao-inclinada-pes-elevados":[["decline-push-up-start","decline-push-up-peak"]],"flexao-com-maos-elevadas":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"flexao-arqueiro":[["archer-push-ups-start","archer-push-ups-peak"]],"puxada-frontal-no-pulley":[["lat-pulldown-start","lat-pulldown-peak"]],"puxada-com-triangulo":[["v-bar-lat-pulldown-start","v-bar-lat-pulldown-peak"]],"remada-baixa-no-cabo":[["seated-cable-row-start","seated-cable-row-peak"]],"remada-cavalinho-t-bar":[["t-bar-row-start","t-bar-row-peak"]],"remada-na-maquina-hammer":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"puxada-aberta-pulldown":[["lat-pulldown-start","lat-pulldown-peak"]],"barra-fixa-pegada-neutra":[["neutral-grip-pull-ups-start","neutral-grip-pull-ups-peak"]],"pullover-na-polia":[["straight-arm-pulldown-start","straight-arm-pulldown-peak"]],"levantamento-terra":[["deadlift-start","deadlift-peak"]],"remada-curvada-com-barra":[["barbell-row-start","barbell-row-peak"]],"remada-unilateral-com-haltere":[["single-arm-db-row-start","single-arm-db-row-peak"]],"barra-fixa":[["pull-up-start","pull-up-peak"]],"remada-invertida-mesa-barra-baixa":[["inverted-row-start","inverted-row-peak"]],"superman":[["superman-start","superman-peak"]],"desenvolvimento-com-barra":[["ohp-start","ohp-peak"]],"desenvolvimento-na-maquina":[["machine-shoulder-press-start","machine-shoulder-press-peak"]],"elevacao-lateral-na-polia":[["cable-lateral-raise-start","cable-lateral-raise-peak"]],"elevacao-lateral-na-maquina":[["plate-loaded-lateral-raise-start","plate-loaded-lateral-raise-peak"]],"face-pull-no-cabo":[["face-pull-start","face-pull-peak"]],"desenvolvimento-com-halteres":[["seated-db-press-start","seated-db-press-peak"]],"desenvolvimento-arnold":[["arnold-press-start","arnold-press-peak"]],"elevacao-lateral-com-halteres":[["lateral-raise-start","lateral-raise-peak"]],"elevacao-posterior-curvado":[["dumbbell-reverse-fly-start","dumbbell-reverse-fly-peak"]],"pike-push-up":[["pike-push-ups-start","pike-push-ups-peak"]],"rosca-direta-com-barra":[["barbell-curl-start","barbell-curl-peak"]],"rosca-scott-no-banco":[["preacher-curl-start","preacher-curl-peak"]],"rosca-no-cabo":[["cable-curl-start","cable-curl-peak"]],"rosca-scott-na-maquina":[["machine-preacher-curl-start","machine-preacher-curl-peak"]],"rosca-spider-banco-inclinado":[["spider-curl-start","spider-curl-peak"]],"rosca-alternada-com-halteres":[["bicep-curl-start","bicep-curl-peak"],"Alterne: um braço de cada vez."],"rosca-martelo-com-halteres":[["hammer-curl-start","hammer-curl-peak"]],"rosca-concentrada":[["concentration-curl-start","concentration-curl-peak"]],"chin-up-barra-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"triceps-na-polia-com-barra":[["v-bar-tricep-pushdown-start","v-bar-tricep-pushdown-peak"],"A imagem mostra a barra em V. Com a barra reta o movimento é o mesmo."],"triceps-corda-no-cabo":[["tricep-pushdown-start","tricep-pushdown-peak"]],"triceps-testa-barra-ez":[["ez-bar-lying-tricep-extension-start","ez-bar-lying-tricep-extension-peak"]],"triceps-na-maquina-mergulho":[["seated-dip-machine-start","seated-dip-machine-peak"]],"supino-pegada-fechada":[["close-grip-bench-press-start","close-grip-bench-press-peak"]],"extensao-de-triceps-acima-da-cabeca-polia":[["cable-overhead-tricep-extension-start","cable-overhead-tricep-extension-peak"]],"triceps-frances-com-halteres":[["seated-dumbbell-tricep-extension-start","seated-dumbbell-tricep-extension-peak"]],"triceps-coice-com-haltere":[["tricep-kickback-start","tricep-kickback-peak"]],"mergulho-no-banco":[["bench-dips-start","bench-dips-peak"]],"mergulho-nas-paralelas":[["dips-start","dips-peak"]],"agachamento-livre-com-barra":[["squat-start","squat-peak"]],"agachamento-no-smith":[["smith-machine-squat-start","smith-machine-squat-peak"]],"leg-press-45":[["leg-press-start","leg-press-peak"]],"hack-machine":[["hack-squat-start","hack-squat-peak"]],"cadeira-extensora":[["leg-extension-start","leg-extension-peak"]],"mesa-flexora":[["leg-curl-start","leg-curl-peak"]],"cadeira-adutora":[["hip-adduction-start","hip-adduction-peak"]],"cadeira-abdutora":[["hip-abduction-start","hip-abduction-peak"]],"cadeira-flexora-sentada":[["seated-leg-curl-start","seated-leg-curl-peak"]],"agachamento-bulgaro-no-smith":[["smith-machine-bulgarian-split-start","smith-machine-bulgarian-split-peak"]],"nordic-curl":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"]],"agachamento-bulgaro":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"afundo-com-halteres":[["db-lunge-start","db-lunge-peak"]],"stiff-com-halteres":[["dumbbell-romanian-deadlift-start","dumbbell-romanian-deadlift-peak"]],"agachamento-goblet":[["db-goblet-squat-start","db-goblet-squat-peak"]],"agachamento-livre-peso-corporal":[["bodyweight-squat-start","bodyweight-squat-peak"]],"afundo-alternado":[["lunge-start","lunge-peak"]],"agachamento-sumo":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso nas mãos."],"step-up-no-banco":[["step-ups-start","step-ups-peak"]],"stiff-unilateral-peso-corporal":[["single-leg-rdl-hold-main"],"Posição de baixo. Depois volte a ficar em pé."],"cadeira-contra-parede-isometrico":[["wall-sit-main"]],"agachamento-jump":[["jump-squat-start","jump-squat-peak"]],"elevacao-pelvica-hip-thrust":[["hip-thrust-start","hip-thrust-peak"]],"coice-na-polia-gluteo-no-cabo":[["cable-kickback-start","cable-kickback-peak"]],"ponte-de-gluteo":[["glute-bridge-start","glute-bridge-peak"]],"ponte-com-uma-perna":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"coice-de-cachorro-4-apoios":[["glute-kickback-start","glute-kickback-peak"]],"concha-clam-shell":[["clamshells-start","clamshells-peak"]],"abducao-lateral-de-perna":[["side-lying-hip-abduction-start","side-lying-hip-abduction-peak"]],"panturrilha-em-pe-na-maquina":[["machine-calf-raise-start","machine-calf-raise-peak"]],"panturrilha-sentada":[["seated-calf-raise-start","seated-calf-raise-peak"]],"panturrilha-donkey":[["donkey-calf-raise-start","donkey-calf-raise-peak"],"Versão com as mãos no chão. Com apoio ou máquina o movimento é o mesmo."],"panturrilha-em-pe-peso-corporal":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"panturrilha-unilateral-em-degrau":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"encolhimento-com-barra":[["shrug-start","shrug-peak"]],"encolhimento-com-halteres":[["db-shrug-start","db-shrug-peak"]],"prancha-plank":[["plank-main"]],"prancha-lateral":[["side-plank-main"]],"abdominal-crunch":[["crunches-start","crunches-peak"]],"abdominal-bicicleta":[["bicycle-crunch-start","bicycle-crunch-peak"]],"elevacao-de-pernas":[["lying-leg-raise-start","lying-leg-raise-peak"]],"russian-twist":[["russian-twist-start","russian-twist-peak"]],"dead-bug":[["dead-bug-start","dead-bug-peak"]],"pallof-press-anti-rotacao":[["cable-pallof-press-start","cable-pallof-press-peak"]],"hollow-hold":[["hollow-body-hold-main"]],"farmer-walk-caminhada-carregada":[["dumbbell-farmers-walk-main"]],"mountain-climber":[["mountain-climbers-start","mountain-climbers-peak"]],"flexao-na-parede":[["wall-push-ups-start","wall-push-ups-peak"]],"flexao-com-joelhos":[["knee-push-ups-start","knee-push-ups-peak"]],"flexao-fechada":[["close-grip-push-ups-start","close-grip-push-ups-peak"]],"dips-nas-argolas":[["ring-dips-start","ring-dips-peak"]],"pendurar-na-barra":[["dead-hang-main"]],"retracao-escapular-na-barra":[["scapular-pull-ups-start","scapular-pull-ups-peak"]],"barra-negativa":[["negative-pull-ups-start","negative-pull-ups-peak"]],"barra-com-elastico":[["band-assisted-pull-ups-start","band-assisted-pull-ups-peak"]],"barra-arqueiro":[["archer-pull-ups-start","archer-pull-ups-peak"]],"remada-com-elastico":[["banded-standing-row-start","banded-standing-row-peak"]],"afundo-estatico":[["split-squat-start","split-squat-peak"]],"agachamento-unilateral-no-banco":[["single-leg-box-squat-start","single-leg-box-squat-peak"]],"pistol-squat":[["pistol-squat-start","pistol-squat-peak"]],"shrimp-squat":[["shrimp-squat-start","shrimp-squat-peak"]],"elevacao-pelvica-unilateral-com-ombros-no-banco":[["single-leg-hip-thrust-start","single-leg-hip-thrust-peak"]],"dragon-flag":[["dragon-flag-start","dragon-flag-peak"]],"hanging-knee-raises":[["hanging-knee-raise-start","hanging-knee-raise-peak"]],"hanging-leg-raises":[["hanging-leg-raise-start","hanging-l-sit-main"]],"toes-to-bar":[["hanging-pike-start","hanging-pike-peak"]],"l-sit":[["l-sit-main"]],"handstand-livre":[["handstand-hold-main"]],"muscle-up":[["muscle-ups-start","muscle-ups-peak"]],"front-lever":[["front-lever-main"]],"back-lever":[["back-lever-main"]],"planche-lean":[["planche-lean-floor-main"]],"human-flag":[["human-flag-main"]],"remada-articulada-sentada":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"elevacao-lateral-com-garrafas":[["lateral-raise-start","lateral-raise-peak"],"Use as garrafas no lugar dos halteres."],"elevacao-frontal-com-garrafas":[["dumbbell-front-raise-start","dumbbell-front-raise-peak"],"Use as garrafas no lugar dos halteres."],"rosca-martelo-com-garrafas":[["hammer-curl-start","hammer-curl-peak"],"Use as garrafas no lugar dos halteres."],"triceps-testa-com-garrafa":[["db-skull-crusher-start","db-skull-crusher-peak"],"Use a garrafa no lugar dos halteres. Pode ser deitado no chão."],"flexao-fechada-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"agachamento-sumo-com-pausa":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso. Pare embaixo antes de subir."],"cadeira-abdutora-foco-gluteo":[["hip-abduction-start","hip-abduction-peak"]],"flexao-inclinada":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-tradicional":[["push-up-start","push-up-peak"]],"flexao-declinada":[["decline-push-up-start","decline-push-up-peak"]],"dips-negativo-nas-paralelas":[["dips-start","dips-peak"],"Só a descida, bem lenta. Suba com a ajuda dos pés."],"dips-nas-paralelas":[["dips-start","dips-peak"]],"handstand-push-up-livre":[["handstand-push-ups-start","handstand-push-ups-peak"],"A imagem usa barras de apoio. No chão o movimento é o mesmo."],"barra-fixa-pronada":[["pull-up-start","pull-up-peak"]],"chin-up-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"australian-pull-up-remada-invertida":[["inverted-row-start","inverted-row-peak"]],"agachamento-livre":[["bodyweight-squat-start","bodyweight-squat-peak"]],"agachamento-pausado":[["bodyweight-squat-start","bodyweight-squat-peak"],"Pare embaixo antes de subir."],"agachamento-com-salto":[["jump-squat-start","jump-squat-peak"]],"avanco-alternado":[["lunge-start","lunge-peak"]],"bulgarian-split-squat":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"ponte-de-gluteos":[["glute-bridge-start","glute-bridge-peak"]],"elevacao-pelvica-unilateral":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"nordic-curl-negativo":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"],"Só a descida, bem lenta. Volte com a ajuda das mãos."],"elevacao-de-panturrilha":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"elevacao-de-panturrilha-unilateral":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"]],"panturrilha-unilateral-no-degrau-com-pausa":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"prancha":[["plank-main"]],"hollow-body-hold":[["hollow-body-hold-main"]],"dragon-flag-negativo":[["dragon-flag-peak","dragon-flag-start"],"Só a descida, bem lenta."],"arch-hold-superman":[["superman-peak"]],"elevacao-de-pernas-deitado":[["lying-leg-raise-start","lying-leg-raise-peak"]]};
+window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak"]],"supino-inclinado-com-barra":[["incline-bench-press-start","incline-bench-press-peak"]],"supino-na-maquina-hammer":[["chest-press-machine-start","chest-press-machine-peak"],"Comece com os pegadores perto do peito, mais atrás que no desenho."],"crucifixo-no-voador-peck-deck":[["pec-deck-start","pec-deck-peak"]],"crossover-no-cabo-alto":[["cable-fly-start","cable-fly-peak"]],"supino-reto-com-halteres":[["db-bench-press-start","db-bench-press-peak"]],"supino-inclinado-com-halteres":[["incline-db-press-start","incline-db-press-peak"]],"crucifixo-com-halteres":[["db-fly-start","db-fly-peak"]],"flexao-de-braco":[["push-up-start","push-up-peak"]],"flexao-inclinada-pes-elevados":[["decline-push-up-start","decline-push-up-peak"]],"flexao-com-maos-elevadas":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"flexao-arqueiro":[["archer-push-ups-start","archer-push-ups-peak"]],"puxada-frontal-no-pulley":[["lat-pulldown-start","lat-pulldown-peak"]],"puxada-com-triangulo":[["v-bar-lat-pulldown-start","v-bar-lat-pulldown-peak"]],"remada-baixa-no-cabo":[["seated-cable-row-start","seated-cable-row-peak"]],"remada-cavalinho-t-bar":[["t-bar-row-start","t-bar-row-peak"]],"remada-na-maquina-hammer":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"puxada-aberta-pulldown":[["lat-pulldown-start","lat-pulldown-peak"]],"barra-fixa-pegada-neutra":[["neutral-grip-pull-ups-start","neutral-grip-pull-ups-peak"]],"pullover-na-polia":[["straight-arm-pulldown-start","straight-arm-pulldown-peak"]],"levantamento-terra":[["deadlift-start","deadlift-peak"]],"remada-curvada-com-barra":[["barbell-row-start","barbell-row-peak"]],"remada-unilateral-com-haltere":[["single-arm-db-row-start","single-arm-db-row-peak"]],"barra-fixa":[["pull-up-start","pull-up-peak"]],"remada-invertida-mesa-barra-baixa":[["inverted-row-start","inverted-row-peak"],"Faça com a barra mais baixa que a do desenho: o corpo fica quase deitado."],"superman":[["superman-start","superman-peak"]],"desenvolvimento-com-barra":[["ohp-start","ohp-peak"]],"desenvolvimento-na-maquina":[["machine-shoulder-press-start","machine-shoulder-press-peak"]],"elevacao-lateral-na-polia":[["cable-lateral-raise-start","cable-lateral-raise-peak"]],"elevacao-lateral-na-maquina":[["plate-loaded-lateral-raise-start","plate-loaded-lateral-raise-peak"]],"face-pull-no-cabo":[["face-pull-start","face-pull-peak"]],"desenvolvimento-com-halteres":[["seated-db-press-start","seated-db-press-peak"]],"desenvolvimento-arnold":[["arnold-press-start","arnold-press-peak"]],"elevacao-lateral-com-halteres":[["lateral-raise-start","lateral-raise-peak"]],"elevacao-posterior-curvado":[["dumbbell-reverse-fly-start","dumbbell-reverse-fly-peak"]],"pike-push-up":[["pike-push-ups-start","pike-push-ups-peak"]],"rosca-direta-com-barra":[["barbell-curl-start","barbell-curl-peak"]],"rosca-scott-no-banco":[["preacher-curl-start","preacher-curl-peak"]],"rosca-no-cabo":[["cable-curl-start","cable-curl-peak"]],"rosca-scott-na-maquina":[["machine-preacher-curl-start","machine-preacher-curl-peak"]],"rosca-spider-banco-inclinado":[["spider-curl-start","spider-curl-peak"]],"rosca-alternada-com-halteres":[["bicep-curl-start","bicep-curl-peak"],"Alterne: um braço de cada vez."],"rosca-martelo-com-halteres":[["hammer-curl-start","hammer-curl-peak"]],"rosca-concentrada":[["concentration-curl-start","concentration-curl-peak"]],"chin-up-barra-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"triceps-na-polia-com-barra":[["v-bar-tricep-pushdown-start","v-bar-tricep-pushdown-peak"],"A imagem mostra a barra em V. Com a barra reta o movimento é o mesmo."],"triceps-corda-no-cabo":[["tricep-pushdown-start","tricep-pushdown-peak"]],"triceps-testa-barra-ez":[["ez-bar-lying-tricep-extension-start","ez-bar-lying-tricep-extension-peak"]],"triceps-na-maquina-mergulho":[["seated-dip-machine-start","seated-dip-machine-peak"]],"supino-pegada-fechada":[["close-grip-bench-press-start","close-grip-bench-press-peak"]],"extensao-de-triceps-acima-da-cabeca-polia":[["cable-overhead-tricep-extension-start","cable-overhead-tricep-extension-peak"]],"triceps-frances-com-halteres":[["seated-dumbbell-tricep-extension-start","seated-dumbbell-tricep-extension-peak"]],"triceps-coice-com-haltere":[["tricep-kickback-start","tricep-kickback-peak"]],"mergulho-no-banco":[["bench-dips-start","bench-dips-peak"]],"mergulho-nas-paralelas":[["dips-start","dips-peak"]],"agachamento-livre-com-barra":[["squat-start","squat-peak"]],"agachamento-no-smith":[["smith-machine-squat-start","smith-machine-squat-peak"]],"leg-press-45":[["leg-press-start","leg-press-peak"]],"hack-machine":[["hack-squat-start","hack-squat-peak"]],"cadeira-extensora":[["leg-extension-start","leg-extension-peak"]],"mesa-flexora":[["leg-curl-start","leg-curl-peak"]],"cadeira-adutora":[["hip-adduction-start","hip-adduction-peak"]],"cadeira-abdutora":[["hip-abduction-start","hip-abduction-peak"]],"cadeira-flexora-sentada":[["seated-leg-curl-start","seated-leg-curl-peak"]],"agachamento-bulgaro-no-smith":[["smith-machine-bulgarian-split-start","smith-machine-bulgarian-split-peak"]],"nordic-curl":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"]],"agachamento-bulgaro":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"afundo-com-halteres":[["db-lunge-start","db-lunge-peak"]],"stiff-com-halteres":[["dumbbell-romanian-deadlift-start","dumbbell-romanian-deadlift-peak"]],"agachamento-goblet":[["db-goblet-squat-start","db-goblet-squat-peak"]],"agachamento-livre-peso-corporal":[["bodyweight-squat-start","bodyweight-squat-peak"]],"afundo-alternado":[["lunge-start","lunge-peak"]],"agachamento-sumo":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso nas mãos."],"step-up-no-banco":[["step-ups-start","step-ups-peak"],"Termine em pé em cima do banco."],"stiff-unilateral-peso-corporal":[["single-leg-rdl-hold-main"],"Posição de baixo. Depois volte a ficar em pé."],"cadeira-contra-parede-isometrico":[["wall-sit-main"]],"agachamento-jump":[["jump-squat-start","jump-squat-peak"]],"elevacao-pelvica-hip-thrust":[["hip-thrust-start","hip-thrust-peak"]],"coice-na-polia-gluteo-no-cabo":[["cable-kickback-start","cable-kickback-peak"]],"ponte-de-gluteo":[["glute-bridge-start","glute-bridge-peak"]],"ponte-com-uma-perna":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"coice-de-cachorro-4-apoios":[["glute-kickback-start","glute-kickback-peak"]],"concha-clam-shell":[["clamshells-start","clamshells-peak"]],"abducao-lateral-de-perna":[["side-lying-hip-abduction-start","side-lying-hip-abduction-peak"]],"panturrilha-em-pe-na-maquina":[["machine-calf-raise-start","machine-calf-raise-peak"]],"panturrilha-sentada":[["seated-calf-raise-start","seated-calf-raise-peak"]],"panturrilha-donkey":[["donkey-calf-raise-start","donkey-calf-raise-peak"],"Versão com as mãos no chão. Com apoio ou máquina o movimento é o mesmo."],"panturrilha-em-pe-peso-corporal":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"panturrilha-unilateral-em-degrau":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"encolhimento-com-barra":[["shrug-start","shrug-peak"]],"encolhimento-com-halteres":[["db-shrug-start","db-shrug-peak"]],"prancha-plank":[["plank-main"]],"prancha-lateral":[["side-plank-main"],"O desenho mostra o apoio na mão, que é mais difícil. Faça com o antebraço no chão."],"abdominal-crunch":[["crunches-start","crunches-peak"]],"abdominal-bicicleta":[["bicycle-crunch-start","bicycle-crunch-peak"]],"elevacao-de-pernas":[["lying-leg-raise-start","lying-leg-raise-peak"]],"russian-twist":[["russian-twist-start","russian-twist-peak"]],"dead-bug":[["dead-bug-start","dead-bug-peak"]],"pallof-press-anti-rotacao":[["cable-pallof-press-start"],"Posição inicial. Daqui, empurre o pegador para a frente até esticar os braços, sem girar o tronco."],"hollow-hold":[["hollow-body-hold-main"]],"farmer-walk-caminhada-carregada":[["dumbbell-farmers-walk-main"]],"mountain-climber":[["mountain-climbers-start","mountain-climbers-peak"]],"flexao-na-parede":[["wall-push-ups-start","wall-push-ups-peak"],"A parede não aparece no desenho: as mãos ficam apoiadas nela."],"flexao-com-joelhos":[["knee-push-ups-start","knee-push-ups-peak"]],"flexao-fechada":[["close-grip-push-ups-start","close-grip-push-ups-peak"]],"dips-nas-argolas":[["ring-dips-start","ring-dips-peak"],"Desça até os cotovelos chegarem perto de 90°."],"pendurar-na-barra":[["dead-hang-main"]],"retracao-escapular-na-barra":[["scapular-pull-ups-start","scapular-pull-ups-peak"]],"barra-negativa":[["negative-pull-ups-start","negative-pull-ups-peak"]],"barra-com-elastico":[["band-assisted-pull-ups-start","band-assisted-pull-ups-peak"]],"barra-arqueiro":[["archer-pull-ups-start","archer-pull-ups-peak"]],"remada-com-elastico":[["banded-standing-row-start","banded-standing-row-peak"]],"afundo-estatico":[["split-squat-start","split-squat-peak"]],"agachamento-unilateral-no-banco":[["single-leg-box-squat-start","single-leg-box-squat-peak"]],"pistol-squat":[["pistol-squat-start","pistol-squat-peak"]],"shrimp-squat":[["shrimp-squat-start","shrimp-squat-peak"]],"elevacao-pelvica-unilateral-com-ombros-no-banco":[["single-leg-hip-thrust-start","single-leg-hip-thrust-peak"]],"dragon-flag":[["dragon-flag-start","dragon-flag-peak"]],"hanging-knee-raises":[["hanging-knee-raise-start","hanging-knee-raise-peak"]],"hanging-leg-raises":[["hanging-leg-raise-start","hanging-l-sit-main"]],"toes-to-bar":[["hanging-pike-start","hanging-pike-peak"]],"l-sit":[["l-sit-main"]],"handstand-livre":[["handstand-hold-main"]],"muscle-up":[["muscle-ups-start","muscle-ups-peak"]],"front-lever":[["front-lever-main"]],"back-lever":[["back-lever-main"]],"planche-lean":[["planche-lean-floor-main"]],"human-flag":[["human-flag-main"]],"remada-articulada-sentada":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"elevacao-lateral-com-garrafas":[["lateral-raise-start","lateral-raise-peak"],"Use as garrafas no lugar dos halteres."],"elevacao-frontal-com-garrafas":[["dumbbell-front-raise-start","dumbbell-front-raise-peak"],"Use as garrafas no lugar dos halteres."],"rosca-martelo-com-garrafas":[["hammer-curl-start","hammer-curl-peak"],"Use as garrafas no lugar dos halteres."],"triceps-testa-com-garrafa":[["db-skull-crusher-start","db-skull-crusher-peak"],"Use a garrafa no lugar dos halteres. Pode ser deitado no chão."],"flexao-fechada-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"agachamento-sumo-com-pausa":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso. Pare embaixo antes de subir."],"cadeira-abdutora-foco-gluteo":[["hip-abduction-start","hip-abduction-peak"]],"flexao-inclinada":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-tradicional":[["push-up-start","push-up-peak"]],"flexao-declinada":[["decline-push-up-start","decline-push-up-peak"]],"dips-negativo-nas-paralelas":[["dips-start","dips-peak"],"Só a descida, bem lenta. Suba com a ajuda dos pés."],"dips-nas-paralelas":[["dips-start","dips-peak"]],"handstand-push-up-livre":[["handstand-push-ups-start","handstand-push-ups-peak"],"A imagem usa barras de apoio. No chão o movimento é o mesmo."],"barra-fixa-pronada":[["pull-up-start","pull-up-peak"]],"chin-up-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"australian-pull-up-remada-invertida":[["inverted-row-start","inverted-row-peak"],"Faça com a barra na altura da cintura, mais baixa que a do desenho."],"agachamento-livre":[["bodyweight-squat-start","bodyweight-squat-peak"]],"agachamento-pausado":[["bodyweight-squat-start","bodyweight-squat-peak"],"Pare embaixo antes de subir."],"agachamento-com-salto":[["jump-squat-start","jump-squat-peak"]],"avanco-alternado":[["lunge-start","lunge-peak"]],"bulgarian-split-squat":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"ponte-de-gluteos":[["glute-bridge-start","glute-bridge-peak"]],"elevacao-pelvica-unilateral":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"nordic-curl-negativo":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"],"Só a descida, bem lenta. Volte com a ajuda das mãos."],"elevacao-de-panturrilha":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"elevacao-de-panturrilha-unilateral":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"]],"panturrilha-unilateral-no-degrau-com-pausa":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"prancha":[["plank-main"]],"hollow-body-hold":[["hollow-body-hold-main"]],"dragon-flag-negativo":[["dragon-flag-peak","dragon-flag-start"],"Só a descida, bem lenta."],"arch-hold-superman":[["superman-peak"]],"elevacao-de-pernas-deitado":[["lying-leg-raise-start","lying-leg-raise-peak"]],"pullover-com-halter":[["db-pullover-start","db-pullover-peak"]],"pistol-squat-assistido":[["trx-pistol-squat-start","trx-pistol-squat-peak"],"No desenho, com fitas. Uma barra ou o batente da porta também servem de apoio."],"remada-invertida-alta":[["inverted-row-start","inverted-row-peak"]]};
 // RC 36.17 — medalhas novas (metal, esmalte e relevo) e imagens dos exercícios.
 // As imagens ficam em medalhas/ e exercicios/ e são geradas por fonte/arte/. Nada muda nos critérios das conquistas.
 (function(){
@@ -59871,7 +60136,8 @@ window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak
   // RC 36.18 (autorizado): marcos maiores sobem de nível. O XP da conquista acompanha o nível.
   const NIVEL = {"streak_30": "rara", "lift_100": "rara", "run_21k_run": "rara", "run_42k_run": "especial"}, nivelAntes = window.medalNivel;
   window.medalNivel = function(t){ return (t && NIVEL[t.id]) || nivelAntes.apply(this, arguments); };
-  const svgMed = (arq, dentro) => `<svg viewBox="0 0 48 48" class="tb-med" data-med="${arq}" aria-hidden="true"><image href="./medalhas/${arq}.webp" width="48" height="48"/>${dentro || ''}</svg>`;
+  const cam = a => './medalhas/' + (IDS.has(a) ? 'r/' : '') + a + '.webp';   // RC 36.32: bordas novas em medalhas/r/ (nome novo: quem já tem as antigas guardadas recebe as novas)
+  const svgMed = (arq, dentro) => `<svg viewBox="0 0 48 48" class="tb-med" data-med="${arq}" aria-hidden="true"><image href="${cam(arq)}" width="48" height="48"/>${dentro || ''}</svg>`;
   window.medalSvg = function(simbolo, rotulo, extra, nivel){
     const nv = nivel || 'comum', r = rotulo == null ? '' : String(rotulo);
     const porChave = CHAVE[simbolo + '|' + r + '|' + nv]; if(porChave) return svgMed(porChave);
@@ -59879,7 +60145,7 @@ window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak
     if(!r && SOLTAS.has(simbolo)) return svgMed('s-' + simbolo);
     // símbolo sem arte própria: base do mesmo metal com o símbolo por cima
     const g = TROPHY_GLYPH[simbolo] || TROPHY_GLYPH.medal, e = r ? .84 : 1.02;
-    return svgMed('base-' + nv, `<g class="tb-sobre" transform="translate(${(24-12*e).toFixed(2)} ${(r ? 9 : 24-12*e).toFixed(2)}) scale(${e})">${g}</g>${r ? `<g class="tb-ano"><rect x="13.5" y="31" width="21" height="10" rx="4"/><text x="24" y="38.4">${esc(r)}</text></g>` : ''}`);
+    return svgMed('base-' + ({ comum:'comum', rara:'rara' }[nv] || (nv === 'incomum' ? 'comum' : 'especial')), `<g class="tb-sobre" transform="translate(${(24-12*e).toFixed(2)} ${(r ? 9 : 24-12*e).toFixed(2)}) scale(${e})">${g}</g>${r ? `<g class="tb-ano"><rect x="13.5" y="31" width="21" height="10" rx="4"/><text x="24" y="38.4">${esc(r)}</text></g>` : ''}`);
   };
   const icoAntes = window.trophyIco;
   window.trophyIco = function(t, dim){
@@ -59901,7 +60167,7 @@ window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak
           const s2 = new Image(); s2.onerror = () => res(im); s2.onload = () => { g.drawImage(s2, 0, 0, 480, 480); const f = new Image(); f.onload = () => res(f); f.onerror = () => res(im); f.src = c.toDataURL('image/png'); };
           s2.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="480" height="480"><style>${CSS_MED}</style>${corpo}</svg>`);
         }catch(e){ res(im); } };
-      im.src = './medalhas/' + m[1] + '.webp'; });
+      im.src = cam(m[1]); });
   };
   const CSS_MED = '.tb-ano rect{fill:#0c1a2b;stroke:#f0c869;stroke-width:.8}.tb-ano text{fill:#fff;font-size:6.6px;font-weight:800;text-anchor:middle;font-family:Archivo,Arial,sans-serif}'
     + '.tb-sobre{fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.tb-sobre .tg-t{fill:#fff;stroke:none}';
@@ -59962,7 +60228,8 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
   // as outras medalhas. Continua de onde parou. Com a economia de dados do aparelho ligada, sozinho baixa só o plano e as medalhas dele.
   function essenciais(){
       const u = new Set(); ((((state.modules || {}).lift || {}).plan || {}).workouts || []).forEach(w => (w.exercises || []).forEach(e => { const x = achar(e.name, e.id); if(x) x.fotos.forEach(f => u.add(pasta + f + '.webp')); }));
-      (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) u.add('./medalhas/' + k + '.webp'); });
+      (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) { u.add(cam(k)); u.add('./cartas/m/' + k + '.webp'); u.add('./cartas/' + k + '.webp'); } });
+      ['comum','incomum','rara','epica','lendaria','secreta'].forEach(r => { u.add('./cartas/f-' + r + '.svg'); u.add('./cartas/v-' + r + '.svg'); });
       return u;
   }
   function lista(){ const u = essenciais(); Object.keys(EXI).forEach(k => EXI[k][0].forEach(f => u.add(pasta + f + '.webp'))); return [...u]; }
@@ -59977,7 +60244,7 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
       try{
         if(!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller || !window.caches) return 0;
         const l = pediu !== true && rede().saveData ? [...essenciais()] : lista();
-        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) IDS.forEach(k => { const m = './medalhas/' + k + '.webp'; if(!l.includes(m)) l.push(m); });
+        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) [k => cam(k), k => './cartas/m/' + k + '.webp'].forEach(f => IDS.forEach(k => { const m = f(k); if(!l.includes(m)) l.push(m); }));   // medalhas e, depois, as cartas pequenas; a carta grande só das que ele tem
         const tem = await guardadas(), falta = l.filter(a => !tem.has(new URL(a, document.baseURI).pathname)); let i = 0, erros = 0;
         if(!falta.length) return 0;
         try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}   // pede ao navegador para não apagar por falta de espaço
@@ -60016,6 +60283,7 @@ html.tema-claro .tbadge.dim{filter:grayscale(.72);opacity:.55}
 .ex:has(.exi-lado) .btn-ghost{padding-left:8px!important;padding-right:8px!important}
 .ex:has(.exi-lado) .mt359-como .ico{display:none}
 .ev-art{right:4px;top:6px;width:128px;height:128px;opacity:1}
+@media(min-width:700px){.ev-art{width:112px;height:112px}.ev-hero .ev-desc{min-height:2.9em}}
 .ev-art .tb-med{filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
 .jan-topo.sem-titulo ~ * button[onclick*="openTrophiesKeepScroll"][aria-label="Fechar"]{visibility:hidden}
 html.tema-claro .mt36r-fat li b{color:#a8480f}html.tema-claro .mt36r-fat li.pos b,html.tema-claro .mt36r-fat li.pos span::before{color:#1f7049}
@@ -60891,7 +61159,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   const s = document.createElement('style'); s.textContent = `#modal-back.jan-indo:not(.on){display:var(--jan-disp,flex)!important;pointer-events:none!important}`; document.head.appendChild(s);
 })();
 // RC 36.24 — gerado por fonte/arte/pares-animados.py: pares que alternam no mesmo quadro [desvio x %, desvio y %, escala da 2ª imagem]
-window.MT_EXA = {"archer-pull-ups-start":[-0.09,1.55,1.04],"arnold-press-start":[0,0,1],"band-assisted-pull-ups-start":[0,0,1],"banded-standing-row-start":[-0.13,-0.0,1.001],"barbell-curl-start":[-0.01,-0.16,1.004],"barbell-row-start":[0,0,1],"bench-dips-start":[1.03,4.88,1.017],"bench-press-start":[0.0,-0.0,1.005],"bicep-curl-start":[0.05,0.13,1.048],"bodyweight-calf-raise-start":[0.22,1.29,1.01],"bodyweight-squat-start":[0,0,1],"bulgarian-split-squat-start":[0,0,1],"cable-curl-start":[2.24,1.19,0.985],"cable-fly-start":[0.16,1.37,1.039],"cable-kickback-start":[-4.4,0.27,1.012],"cable-lateral-raise-start":[-1.87,0.11,0.993],"cable-overhead-tricep-extension-start":[0.04,0.01,1.002],"cable-pallof-press-start":[0.02,0.14,0.997],"chest-press-machine-start":[2.05,0.45,0.983],"chest-supported-machine-row-start":[-0.06,-0.08,1.0],"chin-ups-start":[0,0,1],"clamshells-start":[-0.31,0.18,1.013],"close-grip-bench-press-start":[-0.03,3.39,0.97],"close-grip-push-ups-start":[0,0,1],"concentration-curl-start":[-0.18,0.08,0.983],"crunches-start":[0.05,-0.05,1.001],"db-bench-press-start":[0.24,0.35,0.992],"db-fly-start":[0.06,0.86,1.033],"db-goblet-squat-start":[0,0,1],"db-lunge-start":[0,0,1],"db-shrug-start":[-0.02,1.01,1.003],"db-skull-crusher-start":[-0.82,2.44,0.962],"db-sumo-squat-start":[0,0,1],"decline-push-up-start":[0,0,1],"diamond-push-ups-start":[-0.29,1.47,0.983],"dips-start":[0,0,1],"donkey-calf-raise-start":[-0.77,0.86,0.991],"dragon-flag-peak":[0.11,0.07,0.998],"dragon-flag-start":[-0.12,-0.06,1.002],"dumbbell-front-raise-start":[-0.08,-0.74,1.01],"dumbbell-reverse-fly-start":[-0.44,0.16,0.995],"dumbbell-romanian-deadlift-start":[0,0,1],"ez-bar-lying-tricep-extension-start":[-0.04,-0.0,1.001],"face-pull-start":[-1.28,-0.92,1.02],"glute-bridge-start":[-0.14,-4.68,0.956],"glute-kickback-start":[-1.14,-3.94,1.053],"hammer-curl-start":[-0.03,0.04,0.999],"handstand-push-ups-start":[-0.14,0.68,0.981],"hanging-knee-raise-start":[0,0,1],"hip-abduction-start":[0.19,-1.13,0.981],"hip-thrust-start":[-1.8,0.06,1.048],"incline-bench-press-start":[0,0,1],"incline-db-press-start":[-0.39,1.03,1.017],"incline-push-ups-start":[0,0,1],"inverted-row-start":[0.05,0.1,1.002],"jump-squat-start":[0,0,1],"knee-push-ups-start":[0,0,1],"lat-pulldown-start":[-0.06,-1.19,1.004],"lateral-raise-start":[-0.13,0.03,1.01],"leg-curl-start":[-1.27,0.09,0.993],"leg-extension-start":[0.18,0.63,1.018],"leg-press-start":[0,0,1],"lunge-start":[0,0,1],"lying-leg-raise-start":[0,-18.53,1],"machine-calf-raise-start":[0.1,0.32,0.985],"machine-preacher-curl-start":[-0.41,0.05,0.971],"machine-shoulder-press-start":[-1.76,-2.28,1.026],"mountain-climbers-start":[0,0,1],"negative-pull-ups-start":[0,0,1],"neutral-grip-pull-ups-start":[0,0,1],"nordic-hamstring-curl-start":[1.7,0.59,0.962],"ohp-start":[0,0,1],"pec-deck-start":[-0.01,0.23,0.998],"pike-push-ups-start":[0,0,1],"pistol-squat-start":[0,0,1],"plate-loaded-lateral-raise-start":[0.01,0.04,0.999],"preacher-curl-start":[0.07,-1.89,0.962],"pull-up-start":[0,0,1],"push-up-start":[0,0,1],"ring-dips-start":[0.05,-5.6,1.008],"russian-twist-start":[0,0,1],"scapular-pull-ups-start":[-0.99,1.45,1.014],"seated-cable-row-start":[-0.15,-0.14,0.996],"seated-calf-raise-start":[-2.44,3.4,1.007],"seated-db-press-start":[0,0,1],"seated-dip-machine-start":[0.13,-0.08,1.002],"seated-dumbbell-tricep-extension-start":[-0.4,0.11,0.997],"seated-leg-curl-start":[-0.07,0.1,0.995],"shrimp-squat-start":[0,0,1],"shrug-start":[0.4,3.66,0.956],"side-lying-hip-abduction-start":[-0.37,0.08,1.001],"single-arm-db-row-start":[-0.8,-0.78,0.999],"single-leg-box-squat-start":[0,0,1],"single-leg-calf-raise-start":[0.08,-0.12,0.997],"single-leg-glute-bridge-start":[1.9,0.29,1.036],"single-leg-hip-thrust-start":[0.01,0.16,0.996],"smith-machine-bulgarian-split-start":[0,0,1],"smith-machine-squat-start":[0,0,1],"spider-curl-start":[0.06,0.08,1.003],"split-squat-start":[0.03,3.07,1.012],"squat-start":[0,0,1],"step-ups-start":[0,0,1],"straight-arm-pulldown-start":[-0.41,1.01,0.981],"superman-start":[0,0,1],"t-bar-row-start":[0.16,1.75,0.942],"tricep-kickback-start":[0.07,-0.09,0.998],"tricep-pushdown-start":[-3.42,-2.38,0.989],"v-bar-lat-pulldown-start":[0.32,0.22,1.016],"wall-push-ups-start":[0,0,1]};
+window.MT_EXA = {"archer-pull-ups-start":[-0.09,1.55,1.04],"arnold-press-start":[0,0,1],"band-assisted-pull-ups-start":[0,0,1],"banded-standing-row-start":[-0.13,-0.0,1.001],"barbell-curl-start":[-0.01,-0.16,1.004],"barbell-row-start":[0,0,1],"bench-dips-start":[1.03,4.88,1.017],"bench-press-start":[0.0,-0.0,1.005],"bicep-curl-start":[0.05,0.13,1.048],"bodyweight-calf-raise-start":[0.22,1.29,1.01],"bodyweight-squat-start":[0,0,1],"bulgarian-split-squat-start":[0,0,1],"cable-curl-start":[2.24,1.19,0.985],"cable-fly-start":[0.16,1.37,1.039],"cable-kickback-start":[-4.4,0.27,1.012],"cable-lateral-raise-start":[-1.87,0.11,0.993],"cable-overhead-tricep-extension-start":[0.04,0.01,1.002],"chest-press-machine-start":[2.05,0.45,0.983],"chest-supported-machine-row-start":[-0.06,-0.08,1.0],"chin-ups-start":[0,0,1],"clamshells-start":[-0.31,0.18,1.013],"close-grip-bench-press-start":[-0.03,3.39,0.97],"close-grip-push-ups-start":[0,0,1],"concentration-curl-start":[-0.18,0.08,0.983],"crunches-start":[0.05,-0.05,1.001],"db-bench-press-start":[0.24,0.35,0.992],"db-fly-start":[0.06,0.86,1.033],"db-goblet-squat-start":[0,0,1],"db-lunge-start":[0,0,1],"db-shrug-start":[-0.02,1.01,1.003],"db-skull-crusher-start":[-0.82,2.44,0.962],"db-sumo-squat-start":[0,0,1],"decline-push-up-start":[0,0,1],"diamond-push-ups-start":[-0.29,1.47,0.983],"dips-start":[0,0,1],"donkey-calf-raise-start":[-0.77,0.86,0.991],"dragon-flag-peak":[0.11,0.07,0.998],"dragon-flag-start":[-0.12,-0.06,1.002],"dumbbell-front-raise-start":[-0.08,-0.74,1.01],"dumbbell-reverse-fly-start":[-0.44,0.16,0.995],"dumbbell-romanian-deadlift-start":[0,0,1],"ez-bar-lying-tricep-extension-start":[-0.04,-0.0,1.001],"face-pull-start":[-1.28,-0.92,1.02],"glute-bridge-start":[-0.14,-4.68,0.956],"glute-kickback-start":[-1.14,-3.94,1.053],"hammer-curl-start":[-0.03,0.04,0.999],"handstand-push-ups-start":[-0.14,0.68,0.981],"hanging-knee-raise-start":[0,0,1],"hip-abduction-start":[0.19,-1.13,0.981],"hip-thrust-start":[-1.8,0.06,1.048],"incline-bench-press-start":[0,0,1],"incline-db-press-start":[-0.39,1.03,1.017],"incline-push-ups-start":[0,0,1],"inverted-row-start":[0.05,0.1,1.002],"jump-squat-start":[0,0,1],"knee-push-ups-start":[0,0,1],"lat-pulldown-start":[-0.06,-1.19,1.004],"lateral-raise-start":[-0.13,0.03,1.01],"leg-curl-start":[-1.27,0.09,0.993],"leg-extension-start":[0.18,0.63,1.018],"leg-press-start":[0,0,1],"lunge-start":[0,0,1],"lying-leg-raise-start":[0,-18.53,1],"machine-calf-raise-start":[0.1,0.32,0.985],"machine-preacher-curl-start":[-0.41,0.05,0.971],"machine-shoulder-press-start":[-1.76,-2.28,1.026],"mountain-climbers-start":[0,0,1],"negative-pull-ups-start":[0,0,1],"neutral-grip-pull-ups-start":[0,0,1],"nordic-hamstring-curl-start":[1.7,0.59,0.962],"ohp-start":[0,0,1],"pec-deck-start":[-0.01,0.23,0.998],"pike-push-ups-start":[0,0,1],"pistol-squat-start":[0,0,1],"plate-loaded-lateral-raise-start":[0.01,0.04,0.999],"preacher-curl-start":[0.07,-1.89,0.962],"pull-up-start":[0,0,1],"push-up-start":[0,0,1],"ring-dips-start":[0.05,-5.6,1.008],"russian-twist-start":[0,0,1],"scapular-pull-ups-start":[-0.99,1.45,1.014],"seated-cable-row-start":[-0.15,-0.14,0.996],"seated-calf-raise-start":[-2.44,3.4,1.007],"seated-db-press-start":[0,0,1],"seated-dip-machine-start":[0.13,-0.08,1.002],"seated-dumbbell-tricep-extension-start":[-0.4,0.11,0.997],"seated-leg-curl-start":[-0.07,0.1,0.995],"shrimp-squat-start":[0,0,1],"shrug-start":[0.4,3.66,0.956],"side-lying-hip-abduction-start":[-0.37,0.08,1.001],"single-arm-db-row-start":[-0.8,-0.78,0.999],"single-leg-box-squat-start":[0,0,1],"single-leg-calf-raise-start":[0.08,-0.12,0.997],"single-leg-glute-bridge-start":[1.9,0.29,1.036],"single-leg-hip-thrust-start":[0.01,0.16,0.996],"smith-machine-bulgarian-split-start":[0,0,1],"smith-machine-squat-start":[0,0,1],"spider-curl-start":[0.06,0.08,1.003],"split-squat-start":[0.03,3.07,1.012],"squat-start":[0,0,1],"step-ups-start":[0,0,1],"straight-arm-pulldown-start":[-0.41,1.01,0.981],"superman-start":[0,0,1],"t-bar-row-start":[0.16,1.75,0.942],"tricep-kickback-start":[0.07,-0.09,0.998],"tricep-pushdown-start":[-3.42,-2.38,0.989],"v-bar-lat-pulldown-start":[0.32,0.22,1.016],"wall-push-ups-start":[0,0,1]};
 // =====================================================================
 // RC 36.24 — o desenho mostra o movimento
 // ---------------------------------------------------------------------
@@ -61063,6 +61331,18 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
       return false;
     });
   }
+
+  // RC 36.32: na conversa quem pediu foi o aluno, então a sugestão não some; mas ele vê o aviso antes de confirmar
+  const _an = window.mt369Analisar;
+  if(typeof _an === 'function') window.mt369Analisar = function(p){
+    const r = _an.apply(this, arguments); if(!r || !r.ok) return r;
+    try{
+      const ex = r.alvos && r.alvos[0] && r.alvos[0].ex, av = [];
+      if(dorRecente() && MT32A.aumentaEsforco(p, ex)) av.push('Você informou dor ou limitação. Confirme só se ela permitir e, se piorar, pare e procure um profissional.');
+      if(p.tipo === 'ajustar_series' && ex && +p.series >= +ex.sets + 3) av.push('São ' + (+p.series - +ex.sets) + ' séries a mais de uma vez. Subir uma por semana costuma ser mais fácil de recuperar.');
+      return av.length ? Object.assign({}, r, { nota: [r.nota].concat(av).filter(Boolean).join(' ') }) : r;
+    }catch(e){ return r; }
+  };
 
   // ---------- a análise ----------
   const pedido = () => 'Acompanhamento automático: analise ' + (ultima() ? 'o que mudou desde ' + br(ultima()) : 'as últimas 4 semanas') + ' e diga se vale mudar algo.';
@@ -61332,9 +61612,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
 })();
 // =====================================================================
 // RC 36.31 — A PAISAGEM: o vale brasileiro com espaço de treino, pista e varanda (motor na parte rc3615-b).
-//  • A vista segue o treino de hoje: musculação, corrida (ou caminhada e bike) ou descanso.
+//  • RC 36.32: a vista segue o treino de hoje: musculação, calistenia, corrida, caminhada, ciclismo ou descanso; a pista mostra a distância do dia.
 //  • A hora escolhe a pintura; o tempo de verdade é do Premium (_cenaClima já respeita o plano); Natal e Ano Novo valem para todos.
-//  • Cada cenário é UMA imagem com as peças dentro. O celular só desliza e gira peças pequenas (transform e opacity).
+//  • Céu, serra, árvore e chão são imagens separadas, reaproveitadas entre as vistas. O celular só desliza e gira peças pequenas (transform e opacity).
 //  • Nível, pausa, trava de segurança e "Movimento da paisagem" são os do motor da parte rc3615-b.
 // =====================================================================
 (function(){
@@ -61342,10 +61622,20 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const R = document.documentElement, cena = document.getElementById('mt-cena');
   if(!cena) return;
   const $id = i => document.getElementById(i);
-  const MP = {"m":{"tam":[860,2538],"px":{"ceu":[0,0,860,654],"terra":[0,656,860,575],"frente":[0,1233,860,629],"a1":[0,1864,431,447],"a2":[0,2313,418,223]},"un":{"ceu":[0,0,1000,760],"terra":[0,321,1000,669],"frente":[0,468,1000,732],"a1":[-154,409,501,520],"a2":[-141,410,486,260]},"pe":[97.2,930]},"c":{"tam":[860,2566],"px":{"ceu":[0,0,860,654],"terra":[0,656,860,575],"frente":[0,1233,860,537],"a1":[0,1772,298,506],"a2":[0,2280,313,284]},"un":{"ceu":[0,0,1000,760],"terra":[0,321,1000,669],"frente":[0,575,1000,625],"a1":[751,339,347,588],"a2":[740,348,364,331]},"pe":[953.6,930]},"d":{"tam":[860,2561],"px":{"ceu":[0,0,860,654],"terra":[0,656,860,543],"frente":[0,1201,860,662],"a1":[0,1865,445,462],"a2":[0,2329,434,230]},"un":{"ceu":[0,0,1000,760],"terra":[0,358,1000,632],"frente":[0,430,1000,770],"a1":[-160,432,517,537],"a2":[-148,434,504,268]},"pe":[98.4,970]},"p":{"tam":[1760,2236],"px":{"ceu":[0,0,1760,480],"terra":[0,482,1760,551],"frente":[0,1035,1760,530],"a1":[0,1567,426,443],"a2":[0,2012,414,222]},"un":{"ceu":[0,0,2200,600],"terra":[0,151,2200,689],"frente":[0,377,2200,663],"a1":[1743,166,533,554],"a2":[1757,168,518,277]},"pe":[2009.6,720]},"nuvens":{"tam":[708,407],"px":[[0,0,325,148],[356,0,352,164],[0,152,261,154],[356,168,170,107],[356,279,165,110],[0,310,157,93]]}};
-  // cachoeira e brilho do lago, na medida de cada vista: [x, y] e [x0, x1, y0, y1]
-  const X = { m:{ ag:[725, 395], lago:[60, 700, 866, 896] }, c:{ ag:[740, 395], lago:[80, 900, 868, 902] }, d:{ ag:[945, 395], lago:[250, 940, 862, 884] }, p:{ ag:[1585, 235], lago:[930, 1500, 696, 760] } };
-  const PINHO = { c:[844, 692, .66], d:[129, 701, .7], p:[929, 468, .7] };   // ponta da árvore de Natal e tamanho
+  const NV = {"tam":[708,407],"px":[[0,0,325,148],[356,0,352,164],[0,152,261,154],[356,168,170,107],[356,279,165,110],[0,310,157,93]]};
+  // RC 36.32: cada vista junta peças que servem a várias (céu, serra com o lago, árvore) com o próprio chão. Medidas em milésimos da largura.
+  // f: chão; t: serra; a: árvore [nome, copa e tronco, só a copa, pé]; ag: cachoeira; lago: brilho; ch: altura do chão; pi: pinheiro de Natal; n: cantos do número na pista
+  const ARV = { ipe:{ tam:[431, 672], a1:[0, 0, 431, 447], a2:[0, 449, 418, 223] }, palma:{ tam:[313, 792], a1:[0, 0, 298, 506], a2:[0, 508, 313, 284] } };
+  const PALMA = ['palma', [751, 339, 347, 588], [740, 348, 364, 331], [953.6, 930]], CEU = [0, 0, 1000, 760], SERRA = [0, 321, 1000, 669], CHAO = [0, 460, 1000, 740];
+  const VS = {
+    m:{ f:'academia', un:[0, 468, 1000, 732], a:['ipe', [-154, 409, 501, 520], [-141, 410, 486, 260], [97.2, 930]], ag:[725, 395], lago:[60, 700, 866, 896], ch:1045 },
+    d:{ f:'varanda', un:[0, 430, 1000, 770], t:'serra-d', tu:[0, 358, 1000, 632], a:['ipe', [-160, 432, 517, 537], [-148, 434, 504, 268], [98.4, 970]], ag:[945, 395], lago:[250, 940, 862, 884], ch:1090, pi:[129, 701, .7] },
+    c:{ f:'corrida', un:CHAO, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[880, 640, .6], n:[[267.7, 1028.8], [591, 1037.4], [527.2, 1111.8], [155.3, 1092.1]] },
+    cal:{ f:'calistenia', un:CHAO, a:PALMA, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130 },
+    cam:{ f:'caminhada', un:CHAO, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130, pi:[520, 660, .52] },
+    cic:{ f:'ciclismo', un:CHAO, ag:[725, 395], lago:[60, 700, 866, 896], ch:1165, pi:[880, 640, .6] } };
+  const PC = { un:[0, 377, 2200, 663], t:'serra-p', tu:[0, 151, 2200, 689], ceu:'ceu-p', cu:[0, 0, 2200, 600], a:['ipe', [1743, 166, 533, 554], [1757, 168, 518, 277], [2009.6, 720]], ag:[1585, 235], lago:[930, 1500, 696, 760], ch:905, pi:[1500, 440, .7], n:[[912, 866], [1178.5, 868.7], [1126.6, 913.5], [827.9, 908.7]] };
+  const lugar = (v, pc) => pc ? Object.assign({}, PC, { f:(v === 'd' ? 'academia' : (VS[v] || VS.m).f) + '-p' }) : VS[v] || VS.m;
   const COR = { amanhecer:'#b9bec5', dia:'#5c9fc8', tarde:'#9f8a8f', noite:'#182441', chuva:'#97a0a7', neblina:'#c3cacd' };
   const u = n => `calc(var(--u)*${(+n).toFixed(2)})`, cx = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};`, img = n => `./cena/vale-${n}.webp`;
 
@@ -61357,46 +61647,79 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   window.mt3630Troca = k => { let s = tira(); s = s.includes(k) ? s.filter(x => x !== k) : [...s, k]; try{ localStorage.setItem('mt_vale_sem', JSON.stringify(s)); }catch(e){} chave = ''; const v = $id('mt30-mov'), p = v && v.parentNode; if(v) v.remove(); if(p) window.mt3630Mov(p); window.mt3615Cena.atualiza(); };
 
   // ---------- o que mostrar ----------
+  let hoje = null;   // o item de hoje na semana (o que falta fazer vem primeiro)
   function vista(){
     try{ const W = mtSemanaIntegrada(), h = W.dias.find(x => x.hoje); if(W.ferias) return 'd';
-      const it = (h && h.itens) || [], falta = it.filter(i => i.st === 'hoje'), i = falta[0] || it[0];
-      if(i) return i.m === 'lift' ? 'm' : 'c';
+      const it = (h && h.itens) || [], falta = it.filter(i => i.st === 'hoje'), i = hoje = falta[0] || it[0] || null;
+      if(i) return i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c';
       return W.plan ? 'd' : 'm';
     }catch(e){ return 'm'; }
   }
   function humor(E){ if(R.hasAttribute('data-foco')) return 'noite'; const c = E.clima; if(E.hora === 'noite') return 'noite'; if(E.chuva) return 'chuva'; if(c === 'nevoa') return 'neblina'; return E.hora; }
-  window.MT3630 = { vista, humor };
+  // o número pintado na pista é o do treino de hoje: distância; sem distância, os minutos; sem treino de corrida, nada
+  function numero(){
+    try{ vista(); if(!hoje || hoje.m !== 'run') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
+      if(hoje.st !== 'feito'){ const w = ((state.modules.run.plan || {}).workouts || []).find(x => x.dayIdx === ((new Date().getDay() + 6) % 7) + 1); km = w && +w.targetKm || 0; min = w && +w.duration || min; }
+      return km ? (km >= 10 ? Math.round(km) : Math.round(km*10)/10).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
+  }
+  // quatro cantos do chão → transformação do texto (fica parado: não pesa na animação)
+  function pista(Q, txt, m){ if(!Q || !txt) return ''; const w = 300, a = 96, k = parseFloat(R.style.getPropertyValue('--u')) || .4, P = Q.map(c => [c[0] - Q[0][0], c[1] - Q[0][1]]), [p, q, r, s] = P;
+    const d1 = q[0] - r[0], d2 = s[0] - r[0], sx = p[0] - q[0] + r[0] - s[0], e1 = q[1] - r[1], e2 = s[1] - r[1], sy = p[1] - q[1] + r[1] - s[1], D = d1*e2 - d2*e1, g = (sx*e2 - d2*sy)/D, h = (d1*sy - sx*e1)/D;
+    const M = [(q[0] + g*q[0])/w*k, (q[1] + g*q[1])/w*k, 0, g/w, (s[0] + h*s[0])/a*k, (s[1] + h*s[1])/a*k, 0, h/a, 0, 0, 1, 0, 0, 0, 0, 1];
+    const cor = { noite:'rgba(176,197,226,.74)', tarde:'rgba(255,232,206,.86)' }[m] || 'rgba(244,248,248,.92)';
+    return `<div class="vl-num" style="left:${u(Q[0][0])};top:${u(Q[0][1])};transform:matrix3d(${M.map(x => x.toFixed(8)).join()})"><svg viewBox="0 0 ${w} ${a}" width="${w}" height="${a}" aria-hidden="true"><text x="150" y="84" text-anchor="middle" textLength="${Math.min(284, txt.length*56)}" lengthAdjust="spacingAndGlyphs" fill="${cor}">${txt}</text></svg></div>`; }
+  window.MT3630 = { vista, humor, numero };
 
-  const pinta = (v, m, n) => { const P = MP[v]; let q = P.px[n], k = P.un[n]; const f = k[2]/q[2]; if(n !== 'ceu'){ const g = k[3]/q[3]; q = [q[0], q[1] + 3, q[2], q[3] - 5]; k = [k[0], k[1] + 3*g, k[2], k[3] - 5*g]; } return `background:url('${img(v + '-' + m)}') ${u(-q[0]*f)} ${u(-q[1]*k[3]/q[3])}/${u(P.tam[0]*f)} ${u(P.tam[1]*k[3]/q[3])} no-repeat;` + cx(...k); };
+  const peca = (n, m, k) => `background:url('${img(n + '-' + m)}') 0 0/100% 100% no-repeat;` + cx(...k);
+  const galho = (A, m, n) => { const S = ARV[A[0]], q = S[n], k = n === 'a1' ? A[1] : A[2], f = k[2]/q[2], g = k[3]/q[3]; return `background:url('${img(A[0] + '-' + m)}') ${u(-q[0]*f)} ${u(-q[1]*g)}/${u(S.tam[0]*f)} ${u(S.tam[1]*g)} no-repeat;${cx(...k)}transform-origin:${u(A[3][0] - k[0])} ${u(A[3][1] - k[1])};`; };
   const NUV = [[0, 60, 1.0, 230, .62], [1, 250, .74, 310, .12], [3, 340, .62, 390, .8], [2, 150, .86, 270, .34], [5, 20, .7, 250, .93], [4, 300, .5, 350, .45]];
-  function nuvem(c, m, w, pc){ const q = MP.nuvens.px[c[0]], T = MP.nuvens.tam, e = c[2]*(pc ? 1.15 : 1), l = q[2]*e, a = q[3]*e;
+  function nuvem(c, m, w, pc){ const q = NV.px[c[0]], T = NV.tam, e = c[2]*(pc ? 1.15 : 1), l = q[2]*e, a = q[3]*e;
     return `<i class="vl-nu" data-l="${l.toFixed(0)}" style="background:url('${img('nuvens-' + m)}') ${u(-q[0]*e)} ${u(-q[1]*e)}/${u(T[0]*e)} ${u(T[1]*e)} no-repeat;left:${u(w)};top:${u(c[1]*(pc ? .7 : 1))};width:${u(l)};height:${u(a)};--v:${u(-(w + l))};--s:${u(-(w + l)*c[4])};--d:${(c[3]*(pc ? 1.9 : 1)).toFixed(0)}s;animation-delay:${(-c[3]*(pc ? 1.9 : 1)*c[4]).toFixed(0)}s"></i>`; }
 
-  function monta(v, m, E, lv){
-    const pc = v === 'p', P = MP[v], w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
+  // ---------- temporadas (RC 36.32): uma peça no primeiro plano e, no movimento completo, algo leve no ar ----------
+  // verão: guarda-sol e coco · Carnaval: serpentina e confete · Páscoa: lírios brancos · outono: folhas secas · festa junina: bandeirinhas e fogueira
+  // agosto e setembro: florada do ipê · primavera: flores do campo. Natal e Ano Novo continuam com as peças deles.
+  const AR = { outono:['#b5642a', '#d08a2e', '#8a4a1c'], ipe:['#f4b51c', '#ffd24a', '#eaa312'], primavera:['#f6d7e2', '#ffffff', '#f4c14a'], pascoa:['#ffffff', '#f3efe4', '#ffffff'] };
+  function temporada(v, m, E, lv, pc, P){
+    const e = E.epoca; if(!e || e === 'natal' || e === 'anonovo' || R.hasAttribute('data-foco')) return '';
+    const base = pc ? 893 : P.ch - 26, luz = m === 'noite' ? 'filter:brightness(.42) saturate(.75) hue-rotate(8deg);' : m === 'tarde' ? 'filter:brightness(.82) sepia(.28) saturate(1.15);' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.8) brightness(.92);' : '';
+    const poe = (n, x, w, pr, y, extra) => `<i class="vl-img" style="${cx(x, (y || base) - w*pr, w, w*pr)}background-image:url('${img('ep-' + n)}');${extra === undefined ? luz : extra}"></i>`;
+    let o = ''; const pe = P.a && P.a[0] === 'ipe' ? P.a[3] : null;
+    if(e === 'verao' && !E.chuva) o = pc ? poe('praia', 560, 300, 1) : poe('praia', v === 'c' || v === 'cic' ? 720 : -36, 270, 1);
+    if(e === 'pascoa') o = pc ? poe('lirios', 560, 300, .833) : poe('lirios', -34, 290, .833) + poe('lirios', 830, 190, .833, base + 6, luz + 'transform:scaleX(-1);');
+    if(e === 'primavera') o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -60, 360, .457) + poe('flores', 740, 310, .457, base + 6, luz + 'transform:scaleX(-1);');
+    if(e === 'outono' || e === 'ipe'){ const n = e === 'ipe' ? 'ipes' : 'folhas'; o = pc ? poe(n, 372, 336, .413, 912) : pe ? poe(n, pe[0] - 190, 400, .413, pe[1] + 96) : poe(n, v === 'c' || v === 'cic' ? 670 : -70, 390, .413, base + 24); }
+    if(e === 'junina' && !E.chuva && v !== 'd') o = (m === 'dia' ? '' : `<i class="vl-pul vl-br2" style="${pc ? cx(560, 640, 340, 340) : cx(v === 'c' || v === 'cic' ? 700 : -80, base - 290, 340, 340)}"></i>`) + (pc ? poe('fogueira', 620, 230, 1.11, 0, '') : poe('fogueira', v === 'c' || v === 'cic' ? 760 : -12, 205, 1.11, 0, ''));
+    if(e === 'carnaval') o = `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 168) : v === 'm' ? cx(0, 556, 1000, 175) : cx(0, 470, 1000, 175)}background-image:url('${img('ep-serpentina')}');${luz}"></i>`;
+    if(AR[e] && !lv && !E.chuva) for(let i = 0; i < 6; i++) o += `<i class="vl-pet" style="${pc ? cx(500 + i*250, 330 + i*47 % 120, 12, 9) : cx(60 + i*150, 420 + i*61 % 200, 13, 9)}background:${AR[e][i % 3]};${m === 'noite' ? 'opacity:.5;' : ''}animation-delay:${(-i*2.3 % 9.3).toFixed(1)}s"></i>`;
+    return o; }
+
+  function monta(v, m, E, lv, pc, txt){
+    const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
     const natal = !foco && (E.mundo === 'natal' || E.data === 'natal'), ano = !foco && (E.mundo === 'anonovo' || E.data === 'anonovo');
-    let o = `<i style="${pinta(v, m, 'ceu')}"></i>`;
+    let o = `<i style="${peca(P.ceu || 'ceu', m, P.cu || CEU)}"></i>`;
     if(natal && limpo) o += `<i class="vl-img vl-pul" style="${pc ? cx(1010, 20, 190, 235) : cx(660, 130, 290, 359)}background-image:url('${img('estrela')}')"></i>`;
     else if(limpo) o += `<i class="vl-img" style="${pc ? cx(1040, 40, 200, 200) : cx(720, 170, 210, 210)}background-image:url('${img('lua')}')"></i>`;
     if(nub) o += `<i class="vl-veu" style="${cx(0, 0, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(122,138,150,.72),rgba(176,186,192,.55))'}"></i>`;
-    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 6 : noite ? 3 : 5; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 3).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
+    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
     if(ano){ if(E.fogos && noite) o += (pc ? [[1010, 20, 420, 1, 0], [640, 60, 330, 2, 2.1], [1420, 30, 350, 3, 3.6], [780, 20, 360, 3, 5]] : [[420, 110, 440, 1, 0], [40, 250, 290, 2, 2.1], [620, 250, 320, 3, 3.6], [200, 160, 340, 3, 5]]).slice(0, lv ? 2 : 4).map(f => `<i class="vl-img vl-fogo" style="${cx(f[0], f[1], f[2], f[2])}background-image:url('${img('fogo' + f[3])}');animation-delay:${(f[4] - 6.4).toFixed(1)}s"></i>`).join(''); }
-    o += `<i style="${pinta(v, m, 'terra')}"></i>`;
-    const ag = X[v].ag; o += `<div class="vl-ag${on('agua')}" style="${cx(ag[0] - 9, ag[1], 18, 148)}opacity:${noite ? .28 : .6}"><i style="background-image:url('${img('agua')}')"></i></div>`;
-    if(seco && !foco){ const L = X[v].lago, q = lv ? 4 : pc ? 10 : 7; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
+    o += `<i style="${peca(P.t || 'serra', m, P.tu || SERRA)}"></i>`;
+    const ag = P.ag; o += `<div class="vl-ag${on('agua')}" style="${cx(ag[0] - 9, ag[1], 18, 148)}opacity:${noite ? .28 : .6}"><i style="background-image:url('${img('agua')}')"></i></div>`;
+    if(seco && !foco){ const L = P.lago, q = lv ? 0 : pc ? 6 : 4; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa') o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
-    const pe = P.pe, org = n => `transform-origin:${u(pe[0] - P.un[n][0])} ${u(pe[1] - P.un[n][1] - 3)};`;
-    o += `<i class="vl-a1${on('arvore')}" style="${pinta(v, m, 'a1')}${org('a1')}"></i><i class="vl-a2${on('arvore')}" style="${pinta(v, m, 'a2')}${org('a2')}"></i>`;
-    o += `<i class="vl-frente" style="${pinta(v, m, 'frente')}"></i>`;
+    if(P.a) o += `<i class="vl-a1${on('arvore')}" style="${galho(P.a, m, 'a1')}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2')}"></i>`;
+    o += `<i class="vl-frente" style="${peca(P.f, m, P.un)}"></i>`;
+    if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 470, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
-    if(v === 'd' && m !== 'dia' && !foco) o += `<i class="vl-pul vl-br2" style="${cx(174, 780, 280, 280)}"></i>`;
+    o += temporada(v, m, E, lv, pc, P);
+    if(v === 'd' && !pc && m !== 'dia' && !foco) o += `<i class="vl-pul vl-br2" style="${cx(174, 780, 280, 280)}"></i>`;
     if(natal){ const luz = noite || m === 'tarde' || m === 'amanhecer';
-      if(v === 'm'){ if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${cx(0, 500, 1000, 200)}background-image:url('${img('fio-' + l)}')"></i>`; }
-      if(PINHO[v]){ const [x, y, s] = PINHO[v], b = cx(x - 158.6*s, y - 20*s, 317*s, 450*s); o += `<i class="vl-img" style="${b}background-image:url('${img('pinheiro-' + (noite ? 'noite' : 'dia'))}')"></i>`; if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${b}background-image:url('${img('pinheiro-' + l)}')"></i>`; } }
-    if(limpo) for(let i = 0; i < (lv ? 3 : natal ? 6 : 4); i++) o += `<i class="vl-vaga" style="${pc ? cx(700 + i*97, 690 + i*53 % 90, 14, 14) : cx({ m:560, c:60, d:560 }[v] + i*71 % 330, { m:905, c:905, d:880 }[v] + i*37 % 70, 15, 15)}animation-delay:${(-i*1.3).toFixed(1)}s,${(-i*.7).toFixed(1)}s"></i>`;
+      if(v === 'm' && !pc){ if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${cx(0, 500, 1000, 200)}background-image:url('${img('fio-' + l)}')"></i>`; }
+      if(P.pi){ const [x, y, s] = P.pi, b = cx(x - 158.6*s, y - 20*s, 317*s, 450*s); o += `<i class="vl-img" style="${b}background-image:url('${img('pinheiro-' + (noite ? 'noite' : 'dia'))}')"></i>`; if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${b}background-image:url('${img('pinheiro-' + l)}')"></i>`; } }
+    if(limpo) for(let i = 0; i < (lv ? 3 : natal ? 6 : 4); i++) o += `<i class="vl-vaga" style="${pc ? cx(700 + i*97, 690 + i*53 % 90, 14, 14) : cx(({ m:560, d:560 }[v] || 60) + i*71 % 330, (v === 'd' ? 880 : 915) + i*37 % 70, 15, 15)}animation-delay:${(-i*1.3).toFixed(1)}s,${(-i*.7).toFixed(1)}s"></i>`;
     const festa = E.confete && !foco;
-    if(festa || (v !== 'c' && !noite && seco && !foco)) for(let i = 0; i < (festa ? 9 : 3); i++) o += `<i class="vl-pet" style="${pc ? cx((festa ? 300 + i*210 : 1800 + i*110), 280, 12, 9) : cx(festa ? 40 + i*105 : 150 + i*70, festa ? 200 + i*47 % 160 : 520 + i*30, 13, 9)}${festa ? `background:${['#f3a22c', '#62b7ea', '#fff', '#5fae6c'][i % 4]};` : ''}animation-delay:${(-i*3.1 % 9.3).toFixed(1)}s"></i>`;
+    if(festa) for(let i = 0; i < 9; i++) o += `<i class="vl-pet" style="${pc ? cx((festa ? 300 + i*210 : 1800 + i*110), 280, 12, 9) : cx(festa ? 40 + i*105 : 150 + i*70, festa ? 200 + i*47 % 160 : 520 + i*30, 13, 9)}${festa ? `background:${['#f3a22c', '#62b7ea', '#fff', '#5fae6c'][i % 4]};` : ''}animation-delay:${(-i*3.1 % 9.3).toFixed(1)}s"></i>`;
     if(E.brasas && !foco && !lv) for(let i = 0; i < 4; i++) o += `<i class="vl-brasa" style="${pc ? cx(1500 + i*60, 740, 8, 8) : cx(300 + i*24, 900, 8, 8)}animation-delay:${-i*1.1}s"></i>`;
     if(E.chuva){
       if(lv) for(let i = 0; i < 14; i++) o += `<i class="vl-gota" style="left:${(i*7.3 + 2) % 100}%;--d:${(.7 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
@@ -61405,10 +61728,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     return o;
   }
 
+  // Domingo de Páscoa, dias de Carnaval e São João ganham a saudação, como Natal e Ano Novo
+  function festaMovel(){ try{ const C = window.MT3615C, d = new Date(), e = C.epoca(d), p = C.pascoa(d.getFullYear()); if(e === 'carnaval') return 'Bom Carnaval!'; if(d.getMonth() === p.getMonth() && d.getDate() === p.getDate()) return 'Feliz Páscoa!'; if(d.getMonth() === 5 && d.getDate() === 24) return 'Viva São João!'; }catch(x){} return ''; }
+
   // ---------- pôr na tela ----------
   const caixa = document.createElement('div'); caixa.className = 'vl'; caixa.innerHTML = '<div class="vl-q"></div>'; const sombra = document.createElement('div'); sombra.className = 'vl-tx'; const fim = document.createElement('div'); fim.className = 'vl-fim';
   cena.append(caixa, sombra, fim);
-  let vAtual = 'm', chave = '', pedido = 0, uE = null, uP = false, uL = false;
+  let vAtual = 'm', chave = '', pedido = 0;
   function mede(modo){
     const w = cena.clientWidth || innerWidth, pc = w > 600 || innerHeight < 500, s = R.style, z = (n, x) => s.setProperty(n, x + 'px');
     const k = pc ? Math.max(w/2200, .56) : w/1000; z('--u', k); z('--vx', pc ? w - 2200*k : 0);
@@ -61417,32 +61743,36 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const alvo = Math.round(innerHeight < 500 ? 190 : pc ? Math.min(905*k, innerHeight*.56) : Math.min(1050*k, innerHeight*.53)), t0 = cena.getBoundingClientRect().top;
     const tg = g.getBoundingClientRect().top - t0; if(g.offsetHeight){ s.setProperty('--vg', Math.max(110, alvo - tg - 12) + 'px'); }
     const chao = g.offsetHeight ? Math.round(g.getBoundingClientRect().bottom - t0 + 12) : alvo;
-    z('--vh', chao + 60); z('--vy', Math.round(chao - (pc ? 905 : { m:1045, c:1095, d:1090 }[vAtual])*k)); return pc;
+    z('--vh', chao + 60); z('--vy', Math.round(chao - lugar(vAtual, pc).ch*k)); return pc;
   }
   window.mtValeCena = function(modo, E, parado, lv){
     if(modo === 'mede'){ mede('home'); return; }
     if(modo === 'sem') return;
-    uE = E; uP = parado; uL = lv; if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = pc ? 'p' : modo === 'home' ? vista() : (chave.split('|')[0] || vista());
+    if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero() : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
-    const k = [v === 'p' && !pc ? vista() : v, m, E.k, lv, pc, foco, tira().join()].join('|'); if(k === chave) return; const v2 = k.split('|')[0]; chave = k;
-    const n = ++pedido, i = new Image(); i.src = img(v2 + '-' + m);
-    const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v2, m, E, lv); caixa.replaceChildren(q); cena.dataset.vista = v2; try{ window.mt3615Cena.corda(); }catch(e){} };
-    (i.decode ? i.decode() : Promise.reject()).then(poe, () => { if(i.complete && i.naturalWidth) poe(); else { i.onload = poe; i.onerror = () => { if(n === pedido){ chave = ''; caixa.replaceChildren(); } }; } });
+    const k = [v, m, E.k, lv, pc, foco, tira().join(), txt, txt ? R.style.getPropertyValue('--u') : ''].join('|'); if(k === chave) return; chave = k;
+    const n = ++pedido, P = lugar(v, pc), L = [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? P.a[0] : []);
+    const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
+    // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
+    const pega = s => new Promise((ok, no) => { const i = new Image(); i.src = img(s + '-' + m); (i.decode ? i.decode() : Promise.reject()).then(ok, () => { if(i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } }); });
+    Promise.all(L.map(pega)).then(poe, () => { if(n === pedido){ chave = ''; caixa.replaceChildren(); } });
   };
   // cada nuvem que sai da tela volta em outra altura, para o céu não se repetir
   caixa.addEventListener('animationiteration', e => { const t = e.target; if(t.classList && t.classList.contains('vl-nu') && e.animationName === 'vl-nu') t.style.top = u(20 + Math.random()*300); });
 
   // sem internet: com o app quieto, guarda as outras horas do dia (uma vez; respeita a economia de dados do aparelho)
-  setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === '1') return;
-    const pc = cena.dataset.vista === 'p', L = []; (pc ? ['p'] : ['m', 'c', 'd']).forEach(v => ['dia', 'noite', 'tarde', 'amanhecer'].forEach(m => L.push(img(v + '-' + m)))); ['dia', 'noite', 'tarde', 'amanhecer'].forEach(m => L.push(img('nuvens-' + m))); L.push(img('lua'), img('agua'));
-    (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', '1'); })().catch(() => {}); }catch(e){} }, 15000);
+  setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === '2') return;
+    // só os lugares do plano de quem usa (mais o descanso), e não todos
+    const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c'))); }catch(e){}
+    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? P.a[0] : []).forEach(n => S.add(n)); }); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua'), img('agua')); try{ const q = { verao:'praia', carnaval:'serpentina', pascoa:'lirios', outono:'folhas', junina:'fogueira', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(img('ep-' + q)); }catch(e){}
+    (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', '2'); })().catch(() => {}); }catch(e){} }, 15000);
 
   // ---------- temas: nomes, Automático com entardecer, Foco ----------
   try{
     if(typeof MT354 !== 'undefined') MT354.temasResumo = () => 'Automático, Dia, Entardecer, Noite e Foco, liberados para todos.';
     const L0 = MT354.planosLinhas; MT354.planosLinhas = function(){ const l = L0.apply(this, arguments).filter(x => !/^(Paisagem do Início|Chuva, nuvens|Temas)/.test(x[0]));
-      return l.concat([['Vista do Início conforme o treino do dia: musculação, corrida ou descanso', true, true], ['Paisagem do Início, do amanhecer à noite', 'parada', 'em movimento'], ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true], ['Natal e Ano Novo', 'em movimento', 'em movimento'], ['Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada', 'todos', 'todos']]); };
+      return l.concat([['Paisagem do Início conforme o treino do dia: musculação, calistenia, corrida, caminhada, ciclismo ou descanso', true, true], ['Paisagem do Início, do amanhecer à noite', 'parada', 'em movimento'], ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true], ['Temporadas na paisagem: verão, Carnaval, Páscoa, outono, festa junina, ipês e primavera', 'paradas', 'em movimento'], ['Natal e Ano Novo', 'em movimento', 'em movimento'], ['Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada', 'todos', 'todos']]); };
   }catch(e){ console.log('temas:', e); }
   const ls = (k, v) => { try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
   const claroSync = () => { const t = R.getAttribute('data-theme'), c = t === 'areia' || t === 'ardosia'; if(R.classList.contains('tema-claro') !== c) R.classList.toggle('tema-claro', c); };
@@ -61456,13 +61786,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   ['mtTemaCarrossel', 'mt354GradeTemas'].forEach(f => { const a = window[f]; if(typeof a !== 'function') return; window[f] = function(h){ const r = a.apply(this, arguments); try{ if(h) marca(h); }catch(e){} return r; }; }); try{ mtTemaCarrossel = window.mtTemaCarrossel; }catch(e){}
   try{
     mtGancho('openAparencia', { depois(){ marca(document); setTimeout(() => marca(document), 80); } });
-    mtGancho('renderHome', { depois(){ const g = $id('home-goal'), h = document.querySelector('.vl-festa'); if(h) h.remove(); if(!g) return; const dt = _cenaData(), x = dt === 'natal' ? 'Feliz Natal!' : dt === 'anonovo' ? 'Feliz ' + (typeof anoDaVirada === 'function' ? anoDaVirada() : '') + '!' : ''; if(x) g.insertAdjacentHTML('afterbegin', `<b class="vl-festa">${x}</b>`); } });
+    mtGancho('renderHome', { depois(){ const g = $id('home-goal'), h = document.querySelector('.vl-festa'); if(h) h.remove(); if(!g) return; const dt = _cenaData(), x = dt === 'natal' ? 'Feliz Natal!' : dt === 'anonovo' ? 'Feliz ' + (typeof anoDaVirada === 'function' ? anoDaVirada() : '') + '!' : festaMovel(); if(x) g.insertAdjacentHTML('afterbegin', `<b class="vl-festa">${x}</b>`); } });
     mtGancho('renderProfile', { depois(){ if(R.hasAttribute('data-foco')){ const v = $id('theme-row-val'); if(v) v.textContent = 'Foco ›'; } } });
   }catch(e){}
 
   const s = document.createElement('style'); s.id = 'rc3630-cena'; const V = 'html[data-theme]'; s.textContent = `
 ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:background .3s}
-#mt-cena .vl{inset:0;overflow:hidden}#mt-cena .vl-q{position:absolute;left:0;top:0;width:100%;height:100%;transform:translate3d(var(--vx,0),var(--vy,0),0)}
+#mt-cena .vl{inset:0 0 2px;overflow:hidden}#mt-cena .vl-q{position:absolute;left:0;top:0;width:100%;height:100%;transform:translate3d(var(--vx,0),var(--vy,0),0)}
 #mt-cena .vl-q i,#mt-cena .vl-g,#mt-cena .vl-ag{position:absolute;display:block}#mt-cena .vl-g{left:0;top:0;width:0;height:0}
 #mt-cena .vl-img{background-size:100% 100%;background-repeat:no-repeat}
 #mt-cena .vl-nu{transform:translate3d(var(--s),0,0)}
@@ -61475,10 +61805,11 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-pet{border-radius:60% 10% 60% 20%;background:#ffc21a}#mt-cena .vl-brasa{border-radius:50%;background:#ffb04a}
 #mt-cena .vl-cai{left:0;top:calc(var(--vy)*-1);width:100%;height:calc(100% + var(--h));transform:translate3d(0,calc(var(--h)*-.5),0)}
 #mt-cena .vl-gota{top:calc(var(--vy)*-1);width:1.5px;height:26px;background:linear-gradient(transparent,#e8f2f8cc)}
+#mt-cena .vl-num{position:absolute;width:300px;height:96px;transform-origin:0 0}#mt-cena .vl-num text{font:900 98px Archivo,sans-serif;font-stretch:118%}
 #mt-cena .vl-raio{left:0;top:0;width:100%;height:100%;background:#d6e6ff}
 #mt-cena .vl-tx{inset:0;background:linear-gradient(180deg,rgba(8,20,34,.42),rgba(8,20,34,.16) 45%,transparent 62%)}
 html.vl-claro #mt-cena .vl-tx{background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.2) 42%,transparent 60%)}
-#mt-cena .vl-fim{left:0;right:0;bottom:0;height:96px;background:linear-gradient(180deg,transparent,var(--bg) 78%)}
+#mt-cena .vl-fim{left:0;right:0;bottom:-1px;height:96px;background:linear-gradient(180deg,transparent,var(--bg) 78%)}
 ${V}[data-foco] #mt-cena .vl{filter:grayscale(.88) brightness(.7)}
 /* outras telas: só uma faixa do vale no topo, parada */
 ${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a1,.vl-a2,.vl-frente,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa){display:none}
@@ -61523,3 +61854,1070 @@ ${V} .avatar:not(:has(img)){background:#f3a22c;color:#1d1303}
 `; document.head.appendChild(s);
   window.mt3615Cena.atualiza();
 })();
+// =====================================================================
+// RC 36.32 — AJUSTE FINAL DO PLANO DE MUSCULAÇÃO (depois do gerador e das camadas antigas).
+// Não é outro gerador: recebe o plano pronto e corrige só o que não serve para aquela pessoa. Teste: testes/rc3632-treinos.test.js
+//  1. exercício marcado como avançado não vai para quem não é avançado (Nordic Curl, Hollow Hold, Flexão Arqueiro…);
+//  2. iniciante na academia faz puxada na polia, não barra fixa;
+//  3. na academia, mesa e cadeira flexora entram no rodízio do posterior (antes nunca eram escolhidas); a extensora reveza com o afundo;
+//  4. peito não passa muito de costas na semana (a menos que a pessoa tenha pedido prioridade em peito): as séries mudam de
+//     lugar, sem aumentar o tempo de treino;
+//  5. prioridade pedida sempre aparece: ocupa o lugar de um exercício acessório.
+// O plano desta semana não muda; vale quando o app monta a próxima semana ou um plano novo.
+// =====================================================================
+const MT32P = (function(){
+  const FACIL = {   // trocas por equipamento, em ordem de preferência
+    'Nordic Curl': { academia:['Mesa Flexora', 'Cadeira Flexora Sentada'], halteres:['Stiff com Halteres', 'Stiff Unilateral (peso corporal)', 'Ponte com uma perna'], casa:['Stiff Unilateral (peso corporal)', 'Ponte com uma perna', 'Ponte de Glúteo'] },
+    'Hollow Hold': { todos:['Prancha (Plank)', 'Prancha Lateral'] },
+    'Flexão Arqueiro': { todos:['Flexão Diamante', 'Flexão de Braço', 'Flexão com Mãos Elevadas', 'Flexão Inclinada (pés elevados)', 'Flexão Fechada (diamante)'] },
+    'Flexão Pike Elevada': { casa:['Pike Push-up', 'Elevação Lateral com Garrafas', 'Elevação Frontal com Garrafas'], todos:['Pike Push-up', 'Elevação Lateral com Halteres', 'Elevação Posterior Curvado'] }
+  };
+  const BARRA = ['Barra Fixa', 'Barra Fixa Pegada Neutra', 'Chin-up (barra pegada supinada)'], PUXADA = ['Puxada Aberta (Pulldown)', 'Puxada Frontal no Pulley', 'Puxada com Triângulo'];
+  const FLEXORA = ['Cadeira Flexora Sentada', 'Mesa Flexora'], ACESSORIO = ['Trapézio', 'Core', 'Panturrilha', 'Tríceps', 'Bíceps', 'Ombro'];
+  // o = { banco:EX_BANK, slug, semana:número da semana, pode:(item)=>bool }
+  function ajusta(plano, setup, o){
+    if(!plano || !Array.isArray(plano.workouts) || !setup) return plano;
+    const eq = setup.equip || 'academia', nivel = setup.level || 'iniciante', av = nivel === 'avancado', W = plano.workouts.filter(w => w && Array.isArray(w.exercises)), par = (o.semana || 0) % 2 === 0;
+    const acha = nome => { for(const c of o.banco) for(const i of c.items || []) if(i.name === nome) return { i, g:c.name }; return null; };
+    const pode = i => o.pode ? o.pode(i) : (i.equip || []).includes(eq) || (eq !== 'casa' && eq !== 'academia' && (i.equip || []).includes('casa'));
+    const avancado = nome => { const a = acha(nome); return !!(a && /avan[cç]ado/i.test(a.i.sub || '')); };
+    const tem = (w, nome) => w.exercises.some(e => e.name === nome);
+    const poe = (w, k, nome) => { const a = acha(nome), e = w.exercises[k]; w.exercises[k] = Object.assign({}, e, { id:o.slug(nome), name:nome, sub:a.i.sub, part:a.g, equip:(a.i.equip || []).slice() }); };
+    // de preferência, um exercício que não esteja em outro dia da semana
+    const troca = (w, k, lista) => { const serve = x => { const a = acha(x); return a && !tem(w, x) && pode(a.i); }, n = lista.find(x => serve(x) && !W.some(z => tem(z, x))) || lista.find(serve); if(n) poe(w, k, n); return !!n; };
+    W.forEach(w => { if(!w || !Array.isArray(w.exercises)) return;
+      w.exercises.forEach((e, k) => {
+        const F = FACIL[e.name];
+        if(F && (!av && avancado(e.name))){ let L = F[eq] || F.todos || F[eq === 'custom' ? 'academia' : 'halteres'] || []; if(e.name === 'Nordic Curl' && !par) L = L.slice(0, 2).reverse().concat(L.slice(2)); troca(w, k, L); }
+        else if(e.name === 'Nordic Curl' && av && eq === 'academia' && !par) troca(w, k, ['Mesa Flexora']);
+        else if(nivel === 'iniciante' && eq !== 'casa' && BARRA.includes(e.name)) troca(w, k, PUXADA);
+        else if(nivel === 'iniciante' && eq === 'academia' && par && e.name === 'Stiff com Halteres') troca(w, k, FLEXORA);
+        else if(eq === 'academia' && e.name === 'Afundo com Halteres' && (o.semana || 0) % 3 === 1) troca(w, k, ['Cadeira Extensora']);
+      });
+    });
+    const pri = Array.isArray(setup.prioridades) ? setup.prioridades : [], todos = () => W.flatMap(w => w.exercises || []), series = g => todos().filter(e => e.part === g).reduce((t, e) => t + (+e.sets || 0), 0);
+    // 4. peito × costas
+    if(!pri.includes('Peito')) for(let v = 0; v < 12 && series('Peito') - series('Costas') > 3; v++){
+      const de = todos().filter(e => e.part === 'Peito' && e.sets >= 3).sort((a, b) => b.sets - a.sets)[0], pa = todos().filter(e => e.part === 'Costas' && e.sets <= 4).sort((a, b) => a.sets - b.sets)[0];
+      if(!de || !pa) break; de.sets--; pa.sets++;
+    }
+    // 5. prioridade que ficou de fora
+    pri.forEach(g => {
+      if(series(g)) return;
+      const cat = o.banco.find(c => c.name === g); if(!cat) return;
+      const cand = cat.items.filter(i => pode(i) && !/avan[cç]ado/i.test(i.sub || '') && !BARRA.includes(i.name) && !/paralel/i.test(i.name)); if(!cand.length) return;
+      for(const ac of ACESSORIO){ if(pri.includes(ac)) continue;
+        for(const w of W){ const k = (w.exercises || []).map(e => e.part).lastIndexOf(ac); if(k < 0 || w.exercises.length < 3) continue;
+          const mod = w.exercises.find(e => e.unit === 'reps' && !['Core', 'Panturrilha'].includes(e.part)), uni = w.exercises[k].unit;
+          const livres = cand.filter(c => !W.some(z => tem(z, c.name))), L = livres.length ? livres : cand; poe(w, k, L[(o.semana || 0) % L.length].name); if(mod && (uni !== 'reps' || ['Core', 'Panturrilha'].includes(ac))) Object.assign(w.exercises[k], { unit:'reps', reps:mod.reps, rest:'60-75s' });
+          if(Array.isArray(w.parts)) w.parts = [...new Set(w.exercises.map(e => e.part))]; return; } }
+    });
+    return plano;
+  }
+  return { ajusta };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT32P;
+
+if(typeof window !== 'undefined' && typeof window.generatePlan === 'function') (function(){
+  const sem = () => typeof semanaLocalId === 'function' ? semanaLocalId() : 0;
+  function aplica(p, setup){
+    MT32P.ajusta(p, setup, { banco:EX_BANK, slug, semana:sem(), pode: setup.equip === 'custom' && typeof podeFazerCom === 'function' ? i => podeFazerCom(i, setup.equipList || []) : null });
+    p.mt32 = sem(); return p;
+  }
+  // toda semana outra parte do app troca os acessórios sem passar pelo gerador; o mesmo ajuste vale para o resultado, uma
+  // vez por semana, antes de desenhar. Plano que já existia (sem a marca) só recebe a marca: a semana em curso não muda.
+  function semanal(){
+    try{
+      const L = (state.modules || {}).lift, S = L && L.setup, p = L && L.plan;
+      if(!p || !S || S.modalidade === 'calistenia' || (typeof mtFichaAtiva === 'function' && mtFichaAtiva())) return;
+      if(p.mt32 === sem() || (state.lastVarWeek != null && state.lastVarWeek !== sem())) return;
+      if(p.mt32 == null){ p.mt32 = sem(); return; }
+      const antes = JSON.stringify(p.workouts); aplica(p, S); saveData();
+      if(JSON.stringify(p.workouts) !== antes && !document.querySelector('#modal-back.on')){ const a = document.querySelector('.screen.active'); if(a && a.id === 'scr-home') renderHome(); else if(a && a.id === 'scr-sessions') renderSessions(); }
+    }catch(e){ console.log('ajuste da semana:', e); }
+  }
+  if(typeof mtGancho === 'function'){ ['renderHome', 'renderSessions', 'saveData', 'goTab'].forEach(f => mtGancho(f, { depois: agenda })); }
+  // o Início pode ser desenhado antes de este arquivo carregar (abertura rápida): confere na chegada, até a conta estar pronta
+  let vezes = 0; function chegada(){ semanal(); const p = ((((typeof state !== 'undefined' && state) || {}).modules || {}).lift || {}).plan; if(++vezes < 12 && !(p && p.mt32 === sem())) setTimeout(chegada, 1500); }
+  setTimeout(chegada, 600);
+  // a troca marca a semana, salva e só depois mexe no plano: o ajuste espera ela terminar
+  // (a segunda conferência cobre a abertura do app, em que a troca não passa por nenhum destes ganchos)
+  let t0 = 0, t1 = 0; function agenda(){ clearTimeout(t0); clearTimeout(t1); t0 = setTimeout(semanal, 0); t1 = setTimeout(semanal, 1200); }
+  const _g = window.generatePlan;
+  window.generatePlan = function(module, setup){
+    const p = _g.apply(this, arguments);
+    try{
+      if(module === 'lift' && setup && setup.modalidade !== 'calistenia' && p && typeof EX_BANK !== 'undefined')
+        return aplica(p, setup);
+    }catch(e){ console.log('ajuste do plano:', e); }
+    return p;
+  };
+
+  // ---------- longão curto demais para a prova ----------
+  // O longão respeita o tempo que a pessoa disse ter. Para meia e maratona, "o mesmo dos outros dias" deixa o treino mais
+  // longo bem abaixo do tempo de prova, e o app não dizia nada.
+  const PROVA = { '21km':{ min:105, novo:130, rot:'2h10', nome:'a meia maratona' }, '42km':{ min:150, novo:200, rot:'3h20', nome:'a maratona' } };
+  const txt = m => Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0');
+  function longaoCurto(){
+    const S = ((state.modules || {}).run || {}).setup, P = S && PROVA[S.goal]; if(!P || !S.aval || S.logOnly || S.longaoVisto === S.goal) return null;
+    const t = +S.aval.tempo || 45, max = Math.max(t, +S.aval.tempoLongo || Math.round(t * 1.35)); return max < P.min ? Object.assign({ max }, P) : null;
+  }
+  window.mt32Longao = function(sim){
+    const S = state.modules.run.setup, P = longaoCurto(); if(!P) return;
+    if(sim) S.aval = Object.assign({}, S.aval, { tempoLongo:P.novo }); else S.longaoVisto = S.goal;
+    try{ saveData(); toast(sim ? 'Combinado. O longão cresce aos poucos a partir da próxima semana, até ' + P.rot + ' no máximo.' : 'Certo, o longão continua até ' + txt(P.max) + '.', 4200); }catch(e){}
+    const el = document.getElementById('mt32-longao'); if(el) el.remove();
+  };
+  if(typeof mtGancho === 'function') mtGancho('renderSessions', { depois(){ try{
+    const v = document.getElementById('mt32-longao'); if(v) v.remove(); if(state.active !== 'run') return;
+    const P = longaoCurto(), s = document.getElementById('session-detail-slot'); if(!P || !s) return;
+    s.insertAdjacentHTML('beforebegin', `<div class="card" id="mt32-longao"><b>Seu longão tem um limite de ${txt(P.max)}</b><p style="margin:6px 0 12px;font-size:14px;line-height:1.45;color:var(--text-dim)">É o tempo que você disse ter no dia mais longo. Para ${P.nome}, costuma ajudar ir além disso, crescendo aos poucos. Se der, reserve até ${P.rot} em um dia da semana.</p><button type="button" class="btn btn-primary btn-block" onclick="mt32Longao(1)">Posso reservar mais tempo</button><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt32Longao(0)">Manter como está</button></div>`);
+  }catch(e){ console.log('longão:', e); } } });
+})();
+
+// ---------- excluir um treino de outro dia leva junto as séries dele ----------
+// Antes só o registro do histórico saía: "Última vez", gráficos de carga, recordes e a dica de progressão continuavam usando
+// um treino que não existia mais. (Atividade importada já limpava as próprias séries.)
+if(typeof window !== 'undefined' && typeof window.deleteHistoryEntry === 'function') (function(){
+  const _del = window.deleteHistoryEntry; let alvo = null;
+  window.deleteHistoryEntry = function(i){
+    const L = ((state.modules || {}).lift || {}).history || [], h = state.active === 'lift' ? L[i] : null;
+    const x = h && new Date(h.at).toDateString() !== new Date().toDateString() ? h : null; alvo = x;   // treino de hoje: o app já pergunta se limpa as séries
+    const r = _del.apply(this, arguments);
+    if(x) setTimeout(() => { try{ const b = document.getElementById('appconfirm-ok'); if(!b) return; const c = b.closest('[role="dialog"]') || b.parentElement.parentElement;
+      const t = [...c.querySelectorAll('*')].find(e => !e.children.length && /^N[ãa]o pode ser desfeito\.?$/.test(e.textContent.trim())); if(t) t.textContent = 'O treino e as séries dele saem do histórico, dos gráficos e dos recordes. Não pode ser desfeito.'; }catch(e){} }, 30);
+    return r;
+  };
+  function limpa(){
+    const x = alvo; if(!x) return; const L = ((state.modules || {}).lift || {}).history || []; if(L.some(h => h === x || h.at === x.at)) return;   // ainda não confirmou
+    alvo = null;
+    try{
+      const dia = t => new Date(t).toDateString(), ids = new Set((x.exercisesDone || []).map(e => e.id)), outro = L.some(h => h && dia(h.at) === dia(x.at));
+      let mudou = false;
+      Object.keys(state.progress || {}).forEach(k => {
+        const a = state.progress[k] || [], b = a.filter(p => !(p && (x.sid ? p.sid === x.sid : !p.sid && !outro && ids.has(k) && dia(p.date) === dia(x.at))));
+        if(b.length === a.length) return; mudou = true; if(b.length) state.progress[k] = b; else delete state.progress[k];
+        try{ if(typeof mtPrRecalcularEx === 'function') mtPrRecalcularEx(k); }catch(e){}
+      });
+      if(mudou) saveData();
+    }catch(e){ console.log('séries do treino excluído:', e); }
+  }
+  if(typeof mtGancho === 'function') mtGancho('saveData', { depois(){ if(alvo) setTimeout(limpa, 0); } });
+})();
+// =====================================================================
+// RC 36.32 — PROGRESSO, HISTÓRICO E METAS. Testes: testes/rc3632-progresso.test.js e testes/ia/rc3632_progresso.py
+//  1. "Semana e mês do plano" (antes "Metas") usa a semana de segunda a domingo e o mês do calendário, com a mesma conta
+//     do Início. Antes usava os últimos 7 e 30 dias, e os números não batiam com os da semana;
+//  2. a sequência saiu desse cartão porque já aparece no resumo, logo acima;
+//  3. gráfico do ano e do trimestre: os treinos que já foram para o arquivo voltam a contar;
+//  4. gráfico de frequência: diz de qual modalidade é e compara com os dias planejados dessa modalidade;
+//  5. a mesma corrida importada e registrada à mão: o app pergunta antes de gravar e oferece juntar as que já existem;
+//  6. na corrida, tocar em "Distância" ou "Km de corrida" abre as corridas (abria os exercícios de musculação);
+//  7. meta de desempenho excluída não volta por outro aparelho;
+//  8. números no formato brasileiro (5,2 km; 12.120 kg).
+// =====================================================================
+const MT32G = (function(){
+  const DIA = 86400000, d0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const tipo = x => x && x.activity || 'corrida', perto = (a, b, p) => Math.abs(a - b) <= Math.max(a, b) * p;
+  // mesma modalidade, mesmo dia, distância e tempo quase iguais (sem distância nos dois: só o tempo)
+  function parecida(a, b){
+    if(!a || !b || a === b || tipo(a) !== tipo(b) || d0(a.at) !== d0(b.at)) return false;
+    const ka = +a.distance || 0, kb = +b.distance || 0, ta = +a.duration || 0, tb = +b.duration || 0;
+    if(!ta || !tb || !ka !== !kb) return false;
+    return (ka ? perto(ka, kb, .05) : true) && perto(ta, tb, .1);
+  }
+  // pares para revisar: uma importada e outra à mão, ou duas gravadas com menos de 10 minutos de diferença
+  function repetidas(H){
+    const out = [], usado = new Set();
+    (H || []).forEach((a, i) => { if(!a || a.naoRep || usado.has(i)) return;
+      for(let j = i + 1; j < H.length; j++){ const b = H[j]; if(!b || b.naoRep || usado.has(j) || !parecida(a, b)) continue;
+        if(!!a.imp !== !!b.imp || (!a.imp && Math.abs(a.at - b.at) < 600000)){ usado.add(i); usado.add(j); out.push(a.imp ? [b, a] : [a, b]); break; } } });
+    return out;
+  }
+  // quantas sessões o plano prevê entre dois dias; dias = [1..7] (segunda a domingo), um por sessão
+  function previstas(dias, a, b, inicio, ferias){
+    const por = {}; (dias || []).forEach(d => { por[d] = (por[d] || 0) + 1; }); let n = 0;
+    for(let t = Math.max(d0(a), inicio ? d0(inicio) : d0(a)); t < b; t = d0(t + DIA + 3 * 3600000)) if(!(ferias && ferias(t))) n += por[new Date(t).getDay() || 7] || 0;
+    return n;
+  }
+  return { parecida, repetidas, previstas };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT32G;
+
+(function(){
+  if(typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  const num = (v, c) => (+v || 0).toLocaleString('pt-BR', { maximumFractionDigits:c || 0 }), km = v => num(v, Math.abs(+v || 0) < 10 && Math.round(v * 100) % 10 ? 2 : 1), eCardio = () => state.active === 'run';
+  const hist = m => (((state.modules || {})[m] || {}).history || []).filter(x => x && x.at), tenta = (n, f) => { try{ return f(); }catch(e){ console.log(n + ' (36.32):', e); } };
+
+  // número guardado como texto (cópia antiga restaurada) interrompia o desenho do Progresso inteiro
+  const numeros = () => ['lift', 'run'].forEach(m => hist(m).forEach(x => ['duration', 'distance'].forEach(k => { if(typeof x[k] === 'string'){ const v = parseFloat(x[k].replace(',', '.')); x[k] = v > 0 ? v : 0; } })));
+  ['renderHome', 'renderPerf', 'renderHistory'].forEach(f => { if(typeof window[f] === 'function') mtGancho(f, { antes(){ tenta('números', numeros); } }); });
+
+  // ---------- 1 e 2: semana e mês ----------
+  function placar(m){
+    const mod = state.modules[m] || {}, P = state.planosCardio || {}, W = mtSemanaIntegrada().tot, chaves = m === 'run' ? ['run', 'walk', 'bike'] : ['lift'];
+    const sem = chaves.reduce((s, k) => { const T = W[k] || { p:0, f:0 }; s.p += T.p; s.f += T.p ? Math.min(T.f, T.p) : 0; s.x += T.p ? Math.max(0, T.f - T.p) : T.f; return s; }, { p:0, f:0, x:0 });
+    const h = new Date(), a = new Date(h.getFullYear(), h.getMonth(), 1).getTime(), b = new Date(h.getFullYear(), h.getMonth() + 1, 1).getTime();
+    const fer = t => typeof isVacationDay === 'function' && isVacationDay(new Date(t + 12 * 3600000)), ini = tenta('início do plano', () => planStartTs(mod)) || 0;
+    let p = MT32G.previstas(((mod.plan || {}).workouts || []).map(w => +w.dayIdx).filter(Boolean), a, b, ini, fer);
+    if(m === 'run') ['caminhada', 'ciclismo'].forEach(k => { if(P[k]) p += MT32G.previstas((P[k].sessoes || []).map(s => +s.dia).filter(Boolean), a, b, P[k].desde, fer); });
+    const f = hist(m).filter(x => x.at >= a && x.at < b).length;
+    return { sem, mes:{ p, f:Math.min(f, p), x:Math.max(0, f - p) }, nome:h.toLocaleDateString('pt-BR', { month:'long' }) };
+  }
+  function anel(o, t, cor){
+    const q = o.p ? Math.min(1, o.f / o.p) : 0, n = o.p ? `${o.f}<small>/${o.p}</small>` : String(o.x), c = 213.6;
+    const sub = !o.p ? 'sem plano' : o.x ? `+${o.x} ${o.x === 1 ? 'extra' : 'extras'}` : `${Math.round(q * 100)}%`;
+    return `<div class="g32-a" role="img" aria-label="${t}: ${o.p ? `${o.f} de ${o.p} previstos${o.x ? ` e mais ${o.x}` : ''}` : `${o.x} feitos`}"><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="34"/><circle cx="44" cy="44" r="34" style="stroke:var(--${cor})" stroke-dasharray="${c}" stroke-dashoffset="${(c * (1 - q)).toFixed(1)}"/></svg><b>${n}</b><span>${t}</span><small>${sub}</small></div>`;
+  }
+  function cartaoPlano(){
+    const box = $('goals-box'); if(!box) return; const P = placar(eCardio() ? 'run' : 'lift');
+    box.innerHTML = `<div class="g32">${anel(P.sem, 'Esta semana', 'primary')}${anel(P.mes, P.nome.charAt(0).toUpperCase() + P.nome.slice(1), 'info')}</div><p class="g32-p">Semana de segunda a domingo e mês inteiro, contando o que ainda está previsto.</p>`;
+    const c = box.parentElement, t = c && c.querySelector('.chart-title,.section-lbl,h3,h4'); if(c) c.dataset.pb = 'metas';
+    if(t){ const x = [...t.childNodes].reverse().find(n => n.nodeType === 3 && n.nodeValue.trim()); if(x) x.nodeValue = ' Semana e mês do plano'; }
+  }
+  tenta('blocos', () => { const b = PERF_BLOCOS.find(x => x.k === 'metas'); if(b){ b.nome = 'Semana e mês do plano'; b.desc = 'feitos e previstos'; } });
+
+  // ---------- resumo: contagem dos 7 dias sem meta (a meta é da semana, no cartão acima) ----------
+  function resumo(){
+    const m = eCardio() ? 'run' : 'lift', H = hist(m), g = Date.now(), n = (a, b) => H.filter(x => x.at >= g - a * DIA_MS && x.at < g - b * DIA_MS + (b ? 0 : 1)), at = n(7, 0), an = n(14, 7);
+    const v = $('s1-val'), nt = $('s1-note'); if(v) v.textContent = at.length; if(nt) nt.textContent = `${an.length} nos 7 dias anteriores`;
+    const vs = $('s2-note'); if(vs) vs.textContent = vs.textContent.replace('vs semana passada', 'vs. 7 dias anteriores');
+    const s = $('s2-val'); if(!s) return;
+    if(m === 'run') s.innerHTML = `${km(at.reduce((t, x) => t + (+x.distance || 0), 0))}<small>km</small>`;
+    else { const x = s.firstChild, k = x && x.nodeType === 3 ? +x.nodeValue : NaN; if(Number.isInteger(k) && k > 999) x.nodeValue = num(k); }
+  }
+  // "Distribuição": caminhada e bike não são corrida
+  function distribuicao(){
+    const c = document.querySelector('#scr-perf [data-pb="distribuicao"]'), g = Date.now() - 7 * DIA_MS; if(!c || !hist('run').some(x => x.at >= g && x.activity && x.activity !== 'corrida')) return;
+    const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())) if(n.nodeValue.trim() === 'Corrida') n.nodeValue = n.nodeValue.replace('Corrida', 'Corrida e cardio');
+  }
+  function recordes(){ document.querySelectorAll('#card-records .rec-val').forEach(e => { if(/^\d+\.\d{1,2} km$/.test(e.textContent.trim())) e.textContent = e.textContent.replace('.', ','); }); }
+  mtGancho('renderPerf', { depois(){ [cartaoPlano, resumo, distribuicao, recordes].forEach(f => tenta('progresso', f)); } });
+  if(typeof window.renderRecords === 'function') mtGancho('renderRecords', { depois(){ tenta('recordes', recordes); } });
+
+  // ---------- 4: frequência da modalidade ----------
+  const _M = window.mtMetricas;
+  window.mtMetricas = function(){
+    const L = _M.apply(this, arguments);
+    return tenta('frequência', () => { const m = eCardio() ? 'run' : 'lift', dias = new Set((((state.modules[m] || {}).plan || {}).workouts || []).map(w => +w.dayIdx).filter(Boolean));
+      if(m === 'run') Object.values(state.planosCardio || {}).forEach(p => ((p && p.sessoes) || []).forEach(s => dias.add(+s.dia)));
+      const un = m === 'run' ? 'dias com corrida ou cardio' : 'dias com musculação';
+      return L.map(x => x.k === 'freq' ? Object.assign({}, x, { un, meta:() => dias.size || null }) : x); }) || L;
+  };
+  try{ mtMetricas = window.mtMetricas; }catch(e){}
+
+  // ---------- 3: ano e trimestre com o que está no arquivo ----------
+  let busca = '';   // '' | 'indo' | 'falhou'
+  const _R = window.renderEvolucao;
+  window.renderEvolucao = function(){
+    const tem = tenta('arquivo', () => arqTemArquivo()), cheio = tem && _arqCarregado(), H = {}; let r;
+    try{
+      if(cheio){ const D = arqDados(); ['lift', 'run'].forEach(m => { const M = state.modules[m]; if(M){ H[m] = M.history; M.history = D[m]; } }); }
+      r = _R.apply(this, arguments);
+    }finally{ Object.keys(H).forEach(m => { state.modules[m].history = H[m]; }); }
+    if(!tem || cheio) return r;
+    tenta('aviso do arquivo', () => {
+      const el = $('perf-evo'); if(!el) return; const on = [...el.querySelectorAll('.seg-sm button')].findIndex(b => b.classList.contains('on')), per = Object.keys(MT_PER)[on], M = mtMetricas();
+      const k = (M.find(m => m.k === mtLS('mt_evo_k')) || M[0]).k; if(!['tri', 'ano'].includes(per) || ['peso', 'volume', 'cali_reps', 'cali_iso'].includes(k)) return;
+      if(per === 'tri' && _buckets('tri')[0].a >= Date.now() - 89 * DIA_MS) return;
+      const p = document.createElement('div'); p.className = 'g32-arq'; p.setAttribute('role', 'status');
+      p.innerHTML = busca === 'falhou' ? 'Faltam os treinos com mais de 90 dias, que estão no seu arquivo. <button type="button">Tentar de novo</button>' : 'Buscando os treinos com mais de 90 dias no seu arquivo…';
+      el.appendChild(p); const b = p.querySelector('button'); if(b) b.onclick = () => { busca = ''; window.renderEvolucao(); };
+      if(busca) return; busca = 'indo';
+      arqCarregar().then(() => { busca = ''; window.renderEvolucao(); }).catch(() => { busca = 'falhou'; window.renderEvolucao(); });
+    });
+    return r;
+  };
+  try{ renderEvolucao = window.renderEvolucao; }catch(e){}
+
+  // ---------- 6: detalhe da corrida ----------
+  const _D = window.openPerfDetail;
+  if(typeof _D === 'function') window.openPerfDetail = function(q){
+    if(eCardio() && q === 'prs' && typeof openRunPainel === 'function') return openRunPainel();
+    if(eCardio() && q === 'volume') return tenta('distância', () => {
+      const L = hist('run').filter(x => x.at >= Date.now() - 7 * DIA_MS && +x.distance > 0).sort((a, b) => b.at - a.at), N = { corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' };
+      $('modal-inner').innerHTML = `<h3>Distância dos últimos 7 dias</h3>${L.length ? L.map(x => `<button type="button" class="g32-l" data-at="${+x.at}"><span><b>${N[x.activity || 'corrida'] || 'Atividade'}</b><small>${new Date(x.at).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' })} · ${fmtDur(Math.round(+x.duration || 0), true)}</small></span><b>${km(x.distance)} km</b></button>`).join('') : '<p class="mt-muted">Nenhuma distância registrada nestes 7 dias.</p>'}<button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button>`;
+      $('modal-inner').querySelectorAll('.g32-l').forEach(b => b.onclick = () => { const i = state.modules.run.history.findIndex(x => +x.at === +b.dataset.at); if(i >= 0) openHistoryEntry(i); });
+      $('modal-back').classList.add('on');
+    });
+    const r = _D.apply(this, arguments);
+    if(q === 'total') tenta('tempo', () => { const w = document.createTreeWalker($('modal-inner'), NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())) n.nodeValue = n.nodeValue.replace(/^(\s*\d+)\.(\d) h/, '$1,$2 h'); });
+    return r;
+  };
+  if(typeof window.openWeekSummary === 'function') mtGancho('openWeekSummary', { depois(){ tenta('semana', () => { const w = document.createTreeWalker($('modal-inner'), NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())) n.nodeValue = n.nodeValue.replace(/(\d)\.(\d{1,2}) ?km/g, '$1,$2 km'); }); } });
+
+  // ---------- 5: a mesma atividade duas vezes ----------
+  // junta: fica o registro à mão (nome, esforço e sessão do plano), com tempo, distância e dados do relógio
+  function junta(mao, outra){
+    const H = state.modules.run.history, i = H.indexOf(outra); if(i < 0 || !H.includes(mao)) return false;
+    try{ marcaExcluido('run', outra); }catch(e){}
+    H.splice(i, 1); try{ subtractFromStats(outra); }catch(e){}
+    if(outra.imp){ mao.duration = outra.duration; if(outra.distance) mao.distance = outra.distance; if(outra.pace) mao.pace = outra.pace; mao.imp = outra.imp; }
+    try{ ensureStats(); }catch(e){} try{ runAtualizaStats(); }catch(e){} try{ mtRevisaConquistas(); }catch(e){}
+    saveData(); return true;
+  }
+  const quando = x => new Date(x.at).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  window.mt32Repetida = async function(){
+    const par = MT32G.repetidas(state.modules.run.history)[0]; if(!par) return; const [a, b] = par, d = x => `${x.imp ? 'importada' : 'à mão'}, ${quando(x)}, ${x.distance ? km(x.distance) + ' km em ' : ''}${fmtDur(Math.round(+x.duration || 0), true)}`;
+    const r = await mtPerguntar({ titulo:'É a mesma atividade?', texto:`1) ${d(a)}. 2) ${d(b)}. Se for a mesma, fica um registro só${b.imp ? ', com os números do relógio e o seu esforço' : ''}.`, sim:'É a mesma, juntar', nao:'São duas' });
+    if(r){ if(junta(a, b)) toast('Registros juntados.'); } else if(r === false && !a.naoRep){ a.naoRep = b.naoRep = 1; saveData(); }
+    goTab('history');
+  };
+  function historico(){
+    const lista = $('history-list'), v = $('g32-rep'); if(v) v.remove(); if(!lista) return;
+    if(eCardio()){
+      const H = state.modules.run.history || [];
+      lista.querySelectorAll('.hist-card[onclick^="openHistoryEntry"]').forEach(c => { const x = H[+(c.getAttribute('onclick').match(/\d+/) || [])[0]]; if(!x || !x.distance) return;
+        c.querySelectorAll('.hist-meta b').forEach(b => { if(/^[\d.,]+ ?km$/.test(b.textContent.trim())) b.textContent = km(x.distance) + ' km'; });
+        c.querySelectorAll('.hist-meta span').forEach(s => { if(!s.querySelector('b')) s.childNodes.forEach(n => { if(n.nodeType === 3 && /^\s*[\d.,]+ ?km\s*$/.test(n.nodeValue)) n.nodeValue = ' ' + km(x.distance) + ' km'; }); }); });
+      const n = MT32G.repetidas(H).length;
+      if(n) lista.insertAdjacentHTML('beforebegin', `<button type="button" id="g32-rep" class="card g32-rep" onclick="mt32Repetida()"><span><b>${n === 1 ? 'Uma atividade parece repetida' : n + ' atividades parecem repetidas'}</b><small>Contam em dobro na distância e no tempo.</small></span><b>Revisar</b></button>`);
+    }
+  }
+  mtGancho('renderHistory', { depois(){ tenta('histórico', historico); } });
+  const _S = window.saveRunLog; let livre = false;
+  if(typeof _S === 'function') window.saveRunLog = function(dia){
+    const eu = this, args = arguments; if(livre || !$('rl-h')) return _S.apply(eu, args);
+    const seg = _rlSeg(), ty = readOpt('rl-type') || 'corrida', novo = { at:Date.now(), activity:ty, distance:$('rl-semkm') && $('rl-semkm').checked ? 0 : _rlKm(), duration:seg / 60 };
+    const x = seg > 0 && hist('run').find(h => MT32G.parecida(h, novo)); if(!x) return _S.apply(eu, args);
+    const w = String(dia) === 'livre' ? null : _rlTipoPlan(dia), rpe = +((document.querySelector('#modal-inner .rpe .on,#modal-inner [class*="rpe"] .on') || {}).textContent) || 0, conc = $('rl-conc') ? readOpt('rl-conc') || 'sim' : null, cont = readOpt('rl-cont');
+    mtPerguntar({ titulo:'Esta atividade já está registrada?', texto:`Há uma parecida hoje, ${x.imp ? 'importada' : 'registrada'} às ${new Date(x.at).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}${x.distance ? `, com ${km(x.distance)} km` : ''}. Gravar de novo conta em dobro.`, sim:'É a mesma', nao:'É outra, gravar' }).then(r => {
+      if(!r){ livre = true; try{ _S.apply(eu, args); const H = state.modules.run.history, u = H[H.length - 1]; if(u && u !== x && MT32G.parecida(u, x)){ u.naoRep = x.naoRep = 1; saveData(); } }finally{ livre = false; } return; }
+      if(w && w.k){ x.id = w.k; if(w.name) x.name = w.name; if(w.motor){ x.tipoSessao = w.motor.tipo; if(w.motor.estagio != null) x.estagio = w.motor.estagio; } if(conc) x.concluiu = conc; }
+      if(ty === 'corrida' && cont != null) x.continuo = cont === '1'; if(rpe && !x.rpe) x.rpe = rpe;
+      saveData(); closeModal(); toast(w ? 'Registro mantido e ligado ao treino do plano.' : 'Registro mantido, sem repetir.'); goTab('home');
+    });
+  };
+  try{ saveRunLog = window.saveRunLog; }catch(e){}
+
+  // ---------- 7: meta excluída não volta ----------
+  // o id fica anotado por 180 dias; qualquer aparelho que receber a meta de novo a descarta
+  const _X = window.mdExcluir;
+  if(typeof _X === 'function') window.mdExcluir = async function(id){
+    const havia = mdLista().some(m => m.id === id), r = await _X.apply(this, arguments);
+    if(havia && !mdLista().some(m => m.id === id)){ const E = state.metasExcluidas = Object.assign({}, state.metasExcluidas), lim = Date.now() - 180 * DIA_MS; Object.keys(E).forEach(k => { if(!(E[k] > lim)) delete E[k]; }); E[id] = Date.now(); saveData(); }
+    return r;
+  };
+  const _L = window.mdLista;
+  if(typeof _L === 'function') window.mdLista = function(){ const L = _L.apply(this, arguments), E = state.metasExcluidas; if(E && L.some(m => m && E[m.id])) state.metasDesempenho = L.filter(m => m && !E[m.id]); return state.metasDesempenho || L; };
+  try{ mdLista = window.mdLista; mdExcluir = window.mdExcluir; }catch(e){}
+
+  const s = document.createElement('style'); s.id = 'rc3632-progresso';
+  s.textContent = `
+.g32{display:flex;justify-content:space-evenly;gap:12px}
+.g32-a{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.g32-a svg{width:92px;height:92px;transform:rotate(-90deg)}.g32-a circle{fill:none;stroke:rgba(148,163,184,.18);stroke-width:8;stroke-linecap:round}
+.g32-a>b{position:absolute;top:0;left:0;right:0;height:92px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--text-strong,var(--text));font-variant-numeric:tabular-nums}
+.g32-a>b small{font-size:14px;font-weight:700;color:var(--text-dim)}.g32-a>span{font-size:14px;font-weight:700}.g32-a>small{font-size:13px;color:var(--text-dim)}
+.g32-p,.g32-arq{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--text-dim)}.g32-p{text-align:center}
+.g32-arq button{min-height:44px;border:0;background:none;color:var(--primary);font:inherit;font-weight:700;cursor:pointer}
+.g32-l,.g32-rep{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.g32-l{padding:10px 2px;border:0;border-bottom:1px solid var(--border);background:none}.g32-l small,.g32-rep small{display:block;font-size:13px;color:var(--text-dim)}
+.g32-rep{margin:0 0 12px;padding:12px 16px}.g32-rep>b{color:var(--primary)}`;
+  document.head.appendChild(s);
+})();
+// =====================================================================
+// RC 36.32 — CONTA E PRIVACIDADE NO APARELHO. Teste: testes/ia/rc3632_conta.py
+//  1. Fotos de evolução por conta. Elas ficam só no aparelho, mas numa gaveta única: quem entrasse com outra conta no mesmo
+//     celular via (e, ao excluir a própria conta, apagava) as fotos da primeira pessoa. Agora cada foto guarda de quem é.
+//     Foto antiga, sem dono: se só uma conta usou o aparelho, é dela; se houve mais de uma, o app pergunta, sem mostrar a foto.
+//  2. Excluir a conta apaga também a chave da IA guardada neste aparelho.
+//  3. Editar perfil: valores vazios ou impossíveis avisam em vez de serem ignorados em silêncio.
+//  4. DENÚNCIA na Comunidade: pronta, mas DESLIGADA. Só aparece com config/comunidade { denuncias:true }, depois de publicar
+//     as regras novas (firestore-regras-RC36.32-proposta.txt, coleção denuncias).
+// =====================================================================
+(function(){
+  if(typeof document === 'undefined') return;
+  const eu = () => { try{ return (firebase.auth().currentUser || {}).uid || ''; }catch(e){ return ''; } };
+
+  // ---------- 1. fotos ----------
+  const listaTudo = window.fotoListar, salva0 = window.fotoSalvarRec, PRE = 'metatreino_cache_';
+  const outras = () => Object.keys(localStorage).filter(k => k.startsWith(PRE) && k !== PRE + eu()).length;
+  const semDono = L => L.filter(f => f && !f.uid), chave = () => 'mt_fotos_antigas_' + eu();
+  async function marca(L){ const u = eu(); if(!u) return; for(const f of L) await salva0(Object.assign({}, f, { uid:u })); }
+  if(typeof listaTudo === 'function' && typeof salva0 === 'function'){
+    window.fotoSalvarRec = function(r){ return salva0.call(this, r && !r.uid && eu() ? Object.assign({}, r, { uid:eu() }) : r); };
+    window.fotoListar = async function(){
+      const u = eu(), L = await listaTudo.apply(this, arguments); if(!u) return [];
+      const V = semDono(L); if(V.length && !outras()){ try{ await marca(V); return (await listaTudo()).filter(f => f.uid === u); }catch(e){ return L.filter(f => !f.uid || f.uid === u); } }
+      return L.filter(f => f && f.uid === u);
+    };
+    // só as da conta (ou das contas informadas pela exclusão)
+    window.fotoApagarTodas = async function(uids){
+      const D = new Set((uids && uids.length ? uids : [eu()]).filter(Boolean)), so = !outras();
+      for(const f of await listaTudo()) if(f && (D.has(f.uid) || (!f.uid && so))) await fotoApagarRec(f.id);
+    };
+    const abre = window.openFotos;
+    if(typeof abre === 'function') window.openFotos = async function(){
+      const r = await abre.apply(this, arguments);
+      try{
+        if(localStorage.getItem(chave())) return r; const n = semDono(await listaTudo()).length; if(!n || !outras()) return r;
+        const s = n === 1, p = document.createElement('div'); p.className = 'card'; p.style.cssText = 'margin:0 0 12px;padding:14px 16px';
+        p.innerHTML = `<b>${s ? 'Há 1 foto antiga' : `Há ${n} fotos antigas`} neste aparelho</b><p style="margin:6px 0 12px;font-size:13px;line-height:1.45;color:var(--text-dim)">Mais de uma conta já usou este aparelho e o app não sabe de quem ${s ? 'ela é' : 'elas são'}. Só confirme se ${s ? 'for sua' : 'forem suas'}.</p><div style="display:flex;gap:8px"><button type="button" class="btn btn-ghost" style="flex:1">${s ? 'Não é minha' : 'Não são minhas'}</button><button type="button" class="btn btn-primary" style="flex:1">${s ? 'É minha' : 'São minhas'}</button></div>`;
+        const [nao, sim] = p.querySelectorAll('button');
+        nao.onclick = () => { localStorage.setItem(chave(), '1'); p.remove(); }; sim.onclick = async () => { sim.disabled = true; try{ await marca(semDono(await listaTudo())); }catch(e){ toast('Não deu certo agora. Tente de novo.'); } openFotos(); };
+        const alvo = $('modal-inner').querySelector('.fg-month,.nxchips') || $('modal-inner').lastElementChild; if(alvo) alvo.before(p);
+      }catch(e){ console.log('fotos antigas:', e); }
+      return r;
+    };
+    try{ fotoSalvarRec = window.fotoSalvarRec; fotoListar = window.fotoListar; fotoApagarTodas = window.fotoApagarTodas; openFotos = window.openFotos; }catch(e){}
+  }
+
+  // ---------- editar perfil: dizia "Perfil atualizado" mesmo quando ignorava o campo, e tirar a data de nascimento não tirava ----------
+  const _p = window.saveProfileEdit;
+  if(typeof _p === 'function') window.saveProfileEdit = function(){
+    const v = id => { const e = $(id); return e ? String(e.value).trim() : null; }, para = (id, t) => { toast(t); const e = $(id); if(e) try{ e.focus(); }catch(x){} };
+    const nome = v('ep-nick'), nasc = v('ep-birth'), idade = v('ep-age'), alt = v('ep-height'), zap = v('ep-whats');
+    if(nome === '') return para('ep-nick', 'Escreva como quer ser chamado.'); if(nome && nome.length > 40) return para('ep-nick', 'Use até 40 letras no nome.');
+    if(nasc === '' && idade !== null && !(+idade >= 10 && +idade <= 100)) return para('ep-age', 'Informe a data de nascimento ou uma idade entre 10 e 100 anos.');
+    if(alt !== null && !(+alt.replace(',', '.') > 0)) return para('ep-height', 'Informe a altura em centímetros, como 175.');
+    if(zap){ const n = zap.replace(/\D/g, '').length; if(n < 10 || n > 15) return para('ep-whats', 'Confira o WhatsApp: use o DDD e o número.'); }
+    const r = _p.apply(this, arguments);
+    if(nasc === '' && !(document.querySelector('#modal-back.on') && $('ep-nick'))) try{ const P = state.user.profile; if(P.birth){ delete P.birth; P.age = +idade; saveData(); } }catch(e){}
+    return r;
+  };
+  try{ saveProfileEdit = window.saveProfileEdit; }catch(e){}
+
+  // o leitor de tela lia "campo de texto" sem dizer qual: liga cada rótulo ao campo dele
+  if(typeof mtGancho === 'function') mtGancho('openModal', { depois(){ try{ document.querySelectorAll('#modal-inner .field').forEach(f => { const l = f.querySelector('label'), c = f.querySelectorAll('input:not([type=hidden]),select,textarea'); if(l && c.length === 1 && !c[0].getAttribute('aria-label') && !(c[0].labels || []).length) c[0].setAttribute('aria-label', l.textContent.trim()); }); }catch(e){} } });
+
+  // ---------- 2. chave da IA ----------
+  window.mt32ApagaChaveIA = function(uids){
+    return new Promise(ok => { try{
+      const r = indexedDB.open('mt-ia-cofre', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onerror = r.onblocked = () => ok(0);
+      r.onsuccess = () => { const d = r.result, tx = d.transaction('kv', 'readwrite'), st = tx.objectStore('kv'), q = st.getAllKeys(); let n = 0;
+        q.onsuccess = () => (q.result || []).forEach(k => { if((uids || []).some(u => u && String(k).endsWith(':' + u))){ st.delete(k); n++; } });
+        const g = st.get('auto-dono'); g.onsuccess = () => { if((uids || []).includes(g.result)) st.delete('auto-dono'); };
+        tx.oncomplete = tx.onerror = tx.onabort = () => { try{ d.close(); }catch(e){} ok(n); }; };
+    }catch(e){ ok(0); } });
+  };
+
+  // ---------- 4. denúncia (desligada até config/comunidade.denuncias = true) ----------
+  const MOTIVOS = [['ofensa', 'Ofensa, ameaça ou assédio'], ['sexual', 'Conteúdo sexual'], ['odio', 'Discriminação ou ódio'], ['perigo', 'Incentivo a algo perigoso para a saúde'], ['falso', 'Perfil falso ou golpe'], ['spam', 'Propaganda ou spam'], ['outro', 'Outro motivo']];
+  window.soc32Denuncias = () => { try{ return !!(MTF.cfg && MTF.cfg.denuncias === true); }catch(e){ return false; } };
+  window.soc32Denunciar = function(a){   // a = { autor, nome, post, com, copia }
+    if(!soc32Denuncias()) return;
+    $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Denunciar</h3><p class="soc-p">${a.com ? 'Comentário' : 'Publicação'} de <b>${mtEsc(a.nome || 'uma pessoa')}</b>. Só a moderação vê a denúncia; a pessoa não é avisada.</p>
+      <div class="soc-escolha" role="radiogroup" aria-label="Motivo" style="max-height:none">${MOTIVOS.map(([k, t], i) => `<label class="soc-op"><input type="radio" name="soc-den" value="${k}" ${i ? '' : 'checked'}><span><b>${t}</b></span></label>`).join('')}</div>
+      <label class="soc-lbl" for="soc-den-tx">Quer explicar? (opcional)</label><textarea id="soc-den-tx" class="soc-in" maxlength="200" rows="2"></textarea>
+      <button type="button" class="btn btn-primary btn-block" id="soc-den-ok" style="margin-top:12px">Enviar denúncia</button><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button></div>`;
+    $('modal-back').classList.add('on');
+    $('soc-den-ok').onclick = async function(){
+      this.disabled = true; const uid = eu(), id = [uid, a.post, a.com || 'p'].join('__');
+      try{
+        await socEnvia(() => db.collection('denuncias').doc(id).set({ de:uid, alvo:a.autor, alvoNome:String(a.nome || '').slice(0, 40), post:a.post, com:a.com || '', motivo:document.querySelector('input[name=soc-den]:checked').value,
+          texto:$('soc-den-tx').value.trim().slice(0, 200), copia:String(a.copia || '').slice(0, 300), em:_socFV().serverTimestamp() }));
+        closeModal(); toast('Denúncia enviada. Obrigado por avisar. Se quiser, você também pode bloquear a pessoa.');
+      }catch(e){ this.disabled = false; toast(_socPerm(e) ? 'Você já denunciou isto, ou a publicação não existe mais.' : _socErro(e)); }
+    };
+  };
+  window.soc32Fila = async function(){
+    $('modal-inner').innerHTML = '<div class="soc-modal"><div class="soc-carr">Carregando…</div></div>'; $('modal-back').classList.add('on');
+    let L; try{ L = (await db.collection('denuncias').orderBy('em', 'desc').limit(50).get()).docs.map(d => Object.assign({ id:d.id }, d.data())); }catch(e){ $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Denúncias</h3><p class="soc-p">${_socErro(e)}</p></div>`; return; }
+    const G = {}; L.forEach(d => { const k = d.post + '|' + d.com; (G[k] = G[k] || []).push(d); }); const V = Object.values(G).sort((a, b) => b.length - a.length); window.__soc32 = V;
+    $('modal-inner').innerHTML = `<div class="soc-modal"><h3>Denúncias${L.length ? ' · ' + L.length : ''}</h3>${V.length ? V.map((g, i) => `<div class="card" style="padding:14px 16px;margin:0 0 12px"><b>${mtEsc(g[0].alvoNome || 'Pessoa')}</b> <small style="color:var(--text-dim)">${g[0].com ? 'comentário' : 'publicação'} · ${g.length} ${g.length === 1 ? 'denúncia' : 'denúncias'}</small>
+        ${g[0].copia ? `<p class="soc-leg">${mtEsc(g[0].copia)}</p>` : '<p class="soc-p">Sem texto (foto ou resumo de treino).</p>'}<p class="soc-p">${[...new Set(g.map(d => (MOTIVOS.find(m => m[0] === d.motivo) || ['', 'Outro motivo'])[1]))].map(mtEsc).join(' · ')}</p>${g.filter(d => d.texto).map(d => `<p class="soc-p">“${mtEsc(d.texto)}”</p>`).join('')}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn btn-ghost" style="flex:1" onclick="soc32Resolve(${i},0)">Manter no ar</button><button type="button" class="btn btn-primary" style="flex:1" onclick="soc32Resolve(${i},1)">Apagar conteúdo</button></div></div>`).join('') : '<p class="soc-p">Nenhuma denúncia para revisar.</p>'}</div>`;
+  };
+  window.soc32Resolve = async function(i, apaga){
+    const g = (window.__soc32 || [])[i]; if(!g) return;
+    if(apaga && !await mtPerguntar({ titulo:'Apagar este conteúdo?', texto:'Ele sai da Comunidade para todo mundo. Não dá para desfazer.', sim:'Apagar', perigo:true })) return;
+    try{ if(apaga) await (g[0].com ? socApagarComentario(g[0].post, g[0].com) : socApagarPost(g[0].post)); const b = db.batch(); g.forEach(d => b.delete(db.collection('denuncias').doc(d.id))); await socEnvia(() => b.commit()); toast(apaga ? 'Conteúdo apagado.' : 'Denúncia encerrada.'); }catch(e){ toast(_socErro(e)); }
+    soc32Fila();
+  };
+  const _r = window.socRender;
+  if(typeof _r === 'function'){ window.socRender = async function(){
+    const r = await _r.apply(this, arguments);
+    try{ if(typeof socFotosLigadas === 'function') await socFotosLigadas(); const c = $('com-corpo'), e = c && c.querySelector('.soc-eu'); if(e && soc32Denuncias() && typeof mtAdmin === 'function' && mtAdmin() && !$('soc32-fila')) e.insertAdjacentHTML('afterend', '<button type="button" class="btn btn-ghost btn-block" id="soc32-fila" style="margin:0 0 12px" onclick="soc32Fila()">Revisar denúncias</button>'); }catch(e){}
+    return r; }; try{ socRender = window.socRender; }catch(e){} }
+})();
+// =====================================================================
+// RC 36.32 — VISUAL aprovado no Teste 9.
+//  • Topo próprio de cada aba (Treinos, Desafios, Progresso, Histórico e Perfil): o vale com uma cena que diz o que é a tela.
+//    Uma imagem só, parada, da cor do tema em uso. "Fundo decorativo" desligado: fica só o título.
+//  • Ordem das telas: o mais importante primeiro. Quem já escolheu a própria ordem em "Personalizar" continua com ela.
+//  • Corpo com volume e fibras (imagem de luz por cima do desenho; toques, cores e legendas são os de antes).
+// Nada é removido: blocos mudam de lugar e as sugestões de Treinos ficam atrás de uma linha que abre.
+// =====================================================================
+(function(){
+  if(typeof document === 'undefined') return;
+  const $id = i => document.getElementById(i), R = document.documentElement;
+  const hora = () => { const t = R.getAttribute('data-theme'); return t === 'areia' ? 'dia' : t === 'ardosia' ? 'tarde' : 'noite'; };
+
+  // ---------- topo das abas ----------
+  const TOPO = { 'scr-sessions':['treinos', 'Treinos'], 'scr-challenges':['desafios', 'Desafios'], 'scr-perf':['progresso', 'Progresso'], 'scr-history':['progresso', 'Histórico'], 'scr-profile':['perfil', 'Perfil'] };
+  function sub(id){
+    const mod = state.active === 'run' ? 'Corrida' : ({ calistenia:'Calistenia', hibrido:'Híbrido' })[typeof modalidadeAtual === 'function' ? modalidadeAtual() : ''] || 'Musculação';
+    return id === 'scr-challenges' ? 'Suas conquistas' : id === 'scr-profile' ? 'Seu canto no app' : mod;
+  }
+  function topo(id){
+    const T = TOPO[id], s = T && $id(id), w = s && s.querySelector(':scope > .wrap'); if(!w) return;
+    let h = s.querySelector(':scope > .v9-topo');
+    if(!h){ h = document.createElement('header'); h.className = 'v9-topo'; h.innerHTML = `<img alt="" decoding="async" hidden><div><h1>${T[1]}</h1><p></p></div>`; w.before(h); s.classList.add('v9-tela');
+      const i = h.firstChild; i.onload = () => { i.hidden = false; }; i.onerror = () => { i.hidden = true; i.removeAttribute('src'); i.dataset.u = ''; }; }
+    const p = h.querySelector('p'), t = sub(id); if(p.textContent !== t) p.textContent = t;
+    let on = true; try{ on = decoEnabled(); }catch(e){}
+    const i = h.firstChild, u = on ? './cena/vale-topo-' + T[0] + '-' + hora() + '.webp' : '';
+    h.classList.toggle('sem', !on); if((i.dataset.u || '') !== u){ i.dataset.u = u; if(u) i.src = u; else { i.hidden = true; i.removeAttribute('src'); } }
+  }
+  const poe = id => { if(TOPO[id]) try{ topo(id); }catch(e){ console.log('topo da aba:', e); } };
+  // a imagem é pedida só quando a aba vai aparecer (e antes de ela aparecer: nada pula depois)
+  const DA_ABA = { sessions:'scr-sessions', challenges:'scr-challenges', perf:'scr-perf', history:'scr-history', profile:'scr-profile' };
+  const ativa = () => { const s = document.querySelector('.screen.active'); if(s) poe(s.id); };
+  try{ mtGancho('goTab', { antes(a){ poe(DA_ABA[a]); }, depois(a){ poe(DA_ABA[a]); } }); mtGancho('showScreen', { antes(id){ poe(id); } }); if(typeof window.toggleDeco === 'function') mtGancho('toggleDeco', { depois(){ ativa(); } }); mtGancho('renderSessions', { depois(){ if($id('scr-sessions').classList.contains('v9-tela')) poe('scr-sessions'); } }); }catch(e){}
+  new MutationObserver(ativa).observe(R, { attributes:true, attributeFilter:['data-theme'] }); ativa();
+
+  // ---------- Início: o seletor de modalidade faz parte do cartão do treino ----------
+  function inicio(){
+    const w = document.querySelector('#scr-home > .wrap'), m = $id('mod-toggle'), t = $id('today-slot'); if(!w || !m || !t) return;
+    const junto = !m.hidden && !m.classList.contains('hidden') && m.style.display !== 'none' && m.children.length > 1 && !!t.firstElementChild;
+    if(w.classList.contains('v9-junto') !== junto) w.classList.toggle('v9-junto', junto);
+  }
+  try{ mtGancho('renderHome', { depois(){ inicio(); } }); }catch(e){}
+
+  // ---------- Treinos: atalhos com ícone e sugestões numa linha ----------
+  const IC = { ajustar:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', resumo:'<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8.500 15l2.500 2 4.500-4"/>', biblioteca:'<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>' };
+  const SUG = '#rc32-cartao-sess-prestart, #mt34-equilibrio, #mt34-proposta';
+  let aberta = false;
+  function treinos(){
+    const s = $id('scr-sessions'), w = s && s.querySelector(':scope > .wrap'); if(!w) return;
+    const a = $id('mt358-treinos-acoes');
+    if(a && !a.dataset.v9){ a.dataset.v9 = '1'; [...a.children].forEach((b, i) => { const k = ['ajustar', 'resumo', 'biblioteca'][i]; if(k) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg><span>${['Ajustar hoje', 'Resumo da semana', 'Biblioteca'][i]}</span>`; if(i === 2) b.setAttribute('aria-label', 'Biblioteca de exercícios'); }); }
+    const L = [...w.querySelectorAll(SUG)].filter(e => e.textContent.trim() && !e.closest('.hidden,.mt358-oculto')), t = L.map(e => { const h = e.querySelector('h3, b, .mt34-t'); return h ? h.textContent.trim() : ''; }).filter(Boolean);
+    let b = $id('v9-sug');
+    L.forEach(e => e.classList.add('v9-sug-c'));
+    if(!L.length){ if(b) b.remove(); w.classList.remove('v9-sug-on'); return; }
+    if(!b){ b = document.createElement('button'); b.type = 'button'; b.id = 'v9-sug'; b.onclick = () => { aberta = !aberta; pinta(); }; }
+    const alvo = L[0].closest('#session-detail-slot') ? w.querySelector('#session-detail-slot') : L[0]; if(b.nextElementSibling !== alvo) alvo.before(b);
+    const html = `<span><b>${L.length === 1 ? '1 sugestão para o seu plano' : L.length + ' sugestões para o seu plano'}</b><small>${mtEsc(t.join(' · '))}</small></span><i aria-hidden="true">›</i>`; if(b.dataset.h !== html){ b.dataset.h = html; b.innerHTML = html; }
+    function pinta(){ w.classList.toggle('v9-sug-on', aberta); b.setAttribute('aria-expanded', aberta); } pinta();
+  }
+  // as sugestões chegam um instante depois do desenho da tela: a linha acompanha, sem repetir trabalho
+  try{ let pede = 0; const vai = () => { if(!pede){ pede = 1; Promise.resolve().then(() => { pede = 0; try{ treinos(); }catch(e){ console.log('treinos (sugestões):', e); } }); } };
+    const w = document.querySelector('#scr-sessions > .wrap'); if(w) new MutationObserver(vai).observe(w, { childList:true }); mtGancho('renderSessions', { depois:vai }); vai(); }catch(e){}
+
+  // ---------- Progresso: a resposta primeiro; recuperação e metas vazias depois ----------
+  function progresso(){
+    const s = $id('scr-perf'); if(!s) return; let personal = false; try{ personal = !!_pfCfg().ordem; }catch(e){}
+    const c = personal ? '' : state.active === 'run' ? 'run' : 'lift', v = !!s.querySelector('#mt-metas .md-vazio') && !personal; if((s.dataset.v9 || '') !== c) s.dataset.v9 = c; if(s.classList.contains('v9-semmeta') !== v) s.classList.toggle('v9-semmeta', v);
+    const q = s.querySelector('.pf-sec[data-sec="forca"]'), x = state.active === 'run' ? 'Como estou evoluindo?' : 'Estou ficando mais forte?'; if(q && q.textContent !== x) q.textContent = x;
+  }
+  try{ mtGancho('renderPerf', { depois(){ progresso(); setTimeout(progresso, 60); } }); mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(progresso, 40); } }); }catch(e){}
+
+  // ---------- corpo: mãos, pés, rosto e a imagem de luz ----------
+  try{ corpo(); }catch(e){ console.log('corpo:', e); }
+  function corpo(){
+    if(typeof mmCorpoSVG !== 'function' || typeof MM_CABECA === 'undefined') return;
+    // a coxa feminina tinha um degrau (o fator saltava de 0,92 para 1,14 no meio da perna): agora é uma curva só
+    const FY=[0,64,72,130,166,194,222,250,290,320,440], FV=[.9,.9,.82,.84,.77,.87,1.11,1.12,1.04,.98,.97];
+    _mmFator = window._mmFator=(y,t)=>{ let i=0; while(i<FY.length-2&&y>FY[i+1])i++; const u=Math.max(0,Math.min(1,(y-FY[i])/(FY[i+1]-FY[i]))),s=u*u*(3-2*u); return 1+(FV[i]+(FV[i+1]-FV[i])*s-1)*t; };
+    const poe=(a,n)=>a.splice(0,a.length,...n);
+    poe(MM_CABECA,[[100,10],[91,11.6],[85,17],[82.2,26],[82.4,36],[84,44.5],[87.2,52],[92,58],[96.5,61],[100,61.6]]);
+    const br=MM_BRACO.slice(), i=br.findIndex(p=>p[1]>=230), j=br.length-1-br.slice().reverse().findIndex(p=>p[1]>=230);
+    poe(MM_BRACO,[...br.slice(0,i),[25,231],[25.2,236],[30,238],[35,236.5],[36.2,231],...br.slice(j+1)]);
+    for(const L of [MM_FRENTE,MM_COSTAS]) for(let k=L.length-1;k>=0;k--) if(L[k].g==='mao') L.splice(k,1);
+    const pe=MM_FRENTE.find(p=>p.g==='pe'); pe.p=[[77,403],[73.5,413],[70,421],[70.5,428],[77,431.5],[88,431.5],[92.5,427],[92,415],[91,404]];
+    for(const k in _mmCache) delete _mmCache[k];
+    const novo = (svg, vista, sexo) =>{ const t=_mmT(sexo==='n'?null:sexo), costas=vista==='costas', W=p=>_mmWarp(p,t,'mao'), E=p=>p.map(([x,y])=>[200-x,y]);
+     const palma=[[25,233.5],[22.4,240],[21,248],[22.4,254.5],[28,256.5],[33.4,254],[36,247],[36.6,239.5],[35.6,233.5]];
+     const dedos=[[[22.9,252],[21.2,259],[21.8,265]],[[26.3,254],[25.2,262],[25.8,269.5]],[[29.7,254],[29.2,262],[29.6,270]],[[32.9,252],[33,259],[33,266.5]]], pol=[[35.4,239],[38.8,245.5],[39,252.5]];
+     const L=p=>`M${p[0].map(n=>n.toFixed(1)).join(' ')}Q${p[1].map(n=>n.toFixed(1)).join(' ')} ${p[2].map(n=>n.toFixed(1)).join(' ')}`; let h='';
+     for(const f of [p=>W(p),p=>E(W(p))]){ const d=[...dedos,pol].map(q=>L(f(q)));
+       h+=d.map(x=>`<path class="mm-dl" d="${x}"/>`).join('')+`<path class="mm-ext" d="${_mmPath(f(palma))}"/>`+d.map(x=>`<path class="mm-dd" d="${x}"/>`).join('')+(costas?dedos.map(q=>{const [a]=f([q[0]]);return `<path class="mm-lin" d="M${a[0].toFixed(1)} ${(a[1]-2.5).toFixed(1)}l0 -7"/>`}).join(''):`<path class="mm-lin" d="${L(f([[34.5,243],[31,247],[30.5,253]]))}"/>`); }
+     if(!costas){ for(const s of [x=>x,x=>200-x]) h+=[74.6,78.4,82.2,86].map((x,n)=>`<path class="mm-lin" d="M${s(x).toFixed(1)} ${(425.5-n*.2).toFixed(1)}v5"/>`).join('');
+       h+=`<path class="mm-lin" d="M94.6 60.5L98 73M105.4 60.5L102 73"/><path class="mm-pl" d="M85 31Q92 27 97.5 31.5L97 43.5Q100 46.5 103 43.5L102.5 31.5Q108 27 115 31Q113 37 107 36.5L104 35L103.5 45Q100 48.5 96.5 45L96 35L93 36.5Q87 37 85 31ZM94.5 52Q100 50.4 105.5 52Q100 55.6 94.5 52Z"/>`; }
+      return svg.replace('</svg>',`${h}</svg>`); };
+   
+    const antes = window.mmCorpoSVG;
+    // simples = true: sem a imagem (miniatura e PDF, que não carregam arquivo de fora)
+    window.mmCorpoSVG = function(v, s, simples){ const x = v === 'costas' ? 'costas' : 'frente', k = s === 'f' ? 'f' : s === 'm' ? 'm' : 'n'; let g = novo(antes.call(this, v, s), x, k);
+      if(!simples) g = g.replace('<svg class="mm-svg"', '<svg class="mm-svg mm-relevo"').replace('</svg>', `<image class="mm-rel" href="./cena/vale-corpo-${k}-${x}.webp" x="12" y="2" width="176" height="434" preserveAspectRatio="none" onerror="this.closest('svg').classList.remove('mm-relevo');this.remove()"/></svg>`);
+      return g; };
+    try{ mmCorpoSVG = window.mmCorpoSVG; }catch(e){}
+  }
+
+  const s = document.createElement('style'); s.id = 'v9-css'; s.textContent = `
+.v9-topo{position:relative;height:min(50vw,215px);margin-bottom:-38px;overflow:hidden;background:var(--bg-2)}
+.v9-topo img{position:absolute;inset:0;width:100%;height:calc(100% - 2px);object-fit:cover;object-position:50% 72%}
+.v9-topo::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,var(--bg) 97%),linear-gradient(90deg,rgba(6,18,30,.66),rgba(6,18,30,.3) 42%,transparent 66%)}
+.v9-topo>div{position:relative;z-index:1;padding:calc(16px + env(safe-area-inset-top,0px)) 18px 0;max-width:60%}
+.v9-topo h1{margin:0;font-size:31px!important;font-weight:800!important;font-stretch:82%;line-height:1.1;letter-spacing:-.3px;color:#fff!important;text-shadow:0 1px 10px rgba(4,12,22,.5)}
+.v9-topo p{margin:2px 0 0;font-size:14px;font-weight:600;color:#fff;text-shadow:0 1px 8px rgba(4,12,22,.6)}
+.v9-topo.sem{height:auto;margin-bottom:12px;background:none}.v9-topo.sem::after{display:none}.v9-topo.sem :is(h1,p){color:var(--text-strong)!important;text-shadow:none}
+html[data-foco] .v9-topo img{filter:grayscale(.88) brightness(.6)}
+.v9-tela>.wrap{position:relative;z-index:1;padding-top:0!important}
+.v9-tela>.wrap>.brand,#scr-sessions>.wrap>.row:has(>#sessions-title),#scr-perf>.wrap>div:has(>div>h1),#scr-history>.wrap>#hist-title,#scr-challenges>.wrap>.scr-h1{display:none!important}#scr-challenges.v9-tela>.wrap>#chal-root{padding-top:38px}
+#scr-profile.v9-tela{position:relative}#scr-profile.v9-tela>.wrap{z-index:auto;position:static}
+#scr-profile.v9-tela:not([data-vista="cfg"]):not([data-vista="com"])>.wrap>.brand{display:block!important;position:absolute;z-index:3;top:calc(12px + env(safe-area-inset-top,0px));right:16px;margin:0;padding:0;width:auto;background:none;border:0}
+#scr-profile.v9-tela>.wrap>.brand>:not(#pf-topo-ac){display:none!important}
+#scr-profile[data-vista="cfg"]>.v9-topo,#scr-profile[data-vista="com"]>.v9-topo{display:none}#scr-profile[data-vista="cfg"]>.wrap,#scr-profile[data-vista="com"]>.wrap{padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+#pf-vista{position:relative;z-index:1}
+html.mt-desk .v9-topo{height:210px;margin-bottom:-24px}html.mt-desk .v9-topo img{left:auto;width:min(560px,60%)}html.mt-desk .v9-topo::after{background:linear-gradient(transparent 60%,var(--bg) 98%),linear-gradient(90deg,var(--bg) 0,var(--bg) calc(100% - min(560px,60%)),transparent calc(100% - min(380px,40%)))}html.mt-desk .v9-topo :is(h1,p){color:var(--text-strong)!important;text-shadow:none}
+/* Início */
+#scr-home #home-greet-row{order:9!important}#scr-home #mod-toggle,#scr-home #today-slot{order:10!important}
+#scr-home .tt-aviso{order:22!important}
+#scr-home #card-feriado{order:11!important}   /* a pergunta é sobre o treino de hoje: fica junto dele */
+html:not(.mt-desk) #scr-home .v9-junto>#mod-toggle{margin-bottom:-15px!important;border-radius:22px 22px 0 0;border-bottom-color:transparent;padding:6px;background:var(--surface)}
+html:not(.mt-desk) #scr-home .v9-junto>#today-slot{margin-top:0}html:not(.mt-desk) #scr-home .v9-junto>#today-slot>:first-child:not(#mt32c-hoje){margin-top:0;border-top-left-radius:0!important;border-top-right-radius:0!important;border-top-color:transparent}
+/* Treinos */
+html:not(.mt-desk) #session-detail-slot>.detail-hero:has(+#trc){border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;border-bottom-color:transparent}html:not(.mt-desk) #session-detail-slot>.detail-hero+#trc{margin-top:0;border-top-color:transparent;border-radius:0 0 22px 22px;padding:12px 16px 16px}
+#trc .trc-b[onclick^="mtSessaoComecar"]{min-height:50px;border-radius:16px;background:var(--cheio,#f3a22c);border-color:transparent;color:#1d1303;font-size:16px}
+html:not(.mt-desk) #trc:has(.trc-b[onclick^="mtSessaoComecar"]) .trc-t{grid-column:span 4!important}html:not(.mt-desk) #trc:has(.trc-b[onclick^="mtSessaoComecar"]) .trc-org{order:2;grid-column:span 2!important;min-height:44px}html:not(.mt-desk) #trc:has(.trc-b[onclick^="mtSessaoComecar"]) .trc-b[onclick^="mtSessaoComecar"]{order:3;grid-column:1/-1!important}
+#mt358-treinos-acoes button{display:grid!important;justify-items:center;align-content:center;gap:4px;min-height:62px}#mt358-treinos-acoes svg{width:22px;height:22px;fill:none;stroke:var(--primary);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#mt358-treinos-acoes button,#mt358-treinos-acoes .mt26-bib{flex:1 1 0!important;font-size:13px;padding:6px 4px}
+#v9-sug{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:12px 0 0;padding:10px 16px;border-radius:18px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit;text-align:left;cursor:pointer}#v9-sug span{flex:1;min-width:0}#v9-sug b{display:block;color:var(--text-strong);font-size:15px}#v9-sug small{display:block;color:var(--text-dim);font-size:13px}#v9-sug i{font-style:normal;font-size:20px;color:var(--text-mute);transition:transform .15s}#v9-sug[aria-expanded="true"] i{transform:rotate(90deg)}
+#scr-sessions>.wrap:not(.v9-sug-on) .v9-sug-c{display:none!important}
+html:not(.mt-desk) #scr-sessions>.wrap{display:flex;flex-direction:column}
+html:not(.mt-desk) #scr-sessions>.wrap>#session-detail-slot{display:contents}
+html:not(.mt-desk) #scr-sessions>.wrap>*{order:5}html:not(.mt-desk) #session-detail-slot>*{order:5}
+html:not(.mt-desk) #scr-sessions #sessions-chips{order:-2}html:not(.mt-desk) #session-detail-slot>.detail-hero{order:1;margin:12px 0 0}html:not(.mt-desk) #session-detail-slot>#trc{order:2;margin-bottom:0}html:not(.mt-desk) #session-detail-slot>.tr-anda{margin-top:12px}
+html:not(.mt-desk) #scr-sessions #mt358-treinos-acoes{order:3;margin:12px 0 0}html:not(.mt-desk) #scr-sessions :is(#v9-sug,.v9-sug-c){order:4}html:not(.mt-desk) #scr-sessions>.wrap>:is(.help,#dupla-linha){order:6}
+/* Progresso */
+#scr-perf[data-v9="lift"] .wrap>#mt36-rec-perf{order:12!important}#scr-perf[data-v9="lift"].v9-semmeta .wrap>#mt-metas{order:13!important}
+#scr-perf[data-v9="run"] .wrap>#mt36-rec-perf{order:48!important}#scr-perf[data-v9="run"].v9-semmeta .wrap>#mt-metas{order:49!important}
+/* Perfil */
+#pf-vista{display:flex;flex-direction:column}#pf-vista[hidden]{display:none}#pf-vista>*{order:4}#pf-vista>.profile-head{order:1}#pf-vista>#evo-perfil{order:2}#pf-vista>#pf-social{order:3}#pf-vista>#mt355-perfil-atalhos{order:5}
+/* corpo */
+.mm-dl{fill:none;stroke:var(--mm-linha,#141b25);stroke-width:5;stroke-linecap:round}.mm-dd{fill:none;stroke:var(--mm-corpo,#44505f);stroke-width:3.7;stroke-linecap:round}.mm-pl{fill:#000;opacity:.09;stroke:none}
+.mm-svg.mm-relevo :is(.mm-vol,.mm-luz,.mm-fib){display:none}.mm-rel{pointer-events:none}
+`; document.head.appendChild(s);
+  inicio(); progresso();
+})();
+// =====================================================================
+// RC 36.32 — RECOMEÇO DAS CONQUISTAS ("marco zero"). Teste: testes/ia/rc3632_recomeco.py
+// Zera conquistas, medalhas, XP e desafios de uma conta SEM apagar treino, carga, peso ou plano.
+//  • O app calcula conquistas e XP a partir dos treinos; por isso só apagar não adianta (quase tudo volta). O recomeço grava
+//    uma data na conta (state.marcoZero.at) e, dali em diante, só o que for registrado depois dela conta.
+//  • Os cálculos rodam sobre uma VISTA temporária do histórico. O histórico de verdade não é tocado: enquanto a vista está de
+//    pé nada é salvo (o salvamento espera), e mesmo uma cópia do estado feita nessa hora sai com o histórico inteiro.
+//  • Quem pede é o administrador principal, na ficha da pessoa. O pedido vai em usuariosAutorizados/{e-mail}.recomeco, que a
+//    própria conta já lê ao entrar: nenhuma leitura nova e nenhuma regra nova. A conta se zera sozinha ao abrir.
+//  • Tudo o que sai fica guardado em state.recomecoCopia, e o administrador pode desfazer.
+//  • A conquista especial (state.specialTrophy e config/specialAward) não é lida nem alterada aqui.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof state === 'undefined') return;
+  const CAMPOS = ['trophies','trophyDates','trophyReconst','trophyExp','conqPend','conqVistas','conqRevogadas','medals','monthly','rc357Constancia','desafiosEncerrados','eventos','eventosRecusados','eventosApagados'];
+  const VAZIO = { trophies:[], trophyDates:{}, medals:[], conqPend:[], conqVistas:[], desafiosEncerrados:[], eventos:{} };
+  const marco = () => { try{ const z = state && state.marcoZero && +state.marcoZero.at; return z > 0 && z <= Date.now() + 60000 ? z : 0; }catch(e){ return 0; } };
+  const mesDe = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  const cru = v => JSON.parse(JSON.stringify(v === undefined ? null : v));
+  window.mtMarcoZero = marco;
+
+  // ---------- a vista: só o que veio depois do recomeço ----------
+  let dentro = false;
+  function filtra(L, z, campo){ const F = L.filter(x => x && +x[campo] >= z); Object.defineProperty(F, 'toJSON', { value: () => L }); return F; }
+  function vista(f, eu, args){
+    const z = marco(); if(!z || dentro || !state.modules) return f.apply(eu, args);
+    const volta = [], S = state, salva0 = window.saveData; let quer = false;
+    dentro = true;
+    try{
+      ['lift','run'].forEach(m => { const M = S.modules[m]; if(!M || !Array.isArray(M.history)) return; const L = M.history, F = filtra(L, z, 'at'), n = F.length; M.history = F;
+        volta.push(() => { if(M.history === F) M.history = L; if(F.length > n) F.slice(n).forEach(x => { if(!L.includes(x)) L.push(x); }); }); });
+      const P = S.progress; if(P && typeof P === 'object'){ const V = {}; Object.keys(P).forEach(k => { if(!Array.isArray(P[k])){ V[k] = P[k]; return; } const F = filtra(P[k], z, 'date'); if(F.length) V[k] = F; });
+        Object.defineProperty(V, 'toJSON', { value: () => P }); S.progress = V; volta.push(() => { if(S.progress === V) S.progress = P; }); }
+      const T = S.stats, base = (S.marcoZero && S.marcoZero.stats) || {}; if(T && typeof T === 'object'){ const V = Object.assign({}, T); Object.keys(base).forEach(k => { if(typeof V[k] === 'number') V[k] = Math.max(0, V[k] - base[k]); }); const ini = Object.assign({}, V);
+        Object.defineProperty(V, 'toJSON', { value: () => T }); S.stats = V;
+        // o que o cálculo somou nos contadores vale para os de verdade
+        volta.push(() => { Object.keys(V).forEach(k => { if(V[k] === ini[k]) return; T[k] = typeof V[k] === 'number' && typeof ini[k] === 'number' && typeof T[k] === 'number' ? T[k] + V[k] - ini[k] : V[k]; }); if(S.stats === V) S.stats = T; }); }
+      if(typeof salva0 === 'function'){ const espera = function(){ quer = true; }; window.saveData = espera; volta.push(() => { if(window.saveData === espera) window.saveData = salva0; }); }
+      return f.apply(eu, args);
+    } finally { volta.reverse().forEach(v => { try{ v(); }catch(e){ console.log('recomeço (volta):', e); } }); dentro = false; if(quer && typeof salva0 === 'function') window.saveData(); }
+  }
+  window.mtVistaRecomeco = f => vista(f, null, []);
+
+  // ---------- zerar, conferir e desfazer ----------
+  function contadores(z){ // contadores de vida inteira no momento do recomeço, sem o que já foi treinado depois dele
+    const T = Object.assign({}, state.stats || {}), B = {}, tira = (k, v) => { if(typeof T[k] === 'number') T[k] = Math.max(0, T[k] - v); };
+    (((state.modules || {}).lift || {}).history || []).forEach(x => { if(x && +x.at >= z) tira('liftTotal', 1); });
+    (((state.modules || {}).run || {}).history || []).forEach(x => { if(!x || !(+x.at >= z)) return; const k = { caminhada:'walk', bike:'bike' }[x.activity] || (!x.activity || x.activity === 'corrida' ? 'run' : ''); if(k){ tira(k + 'Total', 1); tira(k + 'KmTotal', +x.distance || 0); } });
+    Object.keys(T).forEach(k => { if(typeof T[k] === 'number' && T[k] > 0) B[k] = T[k]; }); return B;
+  }
+  // recordes de carga: a conta guarda o total de cada exercício; o recomeço desconta os que já existiam
+  const prTotal0 = typeof window.mtPrTotal === 'function' ? window.mtPrTotal : null;
+  function prAte(z){ if(!prTotal0) return 0; let n = 0; try{ if(typeof mtPrRecalcularTudo === 'function') mtPrRecalcularTudo(); n = +prTotal0() || 0; Object.values(state.prs || {}).forEach(r => { if(r && +r.at >= z) n--; }); }catch(e){} return Math.max(0, n); }
+  if(prTotal0) window.mtPrTotal = function(){ const n = +prTotal0.apply(this, arguments) || 0; return marco() ? Math.max(0, n - (+state.marcoZero.pr || 0)) : n; };
+  function zera(z){
+    const antes = state.marcoZero ? null : {}; if(antes) CAMPOS.forEach(k => { if(state[k] !== undefined) antes[k] = cru(state[k]); });
+    if(antes) state.recomecoCopia = { em:Date.now(), dados:antes };          // só a primeira vez: não troca a cópia boa por uma vazia
+    state.marcoZero = { at:z, stats:contadores(z), pr:prAte(z) };
+    const velhos = Object.keys(state.eventos || {});
+    CAMPOS.forEach(k => { if(VAZIO[k]) state[k] = cru(VAZIO[k]); else delete state[k]; });
+    try{ if(typeof awardQueue !== 'undefined' && Array.isArray(awardQueue)) awardQueue.length = 0; }catch(e){}
+    try{ if(fbUser) velhos.forEach(k => db.collection('desafiosTematicos').doc(k).collection('participantes').doc(uidDados()).delete().catch(() => {})); }catch(e){}
+    depois();
+  }
+  function desfaz(){
+    const c = state.recomecoCopia && state.recomecoCopia.dados; if(!state.marcoZero || !c) return false;
+    const agora = {}; CAMPOS.forEach(k => { agora[k] = state[k]; });
+    CAMPOS.forEach(k => { if(c[k] !== undefined) state[k] = cru(c[k]); });
+    const L = state.trophies = state.trophies || [], D = state.trophyDates = state.trophyDates || {};   // o que foi ganho depois do recomeço continua
+    (agora.trophies || []).forEach(id => { if(!L.includes(id)) L.push(id); if((agora.trophyDates || {})[id] && !D[id]) D[id] = agora.trophyDates[id]; });
+    (agora.medals || []).forEach(m => { if(m && !(state.medals = state.medals || []).some(x => x.id === m.id && x.month === m.month)) state.medals.push(m); });
+    if(agora.monthly && (!state.monthly || state.monthly.key !== agora.monthly.key)) state.monthly = agora.monthly;
+    delete state.marcoZero; delete state.recomecoCopia; depois(); return true;
+  }
+  // cópia antiga da conta (aparelho que ficou dias sem abrir): tira o que é de antes do recomeço
+  function confere(){
+    const z = marco(); if(!z) return 0; let n = 0; const D = state.trophyDates || {}, mz = mesDe(z);
+    if(Array.isArray(state.trophies)){ const F = state.trophies.filter(id => +D[id] >= z); n += state.trophies.length - F.length; if(F.length !== state.trophies.length){ state.trophies = F; Object.keys(D).forEach(id => { if(!(+D[id] >= z)) delete D[id]; }); } }
+    if(Array.isArray(state.medals)){ const F = state.medals.filter(m => m && (+m.at ? +m.at >= z : String(m.month || '') > mz)); n += state.medals.length - F.length; if(F.length !== state.medals.length) state.medals = F; }
+    if(Array.isArray(state.conqPend)){ const F = state.conqPend.filter(p => p && +p.at >= z); n += state.conqPend.length - F.length; if(F.length !== state.conqPend.length) state.conqPend = F; }
+    if(Array.isArray(state.desafiosEncerrados)){ const F = state.desafiosEncerrados.filter(d => d && String(d.key) >= mz); n += state.desafiosEncerrados.length - F.length; if(F.length !== state.desafiosEncerrados.length) state.desafiosEncerrados = F; }
+    const E = state.eventos || {}; Object.keys(E).forEach(k => { const r = E[k]; if(r && !(+(r.concluidoEm || r.entrouEm) >= z)){ delete E[k]; n++; } });
+    const C = state.rc357Constancia; if(C && typeof C === 'object') Object.keys(C).forEach(k => { if(/^\d{4}-\d{2}$/.test(k) && k < mz){ delete C[k]; n++; } });
+    const M = state.monthly; if(M && Array.isArray(M.done)){ const A = M.doneAt || {}, F = M.done.filter(id => !A[id] || +A[id] >= z); if(F.length !== M.done.length){ n += M.done.length - F.length; M.done = F; } }
+    return n;
+  }
+  function depois(){
+    try{ if(typeof saveData === 'function') saveData(); }catch(e){}
+    try{ vista(() => { ensureMonthly(); checkTrophies(); }, null, []); }catch(e){}
+    try{ if(typeof cqIndicadores === 'function') cqIndicadores(); }catch(e){}
+    try{ const t = state.ui && state.ui.tab; if(t === 'home') renderHome(); else if(t === 'challenges') renderChallenges(); else if(t === 'profile') renderProfile(); }catch(e){}
+  }
+  // o pedido do administrador chega junto com o acesso da conta
+  function atende(){
+    try{
+      if(!state || !state.modules || !state.user) return; const a = (typeof myAccess !== 'undefined' && myAccess) || {}, z = +a.recomeco || 0, d = +a.recomecoDesfeito || 0, tem = +((state.marcoZero || {}).at) || 0;
+      if(z && z > d && z > tem && z <= Date.now() + 60000) zera(z); else if(tem && d > tem) desfaz(); else if(confere()) saveData();
+    }catch(e){ console.log('recomeço:', e); }
+  }
+  window.mtRecomecoAtende = atende; window.mtRecomecoAqui = z => zera(z || Date.now()); window.mtRecomecoDesfaz = desfaz; window.mtRecomecoConfere = confere;
+  mtGancho('bootAfterAuth', { depois(){ [600, 2600, 9000].forEach(t => setTimeout(atende, t)); } });
+  mtGancho('checkTrophies', { antes(){ confere(); } });
+
+  // ---------- semanas do "desafio juntos": as de antes do recomeço não contam ----------
+  if(typeof window.djSemanas === 'function'){ const _dj = window.djSemanas; window.djSemanas = function(){ const R = _dj.apply(this, arguments), z = marco(); if(!z || !R) return R; const J = (R.juntas || []).filter(w => w >= z - 6 * 86400000 && w + 7 * 86400000 > z); let s = 0, b = 0, p = null; J.forEach(w => { s = p != null && Math.round((w - p) / 86400000) === 7 ? s + 1 : 1; b = Math.max(b, s); p = w; }); return Object.assign({}, R, { juntas:J, seguidas:b }); }; }
+
+  // ---------- quem calcula ou mostra conquista, XP, medalha e desafio ----------
+  ['checkTrophies','recomputeAchievements','checkMonthly','ensureMonthly','checkEventos','mtRevisaConquistas','mtEvolucao','unlockTrophy','trophyProgress','rc29ConqReconstroi','rc29ConqPrevia','desafiosDoMes','desafioPorId',
+   'mt357eReconstruir','mt357eProxima','mt357eProximas','mt357eConstancia','progressoEvento','missoesDoEvento','cqAutoParticipa','participaEvento','cqFotoDoMes','cqResumoMes','cqIndicadores','cqGrade','cqStatus','cqCartaoInicio','cqVerItem',
+   'openMedals','openTrophyDetail','renderChallenges','openHistoricoEventos','openMedalhas','openEvolucao'].forEach(n => {
+    const f = window[n]; if(typeof f !== 'function') return; window[n] = function(){ return dentro || !marco() ? f.apply(this, arguments) : vista(f, this, arguments); }; });
+
+  // ---------- Admin: na ficha da pessoa ----------
+  const nomeDe = e => { try{ const u = usuariosCache[e], a = allowCache[e] || {}; return (u && u.nome) || a.name || e; }catch(x){ return e; } };
+  window.mtRecomecoPede = function(email){
+    if(!mtPrincipal()){ toast('Somente o administrador principal.'); return; }
+    const minha = email === String((state.user || {}).email || '').toLowerCase(), nome = nomeDe(email), so = minha ? { t:(state.trophies || []).length, m:(state.medals || []).length, n:(() => { try{ return mtEvolucao().nivel; }catch(e){ return 0; } })() } : null;
+    $('modal-inner').innerHTML = `<h3>Recomeçar conquistas</h3><p class="mt-muted" style="margin:0 0 12px">${mtEsc(nome)}</p>
+      <div class="tf-lista"><div><b>O que zera</b><ul><li>Conquistas${so ? ` (${so.t})` : ''}, medalhas${so ? ` (${so.m})` : ''} e avisos de conquista</li><li>XP e nível${so ? ` (hoje no nível ${so.n})` : ''}: voltam ao começo</li><li>Desafio do mês, metas do mês e histórico de desafios</li></ul></div>
+      <div><b>O que fica</b><ul><li>Todos os treinos, cargas, corridas, peso, fotos e planos</li><li>A conquista especial, na conta e no Admin</li><li>Publicações e seguidores da Comunidade</li></ul></div>
+      <div><b>Daqui para a frente</b><span>Só o que for registrado a partir de agora conta para conquistas e XP. ${minha ? 'Vale na hora.' : 'A pessoa recebe na próxima vez que abrir o app com internet.'} O que sai fica guardado na conta, e dá para desfazer nesta tela.</span></div></div>
+      <button type="button" class="btn btn-primary btn-block" style="margin-top:12px" id="rcm-ok">Recomeçar as conquistas</button><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button>`;
+    $('modal-back').classList.add('on'); $('rcm-ok').onclick = () => grava(email, minha, true);
+  };
+  async function grava(email, minha, sim){
+    const b = $('rcm-ok'); if(b) b.disabled = true; const t = Date.now();
+    try{
+      if(minha){ if(sim) zera(t); else desfaz(); }
+      else { const p = sim ? { recomeco:t } : { recomecoDesfeito:t }; await _mtPrazo(db.collection('usuariosAutorizados').doc(email).set(p, { merge:true }), 9000); if(allowCache[email]) Object.assign(allowCache[email], p); }
+      closeModal(); toast(sim ? 'Recomeço pedido. Os treinos continuam no histórico.' : 'Recomeço desfeito.'); try{ if(typeof openStudent === 'function' && !minha) openStudent(email); else if(minha) goAdmin(); }catch(e){}
+    }catch(e){ if(b) b.disabled = false; toast('Não deu certo. Confira a internet e tente de novo.'); }
+  }
+  window.mtRecomecoVolta = function(email){ if(!mtPrincipal()) return; const minha = email === String((state.user || {}).email || '').toLowerCase(); appConfirm('As conquistas, medalhas e desafios de antes voltam, junto com o que foi ganho depois.', () => grava(email, minha, false), { title:'Desfazer o recomeço?', okLabel:'Desfazer' }); };
+  mtGancho('openStudent', { depois(email){
+    const box = $('stud-content'); if(!box || !mtPrincipal() || $('rcm-bloco')) return; const e = String(email).toLowerCase(), minha = e === String((state.user || {}).email || '').toLowerCase(), a = allowCache[email] || {};
+    const ja = minha ? marco() : (+a.recomeco || 0) > (+a.recomecoDesfeito || 0) ? +a.recomeco : 0, d = document.createElement('div'); d.id = 'rcm-bloco';
+    d.innerHTML = `<div class="section-lbl">Conquistas</div><div class="card" style="font-size:13px;line-height:1.55">${ja ? `Recomeço em ${new Date(ja).toLocaleDateString('pt-BR')}. Só conta o que veio depois.` : 'Zera conquistas, medalhas, XP e desafios desta conta. Os treinos ficam.'}</div><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px">${ja ? 'Desfazer o recomeço' : 'Recomeçar conquistas'}</button>`;
+    d.querySelector('button').onclick = () => ja ? mtRecomecoVolta(e) : mtRecomecoPede(e); box.appendChild(d);
+  } });
+})();
+// =====================================================================
+// RC 36.32 — CARTAS DAS CONQUISTAS. Teste: testes/ia/rc3632_cartas.py
+//  • Cada uma das 51 conquistas tem uma carta: ilustração, moldura e verso próprios da raridade, com texto próprio.
+//  • Seis raridades no lugar de três: comum, incomum, rara, épica, lendária e secreta. Critérios, ids e datas não mudam.
+//  • XP da conquista por raridade: 40, 60, 80, 120, 200 e secreta 120. Quem já valia mais que isso continua valendo o mesmo.
+//  • As medalhas continuam (avisos, Início, próximas, compartilhar a coleção), com a borda da raridade: medalhas/r/.
+//  • Imagens: cartas/{id}.webp (carta aberta), cartas/m/{id}.webp (coleção), cartas/f-*.svg (molduras) e v-*.svg (versos).
+//    Arte original do projeto, feita por fonte/arte/cartas/. Sem pessoas.
+//  • A conquista especial (pedido) não é carta e não é tocada aqui.
+// Dados: id → [raridade, número, o que é, o que significa, como desbloquear, XP]
+// =====================================================================
+window.MT_CARTAS = {"first_workout":["comum",1,"A primeira sessão registrada, do aquecimento ao último exercício.","Começar custa mais do que continuar. Você já passou pela parte difícil.","Concluir e registrar 1 treino",40],"week_goal":["comum",2,"Uma semana inteira do jeito que você planejou.","Plano no papel é intenção. Semana cumprida é compromisso.","Cumprir a meta de treinos de uma semana",80],"lift_10":["comum",3,"Dez sessões de musculação completas.","O corpo já reconhece os movimentos e a técnica começa a firmar.","10 treinos de musculação",40],"first_pr":["comum",4,"A primeira vez que você superou a própria marca.","Seu adversário sempre foi a sua versão anterior.","Bater 1 recorde pessoal",40],"run_10":["comum",5,"Dez saídas para correr.","O fôlego que faltava na primeira já não falta mais.","10 corridas concluídas",40],"walk_10":["comum",6,"Dez caminhadas registradas.","O exercício mais antigo do mundo, feito com constância.","10 caminhadas concluídas",40],"bike_10":["comum",7,"Dez pedaladas, na rua ou na ergométrica.","A roda só fica em pé enquanto anda. O hábito também.","10 pedais concluídos",40],"cali_1":["comum",8,"O primeiro treino usando só o seu corpo como carga.","O equipamento mais completo está sempre com você.","1 treino de calistenia registrado",40],"hib_semana":["comum",9,"Força e fôlego na mesma semana.","Você não precisa escolher entre ser forte e ter resistência.","Musculação e corrida ou bike na mesma semana",40],"dupla_1":["comum",10,"O primeiro treino ao lado de alguém do seu grupo.","Companhia não levanta o peso, mas ajuda a chegar.","1 treino junto, com horários que se cruzam",40],"consistent":["incomum",11,"Doze treinos sem deixar uma semana em branco.","É aqui que o treino deixa de depender de motivação.","12 treinos sem pular uma semana inteira",80],"streak_7":["incomum",12,"Sete dias em movimento, sem intervalo.","Uma semana cheia mostra do que a sua rotina é capaz.","7 dias seguidos com atividade",60],"run_5k_run":["incomum",13,"Cinco quilômetros sem dividir em partes.","A primeira distância que faz alguém dizer: eu corro.","Correr 5 km em uma sessão",60],"run_pr_pace":["incomum",14,"Seu melhor ritmo, mais rápido do que o de antes.","O relógio só confirma o que o treino construiu.","Bater o seu recorde de ritmo",80],"walk_5k":["incomum",15,"Cinco quilômetros no seu passo.","Ir longe não exige pressa.","Caminhar 5 km em uma sessão",60],"run_pr_distance":["incomum",16,"A corrida mais longa que você já fez.","O limite de ontem virou o caminho de hoje.","Bater o seu recorde de distância",80],"cali_prancha":["incomum",17,"Um minuto inteiro sem ceder.","Parado por fora, tudo trabalhando por dentro.","60 s em uma série de isometria de core",60],"dupla_5":["incomum",18,"Cinco dias diferentes de treino em companhia.","Nos dias fracos de um, o outro puxa.","5 dias treinando juntos",80],"lift_50":["rara",19,"Meia centena de sessões com carga.","A barra que parecia pesada no começo virou aquecimento.","50 treinos de musculação",80],"pr_20":["rara",20,"Vinte marcas pessoais deixadas para trás.","Progresso não é um salto. São vinte degraus.","20 recordes pessoais",80],"run_50":["rara",21,"Cinquenta vezes você amarrou o tênis e foi.","Correr virou parte da semana, com sol ou sem vontade.","50 corridas concluídas",80],"run_km_100":["rara",22,"Cem quilômetros somados, passo a passo.","A distância entre duas cidades, vencida em pedaços.","100 km de corrida no total",80],"run_10k_run":["rara",23,"Dois dígitos no relógio, em uma corrida só.","Nos dez, a cabeça passa a trabalhar tanto quanto as pernas.","Correr 10 km em uma sessão",80],"bike_50k":["rara",24,"Cinquenta quilômetros em um pedal só.","Uma distância para administrar água, ritmo e cabeça.","Pedalar 50 km em uma sessão",80],"cali_barra5":["rara",25,"Cinco subidas limpas na barra fixa.","Puxar o próprio peso cinco vezes é um marco de força relativa.","5 repetições de barra em uma série, nível Intermediário ou acima",80],"hib_4sem":["rara",26,"Quatro semanas seguidas unindo força e cardio.","Conciliar os dois uma vez é vontade. Quatro vezes é método.","4 semanas híbridas seguidas",80],"jun_4sem":["rara",27,"O grupo inteiro bateu a meta quatro semanas seguidas.","Ninguém ficou para trás, e isso vale mais do que qualquer marca individual.","4 semanas em que todos do desafio cumprem a meta",80],"century":["epica",28,"Cem sessões somadas, em qualquer modalidade.","Ninguém chega a cem por acaso. Isso já faz parte de quem você é.","100 treinos registrados",120],"streak_30":["epica",29,"Um mês de atividade diária, com dias fortes e dias leves.","Trinta dias pedem inteligência: saber quando pegar leve também é treinar.","30 dias seguidos com atividade",120],"lift_100":["epica",30,"Cem treinos de força. O nome vem do centurião, o oficial que ia à frente da tropa romana.","Força de verdade é repetir o básico cem vezes.","100 treinos de musculação",120],"run_21k_run":["epica",31,"Vinte e um quilômetros de ritmo e paciência.","Metade da maratona, com o respeito inteiro.","Correr 21 km em uma sessão",120],"hib_12":["epica",32,"Doze semanas equilibrando ferro e estrada.","Um trimestre inteiro treinando como atleta de verdade.","12 semanas híbridas",120],"run_km_500":["epica",33,"Quinhentos quilômetros de corrida acumulados.","Um par de tênis inteiro gasto em troca de fôlego.","500 km de corrida no total",120],"bike_km_500":["epica",34,"Quinhentos quilômetros sobre duas rodas.","Somando os pedais, você já atravessou um estado.","500 km pedalados no total",120],"cali_skill":["epica",35,"O primeiro movimento de habilidade registrado.","Força, equilíbrio e paciência no mesmo gesto.","1 exercício de habilidade, como parada de mão ou lever",120],"dupla_20":["epica",36,"Vinte dias lado a lado.","Parceria assim se forja como o ferro: com repetição.","20 dias treinando juntos",120],"run_42k_run":["lendaria",37,"A distância lendária: de Maratona a Atenas.","Poucas pessoas correm uma maratona na vida. Você é uma delas.","Correr 42 km em uma sessão",200],"cali_mestre":["lendaria",38,"Um exercício do nível mais alto da calistenia.","O corpo virou instrumento, e você aprendeu a tocar.","1 exercício de nível Especialista",200],"comeback":["secreta",39,"A volta depois de uma pausa longa.","Parar acontece com todo mundo. Voltar é uma escolha.","Treinar depois de mais de 10 dias parado",120],"bday_active":["secreta",40,"Treino no dia em que você completou mais um ano.","O melhor presente do dia foi você quem deu.","Treinar no dia do seu aniversário",120],"monday":["secreta",41,"Quatro segundas-feiras vencidas.","O dia mais adiado da semana não adia mais você.","Treinar em 4 segundas-feiras",120],"early_bird":["secreta",42,"Treino pronto antes de o dia nascer.","Enquanto a cidade dormia, a parte difícil já estava feita.","Treinar antes das 6h",120],"night_owl":["secreta",43,"Treino depois que a maioria já encerrou o dia.","Não existe horário perfeito. Existe o horário que você tem.","Treinar depois das 22h",120],"humble":["secreta",44,"Um treino ajustado para respeitar uma dor.","Recuar na hora certa é o que mantém você treinando no ano que vem.","Adaptar o treino por dor em vez de forçar",120],"marathon_time":["secreta",45,"Mais de duas horas em atividade.","Resistência é continuar presente quando a novidade acaba.","1 atividade com mais de 2 horas",120],"newyear":["secreta",46,"O ano mal começou e o primeiro treino já foi.","Promessa de Ano Novo dura pouco. Treino feito não.","Treinar em 1º de janeiro",120],"double":["secreta",47,"Musculação e corrida no mesmo dia.","Dois esforços diferentes e uma só disposição.","Musculação e corrida no mesmo dia",120],"friday13":["secreta",48,"Treino em plena sexta-feira 13.","Sorte é o nome que dão para quem aparece todo dia.","Treinar em uma sexta-feira 13",120],"christmas":["secreta",49,"Um tempo para o corpo no meio da festa.","A mesa pode esperar uma hora. O cuidado com você, não.","Treinar em 25 de dezembro",120],"versatile":["secreta",50,"Três formas diferentes de se mover.","Quem varia o estímulo não deixa ponto fraco sem visita.","Registrar 3 modalidades diferentes",120],"sec_dupla4sem":["secreta",51,"Quatro semanas seguidas sem deixar o parceiro sozinho.","Compromisso com alguém dura mais do que a preguiça.","Treinar juntos em 4 semanas seguidas",120]};
+(function(){
+  if(typeof document === 'undefined' || typeof TROPHIES === 'undefined') return;
+  const C = window.MT_CARTAS, TOT = Object.keys(C).length;
+  const NOME = { comum:'Comum', incomum:'Incomum', rara:'Rara', epica:'Épica', lendaria:'Lendária', secreta:'Secreta' }, PEDRAS = { comum:1, incomum:2, rara:3, epica:4, lendaria:5, secreta:0 }, ORDEM = Object.keys(NOME);
+  const esc = s => mtEsc(s == null ? '' : s), achaT = id => TROPHIES.find(t => t.id === id), tem = id => (state.trophies || []).includes(id);
+  const CAT = { geral:'Geral', streak:'Constância', lift:'Musculação', run:'Corrida', walk:'Caminhada', bike:'Bike', cali:'Calistenia', hibrido:'Híbrido', dupla:'Em dupla' };
+
+  // ---------- raridade e XP ----------
+  const nivel0 = window.medalNivel;
+  window.medalNivel = function(t){ return (t && C[t.id] && C[t.id][0]) || nivel0.apply(this, arguments); };
+  Object.assign(EVO_XP.trofeu, { comum:40, incomum:60, rara:80, epica:120, lendaria:200, secreta:120 });
+  const xp0 = window.cqXpDe; window.cqXpDe = function(t){ return (t && C[t.id] && C[t.id][5]) || xp0.apply(this, arguments); };
+  Object.assign(CQ_NV, NOME); Object.assign(_CQ_NV_NOME, NOME);
+
+  // ---------- a carta ----------
+  const tam = n => { const m = Math.max(...n.split(' ').map(x => x.length)); return n.length > 20 || m > 12 ? ' xl' : n.length > 13 || m > 10 ? ' l' : ''; };
+  const pedras = r => r === 'secreta' ? '<i></i>' : '<i></i>'.repeat(PEDRAS[r]) + '<i class="o"></i>'.repeat(5 - PEDRAS[r]);
+  const dataTx = id => { const q = (state.trophyDates || {})[id]; return q ? new Date(q).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' }).replace(/\./g, '').replace(/ de /g, ' ') : ''; };
+  const moldura = (q, r) => `<img class="ct-fio" src="./cartas/${q}-${r}.svg" alt="" decoding="async">`;
+  function frente(t, grande){ const [r, , de] = C[t.id];
+    return `<span class="ct ${r}${grande ? ' g' : ''}${tem(t.id) ? '' : ' fora'}"><img class="ct-im" src="./cartas/${grande ? '' : 'm/'}${t.id}.webp" alt="" ${grande ? '' : 'loading="lazy" '}decoding="async"${grande ? ` style="background-image:url(./cartas/m/${t.id}.webp)"` : ''}><span class="ct-ve"></span>${moldura('f', r)}${grande ? `<span class="ct-al"><span>${esc(CAT[t.cat] || 'Geral')}</span><span>${cqXpDe(t)} XP</span></span>` : ''}<span class="ct-pe"><span class="ct-ra">${pedras(r)}${grande ? ' ' + NOME[r] : ''}</span><span class="ct-no${tam(t.name)}">${esc(t.name)}</span>${grande ? `<span class="ct-de">${esc(de)}</span>` : ''}</span>${tem(t.id) ? '' : `<span class="ct-cad">${CQ_CADEADO}</span>`}${grande ? '<span class="ct-lu"></span>' : ''}</span>`; }
+  function verso(t){ const [r, n, de, sg, rq] = C[t.id], q = dataTx(t.id), exp = (state.trophyExp || {})[t.id];
+    return `<span class="ct ct-vs g ${r}">${moldura('v', r)}${moldura('f', r)}<span class="ct-tx${tam(t.name) === ' xl' ? ' ap' : ''}"><span class="ct-no${tam(t.name)}">${esc(t.name)}</span><span><small>O que é</small>${esc(de)}</span><span><small>O que significa</small>${esc(sg)}</span><span><small>Como desbloquear</small>${esc(rq)}</span><span class="ct-rd"><span><small>Raridade</small><b>${NOME[r]}</b></span><span><small>Vale</small><b>${cqXpDe(t)} XP</b></span><span><small>${exp ? 'Experiência anterior' : 'Conquistada em'}</small><b>${tem(t.id) ? q || 'Sem data' : 'Ainda não'}</b></span><span><small>Carta</small><b>${n} de ${TOT}</b></span></span></span></span>`; }
+  // carta aberta: vira ao toque; nova = entra pelo verso e se revela
+  function aberta(t, nova){
+    const w = document.createElement('div'); w.className = 'ct-cena';
+    w.innerHTML = `<button type="button" class="ct-vira${nova ? ' v nova' : ''}" aria-pressed="false" aria-label="Carta ${esc(t.name)}, ${NOME[C[t.id][0]]}. Virar para ver o verso"><span class="ct-gi">${frente(t, true)}${verso(t)}</span></button><p class="ct-dica">Toque na carta para virar</p>`;
+    const b = w.firstChild, faces = b.querySelectorAll('.ct');
+    const marca = () => { const v = b.classList.contains('v'); b.setAttribute('aria-pressed', v); faces[0].setAttribute('aria-hidden', v); faces[1].setAttribute('aria-hidden', !v); }; marca();
+    b.onclick = () => { b.classList.remove('nova'); b.classList.toggle('v'); marca(); };
+    if(nova) setTimeout(() => { b.classList.remove('v'); marca(); setTimeout(() => b.classList.add('brilha'), 650); }, mtMovimentoOk() ? 520 : 0);
+    return w;
+  }
+
+  // ---------- coleção ----------
+  const tile0 = window.cqTile;
+  window.cqTile = function(t, i){
+    if(!C[t.id] || (t.secret && !tem(t.id))) return tile0.apply(this, arguments);
+    const st = cqStatus(t), ok = st === 'ok', rec = _cqRecentes.has(t.id), pr = ok ? null : trophyProgress(t.id); let pe = '';
+    if(ok) pe = `<div class="cq-data">${(state.trophyExp || {})[t.id] ? 'Experiência anterior' : dataTx(t.id) || 'Desbloqueada'}</div>`;
+    else if(pr && pr[1]){ const p = Math.min(99, Math.round(pr[0] / pr[1] * 100)); pe = `<div class="cq-barra" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><div class="cq-prog">${Math.floor(pr[0])}/${pr[1]}</div>`; }
+    return `<div class="cq-tile cq-carta st-${st} nv-${medalNivel(t)}${rec ? ' cq-recente' : ''}" style="--i:${i}" role="button" tabindex="0" aria-label="${esc(t.name)}, ${NOME[medalNivel(t)]}, ${ok ? 'conquistada' : 'bloqueada'}" onclick="openTrophyDetail('${t.id}')" onkeydown="if(event.key==='Enter')openTrophyDetail('${t.id}')">${rec ? '<span class="cq-novo-tag">Nova</span>' : ''}${frente(t)}${pe}<div class="cq-xp${ok ? ' cq-xp-ok' : ''}">${ok ? '+' : ''}${cqXpDe(t)} XP</div></div>`;
+  };
+  const novo0 = cqNovoItem;
+  window.cqNovoItem = function(p, i){ const t = p.tid && achaT(p.tid); if(!t || !C[t.id]) return novo0.apply(this, arguments);
+    return `<div class="cq-novo cq-novo-ct nv-${medalNivel(t)}" style="--i:${i}" data-k="${esc(p.k)}" role="button" tabindex="0" onclick="cqVerNova('${mtJsStr(p.k)}')" onkeydown="if(event.key==='Enter')cqVerNova('${mtJsStr(p.k)}')"><span class="cq-novo-luz" aria-hidden="true"></span>${frente(t)}<div class="cq-novo-txt"><small>Carta ${NOME[medalNivel(t)].toLowerCase()}</small><b>${esc(t.name)}</b><span>${esc(C[t.id][2])}</span></div></div>`; };
+  mtGancho('openTrophies', { depois(){ const box = document.querySelector('#modal-inner .cq-conts'); if(!box) return; box.classList.add('ct-conts');
+    box.innerHTML = ORDEM.map(r => { const L = TROPHIES.filter(t => C[t.id] && C[t.id][0] === r); return `<div class="cq-cont ct-c ${r}"><b>${L.filter(t => tem(t.id)).length}<small>/${L.length}</small></b><span>${NOME[r]}</span></div>`; }).join(''); } });
+
+  // ---------- carta aberta ----------
+  let nova = '';
+  const ver0 = window.cqVerNova; window.cqVerNova = function(k){ const p = ((state && state.conqPend) || []).find(x => x.k === k); nova = (p && p.tid) || ''; try{ return ver0.apply(this, arguments); }finally{ nova = ''; } };
+  const det0 = window.openTrophyDetail;
+  window.openTrophyDetail = function(id){
+    const pend = nova === id || ((state && state.conqPend) || []).some(x => x && x.tid === id), r = det0.apply(this, arguments);
+    try{
+      const t = achaT(id), box = $('modal-inner'); if(!t || !C[id] || !box || (t.secret && !tem(id)) || box.querySelector('.ct-cena')) return r;
+      const med = box.querySelector('.tr-medal,.cqd-med'); if(!med) return r;
+      const cena = aberta(t, pend && tem(id)), pai = med.parentNode; med.replaceWith(cena);
+      // o que a carta já mostra sai da tela, mas o título continua para quem usa leitor
+      pai.querySelectorAll('.tr-nivel,.cqd-rar').forEach(e => e.remove());
+      const h = pai.querySelector('h3.tr-nome,h3.cqd-nome'); if(h){ h.className = 'ct-oculto'; const d = h.nextElementSibling; if(d && !d.matches('.card,button,.btn')) d.remove(); }
+      box.querySelectorAll('.cqd-xp').forEach(e => e.remove());
+      const como = [...box.querySelectorAll('.cqd-tab>div')].find(e => /^Como conseguir/.test(e.textContent)); if(como) como.querySelector('b').textContent = C[id][4];
+      const m = $('modal-inner'); if(m) m.scrollTop = 0;
+    }catch(e){ console.log('carta aberta:', e); }
+    return r;
+  };
+
+  // ---------- compartilhar: a carta no lugar da medalha ----------
+  const deConq = window.mtsDeConquista;
+  if(typeof deConq === 'function') window.mtsDeConquista = function(id){ const d = deConq.apply(this, arguments); if(d && C[id]){ d.carta = id; d.desc = C[id][2]; d.nivel = NOME[C[id][0]]; if(d.medalha) d.medalha.svg = `<svg data-carta="${id}"></svg>`; } return d; };
+  const img0 = window._mtsMedalhaImg, carrega = u => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+  if(typeof img0 === 'function') window._mtsMedalhaImg = async function(html){
+    const m = /data-carta="([\w-]+)"/.exec(String(html)); if(!m) return img0.apply(this, arguments);
+    const [im, fio] = await Promise.all([carrega(`./cartas/${m[1]}.webp`).then(i => i || carrega(`./cartas/m/${m[1]}.webp`)), carrega(`./cartas/f-${C[m[1]][0]}.svg`)]);
+    if(!im) return img0.call(this, trophyIco(achaT(m[1])).replace(/^.*?(<svg)/, '$1').replace(/<\/span>$/, ''));   // sem internet e sem a carta guardada: a medalha
+    const c = document.createElement('canvas'); c.width = 720; c.height = 1008; const x = c.getContext('2d'), q = 36;
+    x.beginPath(); x.moveTo(q, 0); x.arcTo(720, 0, 720, 1008, q); x.arcTo(720, 1008, 0, 1008, q); x.arcTo(0, 1008, 0, 0, q); x.arcTo(0, 0, 720, 0, q); x.closePath(); x.clip();
+    x.drawImage(im, 0, 0, 720, 1008); if(fio) x.drawImage(fio, 0, 0, 720, 1008); return c; };
+
+  // ---------- "Como ganhar XP" ----------
+  document.addEventListener('click', () => setTimeout(() => { const u = document.querySelector('#modal-inner .evo-como-l:not([data-ct])'); if(!u) return; u.dataset.ct = '1'; const s = [...u.querySelectorAll('li')].find(l => /Troféus/.test(l.textContent)); if(s){ s.querySelector('b').textContent = 'Conquistas'; s.querySelector('small').textContent = ORDEM.map(r => { const v = [...new Set(Object.values(C).filter(c => c[0] === r).map(c => c[5]))].sort((a, b) => a - b); return `${NOME[r].toLowerCase()} ${v.length > 1 ? v[0] + ' a ' + v[v.length - 1] : v[0]}`; }).join(' · ') + ' XP'; } }, 30), true);
+
+  const q = n => `calc(${n}*var(--q))`, s = document.createElement('style'); s.id = 'rc3632-cartas';
+  s.textContent = `
+.ct{--q:1cqw;display:block;position:relative;width:100%;aspect-ratio:5/7;container-type:inline-size;overflow:hidden;border-radius:10px;background:#0a0d10;color:#fff;text-align:left;box-shadow:0 5px 12px #0006;letter-spacing:0;text-transform:none}
+.ct.g{border-radius:18px;box-shadow:0 16px 32px #0008}
+@supports not (container-type:inline-size){.ct{--q:1px}.ct.g{--q:2.8px}}
+.ct.comum{--f:#ccd6da;--f1:#f3f7f8;--f2:#8b9aa1;--v1:#1c262b;--br:#dfe9ee44}.ct.incomum{--f:#f0b48c;--f1:#ffe0c6;--f2:#c3713f;--v1:#3a1f12;--br:#ffc79a50}.ct.rara{--f:#b9d8f5;--f1:#f2f8ff;--f2:#6fa3d4;--v1:#142b45;--br:#a9d2ff55}
+.ct.epica{--f:#ecc67c;--f1:#fff0c0;--f2:#c08a35;--v1:#0e3328;--br:#ffe0a055}.ct.lendaria{--f:#ffd67a;--f1:#fff6d2;--f2:#e0a02c;--v1:#46300a;--br:#fff0b070}.ct.secreta{--f:#cdb8ff;--f1:#f4edff;--f2:#8f6fe0;--v1:#261a4a;--br:#d8c4ff5c}
+.ct>img{position:absolute;inset:0;width:100%;height:100%;display:block;margin:0;max-width:none;border-radius:0}.ct-im{object-fit:cover;background-size:cover}
+.ct-ve{position:absolute;inset:0;background:linear-gradient(#05080b8c,#05080b00 20%,#05080b00 54%,#05080bcc 76%,#05080bf2)}
+.ct-al{position:absolute;left:${q(11)};right:${q(11)};top:${q(10.6)};display:flex;justify-content:space-between;font-size:${q(4.3)};font-weight:720;font-stretch:88%;line-height:1.2;text-shadow:0 1px 5px #000}.ct.lendaria .ct-al{top:${q(13)}}
+.ct-pe{position:absolute;left:${q(11.2)};right:${q(9)};bottom:${q(11.4)};display:grid;gap:${q(2.4)}}.ct.lendaria .ct-pe{bottom:${q(13.4)}}
+.ct-no{display:block;font-size:${q(12.4)};line-height:.97;font-weight:830;font-stretch:72%;letter-spacing:-.01em;text-shadow:0 2px 14px #000a;color:#fff}.ct-no.l{font-size:${q(10.2)}}.ct-no.xl{font-size:${q(8.8)}}
+.ct:not(.g) .ct-no,.ct:not(.g) .ct-no.l{font-size:${q(13.4)}}.ct:not(.g) .ct-no.xl{font-size:${q(11.8)}}
+.ct-de{font-size:max(12px,${q(4.25)});line-height:1.32;color:#dbe3e6}
+.ct-ra{display:flex;align-items:center;gap:${q(2.2)};font-size:max(12px,${q(4.3)});font-weight:760;color:var(--f);line-height:1.2}.ct-ra i{width:${q(2.5)};height:${q(2.5)};transform:rotate(45deg);background:linear-gradient(135deg,var(--f1),var(--f2));flex:none}.ct-ra i.o{background:none;border:1px solid var(--f2);opacity:.55}.ct-ra i:last-of-type{margin-right:${q(1)}}.ct:not(.g) .ct-ra{gap:${q(3.2)}}.ct:not(.g) .ct-ra i{width:${q(4.6)};height:${q(4.6)}}
+.ct-lu{position:absolute;inset:-30%;background:linear-gradient(112deg,#0000 44%,var(--br) 50%,#0000 56%);transform:translateX(-62%);pointer-events:none;mix-blend-mode:screen}
+.ct.fora .ct-im{filter:grayscale(1) brightness(.62) contrast(.94)}.ct.fora .ct-fio{opacity:.42}.ct.fora .ct-no{color:#d3dade}.ct.fora .ct-ra i{opacity:.55}
+.ct-cad{position:absolute;right:${q(9)};top:${q(9)};width:max(20px,${q(9)});height:max(20px,${q(9)});display:grid;place-items:center;color:#e9eef0}.ct-cad .cq-cad{position:static;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;background:none;border:0;padding:0;margin:0;transform:none}.ct.g .ct-cad{top:${q(18)}}
+.ct-vs{background:radial-gradient(120% 80% at 50% 12%,var(--v1),#0a0d10 72%)}
+.ct-tx{position:absolute;inset:${q(15)} ${q(12)} ${q(13.2)};display:flex;flex-direction:column;gap:${q(3.8)};color:#e9eef0;font-size:max(12.5px,${q(4.3)});line-height:1.33;font-weight:450}.ct-tx.ap{gap:${q(2.8)}}.ct-tx .ct-no{font-size:${q(10)}}.ct-tx .ct-no.l{font-size:${q(9)}}.ct-tx .ct-no.xl{font-size:${q(7.4)}}
+.ct-tx small{display:block;color:var(--f);font-size:max(12px,${q(3.8)});font-weight:680;line-height:1.25}.ct-rd{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:${q(3)} ${q(4)};border-top:1px solid var(--f2);padding-top:${q(3.4)}}.ct-rd b{font-size:${q(4.8)};font-weight:760}
+@container (max-width:275px){.ct-tx,.ct-tx.ap{inset:${q(12.6)} ${q(11)} ${q(11.4)};gap:${q(2.1)};font-size:12px;line-height:1.24}.ct-tx .ct-no{font-size:${q(9)}}.ct-tx small{line-height:1.2}.ct-rd{gap:${q(1.8)} ${q(4)};padding-top:${q(2.4)}}.ct-rd b{line-height:1.2}}
+.ct-cena{display:flex;flex-direction:column;align-items:center;margin:2px 0 6px}.ct-vira{display:block;width:min(100%,296px,calc((100dvh - 250px)*5/7));min-width:236px;aspect-ratio:5/7;border:0;padding:0;margin:0;background:none!important;box-shadow:none!important;perspective:1400px;cursor:pointer;color:#fff;font:inherit;-webkit-tap-highlight-color:transparent}
+.ct-vira:focus-visible{outline:3px solid var(--primary);outline-offset:6px;border-radius:20px}
+.ct-gi{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.7,.2,1)}.ct-vira.v .ct-gi{transform:rotateY(180deg)}.ct-gi>.ct{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}.ct-gi>.ct-vs{transform:rotateY(180deg)}
+.ct-vira.brilha .ct-lu{transition:transform 1.3s ease-out;transform:translateX(62%)}.ct-vira.nova{animation:ctChega .5s cubic-bezier(.2,.8,.3,1) both}@keyframes ctChega{from{transform:translateY(26px) scale(.9);opacity:0}}
+.ct-dica{margin:12px 0 0;font-size:13px;color:var(--text-dim);text-align:center}
+.ct-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0!important}
+.cq-grade:has(.cq-carta){grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr))!important;gap:14px 10px;align-items:start}
+@media(max-width:340px){.cq-grade:has(.cq-carta){grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-blq{padding:0!important;border:0!important;background:none!important;box-shadow:none!important;border-radius:10px;gap:0;display:block;opacity:1}
+.cq-carta .cq-data{margin-top:7px;padding:0;font-size:12px;min-height:0}.cq-carta .cq-barra{margin-top:8px!important}.cq-carta .cq-prog{font-size:12px;margin-top:3px!important}.cq-tile.cq-carta .cq-xp{margin-top:1px}
+.cq-tile.cq-carta:focus-visible{outline:3px solid var(--primary);outline-offset:3px}.cq-carta .cq-novo-tag{z-index:2}
+.cq-novo.cq-novo-ct{align-items:center}.cq-novo-ct .ct{flex:0 0 84px;width:84px}
+.cq-conts.ct-conts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ct-c{padding:7px 4px;border-color:color-mix(in srgb,var(--rc) 45%,transparent)!important;background:none}.ct-c span{white-space:nowrap}.ct-c.comum{--rc:#9fb0b7}.ct-c.incomum{--rc:#c9794a}.ct-c.rara{--rc:#5b9bd8}.ct-c.epica{--rc:#2f9b78}.ct-c.lendaria{--rc:#dba23a}.ct-c.secreta{--rc:#8f6fe0}
+@media(prefers-reduced-motion:reduce){.ct-gi,.ct-lu{transition:none!important}.ct-vira.nova{animation:none}}`;
+  document.head.appendChild(s);
+  window.mtCartas = { frente, verso, aberta, NOME, TOT };
+})();
+// =====================================================================
+// RC 36.32 — SEMANAS NO RITMO. Teste: testes/ia/rc3632_ritmo.py
+// A sequência do app passa a ser contada em SEMANAS, e não em dias: quem segue o plano treina 3 ou 5 dias e descansa nos outros,
+// e a contagem por dias zerava justamente em quem descansava como o plano manda.
+//  • Semana no ritmo = 75% ou mais dos treinos do plano (mesma regra que o app já usava em "Semanas na meta"; é o mesmo número, com nome novo).
+//  • Descanso não quebra. Semana de férias não conta nem quebra; férias em parte da semana diminuem a meta. A semana atual só soma.
+//  • O histórico recente do aparelho guarda 90 dias, então cada semana fechada fica anotada na conta (state.ritmo.s), uma letra por semana.
+//    Uma semana anotada não muda depois, nem quando o plano muda.
+//  • As conquistas de 7 e 30 dias seguidos continuam como estão.
+// =====================================================================
+(function(){
+  if(typeof document === 'undefined' || typeof mtSemanaAtiv !== 'function') return;
+  const D = 864e5, sem = (ini, k) => { const d = new Date(ini); d.setDate(d.getDate() - 7*k); return d.getTime(); };
+  const chave = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  // treinos previstos na semana, com e sem os dias de férias
+  function previstos(a){ let n = 0, livres = 0; ['lift', 'run'].forEach(m => { const M = state.modules[m]; ((M && M.plan && M.plan.workouts) || []).forEach(w => { if(!w || !w.dayIdx) return; n++; const d = new Date(a); d.setDate(d.getDate() + w.dayIdx - 1); d.setHours(12); if(typeof isVacationDay === 'function' && isVacationDay(d)) livres++; }); }); return { n, livres }; }
+  // 's' no ritmo · 'f' férias (congela) · 'n' abaixo · '' antes do plano
+  function avalia(a){
+    const b = sem(a, -1), B = mtAdesao(a, Math.min(b, Date.now() + 1)); if(!B || !B.porSem) return '';
+    const p = previstos(a), pre = p.n || B.porSem, disp = Math.max(0, pre - p.livres); const feitos = Math.min(B.feitos, B.porSem);
+    if(!disp) return 'f'; if(feitos >= Math.max(1, Math.ceil(disp*.75))) return 's';
+    if(B.inicio != null && B.inicio > a) return B.inicio >= b ? '' : 'f';   // o plano começou no meio (ou depois) desta semana
+    return 'n'; }
+  let memo = null;
+  function ritmo(){
+    if(!state || !state.modules) return { semanas:0, melhor:0, lista:[], agora:'' };
+    const ini = mtSemanaIni(Date.now()), H = mtHist(), k0 = [ini, H.length, (H[H.length - 1] || {}).at, JSON.stringify(state.vacation || state.ferias || 0).length, ((state.modules.lift || {}).plan || {}).createdAt, chave(Date.now())].join(); if(memo && memo.k === k0 && memo.st === state) return memo.r;
+    const R = state.ritmo && typeof state.ritmo === 'object' ? state.ritmo : (state.ritmo = {}); R.s = R.s && typeof R.s === 'object' ? R.s : {}; let novo = false;
+    // semanas fechadas que ainda estão no histórico do aparelho (até 11 para trás: dentro dos 90 dias)
+    for(let k = 1; k <= 11; k++){ const a = sem(ini, k), c = chave(a), ja = R.s[c]; if(ja === 's' || ja === 'f' || (ja && k > 2)) continue;   // as duas últimas ainda podem receber registro atrasado
+      const v = avalia(a); if(v && v !== ja){ R.s[c] = v; novo = true; } }
+    const ks = Object.keys(R.s).sort(); if(ks.length > 160){ ks.slice(0, ks.length - 160).forEach(c => delete R.s[c]); novo = true; }
+    const agora = avalia(ini); let n = agora === 's' ? 1 : 0; const lista = [{ a:ini, v:agora === 'n' ? '' : agora, atual:true }]; let parou = false;
+    for(let k = 1; k <= 160; k++){ const a = sem(ini, k), v = R.s[chave(a)]; if(!v) break; if(lista.length < 12) lista.push({ a, v }); if(v === 'n') parou = true; if(!parou && v === 's') n++; if(parou && lista.length >= 12) break; }
+    let m = 0, c = 0, ant = null; Object.keys(R.s).sort().forEach(x => { const t = new Date(x + 'T00:00:00').getTime(); if(ant != null && Math.round((t - ant)/D) > 8) c = 0; ant = t; if(R.s[x] === 's') m = Math.max(m, ++c); else if(R.s[x] === 'n') c = 0; });
+    m = Math.max(m, n, +R.m || 0); if(m > (+R.m || 0)){ R.m = m; novo = true; }
+    const r = { semanas:n, melhor:m, lista, agora }; memo = { k:k0, st:state, r };
+    if(novo) setTimeout(() => { try{ saveData(); }catch(e){} }, 1500);
+    return r; }
+  window.mtRitmo = ritmo; const tx = n => `${n} ${n === 1 ? 'semana' : 'semanas'}`;
+  const _S = window.mtSemanaAtiv; window.mtSemanaAtiv = function(){ const S = _S.apply(this, arguments); try{ if(S.metaSem) S.semanas = ritmo().semanas; }catch(e){} return S; };
+
+  // ---------- janela ----------
+  const _D = window.openAwDetalhe;
+  window.openAwDetalhe = function(tipo){ if(tipo !== 'semanas') return _D.apply(this, arguments);
+    const R = ritmo(), S = _S(), nome = { s:'no ritmo', f:'férias', n:'abaixo', '':'em andamento' };
+    $('modal-inner').innerHTML = `<h3>Semanas no ritmo</h3><div class="rit-n"><b>${R.semanas}</b><span>${R.semanas === 1 ? 'semana seguida' : 'semanas seguidas'}<small>Melhor fase: ${tx(R.melhor)}</small></span></div>
+      ${S.metaSem ? `<p class="integ-p">Uma semana está no ritmo quando você faz pelo menos <b>${S.metaSem}</b> dos ${S.plan} treinos do plano.</p>` : '<p class="integ-p">Monte um plano para começar a contar.</p>'}
+      <div class="rit-l" role="list">${R.lista.slice().reverse().map(x => `<div role="listitem" class="rit-${x.v || 'a'}"><i aria-hidden="true"></i><span>${x.atual ? 'Esta' : mtFmtData(x.a)}</span><small>${nome[x.v]}</small></div>`).join('')}</div>
+      <p class="integ-mini">Dia de descanso não quebra a contagem. Semana de férias não soma nem quebra. Treino a mais não adianta semana: descansar faz parte do ritmo.</p>
+      <button class="btn btn-ghost btn-block" style="margin-top:12px" onclick="closeModal()">Fechar</button>`; $('modal-back').classList.add('on'); };
+
+  // ---------- Início ----------
+  function inicio(){
+    const R = ritmo(), g = $('home-goal');
+    if(g){ const w = document.createTreeWalker(g, NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())){ let t = n.nodeValue; t = t.replace(/\b\d+ dias? de sequência\.\s*/i, R.semanas >= 2 ? `${tx(R.semanas)} no ritmo. ` : '').replace(/mantendo a corrente/i, 'no seu ritmo'); if(t !== n.nodeValue) n.nodeValue = t; } }
+    document.querySelectorAll('#scr-home button').forEach(b => { const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())) if(/sem perder a sequência/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace('sem perder a sequência', 'sem perder o ritmo'); });
+    const c = document.querySelector('#scr-home .si-cab'), v = document.getElementById('rit-inicio'); if(v) v.remove();
+    if(c && R.melhor){ const p = c.parentElement, b = document.createElement('button'); b.type = 'button'; b.id = 'rit-inicio'; b.className = 'rit-i'; b.onclick = e => { e.stopPropagation(); openAwDetalhe('semanas'); };
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.500M20 4v4.500h-4.500M20 12a8 8 0 0 1-13.7 5.600L4 15.500M4 20v-4.500h4.500"/></svg><span>${R.semanas ? `<b>${tx(R.semanas)}</b> no ritmo` : 'Feche esta semana e comece uma nova fase'}</span><i aria-hidden="true">›</i>`; p.appendChild(b); }
+  }
+  // ---------- Progresso e computador ----------
+  function progresso(){ const R = ritmo(); [['m-streak', R.semanas, 'Semanas no ritmo'], ['m-best', R.melhor, 'Melhor fase']].forEach(([id, n, t]) => { const v = $(id); if(!v) return; v.innerHTML = `${n}<small> sem</small>`; const c = v.closest('.stat-mini'), l = c && c.querySelector('.stat-mini-lbl'); if(l) l.textContent = t; if(c) c.onclick = () => openAwDetalhe('semanas'); }); }
+  window.mtRitmoTelas = { inicio, progresso };
+  mtGancho('renderHome', { depois(){ inicio(); setTimeout(inicio, 60); } }); mtGancho('renderPerf', { depois(){ progresso(); setTimeout(progresso, 60); } }); mtGancho('goTab', { depois(t){ setTimeout(t === 'perf' ? progresso : inicio, 90); } });
+  const s = document.createElement('style'); s.textContent = `
+.rit-i{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;margin:8px 0 -6px;padding:6px 0 0;border:0;border-top:1px solid var(--border);background:none;color:var(--text-dim);font:inherit;font-size:14px;text-align:left;cursor:pointer}.rit-i b{color:var(--text)}.rit-i svg{width:19px;height:19px;flex:none;fill:none;stroke:var(--primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rit-i i{margin-left:auto;font-style:normal;font-size:18px}
+.rit-n{display:flex;align-items:center;gap:14px;margin:4px 0 12px}.rit-n>b{font-size:54px;line-height:1;font-weight:830;font-stretch:80%;color:var(--primary)}.rit-n span{font-size:16px;font-weight:650;line-height:1.3}.rit-n small{display:block;font-size:13px;font-weight:500;color:var(--text-dim)}
+.rit-l{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.rit-l>div{border:1px solid var(--border);border-radius:12px;padding:9px 6px;text-align:center;font-size:13px;line-height:1.3}.rit-l i{display:block;height:6px;border-radius:9px;background:var(--border-strong);margin:0 6px 7px}.rit-l .rit-s i{background:var(--cheio,var(--primary))}.rit-l .rit-f i{background:var(--info,#62b7ea)}.rit-l small{display:block;color:var(--text-dim);font-size:12px}
+.stat-mini-val>small{font-size:.6em;font-weight:600}`; document.head.appendChild(s);
+})();
+// =====================================================================
+// RC 36.32 — COMPARTILHAR UMA CONQUISTA: a carta inteira, no centro, como ela é no app. Teste: testes/ia/rc3632_cartas.py
+//  • O cartão antigo cortava a carta num canto e repetia nome e descrição embaixo. Agora a imagem É a carta: moldura, raridade, nome e texto.
+//  • Fundo padrão: a própria ilustração, desfocada. A foto da galeria e os cenários do app continuam disponíveis.
+//  • Só para conquistas com carta. Treino, corrida, coleção, desafio e a conquista especial continuam como estão.
+// =====================================================================
+(function(){
+  if(typeof window.mtsDesenhar !== 'function' || !window.MT_CARTAS) return;
+  const COR = { comum:['#f3f7f8','#8b9aa1','#ccd6da'], incomum:['#ffe0c6','#c3713f','#f0b48c'], rara:['#f2f8ff','#6fa3d4','#b9d8f5'], epica:['#fff0c0','#c08a35','#ecc67c'], lendaria:['#fff6d2','#e0a02c','#ffd67a'], secreta:['#f4edff','#8f6fe0','#cdb8ff'] }, PED = { comum:1, incomum:2, rara:3, epica:4, lendaria:5, secreta:0 };
+  const CAT = { geral:'Geral', streak:'Constância', lift:'Musculação', run:'Corrida', walk:'Caminhada', bike:'Bike', cali:'Calistenia', hibrido:'Híbrido', dupla:'Em dupla' };
+  const img = {}, pega = u => img[u] || (img[u] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete img[u]; ok(null); }; i.src = u; }));
+  const fam = () => getComputedStyle(document.body).fontFamily || 'sans-serif';
+  function letra(x, peso, tam, estreita){ x.font = `${peso} ${tam}px ${fam()}`; try{ x.fontStretch = estreita ? 'extra-condensed' : 'normal'; }catch(e){} }
+  function linhas(x, t, larg){ const L = []; let l = ''; String(t || '').split(/\s+/).forEach(p => { const n = l ? l + ' ' + p : p; if(!l || x.measureText(n).width <= larg) l = n; else { L.push(l); l = p; } }); if(l) L.push(l); return L; }
+  // a carta desenhada em qualquer tamanho (mesmas medidas da carta do app: centésimos da largura)
+  async function carta(id, L){
+    const t = TROPHIES.find(q => q.id === id), [r, , de] = MT_CARTAS[id], A = Math.round(L*1.4), c = document.createElement('canvas'); c.width = L; c.height = A; const x = c.getContext('2d'), q = L/100, K = COR[r];
+    const [im, fio] = await Promise.all([pega(`./cartas/${id}.webp`).then(i => i || pega(`./cartas/m/${id}.webp`)), pega(`./cartas/f-${r}.svg`)]); if(!im) return null;
+    _mtsRet(x, 0, 0, L, A, q*4.8); x.clip(); x.drawImage(im, 0, 0, L, A);
+    const g = x.createLinearGradient(0, 0, 0, A); [[0, .55], [.2, 0], [.54, 0], [.76, .80], [1, .95]].forEach(p => g.addColorStop(p[0], `rgba(5,8,11,${p[1]})`)); x.fillStyle = g; x.fillRect(0, 0, L, A); if(fio) x.drawImage(fio, 0, 0, L, A);
+    const e = q*11.2, larg = L - e*2, len = r === 'lendaria'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = q*1.2;
+    letra(x, 720, q*4.3); x.textAlign = 'left'; x.fillText(CAT[t.cat] || 'Geral', e, q*(len ? 16.8 : 14.4)); x.textAlign = 'right'; x.fillText(cqXpDe(t) + ' XP', L - e, q*(len ? 16.8 : 14.4)); x.textAlign = 'left'; x.shadowBlur = q*2.4;
+    letra(x, 450, q*4.3); const D = linhas(x, de, larg); let nt = q*12.6, N; do { letra(x, 830, nt, true); N = linhas(x, t.name, larg); nt *= .95; } while((N.length > 2 || N.some(n => x.measureText(n).width > larg)) && nt > q*6); nt /= .95;
+    let y = A - q*(len ? 14.4 : 12.4) - (D.length - 1)*q*5.7; x.fillStyle = '#dbe3e6'; letra(x, 450, q*4.3); D.forEach((l, i) => x.fillText(l, e, y + i*q*5.7));
+    y -= q*7.6; x.fillStyle = '#fff'; letra(x, 830, nt, true); N.slice().reverse().forEach((l, i) => x.fillText(l, e, y - i*nt*.97)); y -= (N.length - 1)*nt*.97 + nt*.80 + q*3.6;
+    x.shadowBlur = 0; let px = e + q*1.8; const pedra = cheia => { x.save(); x.translate(px, y - q*1.3); x.rotate(Math.PI/4); const s = q*2.5, h = x.createLinearGradient(-s/2, -s/2, s/2, s/2); h.addColorStop(0, K[0]); h.addColorStop(1, K[1]); if(cheia){ x.fillStyle = h; x.fillRect(-s/2, -s/2, s, s); } else { x.globalAlpha = .55; x.strokeStyle = K[1]; x.lineWidth = q*.34; x.strokeRect(-s/2, -s/2, s, s); } x.restore(); px += q*4.7; };
+    if(PED[r]) for(let i = 0; i < 5; i++) pedra(i < PED[r]); else pedra(true); x.fillStyle = K[2]; letra(x, 760, q*4.4); x.fillText(mtCartas.NOME[r], px - q*.4, y); return c; }
+
+  const des0 = window.mtsDesenhar;
+  window.mtsDesenhar = async function(cv, d, o){
+    o = o || MTS; if(!d || !d.carta || !MT_CARTAS[d.carta]) return des0.apply(this, arguments);
+    const F = MTS_FORMATOS[o.fmt] || MTS_FORMATOS.story, W = F.w, H = F.h, est = o.foto ? 'foto' : o.estiloCarta || 'carta'; try{ await document.fonts.ready; }catch(e){}
+    const story = H/W > 1.5, topo = W*(story ? .20 : .115), base = W*(story ? .24 : .125), aC = Math.min(H - topo - base, W*(story ? .80 : .82)*1.4), lC = Math.round(aC/1.4), C = await carta(d.carta, lC); if(!C) return des0.apply(this, arguments);
+    const q = document.createElement('canvas'); q.width = W; q.height = H; const x = q.getContext('2d');
+    if(o.foto){ const e = Math.max(W/o.foto.width, H/o.foto.height)*(o.zoom || 1), iw = o.foto.width*e, ih = o.foto.height*e, l = v => Math.max(-1, Math.min(1, v || 0)); x.drawImage(o.foto, (W - iw)/2 + l(o.px)*Math.max(0, (iw - W)/2), (H - ih)/2 + l(o.py)*Math.max(0, (ih - H)/2), iw, ih); x.fillStyle = `rgba(0,0,0,${.12 + (o.escurecer == null ? .45 : o.escurecer)*.7})`; x.fillRect(0, 0, W, H); }
+    else if(est === 'carta'){ const im = await pega(`./cartas/m/${d.carta}.webp`) || await pega(`./cartas/${d.carta}.webp`), p = document.createElement('canvas'); p.width = 28; p.height = Math.round(28*H/W); const z = p.getContext('2d'), e = Math.max(p.width/im.width, p.height/im.height)*1.12; z.imageSmoothingQuality = 'high'; z.drawImage(im, (p.width - im.width*e)/2, (p.height - im.height*e)/2, im.width*e, im.height*e);
+      const m = document.createElement('canvas'); m.width = 180; m.height = Math.round(180*H/W); const y = m.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(p, 0, 0, m.width, m.height); x.imageSmoothingQuality = 'high'; x.drawImage(m, 0, 0, W, H); x.fillStyle = 'rgba(5,9,13,.50)'; x.fillRect(0, 0, W, H); }
+    else { const tmp = Object.assign({}, o, { estilo:est }); await des0.call(this, document.createElement('canvas'), Object.assign({}, d, { carta:null, medalha:null }), tmp); if(window.mt3619Fundo) window.mt3619Fundo(x, W, H, est); x.fillStyle = 'rgba(5,9,13,.30)'; x.fillRect(0, 0, W, H); }
+    const v = x.createRadialGradient(W/2, H/2, W*.35, W/2, H/2, H*.72); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+    // marca no alto, carta no centro, data e endereço embaixo
+    const s = W*.036, yM = topo*(story ? .56 : .54); letra(x, 800, s); if(x.letterSpacing !== undefined) x.letterSpacing = s*.2 + 'px'; const lt = x.measureText('METATREINO').width, lm = s*1.75; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; const x0 = (W - lt - lm - s*.7)/2; if(window.mt3619Marca) window.mt3619Marca(x, x0, yM - lm*.4, lm, '#fff'); x.fillText('METATREINO', x0 + lm + s*.7, yM + s*.04); if(x.letterSpacing !== undefined) x.letterSpacing = '0px';
+    const cx0 = (W - lC)/2, cy = topo + (H - topo - base - aC)/2, cor = COR[MT_CARTAS[d.carta][0]][1]; x.save(); x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowBlur = W*.05; x.shadowOffsetY = W*.022; x.drawImage(C, cx0, cy, lC, aC); x.restore(); x.save(); x.globalAlpha = .5; x.shadowColor = cor; x.shadowBlur = W*.05; x.strokeStyle = cor; x.lineWidth = W*.0022; _mtsRet(x, cx0, cy, lC, aC, lC*.048); x.stroke(); x.restore();
+    const nome = o.nome && _mtsPrimeiroNome(), quando = d.data ? _mtsData(d.data) : '', txt = [nome, quando ? (nome ? 'conquistou em ' : 'Conquistada em ') + quando : ''].filter(Boolean).join(' '), yb = cy + aC + (H - cy - aC)*(story ? .30 : .36); x.textAlign = 'center'; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = W*.01;
+    if(story){ letra(x, 650, W*.034); x.fillStyle = '#fff'; x.fillText(txt, W/2, yb); letra(x, 600, W*.029); x.fillStyle = 'rgba(255,255,255,.78)'; x.fillText('metatreino.app', W/2, yb + W*.058); }
+    else { letra(x, 600, W*.028); x.fillStyle = 'rgba(255,255,255,.88)'; x.fillText([txt, 'metatreino.app'].filter(Boolean).join('  ·  '), W/2, cy + aC + (H - cy - aC)/2); }
+    cv.width = W; cv.height = H; cv.getContext('2d').drawImage(q, 0, 0); };
+
+  // ---------- opções: a carta não tem "Disposição", e o fundo dela é guardado à parte ----------
+  const ab0 = window.mtsAbrir, es0 = window.mtsEstilo;
+  window.mtsAbrir = function(d){ if(d && d.carta) MTS.estiloCarta = _mtsPref('fundo_carta', 'carta'); const r = ab0.apply(this, arguments); if(!d || !d.carta) return r;
+    const m = $('modal-inner'), L = [...m.querySelectorAll('.mts-sec')], tira = L.find(e => e.textContent === 'Disposição'); if(tira){ const c = tira.nextElementSibling; if(c && c.classList.contains('mts-chips')) c.remove(); tira.remove(); } L.filter(e => e.textContent === 'Marca').forEach(e => { if(e.nextElementSibling) e.nextElementSibling.remove(); e.remove(); });
+    const g = m.querySelector('.mts-chips[aria-label="Estilo"]'); if(g){ g.insertAdjacentHTML('afterbegin', `<button type="button" role="radio" onclick="mtsEstilo('carta')">Da carta</button>`); g.querySelectorAll('button').forEach(b => { const on = (b.getAttribute('onclick') || '').includes(`'${MTS.estiloCarta}'`); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+    return r; };
+  window.mtsEstilo = function(k){ if(!MTS.d || !MTS.d.carta) return es0.apply(this, arguments); _mtsSalvaPref('fundo_carta', k); mtsAbrir(MTS.d, MTS.classico); };
+  window.mtCartaImagem = carta;
+})();
+// RC 36.32 — textos de execução que descreviam outro movimento (Dead Bug com texto de prancha, supino na máquina mandando deitar...).
+// Só o passo a passo, a dica e o erro comum mudam. Os músculos (m) ficaram como estavam: o mapa muscular não muda.
+(function(){
+  if(typeof MT_FICHA_FIXA === 'undefined') return;
+  const PEITO = 'Peitoral maior, deltoide anterior e tríceps', COSTAS = 'Grande dorsal, romboides, trapézio médio e bíceps', PERNA = 'Quadríceps, glúteos e adutores; core como estabilizador',
+    GLUTEO = 'Glúteo máximo e médio; posteriores como auxiliares', ABD = 'Reto do abdômen e oblíquos', CORE = 'Reto e transverso do abdômen, oblíquos e glúteos';
+  const F = [
+    [/^supino na maquina/, PEITO, ['Sente-se com as costas e a cabeça apoiadas e os pés firmes no chão.', 'Ajuste o banco: na máquina reta, os pegadores ficam na altura do meio do peito; na inclinada, na parte de cima do peito.', 'Empurre até quase estender os cotovelos e volte devagar até os pegadores chegarem perto do peito.'], 'Mantenha as escápulas encostadas no apoio durante toda a série.', 'Tirar as costas do apoio e soltar o peso na volta.'],
+    [/^supino pegada fechada/, PEITO, ['Deite com os pés firmes e segure a barra com as mãos na largura dos ombros.', 'Desça até a parte baixa do peito, com os cotovelos perto do corpo.', 'Empurre até estender os cotovelos, pensando no tríceps.'], 'Mãos juntas demais forçam o punho: a largura dos ombros já basta.', 'Abrir os cotovelos e transformar em supino comum.'],
+    [/^mergulho nas paralelas/, 'Tríceps braquial (as três cabeças)', ['Apoie-se nas barras com os braços estendidos e os ombros longe das orelhas.', 'Desça dobrando os cotovelos para trás até cerca de 90°.', 'Empurre até estender os braços.'], 'Tronco reto trabalha mais o tríceps; inclinado à frente, mais o peito.', 'Descer além do que o ombro permite e balançar as pernas.'],
+    [/^rosca isometrica/, 'Bíceps braquial e braquial', ['Passe a toalha por baixo de um pé e segure uma ponta em cada mão.', 'Com os cotovelos ao lado do corpo e dobrados a 90°, puxe a toalha para cima sem que ela saia do lugar.', 'Mantenha a força pelo tempo combinado, respirando.'], 'A força da perna controla a dificuldade.', 'Prender a respiração e puxar com as costas.'],
+    [/^remada com toalha/, COSTAS, ['Prenda a toalha numa porta fechada, trancada e firme. Teste com pouco peso antes.', 'Segure as pontas, incline o corpo para trás e deixe-o reto.', 'Puxe o peito em direção às mãos aproximando as escápulas e volte devagar.'], 'Quanto mais em pé, mais fácil.', 'Usar porta leve, frouxa, de vidro ou que abra para o seu lado. Na dúvida, não faça.'],
+    [/^remada invertida/, COSTAS, ['Use uma barra baixa ou mesa firme, que não vire. Fique por baixo, com o corpo reto e os calcanhares no chão.', 'Puxe o peito até a barra aproximando as escápulas.', 'Desça devagar até estender os braços.'], 'Barra mais alta ou joelhos dobrados deixam mais fácil.', 'Deixar o quadril cair.'],
+    [/^leg press/, PERNA, ['Costas e quadril bem apoiados, pés na largura dos ombros no meio da plataforma.', 'Solte a trava, se houver, e dobre os joelhos até onde o quadril continua no banco.', 'Empurre com o pé inteiro, sem travar os joelhos no final.'], 'Recoloque a trava antes de sair.', 'Tirar o quadril do banco no fundo e deixar os joelhos caírem para dentro.'],
+    [/^hack/, PERNA, ['Costas e ombros encostados nos apoios, pés na largura dos ombros na plataforma.', 'Solte a trava e desça controlando, com os joelhos na direção dos pés.', 'Empurre com o pé inteiro até quase estender os joelhos.'], 'Pés mais altos na plataforma exigem menos dos joelhos.', 'Descolar a lombar do apoio e tirar o calcanhar da plataforma.'],
+    [/^step ?-?up/, PERNA, ['Apoie o pé inteiro num banco firme.', 'Suba empurrando com a perna de cima até ficar em pé sobre o banco.', 'Desça devagar, controlando com a mesma perna. Termine as repetições e troque de lado.'], 'Use um banco na altura do joelho ou mais baixo.', 'Pegar impulso com o pé de trás.'],
+    [/^agachamento jump/, PERNA, ['Agache até onde mantém o calcanhar no chão.', 'Salte estendendo quadril, joelhos e tornozelos.', 'Caia macio, com os joelhos dobrados, e já entre na próxima repetição.'], 'Pare quando a queda começar a fazer barulho.', 'Cair com as pernas esticadas ou os joelhos para dentro.'],
+    [/^stiff unilateral/, 'Posteriores de coxa, glúteos e eretores da coluna', ['Fique em um pé só, com o joelho levemente dobrado.', 'Incline o tronco à frente levando a outra perna para trás, em linha com o corpo.', 'Volte apertando o glúteo da perna de apoio.'], 'Encoste a mão na parede se faltar equilíbrio.', 'Abrir o quadril para o lado e arredondar as costas.'],
+    [/^cadeira abdutora/, GLUTEO, ['Sente-se com as costas apoiadas e os apoios na parte de fora dos joelhos.', 'Abra as pernas até onde conseguir sem mexer o quadril.', 'Volte devagar, sem deixar as placas baterem.'], 'Segure um segundo com as pernas abertas.', 'Usar carga alta e balançar o tronco.'],
+    [/^concha/, GLUTEO, ['Deite de lado, joelhos dobrados e pés juntos.', 'Abra o joelho de cima sem separar os pés.', 'Segure um segundo e feche devagar. Troque de lado.'], 'A mão no quadril ajuda a perceber se ele está rodando.', 'Rodar o quadril para trás para abrir mais.'],
+    [/^abducao lateral/, GLUTEO, ['Deite de lado com o corpo reto.', 'Eleve a perna de cima esticada, com o pé apontando para a frente.', 'Desça devagar, sem encostar. Troque de lado.'], 'Amplitude pequena e controlada já basta.', 'Virar o pé para cima e jogar o quadril para trás.'],
+    [/^coice de cachorro/, GLUTEO, ['Quatro apoios: mãos abaixo dos ombros e joelhos abaixo do quadril.', 'Com o joelho dobrado, empurre o calcanhar para o teto até a coxa alinhar com o tronco.', 'Segure um segundo e volte devagar. Troque de lado.'], 'Abdômen firme para a lombar não mexer.', 'Subir demais e arquear a lombar.'],
+    [/^coice na polia/, GLUTEO, ['Prenda a tornozeleira na polia baixa, fique de frente para o aparelho e segure nele.', 'Leve a perna para trás, quase esticada, apertando o glúteo.', 'Volte devagar, sem deixar o cabo puxar. Troque de lado.'], 'Tronco levemente inclinado e parado.', 'Arquear a lombar para subir mais a perna.'],
+    [/^gluteo na maquina/, GLUTEO, ['Apoie o tronco e as mãos e coloque um pé na plataforma.', 'Empurre para trás até a coxa alinhar com o tronco, apertando o glúteo.', 'Volte devagar, sem deixar as placas baterem. Troque de lado.'], 'Empurre com o calcanhar.', 'Arquear a lombar no final.'],
+    [/^dead bug/, CORE, ['Deite de costas, braços para cima e joelhos dobrados a 90° acima do quadril.', 'Com a lombar colada no chão, desça um braço para trás e estenda a perna contrária.', 'Volte ao centro e troque os lados, devagar.'], 'Solte o ar enquanto estende.', 'Deixar a lombar sair do chão.'],
+    [/^hollow hold/, CORE, ['Deite de costas e cole a lombar no chão.', 'Tire do chão os ombros e as pernas esticadas, com os braços para trás da cabeça.', 'Segure o tempo combinado, sem prender a respiração.'], 'Se a lombar descolar, suba mais as pernas ou dobre os joelhos.', 'Lombar arqueada.'],
+    [/^elevacao de pernas/, ABD, ['Deite de costas, pernas esticadas e mãos ao lado do corpo.', 'Suba as pernas juntas até apontarem para o teto.', 'Desça devagar e pare antes de a lombar sair do chão.'], 'Dobre um pouco os joelhos para facilitar.', 'Descer rápido e arquear a lombar.'],
+    [/^russian twist/, ABD, ['Sente-se com os joelhos dobrados e incline o tronco um pouco para trás, com a coluna reta.', 'Gire o tronco para um lado, levando as mãos junto.', 'Passe pelo centro e gire para o outro.'], 'Pés no chão deixam mais fácil.', 'Mexer só os braços e arredondar as costas.'],
+    [/^abdominal bicicleta/, ABD, ['Deite de costas, mãos ao lado da cabeça e ombros fora do chão.', 'Leve um cotovelo em direção ao joelho contrário enquanto estende a outra perna.', 'Troque os lados devagar.'], 'Gire o tronco, não só o cotovelo.', 'Puxar o pescoço e pedalar rápido demais.']
+  ];
+  MT_FICHA_FIXA.unshift(...F.map(([re, m, ex, d, e]) => [re, () => ({ m, ex, d:[d], e })]));
+})();
+// =====================================================================
+// RC 36.32 — FIM. Esta parte é sempre a última: avisa que o app-plus.js chegou inteiro.
+// A entrada da conta e a limpeza do histórico (index.html) esperam por este aviso.
+// =====================================================================
+window.__mtPlus = true;

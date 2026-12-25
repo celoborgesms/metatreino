@@ -31,6 +31,8 @@
   } else $$('.revela').forEach(el=> el.classList.add('visto'));
 
   // ---------- demonstração (telas reais) ----------
+  // comparação: primeiro o que muda entre os planos; o que é igual abre no toque
+  const vi = $('#ver-iguais'), tb = $('#iguais'); if(vi && tb) vi.addEventListener('click', () => { const a = tb.hidden; tb.hidden = !a; vi.setAttribute('aria-expanded', a); vi.textContent = a ? 'Mostrar só as diferenças' : vi.dataset.t || vi.textContent; }); if(vi) vi.dataset.t = vi.textContent;
   const abas = $$('#demo-abas [role="tab"]'), img = $('#demo-img');
   let demoI = 0, demoAuto = !reduz, demoT = null, demoVisivel = false;
   // pré-carrega as outras telas só quando a seção chega perto

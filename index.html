@@ -4099,7 +4099,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.31</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.32</span>
     </div>
   </div>
 </div>
@@ -4197,8 +4197,25 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.36.31"></script>
-<script src="./app-plus.js?v=2027-rc.36.31"></script>
+<script src="./app.js?v=2027-rc.36.32"></script>
+<script>
+// RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
+// o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
+(function(){
+  function falta(){ return !window.__mtPlus && document.readyState === 'loading'; }   // o segundo arquivo ainda está vindo
+  var entra = window.afterGoogleSignIn, limpa = window.cleanupOldHistory;
+  // a entrada da conta espera o segundo arquivo; se ele falhar de vez, a página termina de carregar e o app abre com o básico
+  if(typeof entra === 'function') window.afterGoogleSignIn = function(){
+    var eu = this, a = arguments; if(!falta()) return entra.apply(eu, a);
+    return new Promise(function(ok, no){ document.addEventListener('DOMContentLoaded', function(){
+      try{ if(typeof fbAuth !== 'undefined' && fbAuth.currentUser === null) return ok(); }catch(e){}   // saiu da conta enquanto esperava
+      try{ Promise.resolve(window.afterGoogleSignIn.apply(eu, a)).then(ok, no); }catch(e){ no(e); } }, { once:true }); });
+  };
+  // sem o segundo arquivo não há quem guarde os treinos antigos: a limpeza fica para a próxima abertura completa
+  if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
+})();
+</script>
+<script src="./app-plus.js?v=2027-rc.36.32"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
