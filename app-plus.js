@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.32 — app-plus.js
+// MetaTreino 2027 RC 36.33 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.32' };
+const MTP = { versao: '2027-rc.36.33' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -162,6 +162,8 @@ function medalSvg(glyph, label, extra){
   const yG = label ? 6.5 : 12;
   return `<svg viewBox="0 0 48 48">${extra||''}<circle class="tb-ring" cx="24" cy="24" r="22"/><circle class="tb-in" cx="24" cy="24" r="18.5"/><g class="tb-g" transform="translate(12 ${yG})">${g}</g>${label?`<text x="24" y="40.5" class="tb-l">${mtEsc(label)}</text>`:''}</svg>`;
 }
+// RC 36.33: a imagem da conquista nas telas do app (cartinha). Sem as cartas carregadas, a medalha de sempre
+window.mtConqIco = function(t, dim){ return trophyIco(t, dim); };
 function trophyIco(t, dim){
   if(!t) return '';
   const def = TROPHY_ICO[t.id] || ['medal'];
@@ -8260,7 +8262,7 @@ function mtsDeColecao(){
   const raras = des.filter(t=>niv(t)==='rara').length, esp = des.filter(t=>['epica','lendaria'].includes(niv(t))).length;
   const nums = [{ l:'Coleção', v:String(Math.round(des.length/TROPHIES.length*100)), u:'%' }];
   if(raras) nums.push({ l:'Raras', v:String(raras), u:'' });
-  if(esp) nums.push({ l:'Épicas e lendárias', v:String(esp), u:'' });
+  if(esp) nums.push({ l:'Épicas ou mais', v:String(esp), u:'' });
   if(nums.length < 3){ const l = des.filter(t=>t.cat==='lift').length, r = des.filter(t=>t.cat==='run').length;
     if(l) nums.push({ l:'Musculação', v:String(l), u:'' }); if(r && nums.length < 3) nums.push({ l:'Corrida', v:String(r), u:'' }); }
   return { tipo:'colecao', titulo:'Coleção de medalhas', data:Date.now(),
@@ -8412,7 +8414,7 @@ async function mtsDesenhar(cv, d, o){
   const tamNum = W*0.062, tamLbl = W*0.026;
   const altNums = nums.length ? tamNum + tamLbl + W*0.045 : 0;
   const tamDesc = W*0.034; x.font = `400 ${tamDesc}px ${FF}`; const linDesc = d.desc ? _mtsQuebra(x, d.desc, maxW, 3) : [];
-  const rowGap = W*0.025, rowTam = medRow.length ? Math.min(o.fmt==='quadrado' ? W*0.13 : W*0.16, (maxW - rowGap*(medRow.length-1))/medRow.length) : 0;
+  const rowGap = W*0.025, rowTam = medRow.length ? Math.min(o.fmt==='quadrado' ? W*0.13 : W*0.16, (maxW - rowGap*(medRow.length-1))/medRow.length) : 0, rowK = medRow.length ? medRow[0].img.height/medRow[0].img.width || 1 : 1;   // RC 36.33: carta é mais alta que larga
   const medTam = medImg && d.carta ? W*(o.fmt==='quadrado' ? 0.42 : o.fmt==='feed' ? 0.6 : 0.96) : medImg ? (o.fmt==='quadrado' ? W*(disp==='destaque'?0.26:0.2) : o.fmt==='feed' ? W*0.28 : W*0.34) : rowTam;
   const chipsH = (d.extra && d.extra.length) ? W*0.07 : 0;
   // Beta 36: o nome entra no bloco e a altura do bloco é MEDIDA (passada de ensaio sem desenhar). Antes era uma
@@ -8513,7 +8515,7 @@ async function mtsDesenhar(cv, d, o){
   if(foto && o.pos === 'topo' && _mtsPosLivre(d)) y = Math.min(y, my + ms + W*0.1);
   // RC 5: no Quadrado (e em qualquer formato com muito conteúdo) o bloco subia por cima da logo e do cabeçalho.
   // Agora ele nunca passa do cabeçalho: se não couber, é reduzido por inteiro (mesma proporção), sem cortar linhas.
-  const altMedalha = medRow.length ? rowTam + (disp==='compacto' ? W*0.08 : W*0.03) : medImg ? medTam + W*0.03 : 0;
+  const altMedalha = medRow.length ? rowTam*rowK + (disp==='compacto' ? W*0.08 : W*(rowK > 1 ? .055 : .03)) : medImg ? medTam + W*0.03 : 0;
   const topoMin = my + ms + W*0.06 + altMedalha + (disp==='compacto' ? W*0.045 : 0);
   const baseMax = rodapeY - W*0.06 - padBaixo;
   let kBloco = 1;
@@ -8533,8 +8535,8 @@ async function mtsDesenhar(cv, d, o){
   if(medRow.length){
     const tot = medRow.length*rowTam + rowGap*(medRow.length-1);
     let mx = (disp==='grade' || (o.fmt!=='story' && disp!=='destaque')) ? (W-tot)/2 : pad;
-    const my2 = Math.max(my+ms+W*0.03, y - rowTam - (disp==='compacto' ? W*0.08 : W*0.03));
-    medRow.forEach(m=>{ x.save(); x.shadowColor = _mtsRgba(m.cor, .5); x.shadowBlur = W*0.03; x.drawImage(m.img, mx, my2, rowTam, rowTam); x.restore(); mx += rowTam + rowGap; });
+    const my2 = Math.max(my+ms+W*0.03, y - rowTam*rowK - (disp==='compacto' ? W*0.08 : W*(rowK > 1 ? .055 : .03)));
+    medRow.forEach(m=>{ x.save(); x.shadowColor = _mtsRgba(m.cor, .5); x.shadowBlur = W*0.03; x.drawImage(m.img, mx, my2, rowTam, rowTam*rowK); x.restore(); mx += rowTam + rowGap; });
   } else if(medImg){
     const mx = (disp==='grade' || o.fmt!=='story' && disp!=='destaque') ? (W-(d.carta ? medTam*5/7 : medTam))/2 : d.carta ? pad : pad - medTam*0.06;
     const my2 = y - medTam - W*0.03;
@@ -13685,7 +13687,7 @@ function cqCartaoInicio(){
     const rec = TROPHIES.filter(t=>state.trophies.includes(t.id)).sort((a,b)=>(datas[b.id]||0)-(datas[a.id]||0)).slice(0,3);
     let m = card.querySelector('.cq-mini');
     if(!rec.length){ if(m) m.remove(); return; }
-    const html = rec.map(t=>trophyIco(t)).join('');
+    const html = rec.map(t=>mtConqIco(t)).join('');
     if(!m){ m = document.createElement('div'); m.className = 'cq-mini'; m.setAttribute('aria-hidden','true'); const ch = card.querySelector('.card-chev'); (ch||card).before(m); }
     if(m.dataset.k !== rec.map(t=>t.id).join()){ m.innerHTML = html; m.dataset.k = rec.map(t=>t.id).join(); }
   }catch(e){}
@@ -15275,7 +15277,7 @@ function mtAvisoConquista(lista){
     let el = document.getElementById('cq-aviso'); if(el) el.remove();
     el = document.createElement('button'); el.type = 'button'; el.id = 'cq-aviso'; el.className = 'cq-aviso';
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `<span class="cqa-ico" aria-hidden="true">${t && typeof trophyIco === 'function' ? trophyIco(t) : '🏆'}</span><span class="cqa-tx"><b>${n === 1 ? 'Nova conquista desbloqueada' : n + ' novas conquistas desbloqueadas'}</b>${n === 1 && nome ? `<small>${mtEsc(nome)}</small>` : '<small>Veja na aba Desafios</small>'}</span><span class="cqa-ver">Ver</span>`;
+    el.innerHTML = `<span class="cqa-ico" aria-hidden="true">${t && typeof trophyIco === 'function' ? mtConqIco(t) : '🏆'}</span><span class="cqa-tx"><b>${n === 1 ? 'Nova conquista desbloqueada' : n + ' novas conquistas desbloqueadas'}</b>${n === 1 && nome ? `<small>${mtEsc(nome)}</small>` : '<small>Veja na aba Desafios</small>'}</span><span class="cqa-ver">Ver</span>`;
     el.onclick = ()=>{ el.remove(); goTab('challenges'); };
     document.body.appendChild(el);
     requestAnimationFrame(()=>el.classList.add('on'));
@@ -15286,7 +15288,7 @@ function mtAvisoConquista(lista){
 function cqCelCartao(p, i){
   const t = p.tid ? TROPHIES.find(x=>x.id===p.tid) : null;
   const nv = t ? medalNivel(t) : (p.kind==='medalha' || p.kind==='marco' ? 'rara' : p.kind==='secreto' ? 'especial' : 'comum');
-  const ico = t ? trophyIco(t) : (p.emo && /<svg|<span/.test(p.emo) ? p.emo : `<span class="cq-emo">${mtEsc(p.emo||'🏅')}</span>`);
+  const ico = t ? mtConqIco(t) : (p.emo && /<svg|<span/.test(p.emo) ? p.emo : `<span class="cq-emo">${mtEsc(p.emo||'🏅')}</span>`);
   const tipo = { trofeu:'Conquista desbloqueada', secreto:'Segredo revelado', medalha:'Medalha do mês', marco:'Marco alcançado', evento:'Desafio concluído' }[p.kind] || p.tipo || 'Conquista';
   return `<div class="cel-cartao nv-${nv}" role="option" aria-label="${mtEsc(t ? t.name : p.nome)}" data-i="${i}">
     <div class="cel-med">${ico}</div>
@@ -16853,7 +16855,7 @@ const _cqCelCartaoB49 = window.cqCelCartao;
 function cqCelCartaoGrupo(c, i){
   if(c.exp || c.resumo){
     const t = c.p.tid ? TROPHIES.find(x=>x.id===c.p.tid) : null;
-    const ico = t ? trophyIco(t) : '<span class="cq-emo">🏅</span>';
+    const ico = t ? mtConqIco(t) : '<span class="cq-emo">🏅</span>';
     const desc = c.exp ? `Pelo que você informou no cadastro, estes marcos já faziam parte da sua história: <b>${c.extras.map(mtEsc).join(', ')}</b>. Ficam na coleção como experiência anterior — as próximas metas partem do seu nível.`
       : `${c.extras.map(mtEsc).join(' · ')}. Veja todas na aba Conquistas.`;
     return `<div class="cel-cartao nv-comum${c.exp?' cel-exp':''}" role="option" aria-label="${mtEsc(c.nome)}" data-i="${i}">
@@ -24246,7 +24248,7 @@ function _chalMetasMes(){
   ensureMonthly(); const grupos = desafiosDoMes(); const tot = grupos.length*NIVEIS_DESAFIO.length;
   const feitos = grupos.reduce((s,g)=>s + g.niveis.filter(c=>state.monthly.done.includes(c.id)).length, 0);
   const selo = state.monthly.done.includes('selo:' + state.monthly.key);
-  const prox = grupos.filter(g=>g.destaque).map(g=>{ const c = g.niveis.find(c=>!state.monthly.done.includes(c.id)); if(!c) return null; const [a, al] = c.prog(); return { c, a:Math.min(a, al), al, p:Math.min(1, a/al) }; }).filter(Boolean).sort((x,y)=>y.p - x.p)[0];
+  const prox = grupos.filter(g=>g.destaque).map(g=>{ const c = g.niveis.find(c=>{ if(state.monthly.done.includes(c.id)) return false; const [a, al] = c.prog(); return a < al; }); if(!c) return null; const [a, al] = c.prog(); return { c, a:Math.min(a, al), al, p:Math.min(1, a/al) }; }).filter(Boolean).sort((x,y)=>y.p - x.p)[0];
   const r = daysLeftInMonth();
   return `<button type="button" class="chal-linha" onclick="openMonthly()"><span class="cl-ico" aria-hidden="true">${medalSvgInline('medal')}</span>
     <span class="cl-tx"><b>Metas do mês</b><small>${feitos} de ${tot} degraus${selo ? ' · selo conquistado' : ` · selo com ${SELO_MIN_NIVEIS}`} · ${r === 0 ? 'último dia' : r + (r === 1 ? ' dia restante' : ' dias restantes')}</small>
@@ -24260,7 +24262,7 @@ function _chalConquistas(){
   return `<div class="card chal-cq">
     <button type="button" class="chal-cq-top" onclick="openTrophies()"><span class="chal-cq-n"><b>${tenho}</b><small>de ${tot}</small></span>
       <span class="chal-cq-tx"><b>${tenho === 1 ? '1 conquista desbloqueada' : `${tenho} conquistas desbloqueadas`}</b>${novas.length ? `<small class="cq-novas-txt">${novas.length === 1 ? '1 nova: ' + mtEsc((TROPHIES.find(t=>t.id===novas[0].tid)||{}).name || novas[0].nome || '') : novas.length + ' novas para ver'}</small>` : '<small>Toque para ver todas, com descrição e progresso</small>'}</span>
-      ${rec.length ? `<span class="chal-cq-rec" aria-hidden="true">${rec.map(t=>trophyIco(t)).join('')}</span>` : ''}</button>
+      ${rec.length ? `<span class="chal-cq-rec" aria-hidden="true">${rec.map(t=>mtConqIco(t)).join('')}</span>` : ''}</button>
     <div class="chal-cq-bts"><button type="button" class="btn btn-ghost" onclick="_cqFiltro='ok';openTrophies()">Desbloqueadas</button><button type="button" class="btn btn-ghost" onclick="_cqFiltro='and';openTrophies()">Disponíveis</button></div></div>`;
 }
 function _chalHistorico(){
@@ -29701,7 +29703,7 @@ function mtPesoCartao(){
     const m = document.querySelector('#home-metrics .met[onclick*="add-weight"]'); if(!m) return;
     m.querySelectorAll('.mp-dir').forEach(e=>e.remove());
     const curva = mtPesoCurvaSVG(); let meta = '';
-    try{ const S = typeof mtMetaPesoStatus === 'function' ? mtMetaPesoStatus() : null; if(S) meta = `<span class="mp-meta">Meta ${String(S.m.kg).replace('.', ',')} kg · ${S.pct}%</span><span class="mp-bar"><i style="width:${S.pct}%"></i></span>`; }catch(e){}
+    try{ const S = typeof mtMetaPesoStatus === 'function' ? mtMetaPesoStatus() : null; if(S) meta = `<span class="mp-meta">Meta ${String(S.m.kg).replace('.', ',')} kg · ${S.pct >= 100 ? 'atingida' : `faltam ${String(Math.abs(S.falta)).replace('.', ',')} kg`}</span><span class="mp-bar"><i style="width:${S.pct}%"></i></span>`; }catch(e){}
     const n = (state.weights||[]).filter(w=>+w.weight > 0).length;
     const d = document.createElement('div'); d.className = 'mp-dir';
     d.innerHTML = curva ? curva + (meta || `<span class="mp-meta">${Math.min(n, 10)} últimas pesagens</span>`) : `<span class="mp-meta">Registre outra pesagem para ver a curva</span>${meta}`;
@@ -30690,7 +30692,7 @@ window.mtInicioEvoHTML = function(){
   if(!b && !meta && !peso) return '';
   const pct = x=>(typeof _evPct === 'function' ? _evPct(x) : '+' + x.pct + '%');
   const metaL = meta ? (meta.peso
-    ? `<button type="button" class="sp-l" onclick="goTab('profile')"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta · ${_mdKg(meta.P.m.kg)} kg</small><b>Peso</b><span class="md-bar"><i style="width:${meta.pct}%"></i></span></span><span class="sp-v">${meta.pct}%</span></button>`
+    ? `<button type="button" class="sp-l" onclick="goTab('profile')"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta · ${_mdKg(meta.P.m.kg)} kg</small><b>Peso</b><span class="md-bar"><i style="width:${meta.pct}%"></i></span></span><span class="sp-v">${meta.pct >= 100 || meta.P.falta == null ? meta.pct + '%' : `faltam ${_mdKg(Math.abs(meta.P.falta))} kg`}</span></button>`
     : `<button type="button" class="sp-l" onclick="mdVer('${meta.m.id}')"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta · ${_mdValor(meta.m, meta.m.alvo)}${mdItens().length > 1 ? ` · 1 de ${mdItens().length}` : ''}</small><b>${_mdTitulo(meta.m)}</b><span class="md-bar"><i style="width:${meta.pct}%"></i></span></span><span class="sp-v">${meta.pct}%</span></button>`)
     : `<button type="button" class="sp-l sp-cta" onclick="mdNova()"><span class="sp-ico meta">${_icoHtml('target')}</span><span class="sp-t"><small>Meta</small><b>Definir uma meta</b><span class="sp-sub">força, corrida ou peso</span></span><span class="sp-v">›</span></button>`;
   const evoL = b ? `<button type="button" class="sp-l" onclick="mtEvolucaoAbrir()"><span class="sp-ico">${_icoHtml('chart')}</span><span class="sp-t"><small>Mais evoluiu</small><b>${mtEsc(b.nome)}</b></span><span class="sp-v up">${pct(b)}<small>em ${b.dias} dias</small></span></button>` : '';
@@ -49795,7 +49797,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
         const falta = x.falta <= 0 ? 'libera no próximo registro'
           : `${x.falta <= 1 ? 'falta' : 'faltam'} ${fmt(Math.ceil(x.falta * 10) / 10)}`;
         return `<button type="button" class="mt357e-prox-l" onclick="openTrophyDetail('${x.id}')">
-          <span class="mt357e-prox-ico" aria-hidden="true">${typeof trophyIco === 'function' ? trophyIco(t, true) : ''}</span>
+          <span class="mt357e-prox-ico" aria-hidden="true">${typeof trophyIco === 'function' ? mtConqIco(t, true, x.pct * 100) : ''}</span>
           <span class="mt357e-prox-tx"><b>${esc(x.nome)}</b><small>${fmt(x.atual)} de ${fmt(x.alvo)} ${esc(x.unidade)} · ${falta}${xp}</small>
           <span class="mt357e-barra"><i style="width:${Math.round(Math.min(1, x.pct) * 100)}%"></i></span></span>
           <span aria-hidden="true">›</span></button>`;
@@ -60357,7 +60359,7 @@ html:not(.tema-claro) .exi-par img,html:not(.tema-claro) .exi-mini img{filter:br
     try{ // próxima conquista, com a medalha
       const c = $id('home-evo'); if(!c) return; const velho = c.querySelector('.mt3618-prox'); const x = proxima(); if(velho) velho.remove(); if(!x) return;
       const t = TROPHIES.find(y => y.id === x.id); if(!t || !c.querySelector('.sp-l')) return; const f = n => (Math.round(n*10)/10).toLocaleString('pt-BR');
-      c.insertAdjacentHTML('beforeend', `<button type="button" class="sp-l mt3618-prox" onclick="openTrophyDetail('${t.id}')"><span class="mt3618-pm" aria-hidden="true">${trophyIco(t)}</span><span class="sp-t"><small>Próxima conquista</small><b>${mtEsc(t.name)}</b><span class="mt3618-pb"><i style="width:${Math.round(100*x.atual/x.alvo)}%"></i></span></span><span class="sp-v">${f(x.atual)} de ${f(x.alvo)}</span></button>`);
+      c.insertAdjacentHTML('beforeend', `<button type="button" class="sp-l mt3618-prox" onclick="openTrophyDetail('${t.id}')"><span class="mt3618-pm" aria-hidden="true">${mtConqIco(t, true, 100*x.atual/x.alvo)}</span><span class="sp-t"><small>Próxima conquista</small><b>${mtEsc(t.name)}</b><span class="mt3618-pb"><i style="width:${Math.round(100*x.atual/x.alvo)}%"></i></span></span><span class="sp-v">${f(x.atual)} de ${f(x.alvo)}</span></button>`);
     }catch(e){}
   }
   if(typeof mtGancho === 'function'){ mtGancho('renderHome', { depois(){ inicio(); setTimeout(inicio, 60); } }); mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(inicio, 60); } }); }
@@ -62915,6 +62917,101 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
     [/^abdominal bicicleta/, ABD, ['Deite de costas, mãos ao lado da cabeça e ombros fora do chão.', 'Leve um cotovelo em direção ao joelho contrário enquanto estende a outra perna.', 'Troque os lados devagar.'], 'Gire o tronco, não só o cotovelo.', 'Puxar o pescoço e pedalar rápido demais.']
   ];
   MT_FICHA_FIXA.unshift(...F.map(([re, m, ex, d, e]) => [re, () => ({ m, ex, d:[d], e })]));
+})();
+// =====================================================================
+// RC 36.33 — CARTINHAS E ANIMAÇÃO POR RARIDADE. Teste: testes/ia/rc3633_cartinhas.py
+//  • Onde a conquista aparecia como medalha redonda (Desafios, Início, próximas, aviso) agora aparece a ilustração da carta, em pé,
+//    com a borda da raridade. A que ainda não veio ganha cor de baixo para cima conforme o progresso. Eventos e metas do mês seguem com medalha.
+//  • Carta aberta: quanto mais rara, mais viva. Só luz e movimento (transform e opacity) por cima da imagem que já existe, uma carta por vez,
+//    pausada no verso e parada quando a janela fecha. Com "reduzir movimento" ligado no aparelho, nada disso existe.
+// =====================================================================
+(function(){
+  if(typeof document === 'undefined' || !window.mtCartas || !window.MT_CARTAS) return;
+  const C = window.MT_CARTAS, tem = id => (state.trophies || []).includes(id);
+  const ico0 = window.mtConqIco;
+  // dim = ainda não conquistada; pct = quanto da ilustração já ganhou cor
+  window.mtConqIco = function(t, dim, pct){
+    if(!t || !C[t.id] || (t.secret && !tem(t.id))) return ico0.apply(this, arguments);
+    const im = `src="./cartas/m/${t.id}.webp" alt="" decoding="async" onerror="this.style.visibility='hidden'"`, falta = !tem(t.id) && (dim || pct != null), p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    return `<span class="tbadge ct-mi ${C[t.id][0]}${falta ? ' falta' : ''}" role="img" aria-label="${mtEsc(t.name)}"><img ${im}>${falta && p ? `<img class="cor" ${im} style="clip-path:inset(${100 - p}% 0 0 0)">` : ''}</span>`;
+  };
+
+  // ---------- carta aberta ----------
+  const LUAS = [42.2, 46.1, 50, 53.9, 57.7];
+  const pontos = (n, f) => Array.from({ length:n }, (_, i) => `<i style="${f(i)}"></i>`).join('');
+  // posições fixas (sem sorteio): a mesma carta tem sempre a mesma cara
+  const EXTRA = {
+    epica:() => `<span class="cv-fio"><b></b></span><span class="cv-fa">${pontos(6, i => `left:${[14, 29, 46, 62, 78, 88][i]}%;top:${[64, 72, 60, 70, 62, 74][i]}%;--d:${-i * .9}s;--x:${[8, -6, 5, -8, 6, -5][i]}px`)}</span>`,
+    lendaria:() => `<span class="cv-sol"></span><span class="cv-fio"><b></b></span><span class="cv-fa">${pontos(12, i => `left:${6 + i * 7.8}%;top:${58 + (i * 37) % 26}%;--d:${-i * .55}s;--x:${(i % 2 ? -1 : 1) * (5 + i % 4 * 3)}px`)}</span>`,
+    secreta:() => `<span class="cv-lu">${LUAS.map((y, i) => `<i style="left:3.2%;top:${y}%;--d:${i * .35}s"></i><i style="left:96.8%;top:${y}%;--d:${(4 - i) * .35}s"></i>`).join('')}</span><span class="cv-es">${pontos(9, i => `left:${[12, 24, 37, 48, 58, 69, 81, 90, 30][i]}%;top:${[21, 9, 17, 7, 14, 22, 8, 17, 26][i]}%;--d:${-i * .7}s`)}</span>`
+  };
+  function anima(id){
+    const b = document.querySelector('#modal-inner .ct-vira'); if(!b || b.dataset.cv || !C[id] || !tem(id)) return; b.dataset.cv = '1';
+    if(!mtMovimentoOk()) return;
+    const r = C[id][0], frente = b.querySelector('.ct-gi>.ct:not(.ct-vs)'); if(!frente || r === 'comum') return;
+    b.classList.add('cv', 'cv-' + r); if(EXTRA[r]) frente.querySelector('.ct-ve').insertAdjacentHTML('afterend', EXTRA[r]());
+    if(!b.classList.contains('nova')) setTimeout(() => b.classList.add('brilha'), 380);
+    if(r === 'incomum') return;
+    // inclina seguindo o dedo; a ilustração anda um pouco para o lado contrário (profundidade)
+    let q = 0; const max = r === 'lendaria' ? 9 : 6;
+    const move = e => { if(q) return; q = requestAnimationFrame(() => { q = 0; const k = b.getBoundingClientRect(); if(!k.width) return; const x = Math.max(-1, Math.min(1, (e.clientX - k.left) / k.width * 2 - 1)), y = Math.max(-1, Math.min(1, (e.clientY - k.top) / k.height * 2 - 1));
+      b.classList.add('toca'); b.style.setProperty('--ry', (x * max).toFixed(1) + 'deg'); b.style.setProperty('--rx', (-y * max).toFixed(1) + 'deg'); b.style.setProperty('--px', (-x * 1.6).toFixed(2) + '%'); b.style.setProperty('--py', (-y * 1.6).toFixed(2) + '%'); }); };
+    const solta = () => { cancelAnimationFrame(q); q = 0; b.classList.remove('toca'); ['--rx', '--ry', '--px', '--py'].forEach(v => b.style.removeProperty(v)); };
+    b.addEventListener('pointerdown', move); b.addEventListener('pointermove', move); ['pointerup', 'pointercancel', 'pointerleave'].forEach(v => b.addEventListener(v, solta));
+  }
+  const det0 = window.openTrophyDetail;
+  window.openTrophyDetail = function(id){
+    const r = det0.apply(this, arguments);
+    try{
+      const box = document.getElementById('modal-inner'); if(!box || !box.querySelector('.ct-cena')) return r;
+      // setas e contador no centro, mesmo na primeira e na última
+      const cont = [...box.querySelectorAll('div')].find(e => !e.children.length && /^\d+ de \d+$/.test(e.textContent.trim()));
+      if(cont){ const n = cont.parentElement; n.classList.add('ct-nav'); [...n.querySelectorAll('button')].forEach(b => b.setAttribute('aria-label', b.textContent.trim() === '‹' ? 'Carta anterior' : 'Próxima carta')); }
+      // a carta já diz que é secreta
+      [...box.querySelectorAll('div')].filter(e => !e.children.length || e.querySelector(':scope>svg,:scope>.ico')).forEach(e => { if(/^\W*conquista secreta\W*$/i.test(e.textContent)) e.remove(); });
+      box.querySelectorAll('.card b').forEach(b => { if(/^dupla \(/.test(b.textContent)) b.textContent = b.textContent.replace('dupla', 'Em dupla'); });
+      anima(id);
+    }catch(e){ console.log('carta viva:', e); }
+    return r;
+  };
+
+  // ---------- compartilhar a coleção: as cartas mais recentes no lugar das medalhas ----------
+  const col0 = window.mtsDeColecao;
+  if(typeof col0 === 'function') window.mtsDeColecao = function(){
+    const d = col0.apply(this, arguments); if(!d) return d; const q = state.trophyDates || {}, L = TROPHIES.filter(t => C[t.id] && tem(t.id)).map((t, i) => [t, q[t.id] || i]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if(L.length){ d.titulo = 'Minha coleção de cartas'; d.medalhas = L.map(([t], i) => Object.assign({}, d.medalhas[i] || { cor:'#f2a22c' }, { svg:`<svg data-carta="${t.id}"></svg>` })); } return d; };
+
+  // ---------- metas do mês: degrau já completo era conferido só ao salvar um treino ----------
+  window.mtMesConfere = function(){
+    try{ ensureMonthly(); const falta = desafiosDoMes().some(g => g.niveis.some(c => { if(state.monthly.done.includes(c.id)) return false; const [a, al] = c.prog(); return al > 0 && a >= al; }));
+      if(falta){ checkMonthly(); saveData(); } return falta; }catch(e){ return false; }
+  };
+  mtGancho('goTab', { antes(t){ if(t === 'challenges') mtMesConfere(); } });
+
+  const s = document.createElement('style'); s.id = 'rc3633-cartinhas';
+  s.textContent = `
+.tbadge.ct-mi{--f1:#f3f7f8;--f2:#8b9aa1;display:inline-block;position:relative;box-sizing:border-box;flex:none;aspect-ratio:5/7;height:auto!important;padding:2px;border-radius:6px;background:linear-gradient(145deg,var(--f1),var(--f2) 60%,var(--f1));box-shadow:0 2px 5px #0005;filter:none;opacity:1;overflow:hidden;vertical-align:middle}
+.ct-mi.incomum{--f1:#ffd9ba;--f2:#c3713f}.ct-mi.rara{--f1:#e6f3ff;--f2:#4f8fca}.ct-mi.epica{--f1:#fff0c0;--f2:#b57f2b}.ct-mi.lendaria{--f1:#fff6d2;--f2:#e0a02c}.ct-mi.secreta{--f1:#e9deff;--f2:#7d5bd6}
+.ct-mi>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 34%;border-radius:4px;margin:0;max-width:none}.ct-mi>img.cor{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px)}
+.ct-mi.falta{background:linear-gradient(145deg,#b9c4c9,#7e8b92)}.ct-mi.falta>img:not(.cor){filter:grayscale(1) brightness(.72) contrast(.9)}
+.chal-cq-rec{gap:0!important;padding-right:2px}.chal-cq-rec .tbadge.ct-mi{width:34px}.chal-cq-rec .ct-mi+.ct-mi{margin-left:-9px}.chal-cq-rec .ct-mi:nth-child(1){transform:rotate(-7deg) translateY(2px)}.chal-cq-rec .ct-mi:nth-child(2){transform:rotate(-2deg)}.chal-cq-rec .ct-mi:nth-child(3){transform:rotate(3deg)}.chal-cq-rec .ct-mi:nth-child(4){transform:rotate(8deg) translateY(3px)}
+#home-evo .mt3618-pm:has(.ct-mi){width:40px;height:56px;margin:0 2px}.mt3618-pm .tbadge.ct-mi{width:40px}
+.mt357e-prox-ico .tbadge.ct-mi{width:40px}.cq-mini .tbadge.ct-mi{width:26px}.cq-aviso .cqa-ico .tbadge.ct-mi{width:30px}.cel-med .tbadge.ct-mi{width:min(150px,40vw);border-radius:12px;padding:3px}.cel-med .tbadge.ct-mi>img{border-radius:9px}
+.ct-nav{display:grid!important;grid-template-columns:48px auto 48px;justify-content:center;gap:12px!important}.ct-nav>button{width:48px;min-height:44px;padding:0!important}.ct-nav>button:last-child{grid-column:3}.ct-nav>div{white-space:nowrap}
+.ct-vira.cv{touch-action:pan-y}.ct-vira.cv:not(.nova){transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.7,.3,1)}.ct-vira.cv.toca:not(.nova){transition-duration:.12s}
+.cv .ct:not(.ct-vs)>.ct-im{transform:translate(var(--px,0),var(--py,0)) scale(1.04);transition:transform .5s cubic-bezier(.2,.7,.3,1)}
+.cv-fio,.cv-fa,.cv-sol,.cv-lu,.cv-es{position:absolute;inset:0;pointer-events:none;display:block}
+.cv-fio{-webkit-mask:url(./cartas/f-epica.svg) center/100% 100% no-repeat;mask:url(./cartas/f-epica.svg) center/100% 100% no-repeat;z-index:1}.lendaria .cv-fio{-webkit-mask-image:url(./cartas/f-lendaria.svg);mask-image:url(./cartas/f-lendaria.svg)}
+.cv-fio>b{position:absolute;left:50%;top:50%;width:180%;aspect-ratio:1;margin:-90% 0 0 -90%;background:conic-gradient(#fff0 0 68%,#fff6d8 80%,#fff 84%,#fff0 88%);animation:cvGira 5.5s linear infinite}.lendaria .cv-fio>b{animation-duration:4.2s}@keyframes cvGira{to{transform:rotate(1turn)}}
+.cv-fa>i{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe3a1;box-shadow:0 0 6px 1px #ffb84d;opacity:0;animation:cvSobe 5.4s linear var(--d) infinite}@keyframes cvSobe{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:.95}70%{opacity:.6}100%{transform:translate(var(--x),-120px) scale(1);opacity:0}}
+.cv-sol{background:radial-gradient(75% 45% at 50% 30%,#ffd98a66,#ffb54a22 50%,#0000 72%);mix-blend-mode:screen;animation:cvPulsa 4.6s ease-in-out infinite alternate}@keyframes cvPulsa{from{opacity:.25}to{opacity:1}}
+.cv-lendaria .ct:not(.ct-vs)>.ct-im{animation:cvChega 11s ease-in-out infinite alternate}.cv-lendaria.toca .ct:not(.ct-vs)>.ct-im{animation-play-state:paused}@keyframes cvChega{from{scale:1}to{scale:1.07}}
+.cv-lu{z-index:1}.cv-lu>i{position:absolute;width:5.4%;aspect-ratio:1;margin:-2.7% 0 0 -2.7%;border-radius:50%;background:radial-gradient(#fff 0 18%,#cdb8ff 34%,#9a7bff55 60%,#0000 72%);opacity:0;animation:cvLua 4.4s ease-in-out var(--d) infinite}@keyframes cvLua{0%,46%,100%{opacity:0}16%{opacity:1}}
+.cv-es>i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 5px 1px #d9caff;animation:cvPisca 3.8s ease-in-out var(--d) infinite}@keyframes cvPisca{0%,100%{opacity:.1;transform:scale(.6)}50%{opacity:.95;transform:scale(1)}}
+.ct-vira.v .ct *,#modal-back:not(.on) .ct-vira *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.ct-vira *{animation:none!important}.ct-vira.cv{transform:none!important}}
+`;
+  document.head.appendChild(s);
 })();
 // =====================================================================
 // RC 36.32 — FIM. Esta parte é sempre a última: avisa que o app-plus.js chegou inteiro.
