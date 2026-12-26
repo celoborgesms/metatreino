@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.38 — app-plus.js
+// MetaTreino 2027 RC 36.39 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.38' };
+const MTP = { versao: '2027-rc.36.39' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -1032,7 +1032,7 @@ function renderHomeSmart(){
   const prox = _proxTreinoTxt();
   if(c.planFuturo && !c.hojeFeito){
     // Beta 58: plano que ainda não começou — nada de pausa, atraso ou "semana em risco"
-    k = 'Primeiros passos'; t = prox ? `Seu plano começa ${prox}` : 'Seu plano começa em breve';
+    k = c.pausa && c.pausa.ult ? 'Novo plano' : 'Primeiros passos'; t = prox ? `Seu plano começa ${prox}` : 'Seu plano começa em breve';
     p = 'Até lá, nada de atraso: é só chegar descansado. Se quiser começar antes, é só treinar — o plano se ajusta à data.';
     a = '';
   } else if(c.total === 0){
@@ -1312,7 +1312,7 @@ function analiseCargas(){
 function analiseRetomada(){
   const c = contextoAluno();
   if(c.diasSem === null) return 'Você ainda não tem treinos registrados — então não é retomada, é começo! Comece pelo treino de hoje com cargas leves. 💪';
-  if(c.planFuturo) return `Seu plano ainda não começou${_proxTreinoTxt() ? ' — o primeiro treino é ' + _proxTreinoTxt() : ''}. Não é retomada: é começo. Comece com cargas leves e foque na técnica. 💪`;
+  if(c.planFuturo && !(c.pausa && c.pausa.ult)) return `Seu plano ainda não começou${_proxTreinoTxt() ? ' — o primeiro treino é ' + _proxTreinoTxt() : ''}. Não é retomada: é começo. Comece com cargas leves e foque na técnica. 💪`;
   if(c.pausaReal === false && c.diasSem >= 4) return `Seu último registro foi há ${c.diasSem} dias, mas antes dele ainda não havia uma rotina de treinos no app — então não há "cargas de antes" para reduzir. Siga o plano normal, começando leve e com boa técnica. 💪`;
   if(c.diasSem < 4) return `Seu último treino foi há ${c.diasSem===0?'menos de um dia':c.diasSem+' '+(c.diasSem===1?'dia':'dias')}. Isso é descanso normal, não precisa de plano de retomada. Siga o plano como está. ✅`;
   const longa = c.diasSem >= 21;
@@ -3545,7 +3545,7 @@ analiseRetomada = function(){
   if(est.tipo !== 'retomada'){
     if(c.diasSem === null) return 'Você ainda não tem treinos registrados — então não é retomada, é começo! Comece pelo treino de hoje com cargas leves. 💪';
     // Beta 58: plano que ainda não começou, ou registros sem rotina antes — não é pausa
-    if(c.planFuturo) return `Seu plano ainda não começou${_proxTreinoTxt() ? ' — o primeiro treino é ' + _proxTreinoTxt() : ''}. Não é retomada: é começo. Comece com cargas leves e foque na técnica. 💪`;
+    if(c.planFuturo && !(c.pausa && c.pausa.ult)) return `Seu plano ainda não começou${_proxTreinoTxt() ? ' — o primeiro treino é ' + _proxTreinoTxt() : ''}. Não é retomada: é começo. Comece com cargas leves e foque na técnica. 💪`;
     if(c.pausaReal === false && c.diasSem >= 4) return `Seu último registro foi há ${c.diasSem} dias, mas antes dele ainda não havia uma rotina de treinos no app — então não há "cargas de antes" para reduzir. Siga o plano normal, começando leve e com boa técnica. 💪`;
     return `Seu último treino foi há ${c.diasSem===0?'menos de um dia':c.diasSem+' '+(c.diasSem===1?'dia':'dias')}. Isso é ${c.diasSem>=4?'uma pausa curta: pode seguir o plano normal, só capriche no aquecimento':'descanso normal'}. Plano de retomada é para pausas de 7 dias ou mais. ✅`;
   }
@@ -56415,6 +56415,7 @@ const MTPlan = (function(){
     if(cam){ const ds = espalhar(cor ? 2 : 3, occ.concat(ocCor)); p.caminhada = { sessoes: ds.map(d => ({ dia: NOME[d].toLowerCase(), minutos:30, intensidade:'leve' })) }; lista.push('caminhada ' + ds.length + 'x'); }
     if(!lista.length) return null;
     p.motivo = 'proposta montada pelo próprio MetaTreino com os seus dados (' + lista.join(', ') + ')';
+    const ini = /(?:comec|inici|a partir)\w*(?: \w+){0,3} (segunda|terca|quarta|quinta|sexta|sabado|domingo)/.exec(t); if(ini) p.inicio = ini[1];
     return p;
   }
   return { DIA, NOME, norm, dia, dias, bikeNasFrases, equipNasFrases, sessoes, conferirDiasForca, espalhar, pedePlano, liberou, local };
@@ -58171,7 +58172,13 @@ if(typeof window !== 'undefined') (function(){
     }
     return false;
   }
-  let atualId = null, vista = 'chat', enviando = false;
+  // RC 36.39: abre onde parou. d.aberta = conversa em uso ('' = a pessoa tocou em "+ Nova" e ainda não escreveu)
+  let atualId = null, vista = 'chat', enviando = false, retomou = '';
+  function marca(id){ atualId = id; retomou = chave(); const d = ler(); d.aberta = id || ''; gravar(d); }
+  function retoma(){
+    if(retomou === chave()) return; retomou = chave(); const d = ler();
+    atualId = d.aberta === '' ? null : ((d.lista.find(c => c.id === d.aberta) || d.lista.slice().sort((a, b) => (b.atualizada || 0) - (a.atualizada || 0))[0] || {}).id || null);
+  }
   function atual(d){ return (d || ler()).lista.find(c => c.id === atualId) || null; }
 
   // ---------- tela cheia acompanhando o teclado ----------
@@ -58219,6 +58226,16 @@ if(typeof window !== 'undefined') (function(){
     const perfil = m ? ({ rapido:'Rápido', equilibrado:'Equilibrado', caprichado:'Caprichado' })[m.perfil] || '' : '';
     return pr + (perfil ? ' · ' + perfil : '');
   }
+  // RC 36.39: os dias que ficaram no plano, direto do plano (o texto da IA pode ter dito outros)
+  function diasReais(p){
+    try{
+      if(!['plano_semanal', 'ficha', 'plano_dupla'].includes(p.tipo)) return '';
+      const N = ['', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'], h = new Date().setHours(0, 0, 0, 0);
+      const L = [['lift', 'Musculação', p.musculacao || p.tipo !== 'plano_semanal'], ['run', 'Corrida', p.corrida]].filter(x => x[2] && (state.modules[x[0]] || {}).plan).map(([mk, n]) => { const M = state.modules[mk];
+        return ' ' + n + ': ' + [...new Set(M.plan.workouts.map(w => +w.dayIdx))].sort((a, b) => a - b).map(d => N[d]).join(', ') + (M.startAt > h && window.mtDiaTexto ? '. Começa ' + window.mtDiaTexto(M.startAt) : '') + '.'; });
+      return L.join('');
+    }catch(e){ return ''; }
+  }
   function bolha(m, i){
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
     // RC 36.12: aviso do Meta Assistente LOCAL (sem IA): falta permissão para o que foi pedido
@@ -58241,7 +58258,7 @@ if(typeof window !== 'undefined') (function(){
     if(p.tipo === 'lembrar') return window.mt3612MemoriaPropHtml ? window.mt3612MemoriaPropHtml(p, i, j) : '';
     const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
     const dupla = p.tipo === 'plano_dupla' && typeof window.mt3612DuplaPodeEnviar === 'function' && window.mt3612DuplaPodeEnviar();
-    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
+    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${diasReais(p)}${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
       <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button>${dupla && !p.enviada ? `<button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'enviar')">Enviar sugestão à dupla</button>` : ''}</div></div>`;
     if(p.recusada) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Recusada. A IA leva isso em conta nas próximas sugestões.</small></div>`;
     const an = typeof window.mt369Analisar === 'function' ? window.mt369Analisar(p) : { ok:false, porque:'' };
@@ -58374,13 +58391,13 @@ if(typeof window !== 'undefined') (function(){
     return gravar(d) ? id : null;
   };
   window.mt367Tem = id => ler().lista.some(c => c.id === id);
-  window.mt367Conversa = function(opc){ desenha(opc && typeof opc === 'object' ? opc : null); if(M() && !M().carregando) M().carregar().then(() => { if(!window.mt367IaPronta()) { try{ window.mt36Central('voce', null, true); }catch(e){} } }); };
+  window.mt367Conversa = function(opc){ retoma(); vista = 'chat'; desenha(opc && typeof opc === 'object' ? opc : null); if(M() && !M().carregando) M().carregar().then(() => { if(!window.mt367IaPronta()) { try{ window.mt36Central('voce', null, true); }catch(e){} } }); };
   window.mt367Vista = function(v){ vista = v; desenha(); };
   window.mt367Lembrar = function(on){ const d = ler(); d.lembrar = !!on; gravar(d); };
   window.mt367Cresce = function(t){ t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; };
   window.mt367Pronta = function(b){ const t = $id('mt367-entrada'); if(t){ t.value = b.textContent; window.mt367Enviar(); } };
-  window.mt367Nova = function(){ atualId = null; vista = 'chat'; confirmando = ''; desenha({ focar:true }); };
-  window.mt367Abrir = function(id){ atualId = id; vista = 'chat'; confirmando = ''; desenha(); };
+  window.mt367Nova = function(){ marca(null); cartaoPendente = null; vista = 'chat'; confirmando = ''; desenha({ focar:true }); };
+  window.mt367Abrir = function(id){ marca(id); vista = 'chat'; confirmando = ''; desenha(); };
   window.mt367Excluir = async function(id){
     if(!await mtPerguntar({ titulo:'Excluir esta conversa?', texto:'Ela sai deste aparelho e não volta.', sim:'Excluir', perigo:true })) return;
     const d = ler(); d.lista = d.lista.filter(c => c.id !== id); if(atualId === id) atualId = null; gravar(d); desenha();
@@ -58422,13 +58439,13 @@ if(typeof window !== 'undefined') (function(){
     // RC 36.12: o pedido depende de um assunto não autorizado? O assistente local avisa ANTES de gastar a chamada.
     const falta = forcar ? [] : faltaPermissao(texto);
     if(falta.length){
-      if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: texto.slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: null }; d.lista.unshift(c); atualId = c.id; }
+      if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: texto.slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: null }; d.lista.unshift(c); atualId = c.id; d.aberta = c.id; }
       c.msgs.push({ papel:'aluno', texto, em: Date.now() });
       c.msgs.push({ papel:'local', pendente:true, falta, pedido: texto, em: Date.now(),
         texto: 'Para responder isso eu preciso ver ' + falta.map(a => '"' + NOME_ASSUNTO[a] + '"').join(' e ') + ', que está desligado em O que a IA pode ver. Quer ligar e enviar? Dá para desligar depois.' });
       c.atualizada = Date.now(); gravar(d); if(t) t.value = ''; vista = 'chat'; desenha(); return;
     }
-    if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; }
+    if(!c){ c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), titulo: (cartao0 ? 'Sobre: ' + cartao0.titulo : texto).slice(0, 60), criada: Date.now(), atualizada: Date.now(), msgs: [], cartao: cartao0 || undefined }; d.lista.unshift(c); atualId = c.id; d.aberta = c.id; }
     const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
     // o que vai à IA: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
     const anteriores = d.lembrar ? c.msgs.filter(m => !m.erro && m.papel !== 'local').slice(-LEMBRAR).map(m => ({ papel: m.papel, texto: m.texto + (m.papel === 'ia' ? cartoesTxt(m) : '') })) : [];
@@ -58497,7 +58514,7 @@ if(typeof window !== 'undefined') (function(){
   window.mt367PerguntarCartao = function(id){
     const c = (typeof window.mt36AssistCartoes === 'function' ? window.mt36AssistCartoes() : []).find(x => x.id === id);
     if(!c) return;
-    atualId = null; vista = 'chat';
+    marca(null); vista = 'chat';
     window.mt36Central('ia', null, true);
     cartaoPendente = { titulo: c.titulo, texto: c.texto, porque: c.porque || [] };
     desenha({ texto: 'Por que isso apareceu e o que você recomenda?', focar:true });
@@ -58842,7 +58859,7 @@ if(typeof window !== 'undefined') (function(){
       'Conversa: continue o raciocínio das mensagens anteriores (o pedido inicial vale até o aluno mudar de ideia). Use o que já existe no perfil (disponibilidade, objetivo, nível, memória do aluno) sem perguntar de novo. Pergunte só o que for essencial e não estiver no resumo, uma pergunta por vez; se der para propor com o que tem, proponha e diga o que assumiu.',
       'Permissões: se a resposta depender de um assunto em assuntosNaoAutorizados, não invente esses dados; diga em uma frase o que falta e inclua a proposta pedir_permissao (assunto: musculacao | corrida | recuperacao | planejamento, motivo). Responda o resto com o que tem.',
       'Planejamento: você TEM autonomia para propor planos completos do zero, em qualquer modalidade, com plano_semanal. O app monta e valida os treinos com o gerador dele, mostra a prévia inteira e o aluno confirma. Musculação: de 2 a 6 dias, pode aumentar, reduzir ou trocar os dias, mesmo sem ficha anterior. Corrida: de 2 a 6 dias, mesmo sem plano anterior. Caminhada e ciclismo: sessões com dia, minutos e intensidade. NUNCA diga que o aluno precisa montar ou ajustar algo manualmente em Treinos, nem que você não pode mudar a quantidade de dias.',
-      'Pedido claro = plano pronto. Se o aluno pedir para montar, aumentar, mudar ou organizar, ou disser que você pode fazer, responda com o cartão plano_semanal completo NESTA resposta, sem perguntar dias que ele já informou (ex.: "disponível todos os dias"). Assuma o que faltar, diga em uma frase o que assumiu e convide a ajustar. Uma meta de minutos (meta_semanal) não substitui um plano: use só se o aluno pedir uma meta.',
+      'Pedido claro = plano pronto. Se o aluno pedir para montar, aumentar, mudar ou organizar, ou disser que você pode fazer, responda com o cartão plano_semanal completo NESTA resposta, sem perguntar dias que ele já informou (ex.: "disponível todos os dias"). Assuma o que faltar, diga em uma frase o que assumiu e convide a ajustar. Uma meta de minutos (meta_semanal) não substitui um plano: use só se o aluno pedir uma meta. Os dias que você escrever no texto têm de ser exatamente os mesmos do cartão. Em "nome" do treino use só o foco (ex.: "Superior"), sem "Treino A".',
       'Segurança do plano: olhe a frequência real das últimas semanas, o nível, a recuperação e o objetivo. Disponível todos os dias não é treinar forte todos os dias: deixe ao menos 1 dia sem musculação nem corrida, não coloque corrida forte no dia seguinte a pernas e suba aos poucos. Se o aluno pedir mais do que é adequado, explique em uma frase e proponha a alternativa no cartão.',
       'Equipamento: use perfil.equipamentos. Nunca presuma academia, esteira, bicicleta ou aparelho que não esteja lá. Caminhada e corrida não precisam de nada: monte ao ar livre, sem perguntar. Ciclismo só entra se perfil.equipamentos.bicicleta for "sim" ou se o aluno pedir ciclismo dizendo que tem bicicleta; não ofereça por conta própria nem interrompa outro plano para perguntar. Sem equipamento informado para musculação, monte com peso do corpo e diga isso.',
       'Memória: quando o aluno disser algo duradouro sobre si (objetivo, preferência, restrição, disponibilidade), proponha lembrar (categoria, texto curto em terceira pessoa, motivo). O aluno confirma antes de guardar. Nunca proponha lembrar uma conclusão sua.',
@@ -58850,7 +58867,7 @@ if(typeof window !== 'undefined') (function(){
       'Para propor, termine a resposta com um bloco exatamente neste formato (o aluno não vê o bloco, vê o cartão):',
       '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome do catálogo","motivo":"frase curta"}]}\n```',
       'Exemplo de plano completo: {"tipo":"plano_semanal","musculacao":{"dias":["segunda","terça","quinta","sexta"]},"corrida":{"dias":["quarta","sábado"]},"caminhada":{"sessoes":[{"dia":"domingo","minutos":40,"intensidade":"leve"}]},"motivo":"frase curta"}',
-      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (volume_pct de -40 a 10 para mudar o tempo dos treinos do plano atual, e/ou dias, motivo); plano_semanal (motivo e só as modalidades que mudam ou entram: musculacao: {dias:["segunda",...], objetivo?, divisao? "superior_inferior", prioridades? [até 2 grupos], tempo? minutos por treino, equipamento? "academia"|"halteres"|"casa" só se o aluno disse, treinos? [{dia, nome, exercicios:[{nome, series, repeticoes}]}] só se ele pedir exercícios específicos; sem "treinos" o app escolhe os exercícios}, corrida: {dias:[...], objetivo? "comecar"|"condicionamento"|"5km"|"10km"|"21km"|"42km", tempo? minutos por treino, corre_sem_parar_min? só se o aluno disse}, caminhada: {sessoes:[{dia, minutos, km?, intensidade:"leve"|"moderada"|"forte"}], local?}, ciclismo: {sessoes:[...]}; para tirar caminhada ou ciclismo: {remover:true}); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo; só quando o aluno pedir uma meta); plano_dupla (modo, eu: {musculacao:{dias}, corrida:{dias}, ...}, parceiro: {mesmo formato}, juntos: ["segunda",...], ficha (só no modo mesmo_treino), motivo); pedir_permissao (assunto, motivo); lembrar (categoria "objetivo" | "preferencia" | "restricao" | "disponibilidade", texto, motivo); descanso (dias, motivo; só informativo).',
+      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (volume_pct de -40 a 10 para mudar o tempo dos treinos do plano atual, e/ou dias, motivo); plano_semanal (motivo, inicio? dia da semana em que o plano começa, só se o aluno disse, ex.: "segunda", e só as modalidades que mudam ou entram: musculacao: {dias:["segunda",...], objetivo?, divisao? "superior_inferior", prioridades? [até 2 grupos], tempo? minutos por treino, equipamento? "academia"|"halteres"|"casa" só se o aluno disse, treinos? [{dia, nome, exercicios:[{nome, series, repeticoes}]}] só se ele pedir exercícios específicos; sem "treinos" o app escolhe os exercícios}, corrida: {dias:[...], objetivo? "comecar"|"condicionamento"|"5km"|"10km"|"21km"|"42km", tempo? minutos por treino, corre_sem_parar_min? só se o aluno disse}, caminhada: {sessoes:[{dia, minutos, km?, intensidade:"leve"|"moderada"|"forte"}], local?}, ciclismo: {sessoes:[...]}; para tirar caminhada ou ciclismo: {remover:true}); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo; só quando o aluno pedir uma meta); plano_dupla (modo, eu: {musculacao:{dias}, corrida:{dias}, ...}, parceiro: {mesmo formato}, juntos: ["segunda",...], ficha (só no modo mesmo_treino), motivo); pedir_permissao (assunto, motivo); lembrar (categoria "objetivo" | "preferencia" | "restricao" | "disponibilidade", texto, motivo); descanso (dias, motivo; só informativo).',
       'Regras das propostas: em "de" e "exercicio" use o nome EXATO da ficha atual; em "para" e nos exercícios da ficha use SOMENTE nomes EXATOS do catálogo abaixo. Ficha: 2 a 6 dias, 4 a 8 exercícios por dia, 2 a 5 séries, repetições como 8-12 ou 30-45s, respeitando objetivo, nível e dias do aluno. Metas semanais devem ser graduais (no máximo cerca de 10% acima do que o aluno fez na média recente). No máximo 3 propostas por resposta (uma ficha conta como uma).',
       'Nunca fale de "bloco", "JSON", "sistema" ou "comando". Diga apenas que o aluno pode tocar em Aplicar no cartão abaixo da resposta.',
       'Não faça diagnóstico médico nem indique remédios. Dor forte, dor no peito, falta de ar, tontura ou dor articular que não melhora: oriente parar e procurar um profissional de saúde.',
@@ -58875,7 +58892,7 @@ if(typeof window !== 'undefined') (function(){
   const TIPOS = { trocar_exercicio:['de', 'para', 'motivo'], ajustar_series:['exercicio', 'series', 'repeticoes', 'motivo'], descanso:['dias', 'motivo'], ficha:['nome', 'dias', 'motivo'],
     ajustar_descanso:['exercicio', 'descanso', 'motivo'], ajustar_corrida:['dias_por_semana', 'dias', 'nivel', 'volume_pct', 'motivo'], meta_semanal:['modalidade', 'minutos', 'vezes', 'motivo'],
     pedir_permissao:['assunto', 'motivo'], lembrar:['categoria', 'texto', 'motivo'],
-    plano_semanal:['musculacao', 'corrida', 'caminhada', 'ciclismo', 'motivo'], plano_dupla:['modo', 'eu', 'parceiro', 'juntos', 'ficha', 'motivo'] };
+    plano_semanal:['musculacao', 'corrida', 'caminhada', 'ciclismo', 'inicio', 'motivo'], plano_dupla:['modo', 'eu', 'parceiro', 'juntos', 'ficha', 'motivo'] };
   // partes de um plano semanal, por modalidade (só campos conhecidos; o app valida tudo de novo ao montar a prévia)
   function parteSemana(v){
     if(!v || typeof v !== 'object') return undefined;
@@ -58896,7 +58913,7 @@ if(typeof window !== 'undefined') (function(){
     const o = {}; ['musculacao', 'corrida', 'caminhada', 'ciclismo'].forEach(m => { const x = parteSemana(v[m]); if(x) o[m] = x; });
     return Object.keys(o).length ? o : undefined;
   }
-  const OPCIONAIS = { motivo:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1, musculacao:1, corrida:1, caminhada:1, ciclismo:1, parceiro:1, juntos:1, ficha:1, eu:1 };
+  const OPCIONAIS = { motivo:1, inicio:1, nome:1, dias_por_semana:1, nivel:1, minutos:1, vezes:1, volume_pct:1, musculacao:1, corrida:1, caminhada:1, ciclismo:1, parceiro:1, juntos:1, ficha:1, eu:1 };
   const curto = (v, n) => typeof v === 'string' ? v.slice(0, n || 160) : typeof v === 'number' && isFinite(v) ? v : null;
   function separarPropostas(texto){
     const re = /```\s*(?:metatreino|json)?\s*(\{[\s\S]*?"propostas"[\s\S]*?\})\s*```/i;
@@ -59411,7 +59428,7 @@ if(typeof window !== 'undefined') (function(){
         ex.push({ id: typeof slug === 'function' ? slug(c.item.name) : c.item.name, name: c.item.name, sub: c.item.sub || c.grupo, part: c.grupo, equip: c.item.equip || [],
           sets: series, reps, rest: pequeno || iso ? '45s' : '60-90s', unit: iso || /s$/i.test(reps) ? 'tempo' : 'reps', biset: false });
       });
-      return { nome: String(d.nome || '').trim().slice(0, 40) || ('Treino ' + String.fromCharCode(65 + i)), dia: usados[i], ex };
+      return { nome: String(d.nome || '').replace(/^\s*treino\s+[a-g]\s*[-—–:]\s*(?=\S)/i, '').trim().slice(0, 40) || ('Treino ' + String.fromCharCode(65 + i)), dia: usados[i], ex };
     });
     if(faltando.length) return { ok:false, porque:'A ficha usa exercícios que não estão no catálogo do MetaTreino (' + faltando.slice(0, 4).join(', ') + (faltando.length > 4 ? '…' : '') + '). Peça de novo ou monte em Treinos › Meu plano › Minha ficha.' };
     if(treinos.some(t => !t.ex.length)) return { ok:false, porque: semEquip.length ? 'A ficha sugerida depende de aparelhos que você não tem (' + semEquip.slice(0, 4).join(', ') + ').' : 'A ficha sugerida tem um dia sem exercícios.' };
@@ -59661,8 +59678,8 @@ if(typeof window !== 'undefined') (function(){
         let L = lift(); if(!L){ const S = MTPlan.setupForca({}, an.fichaAn.treinos.map(t => t.dia).sort((a, b) => a - b)); poeModulo('lift', { setup: S.setup, plan: MTPlan.gerarForca(S.setup), novo:true }); L = lift(); }
         const P = L.plan; if(!P.ficha) P.auto = { workouts: clone(P.workouts), em: Date.now() };
         P.workouts = mtFichaMonta(an.fichaAn.treinos); P.ficha = true; P.fichaEm = Date.now(); state.fichaSalva = clone(P.workouts); }
-      else if(N.lift){ poeModulo('lift', N.lift); if(N.lift.fichaSalva) state.fichaSalva = clone(N.lift.plan.workouts); }
-      if(N.run) poeModulo('run', N.run);
+      else if(N.lift){ poeModulo('lift', N.lift, p.inicio); if(N.lift.fichaSalva) state.fichaSalva = clone(N.lift.plan.workouts); }
+      if(N.run) poeModulo('run', N.run, p.inicio);
       ['caminhada', 'ciclismo'].forEach(m => { const x = (an.mud || {})[m]; if(x) MTPlan.gravaCardio(m, x.remover ? null : x.plano); });
       if(!state.modules[state.active] || !state.modules[state.active].plan) ['lift', 'run'].some(m => state.modules[m] && state.modules[m].plan && (state.active = m));
       limpaSessao();
@@ -59695,10 +59712,10 @@ if(typeof window !== 'undefined') (function(){
     return fecha(id, p, an, alvo, fotoAntes);
   };
   // grava o plano da prévia no módulo, sem tocar no histórico
-  function poeModulo(mk, n){
+  function poeModulo(mk, n, inicio){
     const cur = state.modules[mk] || {}, h = Array.isArray(cur.history) ? cur.history : [];
     const M = Object.assign({}, cur, { setup: clone(n.setup), plan: clone(n.plan), history: h });
-    if(n.novo){ const d = new Date(); d.setHours(0, 0, 0, 0); M.startAt = d.getTime(); M.week = 1; if(!M.createdAt) M.createdAt = Date.now(); delete M.antesAdapt; delete M.planoEncerrado;
+    if(n.novo){ const d = new Date(); d.setHours(0, 0, 0, 0); M.startAt = window.mtInicioDoPlano ? window.mtInicioDoPlano((M.plan.workouts || []).map(w => w.dayIdx), DIAS[norm(String(inicio || '')).split(/[^a-z]/)[0]]) : d.getTime(); M.week = 1; if(!M.createdAt) M.createdAt = Date.now(); delete M.antesAdapt; delete M.planoEncerrado;
       if(mk === 'lift') try{ state.lastVarWeek = semanaLocalId(); }catch(e){} }
     M.plan.iaId = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     state.modules[mk] = M;
@@ -60236,7 +60253,7 @@ html.tema-claro .mp-perigo{color:#fff}
   if(mb.classList.contains('on')) arruma();
 })();
 // RC 36.17 — gerado por fonte/arte/exercicios.py (não editar à mão). Imagens: RepDB (repdb.co), uso no app com crédito.
-window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak"]],"supino-inclinado-com-barra":[["incline-bench-press-start","incline-bench-press-peak"]],"supino-na-maquina-hammer":[["chest-press-machine-start","chest-press-machine-peak"],"Comece com os pegadores perto do peito, mais atrás que no desenho."],"crucifixo-no-voador-peck-deck":[["pec-deck-start","pec-deck-peak"]],"crossover-no-cabo-alto":[["cable-fly-start","cable-fly-peak"]],"supino-reto-com-halteres":[["db-bench-press-start","db-bench-press-peak"]],"supino-inclinado-com-halteres":[["incline-db-press-start","incline-db-press-peak"]],"crucifixo-com-halteres":[["db-fly-start","db-fly-peak"]],"flexao-de-braco":[["push-up-start","push-up-peak"]],"flexao-inclinada-pes-elevados":[["decline-push-up-start","decline-push-up-peak"]],"flexao-com-maos-elevadas":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"flexao-arqueiro":[["archer-push-ups-start","archer-push-ups-peak"]],"puxada-frontal-no-pulley":[["lat-pulldown-start","lat-pulldown-peak"]],"puxada-com-triangulo":[["v-bar-lat-pulldown-start","v-bar-lat-pulldown-peak"]],"remada-baixa-no-cabo":[["seated-cable-row-start","seated-cable-row-peak"]],"remada-cavalinho-t-bar":[["t-bar-row-start","t-bar-row-peak"]],"remada-na-maquina-hammer":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"puxada-aberta-pulldown":[["lat-pulldown-start","lat-pulldown-peak"]],"barra-fixa-pegada-neutra":[["neutral-grip-pull-ups-start","neutral-grip-pull-ups-peak"]],"pullover-na-polia":[["straight-arm-pulldown-start","straight-arm-pulldown-peak"]],"levantamento-terra":[["deadlift-start","deadlift-peak"]],"remada-curvada-com-barra":[["barbell-row-start","barbell-row-peak"]],"remada-unilateral-com-haltere":[["single-arm-db-row-start","single-arm-db-row-peak"]],"barra-fixa":[["pull-up-start","pull-up-peak"]],"remada-invertida-mesa-barra-baixa":[["inverted-row-start","inverted-row-peak"],"Faça com a barra mais baixa que a do desenho: o corpo fica quase deitado."],"superman":[["superman-start","superman-peak"]],"desenvolvimento-com-barra":[["ohp-start","ohp-peak"]],"desenvolvimento-na-maquina":[["machine-shoulder-press-start","machine-shoulder-press-peak"]],"elevacao-lateral-na-polia":[["cable-lateral-raise-start","cable-lateral-raise-peak"]],"elevacao-lateral-na-maquina":[["plate-loaded-lateral-raise-start","plate-loaded-lateral-raise-peak"]],"face-pull-no-cabo":[["face-pull-start","face-pull-peak"]],"desenvolvimento-com-halteres":[["seated-db-press-start","seated-db-press-peak"]],"desenvolvimento-arnold":[["arnold-press-start","arnold-press-peak"]],"elevacao-lateral-com-halteres":[["lateral-raise-start","lateral-raise-peak"]],"elevacao-posterior-curvado":[["dumbbell-reverse-fly-start","dumbbell-reverse-fly-peak"]],"pike-push-up":[["pike-push-ups-start","pike-push-ups-peak"]],"rosca-direta-com-barra":[["barbell-curl-start","barbell-curl-peak"]],"rosca-scott-no-banco":[["preacher-curl-start","preacher-curl-peak"]],"rosca-no-cabo":[["cable-curl-start","cable-curl-peak"]],"rosca-scott-na-maquina":[["machine-preacher-curl-start","machine-preacher-curl-peak"]],"rosca-spider-banco-inclinado":[["spider-curl-start","spider-curl-peak"]],"rosca-alternada-com-halteres":[["bicep-curl-start","bicep-curl-peak"],"Alterne: um braço de cada vez."],"rosca-martelo-com-halteres":[["hammer-curl-start","hammer-curl-peak"]],"rosca-concentrada":[["concentration-curl-start","concentration-curl-peak"]],"chin-up-barra-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"triceps-na-polia-com-barra":[["v-bar-tricep-pushdown-start","v-bar-tricep-pushdown-peak"],"A imagem mostra a barra em V. Com a barra reta o movimento é o mesmo."],"triceps-corda-no-cabo":[["tricep-pushdown-start","tricep-pushdown-peak"]],"triceps-testa-barra-ez":[["ez-bar-lying-tricep-extension-start","ez-bar-lying-tricep-extension-peak"]],"triceps-na-maquina-mergulho":[["seated-dip-machine-start","seated-dip-machine-peak"]],"supino-pegada-fechada":[["close-grip-bench-press-start","close-grip-bench-press-peak"]],"extensao-de-triceps-acima-da-cabeca-polia":[["cable-overhead-tricep-extension-start","cable-overhead-tricep-extension-peak"]],"triceps-frances-com-halteres":[["seated-dumbbell-tricep-extension-start","seated-dumbbell-tricep-extension-peak"]],"triceps-coice-com-haltere":[["tricep-kickback-start","tricep-kickback-peak"]],"mergulho-no-banco":[["bench-dips-start","bench-dips-peak"]],"mergulho-nas-paralelas":[["dips-start","dips-peak"]],"agachamento-livre-com-barra":[["squat-start","squat-peak"]],"agachamento-no-smith":[["smith-machine-squat-start","smith-machine-squat-peak"]],"leg-press-45":[["leg-press-start","leg-press-peak"]],"hack-machine":[["hack-squat-start","hack-squat-peak"]],"cadeira-extensora":[["leg-extension-start","leg-extension-peak"]],"mesa-flexora":[["leg-curl-start","leg-curl-peak"]],"cadeira-adutora":[["hip-adduction-start","hip-adduction-peak"]],"cadeira-abdutora":[["hip-abduction-start","hip-abduction-peak"]],"cadeira-flexora-sentada":[["seated-leg-curl-start","seated-leg-curl-peak"]],"agachamento-bulgaro-no-smith":[["smith-machine-bulgarian-split-start","smith-machine-bulgarian-split-peak"]],"nordic-curl":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"]],"agachamento-bulgaro":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"afundo-com-halteres":[["db-lunge-start","db-lunge-peak"]],"stiff-com-halteres":[["dumbbell-romanian-deadlift-start","dumbbell-romanian-deadlift-peak"]],"agachamento-goblet":[["db-goblet-squat-start","db-goblet-squat-peak"]],"agachamento-livre-peso-corporal":[["bodyweight-squat-start","bodyweight-squat-peak"]],"afundo-alternado":[["lunge-start","lunge-peak"]],"agachamento-sumo":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso nas mãos."],"step-up-no-banco":[["step-ups-start","step-ups-peak"],"Termine em pé em cima do banco."],"stiff-unilateral-peso-corporal":[["single-leg-rdl-hold-main"],"Posição de baixo. Depois volte a ficar em pé."],"cadeira-contra-parede-isometrico":[["wall-sit-main"]],"agachamento-jump":[["jump-squat-start","jump-squat-peak"]],"elevacao-pelvica-hip-thrust":[["hip-thrust-start","hip-thrust-peak"]],"coice-na-polia-gluteo-no-cabo":[["cable-kickback-start","cable-kickback-peak"]],"ponte-de-gluteo":[["glute-bridge-start","glute-bridge-peak"]],"ponte-com-uma-perna":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"coice-de-cachorro-4-apoios":[["glute-kickback-start","glute-kickback-peak"]],"concha-clam-shell":[["clamshells-start","clamshells-peak"]],"abducao-lateral-de-perna":[["side-lying-hip-abduction-start","side-lying-hip-abduction-peak"]],"panturrilha-em-pe-na-maquina":[["machine-calf-raise-start","machine-calf-raise-peak"]],"panturrilha-sentada":[["seated-calf-raise-start","seated-calf-raise-peak"]],"panturrilha-donkey":[["donkey-calf-raise-start","donkey-calf-raise-peak"],"Versão com as mãos no chão. Com apoio ou máquina o movimento é o mesmo."],"panturrilha-em-pe-peso-corporal":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"panturrilha-unilateral-em-degrau":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"encolhimento-com-barra":[["shrug-start","shrug-peak"]],"encolhimento-com-halteres":[["db-shrug-start","db-shrug-peak"]],"prancha-plank":[["plank-main"]],"prancha-lateral":[["side-plank-main"],"O desenho mostra o apoio na mão, que é mais difícil. Faça com o antebraço no chão."],"abdominal-crunch":[["crunches-start","crunches-peak"]],"abdominal-bicicleta":[["bicycle-crunch-start","bicycle-crunch-peak"]],"elevacao-de-pernas":[["lying-leg-raise-start","lying-leg-raise-peak"]],"russian-twist":[["russian-twist-start","russian-twist-peak"]],"dead-bug":[["dead-bug-start","dead-bug-peak"]],"pallof-press-anti-rotacao":[["cable-pallof-press-start"],"Posição inicial. Daqui, empurre o pegador para a frente até esticar os braços, sem girar o tronco."],"hollow-hold":[["hollow-body-hold-main"]],"farmer-walk-caminhada-carregada":[["dumbbell-farmers-walk-main"]],"mountain-climber":[["mountain-climbers-start","mountain-climbers-peak"]],"flexao-na-parede":[["wall-push-ups-start","wall-push-ups-peak"],"A parede não aparece no desenho: as mãos ficam apoiadas nela."],"flexao-com-joelhos":[["knee-push-ups-start","knee-push-ups-peak"]],"flexao-fechada":[["close-grip-push-ups-start","close-grip-push-ups-peak"]],"dips-nas-argolas":[["ring-dips-start","ring-dips-peak"],"Desça até os cotovelos chegarem perto de 90°."],"pendurar-na-barra":[["dead-hang-main"]],"retracao-escapular-na-barra":[["scapular-pull-ups-start","scapular-pull-ups-peak"]],"barra-negativa":[["negative-pull-ups-start","negative-pull-ups-peak"]],"barra-com-elastico":[["band-assisted-pull-ups-start","band-assisted-pull-ups-peak"]],"barra-arqueiro":[["archer-pull-ups-start","archer-pull-ups-peak"]],"remada-com-elastico":[["banded-standing-row-start","banded-standing-row-peak"]],"afundo-estatico":[["split-squat-start","split-squat-peak"]],"agachamento-unilateral-no-banco":[["single-leg-box-squat-start","single-leg-box-squat-peak"]],"pistol-squat":[["pistol-squat-start","pistol-squat-peak"]],"shrimp-squat":[["shrimp-squat-start","shrimp-squat-peak"]],"elevacao-pelvica-unilateral-com-ombros-no-banco":[["single-leg-hip-thrust-start","single-leg-hip-thrust-peak"]],"dragon-flag":[["dragon-flag-start","dragon-flag-peak"]],"hanging-knee-raises":[["hanging-knee-raise-start","hanging-knee-raise-peak"]],"hanging-leg-raises":[["hanging-leg-raise-start","hanging-l-sit-main"]],"toes-to-bar":[["hanging-pike-start","hanging-pike-peak"]],"l-sit":[["l-sit-main"]],"handstand-livre":[["handstand-hold-main"]],"muscle-up":[["muscle-ups-start","muscle-ups-peak"]],"front-lever":[["front-lever-main"]],"back-lever":[["back-lever-main"]],"planche-lean":[["planche-lean-floor-main"]],"human-flag":[["human-flag-main"]],"remada-articulada-sentada":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"elevacao-lateral-com-garrafas":[["lateral-raise-start","lateral-raise-peak"],"Use as garrafas no lugar dos halteres."],"elevacao-frontal-com-garrafas":[["dumbbell-front-raise-start","dumbbell-front-raise-peak"],"Use as garrafas no lugar dos halteres."],"rosca-martelo-com-garrafas":[["hammer-curl-start","hammer-curl-peak"],"Use as garrafas no lugar dos halteres."],"triceps-testa-com-garrafa":[["db-skull-crusher-start","db-skull-crusher-peak"],"Use a garrafa no lugar dos halteres. Pode ser deitado no chão."],"flexao-fechada-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"agachamento-sumo-com-pausa":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso. Pare embaixo antes de subir."],"cadeira-abdutora-foco-gluteo":[["hip-abduction-start","hip-abduction-peak"]],"flexao-inclinada":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-tradicional":[["push-up-start","push-up-peak"]],"flexao-declinada":[["decline-push-up-start","decline-push-up-peak"]],"dips-negativo-nas-paralelas":[["dips-start","dips-peak"],"Só a descida, bem lenta. Suba com a ajuda dos pés."],"dips-nas-paralelas":[["dips-start","dips-peak"]],"handstand-push-up-livre":[["handstand-push-ups-start","handstand-push-ups-peak"],"A imagem usa barras de apoio. No chão o movimento é o mesmo."],"barra-fixa-pronada":[["pull-up-start","pull-up-peak"]],"chin-up-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"australian-pull-up-remada-invertida":[["inverted-row-start","inverted-row-peak"],"Faça com a barra na altura da cintura, mais baixa que a do desenho."],"agachamento-livre":[["bodyweight-squat-start","bodyweight-squat-peak"]],"agachamento-pausado":[["bodyweight-squat-start","bodyweight-squat-peak"],"Pare embaixo antes de subir."],"agachamento-com-salto":[["jump-squat-start","jump-squat-peak"]],"avanco-alternado":[["lunge-start","lunge-peak"]],"bulgarian-split-squat":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"ponte-de-gluteos":[["glute-bridge-start","glute-bridge-peak"]],"elevacao-pelvica-unilateral":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"nordic-curl-negativo":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"],"Só a descida, bem lenta. Volte com a ajuda das mãos."],"elevacao-de-panturrilha":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"elevacao-de-panturrilha-unilateral":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"]],"panturrilha-unilateral-no-degrau-com-pausa":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"prancha":[["plank-main"]],"hollow-body-hold":[["hollow-body-hold-main"]],"dragon-flag-negativo":[["dragon-flag-peak","dragon-flag-start"],"Só a descida, bem lenta."],"arch-hold-superman":[["superman-peak"]],"elevacao-de-pernas-deitado":[["lying-leg-raise-start","lying-leg-raise-peak"]],"pullover-com-halter":[["db-pullover-start","db-pullover-peak"]],"pistol-squat-assistido":[["trx-pistol-squat-start","trx-pistol-squat-peak"],"No desenho, com fitas. Uma barra ou o batente da porta também servem de apoio."],"remada-invertida-alta":[["inverted-row-start","inverted-row-peak"]],"crossover-no-cabo-baixo":[["low-cable-crossover-start","low-cable-crossover-peak"]],"supino-na-maquina-inclinado":[["incline-machine-press-start","incline-machine-press-peak"]],"elevacao-y-halteres-leves":[["dumbbell-y-raise-start","dumbbell-y-raise-peak"]],"leg-press-horizontal":[["horizontal-leg-press-start","horizontal-leg-press-peak"]],"gluteo-na-maquina-kickback":[["machine-glute-kickback-start","machine-glute-kickback-peak"]],"encolhimento-com-mochila-bolsa":[["backpack-shrug-start","backpack-shrug-peak"]],"flexao-unilateral-assistida":[["assisted-one-arm-push-up-start","assisted-one-arm-push-up-peak"]],"extensao-de-triceps-no-chao":[["floor-triceps-extension-start","floor-triceps-extension-peak"]],"pike-push-up-com-pes-elevados":[["elevated-pike-push-up-start","elevated-pike-push-up-peak"]],"flexao-pike-elevada":[["elevated-pike-push-up-start","elevated-pike-push-up-peak"]],"handstand-push-up-na-parede":[["wall-handstand-push-up-start","wall-handstand-push-up-peak"]],"barra-unilateral-assistida":[["assisted-one-arm-pull-up-start","assisted-one-arm-pull-up-peak"]],"puxada-com-elastico":[["band-pulldown-start","band-pulldown-peak"]],"elevacao-y-t-w-deitado":[["prone-y-t-w-raise-start","prone-y-t-w-raise-peak"]],"rosca-isometrica-com-toalha":[["towel-isometric-curl-main"]]};
+window.MT_EXI = {"remada-com-toalha-na-porta":[["towel-door-row-start","towel-door-row-peak"]],"rosca-com-mochila-bolsa":[["backpack-curl-start","backpack-curl-peak"]],"flexao-unilateral":[["one-arm-push-up-start","one-arm-push-up-peak"]],"remada-invertida-com-pes-elevados":[["feet-elevated-inverted-row-start","feet-elevated-inverted-row-peak"]],"remada-arqueiro":[["archer-inverted-row-start","archer-inverted-row-peak"]],"flag-vertical-suporte-lateral":[["vertical-flag-main"]],"tuck-human-flag":[["tuck-human-flag-main"]],"supino-reto-com-barra":[["bench-press-start","bench-press-peak"]],"supino-inclinado-com-barra":[["incline-bench-press-start","incline-bench-press-peak"]],"supino-na-maquina-hammer":[["chest-press-machine-start","chest-press-machine-peak"],"Comece com os pegadores perto do peito, mais atrás que no desenho."],"crucifixo-no-voador-peck-deck":[["pec-deck-start","pec-deck-peak"]],"crossover-no-cabo-alto":[["cable-fly-start","cable-fly-peak"]],"supino-reto-com-halteres":[["db-bench-press-start","db-bench-press-peak"]],"supino-inclinado-com-halteres":[["incline-db-press-start","incline-db-press-peak"]],"crucifixo-com-halteres":[["db-fly-start","db-fly-peak"]],"flexao-de-braco":[["push-up-start","push-up-peak"]],"flexao-inclinada-pes-elevados":[["decline-push-up-start","decline-push-up-peak"]],"flexao-com-maos-elevadas":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"flexao-arqueiro":[["archer-push-ups-start","archer-push-ups-peak"]],"puxada-frontal-no-pulley":[["lat-pulldown-start","lat-pulldown-peak"]],"puxada-com-triangulo":[["v-bar-lat-pulldown-start","v-bar-lat-pulldown-peak"]],"remada-baixa-no-cabo":[["seated-cable-row-start","seated-cable-row-peak"]],"remada-cavalinho-t-bar":[["t-bar-row-start","t-bar-row-peak"]],"remada-na-maquina-hammer":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"puxada-aberta-pulldown":[["lat-pulldown-start","lat-pulldown-peak"]],"barra-fixa-pegada-neutra":[["neutral-grip-pull-ups-start","neutral-grip-pull-ups-peak"]],"pullover-na-polia":[["straight-arm-pulldown-start","straight-arm-pulldown-peak"]],"levantamento-terra":[["deadlift-start","deadlift-peak"]],"remada-curvada-com-barra":[["barbell-row-start","barbell-row-peak"]],"remada-unilateral-com-haltere":[["single-arm-db-row-start","single-arm-db-row-peak"]],"barra-fixa":[["pull-up-start","pull-up-peak"]],"remada-invertida-mesa-barra-baixa":[["inverted-row-start","inverted-row-peak"],"Faça com a barra mais baixa que a do desenho: o corpo fica quase deitado."],"superman":[["superman-start","superman-peak"]],"desenvolvimento-com-barra":[["ohp-start","ohp-peak"]],"desenvolvimento-na-maquina":[["machine-shoulder-press-start","machine-shoulder-press-peak"]],"elevacao-lateral-na-polia":[["cable-lateral-raise-start","cable-lateral-raise-peak"]],"elevacao-lateral-na-maquina":[["plate-loaded-lateral-raise-start","plate-loaded-lateral-raise-peak"]],"face-pull-no-cabo":[["face-pull-start","face-pull-peak"]],"desenvolvimento-com-halteres":[["seated-db-press-start","seated-db-press-peak"]],"desenvolvimento-arnold":[["arnold-press-start","arnold-press-peak"]],"elevacao-lateral-com-halteres":[["lateral-raise-start","lateral-raise-peak"]],"elevacao-posterior-curvado":[["dumbbell-reverse-fly-start","dumbbell-reverse-fly-peak"]],"pike-push-up":[["pike-push-ups-start","pike-push-ups-peak"]],"rosca-direta-com-barra":[["barbell-curl-start","barbell-curl-peak"]],"rosca-scott-no-banco":[["preacher-curl-start","preacher-curl-peak"]],"rosca-no-cabo":[["cable-curl-start","cable-curl-peak"]],"rosca-scott-na-maquina":[["machine-preacher-curl-start","machine-preacher-curl-peak"]],"rosca-spider-banco-inclinado":[["spider-curl-start","spider-curl-peak"]],"rosca-alternada-com-halteres":[["bicep-curl-start","bicep-curl-peak"],"Alterne: um braço de cada vez."],"rosca-martelo-com-halteres":[["hammer-curl-start","hammer-curl-peak"]],"rosca-concentrada":[["concentration-curl-start","concentration-curl-peak"]],"chin-up-barra-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"triceps-na-polia-com-barra":[["v-bar-tricep-pushdown-start","v-bar-tricep-pushdown-peak"],"A imagem mostra a barra em V. Com a barra reta o movimento é o mesmo."],"triceps-corda-no-cabo":[["tricep-pushdown-start","tricep-pushdown-peak"]],"triceps-testa-barra-ez":[["ez-bar-lying-tricep-extension-start","ez-bar-lying-tricep-extension-peak"]],"triceps-na-maquina-mergulho":[["seated-dip-machine-start","seated-dip-machine-peak"]],"supino-pegada-fechada":[["close-grip-bench-press-start","close-grip-bench-press-peak"]],"extensao-de-triceps-acima-da-cabeca-polia":[["cable-overhead-tricep-extension-start","cable-overhead-tricep-extension-peak"]],"triceps-frances-com-halteres":[["seated-dumbbell-tricep-extension-start","seated-dumbbell-tricep-extension-peak"]],"triceps-coice-com-haltere":[["tricep-kickback-start","tricep-kickback-peak"]],"mergulho-no-banco":[["bench-dips-start","bench-dips-peak"]],"mergulho-nas-paralelas":[["dips-start","dips-peak"]],"agachamento-livre-com-barra":[["squat-start","squat-peak"]],"agachamento-no-smith":[["smith-machine-squat-start","smith-machine-squat-peak"]],"leg-press-45":[["leg-press-start","leg-press-peak"]],"hack-machine":[["hack-squat-start","hack-squat-peak"]],"cadeira-extensora":[["leg-extension-start","leg-extension-peak"]],"mesa-flexora":[["leg-curl-start","leg-curl-peak"]],"cadeira-adutora":[["hip-adduction-start","hip-adduction-peak"]],"cadeira-abdutora":[["hip-abduction-start","hip-abduction-peak"]],"cadeira-flexora-sentada":[["seated-leg-curl-start","seated-leg-curl-peak"]],"agachamento-bulgaro-no-smith":[["smith-machine-bulgarian-split-start","smith-machine-bulgarian-split-peak"]],"nordic-curl":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"]],"agachamento-bulgaro":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"afundo-com-halteres":[["db-lunge-start","db-lunge-peak"]],"stiff-com-halteres":[["dumbbell-romanian-deadlift-start","dumbbell-romanian-deadlift-peak"]],"agachamento-goblet":[["db-goblet-squat-start","db-goblet-squat-peak"]],"agachamento-livre-peso-corporal":[["bodyweight-squat-start","bodyweight-squat-peak"]],"afundo-alternado":[["lunge-start","lunge-peak"]],"agachamento-sumo":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso nas mãos."],"step-up-no-banco":[["step-ups-start","step-ups-peak"],"Termine em pé em cima do banco."],"stiff-unilateral-peso-corporal":[["single-leg-rdl-hold-main"],"Posição de baixo. Depois volte a ficar em pé."],"cadeira-contra-parede-isometrico":[["wall-sit-main"]],"agachamento-jump":[["jump-squat-start","jump-squat-peak"]],"elevacao-pelvica-hip-thrust":[["hip-thrust-start","hip-thrust-peak"]],"coice-na-polia-gluteo-no-cabo":[["cable-kickback-start","cable-kickback-peak"]],"ponte-de-gluteo":[["glute-bridge-start","glute-bridge-peak"]],"ponte-com-uma-perna":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"coice-de-cachorro-4-apoios":[["glute-kickback-start","glute-kickback-peak"]],"concha-clam-shell":[["clamshells-start","clamshells-peak"]],"abducao-lateral-de-perna":[["side-lying-hip-abduction-start","side-lying-hip-abduction-peak"]],"panturrilha-em-pe-na-maquina":[["machine-calf-raise-start","machine-calf-raise-peak"]],"panturrilha-sentada":[["seated-calf-raise-start","seated-calf-raise-peak"]],"panturrilha-donkey":[["donkey-calf-raise-start","donkey-calf-raise-peak"],"Versão com as mãos no chão. Com apoio ou máquina o movimento é o mesmo."],"panturrilha-em-pe-peso-corporal":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"panturrilha-unilateral-em-degrau":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"encolhimento-com-barra":[["shrug-start","shrug-peak"]],"encolhimento-com-halteres":[["db-shrug-start","db-shrug-peak"]],"prancha-plank":[["plank-main"]],"prancha-lateral":[["side-plank-main"],"O desenho mostra o apoio na mão, que é mais difícil. Faça com o antebraço no chão."],"abdominal-crunch":[["crunches-start","crunches-peak"]],"abdominal-bicicleta":[["bicycle-crunch-start","bicycle-crunch-peak"]],"elevacao-de-pernas":[["lying-leg-raise-start","lying-leg-raise-peak"]],"russian-twist":[["russian-twist-start","russian-twist-peak"]],"dead-bug":[["dead-bug-start","dead-bug-peak"]],"pallof-press-anti-rotacao":[["cable-pallof-press-start"],"Posição inicial. Daqui, empurre o pegador para a frente até esticar os braços, sem girar o tronco."],"hollow-hold":[["hollow-body-hold-main"]],"farmer-walk-caminhada-carregada":[["dumbbell-farmers-walk-main"]],"mountain-climber":[["mountain-climbers-start","mountain-climbers-peak"]],"flexao-na-parede":[["wall-push-ups-start","wall-push-ups-peak"],"A parede não aparece no desenho: as mãos ficam apoiadas nela."],"flexao-com-joelhos":[["knee-push-ups-start","knee-push-ups-peak"]],"flexao-fechada":[["close-grip-push-ups-start","close-grip-push-ups-peak"]],"dips-nas-argolas":[["ring-dips-start","ring-dips-peak"],"Desça até os cotovelos chegarem perto de 90°."],"pendurar-na-barra":[["dead-hang-main"]],"retracao-escapular-na-barra":[["scapular-pull-ups-start","scapular-pull-ups-peak"]],"barra-negativa":[["negative-pull-ups-start","negative-pull-ups-peak"]],"barra-com-elastico":[["band-assisted-pull-ups-start","band-assisted-pull-ups-peak"]],"barra-arqueiro":[["archer-pull-ups-start","archer-pull-ups-peak"]],"remada-com-elastico":[["banded-standing-row-start","banded-standing-row-peak"]],"afundo-estatico":[["split-squat-start","split-squat-peak"]],"agachamento-unilateral-no-banco":[["single-leg-box-squat-start","single-leg-box-squat-peak"]],"pistol-squat":[["pistol-squat-start","pistol-squat-peak"]],"shrimp-squat":[["shrimp-squat-start","shrimp-squat-peak"]],"elevacao-pelvica-unilateral-com-ombros-no-banco":[["single-leg-hip-thrust-start","single-leg-hip-thrust-peak"]],"dragon-flag":[["dragon-flag-start","dragon-flag-peak"]],"hanging-knee-raises":[["hanging-knee-raise-start","hanging-knee-raise-peak"]],"hanging-leg-raises":[["hanging-leg-raise-start","hanging-l-sit-main"]],"toes-to-bar":[["hanging-pike-start","hanging-pike-peak"]],"l-sit":[["l-sit-main"]],"handstand-livre":[["handstand-hold-main"]],"muscle-up":[["muscle-ups-start","muscle-ups-peak"]],"front-lever":[["front-lever-main"]],"back-lever":[["back-lever-main"]],"planche-lean":[["planche-lean-floor-main"]],"human-flag":[["human-flag-main"]],"remada-articulada-sentada":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"elevacao-lateral-com-garrafas":[["lateral-raise-start","lateral-raise-peak"],"Use as garrafas no lugar dos halteres."],"elevacao-frontal-com-garrafas":[["dumbbell-front-raise-start","dumbbell-front-raise-peak"],"Use as garrafas no lugar dos halteres."],"rosca-martelo-com-garrafas":[["hammer-curl-start","hammer-curl-peak"],"Use as garrafas no lugar dos halteres."],"triceps-testa-com-garrafa":[["db-skull-crusher-start","db-skull-crusher-peak"],"Use a garrafa no lugar dos halteres. Pode ser deitado no chão."],"flexao-fechada-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"agachamento-sumo-com-pausa":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso. Pare embaixo antes de subir."],"cadeira-abdutora-foco-gluteo":[["hip-abduction-start","hip-abduction-peak"]],"flexao-inclinada":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-tradicional":[["push-up-start","push-up-peak"]],"flexao-declinada":[["decline-push-up-start","decline-push-up-peak"]],"dips-negativo-nas-paralelas":[["dips-start","dips-peak"],"Só a descida, bem lenta. Suba com a ajuda dos pés."],"dips-nas-paralelas":[["dips-start","dips-peak"]],"handstand-push-up-livre":[["handstand-push-ups-start","handstand-push-ups-peak"],"A imagem usa barras de apoio. No chão o movimento é o mesmo."],"barra-fixa-pronada":[["pull-up-start","pull-up-peak"]],"chin-up-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"australian-pull-up-remada-invertida":[["inverted-row-start","inverted-row-peak"],"Faça com a barra na altura da cintura, mais baixa que a do desenho."],"agachamento-livre":[["bodyweight-squat-start","bodyweight-squat-peak"]],"agachamento-pausado":[["bodyweight-squat-start","bodyweight-squat-peak"],"Pare embaixo antes de subir."],"agachamento-com-salto":[["jump-squat-start","jump-squat-peak"]],"avanco-alternado":[["lunge-start","lunge-peak"]],"bulgarian-split-squat":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"ponte-de-gluteos":[["glute-bridge-start","glute-bridge-peak"]],"elevacao-pelvica-unilateral":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"nordic-curl-negativo":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"],"Só a descida, bem lenta. Volte com a ajuda das mãos."],"elevacao-de-panturrilha":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"elevacao-de-panturrilha-unilateral":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"]],"panturrilha-unilateral-no-degrau-com-pausa":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"prancha":[["plank-main"]],"hollow-body-hold":[["hollow-body-hold-main"]],"dragon-flag-negativo":[["dragon-flag-peak","dragon-flag-start"],"Só a descida, bem lenta."],"arch-hold-superman":[["superman-peak"]],"elevacao-de-pernas-deitado":[["lying-leg-raise-start","lying-leg-raise-peak"]],"pullover-com-halter":[["db-pullover-start","db-pullover-peak"]],"pistol-squat-assistido":[["trx-pistol-squat-start","trx-pistol-squat-peak"],"No desenho, com fitas. Uma barra ou o batente da porta também servem de apoio."],"remada-invertida-alta":[["inverted-row-start","inverted-row-peak"]],"crossover-no-cabo-baixo":[["low-cable-crossover-start","low-cable-crossover-peak"]],"supino-na-maquina-inclinado":[["incline-machine-press-start","incline-machine-press-peak"]],"elevacao-y-halteres-leves":[["dumbbell-y-raise-start","dumbbell-y-raise-peak"]],"leg-press-horizontal":[["horizontal-leg-press-start","horizontal-leg-press-peak"]],"gluteo-na-maquina-kickback":[["machine-glute-kickback-start","machine-glute-kickback-peak"]],"encolhimento-com-mochila-bolsa":[["backpack-shrug-start","backpack-shrug-peak"]],"flexao-unilateral-assistida":[["assisted-one-arm-push-up-start","assisted-one-arm-push-up-peak"]],"extensao-de-triceps-no-chao":[["floor-triceps-extension-start","floor-triceps-extension-peak"]],"pike-push-up-com-pes-elevados":[["elevated-pike-push-up-start","elevated-pike-push-up-peak"]],"flexao-pike-elevada":[["elevated-pike-push-up-start","elevated-pike-push-up-peak"]],"handstand-push-up-na-parede":[["wall-handstand-push-up-start","wall-handstand-push-up-peak"]],"barra-unilateral-assistida":[["assisted-one-arm-pull-up-start","assisted-one-arm-pull-up-peak"]],"puxada-com-elastico":[["band-pulldown-start","band-pulldown-peak"]],"elevacao-y-t-w-deitado":[["prone-y-t-w-raise-start","prone-y-t-w-raise-peak"]],"rosca-isometrica-com-toalha":[["towel-isometric-curl-main"]],"panturrilha-no-leg-press":[["leg-press-calf-raise-start","leg-press-calf-raise-peak"]]};
 // RC 36.17 — medalhas novas (metal, esmalte e relevo) e imagens dos exercícios.
 // As imagens ficam em medalhas/ e exercicios/ e são geradas por fonte/arte/. Nada muda nos critérios das conquistas.
 (function(){
@@ -62489,7 +62506,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32G;
   function treinos(){
     const s = $id('scr-sessions'), w = s && s.querySelector(':scope > .wrap'); if(!w) return;
     const a = $id('mt358-treinos-acoes');
-    if(a && !a.dataset.v9){ a.dataset.v9 = '1'; [...a.children].forEach((b, i) => { const k = ['ajustar', 'resumo', 'biblioteca'][i]; if(k) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg><span>${['Ajustar hoje', 'Resumo da semana', 'Biblioteca'][i]}</span>`; if(i === 2) b.setAttribute('aria-label', 'Biblioteca de exercícios'); }); }
+    if(a && !a.dataset.v9){ a.dataset.v9 = '1'; [...a.children].forEach((b, i) => { const k = ['ajustar', 'resumo', 'biblioteca'][i]; if(k) b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg><span>${['Ajustar hoje', 'Resumo', 'Biblioteca'][i]}</span>`; if(i === 1) b.setAttribute('aria-label', 'Resumo da semana'); if(i === 2) b.setAttribute('aria-label', 'Biblioteca de exercícios'); }); }
     const L = [...w.querySelectorAll(SUG)].filter(e => e.textContent.trim() && !e.closest('.hidden,.mt358-oculto')), t = L.map(e => { const h = e.querySelector('h3, b, .mt34-t'); return h ? h.textContent.trim() : ''; }).filter(Boolean);
     let b = $id('v9-sug');
     L.forEach(e => e.classList.add('v9-sug-c'));
@@ -63432,3 +63449,154 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
 // A entrada da conta e a limpeza do histórico (index.html) esperam por este aviso.
 // =====================================================================
 window.__mtPlus = true;
+// =====================================================================
+// RC 36.39 · O dia de cada treino
+//  • mtDataTreino(mk, w): a data em que o treino está marcado. Dia desta semana que ficou ANTES do início do
+//    plano não conta como passado: vai para a semana seguinte (plano montado no sábado: SEG 28, não SEG 21).
+//  • Treino com data futura abre só para ver. "Fazer hoje" libera aquele treino até o fim do dia.
+//    Treino atrasado, de hoje, já feito ou em andamento nunca fica trancado. Nada muda nos registros.
+// =====================================================================
+(function(){
+  'use strict';
+  const $id = id => document.getElementById(id);
+  const D = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+  const dia0 = t => { const d = new Date(t == null ? Date.now() : t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const mais = (t, n) => { const d = new Date(t); d.setDate(d.getDate() + n); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const segunda = () => mais(Date.now(), 1 - (new Date().getDay() || 7));
+  const mod = mk => (state.modules || {})[mk] || {};
+  const inicio = mk => { const m = mod(mk); return m.startAt ? dia0(m.startAt) : 0; };
+  const br = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' });
+  const chave = w => String(w.k || w.dayIdx);
+
+  window.mtDataTreino = function(mk, w){
+    let t = mais(segunda(), (+w.dayIdx || 1) - 1); const i = inicio(mk);
+    for(let n = 0; t < i && n < 60; n++) t = mais(t, 7);
+    return t;
+  };
+  // primeiro dia de treino a partir de hoje (ou do dia da semana pedido): é quando um plano novo começa
+  window.mtInicioDoPlano = function(dias, pedido){
+    const ds = (dias || []).map(Number).filter(d => d >= 1 && d <= 7), h = dia0(), at = d => mais(h, (d - (new Date(h).getDay() || 7) + 7) % 7);
+    const base = pedido ? at(pedido) : h; if(!ds.length) return base;
+    for(let n = 0; n < 7; n++){ const t = mais(base, n); if(ds.includes(new Date(t).getDay() || 7)) return t; }
+    return base;
+  };
+  window.mtDiaTexto = t => { const n = Math.round((dia0(t) - dia0()) / 864e5), q = D[new Date(t).getDay() || 7] + ', ' + br(t); return n === 0 ? 'hoje' : n === 1 ? 'amanhã, ' + br(t) : q; };
+
+  // ---------- trancado? ----------
+  const CH = 'mt_antecipa'; let livre = null;
+  const hojeK = () => new Date(dia0()).toDateString();
+  function lidos(){ if(!livre){ try{ livre = JSON.parse(localStorage.getItem(CH) || 'null'); }catch(e){} } if(!livre || livre.dia !== hojeK()) livre = { dia: hojeK(), ks:[] }; return livre; }
+  const id = (mk, w) => mk + ':' + chave(w) + ':' + ((mod(mk).plan || {}).iaId || '');
+  // treino registrado ANTES do plano atual começar não marca o plano novo como feito (a letra é a mesma, o treino não)
+  const _ecs = window.entradaConcluidaSemana;
+  if(typeof _ecs === 'function'){
+    window.entradaConcluidaSemana = function(w, mk){
+      const r = _ecs.apply(this, arguments);
+      try{ const i = inicio(mk || state.active); if(r && r.at && i && r.at < i) return null; }catch(e){}
+      return r;
+    };
+    try{ entradaConcluidaSemana = window.entradaConcluidaSemana; }catch(e){}
+  }
+  function feito(mk, w){ try{ return !!entradaConcluidaSemana(w, mk); }catch(e){ return false; } }
+  window.mtTreinoTrancado = function(mk, w){
+    if(!w || !(w.dayIdx >= 1)) return false;
+    if(window.mtDataTreino(mk, w) <= dia0() || lidos().ks.includes(id(mk, w)) || feito(mk, w)) return false;
+    if(mk === 'lift') try{
+      const s = mtSessao(); if(s && String(s.wk) === String(w.k)) return false;
+      const ex = new Set((state.modules.lift.plan.workouts || []).filter(o => o !== w).flatMap(o => window.mtDataTreino(mk, o) <= dia0() ? (o.exercises || []).map(e => e.id) : []));
+      if((w.exercises || []).some(e => !ex.has(e.id) && _tgExFeito(e))) return false;   // já começou hoje
+    }catch(e){}
+    return true;
+  };
+  const sel = () => { const m = mod(state.active); try{ return m.plan ? currentSelectedWorkout(m) : null; }catch(e){ return null; } };
+  window.mtTreinoFazerHoje = function(){
+    const w = sel(); if(!w) return; const L = lidos(); L.ks.push(id(state.active, w));
+    try{ localStorage.setItem(CH, JSON.stringify(L)); }catch(e){}
+    pinta(); toast('Treino liberado para hoje');
+  };
+
+  // plano que começou no meio desta semana (ou ainda vai começar): sem escolha, abre o próximo treino, não o primeiro da lista
+  const _sel = window.currentSelectedWorkout;
+  if(typeof _sel === 'function'){
+    window.currentSelectedWorkout = function(m){
+      const r = _sel.apply(this, arguments);
+      try{
+        const mk = m === state.modules.run ? 'run' : 'lift', ws = m.plan.workouts;
+        if(state.ui.selectedSession == null && inicio(mk) > segunda() && !ws.some(w => window.mtDataTreino(mk, w) === dia0()))
+          return ws.filter(w => window.mtDataTreino(mk, w) > dia0()).sort((a, b) => window.mtDataTreino(mk, a) - window.mtDataTreino(mk, b))[0] || r;
+      }catch(e){}
+      return r;
+    };
+    try{ currentSelectedWorkout = window.currentSelectedWorkout; }catch(e){}
+  }
+
+  // ---------- tela de Treinos ----------
+  const CAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.500" width="14" height="9.500" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg>';
+  function pinta(){
+    try{
+      const tela = $id('scr-sessions'), slot = $id('session-detail-slot'); if(!tela || !slot) return;
+      const mk = state.active, ws = (mod(mk).plan || {}).workouts || [], w = sel();
+      const chips = [...document.querySelectorAll('#sessions-chips .dia-chip')], meio = inicio(mk) > segunda();
+      if(chips.length === ws.length) chips.forEach((c, i) => {
+        const x = ws[i], t = window.mtDataTreino(mk, x), tr = window.mtTreinoTrancado(mk, x);
+        const n = c.querySelector('.dc-n'), dd = String(new Date(t).getDate()); if(n && n.textContent !== dd) n.textContent = dd;
+        c.style.order = meio ? String(Math.round((t - segunda()) / 864e5)) : '';
+        const cad = c.querySelector('.dc-cad'); if(tr && !cad) c.insertAdjacentHTML('beforeend', `<span class="dc-cad">${CAD}</span>`); else if(!tr && cad) cad.remove();
+        const r = c.title.replace(/ · só para ver$/, '') + (tr ? ' · só para ver' : ''); if(c.title !== r){ c.title = r; c.setAttribute('aria-label', r); }
+      });
+      const tr = !!w && window.mtTreinoTrancado(mk, w); tela.classList.toggle('mt39-trava', tr);
+      let b = $id('mt39-dia');
+      if(!tr){ if(b) b.remove(); }
+      else {
+        const hero = slot.querySelector('.detail-hero');
+        if(!b){ b = document.createElement('div'); b.id = 'mt39-dia'; }
+        const q = window.mtDiaTexto(window.mtDataTreino(mk, w)), h = `<span class="mt39-i">${CAD}</span><span class="mt39-t"><b>${q[0].toUpperCase() + q.slice(1)}</b><small>Por enquanto é só para ver. O registro abre no dia.</small></span><button type="button" onclick="mtTreinoFazerHoje()">Fazer hoje</button>`;
+        if(b.dataset.h !== h){ b.dataset.h = h; b.innerHTML = h; }
+        if(hero && hero.nextElementSibling !== b) hero.after(b);
+      }
+      slot.parentNode.querySelectorAll(':scope > *, #session-detail-slot > *').forEach(e => { if(e !== slot && e !== b && /^\s*Seu primeiro treino é .*eu ajusto a data/s.test(e.textContent)) e.classList.toggle('mt39-rep', tr); });
+      // "Treino A — Treino A - Superior": o nome dado pela IA já trazia a letra
+      const h2 = slot.querySelector('.detail-hero h2'); if(h2 && !h2.children.length){ const n = limpaNome(h2.textContent); if(n !== h2.textContent) h2.textContent = n; }
+    }catch(e){ console.log('dia do treino:', e); }
+  }
+  const limpaNome = s => s.replace(/^(\s*Treino ([A-Z])\s*—\s*)Treino \2\s*[-—–:]\s*(?=\S)/i, '$1');
+  ['renderSessions', 'selectSession'].forEach(f => mtGancho(f, { depois: pinta }));
+  mtGancho('goTab', { depois(t){ if(t === 'sessions') pinta(); } });
+  // a tela é redesenhada por partes (tempo, registros, troca): acompanha sem ficar consultando
+  let ag = 0; const liga = () => { const s = $id('session-detail-slot'); if(!s || s.dataset.mt39) return; s.dataset.mt39 = '1'; new MutationObserver(() => { if(!ag) ag = requestAnimationFrame(() => { ag = 0; pinta(); }); }).observe(s, { childList:true }); };
+  liga(); mtGancho('goTab', { depois: liga });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden && state && state.ui && state.ui.tab === 'sessions') pinta(); });
+
+  // ---------- Início: o descanso diz qual é o próximo treino de verdade ----------
+  function descanso(){
+    try{
+      const ps = document.querySelectorAll('#scr-home .rest-sub'), mk = state.active, ws = ((mod(mk).plan || {}).workouts || []);
+      if(ps.length && ws.length){
+        const h = dia0(), px = Math.min(...ws.map(w => { let t = window.mtDataTreino(mk, w); if(t <= h || feito(mk, w)) t = mais(t, 7); return t; }));
+        ps.forEach(p => { if(/volta amanh/i.test(p.textContent)) p.textContent = 'Aproveite para recuperar. Próximo treino: ' + window.mtDiaTexto(px) + '.'; });
+      }
+      document.querySelectorAll('#scr-home :is(.list-name,h2,h3)').forEach(e => { if(!e.children.length){ const n = limpaNome(e.textContent); if(n !== e.textContent) e.textContent = n; } });
+      // quem já tem histórico não está indo para o "primeiro treino"
+      if(mod(mk).startAt > h0() && (mod(mk).history || []).length){ const w = document.createTreeWalker($id('scr-home'), NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())) if(/para o seu primeiro treino\b(?! do)/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace('para o seu primeiro treino', 'para o primeiro treino do novo plano'); }
+    }catch(e){ console.log('dia do treino (início):', e); }
+  }
+  const h0 = () => dia0();
+  mtGancho('renderHome', { depois: descanso }); mtGancho('goTab', { depois(t){ if(t === 'home') descanso(); } });
+
+  const s = document.createElement('style'); s.id = 'mt39-css';
+  s.textContent = `
+#mt39-dia{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:22px;background:var(--surface);margin:12px 0 0}
+html:not(.mt-desk) #session-detail-slot>#mt39-dia{order:2;margin:0;border-top:0;border-radius:0 0 22px 22px}
+html:not(.mt-desk) .mt39-trava #session-detail-slot>.detail-hero{border-bottom-left-radius:0!important;border-bottom-right-radius:0!important;border-bottom-color:transparent}
+#mt39-dia svg,.dc-cad svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mt39-i{color:var(--text-dim);display:grid}.mt39-i svg{width:24px;height:24px}
+.mt39-t{min-width:0}.mt39-t b{display:block;color:var(--text-strong);font-size:16px}.mt39-t small{display:block;color:var(--text-dim);font-size:13px;line-height:1.35}
+#mt39-dia button{min-height:44px;padding:8px 14px;border-radius:14px;border:1px solid var(--border-2,var(--border));background:var(--surface-2,transparent);color:var(--text-strong);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.dc-cad{position:absolute;top:4px;right:5px;color:var(--text-mute);line-height:0}.dc-cad svg{width:10px;height:10px;stroke-width:2.4}.dia-chip.on .dc-cad{color:var(--on-primary,#1d1303)}
+.mt39-trava #session-detail-slot :is(#trc,.tr-anda,[onclick^="openSetLog"],[onclick^="finishLiftWorkout"],[onclick^="openAddExtra"],[onclick^="openTreinoDupla"],[onclick^="openRunLog"],[onclick^="mtSessaoComecar"]){display:none!important}
+html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!important}
+#scr-sessions .mt39-rep{display:none!important}
+#mt358-treinos-acoes{gap:8px!important}
+#mt358-treinos-acoes button,#mt358-treinos-acoes .mt26-bib{border-radius:14px!important;min-height:64px;border:1px solid var(--border)!important;background:var(--surface)!important;color:var(--text-strong)!important;line-height:1.2}`;
+  document.head.appendChild(s);
+})();
