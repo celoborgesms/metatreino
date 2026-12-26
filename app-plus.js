@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.36 — app-plus.js
+// MetaTreino 2027 RC 36.37 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.36' };
+const MTP = { versao: '2027-rc.36.37' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -25014,7 +25014,7 @@ Object.assign(window, { mtMotor, mtMotorRpe, mtExtrasEntre, mtMotorCorrida, mtMo
 //   pisca-pisca suave, e somem com "Fundo decorativo" desligado.
 // =====================================================================
 const NATAL_TZ = 'America/Sao_Paulo';
-// RC 16: duas temporadas seguidas — Natal de 1º/11 a 26/12 e Ano Novo de 27/12 a 2/1 (data de Brasília)
+// RC 16: duas temporadas seguidas — Natal de 1º a 25/12 e Ano Novo de 26/12 a 6/1 (data de Brasília)
 function _dataBR(d){
   d = d || new Date(); let a, m, dia;
   try{ const p = new Intl.DateTimeFormat('en-CA', { timeZone:NATAL_TZ, year:'numeric', month:'numeric', day:'numeric' }).formatToParts(d);
@@ -25024,8 +25024,8 @@ function _dataBR(d){
 }
 function temporadaAtual(d){
   const { m, dia } = _dataBR(d);
-  if(m === 11 || (m === 12 && dia <= 26)) return 'natal';
-  if((m === 12 && dia >= 27) || (m === 1 && dia <= 2)) return 'anonovo';
+  if(m === 12 && dia <= 25) return 'natal';   // RC 36.37: Natal de 1º a 25/12; Ano Novo de 26/12 a 6/1
+  if((m === 12 && dia >= 26) || (m === 1 && dia <= 6)) return 'anonovo';
   return null;
 }
 function natalTemporada(d){ return temporadaAtual(d) === 'natal'; }
@@ -25036,8 +25036,8 @@ function temaVisivel(k){ return !temaSazonal(k) || temporadaAtual() === k; }
 
 Object.assign(THEMES, {
   ardosia: { nome:'Ardósia', sub:'Escuro suave · ardósia, pedra e sálvia', bar:'#1c242d', prev:{ bg:'#1c242d', a:'#86a7c8', b:'#9cc5a5', c:'#2f3a46' } },
-  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º/11 a 26/12)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true },
-  anonovo: { nome:'Ano Novo', sub:'Temporada · noite, champanhe e prata (27/12 a 2/1)', bar:'#0a0e1c', prev:{ bg:'#0a0e1c', a:'#e3c77e', b:'#b9c4e4', c:'#1c2446' }, sazonal:true }
+  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º a 25/12)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true },
+  anonovo: { nome:'Ano Novo', sub:'Temporada · noite, champanhe e prata (26/12 a 6/1)', bar:'#0a0e1c', prev:{ bg:'#0a0e1c', a:'#e3c77e', b:'#b9c4e4', c:'#1c2446' }, sazonal:true }
 });
 ['ardosia','natal','anonovo'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
 if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); const sz = temporadaAtual(); if(sz && !TEMAS_NOTURNOS.includes(sz)) TEMAS_NOTURNOS.unshift(sz); }
@@ -25045,7 +25045,7 @@ if(typeof TEMA_ORDEM_CAD !== 'undefined'){
   if(!TEMA_ORDEM_CAD.includes('ardosia')) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('zepp') + 1), 0, 'ardosia');
   const sz = temporadaAtual(); if(sz && !TEMA_ORDEM_CAD.includes(sz)) TEMA_ORDEM_CAD.splice(Math.max(0, TEMA_ORDEM_CAD.indexOf('ardosia') + 1), 0, sz);
 }
-try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º/11 a 26/12) e Ano Novo (27/12 a 2/1).'; }catch(e){}
+try{ if(MT_RECURSOS && MT_RECURSOS.temas) MT_RECURSOS.temas.txt = 'Os temas do app. No Básico ficam Brasa (escuro), Areia (claro), Ardósia e os de temporada: Natal (1º a 25/12) e Ano Novo (26/12 a 6/1).'; }catch(e){}
 
 // tema a usar quando o Natal não está na temporada: o de antes (se liberado) ou Brasa
 const NATAL_FORA_KEY = 'metatreino_tema_fora_natal';
@@ -25060,7 +25060,7 @@ function temaForaNatal(){
 const _applyThemeNatal = applyTheme;
 applyTheme = function(t, naoGuardar){
   t = normalizaTema(t);
-  // temas de temporada são uma "família": quem está no Natal passa ao Ano Novo em 27/12; fora das temporadas, volta ao de antes
+  // temas de temporada são uma "família": quem está no Natal passa ao Ano Novo em 26/12; fora das temporadas, volta ao de antes
   if(temaSazonal(t)){ const at = temporadaAtual(); if(!at) return _applyThemeNatal.call(this, temaForaNatal(), true); t = at; }
   const r = _applyThemeNatal.call(this, t, naoGuardar);
   try{ mtNatalEnfeites(); }catch(e){}
@@ -25073,7 +25073,7 @@ currentTheme = function(){ const t = _currentThemeNatal(); if(!temaSazonal(t)) r
 const _setThemeNatal = setTheme;
 setTheme = function(t){
   const novo = normalizaTema(t), antes = currentTheme();
-  if(temaSazonal(novo) && temporadaAtual() !== novo){ toast(novo === 'natal' ? 'O tema Natal fica disponível de 1º/11 a 26/12.' : 'O tema Ano Novo fica disponível de 27/12 a 2/1.'); return; }
+  if(temaSazonal(novo) && temporadaAtual() !== novo){ toast(novo === 'natal' ? 'O tema Natal fica disponível de 1º a 25/12.' : 'O tema Ano Novo fica disponível de 26/12 a 6/1.'); return; }
   if(temaSazonal(novo) && !temaSazonal(antes)){
     try{ localStorage.setItem(NATAL_FORA_KEY, antes); state.prefs = state.prefs || {}; state.prefs.temaForaNatal = antes; }catch(e){}
   }
@@ -25493,7 +25493,7 @@ function mtTemaPadraoConfere(){
     const manual = mtTemaManual();
     if(manual){
       // a escolha chegou de outro aparelho depois que o padrão foi aplicado aqui → passa a valer já
-      if(_natalAuto){ _natalAuto = false; if(currentTheme() !== normalizaTema(manual)) applyTheme(manual); }
+      if(_natalAuto){ _natalAuto = false; const alvo = (typeof mtTemaEsperado === 'function' && mtTemaEsperado()) || manual; if(currentTheme() !== normalizaTema(alvo)) applyTheme(alvo); }   // RC 36.37: a regra da temporada vem antes
       return;
     }
     const alvo = temaPadraoApp();
@@ -25561,14 +25561,14 @@ html.mt-anim-pausa #app-deco *, html.mt-anim-pausa #natal-orn *{animation-play-s
 try{ mtAnimacoesConfere(); }catch(e){}
 Object.assign(window, { mtAnimacoesConfere, temaPadraoApp, mtTemaManual, mtTemaPadraoConfere });
 // =====================================================================
-// 90. RC 16 — tema e decoração de Ano Novo (temporada 27/12 a 2/1)
+// 90. RC 16 — tema e decoração de Ano Novo (temporada 26/12 a 6/1)
 // ---------------------------------------------------------------------
-// • Temporadas (parte 87): Natal de 1º/11 a 26/12 e Ano Novo de 27/12 a 2/1, pela data de Brasília.
-//   Os dois são gratuitos e formam uma "família": quem escolheu o Natal passa sozinho ao Ano Novo em 27/12;
+// • Temporadas (parte 87): Natal de 1º a 25/12 e Ano Novo de 26/12 a 6/1, pela data de Brasília.
+//   Os dois são gratuitos e formam uma "família": quem escolheu o Natal passa sozinho ao Ano Novo em 26/12;
 //   quem nunca escolheu tema recebe o da temporada (parte 89); fora delas, volta o tema de antes.
 // • Cores no index.html ([data-theme="anonovo"]): noite azul-marinho, champanhe e prata.
 // • Início no tema Ano Novo (a temporada inteira): fogos de artifício no céu e, ao fundo da cena, à direita,
-//   "Feliz Ano Novo" e o número do ano (27 a 31/12 → o ano que vai começar; 1º e 2/1 → o ano que começou).
+//   "Feliz Ano Novo" e o número do ano (26 a 31/12 → o ano que vai começar; 1º a 6/1 → o ano que começou).
 //   Em 31/12 e 1º/1, a cena especial que todos os temas já tinham (fogos) ganha a mesma mensagem.
 // • Outras abas no tema Ano Novo: uma faixa fina de brilhos dourados e prateados no alto (no lugar do fio de luzes).
 // • Animação: os fogos estouram e somem em sequência, e os brilhos cintilam — no Básico e no Premium dentro do
@@ -26019,8 +26019,8 @@ Object.assign(window, { mtImpNormaliza, mtImpRepara, mtPolyEnc, mtPolyDec, mtRot
 //      sozinho, com início e fim marcados (um marcador só quando a volta termina onde começou);
 //      sem GPS: ruas abstratas, sem nenhum trajeto, e a legenda "Mapa ilustrativo" (nada é inventado).
 //  • Estilos de temporada, escolhidos à mão (nunca trocam o estilo habitual sozinhos):
-//      Natal (1º/11 a 26/12): verde-pinheiro, dourado champanhe, poucas estrelas e um fio de luzes fino;
-//      Ano Novo (27/12 a 2/1): azul-noite, champanhe e prata, brilho discreto e o ano da virada ao fundo.
+//      Natal (1º a 25/12): verde-pinheiro, dourado champanhe, poucas estrelas e um fio de luzes fino;
+//      Ano Novo (26/12 a 6/1): azul-noite, champanhe e prata, brilho discreto e o ano da virada ao fundo.
 //    Com foto, os dois viram uma moldura fina nas bordas (o rosto/a foto continuam livres).
 //    Fora da temporada o estilo some da lista; a preferência guardada não é apagada e o card usa o Escuro.
 // Proporções e formatos (Stories 9:16, Feed 4:5, Quadrado 1:1) não mudam.
@@ -27174,12 +27174,12 @@ Object.assign(window, { mtCargaInfo });
 // 990. RC 19 — Temporadas de Natal e Ano Novo: regras do tema, aviso e abertura
 // ---------------------------------------------------------------------
 // A) REGRAS DO TEMA (valem para alunos novos e antigos; datas de Brasília, como os temas — parte 87)
-//    • O tema Natal continua disponível de 1º/11 a 26/12 e o Ano Novo de 27/12 a 2/1 (nada mudou nas datas dos
+//    • O tema Natal continua disponível de 1º a 25/12 e o Ano Novo de 26/12 a 6/1 (nada mudou nas datas dos
 //      temas; quem nunca escolheu tema continua com o Natal desde 1º/11, parte 89).
 //    • AVISO uns dias antes (cartão no Início + mensagem do Meta Assistente, uma vez): de 26 a 30/11 para o Natal
-//      (com "Aplicar agora") e de 23 a 26/12 para o Ano Novo. Botão "Manter meu tema" = não trocar nesta temporada.
+//      (com "Aplicar agora") e de 22 a 25/12 para o Ano Novo. Botão "Manter meu tema" = não trocar nesta temporada.
 //    • NO DIA EM QUE COMEÇA, o tema é aplicado sozinho para todos: Natal em 1º/12 (início da época de Natal do app,
-//      a mesma da abertura de Natal) e Ano Novo em 27/12. O tema de antes fica guardado e volta em 3/1.
+//      a mesma da abertura de Natal) e Ano Novo em 26/12. O tema de antes fica guardado e volta em 7/1.
 //    • TROCA MANUAL depois disso (ou "Manter meu tema"): vale a escolha da pessoa até o fim da temporada — o app
 //      não aplica mais Natal nem Ano Novo neste ciclo; no próximo ano, a regra recomeça.
 //    • Guardado na conta (state.prefs.temaTemp = {c: ciclo, recusa, semAno, aplicado:{natal,anonovo}, aviso:{...}})
@@ -27187,7 +27187,7 @@ Object.assign(window, { mtCargaInfo });
 // B) ABERTURA: com o tema Natal ativo, de 1º a 25/12, a abertura de sempre (parte 97, não alterada) ganha, no
 //    mesmo desenho, a MESMA ilustração do Início no tema Natal (NATAL_CENA, parte 87): estrela de Belém com o feixe
 //    de luz, a lapinha com Maria, José e o Menino na manjedoura, e o pinheiro com luzes — maior, aparecendo em
-//    sequência depois da bandeira. Mensagem do dia abaixo do METATREINO. Com o tema Ano Novo ativo (27/12 a 2/1):
+//    sequência depois da bandeira. Mensagem do dia abaixo do METATREINO. Com o tema Ano Novo ativo (26/12 a 6/1):
 //    fogos acima da montanha e o ano em destaque. Sem o tema da temporada → abertura normal.
 //    Segura a abertura até ~3,8 s para dar tempo de ler (só se o app ficaria pronto antes; limite de 9 s mantido).
 //    "Reduzir movimento": a mesma cena parada (~3 s). Virada com o app aberto (25/12 e 1º/1): a cena passa uma vez.
@@ -27196,7 +27196,7 @@ Object.assign(window, { mtCargaInfo });
 // ---------------- A) regras do tema ----------------
 const MT_TT_LS = 'mt_saz_tema';
 function _ttData(d){ try{ return _dataBR(d); }catch(e){ d = d || new Date(); return { a:d.getFullYear(), m:d.getMonth()+1, dia:d.getDate() }; } }
-function _ttCiclo(d){ const { a, m, dia } = _ttData(d); if(m >= 11) return a; if(m === 1 && dia <= 2) return a - 1; return null; }   // 1º/11 a 2/1
+function _ttCiclo(d){ const { a, m, dia } = _ttData(d); if(m >= 11) return a; if(m === 1 && dia <= 6) return a - 1; return null; }   // 1º/11 a 6/1
 function _ttVazio(c){ return { c, recusa:false, semAno:false, ativo:false, aplicado:{}, aviso:{} }; }
 function _ttCfg(){
   const c = _ttCiclo(); if(c == null) return null;
@@ -27216,9 +27216,12 @@ function _ttSalva(cfg, nuvem){
   try{ localStorage.setItem(MT_TT_LS, JSON.stringify(cfg)); }catch(e){}
   try{ if(state && state.user){ state.prefs = state.prefs || {}; state.prefs.temaTemp = cfg; if(nuvem !== false) saveData(); } }catch(e){}
 }
-function _ttGuardaAntes(){   // o tema de antes, para a volta em 3/1 (mecanismo da parte 87)
+function _ttGuardaAntes(){   // o tema de antes, para a volta em 7/1 (mecanismo da parte 87)
   try{ const antes = currentTheme(); if(antes && !temaSazonal(antes)){ localStorage.setItem(NATAL_FORA_KEY, antes); state.prefs = state.prefs || {}; state.prefs.temaForaNatal = antes; } }catch(e){}
 }
+// RC 36.37: trocar de tema durante o Natal vale para o Natal; o Ano Novo é outra temporada e entra uma vez. Quem tocou em
+// "Manter meu tema" continua fora das duas.
+function _ttRecusou(cfg, se){ if(!cfg || !cfg.recusa) return false; if(se === 'anonovo' && cfg.recusaEm !== 'anonovo' && !(cfg.aviso.natal && !cfg.aplicado.natal)) return false; return true; }
 // o tema da temporada deve ser aplicado sozinho agora?
 function _ttAutoAgora(se){ const { m } = _ttData(); return se === 'anonovo' || (se === 'natal' && m === 12); }   // Natal: a partir de 1º/12
 function mtTemaTempConfere(nuvem){
@@ -27230,17 +27233,17 @@ function mtTemaTempConfere(nuvem){
       if(ap && ap.ativo){ ap.ativo = false; try{ localStorage.setItem(MT_TT_LS, JSON.stringify(ap)); }catch(e){} if(temaSazonal(_currentThemeNatal())) applyTheme((typeof mtTemaManual === 'function' && mtTemaManual()) || temaForaNatal()); }
       return;
     }
-    if(cfg.recusa || !_ttAutoAgora(se)) return;
+    if(_ttRecusou(cfg, se) || !_ttAutoAgora(se)) return;
     if(se === 'anonovo' && cfg.semAno){
       // não quis o Ano Novo: no fim do Natal volta ao tema de antes (e não entra no Ano Novo)
       if(temaSazonal(currentTheme())){ const alvo = temaForaNatal(); state.prefs = state.prefs || {}; if(state.user) state.prefs.tema = alvo; applyTheme(alvo); cfg.ativo = false; _ttSalva(cfg, nuvem); }
       return;
     }
-    if(!cfg.aplicado[se]){ _ttGuardaAntes(); cfg.aplicado[se] = true; cfg.ativo = true; _ttSalva(cfg, nuvem); }
+    if(!cfg.aplicado[se]){ _ttGuardaAntes(); cfg.aplicado[se] = true; cfg.ativo = true; cfg.recusa = false; _ttSalva(cfg, nuvem); }
     if(cfg.ativo && document.documentElement.getAttribute('data-theme') !== se) applyTheme(se);   // guarda no aparelho: a próxima abertura já sai no tema
   }catch(e){ console.log('tema da temporada:', e); }
 }
-// troca MANUAL de tema durante o ciclo (1º/11 a 2/1) = escolha da pessoa para esta temporada
+// troca MANUAL de tema durante o ciclo (1º/11 a 6/1) = escolha da pessoa para esta temporada
 let _mtUltGesto = 0;
 ['pointerup','touchend','keydown','click'].forEach(ev=>{ try{ window.addEventListener(ev, e=>{ if(e.isTrusted) _mtUltGesto = Date.now(); }, true); }catch(e){} });
 function mtGestoRecente(){ return Date.now() - _mtUltGesto < 8000; }
@@ -27253,9 +27256,9 @@ if(typeof window.setTheme === 'function'){
       // RC 25.1: além da ativação do navegador, vale um toque/tecla nos últimos 8 s — o carrossel de temas aplica
       // quando para de rolar, às vezes depois que a ativação do navegador já expirou (aí a escolha "não pegava").
       const toque = mtGestoRecente() || ((navigator.userActivation && typeof navigator.userActivation.isActive === 'boolean') ? navigator.userActivation.isActive : !!(window.event && window.event.isTrusted));
-      if(cfg && toque){
+      if(cfg && toque && !window.__mtTemaHora){   // __mtTemaHora: o Automático trocou pela hora, não foi a pessoa
         if(temaSazonal(novo)){ if(temporadaAtual() === novo){ cfg.recusa = false; cfg.semAno = false; cfg.ativo = true; cfg.aplicado[novo] = true; } }
-        else { cfg.recusa = true; cfg.ativo = false; }
+        else { cfg.recusa = true; cfg.recusaEm = temporadaAtual(); cfg.ativo = false; }
         _ttSalva(cfg, false);   // o setTheme já salva a escolha na conta
       }
     }catch(e){}
@@ -27265,10 +27268,10 @@ if(typeof window.setTheme === 'function'){
 // aviso uns dias antes
 function mtTemaAvisoAtual(){
   try{
-    const cfg = _ttCfg(); if(!cfg || cfg.recusa) return null;
+    const cfg = _ttCfg(); if(!cfg) return null;
     const { m, dia } = _ttData(), em = document.documentElement.getAttribute('data-theme');
-    if(m === 11 && dia >= 26 && !cfg.aviso.natal && em !== 'natal') return { id:'natal', titulo:'O Natal chega ao MetaTreino', texto:'Em 1º de dezembro o app muda sozinho para o tema Natal (até 26/12) e depois volta ao seu tema. Quer aplicar agora?' };
-    if(m === 12 && dia >= 23 && dia <= 26 && !cfg.aviso.anonovo && !cfg.semAno) return { id:'anonovo', titulo:'Ano Novo no MetaTreino', texto:'Em 27 de dezembro o app muda sozinho para o tema Ano Novo (até 2/1) e depois volta ao seu tema.' };
+    if(m === 11 && dia >= 26 && !cfg.recusa && !cfg.aviso.natal && em !== 'natal') return { id:'natal', titulo:'O Natal chega ao MetaTreino', texto:'Em 1º de dezembro o app muda sozinho para o tema Natal (até 25/12) e depois entra o Ano Novo.' };
+    if(m === 12 && dia >= 22 && dia <= 25 && !_ttRecusou(cfg, 'anonovo') && !cfg.aviso.anonovo && !cfg.semAno) return { id:'anonovo', titulo:'Ano Novo no MetaTreino', texto:'Em 26 de dezembro o app muda sozinho para o tema Ano Novo (até 6/1) e depois volta ao seu tema.' };
   }catch(e){}
   return null;
 }
@@ -27277,7 +27280,7 @@ function mtTemaAvisoResponde(id, acao){
     const cfg = _ttCfg(); if(!cfg) return;
     cfg.aviso[id] = true;
     if(acao === 'aplicar' && id === 'natal'){ _ttSalva(cfg); setTheme('natal'); }
-    else if(acao === 'manter'){ if(id === 'natal') cfg.recusa = true; else cfg.semAno = true; _ttSalva(cfg); toast('Combinado: seu tema continua como está.'); }
+    else if(acao === 'manter'){ if(id === 'natal'){ cfg.recusa = true; cfg.recusaEm = 'natal'; } cfg.semAno = true; _ttSalva(cfg); toast('Combinado: seu tema continua como está.'); }
     else _ttSalva(cfg);
   }catch(e){}
   const c = document.getElementById('tt-aviso'); if(c) c.remove();
@@ -27291,7 +27294,7 @@ function _ttCartao(){
     const el = document.createElement('div'); el.id = 'tt-aviso'; el.className = 'card tt-aviso';
     el.innerHTML = `<button type="button" class="tt-x" aria-label="Fechar aviso" onclick="mtTemaAvisoResponde('${A.id}','ok')">✕</button>
       <div class="tt-tit">${mtEsc(A.titulo)}</div><p>${mtEsc(A.texto)}</p>
-      <div class="tt-bts">${A.id === 'natal' ? `<button type="button" class="btn btn-primary" onclick="mtTemaAvisoResponde('natal','aplicar')">Aplicar agora</button>` : `<button type="button" class="btn btn-primary" onclick="mtTemaAvisoResponde('anonovo','ok')">Ok</button>`}
+      <div class="tt-bts"><button type="button" class="btn btn-primary" onclick="mtTemaAvisoResponde('${A.id}','ok')">Ok</button>
       <button type="button" class="btn btn-ghost" onclick="mtTemaAvisoResponde('${A.id}','manter')">Manter meu tema</button></div>`;
     const q = wrap.querySelector('.quote'); if(q) q.after(el); else wrap.prepend(el);
   }catch(e){}
@@ -27311,7 +27314,7 @@ mtGancho('renderHome', { depois(){ _ttCartao(); } });
 // configuração guardada NESTE aparelho — que podia não existir (aparelho novo, depois de sair da conta) ou estar
 // velha (a pessoa escolheu outro tema em outro aparelho) — e aí a abertura saía de Natal em outro tema. Agora a
 // abertura começa neutra e a parte 9994 resolve o tema com a conta (mtTemaResolve) e só então decide a cena.
-// passou a meia-noite com o app aberto (1º/12, 27/12, 3/1): confere de novo
+// passou a meia-noite com o app aberto (1º/12, 26/12, 7/1): confere de novo
 if(!window.__mtTTInt) window.__mtTTInt = setInterval(()=>{ try{ if(state && state.user) mtTemaTempConfere(); }catch(e){} }, 60000);
 
 // ---------------- B) abertura ----------------
@@ -27329,7 +27332,7 @@ function mtSazonalAtual(d){
   if(m === 11 && dia <= 24) return { id:'natal', fase:'preparo', ano:a };
   if(m === 11 && dia === 25) return { id:'natal', fase:'dia', ano:a };
   if(m === 11) return { id:'anonovo', fase:'antes', ano:a + 1 };
-  if(m === 0 && dia <= 5) return { id:'anonovo', fase:'dia', ano:a };
+  if(m === 0 && dia <= 6) return { id:'anonovo', fase:'dia', ano:a };
   return null;
 }
 function _mtSazNoTema(o){ try{ return !!o && document.documentElement.getAttribute('data-theme') === o.id && temporadaAtual() === o.id; }catch(e){ return false; } }
@@ -30236,7 +30239,7 @@ function mtTemaEsperado(){
   try{
     const se = temporadaAtual(), cfg = _ttCfg();
     // a regra da temporada (parte 990), lida da CONTA: entra sozinha no dia previsto, a não ser que a pessoa recuse
-    if(se && cfg && !cfg.recusa && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se])) return se;
+    if(se && cfg && !_ttRecusou(cfg, se) && _ttAutoAgora(se) && !(se === 'anonovo' && cfg.semAno) && (cfg.ativo || !cfg.aplicado[se])) return se;
     let t = mtTemaManual();
     const L = _mtEscolhaLocal();
     if(L && (+L.em || 0) > (+((state.prefs || {}).temaEm) || 0) && L.t !== t){ t = L.t; try{ state.prefs.tema = L.t; state.prefs.temaEm = L.em; saveData(); }catch(e){} }
@@ -56651,6 +56654,9 @@ if(typeof window !== 'undefined') (function(){
 //  • cai com as horas acordado, com a baixa do começo da tarde e uma leve melhora no fim da tarde — tudo contado a partir
 //    da hora em que a PESSOA acorda (quem trabalha à noite tem a curva dela), nunca do relógio;
 //  • treino registrado hoje derruba na hora e devolve parte em algumas horas;
+//  • RC 36.37: depois de noite ruim começa mais baixo (antes, 4 h de sono ainda davam 50 de 100);
+//  • RC 36.37: quem tem relógio pode dizer a energia que ele marca: a curva passa por esse número e segue dali até o fim do dia;
+//  • cochilo registrado sobe um pouco na hora em que a pessoa acorda dele (RC 36.37);
 //  • "Como você está agora?" corrige a curva, e a correção vai perdendo força ao longo do dia.
 // Sem os horários de acordar e dormir não há curva: o app pergunta, não supõe. Não separa pessoas por idade ou sexo.
 // =====================================================================
@@ -56680,20 +56686,27 @@ const MT36E = (function(){
     return { acorda: hoje != null ? hoje : acorda, dorme, origem: minuto(m.a) != null && minuto(m.d) != null ? 'definida' : 'costume', acordouHoje: hoje != null };
   }
   function base(x, ini){ return ini * (1 - 0.8 * Math.pow(clamp(x, 0, 1.3), 1.15) - 0.07 * gauss(x, 0.48, 0.07) + 0.06 * gauss(x, 0.7, 0.07)); }
-  // o = { agora, rotina, sono:0–100|null, disp:0–100|null, sessoes:[{at,min,rpe}], sente:{t,v:1..3} }
+  // o = { agora, rotina, sono:0–100|null, disp:0–100|null, sessoes:[{at,min,rpe}], sente:{t,v:1..3}, relogio:{t,v:1..100}, cochilos:[{t (hora em que acordou dele),m}] }
   function dia(o){
     const r = o.rotina; if(!r) return null;
     const d0 = new Date(o.agora); d0.setHours(0, 0, 0, 0);
     let W = d0.getTime() + r.acorda * 60000; if(o.agora < W) W -= DIA;   // ainda não acordou hoje: é a noite do dia anterior
     const T = clamp((((r.dorme - r.acorda) % 1440 + 1440) % 1440) * 60000, 8 * H, 22 * H), B = W + T;
-    const ini = clamp((o.sono == null ? 82 : 45 + 0.5 * o.sono) - (o.disp == null ? 0 : (100 - o.disp) * 0.15), 25, 95);
+    const ini = clamp((o.sono == null ? 74 : 28 + 0.62 * o.sono) - (o.disp == null ? 0 : (100 - o.disp) * 0.15), 25, 95);
     const treinos = (o.sessoes || []).filter(s => s && s.at >= W && s.at <= o.agora && +s.min > 0).map(s => ({ at:s.at, q: clamp(s.min / 60 * 13 * (+s.rpe > 0 ? clamp(s.rpe / 7, 0.5, 1.4) : 1), 2, 22) }));
     const semAjuste = t => base((t - W) / T, ini) - treinos.reduce((a, s) => t >= s.at ? a + s.q * (0.5 + 0.5 * Math.exp(-(t - s.at) / (2 * H))) : a, 0);
-    const st = o.sente && SENTE[o.sente.v] && o.sente.t >= W && o.sente.t <= o.agora ? o.sente : null, dif = st ? SENTE[st.v] - semAjuste(st.t) : 0;
-    const em = t => clamp(semAjuste(t) + (st && t >= st.t ? dif * Math.exp(-(t - st.t) / (5 * H)) : 0), 4, 98);
+    const vale = x => x && +x.v > 0 && x.t >= W && x.t <= o.agora;
+    const rl = vale(o.relogio) ? o.relogio : null, k = rl ? clamp(rl.v / Math.max(semAjuste(rl.t), 4), 0.05, 4) : 1;
+    // antes da leitura a correção entra aos poucos (sem degrau na linha); depois dela vale inteira até o fim do dia
+    const comRel = t => semAjuste(t) * (rl ? (t >= rl.t || rl.t - W < H / 2 ? k : 1 + (k - 1) * clamp((t - W) / (rl.t - W), 0, 1)) : 1);
+    // cochilo devolve um pouco (20 min ≈ 4, 1 h ≈ 9, no máximo 12) e o efeito passa em algumas horas. O que veio antes da leitura do relógio já está nela
+    const coc = (o.cochilos || []).filter(c => c && +c.m > 0 && c.t > W && c.t <= o.agora && !(rl && c.t <= rl.t)).slice(-3).map(c => ({ t:c.t, q: clamp(1.5 + c.m * 0.125, 2, 12) }));
+    const comCoc = t => comRel(t) + coc.reduce((a, c) => t >= c.t ? a + c.q * Math.exp(-(t - c.t) / (6 * H)) : a, 0);
+    const st = vale(o.sente) && SENTE[o.sente.v] && !(rl && rl.t >= o.sente.t) ? o.sente : null, dif = st ? SENTE[st.v] - comCoc(st.t) : 0;   // vale a informação mais nova
+    const em = t => clamp(comCoc(t) + (st && t >= st.t ? dif * Math.exp(-(t - st.t) / (5 * H)) : 0), 4, 98);
     const curva = []; for(let i = 0; i <= 48; i++) curva.push({ t: W + T * i / 48, v: em(W + T * i / 48) });
-    const fase = o.agora > B ? 'noite' : 'dia', v = Math.round(em(Math.min(o.agora, B)) / 5) * 5, f = FAIXAS.find(x => v >= x[0]);
-    return { fase, v, faixa:{ k:f[1], rotulo:f[2] }, W, B, curva, ini: Math.round(ini), treinos: treinos.length, corrigida: !!st, semSono: o.sono == null, origem: r.origem, em };
+    const fase = o.agora > B ? 'noite' : 'dia', v0 = em(Math.min(o.agora, B)), v = rl && !st ? Math.round(v0) : Math.round(v0 / 5) * 5, f = FAIXAS.find(x => v >= x[0]);
+    return { fase, v, faixa:{ k:f[1], rotulo:f[2] }, W, B, curva, ini: Math.round(ini), treinos: treinos.length, cochilos: coc.length, corrigida: !!st, relogio: !!rl && !st, semSono: o.sono == null, origem: r.origem, em };
   }
   return { FAIXAS, minuto, hhmm, medianaHora, rotina, dia };
 })();
@@ -56720,7 +56733,7 @@ if(typeof window !== 'undefined') window.MT36E = MT36E;
     try{
       const r = (state && state.recup) || {}; if(r.enOff) return null;
       const R = window.mt36Recuperacao ? window.mt36Recuperacao() : null, I = (R && R.ind) || {};
-      return MT36E.dia({ agora:Date.now(), rotina:rot(), sono:I.sono ? I.sono.v : null, disp:I.disp ? I.disp.v : null, sessoes:sessoesHoje(), sente:r.en });
+      return MT36E.dia({ agora:Date.now(), rotina:rot(), sono:I.sono ? I.sono.v : null, disp:I.disp ? I.disp.v : null, sessoes:sessoesHoje(), sente:r.en, relogio:r.rel, cochilos:r.coc });
     }catch(e){ console.log('energia:', e); return null; }
   };
   function svg(E, w, h, eixo){
@@ -56737,10 +56750,12 @@ if(typeof window !== 'undefined') window.MT36E = MT36E;
     const q = (Date.now() - E.W) / (E.B - E.W);
     return q < 0.4 ? 'A primeira metade do seu dia costuma ser a de mais energia.' : q < 0.58 ? 'É comum cair nesta hora e melhorar um pouco no fim da tarde.' : 'A energia diminui aos poucos até a hora de dormir.';
   }
+  const opcoes = st => `<div class="mt36r-opc">${[[3, 'Com energia'], [2, 'Mais ou menos'], [1, 'Sem energia']].map(([n, t]) => `<button type="button" class="${st === n ? 'on' : ''}" aria-pressed="${st === n}" onclick="mt32Sente(${n})">${t}</button>`).join('')}</div>`;
+  const fezHoje = () => { const s = ((((state.recup || {}).c || {})[MT36R.chaveDia(Date.now())]) || {}).sono; return !!(s && +s.h > 0); };
   window.mt32EnergiaMini = function(){
     const r = (state && state.recup) || {}; if(r.enOff) return '';
     const E = window.mt32Energia(); if(!E) return '';   // sem horários: nada no Início (o convite fica no detalhe)
-    return `<button type="button" class="mt32-mini" onclick="mt36RecDetalhe()"><span><small>Energia agora · previsão</small><b>${E.fase === 'noite' ? 'Hora de descansar' : E.faixa.rotulo}</b></span>${E.fase === 'noite' ? '' : svg(E, 150, 40, false)}</button>`;
+    return `<button type="button" class="mt32-mini" onclick="mt36RecDetalhe()"><span><small>Energia agora · ${E.relogio ? 'pelo seu relógio' : 'previsão'}</small><b>${E.fase === 'noite' ? 'Hora de descansar' : `<em class="mt32-n">${E.v}</em>/100 · ${E.faixa.rotulo}`}</b></span>${E.fase === 'noite' ? '' : svg(E, 150, 40, false)}</button>${E.fase !== 'noite' && !E.corrigida && !E.relogio && !fezHoje() ? `<div class="mt32-rap"><small>Não registrou o sono? Um toque ajusta:</small>${opcoes(0)}</div>` : ''}`;
   };
   window.mt32EnergiaBloco = function(){
     const r = (state && state.recup) || {};
@@ -56750,15 +56765,32 @@ if(typeof window !== 'undefined') window.MT36E = MT36E;
     if(!E) return `<div class="mt36r-dsec">Energia ao longo do dia</div><div class="mt32-en"><p>Diga seus horários e o app mostra como a sua energia tende a cair ao longo do dia.</p>${horas}</div>`;
     const st = E.corrigida ? r.en.v : 0;
     return `<div class="mt36r-dsec">Energia ao longo do dia</div><div class="mt32-en" id="mt32-en">
-      <div class="mt32-enc"><b>${E.fase === 'noite' ? 'Hora de descansar' : E.faixa.rotulo}</b><span>${E.fase === 'noite' ? '' : 'cerca de ' + E.v + '% · '}previsão, não medição</span></div>
+      <div class="mt32-enc"><b>${E.fase === 'noite' ? 'Hora de descansar' : E.faixa.rotulo}</b><span>${E.fase === 'noite' ? '' : (E.relogio ? '' : 'cerca de ') + E.v + ' de 100 · '}${E.relogio ? 'a partir do seu relógio' : 'previsão, não medição'}</span></div>
       ${svg(E, 320, 110, true)}<div class="mt32-eixo"><span>${hora(E.W)}<small>acordou</small></span><span>${hora((E.W + E.B) / 2)}</span><span>${hora(E.B)}<small>dormir</small></span></div>
       <p>${frase(E)}${E.semSono ? ' Sem o registro do sono, a curva parte de um nível comum.' : ''}${E.treinos ? ' O treino de hoje já está na conta.' : ''}</p>
-      ${E.fase === 'noite' ? '' : `<span class="mt36r-rot">Não é isso? Como você está agora?</span><div class="mt36r-opc">${[[3, 'Com energia'], [2, 'Mais ou menos'], [1, 'Sem energia']].map(([n, t]) => `<button type="button" class="${st === n ? 'on' : ''}" aria-pressed="${st === n}" onclick="mt32Sente(${n})">${t}</button>`).join('')}</div>`}
-      <details class="mt32-como"><summary>Meus horários e como funciona</summary>${horas}<p>A curva usa a hora em que você acorda e dorme${E.origem === 'costume' ? ' (pelo costume das suas últimas noites)' : ''}, o sono, o que você contou no check-in e os treinos de hoje. É uma tendência comum das pessoas, não um sensor: o app não mede a sua energia, e ela não entra na nota de recuperação.</p>
+      ${E.fase === 'noite' ? '' : `<span class="mt36r-rot">Não é isso? Como você está agora?</span>${opcoes(st)}
+      <span class="mt36r-rot">Cochilou hoje? Acordou do cochilo às</span><div class="mt32-rl mt32-co"><input type="time" id="mt32-ch" aria-label="Hora em que acordou do cochilo" value="${hora(Date.now())}">${[[20, '20 min'], [40, '40 min'], [75, '1 h ou mais']].map(([n, t]) => `<button type="button" class="mt36r-mini" onclick="mt32Cochilo(${n})">${t}</button>`).join('')}</div>${cocHoje(E).length ? `<p class="mt32-cl">Na conta: ${cocHoje(E).map(c => `${c.m >= 75 ? '1 h ou mais' : c.m + ' min'}, até ${hora(c.t)}`).join(' · ')} <button type="button" class="mt36r-mini" onclick="mt32Cochilo(0)">Tirar</button></p>` : ''}
+      <label class="mt36r-rot" for="mt32-rel">Seu relógio mostra energia? Digite o número de agora</label><div class="mt32-rl"><input type="number" id="mt32-rel" inputmode="numeric" min="1" max="100" placeholder="1 a 100" value="${E.relogio ? r.rel.v : ''}"><button type="button" class="mt36r-mini" onclick="mt32Relogio()">Usar</button>${E.relogio ? '<button type="button" class="mt36r-mini" onclick="mt32Relogio(0)">Tirar</button>' : ''}</div>`}
+      <details class="mt32-como"><summary>Meus horários e como funciona</summary>${horas}<p><b>Energia não é a nota de recuperação.</b> A recuperação é uma nota do dia, com músculos, sono e disposição. A energia é de agora e cai até a hora de dormir.</p><p>A curva usa a hora em que você acorda e dorme${E.origem === 'costume' ? ' (pelo costume das suas últimas noites)' : ''}, o sono, o que você contou no check-in e os treinos de hoje. É uma tendência comum das pessoas, não um sensor: o app não mede a sua energia, e ela não entra na nota de recuperação.</p>
       <button type="button" class="mt36r-mini" onclick="mt32EnergiaLiga(0)">Não mostrar a energia</button></details></div>`;
   };
   function refaz(){ try{ saveData(); }catch(e){} try{ if(typeof mtProntidaoHome === 'function') mtProntidaoHome(); }catch(e){} const mi = document.getElementById('modal-inner'); if(mi && mi.dataset.tela === 'mt36-recuperacao'){ const y = mi.scrollTop; window.mt36RecDetalhe(); mi.scrollTop = y; } }
   window.mt32Sente = function(v){ const r = rec(); r.en = window.mt32Energia() && window.mt32Energia().corrigida && r.en.v === v ? { t:0, v:0 } : { t:Date.now(), v }; refaz(); };
+  const cocHoje = E => ((state.recup || {}).coc || []).filter(c => c && c.t > E.W && c.t <= Date.now());
+  window.mt32Cochilo = function(m){
+    const E = window.mt32Energia(); if(!E) return;
+    if(!m){ delete rec().coc; refaz(); return; }
+    const x = MT36E.minuto((document.getElementById('mt32-ch') || {}).value), d = new Date(); if(x != null) d.setHours(Math.floor(x / 60), x % 60, 0, 0); let t = +d; if(t > Date.now()) t -= t - Date.now() < 60000 ? t - Date.now() : 86400000;
+    if(t <= E.W){ try{ toast('O cochilo precisa ser depois da hora em que você acordou.', 3600); }catch(e){} return; }
+    const L = cocHoje(E).filter(c => Math.abs(c.t - t) > 600000); if(L.length >= 3){ try{ toast('Já há 3 cochilos hoje.', 2600); }catch(e){} return; }
+    rec().coc = L.concat([{ t, m }]).sort((a, b) => a.t - b.t); try{ toast('Cochilo na conta da energia.', 2200); }catch(e){} refaz();
+  };
+  window.mt32Relogio = function(n){
+    if(n === 0){ delete rec().rel; refaz(); return; }
+    const v = Math.round(+(document.getElementById('mt32-rel') || {}).value);
+    if(!(v >= 1 && v <= 100)){ try{ toast('Digite um número de 1 a 100, como aparece no relógio.', 3600); }catch(e){} return; }
+    rec().rel = { t:Date.now(), v }; try{ toast('A energia de hoje passa a seguir o seu relógio.', 2600); }catch(e){} refaz();
+  };
   window.mt32Rotina = function(){
     const a = (document.getElementById('mt32-a') || {}).value, d = (document.getElementById('mt32-d') || {}).value, x = MT36E.minuto(a), y = MT36E.minuto(d);
     const vig = x == null || y == null ? 0 : ((y - x) % 1440 + 1440) % 1440;
@@ -56773,7 +56805,10 @@ if(typeof window !== 'undefined') window.MT36E = MT36E;
 .mt32-en{border:1px solid var(--border);border-radius:16px;padding:12px;background:var(--surface)}.mt32-en p{margin:8px 0;font-size:13px;line-height:1.45;color:var(--text-dim)}
 .mt32-enc{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.mt32-enc b{font-size:18px;color:var(--text-strong)}.mt32-enc span{font-size:12px;color:var(--text-dim)}
 .mt32-cv{display:block;width:100%;height:auto;overflow:visible}.mt32-eixo{display:flex;justify-content:space-between;font-size:12px;color:var(--text-dim);font-variant-numeric:tabular-nums}.mt32-eixo small{display:block;color:var(--text-mute)}.mt32-eixo span:last-child{text-align:right}
-.mt32-en .mt36r-opc button{min-height:44px}.mt32-lig{margin:14px 0;min-height:44px}`;
+.mt32-n{font-style:normal;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.mt32-en .mt36r-opc{margin-bottom:12px}.mt32-rl{display:flex;gap:8px;margin:6px 0 10px}.mt32-rl input{flex:1 1 auto;min-width:0;min-height:46px;font-size:16px;margin:0}.mt32-rl button{flex:none;min-height:46px;margin:0;width:auto}
+.mt32-en .mt36r-opc button{min-height:44px}.mt32-co{flex-wrap:wrap}.mt32-co input{flex:1 0 100%}.mt32-co button{flex:1 1 0}.mt32-cl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.mt32-rap{padding:6px 0 2px}.mt32-rap small{display:block;font-size:12.5px;color:var(--text-dim);margin-bottom:6px}.mt32-rl input{background:var(--bg)!important;color:var(--text-strong)!important;border:1px solid var(--border)!important;border-radius:12px!important;padding:0 14px!important;width:auto}.mt32-rl input::placeholder{color:var(--text-mute)}
+.mt32-rl button{border:1px solid var(--border)!important;border-radius:12px!important;background:var(--surface-2,transparent)!important;color:var(--text-strong)!important;text-decoration:none!important;font-size:14px!important;font-weight:600;padding:0 14px!important}
+.mt32-en .mt36r-opc,.mt32-rap .mt36r-opc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mt32-en .mt36r-opc button,.mt32-rap .mt36r-opc button{padding:0 4px;font-size:13.5px;min-height:44px}.mt32-lig{margin:14px 0;min-height:44px}`;
     document.head.appendChild(s);
   }
 })();
@@ -59702,8 +59737,8 @@ if(typeof window !== 'undefined') (function(){
     Object.assign(THEMES.zepp, { nome:'Noite', sub:'Escuro, azul da noite', bar:'#0a1420', premium:false, prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
     Object.assign(THEMES.ardosia, { nome:'Entardecer', sub:'Claro e quente', bar:'#a8907f', premium:false, prev:{ bg:'#e9b98a', a:'#f3a22c', b:'#fffaf5', c:'#1f6ba4' } });
     Object.assign(THEMES.areia, { nome:'Dia', sub:'Claro, painel branco', bar:'#5c9fc8', premium:false, prev:{ bg:'#7fb8dc', a:'#f3a22c', b:'#ffffff', c:'#1f6ba4' } });
-    Object.assign(THEMES.natal, { sub:'Temporada: pisca-pisca e estrela, até 26/12', bar:'#182441', prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
-    Object.assign(THEMES.anonovo, { sub:'Temporada: fogos, até 2/1', bar:'#182441', prev:{ bg:'#162241', a:'#f3a22c', b:'#101a33', c:'#62b7ea' } });
+    Object.assign(THEMES.natal, { sub:'Temporada: pisca-pisca e estrela, até 25/12', bar:'#182441', prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
+    Object.assign(THEMES.anonovo, { sub:'Temporada: fogos, até 6/1', bar:'#182441', prev:{ bg:'#162241', a:'#f3a22c', b:'#101a33', c:'#62b7ea' } });
     const fica = (L, novos) => { if(Array.isArray(L)){ const s = L.filter(k => SO.includes(k)); novos.forEach(k => { if(!s.includes(k)) s.push(k); }); L.length = 0; L.push(...s); } };
     fica(TEMAS_GRATIS, SO);
     fica(TEMAS_NOTURNOS, ['zepp']); { const i = TEMAS_NOTURNOS.indexOf('ardosia'); if(i >= 0) TEMAS_NOTURNOS.splice(i, 1); }
@@ -60135,7 +60170,7 @@ html.tema-claro .mp-perigo{color:#fff}
   if(mb.classList.contains('on')) arruma();
 })();
 // RC 36.17 — gerado por fonte/arte/exercicios.py (não editar à mão). Imagens: RepDB (repdb.co), uso no app com crédito.
-window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak"]],"supino-inclinado-com-barra":[["incline-bench-press-start","incline-bench-press-peak"]],"supino-na-maquina-hammer":[["chest-press-machine-start","chest-press-machine-peak"],"Comece com os pegadores perto do peito, mais atrás que no desenho."],"crucifixo-no-voador-peck-deck":[["pec-deck-start","pec-deck-peak"]],"crossover-no-cabo-alto":[["cable-fly-start","cable-fly-peak"]],"supino-reto-com-halteres":[["db-bench-press-start","db-bench-press-peak"]],"supino-inclinado-com-halteres":[["incline-db-press-start","incline-db-press-peak"]],"crucifixo-com-halteres":[["db-fly-start","db-fly-peak"]],"flexao-de-braco":[["push-up-start","push-up-peak"]],"flexao-inclinada-pes-elevados":[["decline-push-up-start","decline-push-up-peak"]],"flexao-com-maos-elevadas":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"flexao-arqueiro":[["archer-push-ups-start","archer-push-ups-peak"]],"puxada-frontal-no-pulley":[["lat-pulldown-start","lat-pulldown-peak"]],"puxada-com-triangulo":[["v-bar-lat-pulldown-start","v-bar-lat-pulldown-peak"]],"remada-baixa-no-cabo":[["seated-cable-row-start","seated-cable-row-peak"]],"remada-cavalinho-t-bar":[["t-bar-row-start","t-bar-row-peak"]],"remada-na-maquina-hammer":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"puxada-aberta-pulldown":[["lat-pulldown-start","lat-pulldown-peak"]],"barra-fixa-pegada-neutra":[["neutral-grip-pull-ups-start","neutral-grip-pull-ups-peak"]],"pullover-na-polia":[["straight-arm-pulldown-start","straight-arm-pulldown-peak"]],"levantamento-terra":[["deadlift-start","deadlift-peak"]],"remada-curvada-com-barra":[["barbell-row-start","barbell-row-peak"]],"remada-unilateral-com-haltere":[["single-arm-db-row-start","single-arm-db-row-peak"]],"barra-fixa":[["pull-up-start","pull-up-peak"]],"remada-invertida-mesa-barra-baixa":[["inverted-row-start","inverted-row-peak"],"Faça com a barra mais baixa que a do desenho: o corpo fica quase deitado."],"superman":[["superman-start","superman-peak"]],"desenvolvimento-com-barra":[["ohp-start","ohp-peak"]],"desenvolvimento-na-maquina":[["machine-shoulder-press-start","machine-shoulder-press-peak"]],"elevacao-lateral-na-polia":[["cable-lateral-raise-start","cable-lateral-raise-peak"]],"elevacao-lateral-na-maquina":[["plate-loaded-lateral-raise-start","plate-loaded-lateral-raise-peak"]],"face-pull-no-cabo":[["face-pull-start","face-pull-peak"]],"desenvolvimento-com-halteres":[["seated-db-press-start","seated-db-press-peak"]],"desenvolvimento-arnold":[["arnold-press-start","arnold-press-peak"]],"elevacao-lateral-com-halteres":[["lateral-raise-start","lateral-raise-peak"]],"elevacao-posterior-curvado":[["dumbbell-reverse-fly-start","dumbbell-reverse-fly-peak"]],"pike-push-up":[["pike-push-ups-start","pike-push-ups-peak"]],"rosca-direta-com-barra":[["barbell-curl-start","barbell-curl-peak"]],"rosca-scott-no-banco":[["preacher-curl-start","preacher-curl-peak"]],"rosca-no-cabo":[["cable-curl-start","cable-curl-peak"]],"rosca-scott-na-maquina":[["machine-preacher-curl-start","machine-preacher-curl-peak"]],"rosca-spider-banco-inclinado":[["spider-curl-start","spider-curl-peak"]],"rosca-alternada-com-halteres":[["bicep-curl-start","bicep-curl-peak"],"Alterne: um braço de cada vez."],"rosca-martelo-com-halteres":[["hammer-curl-start","hammer-curl-peak"]],"rosca-concentrada":[["concentration-curl-start","concentration-curl-peak"]],"chin-up-barra-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"triceps-na-polia-com-barra":[["v-bar-tricep-pushdown-start","v-bar-tricep-pushdown-peak"],"A imagem mostra a barra em V. Com a barra reta o movimento é o mesmo."],"triceps-corda-no-cabo":[["tricep-pushdown-start","tricep-pushdown-peak"]],"triceps-testa-barra-ez":[["ez-bar-lying-tricep-extension-start","ez-bar-lying-tricep-extension-peak"]],"triceps-na-maquina-mergulho":[["seated-dip-machine-start","seated-dip-machine-peak"]],"supino-pegada-fechada":[["close-grip-bench-press-start","close-grip-bench-press-peak"]],"extensao-de-triceps-acima-da-cabeca-polia":[["cable-overhead-tricep-extension-start","cable-overhead-tricep-extension-peak"]],"triceps-frances-com-halteres":[["seated-dumbbell-tricep-extension-start","seated-dumbbell-tricep-extension-peak"]],"triceps-coice-com-haltere":[["tricep-kickback-start","tricep-kickback-peak"]],"mergulho-no-banco":[["bench-dips-start","bench-dips-peak"]],"mergulho-nas-paralelas":[["dips-start","dips-peak"]],"agachamento-livre-com-barra":[["squat-start","squat-peak"]],"agachamento-no-smith":[["smith-machine-squat-start","smith-machine-squat-peak"]],"leg-press-45":[["leg-press-start","leg-press-peak"]],"hack-machine":[["hack-squat-start","hack-squat-peak"]],"cadeira-extensora":[["leg-extension-start","leg-extension-peak"]],"mesa-flexora":[["leg-curl-start","leg-curl-peak"]],"cadeira-adutora":[["hip-adduction-start","hip-adduction-peak"]],"cadeira-abdutora":[["hip-abduction-start","hip-abduction-peak"]],"cadeira-flexora-sentada":[["seated-leg-curl-start","seated-leg-curl-peak"]],"agachamento-bulgaro-no-smith":[["smith-machine-bulgarian-split-start","smith-machine-bulgarian-split-peak"]],"nordic-curl":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"]],"agachamento-bulgaro":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"afundo-com-halteres":[["db-lunge-start","db-lunge-peak"]],"stiff-com-halteres":[["dumbbell-romanian-deadlift-start","dumbbell-romanian-deadlift-peak"]],"agachamento-goblet":[["db-goblet-squat-start","db-goblet-squat-peak"]],"agachamento-livre-peso-corporal":[["bodyweight-squat-start","bodyweight-squat-peak"]],"afundo-alternado":[["lunge-start","lunge-peak"]],"agachamento-sumo":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso nas mãos."],"step-up-no-banco":[["step-ups-start","step-ups-peak"],"Termine em pé em cima do banco."],"stiff-unilateral-peso-corporal":[["single-leg-rdl-hold-main"],"Posição de baixo. Depois volte a ficar em pé."],"cadeira-contra-parede-isometrico":[["wall-sit-main"]],"agachamento-jump":[["jump-squat-start","jump-squat-peak"]],"elevacao-pelvica-hip-thrust":[["hip-thrust-start","hip-thrust-peak"]],"coice-na-polia-gluteo-no-cabo":[["cable-kickback-start","cable-kickback-peak"]],"ponte-de-gluteo":[["glute-bridge-start","glute-bridge-peak"]],"ponte-com-uma-perna":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"coice-de-cachorro-4-apoios":[["glute-kickback-start","glute-kickback-peak"]],"concha-clam-shell":[["clamshells-start","clamshells-peak"]],"abducao-lateral-de-perna":[["side-lying-hip-abduction-start","side-lying-hip-abduction-peak"]],"panturrilha-em-pe-na-maquina":[["machine-calf-raise-start","machine-calf-raise-peak"]],"panturrilha-sentada":[["seated-calf-raise-start","seated-calf-raise-peak"]],"panturrilha-donkey":[["donkey-calf-raise-start","donkey-calf-raise-peak"],"Versão com as mãos no chão. Com apoio ou máquina o movimento é o mesmo."],"panturrilha-em-pe-peso-corporal":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"panturrilha-unilateral-em-degrau":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"encolhimento-com-barra":[["shrug-start","shrug-peak"]],"encolhimento-com-halteres":[["db-shrug-start","db-shrug-peak"]],"prancha-plank":[["plank-main"]],"prancha-lateral":[["side-plank-main"],"O desenho mostra o apoio na mão, que é mais difícil. Faça com o antebraço no chão."],"abdominal-crunch":[["crunches-start","crunches-peak"]],"abdominal-bicicleta":[["bicycle-crunch-start","bicycle-crunch-peak"]],"elevacao-de-pernas":[["lying-leg-raise-start","lying-leg-raise-peak"]],"russian-twist":[["russian-twist-start","russian-twist-peak"]],"dead-bug":[["dead-bug-start","dead-bug-peak"]],"pallof-press-anti-rotacao":[["cable-pallof-press-start"],"Posição inicial. Daqui, empurre o pegador para a frente até esticar os braços, sem girar o tronco."],"hollow-hold":[["hollow-body-hold-main"]],"farmer-walk-caminhada-carregada":[["dumbbell-farmers-walk-main"]],"mountain-climber":[["mountain-climbers-start","mountain-climbers-peak"]],"flexao-na-parede":[["wall-push-ups-start","wall-push-ups-peak"],"A parede não aparece no desenho: as mãos ficam apoiadas nela."],"flexao-com-joelhos":[["knee-push-ups-start","knee-push-ups-peak"]],"flexao-fechada":[["close-grip-push-ups-start","close-grip-push-ups-peak"]],"dips-nas-argolas":[["ring-dips-start","ring-dips-peak"],"Desça até os cotovelos chegarem perto de 90°."],"pendurar-na-barra":[["dead-hang-main"]],"retracao-escapular-na-barra":[["scapular-pull-ups-start","scapular-pull-ups-peak"]],"barra-negativa":[["negative-pull-ups-start","negative-pull-ups-peak"]],"barra-com-elastico":[["band-assisted-pull-ups-start","band-assisted-pull-ups-peak"]],"barra-arqueiro":[["archer-pull-ups-start","archer-pull-ups-peak"]],"remada-com-elastico":[["banded-standing-row-start","banded-standing-row-peak"]],"afundo-estatico":[["split-squat-start","split-squat-peak"]],"agachamento-unilateral-no-banco":[["single-leg-box-squat-start","single-leg-box-squat-peak"]],"pistol-squat":[["pistol-squat-start","pistol-squat-peak"]],"shrimp-squat":[["shrimp-squat-start","shrimp-squat-peak"]],"elevacao-pelvica-unilateral-com-ombros-no-banco":[["single-leg-hip-thrust-start","single-leg-hip-thrust-peak"]],"dragon-flag":[["dragon-flag-start","dragon-flag-peak"]],"hanging-knee-raises":[["hanging-knee-raise-start","hanging-knee-raise-peak"]],"hanging-leg-raises":[["hanging-leg-raise-start","hanging-l-sit-main"]],"toes-to-bar":[["hanging-pike-start","hanging-pike-peak"]],"l-sit":[["l-sit-main"]],"handstand-livre":[["handstand-hold-main"]],"muscle-up":[["muscle-ups-start","muscle-ups-peak"]],"front-lever":[["front-lever-main"]],"back-lever":[["back-lever-main"]],"planche-lean":[["planche-lean-floor-main"]],"human-flag":[["human-flag-main"]],"remada-articulada-sentada":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"elevacao-lateral-com-garrafas":[["lateral-raise-start","lateral-raise-peak"],"Use as garrafas no lugar dos halteres."],"elevacao-frontal-com-garrafas":[["dumbbell-front-raise-start","dumbbell-front-raise-peak"],"Use as garrafas no lugar dos halteres."],"rosca-martelo-com-garrafas":[["hammer-curl-start","hammer-curl-peak"],"Use as garrafas no lugar dos halteres."],"triceps-testa-com-garrafa":[["db-skull-crusher-start","db-skull-crusher-peak"],"Use a garrafa no lugar dos halteres. Pode ser deitado no chão."],"flexao-fechada-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"agachamento-sumo-com-pausa":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso. Pare embaixo antes de subir."],"cadeira-abdutora-foco-gluteo":[["hip-abduction-start","hip-abduction-peak"]],"flexao-inclinada":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-tradicional":[["push-up-start","push-up-peak"]],"flexao-declinada":[["decline-push-up-start","decline-push-up-peak"]],"dips-negativo-nas-paralelas":[["dips-start","dips-peak"],"Só a descida, bem lenta. Suba com a ajuda dos pés."],"dips-nas-paralelas":[["dips-start","dips-peak"]],"handstand-push-up-livre":[["handstand-push-ups-start","handstand-push-ups-peak"],"A imagem usa barras de apoio. No chão o movimento é o mesmo."],"barra-fixa-pronada":[["pull-up-start","pull-up-peak"]],"chin-up-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"australian-pull-up-remada-invertida":[["inverted-row-start","inverted-row-peak"],"Faça com a barra na altura da cintura, mais baixa que a do desenho."],"agachamento-livre":[["bodyweight-squat-start","bodyweight-squat-peak"]],"agachamento-pausado":[["bodyweight-squat-start","bodyweight-squat-peak"],"Pare embaixo antes de subir."],"agachamento-com-salto":[["jump-squat-start","jump-squat-peak"]],"avanco-alternado":[["lunge-start","lunge-peak"]],"bulgarian-split-squat":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"ponte-de-gluteos":[["glute-bridge-start","glute-bridge-peak"]],"elevacao-pelvica-unilateral":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"nordic-curl-negativo":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"],"Só a descida, bem lenta. Volte com a ajuda das mãos."],"elevacao-de-panturrilha":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"elevacao-de-panturrilha-unilateral":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"]],"panturrilha-unilateral-no-degrau-com-pausa":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"prancha":[["plank-main"]],"hollow-body-hold":[["hollow-body-hold-main"]],"dragon-flag-negativo":[["dragon-flag-peak","dragon-flag-start"],"Só a descida, bem lenta."],"arch-hold-superman":[["superman-peak"]],"elevacao-de-pernas-deitado":[["lying-leg-raise-start","lying-leg-raise-peak"]],"pullover-com-halter":[["db-pullover-start","db-pullover-peak"]],"pistol-squat-assistido":[["trx-pistol-squat-start","trx-pistol-squat-peak"],"No desenho, com fitas. Uma barra ou o batente da porta também servem de apoio."],"remada-invertida-alta":[["inverted-row-start","inverted-row-peak"]]};
+window.MT_EXI = {"supino-reto-com-barra":[["bench-press-start","bench-press-peak"]],"supino-inclinado-com-barra":[["incline-bench-press-start","incline-bench-press-peak"]],"supino-na-maquina-hammer":[["chest-press-machine-start","chest-press-machine-peak"],"Comece com os pegadores perto do peito, mais atrás que no desenho."],"crucifixo-no-voador-peck-deck":[["pec-deck-start","pec-deck-peak"]],"crossover-no-cabo-alto":[["cable-fly-start","cable-fly-peak"]],"supino-reto-com-halteres":[["db-bench-press-start","db-bench-press-peak"]],"supino-inclinado-com-halteres":[["incline-db-press-start","incline-db-press-peak"]],"crucifixo-com-halteres":[["db-fly-start","db-fly-peak"]],"flexao-de-braco":[["push-up-start","push-up-peak"]],"flexao-inclinada-pes-elevados":[["decline-push-up-start","decline-push-up-peak"]],"flexao-com-maos-elevadas":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"flexao-arqueiro":[["archer-push-ups-start","archer-push-ups-peak"]],"puxada-frontal-no-pulley":[["lat-pulldown-start","lat-pulldown-peak"]],"puxada-com-triangulo":[["v-bar-lat-pulldown-start","v-bar-lat-pulldown-peak"]],"remada-baixa-no-cabo":[["seated-cable-row-start","seated-cable-row-peak"]],"remada-cavalinho-t-bar":[["t-bar-row-start","t-bar-row-peak"]],"remada-na-maquina-hammer":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"puxada-aberta-pulldown":[["lat-pulldown-start","lat-pulldown-peak"]],"barra-fixa-pegada-neutra":[["neutral-grip-pull-ups-start","neutral-grip-pull-ups-peak"]],"pullover-na-polia":[["straight-arm-pulldown-start","straight-arm-pulldown-peak"]],"levantamento-terra":[["deadlift-start","deadlift-peak"]],"remada-curvada-com-barra":[["barbell-row-start","barbell-row-peak"]],"remada-unilateral-com-haltere":[["single-arm-db-row-start","single-arm-db-row-peak"]],"barra-fixa":[["pull-up-start","pull-up-peak"]],"remada-invertida-mesa-barra-baixa":[["inverted-row-start","inverted-row-peak"],"Faça com a barra mais baixa que a do desenho: o corpo fica quase deitado."],"superman":[["superman-start","superman-peak"]],"desenvolvimento-com-barra":[["ohp-start","ohp-peak"]],"desenvolvimento-na-maquina":[["machine-shoulder-press-start","machine-shoulder-press-peak"]],"elevacao-lateral-na-polia":[["cable-lateral-raise-start","cable-lateral-raise-peak"]],"elevacao-lateral-na-maquina":[["plate-loaded-lateral-raise-start","plate-loaded-lateral-raise-peak"]],"face-pull-no-cabo":[["face-pull-start","face-pull-peak"]],"desenvolvimento-com-halteres":[["seated-db-press-start","seated-db-press-peak"]],"desenvolvimento-arnold":[["arnold-press-start","arnold-press-peak"]],"elevacao-lateral-com-halteres":[["lateral-raise-start","lateral-raise-peak"]],"elevacao-posterior-curvado":[["dumbbell-reverse-fly-start","dumbbell-reverse-fly-peak"]],"pike-push-up":[["pike-push-ups-start","pike-push-ups-peak"]],"rosca-direta-com-barra":[["barbell-curl-start","barbell-curl-peak"]],"rosca-scott-no-banco":[["preacher-curl-start","preacher-curl-peak"]],"rosca-no-cabo":[["cable-curl-start","cable-curl-peak"]],"rosca-scott-na-maquina":[["machine-preacher-curl-start","machine-preacher-curl-peak"]],"rosca-spider-banco-inclinado":[["spider-curl-start","spider-curl-peak"]],"rosca-alternada-com-halteres":[["bicep-curl-start","bicep-curl-peak"],"Alterne: um braço de cada vez."],"rosca-martelo-com-halteres":[["hammer-curl-start","hammer-curl-peak"]],"rosca-concentrada":[["concentration-curl-start","concentration-curl-peak"]],"chin-up-barra-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"triceps-na-polia-com-barra":[["v-bar-tricep-pushdown-start","v-bar-tricep-pushdown-peak"],"A imagem mostra a barra em V. Com a barra reta o movimento é o mesmo."],"triceps-corda-no-cabo":[["tricep-pushdown-start","tricep-pushdown-peak"]],"triceps-testa-barra-ez":[["ez-bar-lying-tricep-extension-start","ez-bar-lying-tricep-extension-peak"]],"triceps-na-maquina-mergulho":[["seated-dip-machine-start","seated-dip-machine-peak"]],"supino-pegada-fechada":[["close-grip-bench-press-start","close-grip-bench-press-peak"]],"extensao-de-triceps-acima-da-cabeca-polia":[["cable-overhead-tricep-extension-start","cable-overhead-tricep-extension-peak"]],"triceps-frances-com-halteres":[["seated-dumbbell-tricep-extension-start","seated-dumbbell-tricep-extension-peak"]],"triceps-coice-com-haltere":[["tricep-kickback-start","tricep-kickback-peak"]],"mergulho-no-banco":[["bench-dips-start","bench-dips-peak"]],"mergulho-nas-paralelas":[["dips-start","dips-peak"]],"agachamento-livre-com-barra":[["squat-start","squat-peak"]],"agachamento-no-smith":[["smith-machine-squat-start","smith-machine-squat-peak"]],"leg-press-45":[["leg-press-start","leg-press-peak"]],"hack-machine":[["hack-squat-start","hack-squat-peak"]],"cadeira-extensora":[["leg-extension-start","leg-extension-peak"]],"mesa-flexora":[["leg-curl-start","leg-curl-peak"]],"cadeira-adutora":[["hip-adduction-start","hip-adduction-peak"]],"cadeira-abdutora":[["hip-abduction-start","hip-abduction-peak"]],"cadeira-flexora-sentada":[["seated-leg-curl-start","seated-leg-curl-peak"]],"agachamento-bulgaro-no-smith":[["smith-machine-bulgarian-split-start","smith-machine-bulgarian-split-peak"]],"nordic-curl":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"]],"agachamento-bulgaro":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"afundo-com-halteres":[["db-lunge-start","db-lunge-peak"]],"stiff-com-halteres":[["dumbbell-romanian-deadlift-start","dumbbell-romanian-deadlift-peak"]],"agachamento-goblet":[["db-goblet-squat-start","db-goblet-squat-peak"]],"agachamento-livre-peso-corporal":[["bodyweight-squat-start","bodyweight-squat-peak"]],"afundo-alternado":[["lunge-start","lunge-peak"]],"agachamento-sumo":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso nas mãos."],"step-up-no-banco":[["step-ups-start","step-ups-peak"],"Termine em pé em cima do banco."],"stiff-unilateral-peso-corporal":[["single-leg-rdl-hold-main"],"Posição de baixo. Depois volte a ficar em pé."],"cadeira-contra-parede-isometrico":[["wall-sit-main"]],"agachamento-jump":[["jump-squat-start","jump-squat-peak"]],"elevacao-pelvica-hip-thrust":[["hip-thrust-start","hip-thrust-peak"]],"coice-na-polia-gluteo-no-cabo":[["cable-kickback-start","cable-kickback-peak"]],"ponte-de-gluteo":[["glute-bridge-start","glute-bridge-peak"]],"ponte-com-uma-perna":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"coice-de-cachorro-4-apoios":[["glute-kickback-start","glute-kickback-peak"]],"concha-clam-shell":[["clamshells-start","clamshells-peak"]],"abducao-lateral-de-perna":[["side-lying-hip-abduction-start","side-lying-hip-abduction-peak"]],"panturrilha-em-pe-na-maquina":[["machine-calf-raise-start","machine-calf-raise-peak"]],"panturrilha-sentada":[["seated-calf-raise-start","seated-calf-raise-peak"]],"panturrilha-donkey":[["donkey-calf-raise-start","donkey-calf-raise-peak"],"Versão com as mãos no chão. Com apoio ou máquina o movimento é o mesmo."],"panturrilha-em-pe-peso-corporal":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"panturrilha-unilateral-em-degrau":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"encolhimento-com-barra":[["shrug-start","shrug-peak"]],"encolhimento-com-halteres":[["db-shrug-start","db-shrug-peak"]],"prancha-plank":[["plank-main"]],"prancha-lateral":[["side-plank-main"],"O desenho mostra o apoio na mão, que é mais difícil. Faça com o antebraço no chão."],"abdominal-crunch":[["crunches-start","crunches-peak"]],"abdominal-bicicleta":[["bicycle-crunch-start","bicycle-crunch-peak"]],"elevacao-de-pernas":[["lying-leg-raise-start","lying-leg-raise-peak"]],"russian-twist":[["russian-twist-start","russian-twist-peak"]],"dead-bug":[["dead-bug-start","dead-bug-peak"]],"pallof-press-anti-rotacao":[["cable-pallof-press-start"],"Posição inicial. Daqui, empurre o pegador para a frente até esticar os braços, sem girar o tronco."],"hollow-hold":[["hollow-body-hold-main"]],"farmer-walk-caminhada-carregada":[["dumbbell-farmers-walk-main"]],"mountain-climber":[["mountain-climbers-start","mountain-climbers-peak"]],"flexao-na-parede":[["wall-push-ups-start","wall-push-ups-peak"],"A parede não aparece no desenho: as mãos ficam apoiadas nela."],"flexao-com-joelhos":[["knee-push-ups-start","knee-push-ups-peak"]],"flexao-fechada":[["close-grip-push-ups-start","close-grip-push-ups-peak"]],"dips-nas-argolas":[["ring-dips-start","ring-dips-peak"],"Desça até os cotovelos chegarem perto de 90°."],"pendurar-na-barra":[["dead-hang-main"]],"retracao-escapular-na-barra":[["scapular-pull-ups-start","scapular-pull-ups-peak"]],"barra-negativa":[["negative-pull-ups-start","negative-pull-ups-peak"]],"barra-com-elastico":[["band-assisted-pull-ups-start","band-assisted-pull-ups-peak"]],"barra-arqueiro":[["archer-pull-ups-start","archer-pull-ups-peak"]],"remada-com-elastico":[["banded-standing-row-start","banded-standing-row-peak"]],"afundo-estatico":[["split-squat-start","split-squat-peak"]],"agachamento-unilateral-no-banco":[["single-leg-box-squat-start","single-leg-box-squat-peak"]],"pistol-squat":[["pistol-squat-start","pistol-squat-peak"]],"shrimp-squat":[["shrimp-squat-start","shrimp-squat-peak"]],"elevacao-pelvica-unilateral-com-ombros-no-banco":[["single-leg-hip-thrust-start","single-leg-hip-thrust-peak"]],"dragon-flag":[["dragon-flag-start","dragon-flag-peak"]],"hanging-knee-raises":[["hanging-knee-raise-start","hanging-knee-raise-peak"]],"hanging-leg-raises":[["hanging-leg-raise-start","hanging-l-sit-main"]],"toes-to-bar":[["hanging-pike-start","hanging-pike-peak"]],"l-sit":[["l-sit-main"]],"handstand-livre":[["handstand-hold-main"]],"muscle-up":[["muscle-ups-start","muscle-ups-peak"]],"front-lever":[["front-lever-main"]],"back-lever":[["back-lever-main"]],"planche-lean":[["planche-lean-floor-main"]],"human-flag":[["human-flag-main"]],"remada-articulada-sentada":[["chest-supported-machine-row-start","chest-supported-machine-row-peak"]],"elevacao-lateral-com-garrafas":[["lateral-raise-start","lateral-raise-peak"],"Use as garrafas no lugar dos halteres."],"elevacao-frontal-com-garrafas":[["dumbbell-front-raise-start","dumbbell-front-raise-peak"],"Use as garrafas no lugar dos halteres."],"rosca-martelo-com-garrafas":[["hammer-curl-start","hammer-curl-peak"],"Use as garrafas no lugar dos halteres."],"triceps-testa-com-garrafa":[["db-skull-crusher-start","db-skull-crusher-peak"],"Use a garrafa no lugar dos halteres. Pode ser deitado no chão."],"flexao-fechada-diamante":[["diamond-push-ups-start","diamond-push-ups-peak"]],"agachamento-sumo-com-pausa":[["db-sumo-squat-start","db-sumo-squat-peak"],"Com ou sem peso. Pare embaixo antes de subir."],"cadeira-abdutora-foco-gluteo":[["hip-abduction-start","hip-abduction-peak"]],"flexao-inclinada":[["incline-push-ups-start","incline-push-ups-peak"]],"flexao-tradicional":[["push-up-start","push-up-peak"]],"flexao-declinada":[["decline-push-up-start","decline-push-up-peak"]],"dips-negativo-nas-paralelas":[["dips-start","dips-peak"],"Só a descida, bem lenta. Suba com a ajuda dos pés."],"dips-nas-paralelas":[["dips-start","dips-peak"]],"handstand-push-up-livre":[["handstand-push-ups-start","handstand-push-ups-peak"],"A imagem usa barras de apoio. No chão o movimento é o mesmo."],"barra-fixa-pronada":[["pull-up-start","pull-up-peak"]],"chin-up-pegada-supinada":[["chin-ups-start","chin-ups-peak"],"Palmas das mãos viradas para você."],"australian-pull-up-remada-invertida":[["inverted-row-start","inverted-row-peak"],"Faça com a barra na altura da cintura, mais baixa que a do desenho."],"agachamento-livre":[["bodyweight-squat-start","bodyweight-squat-peak"]],"agachamento-pausado":[["bodyweight-squat-start","bodyweight-squat-peak"],"Pare embaixo antes de subir."],"agachamento-com-salto":[["jump-squat-start","jump-squat-peak"]],"avanco-alternado":[["lunge-start","lunge-peak"]],"bulgarian-split-squat":[["bulgarian-split-squat-start","bulgarian-split-squat-peak"],"Com ou sem halteres."],"ponte-de-gluteos":[["glute-bridge-start","glute-bridge-peak"]],"elevacao-pelvica-unilateral":[["single-leg-glute-bridge-start","single-leg-glute-bridge-peak"]],"nordic-curl-negativo":[["nordic-hamstring-curl-start","nordic-hamstring-curl-peak"],"Só a descida, bem lenta. Volte com a ajuda das mãos."],"elevacao-de-panturrilha":[["bodyweight-calf-raise-start","bodyweight-calf-raise-peak"]],"elevacao-de-panturrilha-unilateral":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"]],"panturrilha-unilateral-no-degrau-com-pausa":[["single-leg-calf-raise-start","single-leg-calf-raise-peak"],"No degrau, o calcanhar desce abaixo do apoio."],"prancha":[["plank-main"]],"hollow-body-hold":[["hollow-body-hold-main"]],"dragon-flag-negativo":[["dragon-flag-peak","dragon-flag-start"],"Só a descida, bem lenta."],"arch-hold-superman":[["superman-peak"]],"elevacao-de-pernas-deitado":[["lying-leg-raise-start","lying-leg-raise-peak"]],"pullover-com-halter":[["db-pullover-start","db-pullover-peak"]],"pistol-squat-assistido":[["trx-pistol-squat-start","trx-pistol-squat-peak"],"No desenho, com fitas. Uma barra ou o batente da porta também servem de apoio."],"remada-invertida-alta":[["inverted-row-start","inverted-row-peak"]],"crossover-no-cabo-baixo":[["low-cable-crossover-start","low-cable-crossover-peak"]],"supino-na-maquina-inclinado":[["incline-machine-press-start","incline-machine-press-peak"]],"elevacao-y-halteres-leves":[["dumbbell-y-raise-start","dumbbell-y-raise-peak"]],"leg-press-horizontal":[["horizontal-leg-press-start","horizontal-leg-press-peak"]]};
 // RC 36.17 — medalhas novas (metal, esmalte e relevo) e imagens dos exercícios.
 // As imagens ficam em medalhas/ e exercicios/ e são geradas por fonte/arte/. Nada muda nos critérios das conquistas.
 (function(){
@@ -61103,7 +61138,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   function aplica(){
     if(!ligado() || trocando) return; try{ const s = typeof temporadaAtual === 'function' && temporadaAtual(); if(s && currentTheme() === s) return; }catch(e){}   // Natal e Ano Novo: o tema da temporada fica até o fim dela
     const t = daHora(); if(document.documentElement.getAttribute('data-theme') === t && currentTheme() === t) return;
-    trocando = true; try{ setTheme(t); }catch(e){ console.log('tema automático:', e); } finally { trocando = false; }
+    trocando = true; window.__mtTemaHora = true; try{ setTheme(t); }catch(e){ console.log('tema automático:', e); } finally { trocando = false; window.__mtTemaHora = false; }
   }
   window.mt3623TemaAuto = { ligado, daHora, aplica };
   const escolhe = window.mt354EscolherTema;
@@ -61688,12 +61723,14 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const e = E.epoca; if(!e || e === 'natal' || e === 'anonovo' || R.hasAttribute('data-foco')) return '';
     const base = pc ? 893 : P.ch - 26, luz = m === 'noite' ? 'filter:brightness(.42) saturate(.75) hue-rotate(8deg);' : m === 'tarde' ? 'filter:brightness(.82) sepia(.28) saturate(1.15);' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.8) brightness(.92);' : '';
     const poe = (n, x, w, pr, y, extra) => `<i class="vl-img" style="${cx(x, (y || base) - w*pr, w, w*pr)}background-image:url('${img('ep-' + n)}');${extra === undefined ? luz : extra}"></i>`;
+    // RC 36.37: nada da temporada passa por cima do piso. No descanso o deque vai de 170 a 812; na academia e na calistenia o piso ocupa a largura toda: só o que está no ar
+    const dq = !pc && v === 'd', piso = !pc && (v === 'm' || v === 'cal');
     let o = ''; const pe = P.a && P.a[0] === 'ipe' ? P.a[3] : null;
-    if(e === 'verao' && !E.chuva) o = pc ? poe('praia', 560, 300, 1) : poe('praia', v === 'c' || v === 'cic' ? 720 : -36, 270, 1);
-    if(e === 'pascoa') o = pc ? poe('lirios', 560, 300, .833) : poe('lirios', -34, 290, .833) + poe('lirios', 830, 190, .833, base + 6, luz + 'transform:scaleX(-1);');
-    if(e === 'primavera') o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -60, 360, .457) + poe('flores', 740, 310, .457, base + 6, luz + 'transform:scaleX(-1);');
-    if(e === 'outono' || e === 'ipe'){ const n = e === 'ipe' ? 'ipes' : 'folhas'; o = pc ? poe(n, 372, 336, .413, 912) : pe ? poe(n, pe[0] - 190, 400, .413, pe[1] + 96) : poe(n, v === 'c' || v === 'cic' ? 670 : -70, 390, .413, base + 24); }
-    if(e === 'junina' && !E.chuva && v !== 'd') o = (m === 'dia' ? '' : `<i class="vl-pul vl-br2" style="${pc ? cx(560, 640, 340, 340) : cx(v === 'c' || v === 'cic' ? 700 : -80, base - 290, 340, 340)}"></i>`) + (pc ? poe('fogueira', 620, 230, 1.11, 0, '') : poe('fogueira', v === 'c' || v === 'cic' ? 760 : -12, 205, 1.11, 0, ''));
+    if(e === 'verao' && !E.chuva && !piso) o = pc ? poe('praia', 560, 300, 1) : dq ? poe('praia', -62, 222, 1) : poe('praia', v === 'c' || v === 'cic' ? 720 : -36, 270, 1);
+    if(e === 'pascoa' && !piso) o = pc ? poe('lirios', 560, 300, .833) : dq ? poe('lirios', -58, 216, .833) + poe('lirios', 826, 190, .833, base + 6, luz + 'transform:scaleX(-1);') : poe('lirios', -58, 216, .833) + poe('lirios', 830, 190, .833, base + 6, luz + 'transform:scaleX(-1);');
+    if(e === 'primavera' && !piso) o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : dq ? poe('flores', -92, 250, .457) + poe('flores', 824, 250, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -92, 250, .457) + poe('flores', 740, 310, .457, base + 6, luz + 'transform:scaleX(-1);');
+    if((e === 'outono' || e === 'ipe') && !piso){ const n = e === 'ipe' ? 'ipes' : 'folhas'; o = pc ? poe(n, 372, 336, .413, 912) : dq ? poe(n, -92, 250, .413, base + 24) : pe ? poe(n, pe[0] - 190, 400, .413, pe[1] + 96) : poe(n, v === 'c' || v === 'cic' ? 670 : -92, v === 'c' || v === 'cic' ? 390 : 250, .413, base + 24); }
+    if(e === 'junina' && !E.chuva && v !== 'd' && !piso) o = (m === 'dia' ? '' : `<i class="vl-pul vl-br2" style="${pc ? cx(560, 640, 340, 340) : cx(v === 'c' || v === 'cic' ? 700 : -80, base - 290, 340, 340)}"></i>`) + (pc ? poe('fogueira', 620, 230, 1.11, 0, '') : poe('fogueira', v === 'c' || v === 'cic' ? 760 : -12, 205, 1.11, 0, ''));
     if(e === 'carnaval') o = `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 168) : v === 'm' ? cx(0, 556, 1000, 175) : cx(0, 470, 1000, 175)}background-image:url('${img('ep-serpentina')}');${luz}"></i>`;
     if(AR[e] && !lv && !E.chuva) for(let i = 0; i < 6; i++) o += `<i class="vl-pet" style="${pc ? cx(500 + i*250, 330 + i*47 % 120, 12, 9) : cx(60 + i*150, 420 + i*61 % 200, 13, 9)}background:${AR[e][i % 3]};${m === 'noite' ? 'opacity:.5;' : ''}animation-delay:${(-i*2.3 % 9.3).toFixed(1)}s"></i>`;
     return o; }
@@ -61712,7 +61749,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const ag = P.ag; o += `<div class="vl-ag${on('agua')}" style="${cx(ag[0] - 9, ag[1], 18, 148)}opacity:${noite ? .28 : .6}"><i style="background-image:url('${img('agua')}')"></i></div>`;
     if(seco && !foco){ const L = P.lago, q = lv ? 0 : pc ? 6 : 4; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa') o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
-    if(P.a) o += `<i class="vl-a1${on('arvore')}" style="${galho(P.a, m, 'a1')}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2')}"></i>`;
+    if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1')}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2')}"></i>`;
     o += `<i class="vl-frente" style="${peca(P.f, m, P.un)}"></i>`;
     if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 470, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
@@ -63289,8 +63326,12 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
     ['chin-up-barra-pegada-supinada','chin-up-pegada-supinada'], ['remada-invertida-mesa-barra-baixa','australian-pull-up-remada-invertida'],
     ['mergulho-nas-paralelas','dips-nas-paralelas'], ['agachamento-livre-peso-corporal','agachamento-livre'], ['agachamento-jump','agachamento-com-salto'],
     ['afundo-alternado','avanco-alternado'], ['ponte-de-gluteo','ponte-de-gluteos'], ['ponte-com-uma-perna','elevacao-pelvica-unilateral'],
-    ['panturrilha-em-pe-peso-corporal','elevacao-de-panturrilha'], ['elevacao-de-pernas','elevacao-de-pernas-deitado']
+    ['panturrilha-em-pe-peso-corporal','elevacao-de-panturrilha'], ['elevacao-de-pernas','elevacao-de-pernas-deitado'],
+    ['prancha-plank','prancha'], ['hollow-hold','hollow-body-hold']   // RC 36.37
   ];
+  // RC 36.37: exercício de segurar da calistenia (prancha, L-sit, front lever...) é medido em segundos também fora do plano; antes aparecia "30 reps"
+  const iso0 = window.exBankIsIso;
+  if(typeof iso0 === 'function') window.exBankIsIso = function(id){ return iso0.apply(this, arguments) || !!(typeof CALI_EX !== 'undefined' && CALI_EX[id] && CALI_EX[id].unit === 't'); };
   const PAR = {}; PARES.forEach(([a, b]) => { PAR[a] = b; PAR[b] = a; }); window.MT_EX_PARES = PAR;
   const vale = s => s && ((+s.reps || 0) > 0 || (+s.peso || 0) > 0);
   const ultimo = id => { const L = (state.progress || {})[id] || []; for(let i = L.length - 1; i >= 0; i--) if(L[i] && (L[i].sets || []).some(vale)) return L[i]; return null; };
