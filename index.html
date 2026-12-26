@@ -48,15 +48,14 @@
     if(m) m.setAttribute('content', cores[t]);
   })();
 </script>
+<script src="./mock-firebase.js"></script>
+<script src="./regras-social.js"></script>
 <title>MetaTreino — Treinos inteligentes</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="preload" href="./letras/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
 /* RC 36.15: uma letra só (Archivo, licença OFL em letras/), guardada no próprio app: funciona sem internet e não consulta o Google.
    "Outfit" e "JetBrains Mono" são os nomes que o código antigo usa; apontam para a mesma letra. */
@@ -3695,6 +3694,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
 
 <!-- ========== HOME (HOJE) ========== -->
 <div id="scr-runlog" class="screen">
+  <div class="wrap">
   <div id="runlog-toggle-wrap"></div>
   <div style="text-align:center;margin-top:14px">
     <div style="font-size:52px">🏃</div>
@@ -3712,6 +3712,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
     <button class="btn btn-outline btn-block" style="border-color:rgba(var(--primary-rgb),.4)" onclick="openActivityLog()">➕ Registrar atividade</button>
   </div>
   <button class="btn btn-ghost btn-block" style="margin-top:14px;color:var(--text-dim)" onclick="switchModule('lift')">← Voltar para Musculação</button>
+  </div>
 </div>
 <div id="scr-home" class="screen">
   <div class="wrap">
@@ -4099,7 +4100,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.34</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.35</span>
     </div>
   </div>
 </div>
@@ -4197,7 +4198,8 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.36.34"></script>
+<script src="./app.js?v=2027-rc.36.35"></script>
+<script>window.__orig={}; for(const k of Object.getOwnPropertyNames(window)){ try{ if(typeof window[k]==="function") __orig[k]=window[k]; }catch(e){} }</script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4215,7 +4217,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
 })();
 </script>
-<script src="./app-plus.js?v=2027-rc.36.34"></script>
+<script src="./app-plus.js?v=2027-rc.36.35"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
@@ -4266,5 +4268,7 @@ window.mtCheckUpdate = async function(){
   } catch(e) {}
 };
 </script>
+<script src="./semente.js"></script>
+<script src="./cenarios.js"></script>
 </body>
 </html>
