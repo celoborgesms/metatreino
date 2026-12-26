@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.42 =====
-const APP_VERSION = '2027-rc.36.42';
+// ===== MetaTreino 2027 RC 36.46 =====
+const APP_VERSION = '2027-rc.36.46';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -841,7 +841,7 @@ function doEmailAuth(){
       const box=document.getElementById('auth-err');
       if(box) box.innerHTML = `<div class="note note-warn" style="margin-top:10px">
         <div class="note-title">⚠️ Conta sem e-mail</div>
-        <div class="note-line">Você está criando a conta como <b>usuário</b>, sem e-mail. Se esquecer a senha, <b>não há como recuperá-la</b> — nem por você, nem pelo treinador. A conta teria que ser recriada do zero.</div>
+        <div class="note-line">Você está criando a conta como <b>usuário</b>, sem e-mail. Se esquecer a senha, <b>não há como recuperá-la</b> — nem por você, nem pelo suporte. A conta teria que ser recriada do zero.</div>
         <div class="note-line" style="margin-top:6px"><b>Recomendo usar um e-mail real</b> — assim dá para redefinir a senha sozinho quando precisar.</div>
         <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:12px;cursor:pointer">
           <input type="checkbox" id="auth-warn-ok" style="margin-top:2px"> <span>Entendi o risco e quero criar mesmo assim</span>
@@ -899,7 +899,7 @@ function doResetPassword(){
   const el=(id)=>document.getElementById(id);
   const email = normalizaLogin(el('auth-email') && el('auth-email').value);
   if(!email) return authErro('Digite seu e-mail primeiro para eu enviar o link.');
-  if(ehLoginInterno(email)) return authErro('Contas de usuário (sem e-mail) não têm recuperação automática — fale com o treinador para redefinir sua senha.');
+  if(ehLoginInterno(email)) return authErro('Contas de usuário (sem e-mail) não têm recuperação automática — fale com o suporte para redefinir sua senha.');
   fbAuth.sendPasswordResetEmail(email)
     .then(()=>toast('📧 Link de recuperação enviado para o seu e-mail'))
     .catch(e=>authErro(authMsgErro(e && e.code)));
@@ -1798,8 +1798,8 @@ function equipDoExercicio(ex){
   else if(/extensora/.test(n)) eq.add('extensora');
   else if(/flexora/.test(n)) eq.add('flexora');
   else if(/adutora|abdutora/.test(n)) eq.add('adutora');
-  else if(/panturrilha (sentad|no leg|na m[áa]quina)/.test(n)) eq.add('panturrilha');
-  else if(/cabo|polia|pulley|crossover|pulldown|face pull|pallof/.test(n)) eq.add('polia');
+  else if(/panturrilha (sentad|no leg|donkey|(em p[ée] )?na m[áa]quina)/.test(n)) eq.add('panturrilha');   // RC 36.43: Donkey e "em pé na máquina" caíam em "Máquinas"
+  else if(/cabo|polia|pulley|crossover|pulldown|puxada|face pull|pallof/.test(n)) eq.add('polia');          // RC 36.43: "Puxada com Triângulo" também é polia
   else if(/m[áa]quina|hammer|voador|peck deck|articulad|graviton|t-bar|cavalinho/.test(n)) eq.add('maquina');
   else if(/barra fixa|chin-?up|pull-?up|pegada pronada|pegada supinada/.test(n)) eq.add('barrafixa');
   else if(/paralelas/.test(n)) eq.add('paralelas');
@@ -1808,6 +1808,7 @@ function equipDoExercicio(ex){
   else if(/barra w|barra ez/.test(n)) eq.add('barraw');
   else if(/halter|arnold|goblet|concentrada|farmer|posterior curvad/.test(n)) eq.add('halteres');
   else if(/\bbarra\b|terra|hip thrust|pélvica|pelvica/.test(n)) eq.add('barra');
+  if(/supino pegada fechada/.test(n) && !eq.size) eq.add('barra');   // RC 36.43: pedia só o banco
   if(/supino|crucifixo|inclinad|declinad|scott|pregador|hip thrust|p[ée]lvica|b[úu]lgaro|step-?up|banco/.test(n)) eq.add('banco');
   if(/gl[úu]teo|coice/.test(n) && /m[áa]quina|cabo|caneleira/.test(n)) eq.add('gluteo');
   if(!eq.size){
@@ -2837,7 +2838,9 @@ function buildLiftExercises(parts, setup, opts){
       if(nivelVolume==='avancado' && !pequeno && tier==='principal') s = Math.min(5, s + 1);
       // RC32: ajuste de volume ACEITO pelo aluno (± por grupo) e semana leve confirmada
       // (deload/retomada) entram de verdade nas séries — sem aceite, nada muda.
-      s = MT32T.aplicarVolume(s, p, setup);
+      // RC 36.43: a semana leve NÃO entra aqui. O corte pelo teto da sessão vem depois e devolvia as séries (o app dizia
+      // "1 a menos por exercício" e a ficha ficava com o mesmo total). Ela é aplicada no plano pronto (parte rc3632-d).
+      s = MT32T.aplicarVolume(s, p, { ...setup, deloadAte:0, retomadaAte:0 });
       // repetições: core e panturrilha não fazem 4-6 (força); na força, os acessórios ficam em 8-10
       let r = reps;
       if(p==='Core' || p==='Panturrilha') r = LIFT_REPS_PEQUENOS[goal] || '12-15';
@@ -4261,7 +4264,7 @@ function renderRestDay(mod){
       : `<div class="rest-outro">Hoje tem <b>${isLift ? escHtml(wO.name) : 'Treino '+wO.k+' — '+escHtml(wO.name)}</b> na ${nomeO}. <button type="button" class="link-mais" onclick="switchModule('${outro}')">Ver ${nomeO} ›</button></div>`)
     : `<div class="rest-outro">A ${nomeO} também descansa hoje.</div>`;
   const titulo = (om && om.plan) ? `${nomeM}: descanso hoje` : 'Dia de Descanso';
-  return `<div class="rest-card"><div class="rest-emoji">😴</div><div class="rest-title">${titulo}</div><div class="rest-sub">${(om && om.plan && wO && !puladoO) ? 'Só esta modalidade descansa hoje.' : 'Aproveite para recuperar. Você volta amanhã mais forte!'}</div>${linhaOutro}<div class="rest-divider">— ou —</div><div style="font-weight:700">Quer antecipar algum treino?</div><div class="anticipate">${ws.map(w=>`<div class="antic-card" onclick="openSession('${w.k||w.dayIdx}')"><div class="antic-letter">${(w.k||'').charAt(0)||'S'}</div><div class="antic-name">${isLift?'Treino '+w.k:w.name.split(' ')[0]}</div><div class="antic-day">${w.dayName}</div></div>`).join('')}</div>${freeRunBtn}</div>`;
+  return `<div class="rest-card"><div class="rest-emoji">😴</div><div class="rest-title">${titulo}</div><div class="rest-sub">${(om && om.plan && wO && !puladoO) ? 'Só esta modalidade descansa hoje.' : 'Aproveite para recuperar. Você volta amanhã mais forte!'}</div>${linhaOutro}<div class="rest-divider">— ou —</div><div style="font-weight:700">Quer antecipar algum treino?</div><div class="anticipate">${ws.map(w=>`<div class="antic-card" onclick="openSession('${w.k||w.dayIdx}')"><div class="antic-letter">${(w.k||'').charAt(0)||'S'}</div><div class="antic-name">${isLift?'Treino '+w.k:escHtml(String(w.name||'Corrida').split(/ [·—(]/)[0])}</div><div class="antic-day">${w.dayName}</div></div>`).join('')}</div>${freeRunBtn}</div>`;
 }
 
 function renderWeekGrid(mod){
@@ -4544,6 +4547,17 @@ function checkLiftDone(w){
   });
 }
 
+// RC 36.43: grupo do exercício na ficha. Antes era a primeira palavra do detalhe ("Reto abdominal" → "Reto",
+// "Cadeia posterior" → "Cadeia"), e o mesmo grupo aparecia dividido. Agora vale o grupo do exercício; nas pernas, a região.
+// GRUPO_ANTIGO traduz os nomes de antes: a ordem que a pessoa arrumou à mão continua valendo.
+const GRUPO_ANTIGO = { reto:'Core', obliquo:'Core', abdomen:'Core', cadeia:'Costas', dorsai:'Costas', lombar:'Costas', braquial:'Bíceps', antebraco:'Bíceps',
+  posterior:'Posterior de coxa', abdutore:'Glúteos', gluteo:'Glúteos' };
+function grupoAtual(g){ return GRUPO_ANTIGO[String(g||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/s$/,'')] || g; }
+function grupoFicha(ex){
+  const p = String((ex && ex.part) || '').trim();
+  if(p && p !== 'Pernas') return p;
+  return grupoAtual(String((ex && ex.sub) || '').split(/[\s\/]/)[0] || p || 'Principal');
+}
 function toggleBloco(el, chave){
   const b = el.parentNode; b.classList.toggle('open');
   window.__blocosAbertos = window.__blocosAbertos || {}; window.__blocosAbertos[chave] = b.classList.contains('open');
@@ -4556,9 +4570,9 @@ function marcaBlocoAberto(exId){
     const m = state.modules.lift; if(!m || !m.plan) return;
     const w = (m.plan.workouts||[]).find(x=>(x.exercises||[]).some(e=>e.id===exId)); if(!w) return;
     const wk = String(w.k||w.dayIdx); const ex = w.exercises.find(e=>e.id===exId);
-    const g = (ex.sub||'').split(/[\s\/]/)[0] || 'Principal';
+    const g = grupoFicha(ex);
     window.__blocosAbertos = window.__blocosAbertos || {};
-    const grupos = [...new Set(w.exercises.map(e=>(e.sub||'').split(/[\s\/]/)[0] || 'Principal'))];
+    const grupos = [...new Set(w.exercises.map(grupoFicha))];
     grupos.forEach(x=>{ const k = wk+'|'+x; if(x===g) window.__blocosAbertos[k] = true; else if(window.__blocosAbertos[k]===undefined) window.__blocosAbertos[k] = false; });
   }catch(e){}
 }
@@ -4568,7 +4582,7 @@ function renderLiftBlocksBase(w){
   const groups = {}, rotulo = {};
   const chaveGrupo = g => g.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/s$/,'');
   w.exercises.forEach(ex=>{
-    const g0 = (ex.sub||'').split(/[\s\/]/)[0] || 'Principal';
+    const g0 = grupoFicha(ex);
     const k = chaveGrupo(g0);
     if(!rotulo[k] || (g0.length > rotulo[k].length && /s$/.test(g0))) rotulo[k] = g0;
     (groups[k] = groups[k]||[]).push(ex);
@@ -10768,7 +10782,7 @@ function renderContactButtons(){
 }
 function openContactAdmin(){
   $('modal-inner').innerHTML = `
-    <h3>📞 Contato do treinador</h3>
+    <h3>📞 Contato do suporte</h3>
     <p style="color:var(--text-dim);font-size:13px">Aparece na tela de login, para contas suspensas e no botão "Contratar" dos avisos Premium.</p>
     <div class="field" style="margin-top:12px"><label>WhatsApp (com DDI e DDD)</label>
       <input class="input mono" id="ct-wa" placeholder="5566999999999" value="${(coachContact.whatsapp||'').replace(/"/g,'&quot;')}"></div>
