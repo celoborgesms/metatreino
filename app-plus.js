@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.35 — app-plus.js
+// MetaTreino 2027 RC 36.36 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.35' };
+const MTP = { versao: '2027-rc.36.36' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -17312,7 +17312,9 @@ function mmMusculosDe(ex){
   P.forEach(x=>{ S.delete(x); E.delete(x); }); S.forEach(x=>E.delete(x));
   return { prim:[...P], sec:[...S], est:[...E] };
 }
-function _mmExDoBanco(id){ try{ for(const c of EX_BANK){ const it = c.items.find(x=>slug(x.name) === id); if(it) return Object.assign({ part:c.name, id }, it); } }catch(e){} return null; }
+function _mmExDoBanco(id){ try{ for(const c of EX_BANK){ const it = c.items.find(x=>slug(x.name) === id); if(it) return Object.assign({ part:c.name, id }, it); }
+  // RC 36.36: calistenia também conta no mapa e na recuperação (antes só os exercícios da lista de musculação eram achados)
+  const k = CALI_EX[id]; if(k) return { id, name:k.nome, part:k.grupo, sub:k.mus, cali:true }; }catch(e){} return null; }
 function _mmExPorNome(nome){ try{ const a = exPorNome(nome); if(a) return Object.assign({ part:a.grupo }, a.ex); }catch(e){} return null; }
 // séries dos últimos 7 dias por músculo (principal = 1; secundário = 0,5; estabilizador não conta)
 function mmSeriesSemana(){
@@ -20245,7 +20247,7 @@ function _pdfPapeisSemana(ws){
     if(tipo === 'musculacao'){
       try{ const ws = (state.modules.lift && state.modules.lift.plan && state.modules.lift.plan.workouts) || [];
         const S = _pdfPapeisSemana(ws); a.semana = S;
-        if(Object.keys(S.papeis).length) a.corpo = await _svgPng(_pdfCorpoSVG(S.papeis, a.C), 784, 880, 1);
+        if(Object.keys(S.papeis).length) a.corpo = await _svgPng((window.mtPdfCorpo && await mtPdfCorpo(S.papeis, a.C)) || _pdfCorpoSVG(S.papeis, a.C), 784, 880, 1);
       }catch(e){ console.log('mapa do PDF:', e); }
     }
     return a;
@@ -60745,7 +60747,7 @@ html[data-theme="ardosia"] .mt3619-oi{background-image:url('./cena/vale-faixa-ta
 #scr-auth.active{position:relative;min-height:100dvh}
 .ent-cena{position:absolute;inset:0 0 auto;height:392px;overflow:hidden;z-index:0;background:#182441}
 .ent-cena i{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,34,.5),rgba(8,20,34,.12) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-noite.webp') 50% 72%/cover no-repeat}
-html[data-theme="areia"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,40,66,.5),rgba(8,40,66,.1) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-dia.webp')}html[data-theme="ardosia"] .ent-cena i{background-image:linear-gradient(180deg,rgba(40,24,14,.5),rgba(40,24,14,.1) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-tarde.webp')}html[data-theme="natal"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,20,34,.5),rgba(8,20,34,.12) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-natal.webp')}
+html[data-theme="areia"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,40,66,.5),rgba(8,40,66,.1) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-dia.webp')}html[data-theme="ardosia"] .ent-cena i{background-image:linear-gradient(180deg,rgba(40,24,14,.5),rgba(40,24,14,.1) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-tarde.webp')}html[data-theme="natal"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,20,34,.5),rgba(8,20,34,.12) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-natal.webp')}html[data-theme="anonovo"] .ent-cena i{background-image:linear-gradient(180deg,rgba(8,14,40,.5),rgba(8,14,40,.12) 58%,transparent 76%,var(--bg) 100%),url('./cena/vale-cartao-ano.webp')}
 html[data-foco] .ent-cena i{filter:grayscale(.88) brightness(.7)}
 body:has(#scr-auth.active) #mt-cena{display:none!important}
 #scr-auth .auth-wrap{position:relative;z-index:1;justify-content:flex-start;padding-top:calc(44px + env(safe-area-inset-top,0px))}
@@ -61845,7 +61847,7 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 #mt-cena.anda .vl-pet{animation:vl-pet 9.3s linear infinite;will-change:transform,opacity}#mt-cena.anda .vl-brasa{animation:vl-brasa 4.4s linear infinite}
 #mt-cena.anda .vl-cai{animation:vl-cai var(--d) linear infinite;will-change:transform}#mt-cena.anda .vl-gota{animation:vl-gota var(--d) linear infinite;will-change:transform}
 #mt-cena.anda .vl-raio{animation:vl-raio 9s linear infinite}
-#mt-cena.leve .vl-bruma,#mt-cena .vl-fixo,#mt-cena .vl-fixo *{animation:none!important;will-change:auto!important}
+#mt-cena.leve .vl-bruma,#mt-cena.leve .vl-lzA,#mt-cena.leve .vl-lzB,#mt-cena .vl-fixo,#mt-cena .vl-fixo *{animation:none!important;will-change:auto!important}
 /* o topo do Início sobre a paisagem */
 ${V}.com-cena #scr-home .greet{min-height:var(--vg,330px)!important}
 ${V}.com-cena #scr-home .greet h1{font-stretch:78%;text-shadow:0 1px 12px rgba(4,14,26,.6)}
@@ -63097,7 +63099,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
 })();
 // =====================================================================
 // RC 36.34 — CORPO NOVO (masculino e feminino, frente e costas) no Mapa muscular, na Recuperação e na ficha do exercício.
-//  • Ilustração anatômica em ./cena/corpo-*.webp, sem rosto e num tom só (cabelo e pescoço são os da ilustração); por cima, um contorno por músculo (.mm-m[data-m]), os MESMOS nomes de antes.
+//  • Ilustração anatômica em ./cena/corpo-*.webp, num tom neutro só (rosto, cabelo e pescoço são os da ilustração); por cima, um contorno por músculo (.mm-m[data-m]), os MESMOS nomes de antes.
 //    Quem pinta e quem toca continua sendo o código de cada tela: nada muda em músculos do exercício, volume, recuperação ou histórico.
 //  • ./cena/tinta-*.webp diz onde a cor pega: tendões, ossos e pescoço ficam da cor deles (RC 36.35).
 //  • Contornos gerados por fonte/arte/corpo (medida 576 × 1232). O PDF continua com o desenho em linhas, porque não carrega arquivo de fora.
@@ -63271,6 +63273,52 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
 .mt359-corpo.fc-dois{display:grid!important;grid-template-columns:1fr 1fr;gap:0;max-width:340px;margin:8px auto}.fc-dois figure{margin:0;text-align:center}.fc-dois .mm-svg{height:auto!important;width:100%!important;max-height:none!important}.fc-dois figcaption,.fc-reg figcaption{font-size:12.5px;color:var(--text-dim);line-height:1.35}
 .fc-reg{margin:0 0 14px;text-align:center}.fc-reg img{width:100%;max-width:340px;height:auto;aspect-ratio:1;border-radius:16px;display:block;margin:0 auto 6px;background:#eef1f8}`;
   document.head.appendChild(s);
+})();
+// =====================================================================
+// RC 36.36 — pendências de outras versões
+//  • "Última:" vazio: o registro mais recente às vezes não tem série nenhuma. Agora vale o último que TEM séries.
+//  • O mesmo movimento com dois códigos (musculação e calistenia): quem só registrou por um nome vê a
+//    última vez também no outro. É só leitura: nada é juntado, movido ou apagado no histórico.
+//  • PDF do treino com o corpo novo (o desenho antigo fica de reserva se a imagem não carregar).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const PARES = [
+    ['flexao-de-braco','flexao-tradicional'], ['flexao-inclinada-pes-elevados','flexao-declinada'], ['flexao-com-maos-elevadas','flexao-inclinada'],
+    ['flexao-fechada-diamante','flexao-diamante'], ['flexao-pike-elevada','pike-push-up-com-pes-elevados'], ['barra-fixa','barra-fixa-pronada'],
+    ['chin-up-barra-pegada-supinada','chin-up-pegada-supinada'], ['remada-invertida-mesa-barra-baixa','australian-pull-up-remada-invertida'],
+    ['mergulho-nas-paralelas','dips-nas-paralelas'], ['agachamento-livre-peso-corporal','agachamento-livre'], ['agachamento-jump','agachamento-com-salto'],
+    ['afundo-alternado','avanco-alternado'], ['ponte-de-gluteo','ponte-de-gluteos'], ['ponte-com-uma-perna','elevacao-pelvica-unilateral'],
+    ['panturrilha-em-pe-peso-corporal','elevacao-de-panturrilha'], ['elevacao-de-pernas','elevacao-de-pernas-deitado']
+  ];
+  const PAR = {}; PARES.forEach(([a, b]) => { PAR[a] = b; PAR[b] = a; }); window.MT_EX_PARES = PAR;
+  const vale = s => s && ((+s.reps || 0) > 0 || (+s.peso || 0) > 0);
+  const ultimo = id => { const L = (state.progress || {})[id] || []; for(let i = L.length - 1; i >= 0; i--) if(L[i] && (L[i].sets || []).some(vale)) return L[i]; return null; };
+  const antes = window.getLastLog;
+  if(typeof antes === 'function') window.getLastLog = function(id){
+    const r = antes.apply(this, arguments);
+    try{
+      if(r && (r.sets || []).some(vale)) return r;
+      const u = ultimo(id); if(u) return u;
+      const g = PAR[id] && ultimo(PAR[id]); if(g) return JSON.parse(JSON.stringify(g));   // cópia: ninguém altera o registro do outro nome por engano
+      return null;
+    }catch(e){ return r; }
+  };
+
+  const guarda = {};
+  const dado = n => guarda[n] || (guarda[n] = fetch(`./cena/${n}.webp`).then(r => { if(!r.ok) throw new Error(n); return r.blob(); }).then(b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); })).catch(e => { delete guarda[n]; throw e; }));
+  window.mtPdfCorpo = async function(papeis, C){
+    try{
+      const sx = _mmSexo() === 'f' ? 'f' : 'm', P = _pdfHexDe(C.p), S2 = _pdfHexDe(_pdfMistura(C.p, 0.55)); let o = '', x = -4;
+      for(const v of ['frente', 'costas']){
+        const [c, t] = await Promise.all([dado(`corpo-${sx}-${v}`), dado(`tinta-${sx}-${v}`)]);
+        const d = document.createElement('div'); d.innerHTML = mmCorpoSVG(v, sx);
+        const m = [...d.querySelectorAll('.mm-m[data-m]')].filter(e => papeis[e.dataset.m]).map(e => `<path d="${e.getAttribute('d')}" fill="${papeis[e.dataset.m] === 'prim' ? P : S2}"/>`).join('');
+        o += `<g transform="translate(${x},2) scale(.3539)"><image href="${c}" width="576" height="1232"/><mask id="t${v}" maskUnits="userSpaceOnUse" x="0" y="0" width="576" height="1232"><image href="${t}" width="576" height="1232"/></mask><g mask="url(#t${v})" style="mix-blend-mode:hard-light">${m}</g></g>`; x += 196;
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 392 440">${o}</svg>`;
+    }catch(e){ console.log('corpo do PDF:', e); return null; }
+  };
 })();
 // =====================================================================
 // RC 36.32 — FIM. Esta parte é sempre a última: avisa que o app-plus.js chegou inteiro.
