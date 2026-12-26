@@ -48,14 +48,15 @@
     if(m) m.setAttribute('content', cores[t]);
   })();
 </script>
-<script src="./mock-firebase.js"></script>
-<script src="./regras-social.js"></script>
 <title>MetaTreino — Treinos inteligentes</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="preload" href="./letras/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <style>
 /* RC 36.15: uma letra só (Archivo, licença OFL em letras/), guardada no próprio app: funciona sem internet e não consulta o Google.
    "Outfit" e "JetBrains Mono" são os nomes que o código antigo usa; apontam para a mesma letra. */
@@ -4199,7 +4200,6 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
 })();
 </script>
 <script src="./app.js?v=2027-rc.36.35"></script>
-<script>window.__orig={}; for(const k of Object.getOwnPropertyNames(window)){ try{ if(typeof window[k]==="function") __orig[k]=window[k]; }catch(e){} }</script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4268,7 +4268,5 @@ window.mtCheckUpdate = async function(){
   } catch(e) {}
 };
 </script>
-<script src="./semente.js"></script>
-<script src="./cenarios.js"></script>
 </body>
 </html>
