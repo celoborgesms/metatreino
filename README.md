@@ -1,6 +1,6 @@
 # MetaTreino
 
-Aplicativo web instalável de musculação, corrida e acompanhamento da evolução. Versão **2027 RC 36.40**.
+Aplicativo web instalável de musculação, corrida e acompanhamento da evolução. Versão **2027 RC 36.42**.
 
 - Aplicativo: https://metatreino.app/
 - Página de apresentação: https://metatreino.app/conheca/
