@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.48 =====
-const APP_VERSION = '2027-rc.36.48';
+// ===== MetaTreino 2027 RC 36.49 =====
+const APP_VERSION = '2027-rc.36.49';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -285,6 +285,7 @@ function gravaLocal(uid){
   const k = localCacheKey(uid), txt = JSON.stringify(state);
   try{ localStorage.setItem(k, txt); return true; }catch(e){}
   try{ localStorage.removeItem('mt_sinc_' + uid); localStorage.setItem(k, txt); return true; }catch(e){}
+  if(window.mtFalha) window.mtFalha('aparelho', 'memoria');
   if(!_memoriaAvisada){ _memoriaAvisada = true; try{ toast('A memória do navegador está cheia. Mantenha o app aberto e com internet para o treino ir para a nuvem.', 9000); }catch(e){} }
   return false;
 }
@@ -366,9 +367,9 @@ function syncToCloud(){
       estadoApp: limpo
     });
     window.__mtUltimoEnvio = p;   // RC 3: o "Sair" espera este envio (com limite) antes de desconectar
-    if(p && p.then) p.then(()=>{ _assinaturaNuvem = assinatura; MTSinc.guarda(uidEnvio, limpo); try{ localStorage.removeItem('mt_syncerr'); localStorage.setItem('mt_nuvem_ok_'+uidEnvio, String(enviadoEm)); }catch(_){} }, e=>{ console.log('Erro ao salvar na nuvem:', e); try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){} });
+    if(p && p.then) p.then(()=>{ _assinaturaNuvem = assinatura; MTSinc.guarda(uidEnvio, limpo); try{ localStorage.removeItem('mt_syncerr'); localStorage.setItem('mt_nuvem_ok_'+uidEnvio, String(enviadoEm)); }catch(_){} if(window.mtNuvemOk) window.mtNuvemOk(); }, e=>{ console.log('Erro ao salvar na nuvem:', e); if(window.mtNuvemFalhou) window.mtNuvemFalhou(e, 'envio'); try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){} });
   }catch(e){
-    console.log('Falha ao preparar o salvamento na nuvem:', e);
+    console.log('Falha ao preparar o salvamento na nuvem:', e); if(window.mtNuvemFalhou) window.mtNuvemFalhou(e, 'preparo');
     try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){}
   }
 }

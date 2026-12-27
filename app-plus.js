@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.48 — app-plus.js
+// MetaTreino 2027 RC 36.49 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.48' };
+const MTP = { versao: '2027-rc.36.49' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -2051,7 +2051,7 @@ window.addEventListener('online', ()=>{
   if(!fbUser){ mtSyncPill(''); return; }
   mtSyncPill('Sincronizando suas informações…', 'sync');
   try{ syncToCloud(); }catch(e){}
-  const fim = ()=>mtSyncPill('Informações sincronizadas', 'ok', 2200);
+  const fim = ()=>window.mtNuvemFim(12000).then(ok => ok ? mtSyncPill('Informações sincronizadas', 'ok', 2200) : mtSyncPill('Ainda não chegou à nuvem · está salvo neste aparelho', 'off', 4200));   // RC 36.49: antes dizia "sincronizadas" até quando o envio falhava
   try{ (db.waitForPendingWrites ? db.waitForPendingWrites() : Promise.resolve()).then(fim, fim); }catch(e){ fim(); }
 });
 
@@ -9486,11 +9486,12 @@ function openSincronizacao(){
       ${linha('Documento de dados', `${mtEsc(String(uidDados()).slice(0,8))}…${unificado ? ' · unificado' : ''}`)}
       ${linha('Internet', navigator.onLine === false ? '📴 sem conexão' : '✅ conectado')}
       ${linha('Última gravação confirmada', _syncQuando(ack))}
-      ${linha('Alterações aguardando envio', pend ? 'sim — serão enviadas assim que possível' : 'nenhuma')}
+      ${linha('Alterações aguardando envio', pend ? 'sim, serão enviadas assim que possível' : 'nenhuma')}
       ${linha('Registros no aparelho', `${nL} musculação · ${nR} corrida/bike/caminhada`)}
     </div>
     ${unificado ? `<div class="note note-info" style="margin-top:10px"><div class="note-line" style="font-size:12px">Você já entrou de mais de uma forma (Google e e-mail/senha). Os dados foram reunidos num único documento, usado em todos os aparelhos.</div></div>` : ''}
     <p class="mt-muted" style="font-size:12px;margin:10px 0 0">O Histórico mostra uma modalidade por vez (musculação ou corrida): troque no seletor do topo para ver a outra. Registros com mais de 90 dias ficam em Histórico → Histórico completo.</p>
+    ${window.mtFalhasHtml ? window.mtFalhasHtml() : ''}
     <button class="btn btn-primary btn-block" id="sync-agora" style="margin-top:12px" onclick="syncAgora()">Sincronizar agora</button>
     <button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`;
   $('modal-back').classList.add('on');
@@ -9513,6 +9514,9 @@ async function syncAgora(){
     }
     try{ ensureStats(); }catch(e){}
     _assinaturaNuvem = ''; state._savedAt = Date.now(); saveData(); syncToCloud();
+    // RC 36.49: só diz "sincronizado" depois que a nuvem confirma. Antes dizia sempre, mesmo quando ela recusava
+    const foi = await window.mtNuvemFim(15000);
+    if(foi !== true){ toast(foi === false ? '⚠️ ' + window.mtNuvemMotivo() : '⚠️ A nuvem ainda não confirmou. Seus dados estão salvos neste aparelho e o envio continua.', 6000); openSincronizacao(); return; }
     toast('✅ Sincronizado com a nuvem.');
     closeModal(); goTab(state.ui.tab || 'home');
   }catch(e){ console.log('sincronizar agora:', e); toast('⚠️ A nuvem não respondeu. Tente de novo em instantes.'); }
@@ -23134,7 +23138,7 @@ function piBasicoPadrao(){ state.inicioBasico = 'padrao'; saveData(); aplicaInic
 //    nunca escolheu). Sair da conta volta o aparelho ao padrão e recarrega a página (app.js: doLogout).
 // ===================================================================================================
 const MT_LOCAL_PESSOAL = ['mt_smart_fechado','mt_motiva_hist','mt_chal_visto','mt_feedback_seen','mt_mob_recolhido','metatreino_quote_ctx',
-  'mt_aviso_teste','mt_sane','mt_syncerr','mt_fab_vistos','mt_ma_thread','metatreino_pack','metatreino_emojitone','metatreino_deco'];
+  'mt_aviso_teste','mt_sane','mt_syncerr','mt_falhas','mt_fab_vistos','mt_ma_thread','metatreino_pack','metatreino_emojitone','metatreino_deco'];
 const MT_LOCAL_PESSOAL_PREFIXOS = ['mt_col_','mt_share_','mt_evo_','mt_pf_','mt_cali_','mt_ma_thread_','metatreino_special_shown_'];
 function mtLimpaLocalPessoal(manterConversaDe){
   try{
@@ -56066,7 +56070,7 @@ if(typeof window !== 'undefined'){
     try{
       if(navigator.onLine === false) pill('Sem conexão · tudo é salvo neste aparelho', 'off', 4200);
       else if(window.mt3611Pendente()){ pill('Sincronizando suas informações…', 'sync'); try{ if(typeof syncToCloud === 'function') syncToCloud(); }catch(e){}
-        const fim = () => { try{ localStorage.removeItem(PEND); }catch(e){} pill('Informações sincronizadas', 'ok', 2200); };
+        const fim = () => window.mtNuvemFim(12000).then(ok => { if(!ok) return pill('Ainda não chegou à nuvem · está salvo neste aparelho', 'off', 4200); try{ localStorage.removeItem(PEND); }catch(e){} pill('Informações sincronizadas', 'ok', 2200); });   // RC 36.49: só confirma o que a nuvem confirmou
         try{ (typeof db !== 'undefined' && db.waitForPendingWrites ? db.waitForPendingWrites() : Promise.resolve()).then(fim, fim); }catch(e){ fim(); } }
     }catch(e){}
   }, 1800);
@@ -57957,7 +57961,8 @@ if(typeof window !== 'undefined') (function(){
   // RC 36.43: por que a IA falhou (antes só aparecia o total, e o motivo se perdia)
   const MOTIVO = { limite_provedor:'Limite por minuto do provedor', cota_diaria:'Cota diária do modelo acabou', modelo_sem_cota:'Modelo sem cota para a sua chave', sem_credito:'Conta sem crédito no provedor',
     provedor_indisponivel:'Provedor sobrecarregado ou fora do ar', tempo:'Provedor demorou demais', offline:'Sem internet', bloqueado_navegador:'Conexão com o provedor falhou', chave_invalida:'Chave recusada',
-    modelo_inexistente:'Modelo indisponível', resposta_vazia:'Resposta sem texto', resposta_cortada:'Resposta interrompida no meio', bloqueado_pelo_provedor:'Bloqueada pelas regras do provedor', regiao:'Provedor não atende a região' };
+    modelo_inexistente:'Modelo indisponível', resposta_vazia:'Resposta sem texto', resposta_cortada:'Resposta interrompida no meio', bloqueado_pelo_provedor:'Bloqueada pelas regras do provedor', regiao:'Provedor não atende a região', pedido_recusado:'Pedido recusado pelo provedor' };
+  window.MT_IA_MOTIVO = MOTIVO;
   function motivosHtml(u){
     const L = o => Object.entries(o || {}).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), M = L(u.motivos), C = L(u.contornadas);
     const semMotivo = Math.max(0, (+u.erros || 0) - M.reduce((s, x) => s + x[1], 0)), nome = c => esc(MOTIVO[c] || 'Outro (' + c + ')');
@@ -57965,7 +57970,7 @@ if(typeof window !== 'undefined') (function(){
     const li = (x, y) => `<div class="mt313-prov"><span>${x}</span><b>${milhar(y)}</b></div>`, ue = u.ultimoErro;
     return `<details class="mt313-onde" id="mt3643-motivos"><summary>Por que falhou</summary>
       ${M.map(([c, n]) => li(nome(c), n)).join('')}${semMotivo ? li('Sem motivo registrado (antes da RC 36.43)', semMotivo) : ''}
-      ${ue && ue.em ? `<small class="mt367-nota">Última falha: ${esc(quando(ue.em))} · ${nome(ue.codigo)}.</small>` : ''}
+      ${ue && ue.em ? `<small class="mt367-nota">Última falha: ${esc(quando(ue.em))} · ${nome(ue.codigo)}${ue.http ? ' (código ' + (+ue.http) + (ue.detalhe ? ', ' + esc(ue.detalhe) : '') + ')' : ''}.</small>` : ''}
       ${C.length ? `<div class="mt313-sub">Respondidas depois de uma falha</div>${C.map(([c, n]) => li(nome(c), n)).join('')}<small class="mt367-nota">Nestas, o app tentou de novo ou usou outro modelo e conseguiu responder.</small>` : ''}</details>`;
   }
   function consumoHtml(e){
@@ -58776,6 +58781,9 @@ if(typeof window !== 'undefined') (function(){
     if(status === 429 || /resource_exhausted|rate limit/.test(t)) return erro('limite_provedor', 429);
     if(status >= 500 || /overloaded|unavailable|high demand|try again later/.test(t)) return new ErroIA('provedor_indisponivel', 'O modelo está sobrecarregado ou fora do ar agora. Tente de novo em alguns minutos ou escolha outro modelo.', 503);
     if(status === 400 && /api key not valid/.test(t)) return erro('chave_invalida', 401);
+    // RC 36.49: recusa que o app não conhece (400, 409, 413, 422…) não é sobrecarga. Antes virava "provedor sobrecarregado" e o app insistia à toa.
+    // Guarda só o código técnico do provedor, nunca o texto da resposta (ele pode repetir parte da chave).
+    if(status >= 400 && status < 500){ const c = corpo && corpo.error || {}, d = [c.status, c.type, c.code].find(x => typeof x === 'string' && /^[a-z_]{3,40}$/i.test(x)) || ''; const x = new ErroIA('pedido_recusado', 'O provedor recusou este pedido (código ' + status + (d ? ', ' + d.toLowerCase() : '') + '). Tente uma pergunta mais curta ou outro modelo.', status); x.detalhe = d.toLowerCase(); return x; }
     return erro('provedor_indisponivel', 502);
   }
   // RC 36.25: monta o pedido (ou lê uma resposta já recebida) sem ir à rede. Usado só pelo acompanhamento
@@ -58827,7 +58835,7 @@ if(typeof window !== 'undefined') (function(){
   }
   const NAO_SERVE = c => c === 'modelo_inexistente' || c === 'modelo_sem_cota';
   // RC 36.12: falha passageira (sobrecarga 5xx, demora, limite por minuto). Não marca o modelo como ruim.
-  const TEMPORARIA = c => c === 'provedor_indisponivel' || c === 'tempo' || c === 'limite_provedor' || c === 'cota_diaria' || c === 'resposta_vazia';
+  const TEMPORARIA = c => c === 'provedor_indisponivel' || c === 'tempo' || c === 'limite_provedor' || c === 'cota_diaria' || c === 'resposta_vazia' || c === 'pedido_recusado';   // recusa desconhecida: outro modelo pode aceitar
   const espera = ms => new Promise(r => setTimeout(r, ms));
   // teste real e barato do modelo (resposta de poucas palavras). Resposta vazia conta como "funciona".
   async function testarModelo(provedor, k, modelo){
@@ -59335,7 +59343,7 @@ if(typeof window !== 'undefined') (function(){
             // RC 36.12: falha passageira → espera e tenta de novo; persistindo, responde com outro modelo (só desta vez)
             if(e && TEMPORARIA(e.codigo)){
               passageira = e.codigo;
-              if(e.codigo !== 'cota_diaria'){   // cota do dia: repetir o mesmo modelo só gasta tempo
+              if(e.codigo !== 'cota_diaria' && e.codigo !== 'pedido_recusado'){   // cota do dia: repetir o mesmo modelo só gasta tempo
                 await espera(e.codigo === 'limite_provedor' ? 2500 : 1200);
                 try{ r = await pede(c.modelo); e = null; }catch(e2){ e = e2; }
               }
@@ -59394,7 +59402,7 @@ if(typeof window !== 'undefined') (function(){
           ultimo[uid] = { h, em: Date.now(), r: resp };
           return resp;
         }catch(e){
-          try{ const u = await usoDe(agora); u.erros++; if(e.uso){ u.entrada += e.uso.entrada; u.saida += e.uso.saida; } somaMotivo(u, 'motivos', e.codigo || 'erro'); u.ultimoErro = { em: Date.now(), codigo: e.codigo || 'erro' }; await gravar(K('uso:' + mesDe(agora)), u); }catch(x){}
+          try{ const u = await usoDe(agora); u.erros++; if(e.uso){ u.entrada += e.uso.entrada; u.saida += e.uso.saida; } somaMotivo(u, 'motivos', e.codigo || 'erro'); u.ultimoErro = { em: Date.now(), codigo: e.codigo || 'erro', http: +e.status || 0, detalhe: e.detalhe || '' }; if(window.mtFalha && e.codigo !== 'offline') window.mtFalha('ia', e.codigo || 'erro', [e.status || '', e.detalhe || ''].filter(Boolean).join(' ')); await gravar(K('uso:' + mesDe(agora)), u); }catch(x){}
           throw limpo(e, k);
         }finally{ ocupado[uid] = false; k = ''; }
       },
@@ -64045,4 +64053,74 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   if(typeof window.openHistoryEntry === 'function') mtGancho('openHistoryEntry', { depois(){
     virgula(document.getElementById('modal-inner')); const i = document.getElementById('he-name'); if(!i) return;
     const v = i.value.replace(/^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|[\u{1F3FB}-\u{1F3FF}])+\s*/u, ''); if(v && v !== i.value) i.value = v; } });
+})();
+// =====================================================================
+// RC 36.49 — FALHAS À VISTA: salvar, sincronizar e IA
+//  • Antes, quando a nuvem recusava um envio, o erro ia para uma chave que nenhuma tela mostrava. A pessoa achava que estava salvo.
+//  • Agora: registro das últimas falhas (só neste aparelho, sem e-mail, treino ou chave), nova tentativa sozinha com intervalo crescente,
+//    aviso no Início quando algo não chegou à nuvem e o motivo em Sincronização, com botão para copiar o relatório.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const K = 'mt_falhas', MAX = 30, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const ler = () => { try{ const a = JSON.parse(localStorage.getItem(K) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } };
+  const limpo = t => String(t || '').replace(/[^\s@]+@[^\s@]+/g, '(e-mail)').replace(/https?:\/\/\S+\/(\S*)/g, '$1').replace(/[A-Za-z0-9_-]{24,}/g, '(…)').slice(0, 120);
+  // a mesma falha repetida em menos de uma hora soma, para uma pane não encher o registro
+  window.mtFalha = function(tipo, codigo, detalhe){
+    try{ const a = ler(), u = a[a.length - 1], d = limpo(detalhe), agora = Date.now();
+      if(u && u.tipo === tipo && u.codigo === codigo && u.d === d && agora - u.em < 3600000){ u.n = (u.n || 1) + 1; u.em = agora; } else a.push({ em:agora, tipo, codigo, d, n:1, v: typeof APP_VERSION === 'string' ? APP_VERSION.replace('2027-rc.', '') : '' });
+      localStorage.setItem(K, JSON.stringify(a.slice(-MAX))); }catch(e){}
+  };
+  function classe(e){
+    const c = String(e && e.code || '').replace(/^.*\//, ''), m = String(e && e.message || e || '').toLowerCase();
+    if(/exceeds the maximum|maximum allowed size|too large|longer than 1048/.test(m)) return 'grande';
+    if(c === 'permission-denied' || /insufficient permissions/.test(m)) return 'permissao';
+    if(c === 'unauthenticated') return 'sessao'; if(c === 'resource-exhausted' || /quota/.test(m)) return 'cota';
+    if(c === 'invalid-argument' || /unsupported field|invalid data/.test(m)) return 'invalido';
+    if(['unavailable', 'deadline-exceeded', 'aborted', 'cancelled', 'internal'].includes(c) || /timeout|network|offline|fetch/.test(m)) return 'rede';
+    return 'outro';
+  }
+  const TXT = { grande:'Seus dados passaram do tamanho que a nuvem aceita. Abra "Espaço e arquivo dos dados" para arquivar os antigos.', permissao:'A nuvem recusou a gravação desta conta. Fale com o suporte.', sessao:'Sua entrada venceu. Saia e entre de novo.',
+    cota:'A nuvem chegou ao limite de uso do dia. O app tenta de novo sozinho.', invalido:'Um dado não pôde ser gravado na nuvem. Copie o relatório e envie ao suporte.', rede:'A nuvem não respondeu. O app tenta de novo sozinho.', outro:'A nuvem não aceitou o envio. O app tenta de novo sozinho.' };
+  const NOME = { nuvem:{ grande:'Dados grandes demais', permissao:'Gravação recusada', sessao:'Entrada vencida', cota:'Limite do dia da nuvem', invalido:'Dado inválido', rede:'Nuvem sem resposta', outro:'Envio não aceito', sem_resposta:'Envio sem confirmação' }, aparelho:{ memoria:'Memória do navegador cheia' } };
+  const TIPO = { nuvem:'Nuvem', aparelho:'Aparelho', ia:'IA', app:'App' }, DEFINITIVA = ['grande', 'permissao', 'invalido'], ESPERA = [15, 60, 300, 900];
+  const S = { seguidas:0, codigo:'', t:0 };
+  function tenta(){ clearTimeout(S.t); S.t = setTimeout(() => { if(navigator.onLine === false) return tenta(); try{ syncToCloud(); }catch(e){} }, ESPERA[Math.min(S.seguidas - 1, ESPERA.length - 1)]*1000*(window.__mtFalhaRapida || 1)); }
+  window.mtNuvemFalhou = function(e, onde){ const c = classe(e); S.codigo = c; S.seguidas++; window.mtFalha('nuvem', c, (e && e.code || '') + (onde === 'preparo' ? ' preparo' : '')); if(!DEFINITIVA.includes(c)) tenta(); aviso(); };
+  window.mtNuvemOk = function(){ clearTimeout(S.t); const havia = S.seguidas; S.seguidas = 0; S.codigo = ''; if(havia) aviso(); };
+  window.mtNuvemMotivo = () => (TXT[S.codigo] || TXT.outro) + ' Está salvo neste aparelho.';
+  // true: a nuvem confirmou o último envio · false: recusou · null: sem resposta no prazo
+  window.mtNuvemFim = ms => Promise.race([ Promise.resolve(window.__mtUltimoEnvio).then(() => !S.seguidas, () => false), new Promise(r => setTimeout(() => r(null), ms || 12000)) ]);
+  const conta = () => { try{ return !!(fbUser && state && state.user); }catch(e){ return false; } };
+  const confirmado = () => { try{ return +localStorage.getItem('mt_nuvem_ok_' + uidDados()) || 0; }catch(e){ return 0; } };
+  // com internet e sem resposta da nuvem por mais de 10 minutos também é falha (o envio não erra, só não termina)
+  const vigia = () => { try{ if(!conta() || document.hidden || navigator.onLine === false || S.seguidas) return; const a = confirmado(), s = +state._savedAt || 0; if(a && s > a && Date.now() - s > 600000 && !S.parado){ S.parado = 1; window.mtFalha('nuvem', 'sem_resposta'); aviso(); } else if(s <= a && S.parado){ S.parado = 0; aviso(); } }catch(e){} };
+  setInterval(vigia, 60000);
+  // ---------- aviso no Início: só quando há mesmo o que resolver (falha definitiva, 3 seguidas ou envio parado) ----------
+  const preciso = () => conta() && navigator.onLine !== false && (DEFINITIVA.includes(S.codigo) || S.codigo === 'sessao' || S.seguidas >= 3 || S.parado);
+  function aviso(){
+    const v = document.getElementById('mt49-aviso'), h = document.getElementById('home-goal') || document.querySelector('#scr-home'); if(!preciso()){ if(v) v.remove(); return; } if(!h || !h.parentNode) return;
+    const t = S.parado && !S.codigo ? 'O último envio ainda não foi confirmado.' : TXT[S.codigo] || TXT.outro, html = `<b>Ainda não chegou à nuvem</b><span>${esc(t)} Está salvo neste aparelho.</span><button type="button" class="btn btn-ghost" onclick="openSincronizacao()">Ver detalhes</button>`;
+    if(v){ if(v.dataset.c !== S.codigo){ v.dataset.c = S.codigo; v.innerHTML = html; } return; }
+    const d = document.createElement('div'); d.id = 'mt49-aviso'; d.className = 'card'; d.setAttribute('role', 'status'); d.dataset.c = S.codigo; d.innerHTML = html;
+    const alvo = document.getElementById('today-slot') || h; alvo.parentNode.insertBefore(d, alvo.nextSibling);   // logo abaixo do cartão de hoje
+  }
+  if(typeof mtGancho === 'function') mtGancho('renderHome', { depois(){ aviso(); } });
+  // ---------- Sincronização: o que falhou e quando ----------
+  const nomeDe = f => f.tipo === 'ia' ? ((window.MT_IA_MOTIVO || {})[f.codigo] || f.codigo) : f.tipo === 'app' ? 'Erro interno' : (NOME[f.tipo] || {})[f.codigo] || f.codigo;
+  const hora = t => new Date(t).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  window.mtFalhasHtml = function(){
+    const a = ler().reverse(), at = S.codigo ? `<div class="note note-warn mt49-nota" role="alert">${esc(window.mtNuvemMotivo())}</div>` : ''; if(!a.length) return at;
+    return at + `<details class="mt49-falhas"><summary>Falhas registradas neste aparelho (${a.reduce((s, f) => s + (f.n || 1), 0)})</summary>${a.slice(0, 12).map(f => `<div><span>${esc(TIPO[f.tipo] || f.tipo)} · ${esc(nomeDe(f))}${f.n > 1 ? ` (${f.n} vezes)` : ''}</span><b>${hora(f.em)}</b></div>`).join('')}
+      <small>Não inclui e-mail, treinos nem chave da IA.</small><p><button type="button" class="btn btn-ghost" onclick="mtFalhasCopia()">Copiar relatório</button><button type="button" class="btn btn-ghost" onclick="mtFalhasApaga()">Limpar registro</button></p></details>`; };
+  window.mtFalhasRelatorio = function(){
+    let tam = 0; try{ tam = Math.round(arqTamanhoDoc()/1024); }catch(e){}
+    return ['MetaTreino ' + (typeof APP_VERSION === 'string' ? APP_VERSION : ''), navigator.userAgent, 'Internet: ' + (navigator.onLine === false ? 'não' : 'sim'), 'Última confirmação da nuvem: ' + (confirmado() ? hora(confirmado()) : 'nunca'), 'Documento: ' + tam + ' KB de 1024', ''].concat(ler().reverse().map(f => `${hora(f.em)} | ${f.v || ''} | ${f.tipo} | ${f.codigo}${f.d ? ' | ' + f.d : ''} | ${f.n || 1}x`)).join('\n'); };
+  window.mtFalhasCopia = async function(){ const t = window.mtFalhasRelatorio(); try{ await navigator.clipboard.writeText(t); toast('Relatório copiado.'); }catch(e){ const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(_){} x.remove(); toast(ok ? 'Relatório copiado.' : 'Não foi possível copiar neste navegador.'); } };
+  window.mtFalhasApaga = function(){ try{ localStorage.removeItem(K); }catch(e){} openSincronizacao(); };
+  // erros do próprio app: só a mensagem técnica, sem dados
+  window.addEventListener('error', e => { if(e && e.message && !/ResizeObserver|Script error/.test(e.message)) window.mtFalha('app', 'erro', e.message + ' ' + (e.lineno || '')); });
+  window.addEventListener('unhandledrejection', e => { const r = e && e.reason; if(!r || r.name === 'AbortError' || /^(auth|unavailable)/.test(r.code || '')) return; window.mtFalha('app', 'promessa', (r.code || '') + ' ' + (r.message || r)); });
+  const s = document.createElement('style'); s.textContent = `#mt49-aviso{order:10!important;display:flex;flex-direction:column;gap:6px;padding:14px 16px;margin:0 0 12px;border-left:4px solid var(--warn,#e0a020)}#mt49-aviso b{color:var(--text-strong);font-size:15px}#mt49-aviso span{font-size:13.5px;line-height:1.45;color:var(--text-dim)}#mt49-aviso .btn{align-self:flex-start;min-height:44px}
+.mt49-nota{margin-top:10px;font-size:13.5px;line-height:1.45}.mt49-falhas{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:4px 14px}.mt49-falhas summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:14px;color:var(--text)}.mt49-falhas div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:13px;color:var(--text)}.mt49-falhas b{font-weight:500;color:var(--text-dim);white-space:nowrap}.mt49-falhas small{display:block;padding:8px 0 4px;color:var(--text-dim)}.mt49-falhas p{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.mt49-falhas .btn{flex:1 1 130px;min-height:44px}`; document.head.appendChild(s);
 })();
