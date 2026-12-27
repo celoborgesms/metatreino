@@ -1,7 +1,7 @@
 /* ============================================================================================
-   MetaTreino — página "Conheça" (metatreino.app/conheca)
+   MetaTreino — página "Conheça" (metatreino.app/recursos)
    ESTE É O ÚNICO ARQUIVO PARA MUDAR PREÇOS, PACOTES E CONTATO DA PÁGINA.
-   Depois de alterar, publique este arquivo no GitHub (mesma pasta "conheca").
+   Depois de alterar, publique este arquivo no GitHub (mesma pasta "recursos").
 
    PREÇOS
    • mensalReferencia: o preço do mês avulso. É a base para calcular a economia dos pacotes.

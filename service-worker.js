@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.49.1';
+const APP_VERSION = '2027-rc.36.49.2';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -20,6 +20,11 @@ const REDE_PAGINA_MS = 700;
 // RC 36.17: imagens dos exercícios e das medalhas ficam num cache próprio, que NÃO é apagado a cada versão
 // (senão o aluno baixaria tudo de novo). Se alguma imagem mudar de desenho com o mesmo nome, troque o número.
 const IMAGENS = 'mtimg-2';
+// 36.49 teste 2: os desenhos dos exercícios foram encaixados com os mesmos nomes. Troca só esses (uma vez); cartas, medalhas e cenas ficam.
+const DESENHOS = './exercicios/encaixe-2';
+const trocaDesenhos = () => caches.open(IMAGENS).then(c => c.match(DESENHOS).then(ja => ja ? undefined : c.keys()
+  .then(ks => Promise.all(ks.filter(r => new URL(r.url).pathname.includes('/exercicios/')).map(r => c.delete(r))))
+  .then(() => c.put(DESENHOS, new Response('ok'))))).catch(() => {});
 
 // Beta 33: a instalação baixa direto do servidor (cache:'reload'). Antes podia guardar o app.js
 // antigo que ainda estava no cache HTTP do navegador (o GitHub Pages guarda por 10 min) e,
@@ -36,6 +41,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('metatreino-') && k !== CACHE) || (k.startsWith('mtimg-') && k !== IMAGENS)).map(k => caches.delete(k))))
+      .then(trocaDesenhos)
       .then(() => self.clients.claim())
   );
 });
@@ -62,7 +68,7 @@ self.addEventListener('notificationclick', (e) => {
     .then((lista) => lista.filter((c) => {
       try {
         const u = new URL(c.url);
-        return u.origin === self.location.origin && !/^\/conheca(\/|$)/.test(u.pathname);
+        return u.origin === self.location.origin && !/^\/(?:recursos|conheca)(\/|$)/.test(u.pathname);
       } catch (err) { return false; }
     }));
   if ((acao === 'mais30' || acao === 'pular') && persistente) {
@@ -95,7 +101,7 @@ self.addEventListener('notificationclick', (e) => {
           const u = new URL(c.url);
           if (u.origin !== self.location.origin) continue;
           // janela presa em /conheca não é o app: leva ao destino antes de focar
-          if (/^\/conheca(\/|$)/.test(u.pathname)) return c.navigate(urlDestino).then((j) => (j || c).focus());
+          if (/^\/(?:recursos|conheca)(\/|$)/.test(u.pathname)) return c.navigate(urlDestino).then((j) => (j || c).focus());
           if (destino) {
             try { c.postMessage({ type: 'mt359-abrir', destino }); } catch (err) {}
           }
@@ -115,9 +121,9 @@ function guardavel(res) { return !!res && (res.ok || res.type === 'opaque'); }
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  // página de apresentação (metatreino.app/conheca): fica fora do cache do app — preços e textos mudam sem
+  // página de apresentação (metatreino.app/recursos): fica fora do cache do app — preços e textos mudam sem
   // depender de uma versão nova do app, e o app nunca é servido no lugar dela
-  if (url.origin === self.location.origin && /^\/conheca(\/|$)/.test(url.pathname)) return;
+  if (url.origin === self.location.origin && /^\/(?:recursos|conheca)(\/|$)/.test(url.pathname)) return;
   // só mexe em arquivos do próprio app e em scripts/fontes estáticas: NUNCA em Firestore/Auth (googleapis.com)
   const okHost = url.origin === self.location.origin || /(^|\.)gstatic\.com$/.test(url.hostname) || url.hostname === 'fonts.googleapis.com';
   if (!okHost) return;
