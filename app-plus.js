@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.52 — app-plus.js
+// MetaTreino 2027 RC 36.53 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.52' };
+const MTP = { versao: '2027-rc.36.53' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -11557,13 +11557,16 @@ function iconeEstiloSalvar(v){
 function iconeEstiloAplicar(v, recarregar){
   if(v === iconeEstiloAtual()) return;
   if(v === 'linha'){ document.documentElement.classList.add('sobrio'); try{ iniciaEstiloSobrio(); }catch(e){} return; }
-  if(recarregar !== false){ try{ syncToCloud(); }catch(e){} setTimeout(()=>location.reload(), 700); }
+  // 36.53: os emojis voltam na hora (ICO_ORIG guarda o texto de cada ícone trocado); antes o app inteiro recarregava e caía no Início
+  try{ voltaEmojis(); }catch(e){}
+  if(recarregar !== false) try{ syncToCloud(); }catch(e){}
 }
 setEstiloIcones = function(v){
   const k = v === 'colorido' ? 'emoji' : 'linha';
-  iconeEstiloSalvar(k); try{ closeModal(); }catch(e){}
-  iconeEstiloAplicar(k);
-  if(k === 'linha') try{ renderProfile(); }catch(e){}
+  iconeEstiloSalvar(k); iconeEstiloAplicar(k);
+  try{ renderProfile(); }catch(e){}
+  try{ const iv = $('icones-row-val'); if(iv) iv.textContent = (k === 'linha' ? 'Minimalistas' : 'Emojis coloridos') + ' ›'; }catch(e){}
+  try{ openEstiloIconesB40(); }catch(e){}   // continua na mesma janela, já com a escolha marcada
 };
 function openEstiloIconesB40(){
   const cur = iconeEstiloAtual();
@@ -11593,7 +11596,7 @@ mtGancho('bootAfterAuth', { antes(){
     try{ localStorage.setItem('metatreino_estilo', v === 'emoji' ? 'colorido' : 'sobrio'); }catch(e){}
     if(v !== iconeEstiloAtual()){
       if(v === 'linha') iconeEstiloAplicar('linha');
-      else if(sessionStorage.getItem('mt_ico_reload') !== '1'){ sessionStorage.setItem('mt_ico_reload','1'); setTimeout(()=>location.reload(), 300); }
+      else { iconeEstiloAplicar('emoji', false); setTimeout(()=>{ try{ if(window.r28EstruturaLiga) r28EstruturaLiga(); }catch(e){} }, 0); }
     }
   }catch(e){}
 }});
@@ -50693,7 +50696,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
             aviso.className = 'mt358-toast-inline';
             aviso.setAttribute('role', 'status');
             // 36.49 teste 2: abaixo do título; antes empurrava o título e o botão de fechar para o meio da janela
-            const cab = mi.querySelector(':scope > .jan-topo'); if(cab) cab.after(aviso); else mi.prepend(aviso);
+            const cab = mi.querySelector(':scope > .jan-topo') || mi.querySelector(':scope > h3'); if(cab) cab.after(aviso); else mi.prepend(aviso);
           }
           aviso.textContent = String(msg || '');
           clearTimeout(toastInlineTimer);
@@ -53812,12 +53815,12 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       return kg ? { kg, series: u.sets.length } : null;
     }catch(e){ return null; }
   }
-  function proximosTreinos(mod, ate){
+  function proximosTreinos(mod, ate, n){
     const ws = ((mod.plan && mod.plan.workouts) || []).filter(w => !w.cali || true);
     const hoje = MT36.diaIdx(Date.now());
     const ordem = ws.slice().sort((a, b) => ((a.dayIdx - hoje + 7) % 7) - ((b.dayIdx - hoje + 7) % 7));
     const DN = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
-    return ordem.slice(0, 3).map(w => ({
+    return ordem.slice(0, n || 3).map(w => ({
       nome: 'Treino ' + (w.k || '') + (w.parts && w.parts.length ? ' — ' + w.parts.slice(0, 3).join(', ') : ''),
       dia: w.dayIdx === hoje ? 'hoje' : DN[w.dayIdx],
       exs: (w.exercises || []).map(e0 => {
@@ -53828,6 +53831,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       })
     }));
   }
+  window.mt36TreinosDe = (mod, ate) => proximosTreinos(mod, ate, 7);
   function planoCorrida(i){
     if(i.faixa === 'curta') return [['Próxima corrida', 'Ritmo de conversa, distância normal, sem tiros.'], ['Depois', 'Plano normal.']];
     const RC = window.mt36RegraCorrida(i);
@@ -56426,6 +56430,16 @@ const MTPlan = (function(){
     return '';
   }
 
+  // RC 36.53: "aqui só tem halteres e banco", "academia sem polia" → o que dá para usar. Devolve { tem:[], falta:[] } ou null se a frase não limita nada
+  const AP = { banco:/\bbancos?\b/, halteres:/\bhalter(?:es)?\b/, barra:/\bbarras?\b(?! (?:fixa|w)\b)|\banilhas?\b/, barraw:/\bbarra w\b/, smith:/\bsmith\b/, polia:/\bpolias?\b|\bcabos?\b|\bcross ?over\b|\bpulley\b|\bpuxador\b/, maquina:/\bmaquinas?\b|\bvoador\b|\bhammer\b/, barrafixa:/\bbarra fixa\b/, paralelas:/\bparalelas?\b/, legpress:/\bleg ?press\b/, hack:/\bhack\b/, extensora:/\bextensora\b/, flexora:/\bflexora\b/, adutora:/\badutora\b|\babdutora\b/, panturrilha:/\bpanturrilha (?:maquina|no aparelho)\b/, gluteo:/\bcaneleiras?\b/, kettlebell:/\bkettle ?bells?\b/, elastico:/\belasticos?\b|\bfaixas? elasticas?\b|\bmini ?bands?\b/ };
+  const LIMITA = /\b(?:so|somente|apenas)\b(?: \w+){0,3} (?:tem|tenho|ha|com|uso|usando)\b|\b(?:tem|tenho|ha|com|uso|usando) (?:so|somente|apenas)\b|\b(?:pouco|poucos|menos) (?:equipamentos?|aparelhos?)\b|\bequipamentos?:|\bequipamento (?:limitado|reduzido)\b/;
+  function aparelhos(texto){
+    const t = norm(texto).replace(/[,;.!?]+/g, ' , '), lim = LIMITA.test(t.replace(/ , /g, ' ')), tem = [], falta = [];
+    Object.keys(AP).forEach(k => { const m = AP[k].exec(t); if(!m) return; const antes = t.slice(0, m.index).split(' , ').pop().split(/\b(?:mas|so|com|porem)\b/).pop(); (/\b(?:sem|nao tem|nao tenho|nao ha|falta|nem)\b/.test(antes) ? falta : tem).push(k); });
+    if(lim && tem.length) return { tem, falta };
+    return falta.length && !tem.length ? { tem:[], falta } : null;
+  }
+
   // ---------- caminhada e ciclismo: sessões por dia ----------
   const REGRA = { caminhada:{ max:180, kmMax:30, vel:[2, 8.5], padrao:30 }, ciclismo:{ max:300, kmMax:150, vel:[6, 42], padrao:40 } };
   // v = { sessoes:[{dia, minutos, km, intensidade}] } ou { dias, minutos_por_dia } ou { dias, minutos (total da semana) }
@@ -56482,7 +56496,7 @@ const MTPlan = (function(){
   }
 
   // ---------- pedido do aluno: é para montar/mudar plano? ----------
-  const ACAO = /\b(mont\w+|organiz\w+|cri(?:a|e|ar)|refa(?:z|ca|zer)|aument\w+|acrescent\w+|adicion\w+|diminu\w+|reduz\w+|mud(?:a|e|ar)|alter(?:a|e|ar)|troc(?:a|ar|que)|ajust\w+|distribu\w+|encaix\w+|planej\w+|inclu\w+|pass(?:a|ar) para|quero treinar)\b/;
+  const ACAO = /\b(mont\w+|remont\w+|recome[cç]\w+|encerr\w+|cancel\w+|tir(?:a|e|ar)|remov\w+|organiz\w+|cri(?:a|e|ar)|refa(?:z|ca|zer)|aument\w+|acrescent\w+|adicion\w+|diminu\w+|reduz\w+|mud(?:a|e|ar)|alter(?:a|e|ar)|troc(?:a|ar|que)|ajust\w+|distribu\w+|encaix\w+|planej\w+|inclu\w+|pass(?:a|ar) para|quero treinar)\b/;
   const ALVO = /\b(plano|planos|dias?|semana|rotina|treinos?|ficha|musculacao|corrida|correr|caminhada|caminhar|ciclismo|bike|bicicleta|cardio)\b/;
   const LIBEROU = /\b(pode (?:fazer|montar|mudar|alterar|aplicar|ser|criar|organizar)|manda ver|faz(?: isso| entao)|faca(?: isso| entao)?|monta entao|tem permissao|esta autorizad\w+|todos os dias|qualquer dia|disponivel)\b/;
   const PERGUNTA = /^(como|qual|quais|quanto|quantos|por que|porque|o que|quando|sera que|vale a pena|devo)\b/;
@@ -56493,6 +56507,18 @@ const MTPlan = (function(){
     return false;
   }
   const liberou = t => LIBEROU.test(norm(t));
+  // RC 36.53: o que o aluno mandou TIRAR ("sem plano de corrida", "encerra a corrida"). "Sem corrida na quarta" fala de um dia, não do plano.
+  const MODR = { musculacao:'(?:musculacao|academia)', corrida:'(?:corridas?|correr)', caminhada:'(?:caminhadas?|caminhar)', ciclismo:'(?:ciclismo|bike|bicicleta|pedal(?:ar)?)' };
+  const SO_DIA = /^\W*(?:na|no|nas|nos|em|hoje|amanha|forte|fortes|intens\w+|long\w+|de (?:segunda|terca|quarta|quinta|sexta|sabado|domingo|rua))\b/;
+  function tirar(texto){
+    const t = norm(texto).replace(/[.,;!?]+/g, ' ').replace(/\s+/g, ' ');
+    return Object.keys(MODR).filter(m => {
+      for(const re of [new RegExp('\\b(?:sem|tir(?:a|e|ar)|remov\\w+|encerr\\w+|cancel\\w+|exclu\\w+|par(?:a|ar|e|ei) (?:com|de)|nao quero(?: mais)?|nada de)(?: (?:o|a|os|as|de|do|da|meu|minha|plano|planos|treino|treinos|parte|com|mais|fazer|por)){0,4} ' + MODR[m] + '\\b', 'g'), new RegExp('\\b' + MODR[m] + ' (?:pode |quero |vou )?(?:encerr\\w+|cancel\\w+|tir(?:a|ar|e)|remov\\w+)\\b', 'g')]){
+        let x; while((x = re.exec(t))) if(!SO_DIA.test(t.slice(x.index + x[0].length))) return true;
+      }
+      return false;
+    });
+  }
 
   // ---------- proposta montada pelo próprio app (sem IA), quando a IA não devolve um plano ----------
   // e = { texto (pedidos do aluno juntos), lift:{n, dias}|null, run:{n}|null, walk:{sessoes}|null, nivel, bike:'sim'|'nao'|'' }
@@ -56501,25 +56527,30 @@ const MTPlan = (function(){
     const t = norm(e.texto), p = { tipo:'plano_semanal' };
     const quer = re => { const m = re.exec(t); return m && !new RegExp('\\b(?:nao|sem|nem)\\b(?: \\w+){0,2} ' + m[0]).test(t); };
     const tudo = /todas as modalidades|tudo/.test(t), lista = [];
-    const mus = quer(/musculacao|ficha/) || tudo, cor = quer(/corrida|correr/) || tudo, cam = quer(/caminhada|caminhar/) || tudo;
+    const fora = tirar(t), cor = !fora.includes('corrida') && (quer(/corrida|correr/) || tudo), cam = !fora.includes('caminhada') && (quer(/caminhada|caminhar/) || tudo);
+    // "remonta o treino", sem dizer a modalidade: é a musculação, se for a que ele tem ou se não sobrou outra
+    const mus = !fora.includes('musculacao') && (quer(/musculacao|academia|ficha/) || tudo || (!cor && !cam && /\b(?:treinos?|plano)\b/.test(t.replace(/(?:plano|treinos?) de (?:corrida|caminhada|ciclismo|bike|pedal)/g, '')) && /\b(?:re)?mont|recomec|refa[cz]/.test(t) && (!!e.lift || !e.run)));
+    const ditos = !cor && !cam ? [...new Set((t.match(/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/g) || []).map(dia))].sort((a, b) => a - b) : [], semDia = /\b(?:menos|sem|nao)\b(?: \w+){0,4} (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)|(?:comec|inici|a partir)\w*(?: \w+){0,3} (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)/.test(t);
     const q = re => { const m = re.exec(t); return m ? NUM[m[1]] || +m[1] : 0; };
     if(mus){
       const nv = e.nivel === 'iniciante' ? 4 : 5, at = e.lift ? e.lift.n : 0;
       let n = q(/(?:para|pra|quero|treinar|fazer|em) (\d|dois|duas|tres|quatro|cinco|seis) (?:dias|treinos|x|vezes)/) || q(/musculacao (?:em |de )?(\d|dois|tres|quatro|cinco|seis) (?:dias|x|vezes)/);
       if(!n) n = !at ? 3 : /aument|acrescent|adicion|mais dias|mais treinos/.test(t) ? Math.min(Math.max(at, nv), at + 1) : /diminu|reduz|menos dias/.test(t) ? Math.max(2, at - 1) : at;
       n = Math.max(2, Math.min(6, n));
-      p.musculacao = { dias: (n === at && e.lift.dias.length === n ? e.lift.dias : ({ 2:[1,4], 3:[1,3,5], 4:[1,2,4,5], 5:[1,2,3,5,6], 6:[1,2,3,4,5,6] })[n]).map(d => NOME[d].toLowerCase()) }; lista.push('musculação ' + n + 'x');
+      if(ditos.length >= 2 && ditos.length <= 6 && !semDia) n = ditos.length;
+      p.musculacao = { dias: (ditos.length === n && !semDia ? ditos : n === at && e.lift.dias.length === n ? e.lift.dias : ({ 2:[1,4], 3:[1,3,5], 4:[1,2,4,5], 5:[1,2,3,5,6], 6:[1,2,3,4,5,6] })[n]).map(d => NOME[d].toLowerCase()) }; const ap = aparelhos(e.texto); if(ap) p.musculacao.equipamentos = ap; lista.push('musculação ' + n + 'x');
     }
     const occ = p.musculacao ? p.musculacao.dias.map(dia) : e.lift ? e.lift.dias : [];
     let ocCor = [];
     if(cor){ const n = e.run ? e.run.n : (occ.length >= 5 ? 2 : 3); ocCor = espalhar(Math.min(n, Math.max(2, 6 - Math.min(4, occ.length))), occ); p.corrida = { dias: ocCor.map(d => NOME[d].toLowerCase()) }; lista.push('corrida ' + ocCor.length + 'x'); }
     if(cam){ const ds = espalhar(cor ? 2 : 3, occ.concat(ocCor)); p.caminhada = { sessoes: ds.map(d => ({ dia: NOME[d].toLowerCase(), minutos:30, intensidade:'leve' })) }; lista.push('caminhada ' + ds.length + 'x'); }
+    fora.forEach(m => { if((m === 'corrida' && e.run) || (m === 'musculacao' && e.lift) || (e.cardio || []).includes(m)){ p[m] = { remover:true }; lista.push('sem ' + ({ musculacao:'musculação' }[m] || m)); } });
     if(!lista.length) return null;
     p.motivo = 'proposta montada pelo próprio MetaTreino com os seus dados (' + lista.join(', ') + ')';
     const ini = /(?:comec|inici|a partir)\w*(?: \w+){0,3} (segunda|terca|quarta|quinta|sexta|sabado|domingo)/.exec(t); if(ini) p.inicio = ini[1];
     return p;
   }
-  return { DIA, NOME, norm, dia, dias, bikeNasFrases, equipNasFrases, sessoes, conferirDiasForca, espalhar, pedePlano, liberou, local };
+  return { DIA, NOME, norm, dia, dias, bikeNasFrases, equipNasFrases, aparelhos, sessoes, conferirDiasForca, espalhar, pedePlano, liberou, tirar, local };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MTPlan;
 
@@ -56579,6 +56610,12 @@ if(typeof window !== 'undefined') (function(){
     }
     const eq = MTPlan.equipForca(p.equipamento);
     if(s.equip !== eq.equip){ s.equip = eq.equip; delete s.equipList; delete s.casaEquip; }
+    // aparelhos que o aluno disse ter (ou não ter) no lugar em que está: a ficha usa só eles. A frase dele manda; a lista da IA sozinha não troca o cadastro
+    if(p.equipamentos){
+      const todos = EQUIP_LISTA.map(i => i.id), v = p.equipamentos, falas = frases().slice(0, 6).map(f => MTPlan.aparelhos(f)).find(Boolean), q = v.tem ? v : falas;
+      if(q){ const base = q.tem.length ? q.tem : cur.equip === 'custom' ? cur.equipList || [] : cur.equip === 'academia' ? todos : cur.equip === 'halteres' || cur.equip === 'basico' ? ['halteres'] : [];
+        const L = todos.filter(x => base.includes(x) && !q.falta.includes(x)); s.equip = 'custom'; s.equipList = L; delete s.casaEquip; eq.equip = 'custom'; eq.fonte = 'aluno'; eq.nomes = L.map(x => EQUIP_LISTA.find(i => i.id === x).nome.replace(/ \(.*/, '').toLowerCase()); }
+    }
     // sem saber o que há em casa: nada de barra fixa, banco ou paralelas
     if(!temCad || eq.fonte === 'aluno') if(['casa', 'halteres'].includes(s.equip) && !s.casaEquip){ s.casaEquip = { barra:false, banco:false, paralelas:false }; s.rc352Treino = true; }
     const ob = MTPlan.norm(p.objetivo); if(GOAL.includes(ob)) s.goal = ob;
@@ -56629,9 +56666,56 @@ if(typeof window !== 'undefined') (function(){
     finally{ if(liftNovo){ if(L) state.modules.lift = L; else delete state.modules.lift; } if(el) el.value = v; window.__runAval = a; }
   };
 
+  // ---------- RC 36.53: volta de pausa montada com os registros do aluno ----------
+  // A regra (quanto da carga, quantas semanas, série a menos) é a de sempre: mt36Pausa + MT36.planoRetomada. Aqui ela entra na montagem do plano:
+  // exercícios que a pessoa já fazia têm preferência (a carga de antes serve de referência) e a prévia diz com que carga recomeçar.
+  const dma = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }), v1 = x => String(Math.round(x*10)/10).replace('.', ',');
+  MTPlan.retorno = function(mk){
+    mk = mk || 'lift'; let i = null; try{ i = window.mt36Pausa && window.mt36Pausa(mk); }catch(e){}
+    if(!i || !i.emPausa || !['curta', 'intermediaria', 'prolongada', 'sem-base'].includes(i.faixa)) return null;
+    const H = (((state.modules || {})[mk] || {}).history || []).filter(h => h && h.id !== 'ma' && +h.at > 0 && (mk !== 'run' || !h.activity || h.activity === 'corrida')), fim = i.inicioPausa + DIA;
+    const dias = new Set(H.filter(h => +h.at < fim && +h.at >= fim - 28*DIA).map(h => new Date(+h.at).toDateString())).size;
+    return { info:i, dias:i.dias, ultimo:i.inicioPausa, porSemana:dias/4, regra: window.MT36.regraDaPausa(i, false) };
+  };
+  // exercícios com registro nos últimos 6 meses: id → { nome, grupo, vezes, em }
+  MTPlan.conhecidos = function(){
+    const o = {}, P = state.progress || {}, corte = Date.now() - 183*DIA; if(typeof EX_BANK === 'undefined' || typeof slug !== 'function') return o;
+    EX_BANK.forEach(g => (g.items || []).forEach(it => { const id = slug(it.name), L = (P[id] || []).filter(p => p && +p.date >= corte && p.sets && p.sets.length); if(L.length) o[id] = { item:it, grupo:g.name, vezes:L.length, em:Math.max(...L.map(p => +p.date)) }; }));
+    return o;
+  };
+  // troca o que a pessoa nunca fez por algo que ela já fazia, do mesmo grupo e com a mesma função no treino. Séries, repetições e ordem não mudam.
+  MTPlan.comBase = function(plan, setup){
+    const K = MTPlan.conhecidos(), W = plan.workouts || [], usados = new Set(W.flatMap(w => (w.exercises || []).map(e => e.id))); let trocas = 0;
+    const papel = (it, g) => { try{ return exPapel(it, g).id; }catch(e){ return ''; } };
+    W.forEach(w => (w.exercises || []).forEach((e, n) => {
+      if(K[e.id] || e.biset) return; let pool; try{ pool = _treinoPoolDoGrupo(e.part, setup).filter(x => typeof mt352PermitidoSetup !== 'function' || mt352PermitidoSetup(x, setup)); }catch(x){ return; }
+      const novo = { name:e.name, sub:e.sub, equip:e.equip }, alvo = papel(novo, e.part), iso = e.unit === 'tempo';
+      const c = pool.map(it => ({ it, id:slug(it.name) })).filter(x => K[x.id] && !usados.has(x.id) && !!x.it.iso === iso && papel(x.it, e.part) === alvo).sort((a, b) => K[b.id].vezes - K[a.id].vezes || K[b.id].em - K[a.id].em)[0];
+      if(!c) return; usados.delete(e.id); usados.add(c.id); trocas++;
+      w.exercises[n] = Object.assign({}, e, { id:c.id, name:c.it.name, sub:c.it.sub || e.sub, equip:c.it.equip || [] });
+    }));
+    const T = W.flatMap(w => w.exercises || []); return { trocas, feitos:T.filter(e => K[e.id]).length, total:T.length };
+  };
+  // o que vai na prévia: de onde saiu cada decisão (só números que existem) e a carga de recomeço de cada exercício
+  MTPlan.explicaRetorno = function(ret, modulo, base){
+    const i = ret.info, R = ret.regra, L = [], S = [];
+    L.push(ret.dias + ' dias sem musculação: o último treino foi em ' + dma(ret.ultimo) + '.');
+    if(i.faixa === 'sem-base') L.push('Antes disso ainda não havia uma rotina registrada: comece leve, com 2 a 3 repetições de folga.');
+    else {
+      if(ret.porSemana > 0) L.push('Antes da pausa você treinava em média ' + v1(ret.porSemana) + (ret.porSemana < 1.5 ? ' vez' : ' vezes') + ' por semana.');
+      L.push(R.retoma ? 'Volta em ' + (R.semanas === 1 ? '1 semana' : R.semanas + ' semanas') + ': ' + R.frase + '. Depois a carga sobe pelo que você registrar.' : 'Pausa curta: ' + R.frase + ' no primeiro treino.');
+    }
+    if(base && base.total && base.feitos) L.push(base.feitos + ' dos ' + base.total + ' exercícios você já fazia: a carga de antes serve de referência.');
+    try{ const r = window.mt36Recuperacao && window.mt36Recuperacao(); if(r && r.temDados && !r.soMusculos && r.nota < 60){ const s = r.ind && r.ind.sono, ruim = s && /ruim/i.test(s.rot || ''); L.push('Sua recuperação hoje está em ' + r.nota + '/100' + (ruim ? ', e o sono aparece como ' + s.rot.toLowerCase() : '') + ': no primeiro treino, pare com folga.'); } }catch(e){}
+    try{ const treinos = window.mt36TreinosDe(modulo, ret.ultimo + DIA);
+      treinos.forEach(t => { const p = window.MT36.planoRetomada(Object.assign({ noPlano: !!R.seriesAMenos }, i), [t]).treinos[0]; if(!p) return; const kg = p.exs.filter(e => /^antes/.test(e.nota || '')), n = p.exs.length - kg.length;
+        S.push({ t: t.nome.replace(/ — .*/, '') + ' · ' + t.dia, v: kg.map(e => e.nome + ' ' + e.carga + ' (' + e.nota + ')').concat(n ? [kg.length ? (n === 1 ? 'o outro exercício, leve e com folga' : 'os outros ' + n + ', leves e com folga') : 'todos leves, com 2 a 3 repetições de folga'] : []).join(' · ') }); }); }catch(e){ console.log('retorno:', e); }
+    return { motivos:L, cargas:S };
+  };
+
   MTPlan.propostaLocal = function(falas){
     const L = state.modules.lift, R = state.modules.run, W = m => (m && m.plan && m.plan.workouts) || [];
-    return MTPlan.local({ texto: (falas || []).join(' . '), lift: W(L).length ? { n: W(L).length, dias: W(L).map(w => w.dayIdx).sort((a, b) => a - b) } : null, run: W(R).length ? { n: W(R).length } : null,
+    return MTPlan.local({ texto: (falas || []).join(' . '), lift: W(L).length ? { n: W(L).length, dias: W(L).map(w => w.dayIdx).sort((a, b) => a - b) } : null, run: W(R).length ? { n: W(R).length } : null, cardio: Object.keys(state.planosCardio || {}),
       nivel: ((L || {}).setup || {}).level || (typeof MT32T !== 'undefined' && (MT32T.explicacaoNivel(((state.user || {}).profile || {}).level) || {}).setup) || 'iniciante' });
   };
 
@@ -57479,7 +57563,7 @@ if(typeof window !== 'undefined') (function(){
     try{ window.aplicaTomEmoji(document.body); }catch(e){}
     // a tela de escolha é redesenhada já com a opção nova marcada
     try{ const mi = $id('modal-inner'); if(mi && mi.querySelector('.tom-grade')){ const sc = mi.scrollTop; openEstiloIconesB40(); mi.scrollTop = sc; } }catch(e){}
-    try{ const t = EMOJI_TONES.find(x => x.id === id); toast('Tom de pele: ' + (t ? t.nome.replace(' (amarelo)', '') : 'Padrão') + '. Já vale no app todo.'); }catch(e){}
+    // 36.53: sem aviso: a opção já fica marcada, e o aviso cobria o título da janela
   };
   try{ setEmojiTone = window.setEmojiTone; }catch(e){}
   function amostras(){
@@ -57633,6 +57717,7 @@ if(typeof window !== 'undefined') (function(){
     try{ const pl = state.modules.lift && state.modules.lift.plan; if(pl && Array.isArray(pl.workouts) && pl.workouts.length) return pl.workouts.slice(0, 7).map((w, i) => ({ treino: w.k || String(i + 1), exercicios: (w.exercises || []).slice(0, 14).map(e => e.name + ' ' + e.sets + 'x' + e.reps) })); }catch(e){}
     return null;
   }
+  const retornoTxt = (r, ex) => ({ diasSemTreinar: r.dias, ultimoTreino: dataISO(r.ultimo), treinosPorSemanaAntesDaPausa: num(r.porSemana, 1), comoVoltar: r.regra.retoma ? r.regra.frase : r.info.faixa === 'sem-base' ? 'ainda não havia rotina: começar leve' : 'mesmas cargas de antes, sem subir no primeiro treino', semanasDeVolta: r.regra.semanas || 0, exerciciosQueJaFazia: ex && ex.length ? ex : undefined });
   function musculacao(){
     const H = hist('lift'), desde = Date.now() - 28 * DIA;
     const rec = H.filter(h => +h.at >= desde);
@@ -57653,6 +57738,7 @@ if(typeof window !== 'undefined') (function(){
     };
     const f = fichaAtual(); if(f) out.fichaAtual = f;
     try{ const p = window.mt36Pausa && window.mt36Pausa('lift'); if(p && p.emPausa) out.pausa = { dias: p.dias, faixa: p.faixa, cargaDeReferencia: (p.pct || 100) + '%', seriesAMenosNaPrimeiraSemana: p.menosSeries ? 1 : 0 }; }catch(e){}
+    try{ const r = window.MTPlan && MTPlan.retorno && MTPlan.retorno('lift'); if(r) out.retorno = retornoTxt(r, Object.values(MTPlan.conhecidos()).sort((a, b) => b.vezes - a.vezes).slice(0, 14).map(k => k.item.name)); }catch(e){}
     try{ const M = typeof mtMotor === 'function' ? mtMotor() : null; const s = M && (M.sinais || []).find(x => x.id === 'evolucao_cargas'); if(s) out.sinalCargas = String(s.titulo || '').replace(/<[^>]+>/g, ''); }catch(e){}
     // RC 36.11: análise da inteligência central (evolução, estagnação, volume por grupo, descansos, parecidos)
     try{ const I = window.mtIntel && window.mtIntel(); if(I && I.musculacao && I.musculacao.temDados){ const a = Object.assign({}, I.musculacao); delete a.temDados; delete a.ultimaSessao; out.analise = a; } }catch(e){}
@@ -57667,6 +57753,7 @@ if(typeof window !== 'undefined') (function(){
       const sem = o => { if(!o || !o.temDados) return o; const c = Object.assign({}, o); delete c.temDados; return c; };
       return {
         corrida: sem(I.corrida), caminhada: sem(I.caminhada), ciclismo: sem(I.ciclismo),
+        retorno: (() => { try{ const r = window.MTPlan && MTPlan.retorno && MTPlan.retorno('run'); return r ? { diasSemCorrer: r.dias, ultimaCorrida: dataISO(r.ultimo), corridasPorSemanaAntesDaPausa: num(r.porSemana, 1), regra:'o plano de corrida do app já recomeça leve e com menos volume' } : undefined; }catch(e){ return undefined; } })(),
         metasSemanais: I.metasSemanais,
         planoDeCorrida: plan ? { objetivo: setup.goal || '', nivel: setup.level || '', diasPorSemana: setup.days || (plan.workouts || []).length,
           dias: (plan.workouts || []).map(w => DSEM[w.dayIdx % 7] + ': ' + String(w.name || '') + (w.duration ? ' (' + w.duration + ' min)' : '')), provaEm: setup.raceDate || '' } : 'sem plano de corrida (você pode propor um do zero)',
@@ -58401,11 +58488,13 @@ if(typeof window !== 'undefined') (function(){
     const li = x => { const muda = x.antes !== x.depois; return `<li class="${muda ? 'muda' : ''}"><b>${esc(x.t.slice(0, 3))}</b><span>${esc(x.depois === 'livre' ? 'Livre' : x.depois)}${muda ? `<del>${esc(x.antes === 'livre' ? 'Livre' : x.antes)}</del>` : ''}</span></li>`; };
     return `<div class="mt367-prop conf">${cab}<small class="mt367-prop-tot">${esc(an.totais)}</small>
       <ul class="mt3614-sem" aria-label="Semana nova; riscado é como está hoje">${an.semana.map(li).join('')}</ul>
+      ${(an.motivos || []).length ? `<div class="mt3653-base" role="note"><b>Montado com os seus registros</b><ul>${an.motivos.map(a => `<li>${esc(a)}</li>`).join('')}</ul></div>` : ''}
       ${an.avisos.length ? `<div class="mt367-prop-av" role="note">${an.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>` : ''}
       ${an.secoes.map(s => `<details><summary>${esc(s.tit)}</summary><ul class="mt367-prop-lista">${s.itens.map(d => `<li><b>${esc(d.t)}</b>${d.v ? ': ' + esc(d.v) : ''}</li>`).join('')}</ul></details>`).join('')}
       <small class="mt367-prop-n">${esc(an.nota)} Riscado: como está hoje.</small>${bike}
       <div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt369Prop(${i},${j},'confirmar')">Confirmar</button><button type="button" class="btn btn-ghost" onclick="mt3614Ajuste()">Pedir ajuste</button><button type="button" class="btn btn-ghost mt367-recusar" onclick="mt369Prop(${i},${j},'recusar')">Recusar</button></div></div>`;
   }
+  try{ const st = document.createElement('style'); st.id = 'rc3653-base'; st.textContent = '.mt3653-base{margin:12px 0 4px;font-size:14px;line-height:1.45}.mt3653-base b{display:block;margin-bottom:4px}.mt3653-base ul{margin:0;padding-left:18px}.mt3653-base li{margin:3px 0;color:var(--text-dim)}'; document.head.appendChild(st); }catch(e){}
   window.mt3614Ajuste = function(){ const t = $id('mt367-entrada'); if(!t) return; t.value = 'Ajuste este plano: '; window.mt367Cresce(t); t.focus(); try{ t.setSelectionRange(t.value.length, t.value.length); }catch(e){} };
   window.mt3614Bike = function(tem){ const cx0 = $id('mt367-msgs'), sc = cx0 ? cx0.scrollTop : 0; MTPlan.marcaBike(tem); desenha(); const cx = $id('mt367-msgs'); if(cx) cx.scrollTop = sc; };
   window.mt367MudaProposta = function(i, j, fn){
@@ -59002,13 +59091,17 @@ if(typeof window !== 'undefined') (function(){
       'Planejamento: você TEM autonomia para propor planos completos do zero, em qualquer modalidade, com plano_semanal. O app monta e valida os treinos com o gerador dele, mostra a prévia inteira e o aluno confirma. Musculação: de 2 a 6 dias, pode aumentar, reduzir ou trocar os dias, mesmo sem ficha anterior. Corrida: de 2 a 6 dias, mesmo sem plano anterior. Caminhada e ciclismo: sessões com dia, minutos e intensidade. NUNCA diga que o aluno precisa montar ou ajustar algo manualmente em Treinos, nem que você não pode mudar a quantidade de dias.',
       'Pedido claro = plano pronto. Se o aluno pedir para montar, aumentar, mudar ou organizar, ou disser que você pode fazer, responda com o cartão plano_semanal completo NESTA resposta, sem perguntar dias que ele já informou (ex.: "disponível todos os dias"). Assuma o que faltar, diga em uma frase o que assumiu e convide a ajustar. Uma meta de minutos (meta_semanal) não substitui um plano: use só se o aluno pedir uma meta. Os dias que você escrever no texto têm de ser exatamente os mesmos do cartão. Em "nome" do treino use só o foco (ex.: "Superior"), sem "Treino A".',
       'Segurança do plano: olhe a frequência real das últimas semanas, o nível, a recuperação e o objetivo. Disponível todos os dias não é treinar forte todos os dias: deixe ao menos 1 dia sem musculação nem corrida, não coloque corrida forte no dia seguinte a pernas e suba aos poucos. Se o aluno pedir mais do que é adequado, explique em uma frase e proponha a alternativa no cartão.',
+      'Volta de pausa: se houver "retorno" em musculacao ou corrida, o aluno está voltando. Trate isso como o centro da resposta: diga há quantos dias ele não treina, com que frequência treinava antes e como será a volta, usando os números de "retorno" (nunca frases genéricas como "ideal para quem está recomeçando"). Não faça a pessoa começar do zero nem repor treinos perdidos. Prefira a quantidade de dias que ele pediu; se não pediu, a que ele conseguia manter antes da pausa. Não invente cargas: o app escolhe exercícios que ele já fazia, calcula a carga de recomeço de cada um e mostra no cartão. Se o sono ou a recuperação estiverem baixos no resumo, cite e recomende folga no primeiro treino.',
+      'Tirar uma modalidade: se o aluno disser que não quer, para encerrar ou "sem corrida", inclua a modalidade com {"remover":true} no plano_semanal (ex.: "corrida":{"remover":true}). Vale para musculacao, corrida, caminhada e ciclismo; os registros ficam. Só dizer no texto não tira nada.',
+      'Pouco equipamento: se o aluno disser o que tem (ou não tem) onde está treinando, mande em musculacao "equipamentos":[ids] e deixe o app escolher os exercícios. Ids: banco, halteres, barra, barraw, smith, polia, maquina, barrafixa, paralelas, legpress, hack, extensora, flexora, adutora, panturrilha, gluteo, kettlebell, elastico. Se ele disser só "pouco equipamento", pergunte o que há no lugar.',
+      'Treino parecido com o da dupla ou equipe: use os dias e os grupos de cada treino do parceiro em "dupla" e monte um plano_semanal com a mesma divisão e os exercícios que o aluno consegue fazer com o equipamento dele. Você não vê os exercícios nem as cargas do parceiro: diga isso se ele pedir igual. Se pedir diferente, monte pelo objetivo e pelos dados dele. Só o plano dele muda. Para uma única sessão fora do lugar de sempre, lembre que existe o Plano B em Treinos, que não mexe no plano.',
       'Equipamento: use perfil.equipamentos. Nunca presuma academia, esteira, bicicleta ou aparelho que não esteja lá. Caminhada e corrida não precisam de nada: monte ao ar livre, sem perguntar. Ciclismo só entra se perfil.equipamentos.bicicleta for "sim" ou se o aluno pedir ciclismo dizendo que tem bicicleta; não ofereça por conta própria nem interrompa outro plano para perguntar. Sem equipamento informado para musculação, monte com peso do corpo e diga isso.',
       'Memória: quando o aluno disser algo duradouro sobre si (objetivo, preferência, restrição, disponibilidade), proponha lembrar (categoria, texto curto em terceira pessoa, motivo). O aluno confirma antes de guardar. Nunca proponha lembrar uma conclusão sua.',
       'Dupla: se houver "dupla" no resumo, o parceiro autorizou mostrar o resumo de treino dele. Nunca misture históricos. Para organizar os dois, use plano_dupla: modo "individual" (cada um com a sua ficha, dias combinados) ou "mesmo_treino" (mesma ficha, cargas individuais; inclua "ficha" no mesmo formato da proposta ficha). Se os objetivos forem muito diferentes, explique e prefira o modo individual. Só o plano do próprio aluno muda ao confirmar; a parte do parceiro vira uma sugestão que ele aceita ou não no aparelho dele.',
       'Para propor, termine a resposta com um bloco exatamente neste formato (o aluno não vê o bloco, vê o cartão):',
       '```metatreino\n{"propostas":[{"tipo":"trocar_exercicio","de":"nome atual","para":"nome do catálogo","motivo":"frase curta"}]}\n```',
       'Exemplo de plano completo: {"tipo":"plano_semanal","musculacao":{"dias":["segunda","terça","quinta","sexta"]},"corrida":{"dias":["quarta","sábado"]},"caminhada":{"sessoes":[{"dia":"domingo","minutos":40,"intensidade":"leve"}]},"motivo":"frase curta"}',
-      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (volume_pct de -40 a 10 para mudar o tempo dos treinos do plano atual, e/ou dias, motivo); plano_semanal (motivo, inicio? dia da semana em que o plano começa, só se o aluno disse, ex.: "segunda", e só as modalidades que mudam ou entram: musculacao: {dias:["segunda",...], objetivo?, divisao? "superior_inferior", prioridades? [até 2 grupos], tempo? minutos por treino, equipamento? "academia"|"halteres"|"casa" só se o aluno disse, treinos? [{dia, nome, exercicios:[{nome, series, repeticoes}]}] só se ele pedir exercícios específicos; sem "treinos" o app escolhe os exercícios}, corrida: {dias:[...], objetivo? "comecar"|"condicionamento"|"5km"|"10km"|"21km"|"42km", tempo? minutos por treino, corre_sem_parar_min? só se o aluno disse}, caminhada: {sessoes:[{dia, minutos, km?, intensidade:"leve"|"moderada"|"forte"}], local?}, ciclismo: {sessoes:[...]}; para tirar caminhada ou ciclismo: {remover:true}); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo; só quando o aluno pedir uma meta); plano_dupla (modo, eu: {musculacao:{dias}, corrida:{dias}, ...}, parceiro: {mesmo formato}, juntos: ["segunda",...], ficha (só no modo mesmo_treino), motivo); pedir_permissao (assunto, motivo); lembrar (categoria "objetivo" | "preferencia" | "restricao" | "disponibilidade", texto, motivo); descanso (dias, motivo; só informativo).',
+      'Tipos: trocar_exercicio (de, para, motivo); ajustar_series (exercicio, series, repeticoes, motivo); ajustar_descanso (exercicio, descanso como "60s", "90s", "60-90s" ou "2 min", motivo); ficha (nome, motivo, dias: [{dia:"segunda", nome:"Peito e Tríceps", exercicios:[{nome, series, repeticoes}]}]); ajustar_corrida (volume_pct de -40 a 10 para mudar o tempo dos treinos do plano atual, e/ou dias, motivo); plano_semanal (motivo, inicio? dia da semana em que o plano começa, só se o aluno disse, ex.: "segunda", e só as modalidades que mudam ou entram: musculacao: {dias:["segunda",...], objetivo?, divisao? "superior_inferior", prioridades? [até 2 grupos], tempo? minutos por treino, equipamento? "academia"|"halteres"|"casa" só se o aluno disse, treinos? [{dia, nome, exercicios:[{nome, series, repeticoes}]}] só se ele pedir exercícios específicos; sem "treinos" o app escolhe os exercícios}, corrida: {dias:[...], objetivo? "comecar"|"condicionamento"|"5km"|"10km"|"21km"|"42km", tempo? minutos por treino, corre_sem_parar_min? só se o aluno disse}, caminhada: {sessoes:[{dia, minutos, km?, intensidade:"leve"|"moderada"|"forte"}], local?}, ciclismo: {sessoes:[...]}; para tirar qualquer modalidade: {remover:true}); meta_semanal (modalidade "caminhada" | "ciclismo" | "corrida", minutos e/ou vezes por semana, motivo; só quando o aluno pedir uma meta); plano_dupla (modo, eu: {musculacao:{dias}, corrida:{dias}, ...}, parceiro: {mesmo formato}, juntos: ["segunda",...], ficha (só no modo mesmo_treino), motivo); pedir_permissao (assunto, motivo); lembrar (categoria "objetivo" | "preferencia" | "restricao" | "disponibilidade", texto, motivo); descanso (dias, motivo; só informativo).',
       'Regras das propostas: em "de" e "exercicio" use o nome EXATO da ficha atual; em "para" e nos exercícios da ficha use SOMENTE nomes EXATOS do catálogo abaixo. Ficha: 2 a 6 dias, 4 a 8 exercícios por dia, 2 a 5 séries, repetições como 8-12 ou 30-45s, respeitando objetivo, nível e dias do aluno. Metas semanais devem ser graduais (no máximo cerca de 10% acima do que o aluno fez na média recente). No máximo 3 propostas por resposta (uma ficha conta como uma).',
       'Nunca fale de "bloco", "JSON", "sistema" ou "comando". Diga apenas que o aluno pode tocar em Aplicar no cartão abaixo da resposta.',
       'Não faça diagnóstico médico nem indique remédios. Dor forte, dor no peito, falta de ar, tontura ou dor articular que não melhora: oriente parar e procurar um profissional de saúde.',
@@ -59042,6 +59135,7 @@ if(typeof window !== 'undefined') (function(){
     if(Array.isArray(v.dias)) o.dias = v.dias.slice(0, 7).map(x => curto(x, 20)).filter(Boolean);
     ['minutos', 'minutos_por_dia', 'vezes', 'tempo', 'corre_sem_parar_min'].forEach(k => { if(v[k] != null && v[k] !== '' && isFinite(+v[k])) o[k] = Math.round(+v[k]); });
     ['objetivo', 'divisao', 'equipamento', 'local', 'intensidade', 'nome'].forEach(k => { const x = curto(v[k], 40); if(typeof x === 'string' && x) o[k] = x; });
+    if(Array.isArray(v.equipamentos) && v.equipamentos.length) o.equipamentos = v.equipamentos.slice(0, 18).map(x => curto(x, 20)).filter(Boolean); else if(v.equipamentos && Array.isArray(v.equipamentos.tem) && Array.isArray(v.equipamentos.falta)) o.equipamentos = { tem: v.equipamentos.tem.slice(0, 18), falta: v.equipamentos.falta.slice(0, 18) };
     if(Array.isArray(v.prioridades)) o.prioridades = v.prioridades.slice(0, 3).map(x => curto(x, 20)).filter(Boolean);
     if(Array.isArray(v.sessoes)) o.sessoes = v.sessoes.slice(0, 7).filter(x => x && typeof x === 'object').map(x => ({ dia: curto(x.dia, 20) || '', minutos: isFinite(+x.minutos) && x.minutos != null ? +x.minutos : null, km: +x.km > 0 ? +x.km : null, intensidade: curto(x.intensidade, 20) || '' }));
     if(Array.isArray(v.treinos)) o.treinos = v.treinos.slice(0, 7).map(limpaDia);
@@ -59371,7 +59465,10 @@ if(typeof window !== 'undefined') (function(){
             await gravar(K('cred'), c);
             r = await pede(c.modelo);
           }
-          let sep = separarPropostas(semSegredo(r.texto, k)), montadoPeloApp = false, falhou2 = '', L1 = semIguais(sep.propostas), iguais = L1.iguais;
+          // RC 36.53: o que o aluno mandou tirar sai do plano, mesmo que a IA só tenha dito no texto (ou tenha mantido)
+          const cumpre = l => { try{ if(auto || typeof MTPlan === 'undefined') return l; const f = msgs.filter(m => m.papel === 'aluno').map(m => m.texto).pop() || '', T = MTPlan.tirar(f), tem = m => m === 'musculacao' ? ((state.modules || {}).lift || {}).plan : m === 'corrida' ? ((state.modules || {}).run || {}).plan : (state.planosCardio || {})[m];
+            l.filter(q => q.tipo === 'plano_semanal').slice(0, 1).forEach(q => { T.forEach(m => { if(tem(m)) q[m] = { remover:true }; else delete q[m]; }); const ap = MTPlan.aparelhos(f); if(ap && q.musculacao && !q.musculacao.remover) q.musculacao.equipamentos = ap; }); }catch(e){} return l; };
+          let sep = separarPropostas(semSegredo(r.texto, k)), montadoPeloApp = false, falhou2 = '', L1 = semIguais(cumpre(sep.propostas)), iguais = L1.iguais;
           sep.propostas = L1.propostas;
           // RC 36.14: pedido claro de plano que voltou só com texto → pede o cartão mais uma vez; se ainda não vier, o próprio app monta
           const falas = msgs.filter(m => m.papel === 'aluno').map(m => m.texto), PL = typeof MTPlan !== 'undefined' ? MTPlan : null;
@@ -59381,7 +59478,7 @@ if(typeof window !== 'undefined') (function(){
             try{
               const r2 = await pede(socorro ? socorro.para : c.modelo, sistema + '\nATENÇÃO: o aluno pediu e autorizou um plano. Responda com no máximo 3 frases e OBRIGATORIAMENTE o bloco com a proposta plano_semanal completa.');
               r.uso = { entrada: r.uso.entrada + r2.uso.entrada, saida: r.uso.saida + r2.uso.saida };
-              const s2 = separarPropostas(semSegredo(r2.texto, k)), L2 = semIguais(s2.propostas); s2.propostas = L2.propostas; iguais = L2.iguais; if(temCartao(s2) || iguais){ sep = s2; r.cortada = r2.cortada; }
+              const s2 = separarPropostas(semSegredo(r2.texto, k)), L2 = semIguais(cumpre(s2.propostas)); s2.propostas = L2.propostas; iguais = L2.iguais; if(temCartao(s2) || iguais){ sep = s2; r.cortada = r2.cortada; }
             }catch(e){ falhou2 = e.codigo || 'erro'; }   // a primeira resposta vale; a falha desta segunda fica contada
             if(!iguais && !temCartao(sep) && typeof PL.propostaLocal === 'function'){ const q = PL.propostaLocal(falas.slice(-4)); if(q && !semIguais([q]).iguais){ sep = { texto: 'Montei uma proposta com os seus dados e o que você pediu. Confira a semana completa no cartão, ajuste o que quiser e confirme se fizer sentido.', propostas: sep.propostas.concat([q]) }; montadoPeloApp = true; } }
           }
@@ -59735,8 +59832,11 @@ if(typeof window !== 'undefined') (function(){
     let nota = null; try{ const r = window.mt36Recuperacao && window.mt36Recuperacao(); if(r && r.temDados && !r.soMusculos && r.confianca !== 'baixa') nota = r.nota; }catch(e){}
     const diasOuQtd = (v, padrao) => { const d = MTPlan.dias(v.dias); return d === null && +v.vezes >= 1 ? padrao(Math.round(+v.vezes)) : d; };
     // ---- musculação ----
-    let lNovo = null;
-    if(p.musculacao){
+    // RC 36.53: tirar musculação ou corrida. Antes só caminhada e ciclismo aceitavam: o título dizia "sem corrida" e a corrida ficava
+    const fora = {}; [['musculacao', L], ['corrida', R]].forEach(([m, M]) => { if(!(p[m] && p[m].remover)) return; if(M){ fora[m] = true; mud[m] = { remover:true, dias:[] }; } else iguais.push(m); });
+    let lNovo = null, motivos = [];
+    const ret = MTPlan.retorno && MTPlan.retorno('lift');
+    if(p.musculacao && !p.musculacao.remover){
       const v = p.musculacao, W0 = L ? L.plan.workouts : [];
       const tr = Array.isArray(v.treinos) && v.treinos.some(t => t && Array.isArray(t.exercicios) && t.exercicios.length) ? v.treinos : null;
       let ds = tr ? MTPlan.dias(tr.map(t => t.dia)) : diasOuQtd(v, n => n > 6 || n < 2 ? Array.from({ length:n }, (_, i) => i + 1).slice(0, 7) : MT32T.diasPadrao(n));
@@ -59751,9 +59851,10 @@ if(typeof window !== 'undefined') (function(){
         else {
           avisos.push(...cq.avisos);
           const cur = L ? L.setup || {} : {};
-          const pref = !L || ['goal', 'equip', 'tempo', 'split4', 'split5'].some(x => S.setup[x] !== cur[x] && !(x === 'tempo' && !cur[x] && S.setup[x] === 60)) || (Array.isArray(v.prioridades) && JSON.stringify(S.setup.prioridades || []) !== JSON.stringify(cur.prioridades || []));
+          const pref = !L || ['goal', 'equip', 'tempo', 'split4', 'split5'].some(x => S.setup[x] !== cur[x] && !(x === 'tempo' && !cur[x] && S.setup[x] === 60)) || (S.setup.equip === 'custom' && JSON.stringify((S.setup.equipList || []).slice().sort()) !== JSON.stringify((cur.equipList || []).slice().sort())) || (Array.isArray(v.prioridades) && JSON.stringify(S.setup.prioridades || []) !== JSON.stringify(cur.prioridades || []));
           if(!tr && L && ds.length === W0.length && !pref) lNovo = remapeia(L, ds);
           else {
+            if(ret && ret.regra.seriesAMenos && typeof MT32T !== 'undefined' && MT32T.ativarLeve) S.setup = Object.assign(MT32T.ativarLeve(S.setup, 'retomada'), { leveV:2 });   // pausa de 14 dias ou mais: a 1ª semana já nasce com uma série a menos
             lNovo = { setup: S.setup, plan: MTPlan.gerarForca(S.setup), novo:true };
             if(tr){
               const fa = analisarFicha({ nome: v.nome, dias: tr }, lNovo);
@@ -59761,20 +59862,30 @@ if(typeof window !== 'undefined') (function(){
               else { lNovo.plan.auto = { workouts: clone(lNovo.plan.workouts), em: Date.now() }; fa.treinos.forEach((t, i) => { if(ds.length === fa.treinos.length && !fa.treinos.some((o, j) => j !== i && o.dia === t.dia)) return; t.dia = ds[i]; });
                 lNovo.plan.workouts = mtFichaMonta(fa.treinos); lNovo.plan.ficha = true; lNovo.plan.fichaEm = Date.now(); lNovo.fichaSalva = true; if(fa.trocas.length) notas.push('Trocado pelo equipamento que você tem: ' + fa.trocas.join('; ') + '.'); }
             }
-            notas.push('Musculação montada para ' + (MTPlan.NOME_EQ[S.eq.equip] || S.eq.equip) + (S.eq.fonte === 'padrao' ? ' (você ainda não informou equipamentos; se treina em academia ou tem halteres, diga e eu refaço).' : '.'));
+            if(S.eq.nomes) notas.push('Montado só com o que você disse ter aí: ' + (S.eq.nomes.join(', ') || 'peso do corpo') + ', além do peso do corpo. Ao voltar para o lugar de sempre, diga e eu remonto, ou toque em Desfazer.');
+            else notas.push('Musculação montada para ' + (MTPlan.NOME_EQ[S.eq.equip] || S.eq.equip) + (S.eq.fonte === 'padrao' ? ' (você ainda não informou equipamentos; se treina em academia ou tem halteres, diga e eu refaço).' : '.'));
           }
           // RC 36.44: igual ao plano de hoje → esta parte sai da proposta (nada é regravado)
           if(podeIgual && L && !pref && (tr ? lNovo.fichaSalva && fichaIgual(lNovo.plan.workouts.map(w => ({ dia: w.dayIdx, ex: w.exercises })), W0) : !lNovo.novo && mesmosDias(ds, W0))){ lNovo = null; iguais.push('musculacao'); avisos.length = 0; notas.length = 0; }
           else mud.musculacao = ds;
+          // pausa de 14 dias ou mais: a semana de volta é uma mudança de verdade, mesmo com os mesmos dias e exercícios
+          if(ret && ret.regra.seriesAMenos && !(window.mt36RetomadaNaFicha && window.mt36RetomadaNaFicha()) && typeof MT32T !== 'undefined' && (lNovo ? !lNovo.novo : iguais.includes('musculacao') && L && !tr)){
+            if(!lNovo){ lNovo = remapeia(L, ds); iguais.splice(iguais.indexOf('musculacao'), 1); mud.musculacao = ds; notas.push('Os exercícios continuam os mesmos; na primeira semana, uma série a menos em cada um. Depois volta sozinho ao normal.'); }
+            lNovo.setup = Object.assign(MT32T.ativarLeve(lNovo.setup, 'retomada'), { leveV:2 }); }
+          if(ret && lNovo){ const tem = lNovo.novo && !lNovo.fichaSalva, b = tem ? MTPlan.comBase(lNovo.plan, lNovo.setup) : (() => { const K = MTPlan.conhecidos(), T = lNovo.plan.workouts.flatMap(w => w.exercises || []); return { feitos:T.filter(e => K[e.id]).length, total:T.length }; })();
+            const x = MTPlan.explicaRetorno(ret, lNovo, b); motivos = x.motivos; if(x.cargas.length) secoes.push({ tit:'Com que carga recomeçar', itens:x.cargas }); }
           if(lNovo && lNovo.novo) secoes.push({ tit:'Treinos de musculação', itens: lNovo.plan.workouts.slice().sort((a, b) => a.dayIdx - b.dayIdx).map(w => ({ t: NOME_DIA[w.dayIdx] + ' · Treino ' + w.k + (nomeW(w) ? ' (' + nomeW(w) + ')' : ''), v: (w.exercises || []).map(e => e.name + ' ' + e.sets + '×' + e.reps + (e.rest ? ' (' + e.rest + ')' : '')).join(', ') })) });
         }
       }
     }
+    // volta de pausa com os mesmos dias de antes: a ficha não muda, mas a carga de recomeço continua valendo e aparece
+    if(ret && !lNovo && L && !fora.musculacao && iguais.includes('musculacao')){ const K = MTPlan.conhecidos(), T = L.plan.workouts.flatMap(w => w.exercises || []), x = MTPlan.explicaRetorno(ret, L, { feitos:T.filter(e => K[e.id]).length, total:T.length }); motivos = x.motivos.concat('Os dias e os exercícios da musculação continuam os mesmos.'); if(x.cargas.length) secoes.push({ tit:'Com que carga recomeçar', itens:x.cargas }); }
+    Object.keys(fora).forEach(m => notas.push('O plano de ' + MODN[m] + ' é encerrado; os registros e as conquistas ficam.'));
     // ---- corrida ----
     let rNovo = null;
-    if(p.corrida){
+    if(p.corrida && !p.corrida.remover){
       const v = p.corrida, W0 = R ? R.plan.workouts : [];
-      const occ = (lNovo || L || { plan:{ workouts:[] } }).plan.workouts.map(w => w.dayIdx);
+      const occ = (lNovo || (fora.musculacao ? null : L) || { plan:{ workouts:[] } }).plan.workouts.map(w => w.dayIdx);
       let ds = diasOuQtd(v, n => MTPlan.espalhar(n, occ));
       if(ds === null) ds = R ? W0.map(w => w.dayIdx).sort((a, b) => a - b) : MTPlan.espalhar(3, occ);
       if(ds === false) faltas.push('Dias de corrida não reconhecidos.');
@@ -59783,7 +59894,7 @@ if(typeof window !== 'undefined') (function(){
         const S = MTPlan.setupCorrida(v, ds), cur = R ? R.setup || {} : {};
         const pref = !R || S.setup.goal !== cur.goal || S.setup.terrain !== (cur.terrain || 'asfalto') || ((S.setup.aval || {}).tempo !== (cur.aval || {}).tempo);
         if(R && ds.length === W0.length && !pref) rNovo = remapeia(R, ds);
-        else { rNovo = { setup: S.setup, novo:true }; rNovo.plan = MTPlan.gerarCorrida(rNovo.setup, lNovo ? Object.assign({}, state.modules.lift || {}, { plan: lNovo.plan, setup: lNovo.setup }) : null); notas.push(...S.notas); }
+        else { rNovo = { setup: S.setup, novo:true }; rNovo.plan = MTPlan.gerarCorrida(rNovo.setup, lNovo ? Object.assign({}, state.modules.lift || {}, { plan: lNovo.plan, setup: lNovo.setup }) : fora.musculacao ? Object.assign({}, state.modules.lift, { plan:null }) : null); notas.push(...S.notas); }
         if(podeIgual && !rNovo.novo && mesmosDias(ds, W0)){ rNovo = null; iguais.push('corrida'); }
         else {
         const nv = rNovo.plan.motor ? rNovo.plan.motor.nivel : rNovo.setup.level === 'iniciante' ? 0 : 2;
@@ -59812,7 +59923,7 @@ if(typeof window !== 'undefined') (function(){
     if(!Object.keys(mud).length && iguais.length && !faltas.length) return IGUAL(iguais.length > 1 ? 'Sua semana já é assim.' : 'Seu plano de ' + MODN[iguais[0]] + ' já é assim.');
     if(!Object.keys(mud).length) return { ok:false, porque: faltas.join(' ') || 'A sugestão não muda nada na sua semana.', pedirBike };
     // ---- a semana inteira, antes e depois, e as conferências de recuperação ----
-    const antes = gradeDe(L, R, C), novo = gradeDe(lNovo || L, rNovo || R, cNovo), sem = [];
+    const antes = gradeDe(L, R, C), novo = gradeDe(lNovo || (fora.musculacao ? null : L), rNovo || (fora.corrida ? null : R), cNovo), sem = [];
     for(let d = 1; d <= 7; d++){
       const ontem = novo[d === 1 ? 7 : d - 1], c = novo[d].find(x => x.corr);
       if(c && (ontem.some(x => x.perna) || novo[d].some(x => x.perna))) avisos.push(NOME_DIA[d] + ': corrida no mesmo dia ou no dia seguinte a treino de pernas; faça essa corrida leve.');
@@ -59820,12 +59931,12 @@ if(typeof window !== 'undefined') (function(){
     }
     if(Object.values(novo).every(l => l.some(x => x.mod === 'musculacao' || x.mod === 'corrida'))) avisos.push('Nenhum dia livre de musculação e corrida na semana. A alternativa é deixar um dia só com caminhada leve ou descanso.');
     const nm = m => mud[m] && !mud[m].remover;
-    const LF = (lNovo || L), RF = (rNovo || R), totais = [LF ? LF.plan.workouts.length + ' de musculação' : '', RF ? RF.plan.workouts.length + ' de corrida' : ''].concat(['caminhada', 'ciclismo'].map(m => cNovo[m] ? cNovo[m].sessoes.length + ' de ' + m + ' (' + cNovo[m].sessoes.reduce((s, x) => s + x.min, 0) + ' min)' : '')).filter(Boolean).join(' · ');
+    const LF = lNovo || (fora.musculacao ? null : L), RF = rNovo || (fora.corrida ? null : R), totais = [LF ? LF.plan.workouts.length + ' de musculação' : '', RF ? RF.plan.workouts.length + ' de corrida' : fora.corrida ? 'sem corrida' : '', fora.musculacao ? 'sem musculação' : ''].concat(['caminhada', 'ciclismo'].map(m => cNovo[m] ? cNovo[m].sessoes.length + ' de ' + m + ' (' + cNovo[m].sessoes.reduce((s, x) => s + x.min, 0) + ' min)' : '')).filter(Boolean).join(' · ');
     return { ok:true, alvo:'semana', titulo: quem === 'dupla' ? 'Organização da dupla (a sua parte)' : 'Organizar a semana',
       antes: 'Semana atual', depois: 'Semana nova (' + Object.keys(mud).map(m => MODN[m]).join(', ') + ')', totais,
       detalhes: sem.map(x => ({ t: x.t, v: x.antes === x.depois ? x.depois : x.antes + ' → ' + x.depois })), semana: sem, secoes,
       nota: [faltas.length ? 'Não entrou: ' + faltas.join(' ') : '', ...notas, 'Só o planejamento muda; nada do que já foi registrado.'].filter(Boolean).join(' '),
-      resumo: 'Semana com ' + totais, mud, avisos: [...new Set(avisos)], pedirBike, novo:{ lift: lNovo, run: rNovo, cardio: cNovo } };
+      resumo: 'Semana com ' + totais, mud, avisos: [...new Set(avisos)], motivos, pedirBike, novo:{ lift: lNovo, run: rNovo, cardio: cNovo } };
   }
   // dupla: a MINHA parte vira um plano semanal (e a ficha, no modo "mesmo treino"); a parte do parceiro é só sugestão
   function analisarDupla(p){
@@ -59882,6 +59993,10 @@ if(typeof window !== 'undefined') (function(){
         P.workouts = mtFichaMonta(an.fichaAn.treinos); P.ficha = true; P.fichaEm = Date.now(); state.fichaSalva = clone(P.workouts); }
       else if(N.lift){ poeModulo('lift', N.lift, p.inicio); if(N.lift.fichaSalva) state.fichaSalva = clone(N.lift.plan.workouts); }
       if(N.run) poeModulo('run', N.run, p.inicio);
+      // encerrar: o mesmo que os botões do app fazem. O histórico fica; a corrida volta para o modo de só registrar
+      const F = an.mud || {};
+      if(F.musculacao && F.musculacao.remover && state.modules.lift){ const M = state.modules.lift; M.planoEncerrado = { at: Date.now(), setup: M.setup ? clone(M.setup) : null }; M.plan = null; }
+      if(F.corrida && F.corrida.remover && state.modules.run){ const M = state.modules.run; M.plan = null; M.setup = Object.assign({}, M.setup || {}, { logOnly:true }); }
       ['caminhada', 'ciclismo'].forEach(m => { const x = (an.mud || {})[m]; if(x) MTPlan.gravaCardio(m, x.remover ? null : x.plano); });
       if(!state.modules[state.active] || !state.modules[state.active].plan) ['lift', 'run'].some(m => state.modules[m] && state.modules[m].plan && (state.active = m));
       limpaSessao();
@@ -60211,12 +60326,17 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   function julga(iv){ const o = iv.slice().sort((a, b) => a - b), r = o[o.length >> 1] > 21 || o[Math.floor(o.length*.9)] > 40; if(r) rebaixa('medida'); else anota(nivel(), 'medida'); return r; }
   // Trava de segurança: nenhuma animação da paisagem é sem fim. Cada uma recebe corda para 9 s e o app dá mais corda a cada 3 s. Se a placa de
   // vídeo ficar tão ocupada que o app não consiga desenhar, a corda acaba, a paisagem para e a tela volta a responder sozinha.
-  const CORDA = 9000; let tCorda = 0, pediu = 0, sufoco = 0;
+  // RC 36.53: animação que gastou a corda some de getAnimations(). Com o app minimizado isso acontecia com todas, e na volta a paisagem ficava
+  // congelada. Agora o motor guarda a lista das que ele mesmo pôs para andar e dá corda de novo a partir do ponto em que pararam.
+  const CORDA = 9000; let tCorda = 0, pediu = 0, sufoco = 0, minhas = new Set();
+  function daCorda(){ cena.getAnimations({ subtree:true }).forEach(a => minhas.add(a)); minhas.forEach(a => { const f = a.effect, el = f && f.target; if(!el || !el.isConnected || !cena.contains(el) || a.playState === 'idle'){ minhas.delete(a); return; }
+    const t = f.getTiming(), d = +t.duration; if(!(d > 0)) return; f.updateTiming({ iterations:Math.ceil((Math.max(0, (+a.currentTime || 0) - t.delay) + CORDA)/d) }); if(a.playState === 'finished') a.play(); }); }
+  if(lsg('mt_cena_v53') !== '1'){ lsg('mt_cena_v53', '1'); const g = nota(); if(g && g.porque === 'sufoco') try{ localStorage.removeItem('mt_cena_29'); }catch(e){} }   // rebaixada por engano ao minimizar: mede de novo, uma vez
   function corda(){
     clearTimeout(tCorda); if(!pode()){ pediu = 0; return; }
     if(pediu && performance.now() - pediu > 2400){ if(++sufoco >= 2){ sufoco = 0; pediu = 0; return rebaixa('sufoco'); } }   // pediu um desenho há mais de 2,4 s e ele não veio
     if(!pediu){ pediu = performance.now(); requestAnimationFrame(() => { if(pediu && performance.now() - pediu < 1200) sufoco = 0; pediu = 0; if(!pode()) return;
-      try{ cena.getAnimations({ subtree:true }).forEach(a => { const f = a.effect, t = f.getTiming(), d = +t.duration; if(!(d > 0)) return; f.updateTiming({ iterations:Math.ceil((Math.max(0, (+a.currentTime || 0) - t.delay) + CORDA)/d) }); if(a.playState === 'finished') a.play(); }); }catch(e){} }); }
+      try{ daCorda(); }catch(e){} }); }
     tCorda = setTimeout(corda, 3000);
   }
   let medindo = 0;
@@ -60262,7 +60382,9 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   try{ const mb = $id('modal-back'); if(mb) new MutationObserver(pausa).observe(mb, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ const hh = $id('home-hero'); if(hh) new MutationObserver(atualiza).observe(hh, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   try{ new IntersectionObserver(es => { visivel = es[es.length-1].isIntersecting; pausa(); }).observe(cena); }catch(e){}
-  document.addEventListener('visibilitychange', () => { pausa(); });
+  // ao minimizar: a pausa é aplicada na hora (o navegador pode congelar antes do próximo desenho) e a medição de sufoco recomeça do zero
+  document.addEventListener('visibilitychange', () => { pediu = 0; sufoco = 0; pausa(); if(document.hidden) try{ const x = cena.querySelector('.vl-nu,.vl-nuvem,i'); if(x) getComputedStyle(x).animationPlayState; }catch(e){} });
+  window.addEventListener('pageshow', () => { pediu = 0; sufoco = 0; atualiza(); });
   // a hora virou com o app aberto (ou ele voltou do fundo): o céu muda junto
   setInterval(() => { if(document.visibilityState === 'visible') atualiza(); }, 60000);
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') atualiza(); });
@@ -61990,7 +62112,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // RC 36.47: estas pinturas perderam a chama e as argolas (agora são peças que se movem). Nome novo porque o cache de imagens atravessa versões:
   // com o nome antigo, o aparelho mostraria a fogueira pintada por baixo da viva
   // 36.50: a placa da trilha ganhou nomes e o céu da noite, estrelas de verdade
-  const NOVA = { calistenia:'calistenia2', caminhada:'caminhada2', 'caminhada-p':'caminhada-p2', 'academia-p':'academia2-p' }, troca = n => { const k = n.lastIndexOf('-'), a = n.slice(0, k); return NOVA[a] ? NOVA[a] + n.slice(k) : n === 'ceu-noite' ? 'ceu2-noite' : n === 'ceu-p-noite' ? 'ceu-p2-noite' : n; };
+  const NOVA = { calistenia:'calistenia2', caminhada:'caminhada2', 'caminhada-p':'caminhada-p2', 'academia-p':'academia2-p' }, troca = n => { const k = n.lastIndexOf('-'), a = n.slice(0, k); return NOVA[a] ? NOVA[a] + n.slice(k) : /^(livro-)?descanso-(tarde|amanhecer)$/.test(n) ? n.replace('descanso', 'descanso2') : n === 'ceu-noite' ? 'ceu2-noite' : n === 'ceu-p-noite' ? 'ceu-p2-noite' : n; };
   const u = n => `calc(var(--u)*${(+n).toFixed(2)})`, cx = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};`, img = n => `./cena/vale-${troca(n)}.webp`;
 
   // ---------- movimentos que podem ser desligados um a um (para testar no aparelho) ----------
@@ -62062,12 +62184,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const poe = (n, x, w, pr, y, extra) => `<i class="vl-img" style="${cx(x, (y || base) - w*pr, w, w*pr)}background-image:url('${img('ep-' + n)}');${extra === undefined ? luz : extra}"></i>`;
     // RC 36.37: nada da temporada passa por cima do piso. Na academia e na calistenia o piso ocupa a largura toda: só o que está no ar
     const piso = !pc && (v === 'm' || v === 'cal');
+    const fogo = m === 'noite' && !tira().includes('luzes');   // "Fogo e luzes: desligado" apaga a fogueira
     let o = ''; const pe = P.a && P.a[0] === 'ipe' ? P.a[3] : null;
     if(e === 'verao' && !E.chuva && !piso && (pc || v !== 'd') && (m === 'dia' || m === 'tarde') && ar() !== 'frio' && !E.detalhe) o = pc ? poe('praia', 650, 230, 1) : v === 'c' ? poe('praia', -46, 200, 1, 1046) : v === 'cam' ? poe('praia', 806, 216, 1) : poe('praia', 740, 240, 1);
-    if(e === 'primavera' && !piso) o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -92, 250, .457) + poe('flores', 740, 310, .457, base + 6, luz + 'transform:scaleX(-1);');
+    if(e === 'primavera' && !piso && (pc || v !== 'd')) o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -96, 168, .457, base + 10) + poe('flores', 874, 180, .457, base + 10, luz + 'transform:scaleX(-1);');   // 36.53: moitas pequenas, só nos cantos: não cobrem a pista, o tapete nem a placa
     if((e === 'outono' || e === 'ipe') && !piso){ const n = e === 'ipe' ? 'ipes' : 'folhas'; o = pc ? poe(n, 372, 336, .413, 912) : v === 'd' ? poe(n, -70, 300, .413, 1176) : pe ? poe(n, pe[0] - 190, 400, .413, pe[1] + 96) : poe(n, v === 'c' || v === 'cic' ? 670 : -92, v === 'c' || v === 'cic' ? 390 : 250, .413, base + 24); }
-    if(e === 'junina' && !E.chuva && v !== 'd' && !piso){ const [X, W, Y] = pc ? [630, 210, base] : [v === 'cam' ? 826 : 796, 172, base], h = m === 'noite' ? 'noite' : m === 'tarde' || m === 'amanhecer' ? 'tarde' : 'dia', c = X + W/2, y = Y - W*.86;   // 36.50: fogueira de lenha empilhada, com a mesma chama do descanso
-      o = (m === 'dia' ? '' : `<i class="vl-ca" style="${cx(c - W, y - W*.7, W*2, W*2)}"></i>`) + `<i class="vl-img" style="${cx(X, y, W, W)}background-image:url('${img('lenha-' + h)}')"></i>` + chamaDe(c - W*.08, y + W*.5, W*.4, W*.5, -.7, 1) + chamaDe(c + W*.1, y + W*.48, W*.36, W*.44, -1.5) + chamaDe(c, y + W*.4, W*.56, W*.72, 0); }
+    if(e === 'junina' && !E.chuva && v !== 'd' && !piso){ const [X, W, Y] = pc ? [630, 210, base] : [v === 'cam' ? 826 : 796, 172, base], h = fogo ? 'noite' : 'dia', c = X + W/2, y = Y - W*.86;   // 36.50: fogueira de lenha empilhada, com a mesma chama do descanso
+      o = (!fogo ? '' : `<i class="vl-ca" style="${cx(c - W, y - W*.7, W*2, W*2)}"></i>`) + `<i class="vl-img" style="${cx(X, y, W, W)}background-image:url('${img('lenha-' + h)}');${m === 'tarde' ? 'filter:brightness(.72) sepia(.25);' : m === 'noite' && !fogo ? 'filter:brightness(.3) saturate(.7) hue-rotate(8deg);' : ''}"></i>` + (!fogo ? '' : chamaDe(c - W*.08, y + W*.5, W*.4, W*.5, -.7, 1) + chamaDe(c + W*.1, y + W*.48, W*.36, W*.44, -1.5) + chamaDe(c, y + W*.4, W*.56, W*.72, 0)); }
     if(e === 'carnaval') o = `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 168) : v === 'm' ? cx(0, 556, 1000, 175) : cx(0, 536, 1000, 175)}background-image:url('${img('ep-serpentina')}');${luz}"></i>`;
     return o; }
 
@@ -62151,7 +62274,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(M){ const D = x.getImageData(0, 0, c.width, c.height), d = D.data, [a, b, e] = M; for(let k = 0; k < d.length; k += 4){ if(!d[k + 3]) continue; const p = d[k], q = d[k + 1], z = d[k + 2]; d[k] = a[0]*p + a[1]*q + a[2]*z; d[k + 1] = b[0]*p + b[1]*q + b[2]*z; d[k + 2] = e[0]*p + e[1]*q + e[2]*z; } x.putImageData(D, 0, 0); } return c; }
   async function quadro(v, m, festa){ try{
     const P = VS[v], est = festa ? 'verao' : estacao({ epoca:window.MT3615C.epoca() }) || 'verao', ep = festa || window.MT3615C.epoca(), A = arvore('ipe', { epoca:ep }), K = .936, sobe = v === 'm' ? -205 : v === 'd' ? -130 : -225;
-    const N = { ceu:'ceu-' + m, nuv:'nuvens-' + m, serra:'serra-' + m, mata:'mata-' + est, arv:A + '-' + m, chao:P.f + '-' + m }; if(m === 'noite') N.lua = 'lua2'; if(festa === 'natal') Object.assign(N, { estrela:'estrela', fa:'fio-A', fb:'fio-B' }); if(festa === 'anonovo') Object.assign(N, { f1:'fogo1', f2:'fogo2', f3:'fogo3' }); if(v === 'd' && m !== 'dia') N.chama = 'chama';
+    const N = { ceu:'ceu-' + m, nuv:'nuvens-' + m, serra:'serra-' + m, mata:'mata-' + est, arv:A + '-' + m, chao:P.f + '-' + m }; if(m === 'noite') N.lua = 'lua2'; if(festa === 'natal') Object.assign(N, { estrela:'estrela', fa:'fio-A', fb:'fio-B' }); if(festa === 'anonovo') Object.assign(N, { f1:'fogo1', f2:'fogo2', f3:'fogo3' }); if(v === 'd' && m === 'noite') N.chama = 'chama';
     if(!festa){ if(ep === 'junina') N.varal = 'varal'; if(ep === 'carnaval') N.varal = 'ep-serpentina'; if(v !== 'm'){ if(ep === 'outono') N.solo = 'ep-folhas'; if(ep === 'ipe') N.solo = 'ep-ipes'; if(ep === 'primavera') N.flor = 'ep-flores'; } }
     const I = {}; await Promise.all(Object.entries(N).map(([k, n]) => new Promise((ok, no) => { const i = new Image(); i.onload = () => { I[k] = i; ok(); }; i.onerror = no; i.src = img(n); })));
     const alt = v === 'm' ? 990 : 970, c = document.createElement('canvas'); c.width = 936; c.height = Math.round(alt*K); const x = c.getContext('2d'); x.scale(K, K); x.fillStyle = COR[m]; x.fillRect(0, 0, 1000, alt);
@@ -62165,7 +62288,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     poe(pinta(I.serra, verde(est, 1)), SERRA); poe(pinta(I.mata, LUZC[m]), SERRA);
     const S = ARV.ipe; for(const [n, k] of [['a1', P.a[1]], ['a2', P.a[2]]]){ const e = I.arv.naturalWidth/S.tam[0], q = S[n]; x.drawImage(I.arv, q[0]*e, q[1]*e, q[2]*e, q[3]*e, k[0], k[1] + sobe, k[2], k[3]); }
     poe(pinta(I.chao, verde(est, PE[est] || .8)), P.un);
-    if(I.solo) poe(pinta(I.solo, LUZC[m]), [P.a[3][0] - 190, P.a[3][1] - 69, 400, 165]); if(I.flor){ const f = pinta(I.flor, LUZC[m]); poe(f, [-92, 1000, 250, 114]); }
+    if(I.solo) poe(pinta(I.solo, LUZC[m]), [P.a[3][0] - 190, P.a[3][1] - 69, 400, 165]); if(I.flor){ const f = pinta(I.flor, LUZC[m]); if(v !== 'd') poe(f, [-96, 1047, 168, 77]); }
     if(I.varal) poe(ep === 'carnaval' ? pinta(I.varal, LUZC[m]) : I.varal, v === 'm' ? [0, 560, 1000, 151] : [0, 536, 1000, 151]);
     if(festa === 'natal') for(const f of [I.fa, I.fb]) poe(f, [0, 500, 1000, 200]);
     if(I.chama){ const w = I.chama.naturalWidth/8, h = I.chama.naturalHeight/6, [X, Y] = FOGO; [[3, 1, -20, 34, 96, 104], [6, 1, 24, 34, 92, 94], [2, 4, 0, 30, 138, 158]].forEach(f => x.drawImage(I.chama, f[0]*w, f[1]*h, w, h, X + f[2] - f[4]/2, Y + f[3] - f[5] + sobe, f[4], f[5])); }
@@ -62185,7 +62308,8 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     let o = ''; const esc = m !== 'dia', k = pc ? v + '-p' : v, lado = pc ? 1 : 0;
     if(esc && LZ[k] && m !== 'neblina') LZ[k].forEach((l, i) => { const r = l[2]; o += `<i class="vl-lp${on('luzes')}" style="${cx(l[0] - r*6, l[1] - r*3.4, r*12, r*10)}--f:${m === 'noite' ? 1 : .6};animation-delay:${(i*.55 - 6).toFixed(2)}s"></i>`; });
     if(v === 'm' && !pc && (m === 'noite' || m === 'tarde' || m === 'chuva')) [[237, 0], [501, -1.6], [720, -2.9]].forEach(l => { o += `<i class="vl-cone${on('luzes')}" style="${cx(l[0] - 120, 768, 240, 236)}--f:${m === 'noite' ? .34 : .2};animation-delay:${l[1]}s"></i>`; });   // as lâmpadas da academia balançam: a luz passeia pelo piso
-    if(v === 'd' && !pc && !E.chuva && (m === 'noite' || m === 'tarde' || m === 'amanhecer')){ const [X, Y] = FOGO; o += `<i class="vl-ca${on('luzes')}" style="${cx(X - 190, Y - 190, 380, 330)}"></i>` + chamaDe(X - 20, Y + 34, 96, 104, -.7, 1) + chamaDe(X + 24, Y + 34, 92, 94, -1.5) + chamaDe(X, Y + 30, 138, 158, 0);
+    if(v === 'd' && !pc && !E.chuva && m === 'noite' && !tira().includes('luzes')){   // 36.53: fogueira só à noite, e apagada na chuva
+      const [X, Y] = FOGO; o += `<i class="vl-ca${on('luzes')}" style="${cx(X - 190, Y - 190, 380, 330)}"></i>` + chamaDe(X - 20, Y + 34, 96, 104, -.7, 1) + chamaDe(X + 24, Y + 34, 92, 94, -1.5) + chamaDe(X, Y + 30, 138, 158, 0);
       if(!lv) for(let i = 0; i < 5; i++) o += `<i class="vl-brasa${on('luzes')}" style="${cx(X - 22 + i*11, Y - 40, 5 + i % 2*2, 5 + i % 2*2)}--x:${[14, -18, 26, -9, 20][i]}px;animation-duration:${(2.6 + i*.43).toFixed(2)}s;animation-delay:${(-i*.77).toFixed(2)}s"></i>`; }
     if(v === 'cal' && !pc) for(const [x, l, d] of [[150, 62, 0], [212, 84, -1.3]]){ const f = 146; o += `<i class="vl-arg${on('arvore')}" style="${cx(x, 638, l, 184)}background:url('${img('argolas-' + m)}') ${u(-(x - 150))} 0/${u(f)} ${u(184)} no-repeat;transform-origin:${u(l*.45)} 0;animation-delay:${d}s"></i>`; }
     if(v !== 'm' && v !== 'cal' && (!E.epoca || E.epoca === 'verao' || E.epoca === 'carnaval' || E.epoca === 'anonovo')){ const T = (pc ? [[1960, 905, 250], [600, 925, 210]] : v === 'd' ? [[-84, 1158, 220], [842, 1158, 230]] : v === 'c' ? [[826, 1150, 250]] : v === 'cam' ? [[-84, 1158, 230], [812, 1150, 250]] : [[-70, 1150, 240], [830, 1150, 236]]).filter(t => E.epoca !== 'verao' || (t[0] > 800 && v !== 'c' && v !== 'cic' && !pc));
@@ -62216,7 +62340,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(calor && seco && !foco) o += `<i class="vl-veu" style="${cx(0, -40, w, pc ? 860 : 940)}background:${calor === 'frio' ? `linear-gradient(180deg,rgba(168,196,222,${noite ? .04 : .2}),rgba(190,208,224,${noite ? .1 : .3}) 80%,transparent)` : `linear-gradient(180deg,transparent 30%,rgba(255,206,128,${noite ? .03 : .2}) 85%,transparent)`}"></i>`;
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa' || (calor === 'frio' && noite)) o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
     if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
-    o += molhada && v === 'd' && !pc ? `<i class="vl-frente" style="${peca(P.f, 'chuva', P.un)}filter:brightness(.56) saturate(.75) hue-rotate(8deg);"></i>` : `<i class="vl-frente" style="${peca(P.f, m, P.un)}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
+    o += v === 'd' && !pc && (molhada || (m === 'noite' && tira().includes('luzes'))) ? `<i class="vl-frente" style="${peca(P.f, 'chuva', P.un)}filter:brightness(.56) saturate(.75) hue-rotate(8deg);"></i>` : `<i class="vl-frente" style="${peca(P.f, m, P.un)}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
     if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
     o += E.niver ? '' : temporada(v, m, E, lv, pc, P);
@@ -62229,7 +62353,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(limpo && calor !== 'frio') o += vagalumes(v, E, lv, pc, on);
     const festa = E.confete && !foco;
     if(festa) for(let i = 0; i < 9; i++) o += `<i class="vl-pet" style="${pc ? cx((festa ? 300 + i*210 : 1800 + i*110), 280, 12, 9) : cx(festa ? 40 + i*105 : 150 + i*70, festa ? 200 + i*47 % 160 : 520 + i*30, 13, 9)}${festa ? `background:${['#f3a22c', '#62b7ea', '#fff', '#5fae6c'][i % 4]};` : ''}animation-delay:${(-i*3.1 % 9.3).toFixed(1)}s"></i>`;
-    if(E.brasas && !foco && !lv) for(let i = 0; i < 4; i++) o += `<i class="vl-brasa" style="${pc ? cx(1500 + i*60, 740, 8, 8) : cx(300 + i*24, 900, 8, 8)}animation-delay:${-i*1.1}s"></i>`;
+    if(E.brasas && noite && !tira().includes('luzes') && !foco && !lv) for(let i = 0; i < 4; i++) o += `<i class="vl-brasa" style="${pc ? cx(1500 + i*60, 740, 8, 8) : cx(300 + i*24, 900, 8, 8)}animation-delay:${-i*1.1}s"></i>`;
     if(E.chuva){   // 36.50: gotas curtas e macias em duas distâncias, véu de água ao longe e pingos abrindo no chão e no lago. Sem riscos
       const F = E.chuva, chao = P.ch, L = P.lago;
       if(!lv) o += `<i class="vl-cortina" style="${pc ? cx(0, 200, 4400, 560) : cx(0, 420, 2600, 540)}opacity:${F > 1 ? .55 : .32}"></i>`;

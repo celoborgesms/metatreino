@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.52 =====
-const APP_VERSION = '2027-rc.36.52';
+// ===== MetaTreino 2027 RC 36.53 =====
+const APP_VERSION = '2027-rc.36.53';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -144,6 +144,8 @@ function preStartStatusLine(p){
   const d = p.dias;
   const quando = p.fw ? p.fw.quando : (d===1?'amanhã':'em '+d+' dias');
   const oQue = p.isLift ? 'treinar' : 'correr';
+  // 36.53: quem está voltando de uma pausa não "inaugura" o plano; vê como recomeçar
+  try{ const r = p.isLift && window.MTPlan && MTPlan.retorno && MTPlan.retorno('lift'); if(d<=1 && r && r.regra.retoma) return `Amanhã você volta a treinar! 💪 Use ${r.regra.frase}.`; }catch(e){}
   if(d<=1) return `É amanhã que começa! 🔥 Separe a roupa hoje e durma cedo — amanhã a gente inaugura esse plano.`;
   if(d<=3) return `Faltam <b>${d} dias</b> para o seu primeiro treino. Aproveita para deixar tudo pronto: roupa, tênis e horário na agenda. 📅`;
   if(d<=7) return `Seu plano começa ${quando}. Essa semana é de preparação — chegar descansado vale mais que antecipar. 😌`;
@@ -13558,9 +13560,22 @@ function sobrioProcessa(raiz){
     }
     if(!mudou) return;
     if(ult < txt.length) frag.appendChild(document.createTextNode(txt.slice(ult)));
+    const filhos = [...frag.childNodes]; if(filhos.length) ICO_ORIG.push([filhos, txt]);
     no.parentNode.replaceChild(frag, no);
   });
+  if(ICO_ORIG.length > 3000) ICO_ORIG = ICO_ORIG.filter(r => r[0][0].isConnected);
 }
+// 36.53: desfaz a troca (ícone de linha → emoji) sem recarregar o app
+var ICO_ORIG = [];
+function voltaEmojis(){
+  document.documentElement.classList.remove('sobrio');
+  try{ if(window.__sobrioObs) window.__sobrioObs.disconnect(); }catch(e){}
+  ICO_ORIG.splice(0).reverse().forEach(([filhos, txt])=>{
+    const pai = filhos[0].parentNode; if(!pai || !filhos.every((f, i)=>f.parentNode===pai && (!i || filhos[i-1].nextSibling===f))) return;
+    const t = document.createTextNode(txt); pai.insertBefore(t, filhos[0]); filhos.forEach(f=>f.remove());
+  });
+}
+window.voltaEmojis = voltaEmojis;
 function iniciaEstiloSobrio(){
   if(!document.documentElement.classList.contains('sobrio')) return;
   try{
@@ -13569,7 +13584,7 @@ function iniciaEstiloSobrio(){
     const obs = new MutationObserver(muts=>{
       muts.forEach(mu=>{ mu.addedNodes && mu.addedNodes.forEach(nd=>{ if(nd.nodeType===1 || nd.nodeType===3) fila.add(nd); }); if(mu.type==='characterData') fila.add(mu.target); });
       if(agendado) return; agendado = true;
-      requestAnimationFrame(()=>{ agendado = false; obs.disconnect(); try{ fila.forEach(nd=>{ if(document.body.contains(nd)) sobrioProcessa(nd); }); fila.clear(); }catch(e){} obs.observe(document.body,{childList:true,subtree:true,characterData:true}); });
+      requestAnimationFrame(()=>{ agendado = false; obs.disconnect(); if(window.__sobrioObs !== obs || !document.documentElement.classList.contains('sobrio')) return; try{ fila.forEach(nd=>{ if(document.body.contains(nd)) sobrioProcessa(nd); }); fila.clear(); }catch(e){} obs.observe(document.body,{childList:true,subtree:true,characterData:true}); });
     });
     obs.observe(document.body,{childList:true,subtree:true,characterData:true});
     window.__sobrioObs = obs;
