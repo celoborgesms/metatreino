@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.49 =====
-const APP_VERSION = '2027-rc.36.49';
+// ===== MetaTreino 2027 RC 36.49 teste 1 =====
+const APP_VERSION = '2027-rc.36.49.1';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -1147,6 +1147,13 @@ async function acessoConfereDepois(email, chave){
   }
 }
 async function afterGoogleSignIn(user){
+  // 36.49 teste 1: o aviso de login podia chegar no instante entre este arquivo e a espera que fica no index.html. A conta entrava sem o segundo
+  // arquivo e o plano (Básico/Premium) ficava "desconhecido" até reabrir. A espera agora mora aqui; sem o segundo arquivo, abre com o básico.
+  if(!window.__mtPlus && document.readyState === 'loading'){
+    await new Promise(r=>document.addEventListener('DOMContentLoaded', r, { once:true }));
+    if(fbAuth.currentUser === null) return;   // saiu da conta enquanto esperava
+    return window.afterGoogleSignIn(user);
+  }
   fbUser = user; window.__loginIniciado = true;
   try{ localStorage.setItem('metatreino_sessao','1'); }catch(e){}
   const email = (user.email||'').toLowerCase();
@@ -13392,7 +13399,7 @@ function setSomFim(k){ try{ localStorage.setItem('metatreino_som', k); }catch(e)
 
 
 // ===== ATUALIZAÇÕES (cartão na Home + aviso discreto no assistente) =====
-function appVersaoLabel(){ return String(APP_VERSION).replace(/-beta\./,' Beta ').replace(/-rc\./,' RC ').replace(/-/g,' '); }
+function appVersaoLabel(){ return String(APP_VERSION).replace(/-beta\./,' Beta ').replace(/-rc\./,' RC ').replace(/-/g,' ').replace(/(\d+\.\d+)\.(\d+)$/,'$1 teste $2'); }
 function renderUpdateCard(){
   const row = $('upd-row'); if(!row) return;
   const txt = $('upd-row-txt'), val = $('upd-row-val');

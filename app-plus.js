@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.49 — app-plus.js
+// MetaTreino 2027 RC 36.49 teste 1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.49' };
+const MTP = { versao: '2027-rc.36.49.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -56156,7 +56156,7 @@ if(typeof window !== 'undefined'){
   window.mt3612MemoriaLimparHist = async function(){ if(!await mtPerguntar({ titulo:'Apagar o histórico de sugestões?', texto:'Saem as aplicadas e as recusadas. As mudanças no plano continuam como estão.', sim:'Apagar', perigo:true })) return; state.iaHistorico = []; state.iaRecusadas = []; salvar(); redesenhar(); };
 
   // ---------------- dupla ----------------
-  const chama = (n, a) => { try{ return typeof window[n] === 'function' ? window[n].apply(null, a || []) : (typeof eval(n) === 'function' ? eval(n).apply(null, a || []) : null); }catch(e){ return null; } };
+  const chama = (n, a) => { try{ return typeof window[n] === 'function' ? window[n].apply(null, a || []) : null; }catch(e){ return null; } };
   const cfg = () => chama('_duplaCfg') || null;
   const parceiro = () => chama('_duplaParceiro');
   const eu = () => chama('_famUid');
@@ -64121,6 +64121,8 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   // erros do próprio app: só a mensagem técnica, sem dados
   window.addEventListener('error', e => { if(e && e.message && !/ResizeObserver|Script error/.test(e.message)) window.mtFalha('app', 'erro', e.message + ' ' + (e.lineno || '')); });
   window.addEventListener('unhandledrejection', e => { const r = e && e.reason; if(!r || r.name === 'AbortError' || /^(auth|unavailable)/.test(r.code || '')) return; window.mtFalha('app', 'promessa', (r.code || '') + ' ' + (r.message || r)); });
+  // endereço barrado pela proteção do site (index.html): fica no registro só o nome do endereço
+  document.addEventListener('securitypolicyviolation', e => { let h = String(e.blockedURI || ''); try{ h = new URL(h).host || h; }catch(x){} if(/^(chrome|moz|safari)[\w-]*-extension|^about/.test(h)) return; window.mtFalha('app', 'bloqueio', (e.effectiveDirective || '') + ' ' + h); });
   const s = document.createElement('style'); s.textContent = `#mt49-aviso{order:10!important;display:flex;flex-direction:column;gap:6px;padding:14px 16px;margin:0 0 12px;border-left:4px solid var(--warn,#e0a020)}#mt49-aviso b{color:var(--text-strong);font-size:15px}#mt49-aviso span{font-size:13.5px;line-height:1.45;color:var(--text-dim)}#mt49-aviso .btn{align-self:flex-start;min-height:44px}
 .mt49-nota{margin-top:10px;font-size:13.5px;line-height:1.45}.mt49-falhas{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:4px 14px}.mt49-falhas summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:14px;color:var(--text)}.mt49-falhas div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:13px;color:var(--text)}.mt49-falhas b{font-weight:500;color:var(--text-dim);white-space:nowrap}.mt49-falhas small{display:block;padding:8px 0 4px;color:var(--text-dim)}.mt49-falhas p{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.mt49-falhas .btn{flex:1 1 130px;min-height:44px}`; document.head.appendChild(s);
 })();

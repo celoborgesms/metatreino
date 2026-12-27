@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<!-- 36.49 teste 1: de onde o app pode carregar programas e para onde pode mandar dados. Serviço novo (provedor de IA, vídeo) precisa entrar aqui.
+     'unsafe-inline' fica porque o app usa onclick nas telas; o ganho é barrar programa e envio para endereço de fora da lista. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://www.youtube.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://*.googleapis.com https://www.gstatic.com https://apis.google.com https://accounts.google.com https://meu-treino-inteligente.firebaseapp.com https://api.openai.com https://api.anthropic.com https://api.deepseek.com https://api.open-meteo.com; frame-src 'self' https://meu-treino-inteligente.firebaseapp.com https://apis.google.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a1420">
 <!-- iOS: sem estas tags o app não abre em modo aplicativo ao ser adicionado à tela de início -->
@@ -4101,7 +4104,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.49</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.49 teste 1</span>
     </div>
   </div>
 </div>
@@ -4199,7 +4202,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.36.49"></script>
+<script src="./app.js?v=2027-rc.36.49.1"></script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4217,7 +4220,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
 })();
 </script>
-<script src="./app-plus.js?v=2027-rc.36.49"></script>
+<script src="./app-plus.js?v=2027-rc.36.49.1"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
