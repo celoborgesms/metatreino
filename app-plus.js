@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.49 teste 2 — app-plus.js
+// MetaTreino 2027 RC 36.50 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.49.2' };
+const MTP = { versao: '2027-rc.36.50' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -60123,7 +60123,7 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
   document.head.appendChild(s);
 })();
 // =====================================================================
-// RC 36.31 — CENÁRIO VIVO: o motor. A paisagem em si (o vale brasileiro com espaço de treino, pista e varanda) está na parte rc3630-a.
+// RC 36.31 — CENÁRIO VIVO: o motor. A paisagem em si (o vale brasileiro com espaço de treino, pista e descanso) está na parte rc3630-a.
 // Uma camada única (#mt-cena), sempre ATRÁS das telas e sem toque. O que decide a cena, nesta ordem:
 //   1. horário (amanhecer, dia, tarde, noite), com _cenaHora();   2. TEMPO REAL, com _cenaClima() (sem dado, nada é inventado);
 //   3. temporada e datas (Natal, Ano Novo, aniversário) e épocas (festa junina em junho e julho).
@@ -60137,10 +60137,11 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
   const TELAS_CALMAS = new Set(['scr-plan', 'scr-library', 'scr-auth'])   /* RC 36.32: Treinos, Desafios, Progresso e Perfil têm topo próprio */;
 
   // ---------- decisões (testadas em Node) ----------
-  // RC 36.32: temporadas o ano todo, pelo calendário do Brasil. Carnaval e Páscoa são móveis (contados a partir do domingo de Páscoa).
+  // RC 36.32: temporadas o ano todo, pelo calendário do Brasil. O Carnaval é móvel (contado a partir do domingo de Páscoa).
   function pascoa(Y){ const a = Y % 19, b = Math.floor(Y/100), c = Y % 100, d = b >> 2, e = b % 4, g = Math.floor((8*b + 13)/25), h = (19*a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 19*l)/433), n = Math.floor((h + l - 7*m + 90)/25); return new Date(Y, n - 1, (h + l - 7*m + 33*n + 19) % 32); }
   function epoca(d){ d = d || new Date(); const m = d.getMonth() + 1, q = m*100 + d.getDate(), dif = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - pascoa(d.getFullYear()))/864e5);
-    if(dif >= -51 && dif <= -46) return 'carnaval'; if(dif >= -7 && dif <= 0) return 'pascoa';
+    if(dif >= -51 && dif <= -46) return 'carnaval';   // 36.49 teste 3: a Páscoa saiu; a data cai no outono
+   
     if(m === 6 || m === 7) return 'junina'; if(q >= 801 && q <= 921) return 'ipe'; if(q >= 922 && q <= 1231) return 'primavera'; if(q >= 321 && q <= 531) return 'outono'; return 'verao'; }
   function decide(o){
     const mundo = MUNDO[o.tema] || 'noite', c = o.clima || null, noite = o.hora === 'noite';
@@ -60150,9 +60151,10 @@ html .cq-cont span{letter-spacing:-.02em;text-overflow:clip!important}
       chuva: c === 'tempestade' ? 3 : c === 'chuva' ? 2 : c === 'garoa' ? 1 : 0,
       raio: c === 'tempestade',
       fogos: (mundo === 'anonovo' || o.data === 'anonovo') && noite && !agua,
-      varal: ep === 'junina', brasas: ep === 'junina' && !agua,
+      niver: !!o.niver,      // 36.49 teste 3: comemoração dentro da paisagem, só no dia
+      varal: ep === 'junina' && !o.niver, brasas: ep === 'junina' && !agua,
       confete: o.data === 'aniversario' || ep === 'carnaval' };
-    r.k = [r.mundo, r.hora, r.clima, r.epoca, r.data].join('-');
+    r.k = [r.mundo, r.hora, r.clima, r.epoca, r.data].join('-') + (r.niver ? '-niver' : '');
     return r;
   }
   window.MT3615C = { decide, epoca, pascoa };
@@ -60227,13 +60229,16 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   let chegou = 0, tChegou = 0;   // ao entrar no Início, a tela nova é desenhada primeiro; a paisagem começa a andar meio segundo depois
   function pausa(){ const p = !pode(); if(cena.classList.contains('espera') !== p) cena.classList.toggle('espera', p); if(!p){ confere(); corda(); } }
 
+  // quem nasceu em 29 de fevereiro comemora no dia 28 nos anos sem esse dia (antes, só de quatro em quatro anos)
+  if(typeof isBirthday === 'function' && !window.__niver29){ window.__niver29 = 1; const antes = isBirthday; window.isBirthday = function(dia){ if(antes.apply(this, arguments)) return true; try{ const b = String((state.user && state.user.profile && state.user.profile.birth) || ''), d = dia ? new Date(dia) : new Date(), y = d.getFullYear(); return /-0?2-29$/.test(b) && d.getMonth() === 1 && d.getDate() === 28 && new Date(y, 1, 29).getMonth() !== 1; }catch(e){ return false; } }; try{ isBirthday = window.isBirthday; }catch(e){} }
+  const aniversario = () => { try{ return typeof isBirthday === 'function' && !!isBirthday(); }catch(e){ return false; } };
   let kVisto = '';
   function desenha(modo){
     const h = document.documentElement;
     if(modo === 'home' && cena.dataset.modo !== 'home'){ chegou = performance.now() + 550; clearTimeout(tChegou); tChegou = setTimeout(pausa, 570); }
     cena.dataset.modo = modo; cena.hidden = modo === 'sem'; h.classList.toggle('com-cena', modo === 'home');
     if(modo === 'sem'){ kVisto = ''; pausa(); return; }
-    E = decide({ tema:h.getAttribute('data-theme'), hora:_cenaHora(), clima:_cenaClima(), data:_cenaData(), epoca:epoca() });
+    E = decide({ tema:h.getAttribute('data-theme'), hora:_cenaHora(), clima:_cenaClima(), data:_cenaData(), epoca:window.MT3615C.epoca(), niver:aniversario() });
     const k = [modo, E.k, nivel(), parado()].join('|');
     if(window.mtValeCena) window.mtValeCena(modo, E, parado(), leve());
     if(k !== kVisto){ kVisto = k; cena.dataset.mundo = E.mundo; cena.dataset.hora = E.hora; cena.dataset.epoca = E.epoca || ''; cena.classList.toggle('anda', !parado()); cena.classList.toggle('leve', leve()); }
@@ -60791,7 +60796,7 @@ svg text[fill="#e2e8f0"]{fill:var(--text-strong)}
   const real = e => e === 'tema' ? (DO_TEMA[document.documentElement.getAttribute('data-theme')] || 'escuro') : e;
   const img = {}; const pega = n => img[n] || (img[n] = new Promise(r => { const i = new Image(); i.onload = () => { img['_' + n] = i; r(i); }; i.onerror = () => { delete img[n]; r(null); }; i.src = './cena/vale-cartao-' + n + '.webp'; }));
   // RC 36.47: corrida, caminhada e pedal têm o lugar deles; antes todo cartão saía com a academia ao fundo
-  const LUGAR = { corrida:'pista-', caminhada:'trilha-', bike:'ciclovia-' }; let tipo = '';
+  const LUGAR = { corrida:'pista-', caminhada:'trilha2-', bike:'ciclovia-' }; let tipo = '';
   const arte = e => (LUGAR[tipo] && ['escuro', 'tarde', 'claro'].includes(e) ? LUGAR[tipo] : '') + (CENA[e] || 'noite');
   function cenario(x, W, H, est){
     const e = CENA[est] ? est : 'escuro', r = H/W, claro = e === 'claro', c = FIM[e], m = img['_' + arte(e)] || img['_' + CENA[e]]; x.save();
@@ -61953,7 +61958,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const s = document.createElement('style'); s.textContent = '#auth-conhecer{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:14px;min-height:48px;text-decoration:none;font-size:15px}.restaurando #auth-conhecer{display:none}'; document.head.appendChild(s);
 })();
 // =====================================================================
-// RC 36.31 — A PAISAGEM: o vale brasileiro com espaço de treino, pista e varanda (motor na parte rc3615-b).
+// RC 36.31 — A PAISAGEM: o vale brasileiro com espaço de treino, pista e descanso (motor na parte rc3615-b).
 //  • RC 36.32: a vista segue o treino de hoje: musculação, calistenia, corrida, caminhada, ciclismo ou descanso; a pista mostra a distância do dia.
 //  • A hora escolhe a pintura; o tempo de verdade é do Premium (_cenaClima já respeita o plano); Natal e Ano Novo valem para todos.
 //  • Céu, serra, árvore e chão são imagens separadas, reaproveitadas entre as vistas. O celular só desliza e gira peças pequenas (transform e opacity).
@@ -61967,22 +61972,25 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const NV = {"tam":[708,407],"px":[[0,0,325,148],[356,0,352,164],[0,152,261,154],[356,168,170,107],[356,279,165,110],[0,310,157,93]]};
   // RC 36.32: cada vista junta peças que servem a várias (céu, serra com o lago, árvore) com o próprio chão. Medidas em milésimos da largura.
   // f: chão; t: serra; a: árvore [nome, copa e tronco, só a copa, pé]; ag: cachoeira; lago: brilho; ch: altura do chão; pi: pinheiro de Natal; n: cantos do número na pista
-  const ARV = { ipe:{ tam:[431, 672], a1:[0, 0, 431, 447], a2:[0, 449, 418, 223] }, palma:{ tam:[313, 792], a1:[0, 0, 298, 506], a2:[0, 508, 313, 284] } };
-  const PALMA = ['palma', [751, 339, 347, 588], [740, 348, 364, 331], [953.6, 930]], CEU = [0, 0, 1000, 760], SERRA = [0, 321, 1000, 669], CHAO = [0, 460, 1000, 740];
+  // 36.49 teste 3: a mesma árvore em cinco fases. No Brasil o ipê perde as folhas no inverno seco, floresce sem folha em agosto e setembro e rebrota na primavera
+  const FASE = { outono:'outono', junina:'seca', ipe:'flor', primavera:'broto' }, faseDe = E => FASE[E && E.epoca] || 'verde', arvore = (n, E) => n === 'ipe' ? 'arv-' + faseDe(E) : n;
+  const ARV = { ipe:{ tam:[431, 672], a1:[0, 0, 431, 447], a2:[0, 449, 418, 223] } };
+  const IPE = ['ipe', [-206, 446, 470, 488], [-194, 447, 456, 244], [29, 934]], IPE2 = ['ipe', [664, 400, 462, 480], [676, 401, 448, 240], [895, 880]], CEU = [0, -40, 1000, 800], SERRA = [0, 321, 1000, 669], CHAO = [0, 460, 1000, 740];
   const VS = {
     m:{ f:'academia', un:[0, 468, 1000, 732], a:['ipe', [-154, 409, 501, 520], [-141, 410, 486, 260], [97.2, 930]], ag:[725, 395], lago:[60, 700, 866, 896], ch:1045 },
-    d:{ f:'varanda', un:[0, 430, 1000, 770], t:'serra-d', tu:[0, 358, 1000, 632], a:['ipe', [-160, 432, 517, 537], [-148, 434, 504, 268], [98.4, 970]], ag:[945, 395], lago:[250, 940, 862, 884], ch:1090, pi:[129, 701, .7] },
-    c:{ f:'corrida', un:CHAO, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[880, 640, .6], n:[[267.7, 1028.8], [591, 1037.4], [527.2, 1111.8], [155.3, 1092.1]] },
-    cal:{ f:'calistenia', un:CHAO, a:PALMA, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130 },
-    cam:{ f:'caminhada', un:CHAO, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130, pi:[520, 660, .52] },
-    cic:{ f:'ciclismo', un:CHAO, ag:[725, 395], lago:[60, 700, 866, 896], ch:1165, pi:[880, 640, .6] } };
-  const PC = { un:[0, 377, 2200, 663], t:'serra-p', tu:[0, 151, 2200, 689], ceu:'ceu-p', cu:[0, 0, 2200, 600], a:['ipe', [1743, 166, 533, 554], [1757, 168, 518, 277], [2009.6, 720]], ag:[1585, 235], lago:[930, 1500, 696, 760], ch:905, pi:[1500, 440, .7], n:[[912, 866], [1178.5, 868.7], [1126.6, 913.5], [827.9, 908.7]] };
+    d:{ f:'descanso', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1140, pi:[508, 655, .55] },   // 36.50: rede, fogueira de lenha e bancos de tronco
+    c:{ f:'corrida', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[880, 640, .6], n:[[267.7, 1028.8], [591, 1037.4], [527.2, 1111.8], [155.3, 1092.1]] },
+    cal:{ f:'calistenia', un:CHAO, a:IPE2, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130 },
+    cam:{ f:'caminhada', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130, pi:[520, 660, .52] },
+    cic:{ f:'ciclismo', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1165, pi:[880, 640, .6] } };
+  const PC = { un:[0, 377, 2200, 663], t:'serra-p', tu:[0, 151, 2200, 689], ceu:'ceu-p', cu:[0, -40, 2200, 640], a:['ipe', [1743, 166, 533, 554], [1757, 168, 518, 277], [2009.6, 720]], ag:[1585, 235], lago:[930, 1500, 696, 760], ch:905, pi:[1500, 440, .7], n:[[912, 866], [1178.5, 868.7], [1126.6, 913.5], [827.9, 908.7]] };
   const lugar = (v, pc) => pc ? Object.assign({}, PC, { f:(v === 'd' ? 'academia' : (VS[v] || VS.m).f) + '-p' }) : VS[v] || VS.m;
   const COR = { amanhecer:'#b9bec5', dia:'#5c9fc8', tarde:'#9f8a8f', noite:'#182441', chuva:'#97a0a7', neblina:'#c3cacd' };
   // RC 36.47: estas pinturas perderam a chama e as argolas (agora são peças que se movem). Nome novo porque o cache de imagens atravessa versões:
   // com o nome antigo, o aparelho mostraria a fogueira pintada por baixo da viva
-  const NOVA = /^(varanda|calistenia)-(?!p-)/, NUM = { varanda:'3-', calistenia:'2-' };   // RC 36.48: varanda3 sem as sobras do clarão antigo
-  const u = n => `calc(var(--u)*${(+n).toFixed(2)})`, cx = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};`, img = n => `./cena/vale-${NOVA.test(n) ? n.replace('-', NUM[n.split('-')[0]]) : n}.webp`;
+  // 36.50: a placa da trilha ganhou nomes e o céu da noite, estrelas de verdade
+  const NOVA = { calistenia:'calistenia2', caminhada:'caminhada2', 'caminhada-p':'caminhada-p2', 'academia-p':'academia2-p' }, troca = n => { const k = n.lastIndexOf('-'), a = n.slice(0, k); return NOVA[a] ? NOVA[a] + n.slice(k) : n === 'ceu-noite' ? 'ceu2-noite' : n === 'ceu-p-noite' ? 'ceu-p2-noite' : n; };
+  const u = n => `calc(var(--u)*${(+n).toFixed(2)})`, cx = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};`, img = n => `./cena/vale-${troca(n)}.webp`;
 
   // ---------- movimentos que podem ser desligados um a um (para testar no aparelho) ----------
   const MOV = [['arvore', 'Árvore e capim'], ['nuvens', 'Nuvens'], ['agua', 'Cachoeira'], ['lago', 'Lago'], ['luzes', 'Fogo e luzes'], ['bichos', 'Pássaros e vaga-lumes']];
@@ -62017,58 +62025,141 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   window.MT3630 = { vista, humor, numero };
 
   const peca = (n, m, k) => `background:url('${img(n + '-' + m)}') 0 0/100% 100% no-repeat;` + cx(...k);
-  const galho = (A, m, n) => { const S = ARV[A[0]], q = S[n], k = n === 'a1' ? A[1] : A[2], f = k[2]/q[2], g = k[3]/q[3]; return `background:url('${img(A[0] + '-' + m)}') ${u(-q[0]*f)} ${u(-q[1]*g)}/${u(S.tam[0]*f)} ${u(S.tam[1]*g)} no-repeat;${cx(...k)}transform-origin:${u(A[3][0] - k[0])} ${u(A[3][1] - k[1])};`; };
+  const galho = (A, m, n, E) => { const S = ARV[A[0]], q = S[n], k = n === 'a1' ? A[1] : A[2], f = k[2]/q[2], g = k[3]/q[3]; return `background:url('${img(arvore(A[0], E) + '-' + m)}') ${u(-q[0]*f)} ${u(-q[1]*g)}/${u(S.tam[0]*f)} ${u(S.tam[1]*g)} no-repeat;${cx(...k)}transform-origin:${u(A[3][0] - k[0])} ${u(A[3][1] - k[1])};`; };
   const NUV = [[0, 60, 1.0, 120, .62], [1, 250, .74, 165, .12], [3, 340, .62, 210, .8], [2, 150, .86, 140, .34], [5, 20, .7, 130, .93], [4, 300, .5, 190, .45]];
-  function nuvem(c, m, w, pc){ const q = NV.px[c[0]], T = NV.tam, e = c[2]*(pc ? 1.15 : 1), l = q[2]*e, a = q[3]*e;
+  // 36.50: o céu segue a cidade do aluno. Vento: velocidade das nuvens. Temperatura: tom do ar, neblina fria, vaga-lumes e borboleta só com calor
+  const tempo = () => { try{ if(window.__mtTeste && window.__temp !== undefined) return { temp:window.__temp, vento:window.__vento, horas:window.__horas }; const w = typeof weatherData !== 'undefined' ? weatherData : null; if(!w || !w.at || Date.now() - w.at > 3*36e5 || (typeof mtTem === 'function' && !mtTem('clima'))) return {}; return { temp:w.temp, vento:w.wind, horas:w.horas && w.hcode ? w.horas.map((h, i) => [h, w.hcode[i]]) : null }; }catch(e){ return {}; } };
+  const ar = () => { const x = tempo().temp; return x == null ? '' : x >= 33 ? 'quente' : x <= 16 ? 'frio' : ''; };
+  const choveu = () => { try{ const h = tempo().horas; if(!h) return false; const g = Date.now(); return h.some(x => { const d = g - new Date(x[0]).getTime(); return d >= 36e5 && d < 4*36e5 && x[1] >= 51 && x[1] < 100 && !(x[1] >= 71 && x[1] <= 77); }); }catch(e){ return false; } };
+  const pressa = () => { const v = tempo().vento; return v == null ? .72 : .92 - Math.min(40, Math.max(0, v))/40*.44; };
+  function nuvem(c, m, w, pc){ c = c.slice(); c[3] *= pressa(); const q = NV.px[c[0]], T = NV.tam, e = c[2]*(pc ? 1.15 : 1), l = q[2]*e, a = q[3]*e;
     return `<i class="vl-nu" data-l="${l.toFixed(0)}" style="background:url('${img('nuvens-' + m)}') ${u(-q[0]*e)} ${u(-q[1]*e)}/${u(T[0]*e)} ${u(T[1]*e)} no-repeat;left:${u(w)};top:${u(c[1]*(pc ? .7 : 1))};width:${u(l)};height:${u(a)};--v:${u(-(w + l))};--s:${u(-(w + l)*c[4])};--d:${(c[3]*(pc ? 1.9 : 1)).toFixed(0)}s;animation-delay:${(-c[3]*(pc ? 1.9 : 1)*c[4]).toFixed(0)}s"></i>`; }
 
+  // ---------- 36.49 teste 3: a estação muda a paisagem inteira ----------
+  // A cor muda só no que é verde (a conta usa quanto o verde passa do vermelho e do azul): mata, grama e reflexo no lago. Pedra, madeira, pista, céu e
+  // aparelhos não mudam. É um filtro em imagem parada, desenhado uma vez. A mata florida é uma imagem própria: flamboyant no verão, quaresmeira e folhas
+  // douradas no outono, ipê-rosa no inverno, ipê-amarelo e branco em agosto e setembro, jacarandá e sibipiruna na primavera.
+  const TINTA = { verao:[-.28, .08, -.14], outono:[1.2, -.16, -.28], junina:[.95, .14, .2], ipe:[.72, .2, -.28], primavera:[-.06, .4, -.12] };
+  const PE = { verao:.8, outono:.42, junina:.62, ipe:.6, primavera:.6 };   // de perto (grama, coqueiro) a cor muda menos: coqueiro não fica dourado
+  const LUZ = { verao:'linear-gradient(180deg,rgba(10,104,196,.26),rgba(60,160,220,.1) 55%,transparent 80%)', outono:'linear-gradient(180deg,rgba(255,214,150,.05),rgba(255,206,132,.42) 78%,transparent)', junina:'linear-gradient(180deg,rgba(232,226,214,.3),rgba(240,228,208,.52) 80%,transparent)', ipe:'linear-gradient(180deg,rgba(255,238,196,.08),rgba(255,226,160,.34) 80%,transparent)', primavera:'linear-gradient(180deg,rgba(120,190,240,.12),rgba(255,236,240,.22) 80%,transparent)' };
+  const estacao = E => { const e = E.epoca; return e === 'natal' || e === 'anonovo' || e === 'carnaval' ? 'verao' : TINTA[e] ? e : ''; };
+  const luzDe = m => m === 'noite' ? 'filter:brightness(.3) saturate(.7) hue-rotate(8deg);' : m === 'tarde' ? 'filter:brightness(.7) sepia(.3) saturate(1.2);' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.7) brightness(.9);' + (m === 'neblina' ? 'opacity:.45;' : '') : '';
+  { const q = document.createElement('div'); q.setAttribute('aria-hidden', 'true'); q.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    q.innerHTML = '<svg width="0" height="0">' + Object.entries(TINTA).flatMap(([k, t]) => [['c', k, t], ['p', k, t.map(v => v*PE[k])]]).map(([a, k, t]) => `<filter id="vl-${a}-${k}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix values="${t.map((v, i) => [0, 1, 2].map(j => ((i === j ? 1 : 0) + v*(j === 1 ? 1 : -.5)).toFixed(3)).join(' ') + ' 0 0').join(' ')} 0 0 0 1 0"/></filter>`).join('') + '</svg>'; document.body.appendChild(q); }
+  // folhas (outono) e pétalas (florada) que se soltam da copa, poucas e devagar
+  function queda(E, A, lv, pc){ const e = E.epoca; if((e !== 'outono' && e !== 'ipe') || !A || pc) return ''; const C = e === 'ipe' ? ['#f6c514', '#ffd84a', '#e9ad08'] : ['#c9791f', '#b5561d', '#d39a2c'], a = A[1]; let o = '';
+    for(let i = 0; i < (lv ? 2 : 5); i++) o += `<i class="vl-fl${i % 2 ? ' vl-fl2' : ''}" style="${cx(a[0] + a[2]*(.42 + i*.13), a[1] + a[3]*.36, 11, 8)}background:${C[i % 3]};--q:${u(a[3]*.62)};--l:${u([90, -60, 130, 40, -90][i])};animation-duration:${(10.5 + i*1.7).toFixed(1)}s;animation-delay:${(-i*3.3).toFixed(1)}s"></i>`; return o; }
+
   // ---------- temporadas (RC 36.32): uma peça no primeiro plano ----------
-  // verão: guarda-sol e coco · Carnaval: serpentina e confete · Páscoa: lírios brancos · outono: folhas secas · festa junina: bandeirinhas e fogueira
+  // verão: guarda-sol e coco · Carnaval: serpentina e confete · outono: folhas secas · festa junina: bandeirinhas e fogueira
   // agosto e setembro: florada do ipê · primavera: flores do campo. Natal e Ano Novo continuam com as peças deles.
   function temporada(v, m, E, lv, pc, P){
     const e = E.epoca; if(!e || e === 'natal' || e === 'anonovo' || R.hasAttribute('data-foco')) return '';
     const base = pc ? 893 : P.ch - 26, luz = m === 'noite' ? 'filter:brightness(.42) saturate(.75) hue-rotate(8deg);' : m === 'tarde' ? 'filter:brightness(.82) sepia(.28) saturate(1.15);' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.8) brightness(.92);' : '';
     const poe = (n, x, w, pr, y, extra) => `<i class="vl-img" style="${cx(x, (y || base) - w*pr, w, w*pr)}background-image:url('${img('ep-' + n)}');${extra === undefined ? luz : extra}"></i>`;
-    // RC 36.37: nada da temporada passa por cima do piso. No descanso o deque vai de 170 a 812; na academia e na calistenia o piso ocupa a largura toda: só o que está no ar
-    const dq = !pc && v === 'd', piso = !pc && (v === 'm' || v === 'cal');
+    // RC 36.37: nada da temporada passa por cima do piso. Na academia e na calistenia o piso ocupa a largura toda: só o que está no ar
+    const piso = !pc && (v === 'm' || v === 'cal');
     let o = ''; const pe = P.a && P.a[0] === 'ipe' ? P.a[3] : null;
-    if(e === 'verao' && !E.chuva && !piso) o = pc ? poe('praia', 560, 300, 1) : dq ? poe('praia', -62, 222, 1) : poe('praia', v === 'c' || v === 'cic' ? 720 : -36, 270, 1);
-    if(e === 'pascoa' && !piso) o = pc ? poe('lirios', 560, 300, .833) : dq ? poe('lirios', -58, 216, .833) + poe('lirios', 826, 190, .833, base + 6, luz + 'transform:scaleX(-1);') : poe('lirios', -58, 216, .833) + poe('lirios', 830, 190, .833, base + 6, luz + 'transform:scaleX(-1);');
-    if(e === 'primavera' && !piso) o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : dq ? poe('flores', -92, 250, .457) + poe('flores', 824, 250, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -92, 250, .457) + poe('flores', 740, 310, .457, base + 6, luz + 'transform:scaleX(-1);');
-    if((e === 'outono' || e === 'ipe') && !piso){ const n = e === 'ipe' ? 'ipes' : 'folhas'; o = pc ? poe(n, 372, 336, .413, 912) : dq ? poe(n, -92, 250, .413, base + 24) : pe ? poe(n, pe[0] - 190, 400, .413, pe[1] + 96) : poe(n, v === 'c' || v === 'cic' ? 670 : -92, v === 'c' || v === 'cic' ? 390 : 250, .413, base + 24); }
-    if(e === 'junina' && !E.chuva && v !== 'd' && !piso) o = (m === 'dia' ? '' : `<i class="vl-pul vl-br2" style="${pc ? cx(560, 640, 340, 340) : cx(v === 'c' || v === 'cic' ? 700 : -80, base - 290, 340, 340)}"></i>`) + (pc ? poe('fogueira', 620, 230, 1.11, 0, '') : poe('fogueira', v === 'c' || v === 'cic' ? 760 : -12, 205, 1.11, 0, ''));
-    if(e === 'carnaval') o = `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 168) : v === 'm' ? cx(0, 556, 1000, 175) : cx(0, 470, 1000, 175)}background-image:url('${img('ep-serpentina')}');${luz}"></i>`;
+    if(e === 'verao' && !E.chuva && !piso && (pc || v !== 'd') && (m === 'dia' || m === 'tarde') && ar() !== 'frio' && !E.detalhe) o = pc ? poe('praia', 650, 230, 1) : v === 'c' ? poe('praia', -46, 200, 1, 1046) : v === 'cam' ? poe('praia', 806, 216, 1) : poe('praia', 740, 240, 1);
+    if(e === 'primavera' && !piso) o = pc ? poe('flores', 470, 420, .457) + poe('flores', 980, 330, .457, base + 6, luz + 'transform:scaleX(-1);') : poe('flores', -92, 250, .457) + poe('flores', 740, 310, .457, base + 6, luz + 'transform:scaleX(-1);');
+    if((e === 'outono' || e === 'ipe') && !piso){ const n = e === 'ipe' ? 'ipes' : 'folhas'; o = pc ? poe(n, 372, 336, .413, 912) : v === 'd' ? poe(n, -70, 300, .413, 1176) : pe ? poe(n, pe[0] - 190, 400, .413, pe[1] + 96) : poe(n, v === 'c' || v === 'cic' ? 670 : -92, v === 'c' || v === 'cic' ? 390 : 250, .413, base + 24); }
+    if(e === 'junina' && !E.chuva && v !== 'd' && !piso){ const [X, W, Y] = pc ? [630, 210, base] : [v === 'cam' ? 826 : 796, 172, base], h = m === 'noite' ? 'noite' : m === 'tarde' || m === 'amanhecer' ? 'tarde' : 'dia', c = X + W/2, y = Y - W*.86;   // 36.50: fogueira de lenha empilhada, com a mesma chama do descanso
+      o = (m === 'dia' ? '' : `<i class="vl-ca" style="${cx(c - W, y - W*.7, W*2, W*2)}"></i>`) + `<i class="vl-img" style="${cx(X, y, W, W)}background-image:url('${img('lenha-' + h)}')"></i>` + chamaDe(c - W*.08, y + W*.5, W*.4, W*.5, -.7, 1) + chamaDe(c + W*.1, y + W*.48, W*.36, W*.44, -1.5) + chamaDe(c, y + W*.4, W*.56, W*.72, 0); }
+    if(e === 'carnaval') o = `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 168) : v === 'm' ? cx(0, 556, 1000, 175) : cx(0, 536, 1000, 175)}background-image:url('${img('ep-serpentina')}');${luz}"></i>`;
     return o; }
 
   // ---------- RC 36.47: vida ----------
   // Tudo aqui é peça pequena, movida só por transform e opacity. A chama é um filme de 48 quadros da simulação de fogo das cartas.
-  // LZ: cabeça das lâmpadas [x, y, largura], na ordem em que a luz passa · RT: caminho da luz que corre na pista [x, y, giro, tamanho]
+  // LZ: cabeça das lâmpadas [x, y, largura], da mais perto para a mais longe
   const LZ = { c:[[666, 874, 19], [942, 832, 17], [318, 833, 12]], cam:[[244, 1046, 28], [190, 919, 19], [726, 933, 21], [718, 836, 10]], cic:[[765, 876, 20], [942, 832, 17], [566, 814, 10]], cal:[[857, 835, 14]],
     'c-p':[[522, 834, 25], [917, 729, 14], [1266, 769, 19], [1542, 728, 15]], 'cam-p':[[843, 942, 29], [790, 814, 19], [1442, 826, 22], [1318, 731, 10], [1410, 669, 8]], 'cic-p':[[518, 808, 22], [1166, 710, 10], [1365, 772, 20], [1542, 728, 15]], 'cal-p':[[558, 776, 21], [1545, 724, 14]] };
-  const RT = { c:[[190, 1156, -30, 1.2], [350, 1088, -25, .95], [500, 1034, -20, .72], [672, 984, -15, .52], [820, 948, -10, .38], [1040, 932, -2, .28]], cic:[[440, 1194, -60, 1.2], [478, 1130, -56, .95], [532, 1054, -46, .7], [640, 990, -30, .5], [800, 954, -13, .36], [1040, 934, -4, .26]] };
+  const FOGO = [325, 977];   // topo da lenha no descanso
   const chamaDe = (x, y, l, a, at, esp) => `<i class="vl-ch" style="${cx(x - l/2, y - a, l, a)}${esp ? 'transform:scaleX(-1);' : ''}--at:${at}s"><b><u style="background-image:url('${img('chama')}')"></u></b></i>`;
-  function quadros(nome, C, lado){ const id = 'kf-' + nome, k = R.style.getPropertyValue('--u'); let s = $id(id); if(!s){ s = document.createElement('style'); s.id = id; document.head.appendChild(s); } if(s.dataset.k === k) return; s.dataset.k = k;   // em px: o caminho é calculado uma vez por tamanho de tela
-    const z = parseFloat(k) || .4, n = C.length - 1; s.textContent = [-1, 0, 1].map(f => `@keyframes ${nome}${f + 1}{` + C.map((c, i) => `${(i/n*62).toFixed(1)}%{opacity:${i === 0 || i === n ? 0 : i === 1 ? .85 : 1};transform:translate3d(${((c[0] + f*lado*c[3])*z).toFixed(1)}px,${((c[1] + f*lado*.32*c[3])*z).toFixed(1)}px,0) rotate(${c[2]}deg) scale(${c[3]})}`).join('') + '100%{opacity:0;transform:translate3d(' + (C[n][0]*z).toFixed(1) + 'px,' + (C[n][1]*z).toFixed(1) + 'px,0) scale(.2)}}').join(''); }
+  // ---------- 36.49 teste 3: garças e vaga-lumes ----------
+  // Garça: filme de 40 quadros feito em 3D (três batidas de asa e um planeio). Cada uma segue uma curva própria no céu, com subida, descida e
+  // inclinação, e some por um tempo entre uma passagem e outra. Vaga-lume: luz amarela quente, apagada a maior parte do tempo, com pulsos curtos
+  // fora de ritmo, num caminho sorteado que fecha em si mesmo (não dá salto).
+  const sorte = (a, b) => a + Math.random()*(b - a);
+  let quadrosVivos = '';
+  function curso(nome, P, fim){ const z = parseFloat(R.style.getPropertyValue('--u')) || .4, n = P.length - 1; quadrosVivos += `@keyframes ${nome}{` + P.map((p, i) => `${(i/n*(fim || 100)).toFixed(1)}%{transform:translate3d(${(p[0]*z).toFixed(1)}px,${(p[1]*z).toFixed(1)}px,0)${p[2] === undefined ? '' : ` rotate(${p[2].toFixed(1)}deg) scale(${p[3].toFixed(3)})`}}`).join('') + (fim ? `100%{transform:translate3d(${(P[n][0]*z).toFixed(1)}px,${(P[n][1]*z).toFixed(1)}px,0) scale(${P[n][3].toFixed(3)})}` : '') + '}'; }
+  const viva = () => { let s = $id('vl-vivos'); if(!s){ s = document.createElement('style'); s.id = 'vl-vivos'; document.head.appendChild(s); } s.textContent = quadrosVivos; };
+  function aves(m, lv, pc, w, on){
+    let o = ''; const G = [[0, lv ? 2 : 3]], f = img('ave' + (m === 'tarde' ? '-tarde' : ''));
+    G.forEach(([g, n]) => { const volta = Math.random() < .5, espera = sorte(8, 45), y0 = (pc ? 210 : 500) + g*(pc ? 60 : 66), esc = .82*(pc ? 1.15 : 1), fase = sorte(0, 6.28), sobe = sorte(-46, -14), T = 170;   // 36.50: raras. Uma passagem de uns 45 segundos a cada três minutos, de um lado ou do outro, em altura que muda
+      for(let i = 0; i < n; i++){ const P = [], N = 14, dx = i*sorte(44, 66)*esc, dy = (i % 2 ? 1 : -1)*Math.ceil(i/2)*sorte(24, 36)*esc, f2 = fase + i*.5;
+        for(let k = 0; k <= N; k++){ const t = k/N, x = -120 - dx + (w + 330)*t, y = dy + sobe*t + 26*Math.sin(f2 + t*5.2) + 10*Math.sin(f2*2 + t*11), y2 = sobe*(t + .01) + 26*Math.sin(f2 + (t + .01)*5.2) + 10*Math.sin(f2*2 + (t + .01)*11) + dy, ang = Math.max(-11, Math.min(11, Math.atan2(y2 - y, (w + 330)*.01)*40)); P.push([volta ? w - x : x, y, volta ? -ang : ang, .82 + .3*t]); }
+        curso(`vl-v${g}${i}`, P, 27); const c = P[g ? 5 : 8], z = u(84*esc);
+        o += `<i class="vl-ave${on('bichos')}" style="left:0;top:${u(y0)};width:${z};height:${z};--n:vl-v${g}${i};--d:${T}s;--e:${(espera - T).toFixed(1)}s;--p:translate3d(${u(c[0])},${u(c[1])},0) scale(${c[3].toFixed(2)})"><em${volta ? ' class="vl-esp"' : ''}><b style="--t:${sorte(2.7, 3.3).toFixed(2)}s;--at:${(-sorte(0, 3)).toFixed(2)}s"><u style="background-image:url('${f}')"></u></b></em></i>`; } });
+    return o; }
+  const VAGA = { m:[[850, 1000], [850, 950]], d:[[20, 980], [830, 1010]], c:[[20, 330], [850, 1000]], cam:[[60, 940], [850, 1020]], cic:[[20, 420], [850, 1000]], cal:[[20, 960], [820, 890]] };
+  function vagalumes(v, E, lv, pc, on){
+    const e = estacao(E), n = lv ? 4 : { junina:4, ipe:6, outono:7 }[e] || 11, A = pc ? [[620, 1900], [700, 860]] : VAGA[v] || VAGA.d; let o = '';
+    for(let i = 0; i < n; i++){ const x = A[0][0] + (A[0][1] - A[0][0])*((i + Math.random())/n), y = sorte(A[1][0], A[1][1]), P = [[0, 0]], K = 7, z = sorte(36, 56); let a = sorte(0, 6.28), px = 0, py = 0;
+      for(let k = 1; k < K; k++){ a += sorte(-1.7, 1.7); const s = sorte(26, 74); px = Math.max(-150, Math.min(150, px + Math.cos(a)*s)); py = Math.max(-95, Math.min(30, py + Math.sin(a)*s*.62)); P.push([px, py]); } P.push([0, 0]); curso('vl-w' + i, P);
+      o += `<i class="vl-vaga${on('bichos')}" style="${cx(x, y, z, z)}--n:vl-w${i};--d:${sorte(17, 29).toFixed(1)}s;--e:${(-sorte(0, 20)).toFixed(1)}s"><b style="--k:vl-pk${i % 3};--t:${sorte(4.4, 8.6).toFixed(2)}s;--at:${(-sorte(0, 8)).toFixed(2)}s"></b></i>`; }
+    return o; }
+
+  // ---------- 36.50: aniversário discreto ----------
+  // Uma plaquinha de madeira baixa, reta, na grama (na academia, presa à parede de ripas). Só no dia, sem confete, balão, bolo ou faixa.
+  // [x, y, largura, só a tábua (sem os pés)]
+  const NIVER = { c:[26, 956, 214], cam:[600, 1004, 214], cic:[64, 978, 214], cal:[199, 972, 138, 1], d:[650, 908, 190], m:[532, 800, 170, 1], 'c-p':[640, 822, 210], 'cam-p':[1010, 822, 210], 'cic-p':[640, 822, 210], 'cal-p':[800, 822, 210], 'm-p':[1290, 818, 210], 'd-p':[1290, 818, 210] };
+  function nomeFesta(){ let n = ''; try{ const p = state.user && state.user.profile; n = String((p && p.nickname) || (state.user && state.user.name) || '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}'.-]/gu, ''); }catch(e){} return n.length > 14 ? '' : n; }
+  function comemora(v, m, pc){ const N = NIVER[pc ? v + '-p' : v]; if(!N) return ''; const [x, y, w, so] = N, n = nomeFesta(), t = (n ? 'Parabéns, ' + n : 'Parabéns'), noite = m === 'noite', lar = Math.min(318, t.length*21);
+    return `<div class="vl-img vl-letra" style="position:absolute;${cx(x, y, w, w*.419)}${so ? 'clip-path:inset(0 0 30% 0);' : ''}"><svg viewBox="0 0 420 176" width="100%" height="100%" aria-hidden="true"><image href="${img('det-plaquinha')}" width="420" height="176" style="${noite ? 'filter:brightness(.5) saturate(.85)' : m === 'tarde' ? 'filter:brightness(.82) sepia(.2)' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.75) brightness(.86)' : ''}"/><text x="210" y="71" text-anchor="middle" textLength="${lar}" lengthAdjust="spacingAndGlyphs" fill="${noite ? '#e3c995' : '#2e1c10'}">${t.replace(/[&<>]/g, '')}</text></svg></div>`; }
+
+  // ---------- 36.50: detalhes raros ----------
+  // No máximo um por dia, em dias sorteados pela data (o mesmo dia para todos), e só quando combina com a hora, o tempo e a temperatura. Em quase dois terços
+  // dos dias não há nenhum. Nada aqui tem texto, aviso, botão ou registro.
+  const DIAS = [['livro', 5], ['pomba', 5], ['borboleta', 6], ['lirios', 5], ['capivara', 4], ['raios', 6], ['estrela', 5]];
+  const dado = (d, sal) => { let h = 2166136261 ^ sal; for(const c of d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) % 100; };
+  const sorteio = d => { let n = dado(d, 50); for(const [k, p] of DIAS){ if(n < p) return k; n -= p; } return ''; };
+  const ONDE = {   // livro: assento do banco (ou tronco); pomba: encosto, mourão, barra; lirios e capivara: na grama
+    livro:{ c:[150, 846, 58], cam:[96, 868, 62], d:[338, 893, 58] },
+    pomba:{ c:[212, 831, 46], cam:[186, 846, 48], d:[950, 648, 46], cal:[334, 640, 44], cic:[250, 985, 46], m:[660, 1010, 46] },
+    lirios:{ c:[24, 1010, 84], cam:[36, 1004, 84], d:[474, 958, 78], cic:[24, 1030, 84] },
+    capivara:{ c:[430, 890, 70], cam:[452, 898, 66], d:[478, 880, 68], cic:[420, 890, 70] } };
+  function detalhe(v, m, E, pc, foco, natal, ano){
+    if(foco || natal || ano || E.niver || E.epoca === 'carnaval' || E.data) return ''; const d = new Date(), forcado = window.__mtTeste && window.__fe, k = forcado || sorteio(d), claro = m === 'dia' || m === 'amanhecer' || m === 'tarde', c = E.clima, limpo = !E.chuva && c !== 'nevoa' && c !== 'nublado' && c !== 'neve';
+    if(E.chuva || c === 'nevoa') return '';
+    if(claro && c !== 'nublado' && (forcado ? forcado === 'arco' : dado(d, 7) < 60) && choveu()) return 'arco';   // depois da chuva de verdade, e nem sempre
+    if(k === 'raios') return m === 'amanhecer' && limpo ? k : ''; if(k === 'estrela') return m === 'noite' && limpo ? k : ''; if(!claro) return '';
+    if(k === 'borboleta') return m !== 'tarde' && ar() !== 'frio' ? k : ''; if(k === 'lirios' && (E.epoca === 'primavera' || E.epoca === 'junina')) return '';
+    return ONDE[k] && !pc && ONDE[k][v] ? k : ''; }
+  const sombraDe = m => m === 'tarde' ? 'filter:brightness(.8) sepia(.25);' : m === 'amanhecer' ? 'filter:brightness(.94) saturate(.9);' : '';
+  function poeDetalhe(k, v, m, pc, lv){
+    if(k === 'arco') return `<i class="vl-arco" style="${pc ? cx(500, 60, 1300, 1300) : cx(30, 330, 1000, 1000)}"></i>`;
+    if(k === 'estrela') return `<i class="vl-guia" style="${pc ? cx(1210, 110, 34, 34) : cx(560, 420, 40, 40)}"></i>`;
+    if(k === 'raios') return `<i class="vl-raios" style="${pc ? cx(1300, 60, 900, 800) : cx(-120, 330, 900, 800)}"></i>`;
+    if(k === 'borboleta'){ const X = pc ? 1500 : 640, Y = pc ? 800 : 1010, P = [[0, 0], [0, 0], [-40, -52], [-104, -38], [-150, -84], [-210, -30], [-232, 6], [-232, 6], [-180, -60], [-96, -92], [-20, -46], [0, 0]]; curso('vl-bo', P); return `<i class="vl-bo" style="${cx(X, Y, 26, 20)}${sombraDe(m)}"><b></b><b></b></i>`; }
+    const [x, y, w] = ONDE[k][v];
+    if(k === 'pomba'){ const z = parseFloat(R.style.getPropertyValue('--u')) || .4, q = (a, b, e, g) => `transform:translate3d(${(a*z).toFixed(1)}px,${(b*z).toFixed(1)}px,0) rotate(${g}deg) scale(${e})`, l = w*1.9, dir = x > 500 ? -1 : 1, W = dir > 0 ? 1080 - x : x + 140;
+      quadrosVivos += `@keyframes vl-pv{0%,2.6%{opacity:0;${q(0, 0, 1, -14*dir)}}2.62%{opacity:1;${q(0, 0, 1, -14*dir)}}3%{${q(W*.2*dir, -70, 1, -16*dir)}}3.5%{${q(W*.52*dir, -150, .92, -9*dir)}}4.1%{opacity:1;${q(W*dir, -214, .8, -5*dir)}}4.12%,100%{opacity:0;${q(W*dir, -214, .8, 0)}}}@keyframes vl-pp{0%,2.6%{opacity:1}2.62%,100%{opacity:0}}`;
+      return `<i class="vl-img vl-pp" style="${cx(x - w/2, y - w*.68, w, w*.777)}background-image:url('${img('det-pomba')}');${dir < 0 ? 'transform:scaleX(-1);' : ''}${sombraDe(m)}"></i><i class="vl-ave vl-pv" style="${cx(x - l/2, y - w*.3 - l/2, l, l)}"><em${dir < 0 ? ' class="vl-esp"' : ''}><b style="--t:1.7s;--at:0s"><u style="background-image:url('${img('pomba')}')"></u></b></em></i>`; }
+    const f = { livro:['det-livro', .618], capivara:['det-capivara', .5], lirios:['ep-lirios', .833] }[k]; return `<i class="vl-img" style="${cx(x, y, w, w*f[1])}background-image:url('${img(f[0])}');${sombraDe(m)}"></i>`; }
+
+  // ---------- 36.50: lua com a fase do dia, no lado certo para quem está no Brasil, e só nas horas em que ela está no céu ----------
+  function lua(d){ d = d || new Date(); const M = 29.530588853, a = ((d.getTime()/864e5 - 10962.76) % M + M) % M, nasce = (6 + a*24/M) % 24, h = d.getHours() + d.getMinutes()/60, alta = ((h - nasce) % 24 + 24) % 24 < 12; return { idade:a, luz:(1 - Math.cos(2*Math.PI*a/M))/2, crescente:a < M/2, alta }; }
+  function desenhaLua(L, x, y, w){ const q = Math.cos(2*Math.PI*L.idade/29.530588853)*49, giro = L.crescente ? 130 : 50, f = L.luz;   // o lado aceso olha para onde o sol se pôs (ou vai nascer)
+    return `<div class="vl-img vl-lua" style="position:absolute;${cx(x, y, w, w)}--h:${(.07 + .2*f).toFixed(2)}"><svg viewBox="-60 -60 120 120" width="100%" height="100%" aria-hidden="true"><g><image href="${img('lua2')}" x="-22" y="-22" width="44" height="44" opacity=".07"/><g clip-path="url(#vl-fase)"><image href="${img('lua2')}" x="-22" y="-22" width="44" height="44"/></g></g><clipPath id="vl-fase"><path transform="rotate(${giro}) scale(.45)" d="M0,-49A49,49 0 0 1 0,49A${Math.abs(q).toFixed(2)},49 0 0 ${q > 0 ? 0 : 1} 0,-49Z"/></clipPath></svg></div>`; }
+  window.MT3650 = { sorteio, dado, lua, ar, choveu, pressa };
+
   // atrás do chão: sombra de nuvem na serra, pássaros, estrelas
-  function vidaFundo(v, m, E, lv, pc, limpo, on){
+  function vidaFundo(v, m, E, lv, pc, limpo, on, voa){
     let o = ''; const claro = m === 'dia' || m === 'amanhecer' || m === 'tarde', w = pc ? 2200 : 1000;
     if(claro && m !== 'tarde' && !lv && !E.chuva) o += `<i class="vl-so${on('nuvens')}" style="${pc ? cx(-700, 470, 700, 150) : cx(-620, 690, 620, 130)}--v:${u(w + 640)}"></i>`;
-    if(claro && !E.chuva) for(let g = 0; g < (lv ? 1 : 2); g++){ const n = g ? 3 : 5, e = (g ? .72 : 1)*(pc ? 1.1 : 1);
-      o += `<div class="vl-bd${on('bichos')}" style="left:${u(-150)};top:${u(pc ? 250 + g*70 : 560 + g*56)};--v:${u(w + 320)};--d:${g ? 34 : 25}s;animation-delay:${g ? -23 : -9}s">` + [[0, 0], [38, 22], [44, -20], [84, 40], [96, -36]].slice(0, n).map((q, i) => `<i style="${cx(100 - q[0]*e, 40 + q[1]*e, 26*e, 13*e)}--at:${(-i*.37).toFixed(2)}s"><svg viewBox="0 0 26 13"><path d="M0 4.500C4 .2 9.500 1 13 7 16.500 1 22 .2 26 4.500 21 3 16.500 5 13 11.500 9.500 5 5 3 0 4.500Z" fill="${m === 'tarde' ? '#3a2630' : '#24343d'}"/></svg></i>`).join('') + '</div>'; }
-    if(limpo){ for(let i = 0; i < (lv ? 3 : 7); i++) o += `<i class="vl-es${on('bichos')}" style="${cx((pc ? 200 : 60) + i*(pc ? 263 : 137) % (w - 120), 40 + i*97 % 330, 15 + i*7 % 10, 15 + i*7 % 10)}--d:${(1.6 + i*.53 % 1.9).toFixed(2)}s;animation-delay:${(-i*.9).toFixed(1)}s"></i>`;
+    if(claro && !E.chuva && voa) o += aves(m, lv, pc, w, on);
+    if(limpo){ for(let i = 0; i < (lv ? 3 : 7); i++) o += `<i class="vl-es${on('bichos')}" style="${cx((pc ? 200 : 60) + i*(pc ? 263 : 137) % (w - 120), 40 + i*97 % 330, 8 + i*7 % 6, 8 + i*7 % 6)}--d:${(3.4 + i*.93 % 3.1).toFixed(2)}s;animation-delay:${(-i*1.7).toFixed(1)}s"></i>`;
       if(!lv) o += `<i class="vl-cd${on('bichos')}" style="${cx(pc ? 1300 : 640, 60, 170, 3)}--v:${u(-420)};--w:${u(190)}"></i>`; }
     return o; }
   // na frente: fogo, lâmpadas, luz que corre, argolas, capim
   function vidaFrente(v, m, E, lv, pc, on){
     let o = ''; const esc = m !== 'dia', k = pc ? v + '-p' : v, lado = pc ? 1 : 0;
     if(esc && LZ[k] && m !== 'neblina') LZ[k].forEach((l, i) => { const r = l[2]; o += `<i class="vl-lp${on('luzes')}" style="${cx(l[0] - r*6, l[1] - r*3.4, r*12, r*10)}--f:${m === 'noite' ? 1 : .6};animation-delay:${(i*.55 - 6).toFixed(2)}s"></i>`; });
-    if(esc && !pc && RT[v] && m !== 'neblina'){ quadros('vl-rt' + v, RT[v], v === 'c' ? 74 : 40); const Q = v === 'c' ? [[1, 0], [0, .9], [2, 1.9]] : [[1, 0]];
-      Q.slice(0, lv ? 1 : 3).forEach(q => { o += `<i class="vl-rt vl-rt-${v}${on('luzes')}" style="width:${u(v === 'c' ? 210 : 190)};height:${u(v === 'c' ? 13 : 42)};margin-left:${u(v === 'c' ? -105 : -95)};margin-top:${u(v === 'c' ? -6 : -21)};--n:vl-rt${v}${q[0]};animation-delay:${(q[1] - 5.6).toFixed(2)}s"></i>`; }); }
     if(v === 'm' && !pc && (m === 'noite' || m === 'tarde' || m === 'chuva')) [[237, 0], [501, -1.6], [720, -2.9]].forEach(l => { o += `<i class="vl-cone${on('luzes')}" style="${cx(l[0] - 120, 768, 240, 236)}--f:${m === 'noite' ? .34 : .2};animation-delay:${l[1]}s"></i>`; });   // as lâmpadas da academia balançam: a luz passeia pelo piso
-    if(v === 'd' && !pc && esc){ o += `<i class="vl-ca${on('luzes')}" style="${cx(134, 760, 360, 330)}"></i>` + chamaDe(292, 958, 116, 126, -.7, 1) + chamaDe(338, 958, 112, 112, -1.5) + chamaDe(315, 962, 168, 176, 0);
-      if(!lv) for(let i = 0; i < 5; i++) o += `<i class="vl-brasa${on('luzes')}" style="${cx(292 + i*11, 900, 5 + i % 2*2, 5 + i % 2*2)}--x:${[14, -18, 26, -9, 20][i]}px;animation-duration:${(2.6 + i*.43).toFixed(2)}s;animation-delay:${(-i*.77).toFixed(2)}s"></i>`; }
+    if(v === 'd' && !pc && !E.chuva && (m === 'noite' || m === 'tarde' || m === 'amanhecer')){ const [X, Y] = FOGO; o += `<i class="vl-ca${on('luzes')}" style="${cx(X - 190, Y - 190, 380, 330)}"></i>` + chamaDe(X - 20, Y + 34, 96, 104, -.7, 1) + chamaDe(X + 24, Y + 34, 92, 94, -1.5) + chamaDe(X, Y + 30, 138, 158, 0);
+      if(!lv) for(let i = 0; i < 5; i++) o += `<i class="vl-brasa${on('luzes')}" style="${cx(X - 22 + i*11, Y - 40, 5 + i % 2*2, 5 + i % 2*2)}--x:${[14, -18, 26, -9, 20][i]}px;animation-duration:${(2.6 + i*.43).toFixed(2)}s;animation-delay:${(-i*.77).toFixed(2)}s"></i>`; }
     if(v === 'cal' && !pc) for(const [x, l, d] of [[150, 62, 0], [212, 84, -1.3]]){ const f = 146; o += `<i class="vl-arg${on('arvore')}" style="${cx(x, 638, l, 184)}background:url('${img('argolas-' + m)}') ${u(-(x - 150))} 0/${u(f)} ${u(184)} no-repeat;transform-origin:${u(l*.45)} 0;animation-delay:${d}s"></i>`; }
-    if(v !== 'm' && v !== 'cal' && (!E.epoca || E.epoca === 'verao' || E.epoca === 'carnaval' || E.epoca === 'anonovo')){ const T = (pc ? [[1960, 905, 250], [600, 925, 210]] : v === 'd' ? [[-70, 1096, 200], [838, 1086, 216]] : v === 'c' ? [[826, 1150, 250]] : v === 'cam' ? [[-84, 1158, 230], [812, 1150, 250]] : [[-70, 1150, 240], [830, 1150, 236]]).filter(t => E.epoca !== 'verao' || (t[0] > 800 && v !== 'c' && v !== 'cic' && !pc));
+    if(v !== 'm' && v !== 'cal' && (!E.epoca || E.epoca === 'verao' || E.epoca === 'carnaval' || E.epoca === 'anonovo')){ const T = (pc ? [[1960, 905, 250], [600, 925, 210]] : v === 'd' ? [[-84, 1158, 220], [842, 1158, 230]] : v === 'c' ? [[826, 1150, 250]] : v === 'cam' ? [[-84, 1158, 230], [812, 1150, 250]] : [[-70, 1150, 240], [830, 1150, 236]]).filter(t => E.epoca !== 'verao' || (t[0] > 800 && v !== 'c' && v !== 'cic' && !pc));
       const luz = { noite:'filter:brightness(.36) saturate(.7) hue-rotate(10deg);', tarde:'filter:brightness(.72) sepia(.3) saturate(1.2);', chuva:'filter:saturate(.7) brightness(.8);', neblina:'filter:saturate(.45) brightness(1.15);opacity:.8;', amanhecer:'filter:brightness(.92) saturate(.85);' }[m] || '';
       T.forEach((t, i) => { o += `<i class="vl-cp${on('arvore')}" style="${cx(t[0], t[1] - t[2]*.867, t[2], t[2]*.867)}background-image:url('${img('capim')}');${luz}animation-delay:${-i*1.9}s"></i>`; }); }
     return o; }
@@ -62077,36 +62168,49 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
     const natal = !foco && (E.mundo === 'natal' || E.data === 'natal'), ano = !foco && (E.mundo === 'anonovo' || E.data === 'anonovo');
+    quadrosVivos = ''; const k = E.detalhe = detalhe(v, m, E, pc, foco, natal, ano), L0 = lua(), calor = ar(), molhada = noite && E.chuva;
     let o = `<i style="${peca(P.ceu || 'ceu', m, P.cu || CEU)}"></i>`;
     if(natal && limpo) o += `<i class="vl-img vl-pul" style="${pc ? cx(1010, 20, 190, 235) : cx(660, 130, 290, 359)}background-image:url('${img('estrela')}')"></i>`;
-    else if(limpo) o += `<i class="vl-img" style="${pc ? cx(1040, 40, 200, 200) : cx(720, 170, 210, 210)}background-image:url('${img('lua')}')"></i>`;
-    if(nub) o += `<i class="vl-veu" style="${cx(0, 0, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(122,138,150,.72),rgba(176,186,192,.55))'}"></i>`;
+    else if(limpo && L0.alta && L0.luz > .02) o += pc ? desenhaLua(L0, 1040, 40, 200) : desenhaLua(L0, 720, 170, 200);
+    if(k === 'estrela' || k === 'arco') o += poeDetalhe(k, v, m, pc, lv);
+    if(nub) o += `<i class="vl-veu" style="${cx(0, -40, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(122,138,150,.72),rgba(176,186,192,.55))'}"></i>`;
     if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
     if(ano){ if(E.fogos && noite) o += (pc ? [[1010, 20, 420, 1, 0], [640, 60, 330, 2, 2.1], [1420, 30, 350, 3, 3.6], [780, 20, 360, 3, 5]] : [[420, 110, 440, 1, 0], [40, 250, 290, 2, 2.1], [620, 250, 320, 3, 3.6], [200, 160, 340, 3, 5]]).slice(0, lv ? 2 : 4).map(f => `<i class="vl-img vl-fogo" style="${cx(f[0], f[1], f[2], f[2])}background-image:url('${img('fogo' + f[3])}');animation-delay:${(f[4] - 6.4).toFixed(1)}s"></i>`).join(''); }
-    if(!foco) o += vidaFundo(v, m, E, lv, pc, limpo && !natal, on).replace(/<i class="vl-so.*?<\/i>|<div class="vl-bd[\s\S]*$/g, '');   // estrelas atrás da serra
-    o += `<i style="${peca(P.t || 'serra', m, P.tu || SERRA)}"></i>`;
-    if(!foco) o += vidaFundo(v, m, E, lv, pc, false, on);   // sombra e pássaros na frente da serra
+    if(!foco) o += vidaFundo(v, m, E, lv, pc, limpo && !natal, on).replace(/<i class="vl-so.*?<\/i>/g, '');   // estrelas atrás da serra
+    const est = foco ? '' : estacao(E), cor = est ? `filter:url(#vl-c-${est});` : '', corPe = est ? `filter:url(#vl-p-${est});` : '';
+    if(est && LUZ[est] && seco && (m === 'dia' || m === 'amanhecer')) o += `<i class="vl-veu" style="${cx(0, -40, w, 800)}background:${LUZ[est]}"></i>`;
+    o += `<i style="${peca(P.t || 'serra', m, P.tu || SERRA)}${cor}"></i>`;
+    if(est) o += `<i class="vl-img vl-mata" style="${cx(...(P.tu || SERRA))}background-image:url('${img('mata-' + est + (P.t || 'serra').slice(5))}');${luzDe(m)}"></i>`;
+    if(!foco) o += vidaFundo(v, m, E, lv, pc, false, on, k !== 'pomba');   // sombra e pássaros na frente da serra
     const ag = P.ag; o += `<div class="vl-ag${on('agua')}" style="${pc ? cx(ag[0] - 9, ag[1], 18, 148) : cx(ag[0] - 13, ag[1] + 2, 28, 153)}opacity:${noite ? .5 : .75}"><i style="background-image:url('${img('agua')}')"></i></div>`;
     if(seco && !foco){ const L = P.lago, q = lv ? 0 : pc ? 6 : 4; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
-    if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa') o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
-    if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1')}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2')}"></i>`;
-    o += `<i class="vl-frente" style="${peca(P.f, m, P.un)}"></i>`;
+    if(calor && seco && !foco) o += `<i class="vl-veu" style="${cx(0, -40, w, pc ? 860 : 940)}background:${calor === 'frio' ? `linear-gradient(180deg,rgba(168,196,222,${noite ? .04 : .2}),rgba(190,208,224,${noite ? .1 : .3}) 80%,transparent)` : `linear-gradient(180deg,transparent 30%,rgba(255,206,128,${noite ? .03 : .2}) 85%,transparent)`}"></i>`;
+    if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa' || (calor === 'frio' && noite)) o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
+    if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
+    o += molhada && v === 'd' && !pc ? `<i class="vl-frente" style="${peca(P.f, 'chuva', P.un)}filter:brightness(.56) saturate(.75) hue-rotate(8deg);"></i>` : `<i class="vl-frente" style="${peca(P.f, m, P.un)}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
     if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
-    if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 470, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
-    o += temporada(v, m, E, lv, pc, P);
+    if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
+    o += E.niver ? '' : temporada(v, m, E, lv, pc, P);
+    if(!foco){ o += queda(E, P.a, lv, pc); if(E.niver) o += comemora(v, m, pc); }
     if(!foco) o += vidaFrente(v, m, E, lv, pc, on);
+    if(k && k !== 'estrela' && k !== 'arco') o += poeDetalhe(k, v, m, pc, lv);
     if(natal){ const luz = noite || m === 'tarde' || m === 'amanhecer';
       if(v === 'm' && !pc){ if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${cx(0, 500, 1000, 200)}background-image:url('${img('fio-' + l)}')"></i>`; }
       if(P.pi){ const [x, y, s] = P.pi, b = cx(x - 158.6*s, y - 20*s, 317*s, 450*s); o += `<i class="vl-img" style="${b}background-image:url('${img('pinheiro-' + (noite ? 'noite' : 'dia'))}')"></i>`; if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${b}background-image:url('${img('pinheiro-' + l)}')"></i>`; } }
-    if(limpo) for(let i = 0; i < (lv ? 3 : natal ? 6 : 8); i++) o += `<i class="vl-vaga${i % 2 ? ' vl-vg2' : ''}${on('bichos')}" style="${pc ? cx(700 + i*97, 690 + i*53 % 90, 14, 14) : cx(({ m:560, d:560 }[v] || 60) + i*71 % 390, (v === 'd' ? 880 : 915) + i*37 % 70, 15, 15)}animation-delay:${(-i*1.3).toFixed(1)}s,${(-i*.7).toFixed(1)}s"></i>`;
+    if(limpo && calor !== 'frio') o += vagalumes(v, E, lv, pc, on);
     const festa = E.confete && !foco;
     if(festa) for(let i = 0; i < 9; i++) o += `<i class="vl-pet" style="${pc ? cx((festa ? 300 + i*210 : 1800 + i*110), 280, 12, 9) : cx(festa ? 40 + i*105 : 150 + i*70, festa ? 200 + i*47 % 160 : 520 + i*30, 13, 9)}${festa ? `background:${['#f3a22c', '#62b7ea', '#fff', '#5fae6c'][i % 4]};` : ''}animation-delay:${(-i*3.1 % 9.3).toFixed(1)}s"></i>`;
     if(E.brasas && !foco && !lv) for(let i = 0; i < 4; i++) o += `<i class="vl-brasa" style="${pc ? cx(1500 + i*60, 740, 8, 8) : cx(300 + i*24, 900, 8, 8)}animation-delay:${-i*1.1}s"></i>`;
-    if(E.chuva){
-      if(lv) for(let i = 0; i < 14; i++) o += `<i class="vl-gota" style="left:${(i*7.3 + 2) % 100}%;--d:${(.7 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
-      else for(const [n, la, al, d, op] of [['chuva2', 640, 800, .8, E.chuva > 1 ? .8 : .45], ['chuva1', 760, 1330, .66, E.chuva > 1 ? .9 : 0]]) if(op) o += `<i class="vl-cai" style="--h:${u(al)};background:url('${img(n)}') 0 0/${u(la)} ${u(al)};--d:${d}s;opacity:${op}"></i>`;
+    if(E.chuva){   // 36.50: gotas curtas e macias em duas distâncias, véu de água ao longe e pingos abrindo no chão e no lago. Sem riscos
+      const F = E.chuva, chao = P.ch, L = P.lago;
+      if(!lv) o += `<i class="vl-cortina" style="${pc ? cx(0, 200, 4400, 560) : cx(0, 420, 2600, 540)}opacity:${F > 1 ? .55 : .32}"></i>`;
+      const p = (x, y, z, i) => `<i class="vl-pingo" style="${cx(x, y, z, z*.34)}--d:${(1.05 + i*.37 % .7).toFixed(2)}s;animation-delay:${(-i*.43).toFixed(2)}s"></i>`;
+      for(let i = 0; i < (lv ? 5 : F > 1 ? 16 : 8); i++) o += p((pc ? 200 : 30) + i*(pc ? 331 : 173) % (w - (pc ? 300 : 70)), chao - 190 + i*61 % 175, 20 + i*7 % 14, i);
+      if(!lv && !pc) for(let i = 0; i < 4; i++) o += p(L[0] + 40 + i*139 % 560, L[2] + i*11 % 26, 15, i + 3);
+      if(lv) for(let i = 0; i < 16; i++) o += `<i class="vl-gota" style="left:${(i*6.3 + 2) % 100}%;--d:${(.78 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
+      else for(const [n, la, al, d, op] of [['chuva3', 560, 747, .92, F > 1 ? .85 : .5], ['chuva4', 700, 1248, .98, F > 2 ? .9 : F > 1 ? .7 : .22]]) o += `<i class="vl-cai" style="--h:${u(al)};background:url('${img(n)}') 0 0/${u(la)} ${u(al)};--d:${d}s;opacity:${op}"></i>`;
       if(E.raio && !lv) o += '<i class="vl-raio"></i>'; }
-    return o;
+    viva(); return o;
   }
 
   // Domingo de Páscoa, dias de Carnaval e São João ganham a saudação, como Natal e Ano Novo
@@ -62132,8 +62236,8 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero() : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
-    const k = [v, m, E.k, lv, pc, foco, tira().join(), txt, txt ? R.style.getPropertyValue('--u') : ''].join('|'); if(k === chave) return; chave = k;
-    const n = ++pedido, P = lugar(v, pc), L = [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? P.a[0] : []);
+    const k = [v, m, E.k, lv, pc, foco, tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu()].join('|'); if(k === chave) return; chave = k;
+    const n = ++pedido, P = lugar(v, pc), L = [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], E) : []);
     const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
     const pega = s => new Promise((ok, no) => { const i = new Image(); i.src = img(s + '-' + m); (i.decode ? i.decode() : Promise.reject()).then(ok, () => { if(i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } }); });
@@ -62143,17 +62247,18 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   caixa.addEventListener('animationiteration', e => { const t = e.target; if(t.classList && t.classList.contains('vl-nu') && e.animationName === 'vl-nu') t.style.top = u(20 + Math.random()*300); });
 
   // sem internet: com o app quieto, guarda as outras horas do dia (uma vez; respeita a economia de dados do aparelho)
-  setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === '2') return;
+  const guarda = '4' + estacao({ epoca:window.MT3615C.epoca() });   // cada estação guarda as próprias imagens
+  setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === guarda) return;
     // só os lugares do plano de quem usa (mais o descanso), e não todos
     const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c'))); }catch(e){}
-    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? P.a[0] : []).forEach(n => S.add(n)); }); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua'), img('agua')); try{ const q = { verao:'praia', carnaval:'serpentina', pascoa:'lirios', outono:'folhas', junina:'fogueira', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(img('ep-' + q)); }catch(e){}
-    (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', '2'); })().catch(() => {}); }catch(e){} }, 15000);
+    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img('det-livro'), img('det-pomba'), img('pomba'), img('det-capivara'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
+    (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', guarda); })().catch(() => {}); }catch(e){} }, 15000);
 
   // ---------- temas: nomes, Automático com entardecer, Foco ----------
   try{
     if(typeof MT354 !== 'undefined') MT354.temasResumo = () => 'Automático, Dia, Entardecer, Noite e Foco, liberados para todos.';
     const L0 = MT354.planosLinhas; MT354.planosLinhas = function(){ const l = L0.apply(this, arguments).filter(x => !/^(Paisagem do Início|Chuva, nuvens|Temas)/.test(x[0]));
-      return l.concat([['Paisagem do Início conforme o treino do dia: musculação, calistenia, corrida, caminhada, ciclismo ou descanso', true, true], ['Paisagem do Início, do amanhecer à noite', 'parada', 'em movimento'], ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true], ['Temporadas na paisagem: verão, Carnaval, Páscoa, outono, festa junina, ipês e primavera', 'paradas', 'em movimento'], ['Natal e Ano Novo', 'em movimento', 'em movimento'], ['Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada', 'todos', 'todos']]); };
+      return l.concat([['Paisagem do Início conforme o treino do dia: musculação, calistenia, corrida, caminhada, ciclismo ou descanso', true, true], ['Paisagem do Início, do amanhecer à noite', 'parada', 'em movimento'], ['Clima de verdade na paisagem: chuva, nuvens e neblina', false, true], ['Estações na paisagem: verão, Carnaval, outono, inverno com festa junina, florada dos ipês e primavera', 'paradas', 'em movimento'], ['Natal e Ano Novo', 'em movimento', 'em movimento'], ['Temas Automático, Dia, Entardecer, Noite, Foco e os da temporada', 'todos', 'todos']]); };
   }catch(e){ console.log('temas:', e); }
   const ls = (k, v) => { try{ v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
   const claroSync = () => { const t = R.getAttribute('data-theme'), c = t === 'areia' || t === 'ardosia'; if(R.classList.contains('tema-claro') !== c) R.classList.toggle('tema-claro', c); };
@@ -62182,10 +62287,23 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-bruma{background-size:50% 100%}
 #mt-cena .vl-br2{border-radius:50%;background:radial-gradient(#ffb44a88,#ff8a1c00 66%)}
 #mt-cena .vl-fogo,#mt-cena .vl-pet,#mt-cena .vl-brasa,#mt-cena .vl-raio{opacity:0}#mt-cena.vl-parado .vl-fogo{opacity:.85}
-#mt-cena .vl-vaga{border-radius:50%;background:radial-gradient(#f4ff9e,#d9f05a88 40%,#d9f05a00 70%)}
+#mt-cena .vl-vaga b{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,#fff8d6 0 7%,#ffdc74 15%,rgba(255,194,64,.5) 27%,rgba(255,176,44,.15) 52%,rgba(255,170,40,0));opacity:.8}
+#mt-cena:not(.anda) .vl-vaga:nth-of-type(3n){display:none}
+#mt-cena .vl-fl{border-radius:70% 8% 70% 12%;opacity:0}
+#mt-cena .vl-ave em,#mt-cena .vl-ave b,#mt-cena .vl-ave u{display:block;position:absolute;left:0;top:0;text-decoration:none}#mt-cena .vl-ave em{width:100%;height:100%;overflow:hidden}#mt-cena .vl-ave .vl-esp{transform:scaleX(-1)}#mt-cena .vl-ave b{width:100%;height:500%}#mt-cena .vl-ave u{width:800%;height:100%;background-size:100% 100%}
+#mt-cena .vl-ave{transform:var(--p)}#mt-cena:not(.anda) .vl-ave b{transform:translateY(-80%)}#mt-cena:not(.anda) .vl-ave u{transform:translateX(-25%)}
+#mt-cena .vl-letra text{font:750 42px Archivo,sans-serif;font-stretch:96%}
 #mt-cena .vl-pet{border-radius:60% 10% 60% 20%;background:#ffc21a}#mt-cena .vl-brasa{border-radius:50%;background:#ffb04a}
 #mt-cena .vl-cai{left:0;top:calc(var(--vy)*-1);width:100%;height:calc(100% + var(--h));transform:translate3d(0,calc(var(--h)*-.5),0)}
-#mt-cena .vl-gota{top:calc(var(--vy)*-1);width:1.5px;height:26px;background:linear-gradient(transparent,#e8f2f8cc)}
+#mt-cena .vl-gota{top:calc(var(--vy)*-1);width:2px;height:8px;border-radius:2px;background:#e8f2f888}
+#mt-cena .vl-cortina{background:linear-gradient(90deg,rgba(206,218,226,0),rgba(206,218,226,.34) 18%,rgba(206,218,226,.1) 34%,rgba(206,218,226,.4) 54%,rgba(206,218,226,.06) 78%,rgba(206,218,226,.24) 90%,rgba(206,218,226,0)) 0 0/50% 100%;-webkit-mask:linear-gradient(180deg,transparent,#000 40% 75%,transparent);mask:linear-gradient(180deg,transparent,#000 40% 75%,transparent)}
+#mt-cena .vl-pingo{border-radius:50%;border:1px solid rgba(232,242,248,.75);box-sizing:border-box;opacity:0}#mt-cena:not(.anda) .vl-pingo{opacity:.35;transform:scale(.7)}
+#mt-cena .vl-arco{border-radius:50%;opacity:.17;background:radial-gradient(closest-side,transparent 88%,rgba(150,120,220,.8) 89.4%,rgba(90,150,235,.9) 91%,rgba(110,205,150,.9) 92.8%,rgba(250,225,120,.9) 94.6%,rgba(245,165,90,.9) 96%,rgba(235,110,100,.8) 97.4%,transparent 99%);-webkit-mask:linear-gradient(115deg,#000 20%,transparent 62%);mask:linear-gradient(115deg,#000 20%,transparent 62%)}
+#mt-cena .vl-guia{border-radius:50%;background:radial-gradient(closest-side,#fffdf4 0 13%,rgba(255,248,224,.5) 22%,rgba(226,234,255,.16) 48%,transparent)}
+#mt-cena .vl-raios{opacity:.55;background:repeating-conic-gradient(from 96deg at 12% -6%,rgba(255,236,190,0) 0deg,rgba(255,236,190,.34) 3deg,rgba(255,236,190,.05) 6deg,rgba(255,236,190,.22) 10deg,rgba(255,236,190,0) 15deg);-webkit-mask:radial-gradient(farthest-side at 30% 26%,#000,transparent 92%);mask:radial-gradient(farthest-side at 30% 26%,#000,transparent 92%)}
+#mt-cena .vl-bo b{position:absolute;top:0;width:46%;height:100%;border-radius:70% 40% 60% 50%;background:radial-gradient(circle at 80% 50%,#fff6cf,#f3d873 70%,#a77b24)}#mt-cena .vl-bo b:first-child{left:4%;transform-origin:100% 50%}#mt-cena .vl-bo b:last-child{right:4%;border-radius:40% 70% 50% 60%;transform-origin:0 50%}
+#mt-cena .vl-lua{background:radial-gradient(closest-side,rgba(214,224,244,var(--h)) 34%,rgba(200,214,240,calc(var(--h)*.3)) 58%,transparent)}
+#mt-cena .vl-pv{opacity:0;transform:none}
 #mt-cena .vl-num{position:absolute;width:300px;height:96px;transform-origin:0 0}#mt-cena .vl-num text{font:900 98px Archivo,sans-serif;font-stretch:118%}
 #mt-cena .vl-raio{left:0;top:0;width:100%;height:100%;background:#d6e6ff}
 #mt-cena .vl-tx{inset:0;background:linear-gradient(180deg,rgba(8,20,34,.42),rgba(8,20,34,.16) 45%,transparent 62%)}
@@ -62193,7 +62311,7 @@ html.vl-claro #mt-cena .vl-tx{background:linear-gradient(180deg,rgba(255,255,255
 #mt-cena .vl-fim{left:0;right:0;bottom:-1px;height:96px;background:linear-gradient(180deg,transparent,var(--bg) 78%)}
 ${V}[data-foco] #mt-cena .vl{filter:grayscale(.88) brightness(.7)}
 /* outras telas: só uma faixa do vale no topo, parada */
-${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a1,.vl-a2,.vl-frente,.vl-ch,.vl-ca,.vl-cone,.vl-lp,.vl-rt,.vl-arg,.vl-cp,.vl-bd,.vl-so,.vl-es,.vl-cd,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa){display:none}
+${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a1,.vl-a2,.vl-frente,.vl-ch,.vl-ca,.vl-cone,.vl-lp,.vl-arg,.vl-cp,.vl-ave,.vl-num,.vl-fl,.vl-so,.vl-es,.vl-cd,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa,.vl-letra,.vl-pingo,.vl-cortina,.vl-arco,.vl-guia,.vl-raios,.vl-bo){display:none}
 ${V} #mt-cena[data-modo="calma"] .vl-tx{background:color-mix(in srgb,var(--bg) 46%,transparent)!important}
 ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 20%,transparent),var(--bg) 88%)}
 @keyframes vl-nu{from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--v),0,0)}}
@@ -62204,52 +62322,52 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 @keyframes vl-arg{from{transform:rotate(-1.9deg)}to{transform:rotate(2.2deg)}}
 @keyframes vl-chx{to{transform:translate3d(-100%,0,0)}}@keyframes vl-chy{to{transform:translate3d(0,-100%,0)}}
 @keyframes vl-ca{0%,100%{opacity:.8}14%{opacity:.92}29%{opacity:.76}46%{opacity:1}63%{opacity:.82}80%{opacity:.95}}
-@keyframes vl-lp{0%{opacity:.5;transform:none}10%{opacity:.95}34%{opacity:.62}100%{opacity:.5;transform:none}}
-@keyframes vl-bd{to{transform:translate3d(var(--v),-34px,0)}}
-@keyframes vl-asa{0%,24%,48%,72%,100%{transform:scaleY(1)}12%,36%,60%{transform:scaleY(-.55)}}
+@keyframes vl-lp{0%,100%{opacity:.68}40%{opacity:.8}70%{opacity:.72}}
+@keyframes vl-ax{to{transform:translate3d(-100%,0,0)}}@keyframes vl-ay{to{transform:translate3d(0,-100%,0)}}
+@keyframes vl-fl{0%{opacity:0;transform:translate3d(0,0,0) rotate(0)}6%{opacity:.95}28%{transform:translate3d(calc(var(--l)*.55),calc(var(--q)*.24),0) rotate(70deg)}52%{transform:translate3d(calc(var(--l)*.2),calc(var(--q)*.52),0) rotate(-30deg)}76%{transform:translate3d(calc(var(--l)*.95),calc(var(--q)*.8),0) rotate(60deg)}90%{opacity:.95}100%{opacity:0;transform:translate3d(var(--l),var(--q),0) rotate(10deg)}}
 @keyframes vl-so{to{transform:translate3d(var(--v),0,0)}}
-@keyframes vl-es{from{opacity:.15;transform:scale(.55)}to{opacity:1;transform:scale(1.1)}}
-@keyframes vl-cd{0%,91%{opacity:0;transform:translate3d(0,0,0) rotate(-24deg)}92.5%{opacity:1}96%,100%{opacity:0;transform:translate3d(var(--v),var(--w),0) rotate(-24deg)}}
-@keyframes vl-vg2{from{transform:translate(0,0)}25%{transform:translate(-220%,-120%)}50%{transform:translate(60%,-340%)}75%{transform:translate(320%,-200%)}to{transform:translate(120%,-420%)}}
+@keyframes vl-es{from{opacity:.4;transform:scale(.7)}to{opacity:1;transform:scale(1.1)}}
+@keyframes vl-cd{0%,98.9%{opacity:0;transform:translate3d(0,0,0) rotate(-24deg)}99.2%{opacity:.8}99.7%,100%{opacity:0;transform:translate3d(var(--v),var(--w),0) rotate(-24deg)}}
 @keyframes vl-ag{to{transform:translate3d(0,50%,0)}}
 @keyframes vl-br{from{opacity:0;transform:scaleX(.45)}to{opacity:.95;transform:scaleX(1.1)}}
 @keyframes vl-lado{to{transform:translate3d(-50%,0,0)}}
 @keyframes vl-pul{from{opacity:.62}to{opacity:1}}
 @keyframes vl-fogo{0%{opacity:0;transform:scale(.08)}3%{opacity:1}9%{transform:scale(.72)}18%{opacity:1;transform:scale(.94)}34%,100%{opacity:0;transform:scale(1.03) translateY(4%)}}
 @keyframes vl-lz{0%{opacity:1}50%,100%{opacity:.12}}
-@keyframes vl-vaga{from{transform:translate(0,0)}35%{transform:translate(180%,-160%)}70%{transform:translate(-90%,-260%)}to{transform:translate(240%,-60%)}}
-@keyframes vl-pisca{from{opacity:.2}to{opacity:1}}
+@keyframes vl-pk0{0%,8%{opacity:0}10.5%{opacity:1}14%{opacity:.75}22%,52%{opacity:0}54%{opacity:.9}62%,100%{opacity:0}}@keyframes vl-pk1{0%,30%{opacity:0}32%{opacity:1}35%{opacity:.35}37.5%{opacity:1}48%,100%{opacity:0}}@keyframes vl-pk2{0%,4%{opacity:0}7%{opacity:.85}18%,40%{opacity:0}42%{opacity:1}47%{opacity:.6}58%,76%{opacity:0}78%{opacity:.7}86%,100%{opacity:0}}
 @keyframes vl-pet{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}50%{transform:translate(900%,1600%) rotate(200deg)}88%{opacity:1}100%{opacity:0;transform:translate(1300%,3600%) rotate(520deg)}}
 @keyframes vl-brasa{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--x,20px),-92px) scale(.4)}}
 @keyframes vl-cai{from{transform:translate3d(0,calc(var(--h)*-1),0)}to{transform:translate3d(0,0,0)}}
-@keyframes vl-raio{0%,93.6%,96.4%,100%{opacity:0}94.6%{opacity:.34}95.4%{opacity:.08}95.8%{opacity:.26}}
-@keyframes vl-gota{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(-60px,480px,0)}}
+@keyframes vl-raio{0%,96%,98%,100%{opacity:0}96.8%{opacity:.2}97.2%{opacity:.05}97.5%{opacity:.15}}
+@keyframes vl-gota{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(-26px,480px,0)}}
+@keyframes vl-pingo{0%{opacity:0;transform:scale(.1)}12%{opacity:.7}60%,100%{opacity:0;transform:scale(1)}}@keyframes vl-raios{0%,100%{opacity:.12}50%{opacity:.6}}@keyframes vl-asa{from{transform:scaleX(1)}to{transform:scaleX(.22)}}@keyframes vl-cort{to{transform:translate3d(-50%,0,0)}}
 #mt-cena.anda .vl-nu{animation:vl-nu var(--d) linear infinite;will-change:transform}
 #mt-cena.anda .vl-a1{animation:vl-a1 19s ease-in-out infinite;will-change:transform}#mt-cena.anda .vl-a2{animation:vl-a2 19s ease-in-out infinite;will-change:transform}
 #mt-cena .vl-cp{background-size:100% 100%;transform-origin:50% 100%}#mt-cena.anda .vl-cp{animation:vl-cp 19s ease-in-out infinite;will-change:transform}
 #mt-cena.anda .vl-arg{animation:vl-arg 3.6s ease-in-out infinite alternate;will-change:transform}
-#mt-cena .vl-ch{overflow:hidden}#mt-cena .vl-ch b,#mt-cena .vl-ch u{display:block;position:absolute;left:0;top:0;text-decoration:none}#mt-cena .vl-ch b{width:100%;height:600%}#mt-cena .vl-ch u{width:800%;height:100%;background-size:100% 100%}
+#mt-cena .vl-ch{overflow:hidden}#mt-cena .vl-ch b,#mt-cena .vl-ch u{display:block;position:absolute;left:0;top:0;text-decoration:none}#mt-cena .vl-ch b{width:100%;height:600%}#mt-cena .vl-ch u{width:800%;height:100%;background-size:100% 100%}#mt-cena:not(.anda) .vl-ch b{transform:translateY(-16.667%)}#mt-cena:not(.anda) .vl-ch u{transform:translateX(-37.5%)}
 #mt-cena.anda .vl-ch b{animation:vl-chy 2.4s steps(6) var(--at) infinite;will-change:transform}#mt-cena.anda .vl-ch u{animation:vl-chx .4s steps(8) var(--at) infinite;will-change:transform}
 #mt-cena .vl-ca{background:radial-gradient(closest-side,rgba(255,170,70,.5),rgba(255,152,50,.29) 22%,rgba(255,140,36,.13) 46%,rgba(255,130,28,.045) 70%,rgba(255,120,20,0));opacity:.85}#mt-cena.anda .vl-ca{animation:vl-ca 3.1s ease-in-out infinite;will-change:opacity}
 #mt-cena .vl-lp{background:radial-gradient(22% 27% at 50% 34%,rgba(255,240,206,calc(.9*var(--f))),rgba(255,214,140,calc(.34*var(--f))) 45%,transparent),radial-gradient(48% 14% at 50% 84%,rgba(255,214,140,calc(.42*var(--f))),transparent);opacity:.42}#mt-cena.anda .vl-lp{animation:vl-lp 5.6s ease-out infinite;will-change:transform,opacity}
 #mt-cena .vl-cone{background:radial-gradient(34% 20% at 50% 90%,rgba(255,224,160,calc(var(--f)*1.1)),transparent),linear-gradient(180deg,rgba(255,226,166,var(--f)),rgba(255,214,140,0) 88%);clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);transform-origin:50% 0}#mt-cena.anda .vl-cone{animation:vl-cone 5.2s ease-in-out infinite alternate;will-change:opacity}
-#mt-cena .vl-rt{left:0;top:0;opacity:0;border-radius:50%}#mt-cena .vl-rt-c{background:linear-gradient(90deg,rgba(150,214,255,0),rgba(170,224,255,.3) 55%,rgba(214,238,255,.62) 88%,rgba(255,255,255,0))}#mt-cena .vl-rt-cic{background:radial-gradient(50% 50% at 62% 50%,rgba(255,238,206,.34),rgba(255,226,176,.12) 55%,transparent)}
-#mt-cena.anda .vl-rt{animation:var(--n) 5.6s linear infinite;will-change:transform,opacity}#mt-cena.anda .vl-rt-c{animation-duration:4.4s}#mt-cena.anda .vl-rt-cic{animation-duration:8s}
-#mt-cena .vl-bd{position:absolute}#mt-cena .vl-bd svg{display:block;width:100%;height:100%}#mt-cena:not(.anda) .vl-bd{transform:translateX(calc(var(--v)*.42))}#mt-cena.anda .vl-bd{animation:vl-bd var(--d) linear infinite;will-change:transform}#mt-cena.anda .vl-bd i{animation:vl-asa 1.9s ease-in-out var(--at) infinite;will-change:transform}
+#mt-cena.anda .vl-ave{animation:var(--n) var(--d) linear var(--e) infinite;will-change:transform}#mt-cena.anda .vl-ave b{animation:vl-ay var(--t) steps(5) var(--at) infinite;will-change:transform}#mt-cena.anda .vl-ave u{animation:vl-ax calc(var(--t)/5) steps(8) var(--at) infinite;will-change:transform}
+#mt-cena.anda .vl-fl{animation:vl-fl 12s ease-in-out infinite;will-change:transform,opacity}
 #mt-cena .vl-so{background:radial-gradient(closest-side,rgba(18,44,40,.34),rgba(18,44,40,.2) 55%,transparent)}#mt-cena.anda .vl-so{animation:vl-so 38s linear -12s infinite;will-change:transform}
 #mt-cena .vl-es{background:radial-gradient(closest-side,#fff 12%,rgba(200,222,255,.55) 26%,rgba(190,215,255,0) 70%)}#mt-cena.anda .vl-es{animation:vl-es var(--d) ease-in-out infinite alternate;will-change:transform,opacity}
-#mt-cena .vl-cd{background:linear-gradient(90deg,#fff,rgba(190,215,255,0));border-radius:9px;opacity:0}#mt-cena.anda .vl-cd{animation:vl-cd 19s linear -4s infinite}
+#mt-cena .vl-cd{background:linear-gradient(90deg,#fff,rgba(190,215,255,0));border-radius:9px;opacity:0}#mt-cena.anda .vl-cd{animation:vl-cd 170s linear -60s infinite}
 #mt-cena.anda .vl-ag i{animation:vl-ag 3.4s linear infinite;will-change:transform}
 #mt-cena.anda .vl-br{animation:vl-br var(--d) ease-in-out infinite alternate;will-change:transform,opacity}
 #mt-cena.anda .vl-bruma{animation:vl-lado 90s linear infinite;will-change:transform}
 #mt-cena.anda .vl-pul{animation:vl-pul 1.6s ease-in-out infinite alternate;will-change:opacity}
 #mt-cena.anda .vl-fogo{animation:vl-fogo 6.4s linear infinite;will-change:transform,opacity}
 #mt-cena.anda .vl-lzA,#mt-cena.anda .vl-lzB{animation:vl-lz 1.5s step-end infinite}#mt-cena.anda .vl-lzB{animation-delay:-.75s}
-#mt-cena.anda .vl-vaga{animation:vl-vaga 9s ease-in-out infinite alternate,vl-pisca 1.9s ease-in-out infinite alternate;will-change:transform,opacity}
-#mt-cena.anda .vl-vg2{animation-name:vl-vg2,vl-pisca;animation-duration:12s,1.3s}
+#mt-cena.anda .vl-vaga{animation:var(--n) var(--d) ease-in-out var(--e) infinite;will-change:transform}#mt-cena.anda .vl-vaga b{opacity:0;animation:var(--k) var(--t) linear var(--at) infinite;will-change:opacity}
 #mt-cena.anda .vl-pet{animation:vl-pet 9.3s linear infinite;will-change:transform,opacity}#mt-cena.anda .vl-brasa{animation:vl-brasa 4.4s linear infinite}
 #mt-cena.anda .vl-cai{animation:vl-cai var(--d) linear infinite;will-change:transform}#mt-cena.anda .vl-gota{animation:vl-gota var(--d) linear infinite;will-change:transform}
-#mt-cena.anda .vl-raio{animation:vl-raio 9s linear infinite}
+#mt-cena.anda .vl-raio{animation:vl-raio 17s linear infinite}
+#mt-cena.anda .vl-pingo{animation:vl-pingo var(--d) ease-out infinite;will-change:transform,opacity}#mt-cena.anda .vl-cortina{animation:vl-cort 46s linear infinite;will-change:transform}#mt-cena.anda .vl-raios{animation:vl-raios 34s ease-in-out infinite;will-change:opacity}
+#mt-cena.anda .vl-bo{animation:vl-bo 27s ease-in-out infinite;will-change:transform}#mt-cena.anda .vl-bo b{animation:vl-asa .34s ease-in-out infinite alternate;will-change:transform}
+#mt-cena.anda .vl-pp{animation:vl-pp 600s linear infinite}#mt-cena.anda .vl-pv{animation:vl-pv 600s linear infinite;will-change:transform,opacity}
 #mt-cena.leve .vl-bruma,#mt-cena.leve .vl-lzA,#mt-cena.leve .vl-lzB,#mt-cena .vl-fixo,#mt-cena .vl-fixo *{animation:none!important;will-change:auto!important}
 /* o topo do Início sobre a paisagem */
 ${V}.com-cena #scr-home .greet{min-height:var(--vg,330px)!important}

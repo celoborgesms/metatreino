@@ -39,7 +39,7 @@ p{margin:0}
 
 /* topo */
 .topo{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
-.topo.rolou{background:rgba(255,255,255,.96);border-color:var(--borda)}
+.topo.rolou{background:#fff;border-color:var(--borda)}
 .topo-in{display:flex;align-items:center;gap:18px;height:72px;width:min(var(--larg),100% - 32px);margin-inline:auto}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--txt);font-weight:800;font-stretch:112%;letter-spacing:.14em;font-size:15px;min-height:44px}
 .logo-marca{width:34px;height:27px}
@@ -315,7 +315,7 @@ p{margin:0}
 .mao li:nth-child(1){--g:-8deg;--y:26px}.mao li:nth-child(2){--g:-4.8deg;--y:8px}.mao li:nth-child(3){--g:-1.6deg}.mao li:nth-child(4){--g:1.6deg}.mao li:nth-child(5){--g:4.8deg;--y:8px}.mao li:nth-child(6){--g:8deg;--y:26px}
 .mao img{width:100%;height:auto;aspect-ratio:5/7;border-radius:12px;box-shadow:-10px 14px 34px rgba(0,0,0,.55)}
 @media(hover:hover){.mao li:hover{transform:translateY(-14px);z-index:3}}
-.ano{list-style:none;margin:52px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.ano{list-style:none;margin:52px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .ano li{position:relative;border-radius:18px;overflow:hidden;background:#8dc0dd}
 .ano img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
 .ano span{position:absolute;left:0;right:0;bottom:0;padding:34px 16px 12px;color:#fff;font-weight:700;font-size:17px;background:linear-gradient(transparent,rgba(6,14,20,.78))}
