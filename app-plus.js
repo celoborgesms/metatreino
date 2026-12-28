@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.56 — app-plus.js
+// MetaTreino 2027 RC 36.57 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.56' };
+const MTP = { versao: '2027-rc.36.57' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -8958,12 +8958,15 @@ function _cenaData(){
   return null;
 }
 function _cenaHora(){ const h = new Date().getHours(); return h>=5 && h<9 ? 'amanhecer' : h>=9 && h<17 ? 'dia' : h>=17 && h<19 ? 'tarde' : 'noite'; }
+function _solAparece(w){ const s = +w.sol, l = +w.luz, n = v => typeof v === 'number' && isFinite(v); if(n(w.sol) && n(w.luz) && s + l > 60) return s >= 90 && s/(s + l) >= .3; return n(w.baixas) && n(w.medias) && Math.max(w.baixas, w.medias) <= 50; }
 function _cenaClima(){
   const w = (typeof weatherData!=='undefined') ? weatherData : null;
   if(!w || w.code==null || !w.at || Date.now() - w.at > 3*3600000) return null;
   const c = w.code;
   if(c>=95) return 'tempestade'; if((c>=61&&c<=67)||(c>=80&&c<=82)) return 'chuva'; if(c>=51&&c<=57) return 'garoa';
-  if(c>=71&&c<=77) return 'neve'; if(c===45||c===48) return 'nevoa'; if(c>=2&&c<=3) return 'nublado';
+  if(c>=71&&c<=77) return 'neve'; if(c===45||c===48) return 'nevoa';   // RC 36.57: antes "parcialmente nublado" (2) e "encoberto" (3) eram o mesmo céu cinza. O 3 também aparece com nuvem alta e fina, com o sol batendo:
+  // aí quem decide é a luz direta do sol medida agora (W/m²) ou, sem ela, a quantidade de nuvem baixa e média.
+  if(c === 2) return 'entrenuvens'; if(c === 3) return _solAparece(w) ? 'entrenuvens' : 'nublado';
   return 'limpo';
 }
 function _cenaSvg(corpo, k){ return `<svg viewBox="${CENA_VB}" preserveAspectRatio="xMaxYMax meet" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-cena="${k}">${corpo}</svg>`; }
@@ -8993,7 +8996,7 @@ function cenaInicio(){
   // nuvem na frente do astro (dá profundidade); chuva forte esconde o sol e a lua
   const nx = hora==='tarde' || hora==='amanhecer' ? 296 : 310, ny = hora==='tarde' || hora==='amanhecer' ? 46 : 38;
   let tempo = '';
-  if(clima && clima !== 'limpo'){
+  if(clima && clima !== 'limpo' && clima !== 'entrenuvens'){
     if(clima === 'nevoa') tempo = CENA.nevoa;
     else {
       tempo = CENA.nuvem(nx, ny);
@@ -9072,12 +9075,12 @@ function climaChip(){
   const w = (typeof weatherData!=='undefined') ? weatherData : null;
   if(!w || w.temp == null || !_climaSeloVisivel()){ if(chip) chip.remove(); return; }
   const c = _cenaClima() || 'limpo', noite = _cenaHora() === 'noite';
-  const ico = c==='tempestade' ? 'raio' : (c==='chuva'||c==='garoa') ? 'chuva' : c==='nevoa' ? 'nevoa' : c==='nublado' ? 'nuvem' : noite ? 'lua' : 'sol';
+  const ico = c==='tempestade' ? 'raio' : (c==='chuva'||c==='garoa') ? 'chuva' : c==='nevoa' ? 'nevoa' : c==='nublado' || c==='entrenuvens' ? 'nuvem' : noite ? 'lua' : 'sol';
   if(!chip){ chip = document.createElement('div'); chip.id = 'home-clima'; br.appendChild(chip); }
   const desc = (typeof wmoDesc==='function') ? wmoDesc(w.code) : '';
   chip.setAttribute('aria-label', `Agora: ${Math.round(w.temp)} graus, ${desc}`);
   chip.title = `${Math.round(w.temp)}°C, ${desc}`;
-  const curto = { tempestade:'Tempestade', chuva:'Chuva', garoa:'Garoa', neve:'Neve', nevoa:'Névoa', nublado:'Nublado' }[c] || (noite ? 'Céu limpo' : 'Ensolarado');
+  const curto = { tempestade:'Tempestade', chuva:'Chuva', garoa:'Garoa', neve:'Neve', nevoa:'Névoa', nublado:'Nublado', entrenuvens: noite ? 'Poucas nuvens' : 'Sol entre nuvens' }[c] || (noite ? 'Céu limpo' : 'Ensolarado');
   chip.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CLIMA_ICO[ico]}</svg><b>${Math.round(w.temp)}°</b><span>${curto}</span>`;
   climaChipCabe();
 }
@@ -56999,9 +57002,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
   function iconeClima(){
     try{
       const c = (typeof _cenaClima === 'function' && _cenaClima()) || 'limpo', noite = typeof _cenaHora === 'function' && _cenaHora() === 'noite';
-      const ico = c === 'tempestade' ? 'raio' : (c === 'chuva' || c === 'garoa') ? 'chuva' : c === 'nevoa' ? 'nevoa' : c === 'nublado' ? 'nuvem' : noite ? 'lua' : 'sol';
-      const curto = { tempestade:'Tempestade', chuva:'Chuva', garoa:'Garoa', neve:'Neve', nevoa:'Névoa', nublado:'Nublado' }[c] || (noite ? 'Céu limpo' : 'Ensolarado');
-      return { svg: (typeof CLIMA_ICO !== 'undefined' && CLIMA_ICO[ico]) || '', curto };
+      const ico = c === 'tempestade' ? 'raio' : (c === 'chuva' || c === 'garoa') ? 'chuva' : c === 'nevoa' ? 'nevoa' : c === 'nublado' ? 'nuvem' : c === 'entrenuvens' && !noite ? 'solnuvem' : c === 'entrenuvens' ? 'nuvem' : noite ? 'lua' : 'sol';
+      const curto = { tempestade:'Tempestade', chuva:'Chuva', garoa:'Garoa', neve:'Neve', nevoa:'Névoa', nublado:'Nublado', entrenuvens: noite ? 'Poucas nuvens' : 'Sol entre nuvens' }[c] || (noite ? 'Céu limpo' : 'Ensolarado');
+      return { svg: ico === 'solnuvem' ? '<path d="M8.5 3.2v1.6M3.9 5.1l1.1 1.1M2 9.7h1.6M13.1 5.1 12 6.2M5.6 11.6a3.6 3.6 0 1 1 6.3-3.3"/><path d="M8.6 19.5h8.6a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.5 1.2 3 3 0 0 0 .5 6z"/>' : (typeof CLIMA_ICO !== 'undefined' && CLIMA_ICO[ico]) || '', curto };
     }catch(e){ return { svg:'', curto:'' }; }
   }
   function climaNaSaudacao(){
@@ -62038,6 +62041,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
 
   // ---------- 36.50: lua com a fase do dia, no lado certo para quem está no Brasil, e só nas horas em que ela está no céu ----------
   function lua(d){ d = d || new Date(); const M = 29.530588853, a = ((d.getTime()/864e5 - 10962.76) % M + M) % M, nasce = (6 + a*24/M) % 24, h = d.getHours() + d.getMinutes()/60, alta = ((h - nasce) % 24 + 24) % 24 < 12; return { idade:a, luz:(1 - Math.cos(2*Math.PI*a/M))/2, crescente:a < M/2, alta }; }
+  // RC 36.57: o sol. Só de dia e sem chuva, neblina ou céu fechado. Anda com a hora (de manhã mais à esquerda, à tarde mais à direita) e fica atrás das
+  // nuvens e da serra. De perto do horizonte (amanhecer e entardecer) é mais baixo e mais quente.
+  function sol(m, c, pc, lv){
+    if(m !== 'dia' && m !== 'amanhecer' && m !== 'tarde' || (pc && m !== 'dia')) return '';   // no computador, o céu da manhã e o da tarde já têm o sol pintado
+    const d = new Date(), h = window.__mtTeste && window.__hs != null ? window.__hs : d.getHours() + d.getMinutes()/60, t = Math.max(0, Math.min(1, (h - 9)/8)), alto = Math.sin(Math.PI*(.15 + .7*t));
+    let x, y, w; if(m === 'dia'){ x = 700 + 190*t; y = 330 - 90*alto; w = 620; } else if(m === 'tarde'){ x = 612; y = 478; w = 700; } else { x = 596; y = 470; w = 700; }
+    if(pc){ x = x*1.05 + 620; y -= 50; } return `<div class="vl-sol vl-sol-${m}${c === 'entrenuvens' ? ' vl-sol-n' : ''}" style="${cx(x - w/2, y - w/2, w, w)}"><i class="vl-sr${lv ? ' vl-fixo' : ''}"></i><i class="vl-sh${lv ? ' vl-fixo' : ''}"></i><i class="vl-sd"></i></div>`; }
   function desenhaLua(L, x, y, w){ const q = Math.cos(2*Math.PI*L.idade/29.530588853)*49, giro = L.crescente ? 130 : 50, f = L.luz;   // o lado aceso olha para onde o sol se pôs (ou vai nascer)
     return `<div class="vl-img vl-lua" style="position:absolute;${cx(x, y, w, w)}--h:${(.07 + .2*f).toFixed(2)}"><svg viewBox="-60 -60 120 120" width="100%" height="100%" aria-hidden="true"><g><image href="${img('lua2')}" x="-22" y="-22" width="44" height="44" opacity=".07"/><g clip-path="url(#vl-fase)"><image href="${img('lua2')}" x="-22" y="-22" width="44" height="44"/></g></g><clipPath id="vl-fase"><path transform="rotate(${giro}) scale(.45)" d="M0,-49A49,49 0 0 1 0,49A${Math.abs(q).toFixed(2)},49 0 0 ${q > 0 ? 0 : 1} 0,-49Z"/></clipPath></svg></div>`; }
   // ---------- 36.51: o cartão de compartilhar é montado com as mesmas peças da paisagem, na estação e com a lua do dia ----------
@@ -62067,7 +62077,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(festa === 'natal') for(const f of [I.fa, I.fb]) poe(f, [0, 500, 1000, 200]);
     if(I.chama){ const w = I.chama.naturalWidth/8, h = I.chama.naturalHeight/6, [X, Y] = FOGO; [[3, 1, -20, 34, 96, 104], [6, 1, 24, 34, 92, 94], [2, 4, 0, 30, 138, 158]].forEach(f => x.drawImage(I.chama, f[0]*w, f[1]*h, w, h, X + f[2] - f[4]/2, Y + f[3] - f[5] + sobe, f[4], f[5])); }
     return c; }catch(e){ return null; } }
-  window.MT3650 = { quadro, sorteio, dado, lua, ar, choveu, pressa };
+  window.MT3650 = { sol, quadro, sorteio, dado, lua, ar, choveu, pressa };
 
   // atrás do chão: sombra de nuvem na serra, pássaros, estrelas
   function vidaFundo(v, m, E, lv, pc, limpo, on, voa){
@@ -62100,8 +62110,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(natal && limpo) o += `<i class="vl-img vl-pul" style="${pc ? cx(1010, 20, 190, 235) : cx(660, 130, 290, 359)}background-image:url('${img('estrela')}')"></i>`;
     else if(limpo && L0.alta && L0.luz > .02) o += pc ? desenhaLua(L0, 1040, 40, 200) : desenhaLua(L0, 720, 170, 200);
     if(k === 'estrela' || k === 'arco') o += poeDetalhe(k, v, m, pc, lv);
-    if(nub) o += `<i class="vl-veu" style="${cx(0, -40, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(122,138,150,.72),rgba(176,186,192,.55))'}"></i>`;
-    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
+    const aberto = seco && !nub && !foco; if(aberto && !noite) o += sol(m, c, pc, lv);
+    if(nub) o += `<i class="vl-veu" style="${cx(0, -40, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(138,154,166,.58),rgba(196,206,212,.46))'}"></i>` + (noite || foco ? '' : `<i class="vl-claridade" style="${pc ? cx(1080, -60, 900, 560) : cx(430, 20, 800, 560)}"></i>`);
+    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : c === 'entrenuvens' ? 5 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
     if(ano){ if(E.fogos && noite) o += (pc ? [[1010, 20, 420, 1, 0], [640, 60, 330, 2, 2.1], [1420, 30, 350, 3, 3.6], [780, 20, 360, 3, 5]] : [[420, 110, 440, 1, 0], [40, 250, 290, 2, 2.1], [620, 250, 320, 3, 3.6], [200, 160, 340, 3, 5]]).slice(0, lv ? 2 : 4).map(f => `<i class="vl-img vl-fogo" style="${cx(f[0], f[1], f[2], f[2])}background-image:url('${img('fogo' + f[3])}');animation-delay:${(f[4] - 6.4).toFixed(1)}s"></i>`).join(''); }
     if(!foco) o += vidaFundo(v, m, E, lv, pc, limpo && !natal, on).replace(/<i class="vl-so.*?<\/i>/g, '');   // estrelas atrás da serra
     const est = foco ? '' : estacao(E), cor = est ? `filter:url(#vl-c-${est});` : '', corPe = est ? `filter:url(#vl-p-${est});` : '';
@@ -62120,6 +62131,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     o += E.niver ? '' : temporada(v, m, E, lv, pc, P);
     if(!foco){ o += queda(E, P.a, lv, pc); if(E.niver) o += comemora(v, m, pc); }
     if(!foco) o += vidaFrente(v, m, E, lv, pc, on);
+    if(aberto && m === 'dia') o += `<i class="vl-luz${c === 'entrenuvens' ? ' vl-luz-n' : ''}${lv ? ' vl-fixo' : ''}" style="${cx(0, pc ? 420 : 600, w, pc ? 520 : 640)}"></i>`;
     if(k && k !== 'estrela' && k !== 'arco') o += poeDetalhe(k, v, m, pc, lv, corPe);
     if(natal){ const luz = noite || m === 'tarde' || m === 'amanhecer';
       if(v === 'm' && !pc){ if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${cx(0, 500, 1000, 200)}background-image:url('${img('fio-' + l)}')"></i>`; }
@@ -62228,6 +62240,17 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-arco{border-radius:50%;opacity:.17;background:radial-gradient(closest-side,transparent 88%,rgba(150,120,220,.8) 89.4%,rgba(90,150,235,.9) 91%,rgba(110,205,150,.9) 92.8%,rgba(250,225,120,.9) 94.6%,rgba(245,165,90,.9) 96%,rgba(235,110,100,.8) 97.4%,transparent 99%);-webkit-mask:linear-gradient(115deg,#000 20%,transparent 62%);mask:linear-gradient(115deg,#000 20%,transparent 62%)}
 #mt-cena .vl-guia{border-radius:50%;background:radial-gradient(closest-side,#fffdf4 0 13%,rgba(255,248,224,.5) 22%,rgba(226,234,255,.16) 48%,transparent)}
 #mt-cena .vl-raios{opacity:.55;background:repeating-conic-gradient(from 96deg at 12% -6%,rgba(255,236,190,0) 0deg,rgba(255,236,190,.34) 3deg,rgba(255,236,190,.05) 6deg,rgba(255,236,190,.22) 10deg,rgba(255,236,190,0) 15deg);-webkit-mask:radial-gradient(farthest-side at 30% 26%,#000,transparent 92%);mask:radial-gradient(farthest-side at 30% 26%,#000,transparent 92%)}
+#mt-cena .vl-sol{position:absolute}#mt-cena .vl-sol i{position:absolute;inset:0;border-radius:50%;width:auto;height:auto}
+#mt-cena .vl-sd{background:radial-gradient(closest-side,#fffef6 0 9%,rgba(255,250,222,.96) 11%,rgba(255,240,186,.62) 16%,rgba(255,232,160,.3) 27%,rgba(255,228,150,.1) 46%,transparent 70%)}
+#mt-cena .vl-sh{background:radial-gradient(closest-side,rgba(255,244,206,.62),rgba(255,238,188,.26) 42%,transparent)}
+#mt-cena .vl-sr{opacity:.55;background:repeating-conic-gradient(from 4deg,rgba(255,246,212,0) 0deg,rgba(255,246,212,.5) 5deg,rgba(255,246,212,0) 11deg,rgba(255,246,212,.28) 17deg,rgba(255,246,212,0) 24deg,rgba(255,246,212,0) 36deg);-webkit-mask:radial-gradient(closest-side,transparent 12%,#000 20%,transparent 88%);mask:radial-gradient(closest-side,transparent 12%,#000 20%,transparent 88%)}
+#mt-cena .vl-sol-n .vl-sh{opacity:.8}#mt-cena .vl-sol-n .vl-sr{opacity:.34}
+#mt-cena .vl-sol-tarde .vl-sd,#mt-cena .vl-sol-amanhecer .vl-sd{background:radial-gradient(closest-side,#fff6dc 0 10%,rgba(255,222,160,.94) 12%,rgba(255,190,116,.5) 19%,rgba(255,170,96,.24) 34%,transparent 74%)}
+#mt-cena .vl-sol-tarde .vl-sh,#mt-cena .vl-sol-amanhecer .vl-sh{background:radial-gradient(closest-side,rgba(255,204,136,.56),rgba(255,180,110,.22) 45%,transparent)}#mt-cena .vl-sol-tarde .vl-sr,#mt-cena .vl-sol-amanhecer .vl-sr{opacity:.22}
+#mt-cena .vl-luz{background:linear-gradient(200deg,rgba(255,236,176,.34),rgba(255,226,150,.14) 45%,transparent 78%);mix-blend-mode:soft-light;-webkit-mask:linear-gradient(180deg,transparent,#000 34%);mask:linear-gradient(180deg,transparent,#000 34%)}#mt-cena .vl-luz-n{opacity:.7}
+#mt-cena .vl-claridade{background:radial-gradient(closest-side,rgba(255,250,236,.55),rgba(255,248,232,.2) 50%,transparent)}
+@keyframes vl-gira{to{transform:rotate(36deg)}}@keyframes vl-resp{from{transform:scale(.94);opacity:.72}to{transform:scale(1.05);opacity:1}}@keyframes vl-passa{0%,30%,100%{opacity:1}48%,62%{opacity:.35}}
+#mt-cena.anda .vl-sr{animation:vl-gira 90s linear infinite;will-change:transform}#mt-cena.anda .vl-sh{animation:vl-resp 7s ease-in-out infinite alternate;will-change:transform,opacity}#mt-cena.anda .vl-luz-n{animation:vl-passa 34s ease-in-out infinite;will-change:opacity}
 #mt-cena .vl-lua{background:radial-gradient(closest-side,rgba(214,224,244,var(--h)) 34%,rgba(200,214,240,calc(var(--h)*.3)) 58%,transparent)}
 #mt-cena .vl-pv{opacity:0;transform:none}
 #mt-cena .vl-num{position:absolute;width:300px;height:96px;transform-origin:0 0}#mt-cena .vl-num text{font:900 98px Archivo,sans-serif;font-stretch:118%}
@@ -64437,4 +64460,23 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   const st = document.createElement('style'); st.id = 'rc3655b'; st.textContent = `.tc-itens{margin:0 0 14px;padding-left:22px}.tc-itens li{margin:7px 0;font-size:14.5px;line-height:1.5;color:var(--text)}
 .tc-ok{padding:12px 14px;margin:0 0 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-size:14px;line-height:1.45}.tc-ok b,.tc-ok span{display:block}.tc-ok span{color:var(--text-dim)}.sd-op small{color:var(--text-dim)}`;
   document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.57 — O CÉU ACOMPANHA O TEMPO DE AGORA
+// Antes o clima ficava guardado por 2 horas e só era buscado ao entrar. Agora vale 40 minutos e é conferido quando a pessoa volta para o app
+// ou deixa o Início aberto. Não pede localização a quem ainda não autorizou. (O sol e o "sol entre nuvens" ficam em rc3630-a e no 01-94.)
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const VALE = 40*60000; let ultima = 0;
+  function confere(){
+    try{
+      if(document.hidden || navigator.onLine === false || typeof weatherData === 'undefined' || !weatherData || !weatherData.at) return false;
+      if(Date.now() - weatherData.at < VALE || Date.now() - ultima < 5*60000) return false;
+      ultima = Date.now(); loadWeather(); return true;
+    }catch(e){ return false; }
+  }
+  window.mtCeuConfere = confere;
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(confere, 1200); });
+  setInterval(confere, 10*60000);
 })();

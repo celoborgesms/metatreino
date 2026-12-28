@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.56 =====
-const APP_VERSION = '2027-rc.36.56';
+// ===== MetaTreino 2027 RC 36.57 =====
+const APP_VERSION = '2027-rc.36.57';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -8652,18 +8652,19 @@ function maInsight(){
 let weatherData = null;
 function loadWeather(){
   try{
-    // usa cache recente (< 2h) para não pedir localização toda hora
-    try{ const c = JSON.parse(localStorage.getItem('metatreino_weather')||'null'); if(c && c.v===2 && Date.now()-c.at < 2*3600000){ weatherData = c; return; } }catch(e){}
+    // usa cache recente (< 40 min; RC 36.57, antes 2h: o céu ficava velho) para não pedir localização toda hora
+    try{ const c = JSON.parse(localStorage.getItem('metatreino_weather')||'null'); if(c && c.v===2 && Date.now()-c.at < 40*60000){ weatherData = c; return; } }catch(e){}
     if(!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(function(pos){
       try{
         const lat = pos.coords.latitude, lon = pos.coords.longitude;
-        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,wind_speed_10m&forecast_days=2&timezone=auto`)
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m,is_day,cloud_cover_low,cloud_cover_mid,direct_radiation,diffuse_radiation&hourly=temperature_2m,weather_code,wind_speed_10m&forecast_days=2&timezone=auto`)
           .then(r=>r.json())
           .then(j=>{
             const cur = j.current || {};
             const hr = j.hourly || {};
             weatherData = { v:2, temp: cur.temperature_2m, code: cur.weather_code, wind: cur.wind_speed_10m, at: Date.now(),
+              sol: cur.direct_radiation, luz: cur.diffuse_radiation, baixas: cur.cloud_cover_low, medias: cur.cloud_cover_mid,   // RC 36.57: o sol aparece mesmo com nuvens?
               horas: hr.time || null, htemp: hr.temperature_2m || null, hcode: hr.weather_code || null, hwind: hr.wind_speed_10m || null };
             try{ localStorage.setItem('metatreino_weather', JSON.stringify(weatherData)); }catch(e){}
           }).catch(e=>console.log('clima:', e));
@@ -8674,7 +8675,8 @@ function loadWeather(){
 // retorna UMA mensagem só quando o clima é notável (chuva/tempestade/calor/frio/neblina/vento). Senão null.
 function wmoDesc(code){
   if(code===0) return 'céu limpo';
-  if(code>=1&&code<=3) return 'parcialmente nublado';
+  if(code===3) return 'nublado';
+  if(code>=1&&code<=2) return 'parcialmente nublado';
   if(code===45||code===48) return 'com névoa';
   if(code>=51&&code<=57) return 'com garoa';
   if(code>=61&&code<=67) return 'chuvoso';
@@ -8782,9 +8784,9 @@ function weatherHomeLine(){
   else if(neblina) tip = 'tá com neblina por aí';
   else if(wind>=35) tip = 'vento forte lá fora';
   // clima agradável: adapta ao contexto para NÃO contradizer a saudação
-  else if(noite) tip = pickDay(['noite agradável 🌙','céu tranquilo lá fora 🌙','boa noite para descansar 🌙']);
+  else if(noite) tip = code===3 ? 'boa noite para descansar 🌙' : pickDay(['noite agradável 🌙','céu tranquilo lá fora 🌙','boa noite para descansar 🌙']);
   else if(!treinaHoje) tip = pickDay(['tempo bom lá fora 🙂','dia agradável hoje 🙂','clima tranquilo por aí ☀️']);
-  else if(temp>=27) tip = pickDay(['mantenha a água por perto 💧','calor gostoso — beba água 💧','dia quente, hidrate-se ☀️']);
+  else if(temp>=27) tip = pickDay(['mantenha a água por perto 💧','está quente, leve água para o treino 💧','dia quente, hidrate-se 💧']);
   else tip = pickDay(['clima bom para treinar 💪','tempo perfeito para treinar 💪','dia ótimo para suar a camisa 💦']);
   return `🌡️ ${temp}°C, ${desc} · ${tip}`;
 }
