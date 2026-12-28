@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.53 — app-plus.js
+// MetaTreino 2027 RC 36.54 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.53' };
+const MTP = { versao: '2027-rc.36.54' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -75,6 +75,24 @@ function mtAdmin(){ return mtPrincipal() || !!(state.user && state.user.isAdmin)
 function mtPrincipal(){ return String((state.user&&state.user.email)||'').toLowerCase() === String(ADMIN_EMAIL).toLowerCase(); }
 function mtPaceStr(minPorKm){ if(!isFinite(minPorKm) || minPorKm<=0) return '—'; const m = Math.floor(minPorKm); let s = Math.round((minPorKm-m)*60); let mm = m; if(s===60){ mm++; s=0; } return mm+':'+String(s).padStart(2,'0')+'/km'; }
 
+// =====================================================================
+// RC 36.54 — acabamento antes de aparecer.
+// Muitas telas são desenhadas por uma parte e arrumadas por outras, que esperavam de 30 a 160 ms. Nesse meio-tempo a tela aparecia
+// sem acabamento e "piscava" ao se arrumar. mtLogo(fn, ms) arruma antes do primeiro quadro e repete depois, no tempo de sempre
+// (para o que chega atrasado). Só para funções que podem rodar mais de uma vez.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined') return;
+  let fila = [], marcado = false, rodando = false;
+  window.mtLogo = function(fn, ms){
+    if(!rodando){
+      if(!fila.some(x => x[0] === fn)) fila.push([fn, ms]);
+      if(!marcado){ marcado = true; queueMicrotask(() => { marcado = false; const F = fila.sort((a, b) => a[1] - b[1]); fila = []; rodando = true;
+        try{ F.forEach(x => { try{ x[0](); }catch(e){ console.log('acabamento:', e); } }); }finally{ rodando = false; } }); }
+    }
+    return setTimeout(fn, ms);
+  };
+})();
 // ---------- ÍCONES (desenhados para o MetaTreino) ----------
 const MUSCLE_SVG = {
 "peito": "<g class=\"m-sil\"><ellipse cx=\"12\" cy=\"3.3\" rx=\"2\" ry=\"2.2\"/><path d=\"M9.8 6.2C8 6.3 6.3 6.8 5.4 8C4.7 9 4.5 10.5 4.4 12L3.9 17.3Q4 18.3 4.9 18.2L6 12.8L6.7 10.6L7.9 15.5L8.6 21.8H15.4L16.1 15.5L17.3 10.6L18 12.8L19.1 18.2Q20 18.3 20.1 17.3L19.6 12C19.5 10.5 19.3 9 18.6 8C17.7 6.8 16 6.3 14.2 6.2Q12 7.2 9.8 6.2Z\"/></g><g class=\"m-hl\"><path d=\"M8 9Q9.8 8.3 11.6 8.8L11.6 11.6Q9.6 12.5 7.9 11.3Z M16 9Q14.2 8.3 12.4 8.8L12.4 11.6Q14.4 12.5 16.1 11.3Z\"/></g>",
@@ -511,7 +529,7 @@ function openAparencia(){
   const sobrio = document.documentElement.classList.contains('sobrio');
   const pk = (typeof getPacote==='function') ? getPacote() : 'linha';
   const amostra = ['dumbbell','flame','trophy','calendar','heart'].map(n=>`<svg viewBox="0 0 24 24">${ICO_SVG[n]}</svg>`).join('');
-  const pack = (k,nome,sub)=>`<div class="ap-pack ${k===pk?'on':''}" onclick="setPacote('${k}')"><div><b style="font-size:14px">${nome}</b>${k===pk?' <span style="color:var(--primary-2)">✓</span>':''}<div style="font-size:12px;color:var(--text-mute)">${sub}</div></div><div class="ap-sample ${k}">${amostra}</div></div>`;
+  const pack = (k,nome,sub)=>`<div class="ap-pack ${k===pk?'on':''}" data-pacote="${k}" onclick="setPacote('${k}')"><div><b style="font-size:14px">${nome}</b>${k===pk?' <span style="color:var(--primary-2)">✓</span>':''}<div style="font-size:12px;color:var(--text-mute)">${sub}</div></div><div class="ap-sample ${k}">${amostra}</div></div>`;
   const deco = (typeof decoEnabled==='function') ? decoEnabled() : true;
   $('modal-inner').innerHTML = `<h3>Aparência</h3>
     <div class="mt-sec" style="margin-top:6px">Tema Noturno</div>
@@ -534,7 +552,8 @@ function openAparencia(){
 setPacote = function(k){
   try{ localStorage.setItem('metatreino_pack', k); }catch(e){}
   const r = document.documentElement.classList; r.toggle('ico-fina', k==='fina'); r.toggle('ico-duo', k==='duo');
-  openAparencia();
+  // 36.54: só marca a opção. Antes abria a janela dos temas e, 30 ms depois, voltava para esta: a tela piscava a cada toque
+  document.querySelectorAll('#modal-inner .ap-pack').forEach(p => p.classList.toggle('on', p.dataset.pacote === k));
 };
 // o toast antigo dizia "Tema X ativado" a cada toque — dentro da Aparência a prévia já mostra
 const _setThemeOrig = setTheme;
@@ -8682,7 +8701,7 @@ async function mtsCompartilhar(){
 }
 async function mtsSalvar(){ try{ const { blob, nome } = await mtsArquivo(); _mtsBaixa(blob, nome); toast('Imagem salva (galeria ou downloads).'); }catch(e){ toast('Não foi possível salvar a imagem.'); } }
 function _mtsBaixa(blob, nome){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} }, 4000); }
-function mtsClassico(){ const f = MTS.classico; if(typeof f === 'function'){ closeModal(); setTimeout(f, 60); } }
+function mtsClassico(){ const f = MTS.classico; if(typeof f === 'function'){ try{ mtSeguraFundo(); }catch(e){} closeModal(); setTimeout(f, 60); } }
 
 // ---------- ligação com os botões que já existiam ----------
 const _shareWorkoutImageB26 = window.shareWorkoutImage;
@@ -11574,7 +11593,7 @@ function openEstiloIconesB40(){
   $('modal-inner').innerHTML = `<h3>Estilo dos ícones</h3>
     <p class="mt-muted" style="margin:0 0 10px;font-size:12px;line-height:1.5">Vale para o app inteiro e fica salvo na sua conta (aparece igual nos outros aparelhos).</p>
     <div class="ic-opcoes">${iconeOpcoesHtml(cur, 'setEstiloIcones')}</div>
-    ${cur==='linha' ? `<div class="mt-sec">Traço</div>${['fina','linha','duo'].map(k=>`<div class="ap-pack ${k===getPacote()?'on':''}" onclick="setPacote('${k}');setTimeout(openEstiloIconesB40,30)"><div><b style="font-size:14px">${ICO_PACOTES[k].nome}</b><div style="font-size:12px;color:var(--text-mute)">${ICO_PACOTES[k].sub}</div></div><div class="ap-sample ${k}">${amostraLinha}</div></div>`).join('')}` : ''}
+    ${cur==='linha' ? `<div class="mt-sec">Traço</div>${['fina','linha','duo'].map(k=>`<div class="ap-pack ${k===getPacote()?'on':''}" data-pacote="${k}" onclick="setPacote('${k}')"><div><b style="font-size:14px">${ICO_PACOTES[k].nome}</b><div style="font-size:12px;color:var(--text-mute)">${ICO_PACOTES[k].sub}</div></div><div class="ap-sample ${k}">${amostraLinha}</div></div>`).join('')}` : ''}
     ${cur==='emoji' && typeof EMOJI_TONES !== 'undefined' ? (()=>{ const tom = getEmojiTone(); return `<div class="mt-sec">Tom de pele</div>
       <p class="mt-muted" style="margin:0 0 8px;font-size:12px">Para os emojis de pessoas e mãos (💪 🏃 👋). Vale neste aparelho.</p>
       <div class="tom-grade" role="radiogroup" aria-label="Tom de pele dos emojis">${EMOJI_TONES.map(t=>`<button type="button" class="tom-op ${t.id===tom?'on':''}" role="radio" aria-checked="${t.id===tom}" aria-label="${t.nome}" onclick="${t.id===tom?'':`setEmojiTone('${t.id}')`}"><span class="tom-emo" data-tom-fixo>💪${t.mod}</span><small>${t.nome.replace(' (amarelo)','')}</small></button>`).join('')}</div>`; })() : ''}
@@ -28924,11 +28943,11 @@ function mtFamSemComida(){
       if(h) h.after(p); }
   }catch(e){ console.log('grupo sem comida:', e); }
 }
-mtGancho('openFamilia', { depois(){ mtFamSemComida(); setTimeout(mtFamSemComida, 60); } });
+mtGancho('openFamilia', { depois(){ mtFamSemComida(); mtLogo(mtFamSemComida, 60); } });
 if(typeof window.famCriar === 'function'){ const _famCriarRC22 = window.famCriar; window.famCriar = async function(){ return _famCriarRC22.apply(this, arguments); }; }
 if(typeof window.mtPerfilCasaVal === 'function'){ const _pcv = window.mtPerfilCasaVal; window.mtPerfilCasaVal = function(){ const r = _pcv.apply(this, arguments); return typeof r === 'string' ? r.replace(/card[áa]pio e /i, '') : r; }; }
 function _mtCasaVal(){ try{ const v = $('pf-casa-val'); if(v && /card[áa]pio/i.test(v.textContent)) v.textContent = v.textContent.replace(/card[áa]pio e /i, ''); }catch(e){} }
-mtGancho('renderProfile', { depois(){ _mtCasaVal(); setTimeout(_mtCasaVal, 0); setTimeout(_mtCasaVal, 400); } });
+mtGancho('renderProfile', { depois(){ _mtCasaVal(); mtLogo(_mtCasaVal, 0); setTimeout(_mtCasaVal, 400); } });
 if(typeof window.mtPerfilCasa === 'function') mtGancho('mtPerfilCasa', { depois(){ _mtCasaVal(); } });
 
 // ---------- restos de texto (RC 22.1) ----------
@@ -29755,9 +29774,9 @@ function mtPesoCartao(){
 }
 // o cartão é atualizado por caminhos diferentes (Início, troca de aba, nova pesagem): reaplica quando ele muda
 mtGancho('renderHome', { depois(){ mtPesoCartao(); } });
-mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(mtPesoCartao, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'home') mtLogo(mtPesoCartao, 0); } });
 (function(){ let fila = 0; const liga = ()=>{ const hm = document.getElementById('home-metrics'); if(!hm) return setTimeout(liga, 1000);
-  new MutationObserver(()=>{ const m = hm.querySelector('.met[onclick*="add-weight"]'); if(m && m.querySelector('.mp-dir')) return; clearTimeout(fila); fila = setTimeout(mtPesoCartao, 30); }).observe(hm, { childList:true, subtree:true, characterData:true }); };
+  new MutationObserver(()=>{ const m = hm.querySelector('.met[onclick*="add-weight"]'); if(m && m.querySelector('.mp-dir')) return; clearTimeout(fila); fila = mtLogo(mtPesoCartao, 30); }).observe(hm, { childList:true, subtree:true, characterData:true }); };
   liga(); })();
 
 (function(){ if(document.getElementById('rc23-ev-css')) return; const s = document.createElement('style'); s.id = 'rc23-ev-css';
@@ -30121,8 +30140,8 @@ function mtProgressoSecoes(){
     if(st.textContent !== R.join('\n')) st.textContent = R.join('\n');
   }catch(e){ console.log('progresso (seções):', e); }
 }
-if(typeof window.perfAplica === 'function') mtGancho('perfAplica', { depois(){ clearTimeout(window._pfSecT); window._pfSecT = setTimeout(mtProgressoSecoes, 0); } });
-mtGancho('goTab', { depois(t){ if(t === 'perf'){ clearTimeout(window._pfSecT); window._pfSecT = setTimeout(mtProgressoSecoes, 30); } } });
+if(typeof window.perfAplica === 'function') mtGancho('perfAplica', { depois(){ clearTimeout(window._pfSecT); window._pfSecT = mtLogo(mtProgressoSecoes, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'perf'){ clearTimeout(window._pfSecT); window._pfSecT = mtLogo(mtProgressoSecoes, 30); } } });
 
 // ---------- 2. camada visual comum ----------
 (function(){ if(document.getElementById('rc25-visual-css')) return; const s = document.createElement('style'); s.id = 'rc25-visual-css';
@@ -30443,7 +30462,7 @@ function mtDesafiosEntrou(){
   try{ if(mtConqPendLimpa()) saveData(); }catch(e){}
   try{ mtDesafiosNovidades(); cqIndicadores(); }catch(e){}
 }
-mtGancho('goTab', { depois(t){ if(t === 'challenges') setTimeout(mtDesafiosEntrou, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'challenges') mtLogo(mtDesafiosEntrou, 0); } });
 mtGancho('renderChallenges', { depois(){ try{ if(document.getElementById('scr-challenges') && document.getElementById('scr-challenges').classList.contains('active')) mtDesafiosEntrou(); else mtDesafiosNovidades(); }catch(e){} } });
 mtGancho('bootAfterAuth', { depois(){ try{ if(mtConqPendLimpa()) saveData(); cqIndicadores(); }catch(e){} } });
 mtGancho('cqMarcaVista', { depois(){ try{ mtDesafiosNovidades(); }catch(e){} } });
@@ -30613,8 +30632,8 @@ function mdCartao(){
     el.innerHTML = mdCartaoHTML();
   }catch(e){ console.log('metas (cartão):', e); }
 }
-mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(mdCartao, 20); } });
-if(typeof window.renderPerf === 'function') mtGancho('renderPerf', { depois(){ setTimeout(mdCartao, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'perf') mtLogo(mdCartao, 20); } });
+if(typeof window.renderPerf === 'function') mtGancho('renderPerf', { depois(){ mtLogo(mdCartao, 0); } });
 
 // gráfico pequeno: pontos, linha do alvo e (Premium) a reta da tendência
 function mdGraficoSVG(m, S, PV){
@@ -30978,7 +30997,7 @@ function ccHome(){
   }catch(e){ console.log('carga combinada (início):', e); }
 }
 mtGancho('renderHome', { depois(){ ccHome(); } });
-mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(ccHome, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'home') mtLogo(ccHome, 0); } });
 mtGancho('renderSessions', { depois(){
   try{
     document.querySelectorAll('#cc-treinos').forEach(e=>e.remove());
@@ -31058,7 +31077,7 @@ function mtFmtBRNo(raiz){
 mtGancho('renderProfile', { depois(){
   const c = document.getElementById('pf-body-card'); if(!c) return; mtFmtBRNo(c);
   // os números do cartão são escritos de novo depois (animação de contagem): acompanha só este cartão
-  if(!c.__fmtBR){ c.__fmtBR = true; let ag = 0; try{ new MutationObserver(()=>{ clearTimeout(ag); ag = setTimeout(()=>mtFmtBRNo(c), 30); }).observe(c, { childList:true, subtree:true, characterData:true }); }catch(e){} }
+  if(!c.__fmtBR){ c.__fmtBR = true; let ag = 0; try{ const arruma = ()=>mtFmtBRNo(c); new MutationObserver(()=>{ clearTimeout(ag); ag = mtLogo(arruma, 30); }).observe(c, { childList:true, subtree:true, characterData:true }); }catch(e){} }
 } });
 
 (function(){ if(document.getElementById('rc27-css')) return; const s = document.createElement('style'); s.id = 'rc27-css';
@@ -31989,7 +32008,7 @@ function r28PesoUmaVez(){
     document.querySelectorAll('#home-evo .sp-l').forEach(l=>{ if(l.querySelector('[data-i="scale"]')) l.classList.toggle('r28-oculta', visivel); });
   }catch(e){}
 }
-mtGancho('renderHome', { depois(){ mtUmaVez(r28PesoUmaVez); setTimeout(r28PesoUmaVez, 60); } });
+mtGancho('renderHome', { depois(){ mtUmaVez(r28PesoUmaVez); mtLogo(r28PesoUmaVez, 60); } });
 if(typeof window.aplicaInicio === 'function') mtGancho('aplicaInicio', { depois(){ mtUmaVez(r28PesoUmaVez); } });
 
 // links soltos e pequenos (Personalizar início, Termos, Sair do desafio…): área de toque ampliada por fora,
@@ -32002,13 +32021,13 @@ function r28Links(){
     });
   }catch(e){}
 }
-mtGancho('goTab', { depois(){ setTimeout(r28Links, 80); } });
+mtGancho('goTab', { depois(){ mtLogo(r28Links, 80); } });
 
 // ---------- B4: Progresso — a dica "Toque no gráfico para ver os valores" aparece só no 1º gráfico da tela ----------
 function r28DicaGrafico(){
   try{ document.querySelectorAll('.screen.active').forEach(sc=>{ const d = [...sc.querySelectorAll('.ch-tip')].filter(x=>x.offsetParent !== null || x.style.display === 'none'); d.forEach((x,i)=>{ x.style.display = i === 0 ? '' : 'none'; }); }); }catch(e){}
 }
-mtGancho('goTab', { depois(){ setTimeout(r28DicaGrafico, 120); } });
+mtGancho('goTab', { depois(){ mtLogo(r28DicaGrafico, 120); } });
 
 // ---------- B5: confirmação com ícone de alerta em traço (o ⚠️ era emoji nos dois estilos) ----------
 const R28_ALERTA = '<path d="M12 4.2 2.8 19.5h18.4L12 4.2z"/><path d="M12 10v4.4"/><circle cx="12" cy="16.9" r=".6" fill="currentColor"/>';
@@ -34087,9 +34106,9 @@ try{
     if(typeof PERF_PADRAO !== 'undefined') PERF_PADRAO.splice(0, PERF_PADRAO.length, ...PERF_BLOCOS.map(b=>b.k));
   }
 }catch(e){}
-if(typeof window.renderPerf === 'function') mtGancho('renderPerf', { depois(){ setTimeout(pfCorpoAtualiza, 0); } });
-mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(pfCorpoAtualiza, 30); } });
-mtGancho('closeModal', { depois(){ if((state.ui||{}).tab === 'perf') setTimeout(pfCorpoAtualiza, 30); } });
+if(typeof window.renderPerf === 'function') mtGancho('renderPerf', { depois(){ mtLogo(pfCorpoAtualiza, 0); } });
+mtGancho('goTab', { depois(t){ if(t === 'perf') mtLogo(pfCorpoAtualiza, 30); } });
+mtGancho('closeModal', { depois(){ if((state.ui||{}).tab === 'perf') mtLogo(pfCorpoAtualiza, 30); } });
 // registrar o peso a partir do Progresso continua no Progresso (antes ia para o Perfil)
 (function(){ const _sw = window.saveWeight; if(typeof _sw !== 'function') return;
   window.saveWeight = function(){ const aba = (state.ui||{}).tab; const r = _sw.apply(this, arguments); if(aba === 'perf' || aba === 'home'){ try{ goTab(aba); }catch(e){} } return r; };
@@ -34912,8 +34931,8 @@ function mtcIconesCfg(){
     document.querySelectorAll('#cfg-l-treino > .btn').forEach(b=>b.classList.add('cfg-linha-bt'));
   }catch(e){}
 }
-mtGancho('renderProfile', { depois(){ setTimeout(mtcIconesCfg, 0); } });
-if(typeof window.cfgRender === 'function'){ const _cr = window.cfgRender; window.cfgRender = function(){ const r = _cr.apply(this, arguments); setTimeout(mtcIconesCfg, 0); setTimeout(mtcIconesCfg, 400); return r; }; }
+mtGancho('renderProfile', { depois(){ mtLogo(mtcIconesCfg, 0); } });
+if(typeof window.cfgRender === 'function'){ const _cr = window.cfgRender; window.cfgRender = function(){ const r = _cr.apply(this, arguments); mtLogo(mtcIconesCfg, 0); setTimeout(mtcIconesCfg, 400); return r; }; }
 if(typeof window.cfgSocial === 'function'){ const _cs = window.cfgSocial; window.cfgSocial = async function(){ const r = await _cs.apply(this, arguments); mtcIconesCfg(); return r; }; }
 (function(){ if(document.getElementById('rc30-cfg-css')) return; const s = document.createElement('style'); s.id = 'rc30-cfg-css';
 s.textContent = `
@@ -36284,7 +36303,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       }
     }catch(e){}
   }
-  if(typeof mtGancho === 'function') mtGancho('renderProfile', { depois(){ setTimeout(sincronizaPerfil, 0); } });
+  if(typeof mtGancho === 'function') mtGancho('renderProfile', { depois(){ mtLogo(sincronizaPerfil, 0); } });
 
   // RC33: quem governa a vibração é o interruptor (mt_descanso_vibrar), sem
   // trava do teste — ver 99999-rc33-correcoes.js (setRestVibrar/restVibrarLigado).
@@ -37885,10 +37904,10 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   if(typeof mtGancho === 'function'){
     // injeta ANTES de abrir o setup (o pré-preenchimento do app.js já encontra as opções)
     mtGancho('openSetupScreen', { antes(m){ if(m === 'lift'){ injetaSetup(); } },
-                                  depois(m){ if(m === 'lift') setTimeout(sincronizaSetup, 40); } });
+                                  depois(m){ if(m === 'lift') mtLogo(sincronizaSetup, 40); } });
     mtGancho('showScreen', { depois(id){
       if(id === 'scr-quiz') injetaQuiz();
-      if(id === 'scr-setup-lift'){ injetaSetup(); setTimeout(sincronizaSetup, 40); }
+      if(id === 'scr-setup-lift'){ injetaSetup(); mtLogo(sincronizaSetup, 40); }
     } });
     mtGancho('renderSessions', { depois(){
       const mod = modLift();
@@ -38450,7 +38469,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     }catch(e){}
   }
   if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
-    setTimeout(desenhaDiagnostico, 30);
+    mtLogo(desenhaDiagnostico, 30);
     sincronizaInterruptor();
   }});
 
@@ -39453,7 +39472,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT34D;
         : 'Sem chave: vídeos automáticos desligados (fica a busca manual). Veja YOUTUBE-API-RC34.md.';
     });
   }
-  if(typeof mtGancho === 'function') mtGancho('openVideoAdmin', { depois(){ setTimeout(enfeitarPainel, 30); } });
+  if(typeof mtGancho === 'function') mtGancho('openVideoAdmin', { depois(){ mtLogo(enfeitarPainel, 30); } });
 
   window.mt34SalvarChaveYT = async function(){
     const inp = document.getElementById('mt34-yt-chave');
@@ -40699,7 +40718,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     }catch(e){ console.log('rc35.1 som:', e); }
   }
   if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
-    setTimeout(desenhaBloco351, 90);   // depois dos blocos RC32/RC33
+    mtLogo(desenhaBloco351, 90);   // depois dos blocos RC32/RC33
   }});
 
   // ---------- abertura: pendente, intenção, persistente órfã ----------
@@ -41664,7 +41683,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT352;
   }
   document.addEventListener('click', ev => {
     if(ev.target.closest && ev.target.closest('#lift-equip, #lift-modalidade'))
-      setTimeout(sincronizaCasaEquip, 40);
+      mtLogo(sincronizaCasaEquip, 40);
   }, true);
   try{ injetaCasaEquip(); }catch(e){}
 
@@ -42678,10 +42697,10 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
   });
 
   if(typeof mtGancho === 'function'){
-    mtGancho('renderHome', { depois(){ setTimeout(limparInterface, 0); setTimeout(limparInterface, 160); } });
+    mtGancho('renderHome', { depois(){ mtLogo(limparInterface, 0); mtLogo(limparInterface, 160); } });
     mtGancho('renderSessions', { depois(){ setTimeout(() => { barraTreino(); limparInterface(); }, 0); } });
-    mtGancho('renderProfile', { depois(){ setTimeout(limparInterface, 0); setTimeout(limparInterface, 160); } });
-    mtGancho('goTab', { depois(){ setTimeout(limparInterface, 0); } });
+    mtGancho('renderProfile', { depois(){ mtLogo(limparInterface, 0); mtLogo(limparInterface, 160); } });
+    mtGancho('goTab', { depois(){ mtLogo(limparInterface, 0); } });
     mtGancho('openModal', { depois(k){
       setTimeout(() => {
         limparInterface();
@@ -43095,11 +43114,11 @@ const MT354 = (function(){
     });
   }
   if(typeof mtGancho === 'function'){
-    mtGancho('renderSessions', { depois(){ setTimeout(limpar354, 30); } });
-    mtGancho('renderHome', { depois(){ setTimeout(limpar354, 30); } });
-    mtGancho('renderProfile', { depois(){ setTimeout(limpar354, 30); } });
-    mtGancho('renderPerf', { depois(){ setTimeout(limpar354, 30); } });
-    mtGancho('goTab', { depois(){ setTimeout(limpar354, 30); } });
+    mtGancho('renderSessions', { depois(){ mtLogo(limpar354, 30); } });
+    mtGancho('renderHome', { depois(){ mtLogo(limpar354, 30); } });
+    mtGancho('renderProfile', { depois(){ mtLogo(limpar354, 30); } });
+    mtGancho('renderPerf', { depois(){ mtLogo(limpar354, 30); } });
+    mtGancho('goTab', { depois(){ mtLogo(limpar354, 30); } });
     mtGancho('restDesenha', { depois(){ garantirReiniciar(); } });
   }
   setInterval(() => { if(!document.hidden) limpar354(); }, 12000);
@@ -43196,7 +43215,7 @@ const MT354 = (function(){
   });
   setInterval(() => { garantirBotao(); sincronizaNotificacao(false); }, 30000);
   if(typeof mtGancho === 'function'){
-    mtGancho('renderSessions', { depois(){ setTimeout(garantirBotao, 60); } });
+    mtGancho('renderSessions', { depois(){ mtLogo(garantirBotao, 60); } });
     mtGancho('mtSessaoComecar', { depois(){ setTimeout(() => { garantirBotao(); sincronizaNotificacao(true); }, 60); } });
     mtGancho('mtSessaoPausar', { depois(){ setTimeout(() => sincronizaNotificacao(true), 60); } });
     mtGancho('mtSessaoContinuar', { depois(){ setTimeout(() => sincronizaNotificacao(true), 60); } });
@@ -43284,8 +43303,8 @@ const MT354 = (function(){
     }catch(e){ console.log('vídeo na execução:', e); }
   };
   if(typeof mtGancho === 'function'){
-    mtGancho('renderSetLogModal', { depois(){ setTimeout(garantirBotaoVideo, 0); } });
-    mtGancho('openSetLog', { depois(){ setTimeout(garantirBotaoVideo, 30); } });
+    mtGancho('renderSetLogModal', { depois(){ mtLogo(garantirBotaoVideo, 0); } });
+    mtGancho('openSetLog', { depois(){ mtLogo(garantirBotaoVideo, 30); } });
   }
   setInterval(() => { const mb = document.getElementById('modal-back'); if(!document.hidden && mb && mb.classList.contains('on')) garantirBotaoVideo(); }, 3000);
 })();
@@ -44163,8 +44182,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
     status.after(div);
   }
   if(typeof mtGancho === 'function'){
-    mtGancho('openVideoAdmin', { depois(){ setTimeout(injetarDiag, 60); } });
-    mtGancho('renderVideoAdmin', { depois(){ setTimeout(injetarDiag, 60); } });
+    mtGancho('openVideoAdmin', { depois(){ mtLogo(injetarDiag, 60); } });
+    mtGancho('renderVideoAdmin', { depois(){ mtLogo(injetarDiag, 60); } });
   }
   const obs = new MutationObserver(() => injetarDiag());
   obs.observe(document.documentElement, { childList:true, subtree:true });
@@ -44451,7 +44470,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
       fechaNotifSessao();
       try{ if(typeof _tsAtualiza === 'function') _tsAtualiza(); }catch(e){}
       try{ if(state.ui && state.ui.tab === 'sessions' && typeof renderSessions === 'function') renderSessions(); }catch(e){}
-      setTimeout(garantirSessaoUI, 80);
+      mtLogo(garantirSessaoUI, 80);
       if(typeof toast === 'function')
         toast('Sessão encerrada. As séries já registradas continuam salvas.');
     };
@@ -44810,7 +44829,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
   if(typeof mtGancho === 'function'){
     ['renderSessions', 'renderHome', 'renderProfile', 'renderPerf', 'goTab', 'cfgIr', 'openSomFim',
      'openSetLog', 'renderSetLogModal', 'selectSession']
-      .forEach(n => { try{ mtGancho(n, { depois(){ setTimeout(manutencao, 90); } }); }catch(e){} });
+      .forEach(n => { try{ mtGancho(n, { depois(){ mtLogo(manutencao, 90); } }); }catch(e){} });
   }
   setTimeout(manutencao, 600);
   try{ // a linha "Semana:" é reescrita por intervalos antigos: mantém a leitura real
@@ -45106,6 +45125,13 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357A;
         });
       });
   }
+
+  // 36.54: linhas novas ganham o papel (ícone, rótulo, valor, chave) antes do primeiro quadro; antes a linha aparecia quebrada e se ajeitava
+  try{
+    ['modal-inner', 'scr-profile'].forEach(id => { const r = document.getElementById(id); if(r) new MutationObserver(M => {
+      if(M.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches('.list-row,.pf-toggle-row,.pi-row,.btn') || n.querySelector('.list-row,.pf-toggle-row,.pi-row'))))) classificarLinhas(r);
+    }).observe(r, { childList:true, subtree:true }); });
+  }catch(e){}
 
   // ---------- 2) falta reconciliada + card ----------
   function seriesDaSemana(){
@@ -46147,7 +46173,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357B;
 
   if(typeof mtGancho === 'function'){
     try{ mtGancho('openTreinoDupla', { depois(){ injetaDupla(); } }); }catch(e){}
-    try{ mtGancho('openFamilia', { depois(){ injetaGrupo(); setTimeout(injetaGrupo, 80); } }); }catch(e){}
+    try{ mtGancho('openFamilia', { depois(){ injetaGrupo(); mtLogo(injetaGrupo, 80); } }); }catch(e){}
   }
   window.MT357B = MT357B;
   window.mt357bInjetaDupla = injetaDupla;
@@ -48937,9 +48963,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357D;
     }catch(e){ console.log('cartão 35.7 premium:', e); }
   }
   if(typeof mtGancho === 'function'){
-    mtGancho('renderSessions', { depois(){ setTimeout(porCartao, 0); } });
-    mtGancho('renderPerf', { depois(){ setTimeout(porCartao, 0); } });
-    mtGancho('goTab', { depois(){ setTimeout(porCartao, 60); } });
+    mtGancho('renderSessions', { depois(){ mtLogo(porCartao, 0); } });
+    mtGancho('renderPerf', { depois(){ mtLogo(porCartao, 0); } });
+    mtGancho('goTab', { depois(){ mtLogo(porCartao, 60); } });
   }
 
   // ---------- tabela de planos honesta (sobre a da 35.4, sem remover cupom) ----------
@@ -50010,7 +50036,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
     try{ mtGancho('openTrophies', { depois(){ injetarConquistas(); } }); }catch(e){}
     try{ mtGancho('openMonthly', { depois(){ injetarMensal(); } }); }catch(e){}
     try{ mtGancho('openMedals', { depois(){ injetarMedalhas(); } }); }catch(e){}
-    try{ mtGancho('renderChallenges', { depois(){ setTimeout(injetarDesafios, 0); } }); }catch(e){}
+    try{ mtGancho('renderChallenges', { depois(){ mtLogo(injetarDesafios, 0); } }); }catch(e){}
     try{ mtGancho('checkTrophies', { depois(){ reconstruir(); } }); }catch(e){}
     try{ mtGancho('checkMonthly', { depois(){ guardarConstancia(); } }); }catch(e){}
   }
@@ -50675,17 +50701,21 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
   }
   if(typeof mtGancho === 'function'){
     mtGancho('renderSetLogModal', { depois(){ try{ arrumarRegistro(); }catch(e){} } });
-    mtGancho('openSetLog', { depois(){ setTimeout(arrumarRegistro, 0); } });
+    mtGancho('openSetLog', { depois(){ mtLogo(arrumarRegistro, 0); } });
   }
 
   // ---------- Toast: nunca sobre modal/sheet ----------
+  let toastDireto = false;
   const toastOriginal = typeof window.toast === 'function' ? window.toast : function(){};
   if(typeof window.toast === 'function'){
-    window.toast = function(msg, ms){
+    window.toast = function avisa(msg, ms){
       if(sheet){
         toastFila.push(String(msg || ''));
         if(toastFila.length > 3) toastFila.shift();
         return;
+      }
+      if(modalAberto() && !toastDireto){      // espera o fim do toque: se a janela estiver fechando, o aviso vai para a tela, não para a janela que some
+        const eu = this, ar = arguments; queueMicrotask(() => { toastDireto = true; try{ if(modalAberto()) avisa.apply(eu, ar); else toastOriginal.apply(eu, ar); }finally{ toastDireto = false; } }); return;
       }
       if(modalAberto()){
         const mi = $id('modal-inner');
@@ -51517,10 +51547,10 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.mt359Limpar = limpar359;
   if(typeof mtGancho === 'function'){
     mtGancho('renderSetLogModal', { depois(){ limparRegistro(); } });
-    mtGancho('openSetLog', { depois(){ setTimeout(limparRegistro, 0); } });
+    mtGancho('openSetLog', { depois(){ mtLogo(limparRegistro, 0); } });
     mtGancho('openExerciseSheet', { depois(name){ arrumarFicha(name); } });
     ['renderHome', 'renderSessions', 'renderProfile', 'goTab', 'cfgIr'].forEach(fn => {
-      mtGancho(fn, { depois(){ setTimeout(limpar359, 30); } });
+      mtGancho(fn, { depois(){ mtLogo(limpar359, 30); } });
     });
   }
   // Camadas antigas reinserem botão por intervalo: o registro se limpa sozinho.
@@ -51797,12 +51827,12 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
   if(typeof mtGancho === 'function'){
     mtGancho('openSetLog', { depois(exId){
       iniciarSeParado(exId);
-      setTimeout(restaurar, 0);
+      mtLogo(restaurar, 0);
     }});
     mtGancho('renderSetLogModal', { depois(){ restaurarRegistro(); } });
-    mtGancho('closeSetLog', { depois(){ setTimeout(desfazAbertura, 0); } });
+    mtGancho('closeSetLog', { depois(){ mtLogo(desfazAbertura, 0); } });
     ['renderSessions', 'selectSession', 'goTab'].forEach(fn => {
-      try{ mtGancho(fn, { depois(){ setTimeout(restaurar, 60); } }); }catch(e){}
+      try{ mtGancho(fn, { depois(){ mtLogo(restaurar, 60); } }); }catch(e){}
     });
   }
 
@@ -53078,12 +53108,12 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     if(x && x.c.startsWith('cq:')){
       const k = x.c.slice(3);
       try{
-        if(k.startsWith('mes:')){ closeModal(); return setTimeout(() => openTrophies(), 60); }
+        if(k.startsWith('mes:')){ window.mtSeguraFundo && mtSeguraFundo(); closeModal(); return setTimeout(() => openTrophies(), 60); }
         const p = ((state.conqPend) || []).find(q => q.k === k);
         if(p && typeof cqVerNova === 'function'){ closeModal(); return setTimeout(() => cqVerNova(k), 60); }
         const tid = /^t_/.test(k) ? k.slice(2) : k;   // chave da fila: 't_' + id da conquista (parte 01, showAwards)
-        if(typeof TROPHIES !== 'undefined' && TROPHIES.some(t => t.id === tid) && typeof openTrophyDetail === 'function'){ closeModal(); return setTimeout(() => openTrophyDetail(tid), 60); }
-        closeModal(); return setTimeout(() => openTrophies(), 60);
+        if(typeof TROPHIES !== 'undefined' && TROPHIES.some(t => t.id === tid) && typeof openTrophyDetail === 'function'){ window.mtSeguraFundo && mtSeguraFundo(); closeModal(); return setTimeout(() => openTrophyDetail(tid), 60); }
+        window.mtSeguraFundo && mtSeguraFundo(); closeModal(); return setTimeout(() => openTrophies(), 60);
       }catch(e){}
     }
     if(typeof window.mt359AbrirDestino === 'function') window.mt359AbrirDestino(d || 'home');
@@ -53676,7 +53706,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   // RC 36.6: o botão próprio do assistente sai do cabeçalho (a central tem um botão só: o sino)
   function entrada(){ try{ const b = $id('mt36-assist-bt'); if(b) b.remove(); if(typeof window.mt36Sino === 'function') window.mt36Sino(); }catch(e){} }
   window.mt36AssistEntrada = entrada;
-  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ setTimeout(entrada, 60); } }); }catch(e){}
+  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ mtLogo(entrada, 60); } }); }catch(e){}
 
   if(!$id('mt36-assist-css')){
     const s = document.createElement('style'); s.id = 'mt36-assist-css';
@@ -54892,8 +54922,8 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   }
   window.mt36RecPerf = blocoProgresso;
   if(typeof mtGancho === 'function'){
-    try{ mtGancho('renderPerf', { depois(){ setTimeout(blocoProgresso, 40); } }); }catch(e){}
-    try{ mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(blocoProgresso, 120); } }); }catch(e){}
+    try{ mtGancho('renderPerf', { depois(){ mtLogo(blocoProgresso, 40); } }); }catch(e){}
+    try{ mtGancho('goTab', { depois(t){ if(t === 'perf') mtLogo(blocoProgresso, 120); } }); }catch(e){}
   }
 
   if(!$id('mt36r-css')){
@@ -56811,7 +56841,7 @@ if(typeof window !== 'undefined') (function(){
       const l = $id('cfg-l-treino'); if(l) l.insertAdjacentHTML('beforebegin', cartaoHtml());
     }catch(e){ console.log('planos de cardio:', e); }
   }
-  if(typeof mtGancho === 'function') ['renderRunLogScreen', 'renderSessions', 'renderProfile', 'cfgRender', 'goTab', 'showScreen'].forEach(n => { try{ mtGancho(n, { depois(){ setTimeout(cartoes, 0); } }); }catch(e){} });
+  if(typeof mtGancho === 'function') ['renderRunLogScreen', 'renderSessions', 'renderProfile', 'cfgRender', 'goTab', 'showScreen'].forEach(n => { try{ mtGancho(n, { depois(){ mtLogo(cartoes, 0); } }); }catch(e){} });
 
   if(!$id('mt3614-css')){
     const s = document.createElement('style'); s.id = 'mt3614-css';
@@ -57381,8 +57411,8 @@ if(typeof window !== 'undefined') (function(){
   }
   window.mt366DadosLinhas = dadosLinhas;
   if(typeof mtGancho === 'function'){
-    try{ mtGancho('renderProfile', { depois(){ setTimeout(dadosLinhas, 0); setTimeout(dadosLinhas, 450); } }); }catch(e){}
-    try{ mtGancho('cfgIr', { depois(k){ if(k === 'dados') setTimeout(dadosLinhas, 0); } }); }catch(e){}
+    try{ mtGancho('renderProfile', { depois(){ mtLogo(dadosLinhas, 0); setTimeout(dadosLinhas, 450); } }); }catch(e){}
+    try{ mtGancho('cfgIr', { depois(k){ if(k === 'dados') mtLogo(dadosLinhas, 0); } }); }catch(e){}
   }
 
   // ===================== 3) Personalizar: Padrão × Tudo × Personalizado =====================
@@ -57440,7 +57470,7 @@ if(typeof window !== 'undefined') (function(){
   // qualquer mudança feita à mão (interruptor ou ordem) redesenha os modos: a seleção vira "Personalizado" na hora
   try{
     const _pa = window.piAlterar;
-    if(typeof _pa === 'function') window.piAlterar = function(){ const r = _pa.apply(this, arguments); setTimeout(modosInicio, 0); return r; };
+    if(typeof _pa === 'function') window.piAlterar = function(){ const r = _pa.apply(this, arguments); mtLogo(modosInicio, 0); return r; };
   }catch(e){}
 
   // ---- Progresso ----
@@ -57503,7 +57533,7 @@ if(typeof window !== 'undefined') (function(){
       if(!premium()){ try{ mtPremiumAviso('inicioCompleto'); }catch(e){} el.checked = !el.checked; return; }
       viraPersonalizadoPerf();
       const r = _pfAlt.apply(this, arguments);
-      setTimeout(modosPerf, 0);
+      mtLogo(modosPerf, 0);
       return r;
     };
     try{ pfAlterar = window.pfAlterar; }catch(e){}
@@ -57511,8 +57541,8 @@ if(typeof window !== 'undefined') (function(){
   try{
     const _pso = window._piSalvaOrdem;
     window._piSalvaOrdem = function(lista){
-      if(lista && lista.dataset.grupo === 'perf'){ viraPersonalizadoPerf(); const r = _pso.apply(this, arguments); setTimeout(modosPerf, 0); return r; }
-      const r = _pso.apply(this, arguments); setTimeout(modosInicio, 0); return r;
+      if(lista && lista.dataset.grupo === 'perf'){ viraPersonalizadoPerf(); const r = _pso.apply(this, arguments); mtLogo(modosPerf, 0); return r; }
+      const r = _pso.apply(this, arguments); mtLogo(modosInicio, 0); return r;
     };
   }catch(e){}
   function modosPerf(){
@@ -58246,7 +58276,7 @@ if(typeof window !== 'undefined') (function(){
     else { desenhar(); M().carregar().then(desenhar); }   // RC 36.13: o consumo é lido do aparelho (sem rede) e sempre aparece atualizado
   }
   window.mt367IaTela = abriu;
-  if(typeof mtGancho === 'function') try{ mtGancho('cfgIr', { depois(k){ if(k === 'ia') setTimeout(abriu, 0); } }); }catch(e){}
+  if(typeof mtGancho === 'function') try{ mtGancho('cfgIr', { depois(k){ if(k === 'ia') abriu(); } }); mtGancho('pfVista', { depois(v){ if(v === 'cfg' && !M().estado) try{ M().carregar(); }catch(e){} } }); }catch(e){}
   window.addEventListener('popstate', () => setTimeout(() => { try{ const s = $id('cfg-s-ia'); if(s && !s.hidden) abriu(); }catch(e){} }, 0));
 
   if(!$id('rc367-ia-css')){
@@ -60806,7 +60836,7 @@ html:not(.tema-claro) .exi-par,html:not(.tema-claro) .exi-mini img{filter:bright
   }
   function medalhas(){ const mi = $id('modal-inner'); if(!mi) return;
     mi.querySelectorAll('.mt357e-hist-l .mt357e-nivel').forEach(e => { const n = (/nv-(bronze|prata|ouro)/.exec(e.className) || [])[1]; if(!n || e.previousElementSibling) return; e.insertAdjacentHTML('beforebegin', `<img class="mt3618-hmed" src="./medalhas/mes-${n}.webp" alt="" width="52" height="52" loading="lazy">`); e.parentElement.appendChild(e); }); }
-  if(typeof mtGancho === 'function'){ mtGancho('openMonthly', { depois(){ mes(); setTimeout(mes, 0); } }); mtGancho('openMedals', { depois(){ medalhas(); setTimeout(medalhas, 0); } }); }
+  if(typeof mtGancho === 'function'){ mtGancho('openMonthly', { depois(){ mes(); mtLogo(mes, 0); } }); mtGancho('openMedals', { depois(){ medalhas(); mtLogo(medalhas, 0); } }); }
 
   // ---------- Início ----------
   let _px = null, _pxEm = 0; const proxima = () => { if(Date.now() - _pxEm > 700){ _px = window.mt357eProxima ? mt357eProxima() : null; _pxEm = Date.now(); } return _px; };   // era calculada três vezes a cada abertura do Início
@@ -60819,7 +60849,7 @@ html:not(.tema-claro) .exi-par,html:not(.tema-claro) .exi-mini img{filter:bright
       c.insertAdjacentHTML('beforeend', `<button type="button" class="sp-l mt3618-prox" onclick="openTrophyDetail('${t.id}')">${mtSeloProx(t, x.atual, x.alvo)}<span class="sp-t"><small>Próxima conquista</small><b>${mtEsc(t.name)}</b><small class="px-f">${x.alvo - x.atual > 0 ? `${x.alvo - x.atual === 1 ? 'Falta' : 'Faltam'} ${f(x.alvo - x.atual)}${un(t, x)} · ` : ''}${f(x.atual)} de ${f(x.alvo)}${un(t, x)}</small></span><span class="sp-v" aria-hidden="true">›</span></button>`);
     }catch(e){}
   }
-  if(typeof mtGancho === 'function'){ mtGancho('renderHome', { depois(){ inicio(); setTimeout(inicio, 60); } }); mtGancho('goTab', { depois(t){ if(t === 'home') setTimeout(inicio, 60); } }); }
+  if(typeof mtGancho === 'function'){ mtGancho('renderHome', { depois(){ inicio(); mtLogo(inicio, 60); } }); mtGancho('goTab', { depois(t){ if(t === 'home') mtLogo(inicio, 60); } }); }
 
   // recordes: distância vinda do GPS aparecia com todas as casas decimais (6.166666… km)
   if(typeof mtGancho === 'function') mtGancho('renderRecords', { depois(){ document.querySelectorAll('.rec-val').forEach(e => { const t = e.textContent, n = t.replace(/\d+\.\d{3,}/g, x => (Math.round(+x*100)/100).toLocaleString('pt-BR')); if(n !== t) e.textContent = n; }); } });
@@ -60910,7 +60940,7 @@ svg text[fill="#e2e8f0"]{fill:var(--text-strong)}
 
   // ---------- Perfil: ícones no Acesso rápido ----------
   function atalhos(){ document.querySelectorAll('.mt355-atalho[data-atalho]').forEach(b => { if(b.querySelector('.mt3619-at') || !I[b.dataset.atalho]) return; b.insertAdjacentHTML('afterbegin', `<i class="mt3619-at" aria-hidden="true">${svg(b.dataset.atalho)}</i>`); }); }
-  if(typeof mtGancho === 'function'){ mtGancho('renderProfile', { depois(){ atalhos(); setTimeout(atalhos, 80); } }); mtGancho('goTab', { depois(t){ if(t === 'profile'){ atalhos(); setTimeout(atalhos, 120); } } }); }
+  if(typeof mtGancho === 'function'){ mtGancho('renderProfile', { depois(){ atalhos(); mtLogo(atalhos, 80); } }); mtGancho('goTab', { depois(t){ if(t === 'profile'){ atalhos(); mtLogo(atalhos, 120); } } }); }
 
   // ---------- cartão de compartilhar ----------
   const CENA = { escuro:'noite', tarde:'tarde', claro:'dia', natal:'natal', anonovo:'ano' }, DO_TEMA = { zepp:'escuro', ardosia:'tarde', areia:'claro', natal:'natal', anonovo:'anonovo' };
@@ -61338,7 +61368,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
       if(p.premium) return p.ate ? `Premium até ${dt(p.ate)}` : 'Premium'; return 'Básico · ver Premium e cupom';
     }catch(e){ return 'ver planos e cupom'; } }
   function perfil(){ const s = document.querySelector('.mt355-atalho[data-atalho="plano"] span'); if(s) s.textContent = planoTxt(); }
-  depois('renderProfile', () => { perfil(); setTimeout(perfil, 90); }); depois('mtPlanoMudou', perfil);
+  depois('renderProfile', () => { perfil(); mtLogo(perfil, 90); }); depois('mtPlanoMudou', perfil);
   depois('renderHome', () => { try{ const c = $id('card-access-info'), p = planoAtual(); if(c && !(p.premium && !p.vitalicio && accessDaysLeft() <= 3)) c.classList.add('hidden'); }catch(e){} });
 
   // ---------- 5. temas ----------
@@ -61613,19 +61643,34 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   const b = document.getElementById('modal-back'), mi = document.getElementById('modal-inner'); if(!b || !mi || !b.animate) return;
   const mexe = () => !(typeof mtMovimentoOk === 'function' && !mtMovimentoOk());
   let aberta = b.classList.contains('on'), sai = null, fim = 0;
+  // 36.54: quando o botão tocado fecha esta janela e, 60 a 350 ms depois, abre outra, a antiga segura a tela até a nova chegar.
+  // Antes segurava 95 ms para todas: em celular mais lento a janela já estava apagando quando a outra abria, e a tela piscava.
+  const TROCA = /close(?:Modal|SetLog)\([^)]*\);?\s*(?:return\s+)?setTimeout\(\s*(?:\(\)\s*=>\s*)?(?!\{?\s*goTab)/;
+  // A cópia é tirada antes de fechar: há janelas (a do exercício) que mudam de forma assim que começam a fechar.
+  let copia = null, tc = 0;
+  const semCopia = suave => { clearTimeout(tc); const v = copia; copia = null; if(!v) return; if(suave){ v.style.transition = 'opacity .16s'; v.style.opacity = '0'; setTimeout(() => v.remove(), 180); } else v.remove(); };
+  window.mtSeguraFundo = () => {
+    if(copia || !b.classList.contains('on') || !mexe()) return;
+    const v = b.cloneNode(true), A = [...b.querySelectorAll('*')], B = [...v.querySelectorAll('*')]; if(A.length !== B.length) return;
+    v.classList.add('mt-copia'); v.setAttribute('aria-hidden', 'true'); v.inert = true; v.removeAttribute('onclick'); v.style.zIndex = (parseInt(getComputedStyle(b).zIndex, 10) || 200) + 1;
+    const rola = A.map((e, k) => [B[k], e.scrollTop]).filter(x => x[1]);
+    b.after(v); rola.forEach(([e, y]) => { e.scrollTop = y; }); copia = v;
+    tc = setTimeout(() => { if(aberta) semCopia(false); else tc = setTimeout(() => semCopia(true), 640); }, 60);   // o toque não fechou nada: a cópia sai
+  };
+  addEventListener('click', e => { const x = e.target && e.target.closest && e.target.closest('[onclick]'); if(x && b.contains(x) && TROCA.test(x.getAttribute('onclick') || '')) try{ window.mtSeguraFundo(); }catch(er){} }, true);
   const solta = () => { clearTimeout(fim); if(sai){ sai.cancel(); sai = null; } b.classList.remove('jan-indo'); };
   new MutationObserver(() => {
     const on = b.classList.contains('on'); if(on === aberta) return; aberta = on;
     if(on){
-      const troca = b.classList.contains('jan-indo'); solta(); if(troca || !mexe()) return;
+      const troca = b.classList.contains('jan-indo') || !!copia; solta(); if(copia) requestAnimationFrame(() => requestAnimationFrame(() => semCopia(false))); if(troca || !mexe()) return;
       b.animate([{ opacity:0 }, { opacity:1 }], { duration:150, easing:'ease-out' });
       mi.animate([{ transform:'translateY(10px)' }, { transform:'none' }], { duration:190, easing:'cubic-bezier(.2,.8,.2,1)' });
-    } else if(mexe() && mi.childElementCount){
+    } else if(!copia && mexe() && mi.childElementCount){
       b.classList.add('jan-indo'); sai = b.animate([{ opacity:1 }, { opacity:1, offset:.5 }, { opacity:0 }], { duration:190, easing:'linear' });
       sai.onfinish = solta; fim = setTimeout(solta, 260);
     }
   }).observe(b, { attributes:true, attributeFilter:['class'] });
-  const s = document.createElement('style'); s.textContent = `#modal-back.jan-indo:not(.on){display:var(--jan-disp,flex)!important;pointer-events:none!important}`; document.head.appendChild(s);
+  const s = document.createElement('style'); s.textContent = `#modal-back.jan-indo:not(.on){display:var(--jan-disp,flex)!important;pointer-events:none!important}`; s.textContent += '.mt-copia,.mt-copia *{animation:none!important;pointer-events:none!important}'; document.head.appendChild(s);
 })();
 // Gerado por fonte/arte/alinha-pares.py: pares que alternam no mesmo quadro. As imagens já saem encaixadas (sem desvio nem escala).
 window.MT_EXA = {"archer-inverted-row-start":[0,0,1],"archer-pull-ups-start":[0,0,1],"archer-push-ups-start":[0,0,1],"arnold-press-start":[0,0,1],"assisted-nordic-negative-start":[0,0,1],"assisted-one-arm-pull-up-start":[0,0,1],"assisted-one-arm-push-up-start":[0,0,1],"backpack-curl-start":[0,0,1],"backpack-shrug-start":[0,0,1],"band-assisted-pull-ups-start":[0,0,1],"band-muscle-up-start":[0,0,1],"band-pulldown-start":[0,0,1],"banded-standing-row-start":[0,0,1],"barbell-curl-start":[0,0,1],"barbell-row-start":[0,0,1],"bench-dips-start":[0,0,1],"bench-press-start":[0,0,1],"bicep-curl-start":[0,0,1],"bodyweight-calf-raise-start":[0,0,1],"bodyweight-squat-start":[0,0,1],"bulgarian-split-squat-start":[0,0,1],"cable-curl-start":[0,0,1],"cable-fly-start":[0,0,1],"cable-kickback-start":[0,0,1],"cable-lateral-raise-start":[0,0,1],"cable-overhead-tricep-extension-start":[0,0,1],"chest-press-machine-start":[0,0,1],"chest-supported-machine-row-start":[0,0,1],"chin-ups-start":[0,0,1],"clamshells-start":[0,0,1],"close-grip-bench-press-start":[0,0,1],"concentration-curl-start":[0,0,1],"crunches-start":[0,0,1],"db-bench-press-start":[0,0,1],"db-fly-start":[0,0,1],"db-goblet-squat-start":[0,0,1],"db-lunge-start":[0,0,1],"db-pullover-start":[0,0,1],"db-shrug-start":[0,0,1],"db-skull-crusher-start":[0,0,1],"dead-bug-start":[0,0,1],"decline-push-up-start":[0,0,1],"diamond-push-ups-start":[0,0,1],"dips-start":[0,0,1],"donkey-calf-raise-start":[0,0,1],"dragon-flag-start":[0,0,1],"dumbbell-front-raise-start":[0,0,1],"dumbbell-reverse-fly-start":[0,0,1],"dumbbell-y-raise-start":[0,0,1],"elevated-pike-push-up-start":[0,0,1],"explosive-pull-up-start":[0,0,1],"ez-bar-lying-tricep-extension-start":[0,0,1],"face-pull-start":[0,0,1],"feet-elevated-inverted-row-start":[0,0,1],"floor-triceps-extension-start":[0,0,1],"glute-bridge-start":[0,0,1],"glute-kickback-start":[0,0,1],"hammer-curl-start":[0,0,1],"handstand-push-ups-start":[0,0,1],"hanging-knee-raise-start":[0,0,1],"hanging-pike-start":[0,0,1],"hip-abduction-start":[0,0,1],"hip-thrust-start":[0,0,1],"horizontal-leg-press-start":[0,0,1],"incline-bench-press-start":[0,0,1],"incline-db-press-start":[0,0,1],"incline-machine-press-start":[0,0,1],"incline-pike-push-up-start":[0,0,1],"incline-push-ups-start":[0,0,1],"inverted-row-start":[0,0,1],"jump-squat-start":[0,0,1],"knee-push-ups-start":[0,0,1],"lat-pulldown-start":[0,0,1],"lateral-raise-start":[0,0,1],"leg-curl-start":[0,0,1],"leg-extension-start":[0,0,1],"leg-press-start":[0,0,1],"leg-press-calf-raise-start":[0,0,1],"long-glute-bridge-start":[0,0,1],"low-cable-crossover-start":[0,0,1],"lunge-start":[0,0,1],"lying-leg-raise-start":[0,0,1],"machine-calf-raise-start":[0,0,1],"machine-glute-kickback-start":[0,0,1],"machine-preacher-curl-start":[0,0,1],"machine-shoulder-press-start":[0,0,1],"negative-muscle-up-start":[0,0,1],"negative-pull-ups-start":[0,0,1],"neutral-grip-pull-ups-start":[0,0,1],"nordic-hamstring-curl-start":[0,0,1],"ohp-start":[0,0,1],"one-arm-push-up-start":[0,0,1],"pec-deck-start":[0,0,1],"pike-push-ups-start":[0,0,1],"pistol-squat-start":[0,0,1],"plate-loaded-lateral-raise-start":[0,0,1],"preacher-curl-start":[0,0,1],"prone-y-t-w-raise-start":[0,0,1],"pull-up-start":[0,0,1],"push-up-start":[0,0,1],"ring-dips-start":[0,0,1],"russian-twist-start":[0,0,1],"scapular-pull-ups-start":[0,0,1],"seated-cable-row-start":[0,0,1],"seated-calf-raise-start":[0,0,1],"seated-db-press-start":[0,0,1],"seated-dip-machine-start":[0,0,1],"seated-dumbbell-tricep-extension-start":[0,0,1],"seated-leg-curl-start":[0,0,1],"shrimp-squat-start":[0,0,1],"shrug-start":[0,0,1],"side-lying-hip-abduction-start":[0,0,1],"single-arm-db-row-start":[0,0,1],"single-leg-box-squat-start":[0,0,1],"single-leg-calf-raise-start":[0,0,1],"single-leg-glute-bridge-start":[0,0,1],"single-leg-hip-thrust-start":[0,0,1],"skin-the-cat-start":[0,0,1],"smith-machine-bulgarian-split-start":[0,0,1],"smith-machine-squat-start":[0,0,1],"spider-curl-start":[0,0,1],"split-squat-start":[0,0,1],"squat-start":[0,0,1],"step-ups-start":[0,0,1],"straight-arm-pulldown-start":[0,0,1],"superman-start":[0,0,1],"supported-squat-start":[0,0,1],"t-bar-row-start":[0,0,1],"towel-door-row-start":[0,0,1],"tricep-kickback-start":[0,0,1],"tricep-pushdown-start":[0,0,1],"trx-pistol-squat-start":[0,0,1],"v-bar-lat-pulldown-start":[0,0,1],"wall-handstand-negative-start":[0,0,1],"wall-handstand-push-up-2-start":[0,0,1],"wall-push-ups-start":[0,0,1],"wall-walk-start":[0,0,1],"dragon-flag-peak":[0,0,1],"sumo2-start":[0,0,1],"mountain-climbers-prancha":[0,0,1],"bicycle-crunch2-start":[0,0,1],"close-grip-push-ups2-start":[0,0,1],"muscle-up2-start":[0,0,1],"hanging-leg-raise2-start":[0,0,1],"hip-adduction-start":[0,0,1],"hack-squat2-start":[0,0,1]};
@@ -61704,7 +61749,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const v = $id('cfg-vista'), t = $id('cfg-titulo'); if(v && t && v.dataset.sec === 'sons' && t.textContent !== 'Notificações e som') t.textContent = 'Notificações e som';
     const troca = (id, svg) => { const r = $id(id), s = r && r.firstElementChild; if(s && !s.dataset.q){ const n = document.createElement('span'); n.className = 'cfg-ic24'; n.dataset.q = '1'; n.setAttribute('aria-hidden', 'true'); n.innerHTML = svg; s.replaceWith(n); } };
     troca('mt359-cfg-notif-row', SINO); troca('audio-row', SOM); }
-  ['renderProfile', 'cfgIr', 'goTab', 'mt359Limpar'].forEach(f => depois(f, () => { config(); setTimeout(config, 60); })); config();
+  ['renderProfile', 'cfgIr', 'goTab', 'mt359Limpar'].forEach(f => depois(f, () => { config(); mtLogo(config, 60); })); config();
 
   // 4. Plano
   depois('renderPlan', () => { const d = $id('plan-details') || $id('scr-plan'); if(!d) return; const w = document.createTreeWalker(d, 4), T = { Intermediario:'Intermediário', Avancado:'Avançado', intermediario:'Intermediário', avancado:'Avançado', iniciante:'Iniciante' }; let n; while((n = w.nextNode())){ const k = n.nodeValue.trim(); if(T[k]) n.nodeValue = n.nodeValue.replace(k, T[k]); } });
@@ -62619,7 +62664,7 @@ if(typeof window !== 'undefined' && typeof window.generatePlan === 'function') (
   setTimeout(chegada, 600);
   // a troca marca a semana, salva e só depois mexe no plano: o ajuste espera ela terminar
   // (a segunda conferência cobre a abertura do app, em que a troca não passa por nenhum destes ganchos)
-  let t0 = 0, t1 = 0; function agenda(){ clearTimeout(t0); clearTimeout(t1); t0 = setTimeout(semanal, 0); t1 = setTimeout(semanal, 1200); }
+  let t0 = 0, t1 = 0; function agenda(){ clearTimeout(t0); clearTimeout(t1); t0 = mtLogo(semanal, 0); t1 = setTimeout(semanal, 1200); }
   const _g = window.generatePlan;
   window.generatePlan = function(module, setup){
     const p = _g.apply(this, arguments);
@@ -62705,7 +62750,7 @@ if(typeof window !== 'undefined' && typeof window.deleteHistoryEntry === 'functi
       if(mudou) saveData();
     }catch(e){ console.log('séries do treino excluído:', e); }
   }
-  if(typeof mtGancho === 'function') mtGancho('saveData', { depois(){ if(alvo) setTimeout(limpa, 0); } });
+  if(typeof mtGancho === 'function') mtGancho('saveData', { depois(){ if(alvo) mtLogo(limpa, 0); } });
 })();
 // =====================================================================
 // RC 36.32 — PROGRESSO, HISTÓRICO E METAS. Testes: testes/rc3632-progresso.test.js e testes/ia/rc3632_progresso.py
@@ -63109,7 +63154,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32G;
     const c = personal ? '' : state.active === 'run' ? 'run' : 'lift', v = !!s.querySelector('#mt-metas .md-vazio') && !personal; if((s.dataset.v9 || '') !== c) s.dataset.v9 = c; if(s.classList.contains('v9-semmeta') !== v) s.classList.toggle('v9-semmeta', v);
     const q = s.querySelector('.pf-sec[data-sec="forca"]'), x = state.active === 'run' ? 'Como estou evoluindo?' : 'Estou ficando mais forte?'; if(q && q.textContent !== x) q.textContent = x;
   }
-  try{ mtGancho('renderPerf', { depois(){ progresso(); setTimeout(progresso, 60); } }); mtGancho('goTab', { depois(t){ if(t === 'perf') setTimeout(progresso, 40); } }); }catch(e){}
+  try{ mtGancho('renderPerf', { depois(){ progresso(); mtLogo(progresso, 60); } }); mtGancho('goTab', { depois(t){ if(t === 'perf') mtLogo(progresso, 40); } }); }catch(e){}
 
   // ---------- corpo: mãos, pés, rosto e a imagem de luz ----------
   try{ corpo(); }catch(e){ console.log('corpo:', e); }
@@ -63529,7 +63574,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   // ---------- Progresso e computador ----------
   function progresso(){ const R = ritmo(); [['m-streak', R.semanas, 'Semanas no ritmo'], ['m-best', R.melhor, 'Melhor fase']].forEach(([id, n, t]) => { const v = $(id); if(!v) return; v.innerHTML = `${n}<small> sem</small>`; const c = v.closest('.stat-mini'), l = c && c.querySelector('.stat-mini-lbl'); if(l) l.textContent = t; if(c) c.onclick = () => openAwDetalhe('semanas'); }); }
   window.mtRitmoTelas = { inicio, progresso };
-  mtGancho('renderHome', { depois(){ inicio(); setTimeout(inicio, 60); } }); mtGancho('renderPerf', { depois(){ progresso(); setTimeout(progresso, 60); } }); mtGancho('goTab', { depois(t){ setTimeout(t === 'perf' ? progresso : inicio, 90); } });
+  mtGancho('renderHome', { depois(){ inicio(); mtLogo(inicio, 60); } }); mtGancho('renderPerf', { depois(){ progresso(); mtLogo(progresso, 60); } }); mtGancho('goTab', { depois(t){ setTimeout(t === 'perf' ? progresso : inicio, 90); } });
   const s = document.createElement('style'); s.textContent = `
 .rit-i{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;margin:8px 0 -6px;padding:6px 0 0;border:0;border-top:1px solid var(--border);background:none;color:var(--text-dim);font:inherit;font-size:14px;text-align:left;cursor:pointer}.rit-i b{color:var(--text)}.rit-i svg{width:19px;height:19px;flex:none;fill:none;stroke:var(--primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rit-i i{margin-left:auto;font-style:normal;font-size:18px}
 .rit-n{display:flex;align-items:center;gap:14px;margin:4px 0 12px}.rit-n>b{font-size:54px;line-height:1;font-weight:830;font-stretch:80%;color:var(--primary)}.rit-n span{font-size:16px;font-weight:650;line-height:1.3}.rit-n small{display:block;font-size:13px;font-weight:500;color:var(--text-dim)}
@@ -63982,7 +64027,7 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
       onde.insertAdjacentHTML('beforebegin', `<figure class="fc-reg"><img src="./regioes/${sx === 'f' ? 'feminino' : 'masculino'}-${r}.webp" width="480" height="480" alt="Região trabalhada em destaque" loading="lazy" decoding="async" onerror="this.parentElement.remove()"><figcaption>Região trabalhada. O desenho do movimento ainda não existe para este exercício.</figcaption></figure>`); }
   }
   const abr0 = window.openExerciseSheet;
-  if(typeof abr0 === 'function') window.openExerciseSheet = function(nome){ const r = abr0.apply(this, arguments); const v = () => { try{ arruma(nome); }catch(e){ console.log('ficha (corpo):', e); } }; v(); setTimeout(v, 60); setTimeout(v, 400); return r; };
+  if(typeof abr0 === 'function') window.openExerciseSheet = function(nome){ const r = abr0.apply(this, arguments); const v = () => { try{ arruma(nome); }catch(e){ console.log('ficha (corpo):', e); } }; v(); mtLogo(v, 60); setTimeout(v, 400); return r; };
 
   mtGancho('openRunLog', { depois(){ try{ const i = document.querySelector('#rl-type [data-val="caminhada"] [data-i="run"]'); if(i){ i.dataset.i = 'walk'; const v = i.querySelector('svg'); if(v) v.innerHTML = ICO_SVG.walk; } }catch(e){} } });
   mtGancho('saveRunLog', { depois(){ try{ const h = state.modules.run.history || [], e = h[h.length - 1]; if(e && Date.now() - e.at < 60000 && e.activity === 'corrida' && /^Caminhada(?!\s*\+)/i.test(e.name || '')){ e.name = 'Corrida'; saveData(); if(document.querySelector('#scr-home.active')) renderHome(); } }catch(e){} } });
@@ -64297,7 +64342,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
     });
   }
   const passa = () => { discos($id('modal-inner')); discos($id('scr-challenges')); };
-  ['openMedals', 'openMonthly', 'openTrophies', 'cqVerNova', 'renderChallenges', 'mtDesafiosNovidades', 'mt36Central', 'mt36MarcarTodas', 'mt36NotifApagar'].forEach(f => { try{ mtGancho(f, { depois(){ passa(); setTimeout(passa, 0); } }); }catch(e){} });
+  ['openMedals', 'openMonthly', 'openTrophies', 'cqVerNova', 'renderChallenges', 'mtDesafiosNovidades', 'mt36Central', 'mt36MarcarTodas', 'mt36NotifApagar'].forEach(f => { try{ mtGancho(f, { depois(){ passa(); mtLogo(passa, 0); } }); }catch(e){} });
 
   // ---------- painel ----------
   const NUM = ['adm-active', 'adm-exp', 'adm-total', 'adm-vencidos'], poe = v => NUM.concat('adm-list-count').forEach(i => { const e = $id(i); if(e) e.textContent = v; });
@@ -64327,8 +64372,8 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   const VEL = /(\d)\.(\d+)(\s*km\/h)/g;
   function virgula(r){ if(!r || !/\d\.\d+\s*km\/h/.test(r.textContent)) return; const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); let n; while((n = w.nextNode())){ const t = n.data.replace(VEL, '$1,$2$3'); if(t !== n.data) n.data = t; } }
   const lista = () => virgula(document.getElementById('history-list'));
-  mtGancho('goTab', { depois(t){ if(t === 'history'){ lista(); setTimeout(lista, 60); } } });
-  if(typeof window.renderHistory === 'function') mtGancho('renderHistory', { depois(){ lista(); setTimeout(lista, 0); } });
+  mtGancho('goTab', { depois(t){ if(t === 'history'){ lista(); mtLogo(lista, 60); } } });
+  if(typeof window.renderHistory === 'function') mtGancho('renderHistory', { depois(){ lista(); mtLogo(lista, 0); } });
   if(typeof window.openHistoryEntry === 'function') mtGancho('openHistoryEntry', { depois(){
     virgula(document.getElementById('modal-inner')); const i = document.getElementById('he-name'); if(!i) return;
     const v = i.value.replace(/^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|[\u{1F3FB}-\u{1F3FF}])+\s*/u, ''); if(v && v !== i.value) i.value = v; } });
