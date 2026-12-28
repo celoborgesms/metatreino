@@ -329,3 +329,10 @@ p{margin:0}
   .ano span{font-size:15px;padding:26px 12px 9px}
 }
 @media(prefers-reduced-motion:reduce){.mao li{transition:none}}
+
+/* 36.55: aviso de ferramenta de apoio e "como montamos" */
+.apoio{display:flex;gap:12px;align-items:flex-start;margin-top:18px;max-width:34em;padding:14px 16px;border:1.5px solid var(--acc);border-radius:16px;background:#fff;color:var(--txt);font-size:15px;line-height:1.5}
+.apoio .ic{flex:0 0 24px;width:24px;height:24px;color:var(--acc);margin-top:1px}
+.como{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px}.como h3{margin:0 0 10px}
+.como-nao{list-style:none;margin:0;padding:0}.como-nao li{position:relative;padding:6px 0 6px 28px}.como-nao li::before{content:"";position:absolute;left:4px;top:18px;width:13px;height:2px;border-radius:2px;background:var(--mute)}
+@media (max-width:720px){.como{grid-template-columns:1fr}}

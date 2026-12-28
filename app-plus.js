@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.54 — app-plus.js
+// MetaTreino 2027 RC 36.55 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.54' };
+const MTP = { versao: '2027-rc.36.55' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -10033,7 +10033,9 @@ const WZ = {
       { tit:'Bem-vindo ao MetaTreino', sub:'Em poucos passos montamos um plano feito para você. Para começar, escolha o visual do app.', arte:'cadBoasVindas' },
       { tit:'Sobre você', sub:'Como podemos te chamar e alguns dados básicos.', campos:['nick','sex','birth'] },
       { tit:'Corpo e rotina', sub:'Usamos para ajustar a intensidade e acompanhar a sua evolução.', campos:['height','weight'] },
-      { tit:'Seu objetivo principal', sub:'Ele orienta as sugestões do plano. Dá para mudar depois.', campos:['goal'], arte:'cadObjetivo' }
+      { tit:'Seu objetivo principal', sub:'Ele orienta as sugestões do plano. Dá para mudar depois.', campos:['goal'], arte:'cadObjetivo' },
+      { tit:'Sua saúde', sub:'Antes de montar o plano, marque o que vale para você.', valida:()=>window.mtSaudeErroCadastro ? mtSaudeErroCadastro() : '', campo:'saude' },
+      { tit:'Termo de ciência', sub:'Leia antes de montar o plano.', valida:()=>window.mtTermoErroCadastro ? mtTermoErroCadastro() : '', campo:'termo' }
     ],
     fim: ()=>saveQuiz(), rotuloFim: 'Continuar'
   },
@@ -10058,7 +10060,7 @@ const WZ = {
     fim: ()=>finishSetup('run'), rotuloFim: 'Criar meu plano'
   }
 };
-const WZ_TOTAL = 10;                 // primeiro acesso: 4 do questionário + escolha do módulo + 5 do plano
+const WZ_TOTAL = 12;                 // primeiro acesso: 6 do questionário (36.55: saúde e termo) + escolha do módulo + 5 do plano
 const wzIdx = { 'scr-quiz':0, 'scr-setup-lift':0, 'scr-setup-run':0 };
 const QUIZ_EL = { nick:'q-nick', sex:'q-sex', birth:'q-birth', height:'q-height', weight:'q-weight', goal:'q-goal' };
 const QUIZ_GOAL_LBL = { emagrecer:'Emagrecer', massa:'Ganhar massa', forca:'Ganhar força', condicionamento:'Condicionamento', tonificar:'Tonificar', saude:'Saúde geral' };
@@ -10067,8 +10069,8 @@ const GOAL_CALI_DO_QUIZ = { emagrecer:'condicionamento', massa:'hipertrofia', fo
 
 function wzNumero(id, i){
   if(id === 'scr-quiz') return { n:i+1, total:WZ_TOTAL };
-  if(id === 'scr-pick') return { n:5, total:WZ_TOTAL };
-  return cadastroPronto() ? { n:i+1, total:WZ[id].passos.length } : { n:6+i, total:WZ_TOTAL };
+  if(id === 'scr-pick') return { n:7, total:WZ_TOTAL };
+  return cadastroPronto() ? { n:i+1, total:WZ[id].passos.length } : { n:8+i, total:WZ_TOTAL };
 }
 function wzProgressoHtml(){
   return `<div class="wz-prog" role="progressbar" aria-valuemin="1"><div class="wz-prog-l"><span class="wz-n"></span></div><div class="wz-bar"><i></i></div></div>`;
@@ -10147,7 +10149,7 @@ function wzErroPasso(id, i){
   if(id === 'scr-quiz' && P.campos){
     for(const c of P.campos){ const m = quizErro(c); if(m) return { msg:m, el:$(QUIZ_EL[c]) }; }
   }
-  if(P.valida){ const m = P.valida(); if(m) return { msg:m, el:wzCampoDias(id) }; }
+  if(P.valida){ const m = P.valida(); if(m) return { msg:m, el: P.campo === 'saude' || P.campo === 'termo' ? $('q-' + P.campo) : wzCampoDias(id) }; }
   return null;
 }
 function wzErro(id, msg, el){
@@ -31222,6 +31224,7 @@ mtGancho('openModal', { depois(k){
     if(k !== 'delete-account') return;
     const n = document.querySelector('#modal-inner .note.note-danger'); if(!n || n.querySelector('#ex-o-que-sai')) return;
     n.innerHTML = `⚠️ <b>Isso não pode ser desfeito.</b> Serão apagados para sempre:${MT_EX_O_QUE_SAI}
+      Fica só o registro do termo de ciência (e-mail, data, hora e texto aceito), para comprovar o aceite.<br><br>
       Se quiser guardar seus registros, <b>faça um backup agora</b> (para trazê-lo a uma conta nova, será preciso pedir a liberação ao suporte).
       <br><br>Depois, dá para criar uma conta nova com o mesmo e-mail — mas do zero, sem nada do histórico.`;
     const b = [...document.querySelectorAll('#modal-inner button')].find(x=>/Excluir minha conta definitivamente/.test(x.textContent));
@@ -31233,6 +31236,7 @@ function mtExPasso1(){
     <h2>Excluir sua conta</h2>
     <p class="ex-sub">Ao excluir, apagamos <b>para sempre</b>:</p>
     ${MT_EX_O_QUE_SAI.replace('ex-lista-m','ex-lista').replace('id="ex-o-que-sai"','')}
+    <p class="ex-sub">Fica só o registro do termo de ciência (e-mail, data, hora e texto aceito), para comprovar o aceite.</p>
     <p class="ex-alerta">⚠️ Isso não pode ser desfeito. Se quiser guardar seus registros, baixe uma cópia antes. Para trazer essa cópia para uma conta nova, será preciso pedir a liberação ao suporte.</p>
     <button class="btn btn-ghost btn-block" onclick="mtExBackup()">💾 Baixar uma cópia dos meus dados</button>
     <button class="btn btn-perigo btn-block" id="ex-continua" onclick="mtExPesquisa()">Continuar</button>
@@ -31283,7 +31287,7 @@ function mtExConfirma(){
   const prov = _exProvedor(u);
   _exTela(`<div class="ex-ico">⚠️</div>
     <h2>Última confirmação</h2>
-    <p class="ex-sub">A conta <b>${mtEsc(u.email || '')}</b> e todos os dados dela serão apagados agora. Depois não há como recuperar.</p>
+    <p class="ex-sub">A conta <b>${mtEsc(u.email || '')}</b> e os dados dela serão apagados agora. Só o registro do termo de ciência é mantido. Depois não há como recuperar.</p>
     ${prov === 'senha' ? `<div class="field"><label>Digite sua senha para confirmar que é você</label><input class="input" type="password" id="ex-senha" autocomplete="current-password"></div>`
       : prov === 'google' ? `<p class="ex-sub">Por segurança, o Google vai pedir para você confirmar que é você.</p>` : ''}
     <div class="field"><label>Para confirmar, digite <b>EXCLUIR</b></label><input class="input" id="ex-palavra" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
@@ -57356,14 +57360,24 @@ if(typeof window !== 'undefined') (function(){
     const box = $id('pf-social'); if(!box) return;
     try{ const bt = $id('pf-bt-com'); if(bt) bt.remove(); }catch(e){}
     if(typeof socCarregar !== 'function'){ box.innerHTML = ''; return; }
-    const pr = await socCarregar(forcar);
-    if(MTC.desativado || !pr){
-      box.innerHTML = `<button type="button" class="pf-convite" onclick="socAbrir('feed')">${svg('gente')}<span><b>Comunidade</b><small>${MTC.desativado ? 'ainda não ativada no servidor' : 'siga família e amigos · você escolhe o que compartilhar'}</small></span>${svg('seta')}</button>
+    // 36.55: o bloco aparece na hora com o que se sabia da última vez (só contagens e o próprio @, neste aparelho) e é conferido em seguida.
+    // Antes ele entrava depois da resposta do servidor e empurrava o resto do Perfil: a tela pulava na primeira visita
+    const uid = typeof socUid === 'function' ? socUid() : '', ch = 'mt_pfcom_' + uid;
+    if(!box.childElementCount && uid){ let g = null; try{ g = JSON.parse(localStorage.getItem(ch)); }catch(e){} desenha(box, g && g.pr, g && g.L, !!(g && g.off)); }
+    const pr = await socCarregar(forcar); let L = null;
+    if(!MTC.desativado && pr){ L = MTC._listas; try{ L = await socListas(forcar); }catch(e){} }
+    const n = x => ((x || []).length);
+    try{ if(uid) localStorage.setItem(ch, JSON.stringify({ off: !!MTC.desativado, pr: pr ? { usuario: pr.usuario, privado: !!pr.privado } : null, L: L ? { meus: L.meus, seguidores: n(L.seguidores), seguindo: n(L.seguindo), pend: n(L.pend) } : null })); }catch(e){}
+    desenha(box, pr, L, MTC.desativado);
+  }
+  function desenha(box, pr, L, off){
+    const n = x => Array.isArray(x) ? x : { length: +x || 0 };
+    if(off || !pr){
+      box.innerHTML = `<button type="button" class="pf-convite" onclick="socAbrir('feed')">${svg('gente')}<span><b>Comunidade</b><small>${off ? 'ainda não ativada no servidor' : 'siga família e amigos · você escolhe o que compartilhar'}</small></span>${svg('seta')}</button>
         <div class="pf-bts pf-bts-1"><button type="button" class="btn btn-ghost" onclick="openModal('edit-profile')">Editar perfil</button></div>`;
       return;
     }
-    let L = MTC._listas; try{ L = await socListas(forcar); }catch(e){}
-    L = L || { meus:0, seguidores:[], seguindo:[], pend:[] };
+    L = L || {}; L = { meus: +L.meus || 0, seguidores: n(L.seguidores), seguindo: n(L.seguindo), pend: n(L.pend) };
     const num = (n, l, fn, aria) => `<button type="button" class="pf-num" onclick="${fn}" aria-label="${esc(aria)}"><b>${n}</b><small>${l}</small></button>`;
     const pend = (L.pend || []).length;
     box.innerHTML = `<div class="pf366-com">
@@ -64449,4 +64463,265 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   document.addEventListener('securitypolicyviolation', e => { let h = String(e.blockedURI || ''); try{ h = new URL(h).host || h; }catch(x){} if(/^(chrome|moz|safari)[\w-]*-extension|^about/.test(h)) return; window.mtFalha('app', 'bloqueio', (e.effectiveDirective || '') + ' ' + h); });
   const s = document.createElement('style'); s.textContent = `#mt49-aviso{order:10!important;display:flex;flex-direction:column;gap:6px;padding:14px 16px;margin:0 0 12px;border-left:4px solid var(--warn,#e0a020)}#mt49-aviso b{color:var(--text-strong);font-size:15px}#mt49-aviso span{font-size:13.5px;line-height:1.45;color:var(--text-dim)}#mt49-aviso .btn{align-self:flex-start;min-height:44px}
 .mt49-nota{margin-top:10px;font-size:13.5px;line-height:1.45}.mt49-falhas{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:4px 14px}.mt49-falhas summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:14px;color:var(--text)}.mt49-falhas div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:13px;color:var(--text)}.mt49-falhas b{font-weight:500;color:var(--text-dim);white-space:nowrap}.mt49-falhas small{display:block;padding:8px 0 4px;color:var(--text-dim)}.mt49-falhas p{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}.mt49-falhas .btn{flex:1 1 130px;min-height:44px}`; document.head.appendChild(s);
+})();
+// =====================================================================
+// RC 36.55 — SAÚDE E TRANSPARÊNCIA
+// 1) Perguntas de saúde antes do primeiro plano (e um cartão para quem já usa o app).
+//    Não é o PAR-Q oficial nem uma avaliação: só separa quem deve falar com um médico antes.
+//    O que a pessoa marca NÃO é salvo. Fica só o resultado: 'ok', 'cautela' ou 'parar', e se ela já foi liberada por um médico.
+// 2) "Como montamos seu treino": regras, limites e o aviso de que ainda não há revisão profissional.
+// 3) Sem liberação, o plano sai com o volume de iniciante ('cautela') ou não é montado ('parar').
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $i = id => document.getElementById(id), DIA = 864e5;
+  // [chave, texto, grave]
+  const P = [
+    ['peito',   'Sinto dor ou aperto no peito, parado ou fazendo esforço', 1],
+    ['tontura', 'Tive desmaio ou tontura forte nos últimos 12 meses', 1],
+    ['coracao', 'Tenho problema de coração', 1],
+    ['medico',  'Um médico já disse para eu só me exercitar com acompanhamento', 1],
+    ['pressao', 'Tenho pressão alta, diabetes ou outra doença crônica', 0],
+    ['osso',    'Tenho problema de coluna, osso ou articulação que o exercício pode piorar', 0],
+    ['gestante','Estou grávida ou tive bebê há menos de 6 meses', 0]
+  ];
+  const guardado = () => { try{ return (state.ui && state.ui.mtSaude) || null; }catch(e){ return null; } };
+  const nivelDe = L => L.some(k => (P.find(p => p[0] === k) || [])[2]) ? 'parar' : L.length ? 'cautela' : 'ok';
+  // sem autorização no termo, a resposta vale só enquanto o app está aberto (mem) e não é gravada
+  let mem = null; const quem = () => { try{ return (fbUser && fbUser.uid) || ''; }catch(e){ return ''; } }, atual = () => guardado() || (mem && mem.de === quem() ? mem.s : null);
+  const situacao = () => { const s = atual(); return !s ? null : s.nivel === 'ok' || s.lib ? 'ok' : s.nivel; };
+
+  // ---------- o formulário (o mesmo no cadastro e na janela) ----------
+  const html = homem => `<div class="sd-lista" role="group" aria-label="Situações de saúde">${P.filter(p => !(homem && p[0] === 'gestante')).map(p => `<label class="sd-op"><input type="checkbox" value="${p[0]}" onchange="mtSaudeMuda(this)"><span>${p[1]}</span></label>`).join('')}
+    <label class="sd-op sd-nada"><input type="checkbox" value="nada" onchange="mtSaudeMuda(this)"><span><b>Nenhuma dessas situações</b></span></label></div>
+    <div class="sd-resp" aria-live="polite"></div>
+    <p class="sd-priv">As situações que você marca não são salvas. O resultado (se você precisa ou não falar com um médico) só é guardado se você autorizar no termo de ciência.</p>`;
+  const raiz = el => el.closest('.sd-form');
+  const marcadas = r => [...r.querySelectorAll('.sd-lista input:checked')].map(x => x.value);
+  window.mtSaudeMuda = function(el){
+    const r = raiz(el), L = [...r.querySelectorAll('.sd-lista input')];
+    if(el.checked) L.forEach(x => { if(x !== el && (el.value === 'nada') !== (x.value === 'nada')) x.checked = false; });
+    const M = marcadas(r).filter(k => k !== 'nada'), n = nivelDe(M), box = r.querySelector('.sd-resp'), ant = (r.querySelector('.sd-resp input:checked') || {}).value;
+    box.innerHTML = n === 'ok' ? '' : `<div class="sd-aviso"><b>Fale com um médico antes de começar.</b> ${n === 'parar' ? 'Com essa resposta, o app só monta o plano depois da liberação.' : 'Até a liberação, o app monta um plano leve, com o volume de iniciante.'}${M.includes('peito') || M.includes('tontura') ? ' Se estiver sentindo isso agora, não treine: ligue 192 (SAMU).' : ''}</div>
+      <div class="sd-lib" role="radiogroup" aria-label="Você já falou com um médico?"><label class="sd-op"><input type="radio" name="sd-lib-${r.id}" value="sim"><span>Já falei com um médico e estou liberado(a) para treinar</span></label><label class="sd-op"><input type="radio" name="sd-lib-${r.id}" value="nao"><span>Ainda não falei</span></label></div>`;
+    if(ant){ const x = box.querySelector(`input[value="${ant}"]`); if(x) x.checked = true; }
+    r.dataset.mexeu = '1';
+  };
+  const le = r => { const T = marcadas(r), M = T.filter(k => k !== 'nada'), lib = (r.querySelector('.sd-resp input:checked') || {}).value; return { respondeu: T.length > 0, nivel: nivelDe(M), lib }; };
+  function erro(r){
+    const x = le(r); if(!x.respondeu) return atual() && !r.dataset.mexeu ? '' : 'Marque as situações que você tem ou "Nenhuma dessas situações"';
+    if(x.nivel !== 'ok' && !x.lib) return 'Diga se você já falou com um médico';
+    return '';
+  }
+  function guarda(r){ const x = le(r); if(!x.respondeu) return; const s = { v:1, em: Date.now(), nivel: x.nivel, lib: x.nivel !== 'ok' && x.lib === 'sim' }; state.ui = state.ui || {};
+    if(window.mtTermoSaude && mtTermoSaude() === true){ state.ui.mtSaude = s; mem = null; } else { delete state.ui.mtSaude; mem = { de: quem(), s }; } }
+
+  // ---------- cadastro ----------
+  const cad = $i('q-saude'); if(cad){ cad.classList.add('sd-form'); cad.innerHTML = html(); }
+  window.mtSaudeErroCadastro = function(){
+    const r = $i('q-saude'); if(!r) return ''; const e = erro(r); if(e) return e;
+    const x = le(r); if(x.nivel === 'parar' && x.lib !== 'sim') return 'Por segurança, o plano só é montado depois da liberação médica. Quando tiver, volte aqui e marque "Já falei com um médico".';
+    return '';
+  };
+  if(typeof mtGancho === 'function') try{ mtGancho('saveQuiz', { antes(){ try{ if(window.mtTermoGuardaCadastro) mtTermoGuardaCadastro(); if(cad && !mtSaudeErroCadastro()) guarda(cad); }catch(e){} } }); }catch(e){}
+
+  // ---------- janela (quem já usa o app, e Configurações) ----------
+  window.mtSaudeAbrir = function(){
+    const s = atual(), t = situacao();
+    $i('modal-inner').innerHTML = `<h3>Sua saúde</h3><p class="sd-intro">Marque o que vale para você hoje. Isso não é uma avaliação médica: serve para o app saber quando ir com calma.</p>
+      ${s ? `<p class="sd-atual">Resposta de ${new Date(s.em).toLocaleDateString('pt-BR')}: ${s.nivel === 'ok' ? 'nenhuma situação informada.' : s.lib ? 'liberado(a) por um médico.' : t === 'parar' ? 'falar com um médico antes de treinar.' : 'plano leve até falar com um médico.'}</p>` : ''}
+      <div class="sd-form" id="sd-jan">${html(((state.user || {}).profile || {}).sex === 'm')}</div><div class="sd-erro" role="alert"></div>
+      <button type="button" class="btn btn-primary btn-block" onclick="mtSaudeSalvar()">Salvar</button><button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mtComoMontamos()">Como montamos seu treino</button>`;
+    $i('modal-back').classList.add('on');
+  };
+  window.mtSaudeSalvar = function(){
+    const r = $i('sd-jan'); if(!r) return; let e = erro(r); if(!le(r).respondeu) e = e || 'Marque as situações que você tem ou "Nenhuma dessas situações"';
+    if(e){ document.querySelector('#modal-inner .sd-erro').textContent = e; return; }
+    guarda(r); try{ saveData(); }catch(x){} const t = situacao(); closeModal();
+    try{ toast(!guardado() ? 'Resposta usada só agora, sem salvar. Pode montar o plano.'.replace(t === 'parar' ? / Pode montar o plano\./ : /$^/, ' Fale com um médico antes de treinar.') : t === 'ok' ? 'Resposta salva.' : t === 'parar' ? 'Resposta salva. Fale com um médico antes de treinar.' : 'Resposta salva. Os próximos planos saem leves até você ser liberado(a).'); }catch(x){}
+    try{ renderHome(); }catch(x){}
+  };
+  window.mtSaudeDepois = function(){ state.ui = state.ui || {}; state.ui.mtSaudeDepois = Date.now(); try{ saveData(); }catch(e){} cartao(); };
+  function cartao(){
+    const ref = $i('card-missed'); if(!ref) return; let c = $i('mt-saude-card');
+    const s = atual(), t = situacao(), termo = !window.mtTermoAceito || mtTermoAceito(), temPlano = Object.values((state && state.modules) || {}).some(m => m && m.plan), adiou = state.ui && Date.now() - (state.ui.mtSaudeDepois || 0) < 7*DIA;
+    const tipo = !temPlano ? '' : !termo ? 'termo' : t === 'parar' ? 'parar' : !s && !adiou && mtTermoSaude() === true ? 'perguntar' : '';
+    if(!tipo){ if(c) c.remove(); return; }
+    if(!c){ c = document.createElement('div'); c.id = 'mt-saude-card'; c.className = 'card'; ref.before(c); }
+    if(c.dataset.t === tipo) return; c.dataset.t = tipo;
+    c.innerHTML = tipo === 'termo' ? '<b>Leia e aceite o termo de ciência</b><p>É curto e explica o que o app faz e o que ele não faz. Seu plano e seu histórico não mudam.</p><div class="sd-bts"><button type="button" class="btn btn-primary" onclick="mtTermoAbrir()">Ler o termo</button></div>'
+      : tipo === 'parar' ? '<b>Fale com um médico antes de treinar</b><p>Você informou uma situação que pede liberação médica. Seus registros continuam aqui.</p><div class="sd-bts"><button type="button" class="btn btn-primary" onclick="mtSaudeAbrir()">Atualizar resposta</button></div>'
+      : '<b>Uma pergunta sobre a sua saúde</b><p>Leva menos de um minuto e ajuda o app a saber quando ir com calma.</p><div class="sd-bts"><button type="button" class="btn btn-primary" onclick="mtSaudeAbrir()">Responder</button><button type="button" class="btn btn-ghost" onclick="mtSaudeDepois()">Depois</button></div>';
+  }
+  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ try{ cartao(); }catch(e){} } }); }catch(e){}
+
+  // ---------- o plano ----------
+  const _g = window.generatePlan;
+  if(typeof _g === 'function') window.generatePlan = function(module, setup){
+    const t = situacao(); if(!setup || t === 'ok' || t === null) return _g.apply(this, arguments);
+    const s = Object.assign({}, setup, { level:'iniciante' }); if(s.caliNivelDecl) s.caliNivelDecl = 1;
+    const p = _g.call(this, module, s); ['leveV'].forEach(k => { if(s[k] !== undefined) setup[k] = s[k]; }); return p;
+  };
+  // pedir um plano novo (pelo cadastro, pela IA ou pelo Perfil) sem a liberação: explica e não monta
+  const barra = () => {
+    // não autorizou guardar: a pergunta volta antes de cada plano novo
+    if(!atual() && window.mtTermoAceito && mtTermoAceito() && mtTermoSaude() === false){ try{ mtSaudeAbrir(); toast('Responda antes de montar o plano. A resposta não será salva.'); }catch(e){} return true; }
+    if(situacao() !== 'parar') return false; try{ mtSaudeAbrir(); toast('Fale com um médico antes: o plano novo só sai depois da liberação.'); }catch(e){} return true; };
+  const _f = window.finishSetup; if(typeof _f === 'function') window.finishSetup = function(){ if(barra()) return; return _f.apply(this, arguments); };
+  const _a = window.mt369Aplicar; if(typeof _a === 'function') window.mt369Aplicar = function(p){ if(p && p.tipo === 'plano_semanal' && barra()) return Promise.resolve({ ok:false, porque: situacao() === 'parar' ? 'Fale com um médico antes: o plano novo só sai depois da liberação.' : 'Responda às perguntas de saúde e confirme de novo.' }); return _a.apply(this, arguments); };
+
+  // ---------- como montamos seu treino ----------
+  window.mtComoMontamos = function(){
+    $i('modal-inner').innerHTML = `<h3>Como montamos seu treino</h3><div class="cm">
+      <div class="sd-aviso"><b>Ainda sem revisão profissional.</b> Os treinos são montados por regras do próprio app. Nenhum profissional de educação física revisou essas regras até agora. O MetaTreino é uma ferramenta de apoio e não substitui médico nem personal.</div>
+      <h4>O que o app leva em conta</h4><p>Seu objetivo, nível, dias, tempo, equipamentos, as dores que você informa e o que você registra em cada treino.</p>
+      <h4>As regras de hoje</h4><ul>
+        <li><b>Iniciante:</b> menos exercícios por treino e 3 séries em cada um.</li>
+        <li><b>Repetições:</b> variam com o objetivo. Para ganhar massa, costumam ficar entre 8 e 15.</li>
+        <li><b>Carga:</b> você escolhe a primeira. O app sugere subir quando você completa as repetições.</li>
+        <li><b>Corrida:</b> quem está começando alterna caminhada e corrida.</li>
+        <li><b>Dor:</b> ao informar onde dói, os exercícios dessa região são trocados ou evitados.</li>
+        <li><b>Pausa:</b> depois de 7 dias parado, a volta é com carga menor.</li></ul>
+      <h4>O que o app não faz</h4><ul><li>Não vê a sua execução nem corrige a sua postura.</li><li>Não avalia a sua saúde nem trata lesão.</li><li>Os vídeos mostram o movimento. Eles não validam o plano.</li><li>A IA, se você ligar, também não é um profissional.</li></ul>
+      <h4>Quando parar</h4><p>Dor forte, dor no peito, tontura ou falta de ar fora do normal: pare e procure atendimento. Em emergência, ligue <b>192 (SAMU)</b>.</p>
+      <h4>Para saber mais</h4><p><a href="https://acsm.org/resistance-training-guidelines-update-2026/" target="_blank" rel="noopener">Recomendações de musculação para adultos saudáveis, da ACSM (2026, em inglês)</a>. Ainda não comparamos cada regra do app com elas.</p></div>
+      <button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal()">Entendi</button>`;
+    $i('modal-back').classList.add('on');
+  };
+  // Configurações › Treino e plano
+  function linha(){ const S = $i('cfg-s-treino'); if(!S || $i('cfg-saude-row')) return; (S.querySelector('.cfg-lista') || S).insertAdjacentHTML('beforeend', '<div class="list-row" id="cfg-saude-row" onclick="mtSaudeAbrir()"><span>🩺</span> <span>Sua saúde</span><span class="cfg-val">›</span></div><div class="list-row" id="cfg-como-row" onclick="mtComoMontamos()"><span>📋</span> <span>Como montamos seu treino</span><span class="cfg-val">›</span></div>'); }
+  if(typeof mtGancho === 'function') ['cfgIr', 'renderProfile'].forEach(f => { try{ mtGancho(f, { depois(){ try{ linha(); }catch(e){} } }); }catch(e){} });
+
+  const st = document.createElement('style'); st.id = 'rc3655'; st.textContent = `
+.apoio{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;border:1.5px solid var(--accent);background:var(--surface);color:var(--text);font-size:14px;line-height:1.45;text-align:left}
+.apoio svg{flex:0 0 22px;width:22px;height:22px;color:var(--accent-2);margin-top:1px}.apoio b{font-weight:700}.apoio a{display:inline-block;color:var(--accent-2);font-weight:650;padding:4px 0}
+#scr-auth .apoio{margin:0 0 14px}#scr-quiz .apoio{margin:0 0 16px}
+.sd-lista,.sd-lib{display:flex;flex-direction:column;gap:8px}.sd-op{display:flex!important;gap:12px;align-items:center;min-height:52px;padding:10px 14px;margin:0!important;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text)!important;font-size:15px!important;font-weight:450!important;line-height:1.35;letter-spacing:0!important;text-transform:none!important;cursor:pointer}
+.sd-op input{flex:0 0 22px;width:22px;height:22px;margin:0;accent-color:var(--accent)}.sd-op:has(input:checked){border-color:var(--accent)}
+#scr-quiz:has(#q-sex .opt[data-val="m"].on) .sd-op:has(input[value="gestante"]){display:none!important}
+.sd-aviso{margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid var(--line-warn);background:var(--tint-warn);color:var(--text);font-size:14px;line-height:1.5}
+.sd-priv,.sd-atual{font-size:13px;line-height:1.45;color:var(--text-dim);margin:10px 0}.sd-intro{font-size:14px;line-height:1.5;color:var(--text-dim);margin:0 0 12px}.sd-erro{color:var(--danger-soft);font-size:14px;margin:0 0 10px}.sd-erro:empty{display:none}
+#scr-home .wrap > #mt-saude-card{order:11!important}#mt-saude-card p{margin:4px 0 12px;font-size:14px;line-height:1.45;color:var(--text-dim)}.sd-bts{display:flex;gap:8px;flex-wrap:wrap}.sd-bts .btn{flex:1 1 9em}
+.cm h4{margin:16px 0 4px;font-size:15px}.cm p,.cm li{font-size:14px;line-height:1.5;color:var(--text-dim)}.cm p{margin:0}.cm ul{margin:0;padding-left:18px}.cm li{margin:4px 0}.cm b{color:var(--text)}.cm a{color:var(--accent-2)}`;
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.55 — TERMO DE CIÊNCIA (aceite eletrônico)
+// Fica em aceites/{uid}_{versão}_{momento}: conta, e-mail, versão, texto aceito e horário do SERVIDOR. Pelas regras, ninguém altera
+// um registro; mudar a autorização cria outro. Enquanto a nuvem não confirma, fica pendente no aparelho e é enviado de novo.
+// A autorização para guardar o resultado das perguntas de saúde é separada e opcional.
+// Mudou o texto? Suba V: todos veem o termo de novo, e os aceites antigos continuam guardados com o texto antigo.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const V = 1, $i = id => document.getElementById(id);
+  const ITENS = [
+    'O MetaTreino é uma ferramenta de apoio. Os treinos são montados por regras do app e ainda não foram revisados por um profissional de educação física.',
+    'O app não substitui médico nem profissional de educação física, não vê a minha execução e não avalia a minha saúde.',
+    'Vou informar meus dados com sinceridade e procurar um médico antes de começar se eu tiver doença, lesão ou dor, ou se estiver grávida.',
+    'Vou parar e procurar atendimento se sentir dor forte, dor no peito, tontura ou falta de ar fora do normal.',
+    'Tenho 18 anos ou mais, ou um responsável leu este termo comigo e concorda.',
+    'O MetaTreino guarda este aceite com meu e-mail, a data e a hora. Ele pode ser mantido depois que eu excluir a conta, para comprovar que fui avisado.',
+    'Este termo não retira nenhum direito que a lei me garante.'
+  ];
+  const SAUDE = 'Autorizo o MetaTreino a guardar o resultado das perguntas de saúde, só para ajustar meu treino. Posso retirar essa autorização quando quiser.';
+  const TEXTO = 'TERMO DE CIÊNCIA - METATREINO (versão ' + V + ')\n' + ITENS.map((t, i) => (i + 1) + '. ' + t).join('\n') + '\n\nAutorização separada e opcional: ' + SAUDE;
+  const dado = () => { try{ return (state.ui && state.ui.mtTermo) || null; }catch(e){ return null; } };
+  const aceito = () => { const d = dado(); return !!d && d.v >= V; };
+  window.mtTermoAceito = aceito;
+  window.mtTermoSaude = () => { const d = dado(); return d ? d.saude === true : null; };   // null = ainda não respondeu ao termo
+  const dh = t => new Date(t).toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' });
+
+  // ---------- formulário ----------
+  const lista = () => `<ol class="tc-itens">${ITENS.map(t => `<li>${t}</li>`).join('')}</ol>`;
+  const html = () => `${lista()}<div class="sd-lista"><label class="sd-op"><input type="checkbox" value="ciente"><span><b>Li e estou ciente.</b></span></label>
+    <label class="sd-op"><input type="checkbox" value="saude"><span>${SAUDE} <small>(opcional)</small></span></label></div>
+    <p class="sd-priv">Sem a segunda autorização, você usa o app normalmente. Ele só volta a fazer as perguntas de saúde quando for montar outro plano.</p>`;
+  const marcou = (r, v) => { const e = r && r.querySelector(`input[value="${v}"]`); return !!(e && e.checked); };
+  const cad = $i('q-termo'); if(cad){ cad.classList.add('sd-form'); cad.innerHTML = html(); }
+  window.mtTermoErroCadastro = () => aceito() || marcou(cad, 'ciente') ? '' : 'Para continuar, leia o termo e marque "Li e estou ciente"';
+  window.mtTermoGuardaCadastro = () => { if(cad && marcou(cad, 'ciente')) grava('aceite', marcou(cad, 'saude')); };
+
+  // ---------- gravação ----------
+  function grava(tipo, saude){
+    state.ui = state.ui || {}; state.ui.mtTermo = { v:V, em: Date.now(), saude: !!saude, tipo, nuvem:false };
+    if(!saude) delete state.ui.mtSaude;
+    try{ saveData(); }catch(e){} envia();
+  }
+  let indo = false, tentou = 0;
+  async function envia(){
+    const d = dado(); if(!d || d.nuvem || indo || typeof db === 'undefined' || typeof fbUser === 'undefined' || !fbUser || !fbUser.email || navigator.onLine === false) return;
+    indo = true; tentou = Date.now();
+    try{
+      const ref = db.collection('aceites').doc(fbUser.uid + '_' + d.v + '_' + d.em);
+      try{ await ref.set({ uid: fbUser.uid, email: String(fbUser.email).toLowerCase(), termo: d.v, texto: TEXTO, tipo: d.tipo, saude: d.saude, em: firebase.firestore.FieldValue.serverTimestamp(), app: typeof APP_VERSION === 'string' ? APP_VERSION : '' }); }
+      catch(e){ const x = await ref.get(); if(!x.exists) throw e; }   // já tinha chegado e só a resposta se perdeu
+      const n = dado(); if(n && n.em === d.em){ n.nuvem = true; try{ saveData(); }catch(e){} }
+    }catch(e){ console.log('termo: fica pendente —', (e && e.code) || e); }
+    indo = false; const n = dado(); if(n && n.em !== d.em) envia();
+  }
+  window.mtTermoEnvia = envia;
+  addEventListener('online', () => setTimeout(envia, 1500));
+  if(typeof mtGancho === 'function') try{ mtGancho('renderHome', { depois(){ if(Date.now() - tentou > 60000) setTimeout(envia, 1200); } }); }catch(e){}
+
+  // ---------- janela: aceitar ou consultar ----------
+  window.mtTermoAbrir = function(){
+    const d = dado(), ok = aceito();
+    $i('modal-inner').innerHTML = `<h3>Termo de ciência</h3>${ok ? `<div class="tc-ok"><b>Aceito em ${dh(d.tipo === 'aceite' ? d.em : (d.aceiteEm || d.em))}</b><span>${d.nuvem ? 'Guardado na sua conta.' : 'Guardado neste aparelho. Vai para a sua conta quando houver conexão.'}</span></div>${lista()}
+        <label class="sd-op"><input type="checkbox" id="tc-saude" ${d.saude ? 'checked' : ''} onchange="mtTermoMudaSaude(this.checked)"><span>${SAUDE}</span></label>
+        <button type="button" class="btn btn-ghost btn-block" style="margin-top:14px" onclick="mtTermoPdf()">Baixar em PDF</button><button type="button" class="btn btn-primary btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`
+      : `<div class="sd-form" id="tc-jan">${html()}</div><div class="sd-erro" role="alert"></div><button type="button" class="btn btn-primary btn-block" onclick="mtTermoConfirma()">Confirmar</button>`}`;
+    $i('modal-back').classList.add('on');
+  };
+  window.mtTermoConfirma = function(){
+    const r = $i('tc-jan'); if(!r) return; if(!marcou(r, 'ciente')){ document.querySelector('#modal-inner .sd-erro').textContent = 'Leia o termo e marque "Li e estou ciente"'; return; }
+    const s = marcou(r, 'saude'); grava('aceite', s); try{ renderHome(); }catch(e){}
+    if(s && !(state.ui && state.ui.mtSaude)) mtSaudeAbrir(); else { closeModal(); try{ toast('Termo aceito. Você pode ver e baixar em Configurações › Ajuda e sobre.'); }catch(e){} }
+  };
+  window.mtTermoMudaSaude = function(v){
+    const d = dado(); if(!d) return; const ac = d.tipo === 'aceite' ? d.em : d.aceiteEm; grava(v ? 'autorizou' : 'retirou', v); state.ui.mtTermo.aceiteEm = ac; try{ saveData(); }catch(e){}
+    try{ toast(v ? 'Autorização registrada.' : 'Autorização retirada. O resultado guardado foi apagado.'); renderHome(); }catch(e){}
+  };
+
+  // ---------- PDF (do aluno e do painel) ----------
+  const TIPO = { aceite:'Termo aceito', autorizou:'Autorizou guardar o resultado de saúde', retirou:'Retirou a autorização de saúde' };
+  async function pdf(R, quem){
+    try{ toast('Montando o PDF...'); }catch(e){}
+    try{
+      const [J, arte] = await Promise.all([_carregaJsPDF(), pdfPrepArte('treino')]);
+      const S = pdfDoc(J, arte, { titulo:'Termo de ciência', sub: quem, sub2: 'MetaTreino' });
+      R.forEach(x => { S.secao(TIPO[x.tipo] || x.tipo, dh(x.em), arte.C.p);
+        S.nota('E-mail da conta: ' + x.email + '\nVersão do termo: ' + x.termo + (x.app ? ' · app ' + x.app : '') + '\nHorário: ' + (x.servidor ? 'do servidor' : 'do aparelho, ainda não confirmado na nuvem') + '\nAutorização para guardar o resultado de saúde: ' + (x.saude ? 'sim' : 'não') + (x.id ? '\nRegistro: ' + x.id : ''), { t:9 });
+        String(x.texto || '').split('\n').forEach(l => { if(l.trim()) S.nota(l, { t:9.5, cor: arte.C.ink }); }); });
+      const r = S.fim('metatreino-termo-de-ciencia.pdf', quem); _pdfMostrarB40(r.doc.output('blob'), r.nome, 'Termo');
+    }catch(e){ console.log('termo pdf:', e); try{ toast('Não foi possível gerar o PDF.'); }catch(x){} }
+  }
+  const linhas = q => { const L = []; q.forEach(s => { const x = s.data(); L.push(Object.assign({}, x, { id: s.id, em: x.em && x.em.toMillis ? x.em.toMillis() : +x.em || 0, servidor:true })); }); return L.sort((a, b) => b.em - a.em); };
+  const busca = async email => linhas(await db.collection('aceites').where('email', '==', String(email).toLowerCase()).get());
+  window.mtTermoPdf = async function(){
+    let L = []; try{ L = await busca(fbUser.email); }catch(e){}
+    const d = dado(); if(d && !d.nuvem) L.unshift({ tipo: d.tipo, em: d.em, email: String((fbUser && fbUser.email) || ''), termo: d.v, saude: d.saude, texto: TEXTO });
+    if(!L.length){ try{ toast('Sem conexão para buscar o termo. Tente de novo com internet.'); }catch(e){} return; }
+    return pdf(L, _pdfAluno());
+  };
+  let adm = [];
+  window.mtTermoAdm = async function(email){
+    $i('modal-inner').innerHTML = '<h3>Termo de ciência</h3><p class="sd-intro">Buscando…</p>'; $i('modal-back').classList.add('on');
+    let h = ''; const e0 = typeof mtEsc === 'function' ? mtEsc(email) : '';
+    try{ adm = await busca(email);
+      h = adm.length ? adm.map(x => `<div class="tc-ok"><b>${TIPO[x.tipo] || ''}</b><span>${dh(x.em)} · versão ${+x.termo || ''} · dados de saúde: ${x.saude ? 'autorizou' : 'não autorizou'}</span></div>`).join('') + `<button type="button" class="btn btn-primary btn-block" style="margin-top:12px" onclick="mtTermoAdmPdf()">Baixar em PDF</button>` : '<p class="sd-intro">Esta pessoa ainda não aceitou o termo.</p>';
+    }catch(e){ adm = []; h = `<p class="sd-intro">${e && e.code === 'permission-denied' ? 'As regras novas do Firebase ainda não foram publicadas.' : 'Não foi possível buscar agora. Tente de novo.'}</p>`; }
+    $i('modal-inner').innerHTML = `<h3>Termo de ciência</h3><p class="sd-intro">${e0}</p>${h}`;
+  };
+  window.mtTermoAdmPdf = () => { if(adm.length) pdf(adm, adm[0].email); };
+  if(typeof mtGancho === 'function') try{ mtGancho('openStudent', { depois(email){ try{ const b = $i('stud-content'); if(!b || !mtPrincipal() || $i('adm-termo')) return;
+    const x = document.createElement('button'); x.type = 'button'; x.id = 'adm-termo'; x.className = 'btn btn-ghost btn-block'; x.style.marginTop = '10px'; x.textContent = 'Termo de ciência'; x.onclick = () => mtTermoAdm(email); b.appendChild(x); }catch(e){} } }); }catch(e){}
+
+  // ---------- Configurações › Ajuda e sobre ----------
+  function linha(){ const S = $i('cfg-s-ajuda'); if(!S || $i('cfg-termo-row')) return; (S.querySelector('.cfg-lista') || S).insertAdjacentHTML('beforeend', '<div class="list-row" id="cfg-termo-row" onclick="mtTermoAbrir()"><span>📄</span> <span>Termo de ciência</span><span class="cfg-val">›</span></div>'); }
+  if(typeof mtGancho === 'function') ['cfgIr', 'renderProfile'].forEach(f => { try{ mtGancho(f, { depois(){ try{ linha(); }catch(e){} } }); }catch(e){} });
+
+  const st = document.createElement('style'); st.id = 'rc3655b'; st.textContent = `.tc-itens{margin:0 0 14px;padding-left:22px}.tc-itens li{margin:7px 0;font-size:14.5px;line-height:1.5;color:var(--text)}
+.tc-ok{padding:12px 14px;margin:0 0 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font-size:14px;line-height:1.45}.tc-ok b,.tc-ok span{display:block}.tc-ok span{color:var(--text-dim)}.sd-op small{color:var(--text-dim)}`;
+  document.head.appendChild(st);
 })();
