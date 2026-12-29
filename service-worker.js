@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.60';
+const APP_VERSION = '2027-rc.36.61.2';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -33,7 +33,10 @@ const trocaDesenhos = () => caches.open(IMAGENS).then(c => c.match(DESENHOS).the
 // mesmo que a primeira visita tenha sido a única com conexão. Se falhar, não impede a instalação.
 const FIREBASE = ['app', 'auth', 'firestore'].map(m => `https://www.gstatic.com/firebasejs/10.12.0/firebase-${m}-compat.js`);
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll([...CRITICAL, ...STATIC, './'].map(u => new Request(u, { cache: 'reload' })))
+  // RC 36.61 teste 2: só o essencial é obrigatório, e cada arquivo opcional tem 12 s. Antes, um deles lento segurava a instalação inteira.
+  const fetch = (r) => { const a = new AbortController(), t = setTimeout(() => a.abort(), 12000); return self.fetch(r, { signal: a.signal }).finally(() => clearTimeout(t)); };
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll([...CRITICAL, './'].map(u => new Request(u, { cache: 'reload' })))
+    .then(() => Promise.all(STATIC.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (guardavel(r)) return c.put(u, r); }).catch(() => {}))))
     .then(() => Promise.all(FIREBASE.map(u => fetch(new Request(u, { mode: 'no-cors' })).then(r => c.put(u, r)).catch(() => {}))))
     .then(() => Promise.all(OPCIONAIS.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (guardavel(r)) return c.put(u, r); }).catch(() => {}))))));
 });

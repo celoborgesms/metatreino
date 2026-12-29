@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.60 =====
-const APP_VERSION = '2027-rc.36.60';
+// ===== MetaTreino 2027 RC 36.61 teste 2 =====
+const APP_VERSION = '2027-rc.36.61.2';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -10615,13 +10615,13 @@ function dismissInstall(){
 const THEME_KEY = 'metatreino_theme';
 const THEMES = {
   amoled:   {nome:'AMOLED',   sub:'Preto total · economiza bateria', bar:'#000000', prev:{bg:'#000000', a:'#a3d46a', b:'#86c6d6', c:'#1a1a1a'}},
-  zepp:     {nome:'Premium',  sub:'Preto e laranja · estilo relógio', bar:'#000000', prev:{bg:'#000000', a:'#ff6a2b', b:'#2fd4b5', c:'#212124'}},
+  zepp:     {nome:'Premium',  sub:'Preto e laranja · estilo relógio', bar:'#0a1420', prev:{bg:'#000000', a:'#ff6a2b', b:'#2fd4b5', c:'#212124'}},
   aurora:   {nome:'Aurora',   sub:'Escuro · índigo e coral',  bar:'#070a1a', prev:{bg:'#070a1a', a:'#7c6cff', b:'#ff7a59', c:'#1b2150'}},
   classico: {nome:'Clássico', sub:'Escuro · verde (o de antes)', bar:'#050914', prev:{bg:'#050914', a:'#10b981', b:'#f59e0b', c:'#10223a'}},
   oceano:   {nome:'Oceano',   sub:'Escuro · azul e dourado',  bar:'#04111b', prev:{bg:'#04111b', a:'#06b6d4', b:'#fbbf24', c:'#0b2c3f'}},
   rubi:     {nome:'Vinho',    sub:'Escuro · vinho rosado e champanhe', bar:'#0f0d0f', prev:{bg:'#0f0d0f', a:'#c76b80', b:'#d9b27c', c:'#221d22'}},
   claro:    {nome:'Claro',    sub:'Claro · índigo',            bar:'#f5f6fb', prev:{bg:'#f5f6fb', a:'#5b4bdb', b:'#c2410c', c:'#dfe2f2'}},
-  areia:    {nome:'Areia',    sub:'Claro · areia e verde-petróleo', bar:'#f6f1e8', prev:{bg:'#f6f1e8', a:'#0f766e', b:'#c2410c', c:'#e7dfd0'}}
+  areia:    {nome:'Areia',    sub:'Claro · areia e verde-petróleo', bar:'#5c9fc8', prev:{bg:'#f6f1e8', a:'#0f766e', b:'#c2410c', c:'#e7dfd0'}}
 };
 // temas claros (os ajustes de contraste valem para todos eles)
 const TEMAS_CLAROS = ['claro','areia'];

@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.60 — app-plus.js
+// MetaTreino 2027 RC 36.61 teste 2 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.60' };
+const MTP = { versao: '2027-rc.36.61.2' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -25083,9 +25083,9 @@ function temaSazonal(k){ return TEMAS_SAZONAIS.includes(k); }
 function temaVisivel(k){ return !temaSazonal(k) || temporadaAtual() === k; }
 
 Object.assign(THEMES, {
-  ardosia: { nome:'Ardósia', sub:'Escuro suave · ardósia, pedra e sálvia', bar:'#1c242d', prev:{ bg:'#1c242d', a:'#86a7c8', b:'#9cc5a5', c:'#2f3a46' } },
-  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º a 25/12)', bar:'#0b1712', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true },
-  anonovo: { nome:'Ano Novo', sub:'Temporada · noite, champanhe e prata (26/12 a 6/1)', bar:'#0a0e1c', prev:{ bg:'#0a0e1c', a:'#e3c77e', b:'#b9c4e4', c:'#1c2446' }, sazonal:true }
+  ardosia: { nome:'Ardósia', sub:'Escuro suave · ardósia, pedra e sálvia', bar:'#a8907f', prev:{ bg:'#1c242d', a:'#86a7c8', b:'#9cc5a5', c:'#2f3a46' } },
+  natal:   { nome:'Natal', sub:'Temporada · pinheiro e dourado (1º a 25/12)', bar:'#182441', prev:{ bg:'#0b1712', a:'#d8bd7c', b:'#7fbf98', c:'#1b3527' }, sazonal:true },
+  anonovo: { nome:'Ano Novo', sub:'Temporada · noite, champanhe e prata (26/12 a 6/1)', bar:'#182441', prev:{ bg:'#0a0e1c', a:'#e3c77e', b:'#b9c4e4', c:'#1c2446' }, sazonal:true }
 });
 ['ardosia','natal','anonovo'].forEach(k=>{ if(!TEMAS_GRATIS.includes(k)) TEMAS_GRATIS.push(k); });
 if(typeof TEMAS_NOTURNOS !== 'undefined'){ if(!TEMAS_NOTURNOS.includes('ardosia')) TEMAS_NOTURNOS.push('ardosia'); const sz = temporadaAtual(); if(sz && !TEMAS_NOTURNOS.includes(sz)) TEMAS_NOTURNOS.unshift(sz); }
@@ -36271,13 +36271,23 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     return Notification.permission || 'default';        // 'granted' | 'denied' | 'default'
   }
   function icone(){ try{ return new URL('./icon-512.png', document.baseURI).href; }catch(e){ return 'icon-512.png'; } }
+  // RC 36.61 teste 2: quem entrega a notificação. O service worker principal pode não existir (o app o desliga por 7 dias depois de três
+  // aberturas interrompidas) ou ficar preso na instalação. Antes só se esperava 3 s e a tela culpava a permissão. Agora: principal ativo → ele;
+  // senão, um service worker mínimo, só de avisos, que instala na hora. O principal é religado por trás.
+  window.mtAvisoReg = async function(){
+    if(!('serviceWorker' in navigator)) throw new Error('navegador sem suporte');
+    const S = navigator.serviceWorker; let p = null; try{ p = await S.getRegistration('./'); }catch(e){}
+    if(p && p.active && !/aviso-sw/.test(p.active.scriptURL)) return p;
+    if(!p && window.__mtOk && navigator.onLine !== false){ ls('mt_nosw', null); S.register('./service-worker.js').catch(()=>{}); }
+    const r = await S.register('./aviso-sw.js', { scope:'./avisos/' }); if(r.active) return r;
+    return new Promise((ok, no)=>{ const w = r.installing || r.waiting, t = setTimeout(()=> no(new Error('o serviço de avisos não iniciou')), 10000);
+      const v = ()=>{ if(r.active){ clearTimeout(t); ok(r); } else if(w && w.state === 'redundant'){ clearTimeout(t); no(new Error('o serviço de avisos não instalou')); } };
+      if(w) w.addEventListener('statechange', v); v(); });
+  };
   async function mostrarNotificacao(titulo, opcoes){
     if(permissao() !== 'granted') return false;
     try{
-      const reg = await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise((_, rej)=> setTimeout(()=> rej(new Error('sw-timeout')), 3000))
-      ]);
+      const reg = await window.mtAvisoReg();
       await reg.showNotification(titulo, Object.assign({ icon: icone(), badge: icone().replace('icon-512.png', 'icon-aviso-96.png'),   // RC 36.20: branco e transparente (colorido vira um quadrado cinza no Android)
        
         data: { url: './' } }, opcoes || {}));
@@ -36382,17 +36392,6 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       ? (r.v === '1' ? `Último teste em ${fmtData(r.em)}: você sentiu a vibração.`
          : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. Isso não desliga a vibração — o interruptor acima continua valendo; teste de novo quando quiser.` : '')
       : (r.v === '0' ? 'Havia um teste antigo sem data registrado como "não senti" — ele não bloqueia mais nada. Faça o teste para confirmar como está hoje.' : 'Você ainda não fez o teste de vibração neste aparelho.');
-    const permTxt = {
-      'granted': '<b>Notificações permitidas.</b> O fim do descanso e as novidades da comunidade chegam como notificação do sistema, com o app aberto ou em segundo plano.',
-      'denied': '<b>Notificações bloqueadas</b> para o MetaTreino neste navegador. Para liberar: toque no cadeado ao lado do endereço (ou em Configurações do site) › Notificações › Permitir. Sem isso, o aviso fica no som, na vibração e na tela.',
-      'default': 'Com a sua permissão, o fim do descanso vira <b>notificação do sistema</b> (vibra e aparece na tela de bloqueio) e as novidades da comunidade também. Você pode desligar depois nas configurações do navegador.',
-      'sem-suporte': 'Este navegador não oferece notificações do sistema para o MetaTreino (no iPhone, elas só existem com o app adicionado à Tela de Início, no iOS atualizado). O aviso fica no som, na vibração e na tela.'
-    }[perm];
-    const permBotao = perm === 'default'
-      ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt32PedirPermissao()">Permitir notificações e testar</button>'
-      : perm === 'granted'
-        ? '<button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="mt32TestarNotificacao()">Enviar notificação de teste</button>'
-        : '';
     const testarBotao = est === 'sem-api'
       ? '<button type="button" class="btn btn-ghost btn-block" disabled aria-disabled="true">Testar vibração (indisponível neste navegador)</button>'
       : `<button type="button" class="btn btn-ghost btn-block" onclick="mtTestarVibracao()">${est === 'nao-sentiu' || expirado() ? 'Testar vibração de novo' : 'Testar vibração'}</button>`;
@@ -36401,10 +36400,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       ${testarBotao}
       <p id="mt32-vib-status" class="mt-muted" style="font-size:12px;line-height:1.5;margin:8px 0 0"></p>
       <p class="mt-muted" style="font-size:12px;line-height:1.5;margin:6px 0 0">${esc(ultimo)}</p>
-      <div class="section-lbl" style="margin:14px 0 6px">Notificação do sistema</div>
-      <p class="mt-muted" style="font-size:12px;line-height:1.5;margin:0">${permTxt}</p>
-      ${permBotao}
-      <p class="mt-muted" style="font-size:12px;line-height:1.5;margin:8px 0 0">Limite real: com o app <b>totalmente fechado</b> (removido dos recentes ou celular reiniciado), o navegador pode não entregar o aviso — o MetaTreino não usa servidor de push. Com o app aberto ou em segundo plano, o aviso chega. Se você desligar "Vibrar" acima, a notificação do descanso também desliga.</p>
+      <button type="button" class="btn btn-ghost btn-block mt61-ir" style="margin-top:14px" onclick="mt359ConfigNotificacoes()">Notificações: ${{ granted:'permitidas', denied:'bloqueadas', default:'permitir', 'sem-suporte':'sem suporte' }[perm]} ›</button>
       <details style="margin-top:12px;font-size:12px;line-height:1.55">
         <summary><b>Não vibrou? Confira isto</b></summary>
         <ul style="padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:6px">
@@ -38444,8 +38440,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     const ultimoTxt = d.ultimo
       ? `${fmtQuando(d.ultimo.em)} — navegador ${d.ultimo.ret ? 'aceitou' : 'recusou'}${d.ultimo.sentiu === true ? '; você sentiu' : d.ultimo.sentiu === false ? '; você não sentiu' : ''}`
       : 'ainda não testado nesta versão';
-    return `<div id="mt33-diag">
-      <div class="section-lbl" style="margin:16px 0 6px">Diagnóstico de vibração</div>
+    return `<details id="mt33-diag" style="margin-top:10px;font-size:12px"><summary><b>Diagnóstico de vibração</b></summary>
       ${linha('Vibração no navegador', d.api ? 'disponível' : 'não disponível')}
       ${linha('Interruptor', d.ligado ? 'ligado' : 'desligado')}
       ${linha('Último teste', esc(ultimoTxt))}
@@ -38457,7 +38452,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
         intensidade da vibração acima do mínimo; no <b>Xiaomi</b>, Configurações › Apps › Chrome/MetaTreino › Notificações
         (permitir vibração) e tire o Chrome da economia de bateria agressiva; confira também a <b>economia de bateria</b>
         e a permissão de notificações do site (cadeado ao lado do endereço).</p>
-    </div>`;
+    </details>`;
   }
   function desenhaDiagnostico(){
     try{
@@ -40327,20 +40322,14 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   }
 
   // ---------- envio serializado + diagnóstico honesto ----------
-  let regCache = null, fila = Promise.resolve();
+  let fila = Promise.resolve();
   function enfileira(fn){
     const p = fila.then(fn, fn);
     fila = p.catch(()=>{});
     return p;
   }
   async function registroSW(){
-    if(regCache) return regCache;
-    if(!('serviceWorker' in navigator)) throw new Error('sem service worker');
-    regCache = await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise((_, rej)=> setTimeout(()=> rej(new Error('service worker demorou')), 3000))
-    ]);
-    return regCache;
+    return window.mtAvisoReg();   // RC 36.61: um caminho só, na parte rc32
   }
   function registraEnvio(tipo, ok, erro){
     ls('mt351_notif_ultimo', JSON.stringify({ tipo:tipo, ok:!!ok, em:Date.now(),
@@ -40361,11 +40350,13 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     if(!('serviceWorker' in navigator)) return false;
     return enfileira(async ()=>{
       try{
-        const reg = await registroSW();
-        if(typeof reg.getNotifications !== 'function') return false;
+        // fechar não cria nada: olha só os service workers que já existem (o principal e o de avisos)
         let lista = [];
-        try{ lista = await reg.getNotifications(incluirAgendada ? { tag:tag, includeTriggered:true } : { tag:tag }); }
-        catch(e){ lista = await reg.getNotifications({ tag:tag }); }
+        for(const reg of await navigator.serviceWorker.getRegistrations()){
+          if(typeof reg.getNotifications !== 'function') continue;
+          try{ lista = lista.concat(await reg.getNotifications(incluirAgendada ? { tag:tag, includeTriggered:true } : { tag:tag })); }
+          catch(e){ try{ lista = lista.concat(await reg.getNotifications({ tag:tag })); }catch(x){} }
+        }
         (lista || []).forEach(n=>{ try{ n.close(); }catch(e){} });
         return true;
       }catch(e){ if(tipo) registraEnvio(tipo, false, e); return false; }
@@ -40528,7 +40519,9 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   window.mt32TestarNotificacao = async function(){
     const ok = await enviaFinal({ fimEm:Date.now(), nome:'', teste:true });
     avisa(ok ? 'Notificação de teste enviada — ela vibra do mesmo jeito que o fim do descanso.'
-             : 'Não consegui enviar. Confira a permissão de notificações do MetaTreino.');
+             : permissao() !== 'granted' ? 'As notificações do MetaTreino não estão permitidas neste aparelho.'
+             : 'A permissão está certa, mas o aparelho recusou o aviso. O motivo está logo abaixo do botão.');
+    try{ const r = el('mt359-ult'); if(r) r.innerHTML = window.mt351Ultimo(); }catch(e){}
     try{ if(typeof openSomFim === 'function' && el('mt32-som-extra')) openSomFim(); }catch(e){}
     return ok;
   };
@@ -40548,7 +40541,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     }else if(r === 'denied'){
       avisa('Notificações bloqueadas. O fim do descanso continua avisando pelo som, pela vibração do navegador e pela tela.');
     }
-    try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
+    try{ if(typeof mt359ConfigNotificacoes === 'function') mt359ConfigNotificacoes(); }catch(e){}
     return r;
   };
   window.mt351SetCronometroNotif = function(on){
@@ -40700,6 +40693,11 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       o MetaTreino não usa servidor de push. Com o app aberto ou minimizado, o aviso é pelo caminho da notificação de teste.</p>
     </div>`;
   }
+  // resultado do último envio, em linguagem simples, embaixo do botão de teste
+  window.mt351Ultimo = function(){
+    let u = null; try{ u = JSON.parse(ls('mt351_notif_ultimo') || 'null'); }catch(e){} if(!u || !u.em) return '';
+    return u.ok ? 'Último aviso enviado em ' + esc(fmtQuando(u.em)) + '.' : 'Último envio falhou em ' + esc(fmtQuando(u.em)) + (u.erro ? '. Motivo: ' + esc(u.erro) : '') + '.';
+  };
   function desenhaBloco351(){
     try{
       const extra = el('mt32-som-extra'); if(!extra) return;
@@ -40717,7 +40715,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       });
     }catch(e){ console.log('rc35.1 som:', e); }
   }
-  if(typeof mtGancho === 'function') mtGancho('openSomFim', { depois(){
+  if(false) mtGancho('openSomFim', { depois(){   // RC 36.61: notificações ficam só em Notificações
     mtLogo(desenhaBloco351, 90);   // depois dos blocos RC32/RC33
   }});
 
@@ -51287,7 +51285,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
         hora: new Date().getHours(),
         jaAvisadoDia: +ls('mt359_treino_dia_em') || 0, hoje });
       if(!d.enviar) return false;
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await window.mtAvisoReg();
       // RC 36.11: mesmo nome do app ("Treino A · Superior"), para o aviso e a central falarem do mesmo treino
       const base = String((th.w && (th.w.nomeBase || th.w.name || th.w.title)) || '').replace(/^Treino\s+[A-Z]\s*[—-]\s*/, '').split(' — ')[0];
       const nome = th.mod === 'lift' && th.w && th.w.k ? 'Treino ' + th.w.k + (base ? ' · ' + base : '') : (base || 'Treino de hoje');
@@ -51361,6 +51359,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       <p class="mt359-nota">Sem servidor de push: com o app totalmente fechado, o navegador pode não entregar o aviso.
       Aberto ou minimizado, vale o que está ligado aqui. Prontidão e resumo não viram notificação repetida.</p>
       ${permBotao}
+      <p class="mt359-nota" id="mt359-ult" role="status">${typeof window.mt351Ultimo === 'function' ? window.mt351Ultimo() : ''}</p>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px"
         onclick="closeModal()">Fechar</button></div>`;
     mb.classList.add('on');
@@ -51744,7 +51743,7 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
         const hint = smartProgressionHint(curLog.exId);
         if(hint && hint.txt){
           const dicas = [...mi.querySelectorAll(':scope > .card')]
-            .filter(el => semEmoji(el.textContent) === semEmoji(hint.txt));
+            .filter(el => semEmoji(el.textContent) === semEmoji(String(hint.txt).replace(/<\/?b>/g, '')));
           dicas.slice(1).forEach(el => el.remove());
           const existente = dicas[0];
           // Na RC29.1 o aviso do halter vinha antes da dica de progressão.
@@ -51760,7 +51759,7 @@ if(typeof window !== 'undefined') window.MT3510 = MT3510;
             div.style.marginBottom = '12px';
             const sub = document.createElement('div');
             sub.className = 'card-sub';
-            sub.textContent = hint.txt;
+            sub.textContent = hint.txt; sub.innerHTML = sub.innerHTML.replace(/&lt;(\/?b)&gt;/g, '<$1>');   // RC 36.61: o negrito da retomada aparecia escrito como <b>; o resto continua escapado
             div.appendChild(sub);
             const intro = mi.querySelector('#sl-carga-dica') || mi.querySelector(':scope > p') || h3;
             if(intro) intro.after(div); else mi.prepend(div);
@@ -59901,6 +59900,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     Object.assign(THEMES.areia, { nome:'Dia', sub:'Claro, painel branco', bar:'#5c9fc8', premium:false, prev:{ bg:'#7fb8dc', a:'#f3a22c', b:'#ffffff', c:'#1f6ba4' } });
     Object.assign(THEMES.natal, { sub:'Temporada: pisca-pisca e estrela, até 25/12', bar:'#182441', prev:{ bg:'#142434', a:'#f3a22c', b:'#0f1c2a', c:'#62b7ea' } });
     Object.assign(THEMES.anonovo, { sub:'Temporada: fogos, até 6/1', bar:'#182441', prev:{ bg:'#162241', a:'#f3a22c', b:'#101a33', c:'#62b7ea' } });
+    { const m = document.querySelector('meta[name="theme-color"]'), t = THEMES[document.documentElement.getAttribute('data-theme')]; if(m && t) m.setAttribute('content', document.documentElement.hasAttribute('data-foco') ? '#050505' : t.bar); }   // RC 36.61: a barra do aparelho ficava com a cor dos temas antigos
     const fica = (L, novos) => { if(Array.isArray(L)){ const s = L.filter(k => SO.includes(k)); novos.forEach(k => { if(!s.includes(k)) s.push(k); }); L.length = 0; L.push(...s); } };
     fica(TEMAS_GRATIS, SO);
     fica(TEMAS_NOTURNOS, ['zepp']); { const i = TEMAS_NOTURNOS.indexOf('ardosia'); if(i >= 0) TEMAS_NOTURNOS.splice(i, 1); }
@@ -60356,7 +60356,7 @@ window.MT_EXI = {"skin-the-cat":[["skin-the-cat-start","skin-the-cat-peak"]],"tu
   const NIVEL = {"streak_30": "rara", "lift_100": "rara", "run_21k_run": "rara", "run_42k_run": "especial"}, nivelAntes = window.medalNivel;
   window.medalNivel = function(t){ return (t && NIVEL[t.id]) || nivelAntes.apply(this, arguments); };
   // RC 36.60: medalhas em 3D, em pasta nova (as imagens ficam guardadas no aparelho e o nome precisa mudar). 'pedido' não faz parte.
-  const cam = a => './medalhas/3/' + a + '.webp';
+  const cam = a => (IDS.has(a) ? './cartas/c/' : './medalhas/3/') + a + '.webp';   // RC 36.61: as 51 usam o selo redondo, com a arte do próprio card
   const svgMed = (arq, dentro) => `<svg viewBox="0 0 48 48" class="tb-med" data-med="${arq}" aria-hidden="true"><image href="${cam(arq)}" width="48" height="48"/>${dentro || ''}</svg>`;
   window.medalSvg = function(simbolo, rotulo, extra, nivel){
     const nv = nivel || 'comum', r = rotulo == null ? '' : String(rotulo);
@@ -60370,6 +60370,7 @@ window.MT_EXI = {"skin-the-cat":[["skin-the-cat-start","skin-the-cat-peak"]],"tu
   const icoAntes = window.trophyIco;
   window.trophyIco = function(t, dim){
     if(!t || !IDS.has(t.id)) return icoAntes.apply(this, arguments);
+    if(window.mtSelo) return mtSelo(t, { ok:!dim });
     return `<span class="tbadge ${t.secret ? 'secret' : (t.cat || 'geral')} nv-${medalNivel(t)}${dim ? ' dim' : ''}" role="img" aria-label="${esc(t.name || '')}">${svgMed(t.id)}</span>`;
   };
   const deConq = window.mtsDeConquista;
@@ -60448,7 +60449,7 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
   // as outras medalhas. Continua de onde parou. Com a economia de dados do aparelho ligada, sozinho baixa só o plano e as medalhas dele.
   function essenciais(){
       const u = new Set(); ((((state.modules || {}).lift || {}).plan || {}).workouts || []).forEach(w => (w.exercises || []).forEach(e => { const x = achar(e.name, e.id); if(x) x.fotos.forEach(f => u.add(pasta + f + '.webp')); }));
-      (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) { u.add(cam(k)); u.add('./medalhas/3/m/' + k + '.webp'); u.add('./cartas/m/' + k + '.webp'); u.add('./cartas/' + k + '.webp'); } });
+      (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) { u.add(cam(k)); u.add('./cartas/m/' + k + '.webp'); u.add('./cartas/' + k + '.webp'); } });
       ['comum','incomum','rara','epica','lendaria','secreta'].forEach(r => { u.add('./cartas/f-' + r + '.svg'); u.add('./cartas/v-' + r + '.svg'); });
       return u;
   }
@@ -60464,7 +60465,7 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
       try{
         if(!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller || !window.caches) return 0;
         const l = pediu !== true && rede().saveData ? [...essenciais()] : lista();
-        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) [k => './medalhas/3/m/' + k + '.webp', k => './medalhas/3/b/' + k + '.webp', k => './cartas/m/' + k + '.webp'].forEach(f => IDS.forEach(k => { const m = f(k); if(!l.includes(m)) l.push(m); }));   // medalhas e, depois, as cartas pequenas; a carta grande só das que ele tem
+        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) [k => './cartas/c/b/' + k + '.webp', cam, k => './cartas/m/' + k + '.webp'].forEach(f => IDS.forEach(k => { const m = f(k); if(!l.includes(m)) l.push(m); }));   // medalhas e, depois, as cartas pequenas; a carta grande só das que ele tem
         const tem = await guardadas(), falta = l.filter(a => !tem.has(new URL(a, document.baseURI).pathname)); let i = 0, erros = 0;
         if(!falta.length) return 0;
         try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}   // pede ao navegador para não apagar por falta de espaço
@@ -63452,8 +63453,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
 })();
 // =====================================================================
 // RC 36.33 — CARTINHAS E ANIMAÇÃO POR RARIDADE. Teste: testes/ia/rc3633_cartinhas.py
-//  • Onde a conquista aparecia como medalha redonda (Desafios, Início, próximas, aviso) agora aparece a ilustração da carta, em pé,
-//    com a borda da raridade. A que ainda não veio ganha cor de baixo para cima conforme o progresso. Eventos e metas do mês seguem com medalha.
+//  • Desde a 36.61 a conquista aparece como selo redondo (parte rc3661-a) em Desafios, Início, próximas e aviso. Eventos e metas do mês seguem com medalha.
 //  • Carta aberta: quanto mais rara, mais viva. Só luz e movimento (transform e opacity) por cima da imagem que já existe, uma carta por vez,
 //    pausada no verso e parada quando a janela fecha. Com "reduzir movimento" ligado no aparelho, nada disso existe.
 // =====================================================================
@@ -63464,8 +63464,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   // dim = ainda não conquistada; pct = quanto da ilustração já ganhou cor
   window.mtConqIco = function(t, dim, pct){
     if(!t || !C[t.id] || (t.secret && !tem(t.id))) return ico0.apply(this, arguments);
-    const im = `src="./cartas/m/${t.id}.webp" alt="" decoding="async" onerror="this.style.visibility='hidden'"`, falta = !tem(t.id) && (dim || pct != null), p = Math.max(0, Math.min(100, Math.round(pct || 0)));
-    return `<span class="tbadge ct-mi ${C[t.id][0]}${falta ? ' falta' : ''}" role="img" aria-label="${mtEsc(t.name)}"><img ${im}>${falta && p ? `<img class="cor" ${im} style="clip-path:inset(${100 - p}% 0 0 0)">` : ''}</span>`;
+    const falta = !tem(t.id) && (dim || pct != null); return window.mtSelo(t, { ok:!falta, pct });   // RC 36.61: o selo redondo, com a arte da carta
   };
 
   // ---------- carta aberta ----------
@@ -63522,13 +63521,6 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
 
   const s = document.createElement('style'); s.id = 'rc3633-cartinhas';
   s.textContent = `
-.tbadge.ct-mi{--f1:#f3f7f8;--f2:#8b9aa1;display:inline-block;position:relative;box-sizing:border-box;flex:none;aspect-ratio:5/7;height:auto!important;padding:2px;border-radius:6px;background:linear-gradient(145deg,var(--f1),var(--f2) 60%,var(--f1));box-shadow:0 2px 5px #0005;filter:none;opacity:1;overflow:hidden;vertical-align:middle}
-.ct-mi.incomum{--f1:#ffd9ba;--f2:#c3713f}.ct-mi.rara{--f1:#e6f3ff;--f2:#4f8fca}.ct-mi.epica{--f1:#fff0c0;--f2:#b57f2b}.ct-mi.lendaria{--f1:#fff6d2;--f2:#e0a02c}.ct-mi.secreta{--f1:#e9deff;--f2:#7d5bd6}
-.ct-mi>img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 34%;border-radius:4px;margin:0;max-width:none}.ct-mi>img.cor{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px)}
-.ct-mi.falta{background:linear-gradient(145deg,#b9c4c9,#7e8b92)}.ct-mi.falta>img:not(.cor){filter:grayscale(1) brightness(.72) contrast(.9)}
-.chal-cq-rec{gap:0!important;padding-right:2px}.chal-cq-rec .tbadge.ct-mi{width:34px}.chal-cq-rec .ct-mi+.ct-mi{margin-left:-9px}.chal-cq-rec .ct-mi:nth-child(1){transform:rotate(-7deg) translateY(2px)}.chal-cq-rec .ct-mi:nth-child(2){transform:rotate(-2deg)}.chal-cq-rec .ct-mi:nth-child(3){transform:rotate(3deg)}.chal-cq-rec .ct-mi:nth-child(4){transform:rotate(8deg) translateY(3px)}
-#home-evo .mt3618-pm:has(.ct-mi){width:40px;height:56px;margin:0 2px}.mt3618-pm .tbadge.ct-mi{width:40px}
-.mt357e-prox-ico .tbadge.ct-mi{width:40px}.cq-mini .tbadge.ct-mi{width:26px}.cq-aviso .cqa-ico .tbadge.ct-mi{width:30px}.cel-med .tbadge.ct-mi{width:min(150px,40vw);border-radius:12px;padding:3px}.cel-med .tbadge.ct-mi>img{border-radius:9px}
 .ct-nav{display:grid!important;grid-template-columns:48px auto 48px;justify-content:center;gap:12px!important}.ct-nav>button{width:48px;min-height:44px;padding:0!important}.ct-nav>button:last-child{grid-column:3}.ct-nav>div{white-space:nowrap}
 .ct-vira.cv{touch-action:pan-y}.ct-vira.cv:not(.nova){transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.7,.3,1)}.ct-vira.cv.toca:not(.nova){transition-duration:.12s}
 .cv .ct:not(.ct-vs)>.ct-im{transform:translate(var(--px,0),var(--py,0)) scale(1.04);transition:transform .5s cubic-bezier(.2,.7,.3,1)}
@@ -63556,9 +63548,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   'use strict';
   const C = window.MT_CARTAS || {}, $ = i => document.getElementById(i);
 
-  window.mtSeloProx = function(t, atual, alvo){
-    const p = Math.max(0, Math.min(100, Math.round(100*atual/alvo))), arte = C[t.id] && !t.secret ? `<img src="./cartas/m/${t.id}.webp" alt="" loading="lazy" decoding="async">` : '';
-    return `<span class="px-selo" aria-hidden="true">${arte}<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="27"/><circle class="v" cx="30" cy="30" r="27" pathLength="100" stroke-dasharray="${p} 100" transform="rotate(-90 30 30)"/></svg><svg class="px-cad" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>`; };
+  window.mtSeloProx = (t, atual, alvo) => window.mtSelo(t, { ok:false, pct:100*atual/alvo, mudo:1 });   // RC 36.61: o desenho deste círculo virou o de todas as conquistas
 
   // ---------- de onde a carta foi aberta ----------
   let origem = '', ponto = 0, daNotif = 0;
@@ -63579,7 +63569,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   };
   function volta(){
     const o = origem, y = ponto; origem = '';
-    if(o === 'notif' && typeof window.mt36Central === 'function'){ closeModal(); setTimeout(() => window.mt36Central('not', null, true), 60); return; }
+    if(o === 'notif'){ window.mtSeguraFundo && mtSeguraFundo(); closeModal(); return; }   // RC 36.61: quem volta para Notificações é a parte rc3661-b, para o ✕, o Fechar e o Voltar do Android
     if(o === 'lista'){ window._trophyScroll = y; openTrophiesKeepScroll(); const b = $('modal-inner'); requestAnimationFrame(() => { if(b) b.scrollTop = y; }); return; }
     closeModal();
   }
@@ -63605,7 +63595,6 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   const s = document.createElement('style'); s.id = 'rc3634-ajustes';
   s.textContent = `
 .a34-tot{font-size:13px;color:var(--text-dim);margin-top:8px}
-.px-selo{position:relative;flex:none;width:56px;height:56px;margin:0 2px 0 -4px}.px-selo img{position:absolute;inset:6px;width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 26%;filter:grayscale(1) brightness(.5)}.px-selo svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--surface-3,#8883);stroke-width:4}.px-selo .v{stroke:var(--cheio,var(--primary));stroke-linecap:round}.px-selo svg.px-cad{inset:18px;width:20px;height:20px;stroke:#fff;stroke-width:2.2}
 #home-evo .mt3618-prox .px-f{display:block;text-transform:none;letter-spacing:0;font-weight:500;margin-top:2px}`;
   document.head.appendChild(s);
 })();
@@ -64409,6 +64398,10 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   window.mtTermoErroCadastro = () => aceito() || marcou(cad, 'ciente') ? '' : 'Para continuar, leia o termo e marque "Li e estou ciente"';
   window.mtTermoGuardaCadastro = () => { if(cad && marcou(cad, 'ciente')) grava('aceite', marcou(cad, 'saude')); };
 
+  // RC 36.61: o aviso "leia e marque" continuava na tela depois de a pessoa marcar
+  document.addEventListener('change', e => { const t = e.target; if(!t || !t.checked || t.value !== 'ciente' || !t.closest('#q-termo,#tc-jan')) return;
+    document.querySelectorAll('#modal-inner .sd-erro,.wz-err,.wz-erro,#wz-err,#wz-erro').forEach(x => { if(/estou ciente/i.test(x.textContent)){ x.textContent = ''; x.classList.remove('on'); } }); });
+
   // ---------- gravação ----------
   function grava(tipo, saude){
     state.ui = state.ui || {}; state.ui.mtTermo = { v:V, em: Date.now(), saude: !!saude, tipo, nuvem:false };
@@ -64552,7 +64545,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
 })();
 // =====================================================================
 // RC 36.60 — COLEÇÃO DE MEDALHAS E DESAFIOS ORGANIZADO. Teste: testes/ia/rc3660_colecao.py
-//  • Medalhas novas em 3D: medalhas/3/{id}.webp (grande), 3/m/ (coleção) e 3/b/ (ainda não conquistada, em grafite). Arte: fonte/arte/medalhas3d/.
+//  • Medalhas de temporada e dos meses em 3D: medalhas/3/ (grande), 3/m/ (coleção) e 3/b/ (em grafite). Arte: fonte/arte/medalhas3d/. As 51 conquistas usam o selo redondo da parte rc3661-a.
 //  • Conquistas: a grade mostra as medalhas; "Cartas" mostra as cartas. Tocar numa medalha abre a carta dela, como antes.
 //  • Desafios: desafio do mês, um bloco recolhido com missões, constância e metas, as medalhas e o que vem depois. Nada foi apagado: só mudou de lugar.
 //  • Temporada e meses: todas as medalhas de temporada, com as que faltam em grafite.
@@ -64564,6 +64557,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   const tem = id => Array.isArray(state.trophies) && state.trophies.includes(id), dt = id => +(state.trophyDates || {})[id] || 0;
   const dia = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' }).replace(/\./g, '').replace(/ de /g, ' ');
   const img = (id, ok) => `<img class="md3" src="./medalhas/3/${ok ? 'm' : 'b'}/${id}.webp" alt="" width="176" height="176" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
+  const selo = (t, ok) => window.mtSelo(t, { ok:!!ok, pct:ok ? 0 : mtSeloPct(t.id), mudo:1 });   // RC 36.61: as 51 em selo redondo, com a arte da carta
   // ---------- grade: medalhas ou cartas ----------
   let ver = 'medalhas';
   const tile0 = window.cqTile;
@@ -64571,8 +64565,8 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
     if(ver !== 'medalhas' || !C()[t.id]) return tile0.apply(this, arguments);
     const ok = tem(t.id), seg = t.secret && !ok, st = cqStatus(t), rec = typeof _cqRecentes !== 'undefined' && _cqRecentes.has(t.id), pr = ok || seg ? null : trophyProgress(t.id), nome = seg ? 'Secreta' : t.name; let pe = '';
     if(ok) pe = `<small class="cq-data">${(state.trophyExp || {})[t.id] ? 'Experiência anterior' : dt(t.id) ? dia(dt(t.id)) : 'Conquistada'}</small>`;
-    else if(pr && pr[1]){ const p = Math.min(99, Math.round(pr[0]/pr[1]*100)); pe = `<div class="cq-barra" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><small class="cq-prog">${Math.floor(pr[0])}/${pr[1]}</small>`; }
-    return `<div class="cq-tile cq-mdl st-${st} nv-${medalNivel(t)}${rec ? ' cq-recente' : ''}" style="--i:${i}" data-id="${t.id}" role="button" tabindex="0" aria-label="${esc(nome)}, ${ok ? 'conquistada' : 'ainda não conquistada'}" onclick="openTrophyDetail('${t.id}')" onkeydown="if(event.key==='Enter')openTrophyDetail('${t.id}')">${rec ? '<span class="cq-novo-tag">Nova</span>' : ''}${seg ? img('s-lock', 0) : img(t.id, ok)}<b class="cq-mdn">${esc(nome)}</b>${pe}</div>`;
+    else if(pr && pr[1])pe = `<small class="cq-prog">${Math.floor(pr[0])} de ${pr[1]}</small>`;   // o anel já mostra o progresso
+    return `<div class="cq-tile cq-mdl st-${st} nv-${medalNivel(t)}${rec ? ' cq-recente' : ''}" style="--i:${i}" data-id="${t.id}" role="button" tabindex="0" aria-label="${esc(nome)}, ${ok ? 'conquistada' : 'ainda não conquistada' + (pr && pr[1] ? ', ' + Math.floor(pr[0]) + ' de ' + pr[1] : '')}" onclick="openTrophyDetail('${t.id}')" onkeydown="if(event.key==='Enter')openTrophyDetail('${t.id}')">${rec ? '<span class="cq-novo-tag">Nova</span>' : ''}${selo(t, ok)}<b class="cq-mdn">${esc(nome)}</b>${pe}</div>`;
   };
   window.mt3660Ver = function(v){ ver = v; document.querySelectorAll('#mt3660-ver button').forEach(b => { const o = b.dataset.v === v; b.classList.toggle('on', o); b.setAttribute('aria-pressed', o); }); try{ cqFiltrar(_cqFiltro); }catch(e){} };
   function conquistas(){
@@ -64593,7 +64587,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   function vitrine(){
     const T = TROPHIES.filter(t => C()[t.id]), G = T.filter(t => tem(t.id)).sort((a, b) => dt(b.id) - dt(a.id)), N = T.filter(t => !tem(t.id) && !t.secret).map(t => { let p = null; try{ p = trophyProgress(t.id); }catch(e){} return { t, p:p && p[1] ? Math.min(.99, p[0]/p[1]) : 0 }; }).sort((a, b) => b.p - a.p);
     const L = G.slice(0, N.length ? 5 : 8).map(t => [t, 1]); N.slice(0, 8 - L.length).forEach(x => L.push([x.t, 0]));
-    return `<div class="md3-v">${L.map(([t, ok]) => `<button type="button" class="${ok ? 'on' : ''}" onclick="openTrophyDetail('${t.id}')" aria-label="${esc(t.name)}, ${ok ? 'conquistada' : 'ainda não conquistada'}">${img(t.id, ok)}</button>`).join('')}</div><button type="button" class="btn btn-ghost btn-block" id="mt3660-todas" onclick="_cqFiltro='todas';openTrophies()">Ver todas as medalhas</button>`; }
+    return `<div class="md3-v">${L.map(([t, ok]) => `<button type="button" class="${ok ? 'on' : ''}" onclick="openTrophyDetail('${t.id}')" aria-label="${esc(t.name)}, ${ok ? 'conquistada' : 'ainda não conquistada'}">${selo(t, ok)}</button>`).join('')}</div><button type="button" class="btn btn-ghost btn-block" id="mt3660-todas" onclick="_cqFiltro='todas';openTrophies()">Ver todas as medalhas</button>`; }
   function organiza(){
     const r = $i('chal-root'); if(!r || $i('mt3660-mes')) return; const s1 = tit(r, 'Desafio atual'), s3 = tit(r, 'Conquistas'), s4 = tit(r, 'Histórico'); if(!s1 || !s3) return;
     // 1) missões, medalha, constância e metas num bloco só, recolhido
@@ -64618,11 +64612,159 @@ html #home-avatar{width:44px!important;height:44px!important;min-width:44px;min-
 .md3{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
 #mt3660-ver{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:18px 0 12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}#mt3660-ver button{min-height:42px;border:0;border-radius:12px;background:none;color:var(--text-dim);font:inherit;font-weight:700;font-size:14.5px}#mt3660-ver button.on{background:#f5a42c;color:#14202e}
 html .cq3660 .mt357e-filtros{display:none!important}html .cq3660 #cq-filtros{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:7px}.cq3660 .cq-filtros::-webkit-scrollbar{display:none}html .cq3660 #cq-filtros .filter-chip{flex:none;padding-left:12px;padding-right:12px}.cq3660 .mt357e-prox-l:nth-of-type(n+3){display:none}.cq3660 .cq-links{display:block}.cq3660 .cq-links .btn{width:100%}
-html .cq-tile.cq-mdl,html .cq-tile.cq-mdl.st-ok,html .cq-tile.cq-mdl.st-blq{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 8px!important;gap:0;border:0!important;background:none!important;box-shadow:none!important;text-align:center;min-height:0;opacity:1;filter:none}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px 6px;align-items:start}.cq-mdl .md3{width:min(100%,108px)}.cq-mdl .cq-novo-tag{z-index:1}.cq-mdn{margin-top:6px;font-size:12.5px;line-height:1.25;font-weight:700;color:var(--text);overflow-wrap:anywhere}.cq-mdl:not(.st-ok) .cq-mdn{color:var(--text-dim);font-weight:600}.cq-mdl small{font-size:11.5px;color:var(--text-dim);margin-top:3px}.cq-mdl .cq-barra{width:76%;margin:6px auto 0}
+html .cq-tile.cq-mdl,html .cq-tile.cq-mdl.st-ok,html .cq-tile.cq-mdl.st-blq{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 8px!important;gap:0;border:0!important;background:none!important;box-shadow:none!important;text-align:center;min-height:0;opacity:1;filter:none}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px 6px;align-items:start}.cq-mdl .cq-novo-tag{z-index:1}.cq-mdn{margin-top:6px;font-size:12.5px;line-height:1.25;font-weight:700;color:var(--text);overflow-wrap:anywhere}.cq-mdl:not(.st-ok) .cq-mdn{color:var(--text-dim);font-weight:600}.cq-mdl small{font-size:11.5px;color:var(--text-dim);margin-top:3px}
 .chal-mais{margin:12px 0 0;border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:0 12px}.chal-mais>summary{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:8px 4px;cursor:pointer;list-style:none}.chal-mais>summary::-webkit-details-marker{display:none}.chal-mais>summary b,.chal-mais>summary small{display:block}.chal-mais>summary b{font-size:15.5px;color:var(--text)}.chal-mais>summary small{font-size:13px;color:var(--text-dim);margin-top:2px}.chal-mais>summary::after{content:'';flex:none;width:9px;height:9px;margin:0 6px 4px 12px;border:solid var(--text-dim);border-width:0 2px 2px 0;transform:rotate(45deg)}.chal-mais[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}.chal-mais[open]{padding-bottom:12px}.chal-mais>*:not(summary){margin-left:0;margin-right:0}
 .md3-v{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin:14px 0}.md3-v button{border:0;background:none;padding:0;min-width:0}
 .md3-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:12px 0 16px}.md3-t{text-align:center;min-width:0}.md3-t .md3{width:min(100%,100px);margin:0 auto}.md3-t b,.md3-t small{display:block}.md3-t b{font-size:12.5px;margin-top:6px;color:var(--text-dim);font-weight:600}.md3-t.on b{color:var(--text);font-weight:700}.md3-t small{font-size:11.5px;color:var(--text-dim)}.md3-n{float:right;letter-spacing:0}
 .md3660 .mt357e-hist .mt357e-const,html .x3660{display:none}.md3660 .md-p{text-align:left!important;font-weight:400!important}
-@media(min-width:900px){.md3-v{grid-template-columns:repeat(8,minmax(0,1fr))}.md3-g{grid-template-columns:repeat(5,minmax(0,1fr))}.cq-mdl .md3{width:120px}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(5,minmax(0,1fr))!important}}`;
+@media(min-width:900px){.md3-v{grid-template-columns:repeat(8,minmax(0,1fr))}.md3-g{grid-template-columns:repeat(5,minmax(0,1fr))}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(5,minmax(0,1fr))!important}}`;
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.61 — SELOS REDONDOS DAS 51 CONQUISTAS. Teste: testes/ia/rc3661_selos.py
+//  • Um componente só, mtSelo, para todo lugar que mostrava medalha ou cartinha: o círculo que já existia no Início ("Próxima conquista").
+//    Por dentro, a MESMA arte do card aberto (cartas/c/, recortada por fonte/arte/selos/selos.py).
+//  • Conquistada: arte em cor e anel de metal da raridade (o anel faz parte da imagem). Ainda não: arte em cinza escuro (cartas/c/b/),
+//    cadeado e o anel mostrando quanto falta. Secreta: só o cadeado, sem entregar a arte nem o nome.
+//  • Temporada (14) e metas do mês (3) continuam com a medalha própria.
+// Critérios, ids, datas, XP e histórico não são tocados aqui.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const C = () => window.MT_CARTAS || {}, tem = id => { try{ return (state.trophies || []).includes(id); }catch(e){ return false; } }, esc = t => typeof mtEsc === 'function' ? mtEsc(t) : String(t == null ? '' : t);
+  const CAD = '<svg class="sl-cad" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', SOME = 'onerror="this.style.visibility=\'hidden\'"';
+  // o = { ok: mostrar como conquistada (padrão: se a pessoa tem), pct: 0 a 100, mudo: sem nome para o leitor de tela (quem está em volta já diz) }
+  window.mtSelo = function(t, o){
+    o = o || {}; const c = t && C()[t.id]; if(!c) return ''; const ok = o.ok == null ? tem(t.id) : !!o.ok, seg = !ok && t.secret && !tem(t.id), nome = seg ? 'Conquista secreta' : t.name, a = o.mudo ? 'aria-hidden="true"' : `role="img" aria-label="${esc(nome)}${ok ? '' : ', ainda não conquistada'}"`;
+    if(ok) return `<span class="tbadge selo ok ${c[0]}" ${a}><img src="./cartas/c/${t.id}.webp" width="320" height="320" alt="" loading="lazy" decoding="async" ${SOME}></span>`;
+    const p = seg ? 0 : Math.max(0, Math.min(100, Math.round(+o.pct || 0)));
+    return `<span class="tbadge selo falta${seg ? ' seg' : ''}" ${a}>${seg ? '' : `<img src="./cartas/c/b/${t.id}.webp" width="200" height="200" alt="" loading="lazy" decoding="async" ${SOME}>`}<svg class="sl-anel" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27.7"/>${p ? `<circle class="v" cx="30" cy="30" r="27.7" pathLength="100" stroke-dasharray="${p} 100" transform="rotate(-90 30 30)"/>` : ''}</svg>${CAD}</span>`;
+  };
+  // progresso em %: o mesmo cálculo das telas de conquista
+  window.mtSeloPct = function(id){ try{ const p = trophyProgress(id); return p && p[1] ? Math.min(99, p[0]/p[1]*100) : 0; }catch(e){ return 0; } };
+  const s = document.createElement('style'); s.id = 'rc3661-selos'; s.textContent = `
+html .tbadge.selo{position:relative;display:inline-block;flex:none;box-sizing:border-box;width:56px;height:auto!important;aspect-ratio:1;padding:0;margin:0;border:0;border-radius:50%;background:none;filter:none;opacity:1;overflow:visible;vertical-align:middle;animation:none}
+html .tbadge.selo::before,html .tbadge.selo::after{content:none}
+.selo>img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;border-radius:50%;margin:0;object-fit:contain}
+.selo.ok{box-shadow:0 1px 5px #0005}.selo.epica,.selo.lendaria{box-shadow:0 0 0 1px #ffcf6a55,0 1px 7px #f3a22c66}.selo.secreta{box-shadow:0 1px 7px #8f6bff66}
+.selo.falta>img{inset:8.4%;width:83.2%;height:83.2%}.selo.seg::before{content:''!important;position:absolute;inset:8.4%;border-radius:50%;background:radial-gradient(circle at 50% 34%,#33475a,#131f2b 72%)}
+.selo>svg{position:absolute;fill:none;overflow:visible}.selo .sl-anel{inset:0;width:100%;height:100%;stroke:var(--surface-3,#8883);stroke-width:3.75}.selo .sl-anel .v{stroke:var(--cheio,var(--primary));stroke-linecap:round}
+html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .v{stroke:#e38f14}
+.selo svg.sl-cad{left:50%;top:50%;width:34%;height:34%;max-width:30px;max-height:30px;transform:translate(-50%,-50%);stroke:#fff;stroke-width:2.2;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #000b)}
+/* tamanhos em cada lugar */
+.cq-mdl .tbadge.selo{width:min(100%,104px)}.md3-v .tbadge.selo{width:100%;max-width:84px;margin:0 auto;display:block}
+#home-evo .mt3618-prox .selo{width:56px;margin:0 2px 0 -4px}
+.mt357e-prox-ico .tbadge.selo{width:46px}.cq-mini .tbadge.selo{width:32px}.cq-aviso .cqa-ico .tbadge.selo{width:40px}.cel-med .tbadge.selo{width:min(168px,44vw)}
+.chal-cq-rec .tbadge.selo{width:34px}.chal-cq-rec .selo+.selo{margin-left:-9px}
+.cqd-med .tbadge.selo,.tr-medal .tbadge.selo,.cq-med .tbadge.selo{width:min(150px,40vw)}.cq-tile .cq-med .tbadge.selo{width:min(100%,104px)}
+@media(min-width:900px){.cq-mdl .tbadge.selo{width:116px}}`;
+  document.head.appendChild(s);
+})();
+// =====================================================================
+// RC 36.61 — NAVEGAÇÃO. Teste: testes/ia/rc3661_navegacao.py
+//  1) Tocar de novo na aba em que já está: volta ao topo, sem redesenhar a tela.
+//  2) Descanso: faltando 15 s, quem está fora do registro de séries volta para ele, uma vez por descanso.
+//     Não volta sozinho com o descanso pausado, nem se a pessoa estiver escrevendo ou com um formulário preenchido: aí só avisa.
+//  3) Sino e Assistente: com notificação não lida, abrem em Notificações.
+//  4) Janela aberta por uma notificação: ao fechar (✕, Fechar ou o Voltar do Android), volta para Notificações, no mesmo ponto da lista.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $i = id => document.getElementById(id), mb = () => $i('modal-back'), aberta = () => { const b = mb(); return !!(b && b.classList.contains('on')); };
+  const calmo = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // ---------- 1) mesma aba: topo ----------
+  const PRINCIPAL = { home:['scr-home'], sessions:['scr-sessions'], challenges:['scr-challenges'], progress:['scr-perf', 'scr-history'], profile:['scr-profile'] };
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('#tabbar .tab'); if(!b || !b.classList.contains('active')) return;
+    const s = document.querySelector('.screen.active'), L = PRINCIPAL[b.dataset.tab]; if(!s || !L || !L.includes(s.id)) return;   // Biblioteca e Plano ficam dentro de Treinos: ali o toque volta para Treinos, como antes
+    if(s.id === 'scr-profile'){ const v = $i('cfg-vista'); if((s.dataset.vista && s.dataset.vista !== 'pf') || (v && v.dataset.sec)) return; }   // Configurações: volta para o Perfil, como antes
+    if(document.documentElement.classList.contains('mt-editando')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(aberta()) closeModal();
+    if(scrollY > 0) window.scrollTo({ top:0, behavior: calmo() ? 'auto' : 'smooth' });
+  }, true);
+
+  // ---------- 2) descanso: volta ao registro ----------
+  const FALTAM = 15; let voltou = false, avisou = false, sujo = null, devendo = 0;
+  // formulário mexido: guarda a janela ou a tela em que a pessoa digitou e ainda não saiu
+  document.addEventListener('input', e => { const t = e.target; if(!t || !t.matches || !t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=search]),textarea,select')) return; const m = t.closest('#modal-inner'); sujo = m ? { m:1, h:m.firstElementChild } : { s:t.closest('.screen') }; }, true);
+  function ocupado(){
+    const a = document.activeElement; if(a && a.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button])') && (String(a.value || '').trim() || document.documentElement.classList.contains('jan-teclado'))) return true;
+    if($i('mt-perg') || $i('mt358-sheet') || document.querySelector('#building-ov.on,#mt-monta-ov,.sa-stage,.sa-intro,.fv-full,#nr-fundo.on,#mc-fundo.on') || document.documentElement.classList.contains('mt-editando')) return true;
+    const s = document.querySelector('.screen.active'); if(s && /scr-(runlog|quiz|setup|admin|auth)/.test(s.id)) return true;
+    if(sujo && sujo.m) return aberta() && !!sujo.h && sujo.h.isConnected; if(sujo && sujo.s) return s === sujo.s && [...s.querySelectorAll('input,textarea')].some(x => x.offsetParent && x.type !== 'checkbox' && x.type !== 'radio' && x.value !== x.defaultValue);
+    return false;
+  }
+  const noRegistro = () => aberta() && !!$i('rt-dock');
+  // o exercício do descanso; depois de reabrir o app só sobra o nome dele
+  function exercicio(){
+    try{ if(_rtEx && _rtEx.id) return _rtEx; const n = (_rtEx && _rtEx.name) || restNomeEx; if(!n) return null;
+      const L = [].concat(...((((state.modules || {}).lift || {}).plan || {}).workouts || []).map(w => w.exercises || []), typeof extrasDeHoje === 'function' ? extrasDeHoje() : []), x = L.find(e => e && e.name === n); return x ? { id:x.id, name:x.name } : null; }catch(e){ return null; }
+  }
+  function volta(ex){
+    voltou = true; const s = document.querySelector('.screen.active');
+    try{
+      if(aberta()){ window.mtSeguraFundo && mtSeguraFundo(); origem = null; closeModal(); }
+      if(!s || s.id !== 'scr-sessions') goTab('sessions');
+      openSetLog(ex.id, ex.name); if(typeof restDesenha === 'function' && restTimerInt) restDesenha();
+      return true;
+    }catch(e){ console.log('descanso, volta:', e); return false; }
+  }
+  window.mt3661DescansoVolta = function(resta){
+    if(voltou || !(resta > 0 && resta <= FALTAM) || document.hidden || noRegistro()) { if(noRegistro() && resta <= FALTAM) voltou = true; return false; }
+    try{ if(restPausaRestante != null) return false; }catch(e){}
+    const ex = exercicio(); if(!ex) return false;
+    if(ocupado()){ if(!avisou){ avisou = true; try{ toast(`Faltam ${resta} s de descanso. Termine aqui e toque no cronômetro para voltar.`); }catch(e){} } return false; }
+    return volta(ex);
+  };
+  const ini0 = window.startRestTimer;
+  if(typeof ini0 === 'function') window.startRestTimer = function(){ voltou = avisou = false; devendo = 0; return ini0.apply(this, arguments); };
+  const des0 = window.restDesenha;
+  if(typeof des0 === 'function') window.restDesenha = function(){ const r = des0.apply(this, arguments); try{ if(restTimerInt && !voltou) window.mt3661DescansoVolta(restRestante()); }catch(e){} return r; };
+  // o descanso acabou com o app em segundo plano: ao voltar (até 5 min), a pessoa cai no registro
+  const fim0 = window.restTermina;
+  if(typeof fim0 === 'function') window.restTermina = function(){
+    let ex = null, at = 0; try{ ex = exercicio(); at = Date.now() - restFimEm; }catch(e){} const r = fim0.apply(this, arguments);
+    if(!voltou && ex && at < 5*60000 && !noRegistro()){ if(document.hidden) devendo = { ex, at:Date.now() }; else if(at > 1500 && !ocupado()) volta(ex); } return r; };
+  document.addEventListener('visibilitychange', () => { if(document.hidden || !devendo) return; const d = devendo; devendo = 0; if(Date.now() - d.at < 5*60000) setTimeout(() => { try{ if(!restTimerInt && !noRegistro() && !ocupado()) volta(d.ex); }catch(e){} }, 250); });
+
+  // ---------- 3) Notificações primeiro ----------
+  const pendentes = () => { try{ return ((state.notif || {}).itens || []).filter(x => x && !x.lida).length; }catch(e){ return 0; } };
+  const central0 = window.mt36Central;
+  if(typeof central0 === 'function'){
+    // sem aba pedida (sino) e com a central fechada; dentro dela, a troca de aba é livre
+    window.mt36Central = function(aba){ const a = [].slice.call(arguments), mi = $i('modal-inner'), dentro = aberta() && mi && (mi.dataset.tela === 'mt36-central' || $i('ma-thread')); if(!aba && !dentro){ try{ if(!a[2] && typeof mt36NotifAtualizar === 'function'){ mt36NotifAtualizar(); a[2] = true; } }catch(e){} if(pendentes()) a[0] = 'not'; } return central0.apply(this, a); };
+    const assist0 = window.mt36Assistente;
+    window.mt36Assistente = function(){ try{ mt36NotifAtualizar(); }catch(e){} return pendentes() ? window.mt36Central('not', null, true) : assist0.apply(this, arguments); };
+  }
+
+  // ---------- 4) de onde a janela veio ----------
+  let origem = null, vig = 0;
+  const abre0 = window.mt36Abrir;
+  if(typeof abre0 === 'function') window.mt36Abrir = function(chave){
+    const mi = $i('modal-inner'), y = mi ? mi.scrollTop : 0, r = abre0.apply(this, arguments); clearTimeout(vig);
+    origem = { y, fase:0 };   // 0 = esperando a janela da notificação abrir; 1 = aberta
+    let n = 0; const espera = () => { const o = origem; if(!o || o.fase) return; const c = mi && mi.dataset.tela === 'mt36-central' && mi.querySelector('.mt36-central'); if(aberta() && !c){ o.fase = 1; o.tela = (document.querySelector('.screen.active') || {}).id; return; } if(++n > 14){ origem = null; return; } vig = setTimeout(espera, 80); }; vig = setTimeout(espera, 40);
+    return r; };
+  const b = mb();
+  if(b && window.MutationObserver){
+    let era = aberta();
+    new MutationObserver(() => {
+      const on = aberta(); if(on === era) return; era = on; if(on || !origem || !origem.fase) return; const o = origem;
+      // muitas janelas fecham para abrir outra logo depois: só volta se nada abrir e a pessoa não tiver mudado de tela
+      setTimeout(() => { if(origem !== o || aberta()) return; origem = null; if(((document.querySelector('.screen.active') || {}).id) !== o.tela || noRegistro()) return; central0.call(window, 'not', null, true); const mi = $i('modal-inner'); if(mi) mi.scrollTop = o.y; }, 90);
+    }).observe(b, { attributes:true, attributeFilter:['class'] });
+  }
+  if(typeof mtGancho === 'function') mtGancho('goTab', { antes(){ if(origem && origem.fase) origem = null; } });
+  // entrou na central por qualquer caminho: a viagem terminou
+  const c1 = window.mt36Central; if(typeof c1 === 'function') window.mt36Central = function(){ if(origem && origem.fase) origem = null; return c1.apply(this, arguments); };
+  window.MT3661 = { ocupado, exercicio, origem:() => origem, pendentes };
+
+  // ---------- acabamentos vistos nos prints ----------
+  const st = document.createElement('style'); st.id = 'rc3661-nav'; st.textContent = `
+.rt2-anel .rt2-svg{overflow:visible}
+.sl-prog{display:inline-block;margin:8px 0 10px}
+#modal-inner>.mt358-toast-inline:first-child{margin:0 52px 14px 0!important}`;
   document.head.appendChild(st);
 })();
