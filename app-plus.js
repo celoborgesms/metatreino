@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.61 teste 2 — app-plus.js
+// MetaTreino 2027 RC 36.61 teste 3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.61.2' };
+const MTP = { versao: '2027-rc.36.61.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -1642,7 +1642,7 @@ const MT_UPD = { pendente:false, desde:0, avisou:false, abriuEm: Date.now() };
 function _podeAtualizarAgora(){
   // em segundo plano, mas no meio de um treino (descanso contando ou série aberta): espera — recarregar
   // apagaria o cronômetro e a série que está sendo preenchida
-  const emTreino = (typeof restTimerInt !== 'undefined' && !!restTimerInt) || (typeof curLog !== 'undefined' && !!curLog) || !!window.__mtCronEx;
+  const emTreino = (typeof restTimerInt !== 'undefined' && !!restTimerInt) || (typeof curLog !== 'undefined' && !!curLog) || !!window.__mtCronEx || !!document.querySelector('#modal-back.on .rpe');   // RC 36.61: nem com a avaliação do esforço aberta
   if(document.visibilityState === 'hidden') return !emTreino;
   if(window.__mtOk) return false;
   const modal = document.getElementById('modal-back');
@@ -32248,7 +32248,7 @@ let _rc29UltVib = null;
     try{
       if(restTimerInt && restPausaRestante == null && rc29ContagemVibrar() && (typeof mtVibOferecer !== 'function' || mtVibOferecer())){
         const left = restRestante();
-        if(left >= 1 && left <= 3 && left !== _rc29UltVib){ _rc29UltVib = left; try{ navigator.vibrate && navigator.vibrate(35); }catch(e){} }
+        if(left >= 1 && left <= 3 && left !== _rc29UltVib){ _rc29UltVib = left; try{ navigator.vibrate && navigator.vibrate(120); }catch(e){} }
         else if(left > 3) _rc29UltVib = null;
       }
     }catch(e){}
@@ -32275,7 +32275,7 @@ window.rtVibrar = function(){
 function rc29SetContagem(on){ try{ localStorage.setItem('mt_descanso_contagem', on ? '1' : '0'); }catch(e){}
   if(on){ unlockRestAudio(); setTimeout(()=>{ const c = rc29Audio(); if(c){ const t = c.currentTime + 0.05; [0, 1, 2].forEach(k=>rc29Tique(c, t + k, k === 2)); } }, 60); }
   try{ if(restTimerInt) restAgendaSom(); }catch(e){} openSomFim(); }
-function rc29SetContagemVibrar(on){ try{ localStorage.setItem('mt_contagem_vibrar', on ? '1' : '0'); }catch(e){} if(on) try{ navigator.vibrate && navigator.vibrate([35, 300, 35, 300, 35]); }catch(e){} openSomFim(); }
+function rc29SetContagemVibrar(on){ try{ localStorage.setItem('mt_contagem_vibrar', on ? '1' : '0'); }catch(e){} if(on) try{ navigator.vibrate && navigator.vibrate([120, 300, 120, 300, 120]); }catch(e){} openSomFim(); }
 function rc29SetPrep(on){ try{ localStorage.setItem('mt_cron_preparo', on ? '1' : '0'); }catch(e){} openSomFim(); }
 mtGancho('openSomFim', { depois(){
   try{
@@ -32921,7 +32921,7 @@ mtGancho('openTrophies', { depois(){
     const mi = $('modal-inner'); if(!mi || mi.querySelector('.rc29-conq-nota')) return;
     const aprox = R.voltaram.filter(id=>(state.trophyReconst || {})[id] && state.trophyReconst[id].aprox).length;
     const h = mi.querySelector('h3, h2');
-    const nota = `<p class="rc29-conq-nota">${R.voltaram.length === 1 ? '1 conquista voltou' : R.voltaram.length + ' conquistas voltaram'} em ${mtFmtData(R.em)}, reconstruída${R.voltaram.length === 1 ? '' : 's'} pelo seu histórico de treinos.${aprox ? ` ${aprox === 1 ? 'Uma delas leva' : aprox + ' delas levam'} a data da recuperação, porque o histórico não guarda mais o dia exato.` : ''}</p>`;
+    const nota = `<p class="rc29-conq-nota">${R.voltaram.length === 1 ? '1 conquista voltou' : R.voltaram.length + ' conquistas voltaram'} em ${mtFmtData(R.em)}, reconstruída${R.voltaram.length === 1 ? '' : 's'} pelo seu histórico de treinos.${aprox ? ` ${R.voltaram.length === 1 ? 'Ela leva' : aprox === 1 ? 'Uma delas leva' : aprox + ' delas levam'} a data da recuperação, porque o histórico não guarda mais o dia exato.` : ''}</p>`;
     // depois da linha do título (que é uma linha flexível com o ✕), nunca dentro dela
     let ref = h; while(ref && ref.parentElement && ref.parentElement !== mi && getComputedStyle(ref.parentElement).display.includes('flex') && ref.parentElement.children.length <= 3) ref = ref.parentElement;
     if(ref && ref !== mi) ref.insertAdjacentHTML('afterend', nota); else mi.insertAdjacentHTML('afterbegin', nota);
@@ -36390,7 +36390,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     const est = estado(), r = registro(), perm = permissao();
     const ultimo = r.em
       ? (r.v === '1' ? `Último teste em ${fmtData(r.em)}: você sentiu a vibração.`
-         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. Isso não desliga a vibração — o interruptor acima continua valendo; teste de novo quando quiser.` : '')
+         : r.v === '0' ? `Último teste em ${fmtData(r.em)}: você não sentiu. ${perm === 'granted' ? 'O fim do descanso continua vibrando pela notificação do sistema, mesmo com o app aberto. Só os toques curtos, como a contagem 3-2-1, ficam sem vibrar.' : 'Permita as notificações: o fim do descanso passa a vibrar por elas.'}` : '')
       : (r.v === '0' ? 'Havia um teste antigo sem data registrado como "não senti" — ele não bloqueia mais nada. Faça o teste para confirmar como está hoje.' : 'Você ainda não fez o teste de vibração neste aparelho.');
     const testarBotao = est === 'sem-api'
       ? '<button type="button" class="btn btn-ghost btn-block" disabled aria-disabled="true">Testar vibração (indisponível neste navegador)</button>'
@@ -36405,7 +36405,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
         <summary><b>Não vibrou? Confira isto</b></summary>
         <ul style="padding-left:18px;margin:8px 0 0;display:flex;flex-direction:column;gap:6px">
           <li><b>Silencioso / Não Perturbe:</b> no modo silencioso, alguns Android ignoram a vibração de sites e o som pode não tocar. Saia do silencioso e teste de novo.</li>
-          <li><b>Motorola:</b> Configurações › Som e vibração › intensidade da vibração — deixe o toque/notificação acima do mínimo e a vibração ativada.</li>
+          <li><b>Motorola:</b> Configurações › Som e vibração › intensidade da vibração — deixe o toque/notificação acima do mínimo e a vibração ativada. Se só as notificações vibram, veja também a resposta ao toque (resposta tátil): em alguns aparelhos é ela que controla a vibração dentro de sites e apps instalados pelo navegador.</li>
           <li><b>Xiaomi / HyperOS:</b> Configurações › Apps › Chrome (ou MetaTreino) › Notificações — permita notificações e vibração; em Bateria, tire o Chrome da economia agressiva.</li>
           <li><b>Economia de bateria:</b> com ela ligada, o sistema pode segurar vibração, som e notificações em segundo plano.</li>
           <li><b>Permissão do site:</b> no Chrome, cadeado ao lado do endereço › Permissões — notificações permitidas para metatreino.app.</li>
@@ -38392,7 +38392,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     sincronizaInterruptor();
     avisa(sentiu
       ? 'Vibração confirmada neste aparelho e ligada no fim do descanso.'
-      : 'Registrado. A vibração continua ligada — confira o diagnóstico (silencioso, intensidade do sistema, bateria).');
+      : (('Notification' in window && Notification.permission === 'granted') ? 'Registrado. Neste aparelho, o fim do descanso vibra pela notificação do sistema.' : 'Registrado. Permita as notificações para o fim do descanso vibrar por elas.'));
     try{ if(typeof openSomFim === 'function') openSomFim(); }catch(e){}
   };
   window.mtVibTestarDeNovo = function(){
@@ -38401,7 +38401,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
   };
   // priming: pulso curto no toque que inicia o descanso (confirma e "acorda" o motor)
   if(typeof mtGancho === 'function') mtGancho('startRestTimer', { depois(){
-    try{ if(window.restVibrarLigado() && navigator.vibrate) navigator.vibrate(30); }catch(e){}
+    try{ if(window.restVibrarLigado() && navigator.vibrate) navigator.vibrate(80); }catch(e){}
   }});
   // fim do descanso: padrão forte + alerta visual (som e notificação já existem)
   if(typeof mtGancho === 'function') mtGancho('restTermina', { depois(){
@@ -64546,7 +64546,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
 // =====================================================================
 // RC 36.60 — COLEÇÃO DE MEDALHAS E DESAFIOS ORGANIZADO. Teste: testes/ia/rc3660_colecao.py
 //  • Medalhas de temporada e dos meses em 3D: medalhas/3/ (grande), 3/m/ (coleção) e 3/b/ (em grafite). Arte: fonte/arte/medalhas3d/. As 51 conquistas usam o selo redondo da parte rc3661-a.
-//  • Conquistas: a grade mostra as medalhas; "Cartas" mostra as cartas. Tocar numa medalha abre a carta dela, como antes.
+//  • Conquistas: a grade mostra as cartas. Os selos redondos ficam no Início, em Próximas e na vitrine de Desafios.
 //  • Desafios: desafio do mês, um bloco recolhido com missões, constância e metas, as medalhas e o que vem depois. Nada foi apagado: só mudou de lugar.
 //  • Temporada e meses: todas as medalhas de temporada, com as que faltam em grafite.
 // Critérios, ids, datas, XP e histórico não são tocados aqui.
@@ -64558,20 +64558,9 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   const dia = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' }).replace(/\./g, '').replace(/ de /g, ' ');
   const img = (id, ok) => `<img class="md3" src="./medalhas/3/${ok ? 'm' : 'b'}/${id}.webp" alt="" width="176" height="176" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
   const selo = (t, ok) => window.mtSelo(t, { ok:!!ok, pct:ok ? 0 : mtSeloPct(t.id), mudo:1 });   // RC 36.61: as 51 em selo redondo, com a arte da carta
-  // ---------- grade: medalhas ou cartas ----------
-  let ver = 'medalhas';
-  const tile0 = window.cqTile;
-  if(typeof tile0 === 'function') window.cqTile = function(t, i){
-    if(ver !== 'medalhas' || !C()[t.id]) return tile0.apply(this, arguments);
-    const ok = tem(t.id), seg = t.secret && !ok, st = cqStatus(t), rec = typeof _cqRecentes !== 'undefined' && _cqRecentes.has(t.id), pr = ok || seg ? null : trophyProgress(t.id), nome = seg ? 'Secreta' : t.name; let pe = '';
-    if(ok) pe = `<small class="cq-data">${(state.trophyExp || {})[t.id] ? 'Experiência anterior' : dt(t.id) ? dia(dt(t.id)) : 'Conquistada'}</small>`;
-    else if(pr && pr[1])pe = `<small class="cq-prog">${Math.floor(pr[0])} de ${pr[1]}</small>`;   // o anel já mostra o progresso
-    return `<div class="cq-tile cq-mdl st-${st} nv-${medalNivel(t)}${rec ? ' cq-recente' : ''}" style="--i:${i}" data-id="${t.id}" role="button" tabindex="0" aria-label="${esc(nome)}, ${ok ? 'conquistada' : 'ainda não conquistada' + (pr && pr[1] ? ', ' + Math.floor(pr[0]) + ' de ' + pr[1] : '')}" onclick="openTrophyDetail('${t.id}')" onkeydown="if(event.key==='Enter')openTrophyDetail('${t.id}')">${rec ? '<span class="cq-novo-tag">Nova</span>' : ''}${selo(t, ok)}<b class="cq-mdn">${esc(nome)}</b>${pe}</div>`;
-  };
-  window.mt3660Ver = function(v){ ver = v; document.querySelectorAll('#mt3660-ver button').forEach(b => { const o = b.dataset.v === v; b.classList.toggle('on', o); b.setAttribute('aria-pressed', o); }); try{ cqFiltrar(_cqFiltro); }catch(e){} };
+  // ---------- grade: só as cartas (RC 36.61 teste 3: a troca Medalhas/Cartas saiu a pedido) ----------
   function conquistas(){
-    const mi = $i('modal-inner'), f = mi && mi.querySelector('#cq-filtros'); if(!f || $i('mt3660-ver')) return; mi.classList.add('cq3660');
-    f.insertAdjacentHTML('beforebegin', `<div id="mt3660-ver" role="group" aria-label="Ver como">${[['medalhas', 'Medalhas'], ['cartas', 'Cartas']].map(([v, l]) => `<button type="button" data-v="${v}" class="${ver === v ? 'on' : ''}" aria-pressed="${ver === v}" onclick="mt3660Ver('${v}')">${l}</button>`).join('')}</div>`);
+    const mi = $i('modal-inner'), f = mi && mi.querySelector('#cq-filtros'); if(!f) return; mi.classList.add('cq3660');
     const L = mi.querySelector('.cq-links'); if(L) L.innerHTML = '<button class="btn btn-ghost" onclick="closeModal();openMedals()">Medalhas de temporada e dos meses</button>';
   }
   // ---------- temporada e meses ----------
@@ -64587,7 +64576,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   function vitrine(){
     const T = TROPHIES.filter(t => C()[t.id]), G = T.filter(t => tem(t.id)).sort((a, b) => dt(b.id) - dt(a.id)), N = T.filter(t => !tem(t.id) && !t.secret).map(t => { let p = null; try{ p = trophyProgress(t.id); }catch(e){} return { t, p:p && p[1] ? Math.min(.99, p[0]/p[1]) : 0 }; }).sort((a, b) => b.p - a.p);
     const L = G.slice(0, N.length ? 5 : 8).map(t => [t, 1]); N.slice(0, 8 - L.length).forEach(x => L.push([x.t, 0]));
-    return `<div class="md3-v">${L.map(([t, ok]) => `<button type="button" class="${ok ? 'on' : ''}" onclick="openTrophyDetail('${t.id}')" aria-label="${esc(t.name)}, ${ok ? 'conquistada' : 'ainda não conquistada'}">${selo(t, ok)}</button>`).join('')}</div><button type="button" class="btn btn-ghost btn-block" id="mt3660-todas" onclick="_cqFiltro='todas';openTrophies()">Ver todas as medalhas</button>`; }
+    return `<div class="md3-v">${L.map(([t, ok]) => `<button type="button" class="${ok ? 'on' : ''}" onclick="openTrophyDetail('${t.id}')" aria-label="${esc(t.name)}, ${ok ? 'conquistada' : 'ainda não conquistada'}">${selo(t, ok)}</button>`).join('')}</div><button type="button" class="btn btn-ghost btn-block" id="mt3660-todas" onclick="_cqFiltro='todas';openTrophies()">Ver todas as conquistas</button>`; }
   function organiza(){
     const r = $i('chal-root'); if(!r || $i('mt3660-mes')) return; const s1 = tit(r, 'Desafio atual'), s3 = tit(r, 'Conquistas'), s4 = tit(r, 'Histórico'); if(!s1 || !s3) return;
     // 1) missões, medalha, constância e metas num bloco só, recolhido
@@ -64596,7 +64585,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
       d.innerHTML = `<summary><span><b>Missões e metas do mês</b><small>${[M.length ? `${ok} de ${M.length} missões` : '', nv && !/curso/i.test(nv.textContent) ? 'constância ' + esc(nv.textContent.trim().toLowerCase()) : 'constância em curso'].filter(Boolean).join(' · ')}</small></span></summary>`;
       s1.insertBefore(d, rec[0]); rec.forEach(e => d.appendChild(e)); d.addEventListener('toggle', () => { aberto = d.open; }); }
     // 2) medalhas
-    s1.querySelector('.chal-h').textContent = 'Este mês'; s3.querySelector('.chal-h').textContent = 'Suas medalhas'; const c = s3.querySelector('.chal-cq'), b = s3.querySelector('.chal-cq-bts'); if(b) b.remove(); const mini = s3.querySelector('.chal-cq-rec'); if(mini) mini.remove(); if(c) c.insertAdjacentHTML('beforeend', vitrine());
+    s1.querySelector('.chal-h').textContent = 'Este mês'; s3.querySelector('.chal-h').textContent = 'Suas conquistas'; const c = s3.querySelector('.chal-cq'), b = s3.querySelector('.chal-cq-bts'); if(b) b.remove(); const mini = s3.querySelector('.chal-cq-rec'); if(mini) mini.remove(); if(c) c.insertAdjacentHTML('beforeend', vitrine());
     // 3) histórico: avisos que ainda não foram vistos continuam à mostra; o resto vira uma linha
     if(s4){ const nov = [...s4.querySelectorAll('.chal-novo')], G = Object.keys(ganhas()).length, l = document.createElement('div'); l.className = 'card chal-lista'; nov.forEach(n => l.appendChild(n));
       l.insertAdjacentHTML('beforeend', `<button type="button" class="chal-linha" id="mt3660-lt" onclick="openMedals()"><span class="cl-tx"><b>Temporada e meses</b><small>${G ? G + (G === 1 ? ' medalha de temporada' : ' medalhas de temporada') + ' · histórico' : 'Natal, Ano Novo, Arraiá e as outras · histórico'}</small></span><span class="ii-seta">›</span></button>`); s3.appendChild(l); s4.remove(); }
@@ -64605,19 +64594,17 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   if(typeof mtGancho === 'function'){ const L = f => () => { try{ f(); }catch(e){ console.log('coleção:', e); } };
     mtGancho('openTrophies', { depois:L(conquistas) }); mtGancho('openMedals', { depois:L(temporada) });
     mtGancho('renderChallenges', { depois(){ const f = L(organiza); typeof mtLogo === 'function' ? mtLogo(f, 0) : f(); } }); }
-  window.MT3660 = { organiza, vitrine, ver:() => ver };
+  window.MT3660 = { organiza, vitrine };
   const st = document.createElement('style'); st.id = 'rc3660a'; st.textContent = `
 html #home-avatar{width:44px!important;height:44px!important;min-width:44px;min-height:44px;flex:none}
 #mt-novidades .nov-l:nth-of-type(n+4):not(:last-child){display:none}
 .md3{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
-#mt3660-ver{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:18px 0 12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}#mt3660-ver button{min-height:42px;border:0;border-radius:12px;background:none;color:var(--text-dim);font:inherit;font-weight:700;font-size:14.5px}#mt3660-ver button.on{background:#f5a42c;color:#14202e}
 html .cq3660 .mt357e-filtros{display:none!important}html .cq3660 #cq-filtros{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:7px}.cq3660 .cq-filtros::-webkit-scrollbar{display:none}html .cq3660 #cq-filtros .filter-chip{flex:none;padding-left:12px;padding-right:12px}.cq3660 .mt357e-prox-l:nth-of-type(n+3){display:none}.cq3660 .cq-links{display:block}.cq3660 .cq-links .btn{width:100%}
-html .cq-tile.cq-mdl,html .cq-tile.cq-mdl.st-ok,html .cq-tile.cq-mdl.st-blq{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 8px!important;gap:0;border:0!important;background:none!important;box-shadow:none!important;text-align:center;min-height:0;opacity:1;filter:none}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px 6px;align-items:start}.cq-mdl .cq-novo-tag{z-index:1}.cq-mdn{margin-top:6px;font-size:12.5px;line-height:1.25;font-weight:700;color:var(--text);overflow-wrap:anywhere}.cq-mdl:not(.st-ok) .cq-mdn{color:var(--text-dim);font-weight:600}.cq-mdl small{font-size:11.5px;color:var(--text-dim);margin-top:3px}
 .chal-mais{margin:12px 0 0;border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:0 12px}.chal-mais>summary{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:8px 4px;cursor:pointer;list-style:none}.chal-mais>summary::-webkit-details-marker{display:none}.chal-mais>summary b,.chal-mais>summary small{display:block}.chal-mais>summary b{font-size:15.5px;color:var(--text)}.chal-mais>summary small{font-size:13px;color:var(--text-dim);margin-top:2px}.chal-mais>summary::after{content:'';flex:none;width:9px;height:9px;margin:0 6px 4px 12px;border:solid var(--text-dim);border-width:0 2px 2px 0;transform:rotate(45deg)}.chal-mais[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}.chal-mais[open]{padding-bottom:12px}.chal-mais>*:not(summary){margin-left:0;margin-right:0}
 .md3-v{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin:14px 0}.md3-v button{border:0;background:none;padding:0;min-width:0}
 .md3-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:12px 0 16px}.md3-t{text-align:center;min-width:0}.md3-t .md3{width:min(100%,100px);margin:0 auto}.md3-t b,.md3-t small{display:block}.md3-t b{font-size:12.5px;margin-top:6px;color:var(--text-dim);font-weight:600}.md3-t.on b{color:var(--text);font-weight:700}.md3-t small{font-size:11.5px;color:var(--text-dim)}.md3-n{float:right;letter-spacing:0}
 .md3660 .mt357e-hist .mt357e-const,html .x3660{display:none}.md3660 .md-p{text-align:left!important;font-weight:400!important}
-@media(min-width:900px){.md3-v{grid-template-columns:repeat(8,minmax(0,1fr))}.md3-g{grid-template-columns:repeat(5,minmax(0,1fr))}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(5,minmax(0,1fr))!important}}`;
+@media(min-width:900px){.md3-v{grid-template-columns:repeat(8,minmax(0,1fr))}.md3-g{grid-template-columns:repeat(5,minmax(0,1fr))}}`;
   document.head.appendChild(st);
 })();
 // =====================================================================
@@ -64652,19 +64639,20 @@ html .tbadge.selo::before,html .tbadge.selo::after{content:none}
 html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .v{stroke:#e38f14}
 .selo svg.sl-cad{left:50%;top:50%;width:34%;height:34%;max-width:30px;max-height:30px;transform:translate(-50%,-50%);stroke:#fff;stroke-width:2.2;stroke-linejoin:round;filter:drop-shadow(0 1px 3px #000b)}
 /* tamanhos em cada lugar */
-.cq-mdl .tbadge.selo{width:min(100%,104px)}.md3-v .tbadge.selo{width:100%;max-width:84px;margin:0 auto;display:block}
+.md3-v .tbadge.selo{width:100%;max-width:84px;margin:0 auto;display:block}
 #home-evo .mt3618-prox .selo{width:56px;margin:0 2px 0 -4px}
 .mt357e-prox-ico .tbadge.selo{width:46px}.cq-mini .tbadge.selo{width:32px}.cq-aviso .cqa-ico .tbadge.selo{width:40px}.cel-med .tbadge.selo{width:min(168px,44vw)}
 .chal-cq-rec .tbadge.selo{width:34px}.chal-cq-rec .selo+.selo{margin-left:-9px}
 .cqd-med .tbadge.selo,.tr-medal .tbadge.selo,.cq-med .tbadge.selo{width:min(150px,40vw)}.cq-tile .cq-med .tbadge.selo{width:min(100%,104px)}
-@media(min-width:900px){.cq-mdl .tbadge.selo{width:116px}}`;
+`;
   document.head.appendChild(s);
 })();
 // =====================================================================
 // RC 36.61 — NAVEGAÇÃO. Teste: testes/ia/rc3661_navegacao.py
 //  1) Tocar de novo na aba em que já está: volta ao topo, sem redesenhar a tela.
-//  2) Descanso: faltando 15 s, quem está fora do registro de séries volta para ele, uma vez por descanso.
-//     Não volta sozinho com o descanso pausado, nem se a pessoa estiver escrevendo ou com um formulário preenchido: aí só avisa.
+//  2) Descanso: faltando 20 s, um aviso ao lado do cronômetro conta 5 s ("Voltando ao treino em 5 s", com "Ficar aqui"); aos 15 s a pessoa
+//     volta ao registro de séries, uma vez por descanso. Com o descanso pausado, nada acontece. Escrevendo, com formulário preenchido ou
+//     numa janela que espera resposta (esforço do treino, salvar, confirmar), a janela nunca é fechada: o aviso só mostra quanto falta.
 //  3) Sino e Assistente: com notificação não lida, abrem em Notificações.
 //  4) Janela aberta por uma notificação: ao fechar (✕, Fechar ou o Voltar do Android), volta para Notificações, no mesmo ponto da lista.
 // =====================================================================
@@ -64686,10 +64674,13 @@ html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .
   }, true);
 
   // ---------- 2) descanso: volta ao registro ----------
-  const FALTAM = 15; let voltou = false, avisou = false, sujo = null, devendo = 0;
+  const FALTAM = 15, AVISO = 5; let voltou = false, sujo = null, devendo = 0, sai = 0, faixa = null;
   // formulário mexido: guarda a janela ou a tela em que a pessoa digitou e ainda não saiu
   document.addEventListener('input', e => { const t = e.target; if(!t || !t.matches || !t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=search]),textarea,select')) return; const m = t.closest('#modal-inner'); sujo = m ? { m:1, h:m.firstElementChild } : { s:t.closest('.screen') }; }, true);
+  // janela que espera uma resposta: fechar perderia o que a pessoa ia informar
+  const ESPERA = '.rpe,input:not([type=search]):not([type=range]):not([type=hidden]),textarea,select,[onclick*="onfirm"],[onclick*="salva" i],[onclick*="save"],[onclick*="exclu" i],[onclick*="apaga" i]';
   function ocupado(){
+    const mi = $i('modal-inner'); if(aberta() && !$i('rt-dock') && mi && [...mi.querySelectorAll(ESPERA)].some(e => e.offsetParent)) return true;
     const a = document.activeElement; if(a && a.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button])') && (String(a.value || '').trim() || document.documentElement.classList.contains('jan-teclado'))) return true;
     if($i('mt-perg') || $i('mt358-sheet') || document.querySelector('#building-ov.on,#mt-monta-ov,.sa-stage,.sa-intro,.fv-full,#nr-fundo.on,#mc-fundo.on') || document.documentElement.classList.contains('mt-editando')) return true;
     const s = document.querySelector('.screen.active'); if(s && /scr-(runlog|quiz|setup|admin|auth)/.test(s.id)) return true;
@@ -64703,25 +64694,40 @@ html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .
       const L = [].concat(...((((state.modules || {}).lift || {}).plan || {}).workouts || []).map(w => w.exercises || []), typeof extrasDeHoje === 'function' ? extrasDeHoje() : []), x = L.find(e => e && e.name === n); return x ? { id:x.id, name:x.name } : null; }catch(e){ return null; }
   }
   function volta(ex){
-    voltou = true; const s = document.querySelector('.screen.active');
+    voltou = true; tira(); const s = document.querySelector('.screen.active');
     try{
       if(aberta()){ window.mtSeguraFundo && mtSeguraFundo(); origem = null; closeModal(); }
       if(!s || s.id !== 'scr-sessions') goTab('sessions');
       openSetLog(ex.id, ex.name); if(typeof restDesenha === 'function' && restTimerInt) restDesenha();
+      const mi = $i('modal-inner'); if(mi && !calmo()){ mi.classList.remove('mt61-chega'); void mi.offsetWidth; mi.classList.add('mt61-chega'); setTimeout(() => mi.classList.remove('mt61-chega'), 450); }
       return true;
     }catch(e){ console.log('descanso, volta:', e); return false; }
   }
+  // ---------- aviso ao lado do cronômetro ----------
+  function tira(){ sai = 0; if(faixa){ const f = faixa; faixa = null; f.classList.add('sai'); setTimeout(() => f.remove(), 200); } }
+  function mostra(txt, conta, p){
+    if(!faixa){ faixa = document.createElement('div'); faixa.id = 'mt61-volta'; faixa.setAttribute('role', 'status'); faixa.innerHTML = '<span></span><button type="button">Ficar aqui</button><i></i>'; faixa.querySelector('button').onclick = () => { voltou = true; tira(); }; document.body.appendChild(faixa); }
+    const t = faixa.firstChild; if(t.textContent !== txt) t.textContent = txt; faixa.classList.toggle('so', !conta); faixa.lastChild.style.transform = `scaleX(${p})`;
+    const r = _rtEl && _rtEl.getBoundingClientRect(); if(r && r.width) faixa.style.bottom = Math.round(innerHeight - r.top + 8) + 'px';
+  }
   window.mt3661DescansoVolta = function(resta){
-    if(voltou || !(resta > 0 && resta <= FALTAM) || document.hidden || noRegistro()) { if(noRegistro() && resta <= FALTAM) voltou = true; return false; }
-    try{ if(restPausaRestante != null) return false; }catch(e){}
-    const ex = exercicio(); if(!ex) return false;
-    if(ocupado()){ if(!avisou){ avisou = true; try{ toast(`Faltam ${resta} s de descanso. Termine aqui e toque no cronômetro para voltar.`); }catch(e){} } return false; }
-    return volta(ex);
+    if(noRegistro()){ if(resta <= FALTAM) voltou = true; tira(); return false; }
+    let pausa = false; try{ pausa = restPausaRestante != null; }catch(e){}
+    if(voltou || pausa || document.hidden || !(resta > 0 && resta <= FALTAM + AVISO)){ if(faixa) tira(); return false; }
+    const ex = exercicio(); if(!ex){ tira(); return false; }
+    if(ocupado()){ sai = 0; mostra(`Faltam ${resta} s de descanso`, false, 0); return false; }
+    // a contagem do aviso sempre dura 5 s; sem tempo para isso, a pessoa fica onde está e o fim do descanso avisa
+    const agora = Date.now(); if(!sai){ if(resta <= AVISO + 1){ tira(); return false; } sai = Math.max(agora + AVISO*1000, (typeof restFimEm === 'number' ? restFimEm : 0) - FALTAM*1000 - 999); sai = Math.min(sai, agora + AVISO*1000 + 999); }
+    const f = sai - agora; if(f <= 0) return volta(ex);
+    mostra(`Voltando ao treino em ${Math.min(AVISO, Math.ceil(f/1000))} s`, true, Math.min(1, f/(AVISO*1000))); return false;
   };
   const ini0 = window.startRestTimer;
-  if(typeof ini0 === 'function') window.startRestTimer = function(){ voltou = avisou = false; devendo = 0; return ini0.apply(this, arguments); };
+  if(typeof ini0 === 'function') window.startRestTimer = function(){ voltou = false; devendo = 0; tira(); return ini0.apply(this, arguments); };
+  const para0 = window.stopRestTimer;
+  if(typeof para0 === 'function') window.stopRestTimer = function(){ tira(); return para0.apply(this, arguments); };
   const des0 = window.restDesenha;
-  if(typeof des0 === 'function') window.restDesenha = function(){ const r = des0.apply(this, arguments); try{ if(restTimerInt && !voltou) window.mt3661DescansoVolta(restRestante()); }catch(e){} return r; };
+  if(typeof des0 === 'function') window.restDesenha = function(){ const r = des0.apply(this, arguments); try{ if(restTimerInt) window.mt3661DescansoVolta(restRestante()); }catch(e){} return r; };
+  if(typeof mtGancho === 'function') mtGancho('finishLiftWorkout', { antes(){ voltou = true; devendo = 0; tira(); } });   // terminou o treino: nada mais puxa a pessoa de volta
   // o descanso acabou com o app em segundo plano: ao voltar (até 5 min), a pessoa cai no registro
   const fim0 = window.restTermina;
   if(typeof fim0 === 'function') window.restTermina = function(){
@@ -64765,6 +64771,25 @@ html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .
   const st = document.createElement('style'); st.id = 'rc3661-nav'; st.textContent = `
 .rt2-anel .rt2-svg{overflow:visible}
 .sl-prog{display:inline-block;margin:8px 0 10px}
+#mt61-volta{position:fixed;right:12px;bottom:150px;z-index:600;display:flex;align-items:center;gap:4px;max-width:calc(100vw - 24px);min-height:44px;padding:0 4px 0 14px;overflow:hidden;border-radius:14px;border:1px solid var(--border-strong,var(--border));background:var(--bg-2);color:var(--text);box-shadow:var(--shadow-md);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;animation:mt61sobe .25s ease-out both;transition:opacity .2s}
+#mt61-volta.sai{opacity:0;pointer-events:none}#mt61-volta.so{padding-right:14px}#mt61-volta.so button,#mt61-volta.so i{display:none}
+#mt61-volta button{min-height:44px;padding:0 10px;border:0;background:none;color:var(--primary);font:inherit;font-weight:700}
+#mt61-volta i{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--cheio,var(--primary));transform-origin:left;transition:transform .26s linear}
+@keyframes mt61sobe{from{opacity:0;transform:translateY(8px)}}@keyframes mt61chega{from{opacity:0;transform:translateY(14px)}}
+#modal-inner.mt61-chega{animation:mt61chega .4s ease-out both!important}
+@media(prefers-reduced-motion:reduce){#mt61-volta{animation:none}}
 #modal-inner>.mt358-toast-inline:first-child{margin:0 52px 14px 0!important}`;
   document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.61 — SAIR DA CONTA. Teste: testes/ia/rc3661_saida.py
+//  Antes a entrada aparecia três vezes: "Saindo…" no tema antigo, sem formatação depois de recarregar e só então pronta.
+//  Agora uma capa só ("Saindo da conta…") cobre a troca toda. A capa mora no index.html para existir antes deste arquivo.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || !window.mt61Capa) return;
+  if(typeof mtGancho === 'function') mtGancho('doLogout', { antes(){ try{ sessionStorage.setItem('mt61_saindo', '1'); }catch(e){} window.mt61Capa('Saindo da conta…'); } });
+  // entrada pronta: o app terminou de montar e o tema já foi aplicado
+  const pronto = () => { if(!window.__mtSaindo) setTimeout(() => { if(!window.__mtSaindo) window.mt61Descobre(); }, 350); };
+  if(document.readyState === 'complete') pronto(); else window.addEventListener('load', pronto, { once:true });
 })();

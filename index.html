@@ -3175,6 +3175,10 @@ html[data-hora="dia"] .abx-vale{background-image:url(./cena/vale-morro-dia.webp)
 @keyframes abxResp{0%,100%{opacity:1}50%{opacity:.5}}
 @media (min-aspect-ratio:1/1){.abx-vale{width:max(96vh,70vw);margin-left:calc(max(96vh,70vw)*-.5);bottom:-22%}}
 @media (max-height:500px){.ab-cena{top:9%;gap:8px}.ab-cena .ab-svg{width:64px;height:51px}.ab-cena .ab-marca{font-size:14px}}
+/* RC 36.61: capa única ao sair da conta e na entrada, enquanto o app termina de carregar */
+#mt61-capa{position:fixed;inset:0;z-index:99990;display:grid;place-content:center;justify-items:center;gap:14px;background:#182441;color:#fff;font:600 16px/1.4 Archivo,system-ui,sans-serif;transition:opacity .25s ease}
+#mt61-capa svg{width:64px;height:51px}#mt61-capa.sai{opacity:0;pointer-events:none}
+.apoio svg{flex:0 0 22px;width:22px;height:22px}
 </style>
 <script>
 window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i class="abx-est"></i><i class="abx-vale"></i><i class="abx-pe"></i></div><div class="ab-cena"><svg class="ab-svg" viewBox="0 0 30 24" aria-hidden="true"><path class="abx-p" pathLength="100" d="M2 21 10 8l5 7 5-12 8 18"/></svg><div class="ab-marca">METATREINO</div></div>';
@@ -3186,6 +3190,17 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
   var ov = document.createElement('div'); ov.id = 'mt-abertura'; ov.setAttribute('role', 'presentation'); ov.setAttribute('data-ini', String(Math.round(performance.now()))); ov.innerHTML = window.__abHTML;
   document.body.appendChild(ov);
   setTimeout(function(){ if(ov.isConnected) ov.remove(); }, 10500);   // se o resto do app falhar, a abertura nunca fica na frente
+}catch(e){} })();
+// RC 36.61: a tela de entrada só aparece pronta. Sem isto, depois de sair da conta ela piscava sem formatação e trocava de tema.
+window.mt61Capa = function(txt){
+  var c = document.getElementById('mt61-capa'); if(!c){ c = document.createElement('div'); c.id = 'mt61-capa'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+  c.className = ''; c.innerHTML = '<svg viewBox="0 0 30 24" fill="none" stroke="#f3a22c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 21 10 8l5 7 5-12 8 18"/></svg><span>' + txt + '</span>';
+  clearTimeout(window.__mt61t); window.__mt61t = setTimeout(window.mt61Descobre, 9000);   // se algo falhar, a capa nunca prende a pessoa
+};
+window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document.getElementById('mt61-capa'); if(!c) return; c.className = 'sai'; setTimeout(function(){ if(c.className === 'sai') c.remove(); }, 280); };
+(function(){ try{
+  var saiu = sessionStorage.getItem('mt61_saindo'); sessionStorage.removeItem('mt61_saindo');
+  if(!localStorage.getItem('metatreino_sessao') && !document.getElementById('mt-abertura')) window.mt61Capa(saiu ? 'Saindo da conta…' : 'Abrindo…');
 }catch(e){} })();
 </script>
 
@@ -4114,7 +4129,7 @@ window.__abHTML = '<div class="abx" aria-hidden="true"><i class="abx-luz"></i><i
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.61 teste 2</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.61 teste 3</span>
     </div>
   </div>
 </div>
@@ -4212,7 +4227,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.36.61.2"></script>
+<script src="./app.js?v=2027-rc.36.61.3"></script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4230,7 +4245,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
 })();
 </script>
-<script src="./app-plus.js?v=2027-rc.36.61.2"></script>
+<script src="./app-plus.js?v=2027-rc.36.61.3"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
