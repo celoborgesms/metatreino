@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.58 — app-plus.js
+// MetaTreino 2027 RC 36.60 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.58' };
+const MTP = { versao: '2027-rc.36.60' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -49784,7 +49784,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
       return `<div class="mt357e-const"><b>Medalha de constância</b>
         <small>Com um plano de pelo menos 4 dias no mês, ela mede seus dias ativos contra o seu plano — descanso não conta contra.</small></div>`;
     const degraus = ['bronze', 'prata', 'ouro'].map(n =>
-      `<span class="mt357e-deg ${nivel && ({ bronze:1, prata:2, ouro:3 })[nivel] >= ({ bronze:1, prata:2, ouro:3 })[n] ? 'on nv-' + n : ''}"><img src="./medalhas/mes-${n}.webp" alt="" width="64" height="64" loading="lazy"><b>${NOME_NIVEL[n]}</b> <small>${c.tiers[n]} dias</small></span>`).join('');
+      `<span class="mt357e-deg ${nivel && ({ bronze:1, prata:2, ouro:3 })[nivel] >= ({ bronze:1, prata:2, ouro:3 })[n] ? 'on nv-' + n : ''}"><img src="./medalhas/3/mes-${n}.webp" alt="" width="64" height="64" loading="lazy"><b>${NOME_NIVEL[n]}</b> <small>${c.tiers[n]} dias</small></span>`).join('');
     const falta = c.proximo
       ? (c.proximo.possivel
           ? `Faltam <b>${c.proximo.falta}</b> ${c.proximo.falta === 1 ? 'dia ativo' : 'dias ativos'} para o ${NOME_NIVEL[c.proximo.nivel].toLowerCase()} (${c.restantes} ${c.restantes === 1 ? 'dia planejado restante' : 'dias planejados restantes'}).`
@@ -60355,7 +60355,8 @@ window.MT_EXI = {"skin-the-cat":[["skin-the-cat-start","skin-the-cat-peak"]],"tu
   // RC 36.18 (autorizado): marcos maiores sobem de nível. O XP da conquista acompanha o nível.
   const NIVEL = {"streak_30": "rara", "lift_100": "rara", "run_21k_run": "rara", "run_42k_run": "especial"}, nivelAntes = window.medalNivel;
   window.medalNivel = function(t){ return (t && NIVEL[t.id]) || nivelAntes.apply(this, arguments); };
-  const cam = a => './medalhas/' + (IDS.has(a) ? 'r/' : '') + a + '.webp';   // RC 36.32: bordas novas em medalhas/r/ (nome novo: quem já tem as antigas guardadas recebe as novas)
+  // RC 36.60: medalhas em 3D, em pasta nova (as imagens ficam guardadas no aparelho e o nome precisa mudar). 'pedido' não faz parte.
+  const cam = a => './medalhas/3/' + a + '.webp';
   const svgMed = (arq, dentro) => `<svg viewBox="0 0 48 48" class="tb-med" data-med="${arq}" aria-hidden="true"><image href="${cam(arq)}" width="48" height="48"/>${dentro || ''}</svg>`;
   window.medalSvg = function(simbolo, rotulo, extra, nivel){
     const nv = nivel || 'comum', r = rotulo == null ? '' : String(rotulo);
@@ -60447,7 +60448,7 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
   // as outras medalhas. Continua de onde parou. Com a economia de dados do aparelho ligada, sozinho baixa só o plano e as medalhas dele.
   function essenciais(){
       const u = new Set(); ((((state.modules || {}).lift || {}).plan || {}).workouts || []).forEach(w => (w.exercises || []).forEach(e => { const x = achar(e.name, e.id); if(x) x.fotos.forEach(f => u.add(pasta + f + '.webp')); }));
-      (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) { u.add(cam(k)); u.add('./cartas/m/' + k + '.webp'); u.add('./cartas/' + k + '.webp'); } });
+      (Array.isArray(state.trophies) ? state.trophies : Object.keys(state.trophies || {})).forEach(k => { if(IDS.has(k)) { u.add(cam(k)); u.add('./medalhas/3/m/' + k + '.webp'); u.add('./cartas/m/' + k + '.webp'); u.add('./cartas/' + k + '.webp'); } });
       ['comum','incomum','rara','epica','lendaria','secreta'].forEach(r => { u.add('./cartas/f-' + r + '.svg'); u.add('./cartas/v-' + r + '.svg'); });
       return u;
   }
@@ -60463,7 +60464,7 @@ if(sem){ const a = sem.querySelector('a'); sem.insertAdjacentHTML('beforebegin',
       try{
         if(!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller || !window.caches) return 0;
         const l = pediu !== true && rede().saveData ? [...essenciais()] : lista();
-        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) [k => cam(k), k => './cartas/m/' + k + '.webp'].forEach(f => IDS.forEach(k => { const m = f(k); if(!l.includes(m)) l.push(m); }));   // medalhas e, depois, as cartas pequenas; a carta grande só das que ele tem
+        if(pediu === true || (!rede().saveData && rede().type !== 'cellular')) [k => './medalhas/3/m/' + k + '.webp', k => './medalhas/3/b/' + k + '.webp', k => './cartas/m/' + k + '.webp'].forEach(f => IDS.forEach(k => { const m = f(k); if(!l.includes(m)) l.push(m); }));   // medalhas e, depois, as cartas pequenas; a carta grande só das que ele tem
         const tem = await guardadas(), falta = l.filter(a => !tem.has(new URL(a, document.baseURI).pathname)); let i = 0, erros = 0;
         if(!falta.length) return 0;
         try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}   // pede ao navegador para não apagar por falta de espaço
@@ -60567,7 +60568,7 @@ html:not(.tema-claro) .exi-par,html:not(.tema-claro) .exi-mini img{filter:bright
       const ganho = s.style.background && s.style.background !== 'transparent'; s.removeAttribute('style'); s.className = 'mt3618-deg' + (ganho ? ' on' : ''); s.innerHTML = `<i class="mt3618-disco ${n}">${ganho ? '✓' : ''}</i><b>${m[2]}</b>`; s.setAttribute('aria-label', `${n}: ${m[2]}${ganho ? ', alcançado' : ''}`); });
   }
   function medalhas(){ const mi = $id('modal-inner'); if(!mi) return;
-    mi.querySelectorAll('.mt357e-hist-l .mt357e-nivel').forEach(e => { const n = (/nv-(bronze|prata|ouro)/.exec(e.className) || [])[1]; if(!n || e.previousElementSibling) return; e.insertAdjacentHTML('beforebegin', `<img class="mt3618-hmed" src="./medalhas/mes-${n}.webp" alt="" width="52" height="52" loading="lazy">`); e.parentElement.appendChild(e); }); }
+    mi.querySelectorAll('.mt357e-hist-l .mt357e-nivel').forEach(e => { const n = (/nv-(bronze|prata|ouro)/.exec(e.className) || [])[1]; if(!n || e.previousElementSibling) return; e.insertAdjacentHTML('beforebegin', `<img class="mt3618-hmed" src="./medalhas/3/mes-${n}.webp" alt="" width="52" height="52" loading="lazy">`); e.parentElement.appendChild(e); }); }
   if(typeof mtGancho === 'function'){ mtGancho('openMonthly', { depois(){ mes(); mtLogo(mes, 0); } }); mtGancho('openMedals', { depois(){ medalhas(); mtLogo(medalhas, 0); } }); }
 
   // ---------- Início ----------
@@ -61994,12 +61995,14 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
         curso(`vl-v${g}${i}`, P, 27); const c = P[g ? 5 : 8], z = u(84*esc);
         o += `<i class="vl-ave${on('bichos')}" style="left:0;top:${u(y0)};width:${z};height:${z};--n:vl-v${g}${i};--d:${T}s;--e:${(espera - T).toFixed(1)}s;--p:translate3d(${u(c[0])},${u(c[1])},0) scale(${c[3].toFixed(2)})"><em${volta ? ' class="vl-esp"' : ''}><b style="--t:${sorte(2.7, 3.3).toFixed(2)}s;--at:${(-sorte(0, 3)).toFixed(2)}s"><u style="background-image:url('${f}')"></u></b></em></i>`; } });
     return o; }
-  const VAGA = { m:[[850, 1000], [850, 950]], d:[[20, 980], [830, 1010]], c:[[20, 330], [850, 1000]], cam:[[60, 940], [850, 1020]], cic:[[20, 420], [850, 1000]], cal:[[20, 960], [820, 890]] };
+  // 36.60: poucos, lentos e espalhados. Cada cena tem mais de uma faixa de grama ou de lago [x0, x1, y0, y1] e eles se dividem entre elas, com distância mínima
+  const VAGA = { m:[[250, 480, 800, 880], [730, 985, 850, 950]], d:[[20, 400, 850, 1000], [430, 980, 840, 1000]], c:[[20, 420, 860, 1000], [560, 980, 830, 900]], cam:[[40, 380, 880, 1010], [480, 960, 860, 1000]], cic:[[20, 420, 860, 1000], [560, 980, 830, 900]], cal:[[20, 420, 800, 890], [520, 980, 800, 890]] };
   function vagalumes(v, E, lv, pc, on){
-    const e = estacao(E), n = lv ? 4 : { junina:4, ipe:6, outono:7 }[e] || 11, A = pc ? [[620, 1900], [700, 860]] : VAGA[v] || VAGA.d; let o = '';
-    for(let i = 0; i < n; i++){ const x = A[0][0] + (A[0][1] - A[0][0])*((i + Math.random())/n), y = sorte(A[1][0], A[1][1]), P = [[0, 0]], K = 7, z = sorte(36, 56); let a = sorte(0, 6.28), px = 0, py = 0;
-      for(let k = 1; k < K; k++){ a += sorte(-1.7, 1.7); const s = sorte(26, 74); px = Math.max(-150, Math.min(150, px + Math.cos(a)*s)); py = Math.max(-95, Math.min(30, py + Math.sin(a)*s*.62)); P.push([px, py]); } P.push([0, 0]); curso('vl-w' + i, P);
-      o += `<i class="vl-vaga${on('bichos')}" style="${cx(x, y, z, z)}--n:vl-w${i};--d:${sorte(17, 29).toFixed(1)}s;--e:${(-sorte(0, 20)).toFixed(1)}s"><b style="--k:vl-pk${i % 3};--t:${sorte(4.4, 8.6).toFixed(2)}s;--at:${(-sorte(0, 8)).toFixed(2)}s"></b></i>`; }
+    const e = estacao(E), n = lv ? 4 : { junina:4, ipe:5, outono:5 }[e] || 7, A = pc ? [[620, 1180, 700, 860], [1240, 1900, 700, 860]] : VAGA[v] || VAGA.d, W = A.map(a => a[1] - a[0]), T = W[0] + W[1], J = []; let o = '';
+    for(let i = 0; i < n; i++){ let t = (i + sorte(.2, .8))/n*T, a = t < W[0] ? A[0] : A[1]; const x = t < W[0] ? a[0] + t : a[0] + t - W[0]; let y = 0; for(let q = 0; q < 12; q++){ y = sorte(a[2], a[3]); if(J.every(p => Math.hypot(p[0] - x, p[1] - y) > 90)) break; } J.push([x, y]);
+      const P = [[0, 0]], K = 7, z = sorte(34, 50); let g = sorte(0, 6.28), px = 0, py = 0;
+      for(let k = 1; k < K; k++){ g += sorte(-1.4, 1.4); const s = sorte(14, 34); px = Math.max(-70, Math.min(70, px + Math.cos(g)*s)); py = Math.max(-55, Math.min(20, py + Math.sin(g)*s*.62)); P.push([px, py]); } P.push([0, 0]); curso('vl-w' + i, P);
+      o += `<i class="vl-vaga${on('bichos')}" style="${cx(x, y, z, z)}--n:vl-w${i};--d:${sorte(34, 52).toFixed(1)}s;--e:${(-sorte(0, 30)).toFixed(1)}s"><b style="--k:vl-pk${i % 3};--t:${sorte(7.5, 13).toFixed(2)}s;--at:${(-sorte(0, 12)).toFixed(2)}s"></b></i>`; }
     return o; }
 
   // ---------- 36.50: aniversário discreto ----------
@@ -62114,6 +62117,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const USO = { m:[['barra', 276.8, 854, 55.5, 54.3], ['chao', 350, 962.4, 55.3, 39.7]], c:[['banco', 104.8, 826.7, 117, 80.3]], cam:[['banco2', 51.9, 852, 140.8, 97]] };
   const luzUso = (v, m) => m === 'noite' ? (v === 'm' ? 'filter:brightness(.66) sepia(.3);' : 'filter:brightness(.36) saturate(.7) hue-rotate(8deg);') : m === 'tarde' ? 'filter:brightness(.78) sepia(.3);' : m === 'chuva' ? 'filter:saturate(.7) brightness(.72);' : m === 'neblina' ? 'filter:saturate(.6) brightness(1.05);opacity:.86;' : m === 'amanhecer' ? 'filter:brightness(.88) sepia(.12);' : v === 'm' ? 'filter:brightness(.92);' : '';
   const uso = (v, m, E, livro) => !E.usou || !USO[v] || (v !== 'm' && (E.chuva || livro)) ? '' : USO[v].map(q => `<i class="vl-img vl-uso" style="${cx(q[1], q[2], q[3], q[4])}background-image:url('${img('uso-' + q[0])}');${luzUso(v, m)}"></i>`).join('');
+  // ---------- RC 36.59: a árvore do tempo de treino (regras em rc3659-a). Só no celular; medidas em milésimos da largura ----------
+  // [x do pé, y do pé, alturas das quatro fases] e, depois do primeiro ano, mais uma por ano completo: [x, y, altura]
+  const ARVT = { m:[[806, 950, 58, 92, 138, 188], [738, 934, 96], [905, 944, 118]], c:[[438, 893, 66, 112, 190, 275], [585, 884, 168], [690, 878, 128]], cam:[[436, 890, 66, 112, 190, 275], [575, 882, 168], [312, 880, 132]], d:[[400, 884, 62, 104, 175, 245], [510, 880, 150], [292, 878, 124]], cal:[[452, 880, 46, 74, 112, 150], [335, 874, 100], [600, 874, 84]] };
+  function arvores(v, m, E, natal){
+    const L = ARVT[v], X = window.MTLugar && window.MTLugar.estado(); if(!L || !X || !X.arvore || (natal && v === 'd')) return '';
+    const uma = (x, y, h) => { const w = h*431/447; return `<i class="vl-img" style="${cx(x - w*.34, y - h*.045, w*.68, h*.1)}background:radial-gradient(closest-side,rgba(14,24,10,.5),transparent)"></i><i class="vl-img vl-lg" data-k="arvore" style="background:url('${img(arvore('ipe', E) + '-' + m)}') 0 0/${u(w)} ${u(h*672/447)} no-repeat;${cx(x - w*.5, y - h, w, h)}"></i>`; };
+    return L.slice(1, 1 + (X.anos > 1 ? X.anos - 1 : 0)).reverse().map(a => uma(...a)).join('') + uma(L[0][0], L[0][1], L[0][1 + X.arvore]); }
   function monta(v, m, E, lv, pc, txt){
     const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
@@ -62141,7 +62151,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
     const gal = v === 'm' && !pc; if(gal) o += copa(m, P, corPe).replace('vl-coq"', 'vl-coq' + on('arvore') + (lv ? ' vl-fixo' : '') + '"');
     o += v === 'd' && !pc && (molhada || (m === 'noite' && tira().includes('luzes'))) ? `<i class="vl-frente" style="${peca(P.f, 'chuva', P.un)}filter:brightness(.56) saturate(.75) hue-rotate(8deg);"></i>` : `<i class="vl-frente" style="${peca(P.f, m, P.un)}${gal ? `clip-path:polygon(0 0,${TELHA[0]}% 0,${TELHA[0]}% ${TELHA[1]}%,100% ${TELHA[2]}%,100% 100%,0 100%);` : ''}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
-    if(gal && !lv) o += lampadas(m, P, corPe, on); if(gal && aberto && m === 'dia') o += solPiso(c); if(!pc && !foco) o += uso(v, m, E, k === 'livro');
+    if(gal && !lv) o += lampadas(m, P, corPe, on); if(gal && aberto && m === 'dia') o += solPiso(c); if(!pc && !foco){ o += arvores(v, m, E, natal); o += uso(v, m, E, k === 'livro'); }
     if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
     o += E.niver ? '' : temporada(v, m, E, lv, pc, P);
@@ -62191,7 +62201,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero() : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
-    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu()].join('|'); if(k === chave) return; chave = k;
+    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu()].join('|'); if(k === chave) return; chave = k;
     const n = ++pedido, P = lugar(v, pc), L = [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], E) : []);
     const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
@@ -62206,7 +62216,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === guarda) return;
     // só os lugares do plano de quem usa (mais o descanso), e não todos
     const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c'))); }catch(e){}
-    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['barra', 'chao', 'banco', 'banco2'].map(n => img('uso-' + n))), ...['corrida', 'caminhada', 'descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
+    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['corrida', 'caminhada', 'descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
     (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', guarda); })().catch(() => {}); }catch(e){} }, 15000);
 
   // ---------- temas: nomes, Automático com entardecer, Foco ----------
@@ -64500,4 +64510,119 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   window.mtCeuConfere = confere;
   document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(confere, 1200); });
   setInterval(confere, 10*60000);
+})();
+// =====================================================================
+// RC 36.59 — SUA ÁRVORE: o tempo de treino aparece na paisagem do Início. Desenho em rc3630-a (arvores); teste em testes/ia/rc3659_arvore.py
+//  Nasce com 4 semanas no ritmo e cresce com 13, 26 e 52, somadas. Cada ano completo depois disso planta mais uma, até três.
+//  Nunca encolhe nem some se a pessoa parar. Decisão do Marcelo em 28/12/2026: a natureza conta TEMPO, nunca conquista;
+//  conquistas ficam em Desafios e não aparecem na paisagem.
+//  O total fica em state.lugar, porque o registro de semanas do aparelho é aparado. O marco zero (recomeço) recomeça isto também.
+//  Nada aqui dá XP, abre janela sozinho ou vira conquista.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $i = id => document.getElementById(id), FASES = [[4, 'Muda recém-plantada'], [13, 'Árvore pequena'], [26, 'Árvore jovem'], [52, 'Árvore adulta'], [104, 'Duas árvores'], [156, 'Três árvores']];
+  const marco = () => { try{ return typeof mtMarcoZero === 'function' ? mtMarcoZero() || 0 : 0; }catch(e){ return 0; } };
+  let memo = null;
+  function estado(){
+    if(typeof state === 'undefined' || !state || !state.modules) return { k:'', arvore:0, anos:0, sem:0 };
+    const z = marco(); let S = []; try{ mtRitmo(); const R = (state.ritmo || {}).s || {}; S = Object.keys(R).filter(k => R[k] === 's' && (!z || new Date(k + 'T12:00').getTime() + 6*864e5 >= z)).sort(); }catch(e){}
+    const c = [S.length, S[S.length - 1] || '', z, state.lugar ? state.lugar.sem || 0 : -1].join(); if(memo && memo.c === c && memo.st === state) return memo.r;
+    let L = state.lugar && typeof state.lugar === 'object' ? state.lugar : {}; if((+L.z || 0) !== z) L = { z }; const antes = JSON.stringify(L);
+    // semanas somadas: o total guardado só sobe, e cada semana entra uma vez
+    const novas = L.sem ? S.filter(k => k > (L.semU || '')).length : S.length; L.sem = Math.max((+L.sem || 0) + novas, S.length) || 0; if(S.length && S[S.length - 1] > (L.semU || '')) L.semU = S[S.length - 1]; if(!L.sem) delete L.sem;
+    FASES.forEach(([n]) => { if((L.sem || 0) >= n && !(L.arv || {})[n]) (L.arv = L.arv || {})[n] = S.length === L.sem && S[n - 1] ? Math.min(Date.now(), new Date(S[n - 1] + 'T12:00').getTime() + 6*864e5) : Date.now(); });
+    if(JSON.stringify(L) !== antes) state.lugar = L;   // não grava por conta própria: vai junto no próximo registro (gravar daqui poderia passar por cima de outra aba)
+    const f = FASES.filter(x => (L.sem || 0) >= x[0]).length, r = { arvore:Math.min(f, 4), anos:f < 4 ? 0 : f - 3, sem:L.sem || 0, em:f ? L.arv[FASES[f - 1][0]] : 0, nome:f ? FASES[f - 1][1] : 'Sua árvore', prox:FASES[f] ? FASES[f][0] : 0 };
+    r.k = 'arv' + f; memo = { c:[S.length, S[S.length - 1] || '', z, state.lugar ? state.lugar.sem || 0 : -1].join(), st:state, r }; return r;
+  }
+  const dia = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' }), q = n => n + (n === 1 ? ' semana' : ' semanas');
+  function textos(){ const E = estado(), f = E.prox - E.sem;
+    return [E.nome, `Você já somou ${q(E.sem)} no ritmo. Está assim desde ${dia(E.em)}.`, E.prox ? `${f === 1 ? 'Falta' : 'Faltam'} ${q(f)} no ritmo para ${E.arvore < 4 ? 'ela crescer' : 'plantar mais uma'}.` : 'O seu pedaço do vale está completo.']; }
+  window.mtArvoreAbrir = function(){ const E = estado(); if(!E.arvore) return; const [t, a, b] = textos();
+    $i('modal-inner').innerHTML = `<h3>${t}</h3><div class="arv-i" aria-hidden="true"></div><p class="arv-p">${a}</p><p class="arv-p"><b>${b}</b></p><p class="arv-p arv-n">Ela cresce com o tempo de treino. Se você parar um pouco, ela fica como está.</p><button type="button" class="btn btn-primary btn-block" style="margin-top:14px" onclick="closeModal()">Fechar</button>`;
+    $i('modal-back').classList.add('on'); };
+  window.MTLugar = { estado, textos };
+  // a paisagem fica atrás da saudação e não recebe toque: vale só onde não há botão
+  document.addEventListener('click', e => { try{
+    const h = $i('scr-home'); if(!h || !h.classList.contains('active') || !h.contains(e.target) || e.target.closest('button,a,input,label,summary,[onclick],.card,.today,.tabbar') || $i('modal-back').classList.contains('on')) return;
+    if([...document.querySelectorAll('#mt-cena .vl-lg')].some(x => { const r = x.getBoundingClientRect(), g = 8; return e.clientX > r.left - g && e.clientX < r.right + g && e.clientY > r.top - g && e.clientY < r.bottom + g; })) mtArvoreAbrir(); }catch(x){} });
+  const st = document.createElement('style'); st.id = 'rc3659a'; st.textContent = `.arv-i{height:150px;margin:4px 0 12px;border-radius:18px;background:url('./cena/vale-arv-verde-dia.webp') 50% 12px/auto 208px no-repeat,linear-gradient(180deg,#a9d2ea,#dcecf0 62%,#7f9a45 86%,#6d8a3a)}.arv-p{margin:0 0 10px;font-size:15px;line-height:1.5;color:var(--text)}.arv-n{color:var(--text-dim);font-size:14px}`;
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.60 — COLEÇÃO DE MEDALHAS E DESAFIOS ORGANIZADO. Teste: testes/ia/rc3660_colecao.py
+//  • Medalhas novas em 3D: medalhas/3/{id}.webp (grande), 3/m/ (coleção) e 3/b/ (ainda não conquistada, em grafite). Arte: fonte/arte/medalhas3d/.
+//  • Conquistas: a grade mostra as medalhas; "Cartas" mostra as cartas. Tocar numa medalha abre a carta dela, como antes.
+//  • Desafios: desafio do mês, um bloco recolhido com missões, constância e metas, as medalhas e o que vem depois. Nada foi apagado: só mudou de lugar.
+//  • Temporada e meses: todas as medalhas de temporada, com as que faltam em grafite.
+// Critérios, ids, datas, XP e histórico não são tocados aqui.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $i = id => document.getElementById(id), C = () => window.MT_CARTAS || {}, esc = t => typeof mtEsc === 'function' ? mtEsc(t) : String(t == null ? '' : t).replace(/[&<>"]/g, '');
+  const tem = id => Array.isArray(state.trophies) && state.trophies.includes(id), dt = id => +(state.trophyDates || {})[id] || 0;
+  const dia = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' }).replace(/\./g, '').replace(/ de /g, ' ');
+  const img = (id, ok) => `<img class="md3" src="./medalhas/3/${ok ? 'm' : 'b'}/${id}.webp" alt="" width="176" height="176" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
+  // ---------- grade: medalhas ou cartas ----------
+  let ver = 'medalhas';
+  const tile0 = window.cqTile;
+  if(typeof tile0 === 'function') window.cqTile = function(t, i){
+    if(ver !== 'medalhas' || !C()[t.id]) return tile0.apply(this, arguments);
+    const ok = tem(t.id), seg = t.secret && !ok, st = cqStatus(t), rec = typeof _cqRecentes !== 'undefined' && _cqRecentes.has(t.id), pr = ok || seg ? null : trophyProgress(t.id), nome = seg ? 'Secreta' : t.name; let pe = '';
+    if(ok) pe = `<small class="cq-data">${(state.trophyExp || {})[t.id] ? 'Experiência anterior' : dt(t.id) ? dia(dt(t.id)) : 'Conquistada'}</small>`;
+    else if(pr && pr[1]){ const p = Math.min(99, Math.round(pr[0]/pr[1]*100)); pe = `<div class="cq-barra" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div><small class="cq-prog">${Math.floor(pr[0])}/${pr[1]}</small>`; }
+    return `<div class="cq-tile cq-mdl st-${st} nv-${medalNivel(t)}${rec ? ' cq-recente' : ''}" style="--i:${i}" data-id="${t.id}" role="button" tabindex="0" aria-label="${esc(nome)}, ${ok ? 'conquistada' : 'ainda não conquistada'}" onclick="openTrophyDetail('${t.id}')" onkeydown="if(event.key==='Enter')openTrophyDetail('${t.id}')">${rec ? '<span class="cq-novo-tag">Nova</span>' : ''}${seg ? img('s-lock', 0) : img(t.id, ok)}<b class="cq-mdn">${esc(nome)}</b>${pe}</div>`;
+  };
+  window.mt3660Ver = function(v){ ver = v; document.querySelectorAll('#mt3660-ver button').forEach(b => { const o = b.dataset.v === v; b.classList.toggle('on', o); b.setAttribute('aria-pressed', o); }); try{ cqFiltrar(_cqFiltro); }catch(e){} };
+  function conquistas(){
+    const mi = $i('modal-inner'), f = mi && mi.querySelector('#cq-filtros'); if(!f || $i('mt3660-ver')) return; mi.classList.add('cq3660');
+    f.insertAdjacentHTML('beforebegin', `<div id="mt3660-ver" role="group" aria-label="Ver como">${[['medalhas', 'Medalhas'], ['cartas', 'Cartas']].map(([v, l]) => `<button type="button" data-v="${v}" class="${ver === v ? 'on' : ''}" aria-pressed="${ver === v}" onclick="mt3660Ver('${v}')">${l}</button>`).join('')}</div>`);
+    const L = mi.querySelector('.cq-links'); if(L) L.innerHTML = '<button class="btn btn-ghost" onclick="closeModal();openMedals()">Medalhas de temporada e dos meses</button>';
+  }
+  // ---------- temporada e meses ----------
+  const EV = [['anonovo', 'Ano Novo', 'janeiro'], ['carnaval', 'Carnaval', 'fevereiro ou março'], ['consistencia', 'Consistência', 'fevereiro e março'], ['equilibrio', 'Equilíbrio', 'abril'], ['evolucao', 'Evolução', 'maio'], ['arraia', 'Arraiá', 'junho'], ['inverno', 'Sem Desculpas', 'julho'], ['superacao', 'Superação', 'agosto'], ['independencia', 'Independência', 'setembro'], ['primavera', 'Primavera', 'outubro'], ['halloween', 'Noite das Bruxas', 'outubro'], ['retafinal', 'Reta Final', 'novembro'], ['natal', 'Natal', 'dezembro'], ['pascoa', 'Páscoa', '']];
+  function ganhas(){ const o = {}; Object.entries(state.eventos || {}).forEach(([k, r]) => { if(!r || !r.concluidoEm) return; let e = null; try{ e = eventoPorKey(k); }catch(x){} const a = (e && e.arte) || r.arte, y = new Date((e && e.ini) || r.ini || r.concluidoEm).getFullYear(); if(a) (o[a] = o[a] || []).push({ k, y, at:+r.concluidoEm }); }); return o; }
+  function temporada(){
+    const mi = $i('modal-inner'); if(!mi || !mi.querySelector('.md') || $i('mt3660-temp')) return; mi.classList.add('md3660'); const h = mi.querySelector('h3'); if(h) h.textContent = 'Temporada e meses';
+    const G = ganhas(), L = EV.filter(e => e[2] || G[e[0]]), n = L.filter(e => G[e[0]]).length, rol = mi.querySelector('.md [style*="overflow-y"]') || mi.querySelector('.md'); if(!rol) return;
+    rol.insertAdjacentHTML('afterbegin', `<section id="mt3660-temp"><div class="mt-sec" style="margin-top:4px">Medalhas de temporada <span class="md3-n">${n} de ${L.length}</span></div><p class="md-p">Uma por desafio, só dentro do período dele. Quem conquista fica com ela para sempre.</p><div class="md3-g">${L.map(([a, nome, mes]) => { const g = (G[a] || []).sort((x, y) => y.y - x.y); return `<div class="md3-t${g.length ? ' on' : ''}">${img('ev-' + a, g.length)}<b>${nome}</b><small>${g.length ? g.map(x => x.y).join(', ') : mes}</small></div>`; }).join('')}</div><button type="button" class="btn btn-ghost btn-block" onclick="openHistoricoEventos()">Resultado dos desafios anteriores</button></section>`);
+  }
+  // ---------- aba Desafios ----------
+  const tit = (r, t) => [...r.querySelectorAll(':scope > .chal-sec')].find(s => ((s.querySelector('.chal-h') || {}).textContent || '').trim() === t);
+  function vitrine(){
+    const T = TROPHIES.filter(t => C()[t.id]), G = T.filter(t => tem(t.id)).sort((a, b) => dt(b.id) - dt(a.id)), N = T.filter(t => !tem(t.id) && !t.secret).map(t => { let p = null; try{ p = trophyProgress(t.id); }catch(e){} return { t, p:p && p[1] ? Math.min(.99, p[0]/p[1]) : 0 }; }).sort((a, b) => b.p - a.p);
+    const L = G.slice(0, N.length ? 5 : 8).map(t => [t, 1]); N.slice(0, 8 - L.length).forEach(x => L.push([x.t, 0]));
+    return `<div class="md3-v">${L.map(([t, ok]) => `<button type="button" class="${ok ? 'on' : ''}" onclick="openTrophyDetail('${t.id}')" aria-label="${esc(t.name)}, ${ok ? 'conquistada' : 'ainda não conquistada'}">${img(t.id, ok)}</button>`).join('')}</div><button type="button" class="btn btn-ghost btn-block" id="mt3660-todas" onclick="_cqFiltro='todas';openTrophies()">Ver todas as medalhas</button>`; }
+  function organiza(){
+    const r = $i('chal-root'); if(!r || $i('mt3660-mes')) return; const s1 = tit(r, 'Desafio atual'), s3 = tit(r, 'Conquistas'), s4 = tit(r, 'Histórico'); if(!s1 || !s3) return;
+    // 1) missões, medalha, constância e metas num bloco só, recolhido
+    const F = [...s1.children], i0 = F.findIndex(e => e.classList.contains('chal-sub') && /Miss/.test(e.textContent)), rec = F.filter((e, i) => e.matches('.chal-recomp,.ev-medal,.mt357e-const,.chal-linha') || (i0 >= 0 && (i === i0 || i === i0 + 1)));
+    if(rec.length){ const M = [...s1.querySelectorAll('.ev-mission')], ok = M.filter(m => m.classList.contains('ok')).length, nv = s1.querySelector('.mt357e-const .mt357e-nivel'), d = document.createElement('details'); d.id = 'mt3660-mes'; d.className = 'chal-mais'; d.open = aberto;
+      d.innerHTML = `<summary><span><b>Missões e metas do mês</b><small>${[M.length ? `${ok} de ${M.length} missões` : '', nv && !/curso/i.test(nv.textContent) ? 'constância ' + esc(nv.textContent.trim().toLowerCase()) : 'constância em curso'].filter(Boolean).join(' · ')}</small></span></summary>`;
+      s1.insertBefore(d, rec[0]); rec.forEach(e => d.appendChild(e)); d.addEventListener('toggle', () => { aberto = d.open; }); }
+    // 2) medalhas
+    s1.querySelector('.chal-h').textContent = 'Este mês'; s3.querySelector('.chal-h').textContent = 'Suas medalhas'; const c = s3.querySelector('.chal-cq'), b = s3.querySelector('.chal-cq-bts'); if(b) b.remove(); const mini = s3.querySelector('.chal-cq-rec'); if(mini) mini.remove(); if(c) c.insertAdjacentHTML('beforeend', vitrine());
+    // 3) histórico: avisos que ainda não foram vistos continuam à mostra; o resto vira uma linha
+    if(s4){ const nov = [...s4.querySelectorAll('.chal-novo')], G = Object.keys(ganhas()).length, l = document.createElement('div'); l.className = 'card chal-lista'; nov.forEach(n => l.appendChild(n));
+      l.insertAdjacentHTML('beforeend', `<button type="button" class="chal-linha" id="mt3660-lt" onclick="openMedals()"><span class="cl-tx"><b>Temporada e meses</b><small>${G ? G + (G === 1 ? ' medalha de temporada' : ' medalhas de temporada') + ' · histórico' : 'Natal, Ano Novo, Arraiá e as outras · histórico'}</small></span><span class="ii-seta">›</span></button>`); s3.appendChild(l); s4.remove(); }
+  }
+  let aberto = false;
+  if(typeof mtGancho === 'function'){ const L = f => () => { try{ f(); }catch(e){ console.log('coleção:', e); } };
+    mtGancho('openTrophies', { depois:L(conquistas) }); mtGancho('openMedals', { depois:L(temporada) });
+    mtGancho('renderChallenges', { depois(){ const f = L(organiza); typeof mtLogo === 'function' ? mtLogo(f, 0) : f(); } }); }
+  window.MT3660 = { organiza, vitrine, ver:() => ver };
+  const st = document.createElement('style'); st.id = 'rc3660a'; st.textContent = `
+html #home-avatar{width:44px!important;height:44px!important;min-width:44px;min-height:44px;flex:none}
+#mt-novidades .nov-l:nth-of-type(n+4):not(:last-child){display:none}
+.md3{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+#mt3660-ver{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:18px 0 12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}#mt3660-ver button{min-height:42px;border:0;border-radius:12px;background:none;color:var(--text-dim);font:inherit;font-weight:700;font-size:14.5px}#mt3660-ver button.on{background:#f5a42c;color:#14202e}
+html .cq3660 .mt357e-filtros{display:none!important}html .cq3660 #cq-filtros{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;gap:7px}.cq3660 .cq-filtros::-webkit-scrollbar{display:none}html .cq3660 #cq-filtros .filter-chip{flex:none;padding-left:12px;padding-right:12px}.cq3660 .mt357e-prox-l:nth-of-type(n+3){display:none}.cq3660 .cq-links{display:block}.cq3660 .cq-links .btn{width:100%}
+html .cq-tile.cq-mdl,html .cq-tile.cq-mdl.st-ok,html .cq-tile.cq-mdl.st-blq{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 8px!important;gap:0;border:0!important;background:none!important;box-shadow:none!important;text-align:center;min-height:0;opacity:1;filter:none}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px 6px;align-items:start}.cq-mdl .md3{width:min(100%,108px)}.cq-mdl .cq-novo-tag{z-index:1}.cq-mdn{margin-top:6px;font-size:12.5px;line-height:1.25;font-weight:700;color:var(--text);overflow-wrap:anywhere}.cq-mdl:not(.st-ok) .cq-mdn{color:var(--text-dim);font-weight:600}.cq-mdl small{font-size:11.5px;color:var(--text-dim);margin-top:3px}.cq-mdl .cq-barra{width:76%;margin:6px auto 0}
+.chal-mais{margin:12px 0 0;border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:0 12px}.chal-mais>summary{display:flex;align-items:center;justify-content:space-between;min-height:64px;padding:8px 4px;cursor:pointer;list-style:none}.chal-mais>summary::-webkit-details-marker{display:none}.chal-mais>summary b,.chal-mais>summary small{display:block}.chal-mais>summary b{font-size:15.5px;color:var(--text)}.chal-mais>summary small{font-size:13px;color:var(--text-dim);margin-top:2px}.chal-mais>summary::after{content:'';flex:none;width:9px;height:9px;margin:0 6px 4px 12px;border:solid var(--text-dim);border-width:0 2px 2px 0;transform:rotate(45deg)}.chal-mais[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}.chal-mais[open]{padding-bottom:12px}.chal-mais>*:not(summary){margin-left:0;margin-right:0}
+.md3-v{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin:14px 0}.md3-v button{border:0;background:none;padding:0;min-width:0}
+.md3-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin:12px 0 16px}.md3-t{text-align:center;min-width:0}.md3-t .md3{width:min(100%,100px);margin:0 auto}.md3-t b,.md3-t small{display:block}.md3-t b{font-size:12.5px;margin-top:6px;color:var(--text-dim);font-weight:600}.md3-t.on b{color:var(--text);font-weight:700}.md3-t small{font-size:11.5px;color:var(--text-dim)}.md3-n{float:right;letter-spacing:0}
+.md3660 .mt357e-hist .mt357e-const,html .x3660{display:none}.md3660 .md-p{text-align:left!important;font-weight:400!important}
+@media(min-width:900px){.md3-v{grid-template-columns:repeat(8,minmax(0,1fr))}.md3-g{grid-template-columns:repeat(5,minmax(0,1fr))}.cq-mdl .md3{width:120px}.cq-grade:has(.cq-mdl){grid-template-columns:repeat(5,minmax(0,1fr))!important}}`;
+  document.head.appendChild(st);
 })();
