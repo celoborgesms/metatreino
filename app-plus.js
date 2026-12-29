@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.62 teste 1 — app-plus.js
+// MetaTreino 2027 RC 36.62 teste 2 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.62.1' };
+const MTP = { versao: '2027-rc.36.62.2' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -62174,7 +62174,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(festa === 'natal') for(const f of [I.fa, I.fb]) poe(f, [0, 500, 1000, 200]);
     if(I.chama){ const w = I.chama.naturalWidth/8, h = I.chama.naturalHeight/6, [X, Y] = FOGO; [[3, 1, -20, 34, 96, 104], [6, 1, 24, 34, 92, 94], [2, 4, 0, 30, 138, 158]].forEach(f => x.drawImage(I.chama, f[0]*w, f[1]*h, w, h, X + f[2] - f[4]/2, Y + f[3] - f[5] + sobe, f[4], f[5])); }
     return c; }catch(e){ return null; } }
-  window.MT3650 = { sol, quadro, sorteio, dado, lua, ar, choveu, pressa, vento:E => forca(E || {}) };
+  window.MT3650 = { sol, quadro, sorteio, dado, lua, ar, choveu, pressa, vento:E => forca(E || {}), redeQ:(E, t) => redeQ(forca(E || {}), t) };
 
   // atrás do chão: sombra de nuvem na serra, pássaros, estrelas
   function vidaFundo(v, m, E, lv, pc, limpo, on, voa){
@@ -62221,15 +62221,22 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // ---------- RC 36.62: a rede balança ----------
   // 21 quadros feitos em 3D dentro da própria cena (fonte/arte/vale/rede62.py), de um extremo ao outro (14 graus para cada lado), um conjunto por horário e clima.
   // A força e o ritmo seguem o vento da cidade: parado, quase não se mexe; ventania, vai longe e volta mais depressa. Sem clima, brisa leve. Rajadas desiguais.
-  // Entre um quadro e outro, um esticão de menos de 1% na altura completa o caminho: sem ele, com vento fraco, o movimento aparecia aos pulinhos.
+  // Teste 2: as 21 poses trocadas uma a uma apareciam aos trancos com vento fraco (três trocas por segundo). Agora cada desenho mistura as duas poses
+  // vizinhas na proporção exata, com a borda de baixo já no lugar certo: o movimento é contínuo. Um canvas pequeno, no máximo 30 desenhos por segundo.
   const REDE = [610, 282, 410, 208];   // recorte na pintura de 1080 x 799
   const forca = E => { const x = tempo().vento, v = x == null ? (E.chuva ? 16 : 7) : Math.max(0, Math.min(40, +x || 0)); return { v, graus:Math.min(13, 1.8 + v*.29), volta:3.7 - v/40*.9, desvio:v/40*1.4 }; };
-  function rede(m, E, fixa, luz){ const k = 1000/1080, F = forca(E), N = 4, tot = F.volta*N, G = [1, .74, .9, .6], P = 720; let a = '', b = '', ant = -1;
-    const cel = q => `transform:translate(${(-(q % 3)*100/3).toFixed(3)}%,${(-(q/3 | 0)*100/7).toFixed(3)}%)`;
-    for(let i = 0; i <= P; i++){ const t = i/P*N, g = t | 0, z = (1 - Math.cos((t - g)*Math.PI))/2, amp = G[g % N]*(1 - z) + G[(g + 1) % N]*z, q = 10 + (F.desvio + F.graus*amp*Math.sin(t*2*Math.PI))/1.4, n = Math.max(0, Math.min(20, Math.round(q))), sy = d => `transform:scaleY(${(1 + (q - d)*.0092).toFixed(4)})`, pc = (i/P*100).toFixed(4);
-      if(n !== ant){ a += `${pc}%{${cel(n)}}`; if(ant >= 0) b += `${(i/P*100 - .0004).toFixed(4)}%{${sy(ant)}}`; b += `${pc}%{${sy(n)}}`; ant = n; } else if(i % 12 === 0 || i === P) b += `${pc}%{${sy(n)}}`; }
-    if(!fixa) quadrosVivos += `@keyframes vl-rq{${a}}@keyframes vl-rs{${b}}`;
-    return `<i class="vl-rede${fixa ? ' vl-fixo' : ''}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}--d:${tot.toFixed(1)}s;${luz || ''}"><b><u style="background-image:url('${img('rede-' + m)}')"></u></b></i>`; }
+  const redeQ = (F, t) => { const am = .8 + .13*Math.sin(t*.61) + .07*Math.sin(t*1.07 + 1.3); return Math.max(0, Math.min(20, 10 + (F.desvio*am + F.graus*am*Math.min(1, t/2.5)*Math.sin(t*2*Math.PI/F.volta))/1.4)); };   // rajadas desiguais; começa devagar
+  const redeB = q => { const d = q - 10; return 186 + 1.65*d - .065*d*d; };   // altura da borda de baixo em cada pose
+  function redePinta(c, q){ const i = c._i; if(!i || !i.naturalWidth) return; const [, , W, H] = REDE, x = c.getContext('2d'), a = Math.min(19, Math.floor(q)), w = q - a, P = 8;
+    const poe = (n, k) => { if(k < .004) return; const e = (redeB(q) - P)/(redeB(n) - P); x.globalAlpha = k; x.drawImage(i, n % 3*W, (n/3 | 0)*H, W, H, 0, P - P*e, W, H*e); };
+    x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); poe(a, 1 - w); x.globalCompositeOperation = 'lighter'; poe(a + 1, w); c._q = q; }
+  let redeR = 0, redeU = 0;
+  function redeAnda(){ if(redeR) return; redeR = 1; redeU = 0; const pode = c => c && !c.classList.contains('vl-fixo') && window.mt3615Cena && window.mt3615Cena.anda();
+    const f = t => { const c = caixa.querySelector('.vl-rede'); if(!pode(c)){ redeR = 0; return; } const dt = redeU ? Math.min(.1, (t - redeU)/1000) : 0; redeU = t; c._t += dt; const q = redeQ(c._f, c._t); if(Math.abs(q - c._q) > .02) redePinta(c, q);
+      setTimeout(() => requestAnimationFrame(f), 22); }; requestAnimationFrame(f); }   // a espera deixa o aparelho dormir entre um desenho e outro, também nas telas de 120 Hz
+  function redeLiga(E){ const c = caixa.querySelector('.vl-rede'); if(!c) return; c._f = forca(E); c._t = 0; c._q = 10; const i = c._i = new Image(); i.onload = () => { redePinta(c, 10); redeAnda(); }; i.src = c.dataset.i; }
+  try{ new MutationObserver(redeAnda).observe(cena, { attributes:true, attributeFilter:['class'] }); }catch(e){}
+  function rede(m, E, fixa, luz){ const k = 1000/1080; return `<canvas class="vl-rede${fixa ? ' vl-fixo' : ''}" width="${REDE[2]}" height="${REDE[3]}" aria-hidden="true" data-i="${img('rede-' + m)}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}${luz || ''}"></canvas>`; }
   function monta(v, m, E, lv, pc, txt){
     const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
@@ -62258,7 +62265,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const gal = v === 'm' && !pc; if(gal) o += copa(m, P, corPe).replace('vl-coq"', 'vl-coq' + on('arvore') + (lv ? ' vl-fixo' : '') + '"');
     const des = v === 'd' && !pc, chao = des ? 'descanso3' : P.f, apagada = des && (molhada || (m === 'noite' && tira().includes('luzes'))), luzN = 'filter:brightness(.56) saturate(.75) hue-rotate(8deg);';   // 36.62: chão sem a rede, que agora é peça
     o += apagada ? `<i class="vl-frente" style="${peca(chao, 'chuva', P.un)}${luzN}"></i>` : `<i class="vl-frente" style="${peca(chao, m, P.un)}${gal ? `clip-path:polygon(0 0,${TELHA[0]}% 0,${TELHA[0]}% ${TELHA[1]}%,100% ${TELHA[2]}%,100% 100%,0 100%);` : ''}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
-    if(des) o += rede(apagada ? 'chuva' : m, E, !!lv || !!on('arvore'), apagada ? luzN : '');
+    if(des) o += rede(apagada ? 'chuva' : m, E, !!on('arvore'), apagada ? luzN : '');
     if(gal && !lv) o += lampadas(m, P, corPe, on); if(gal && aberto && m === 'dia') o += solPiso(c); if(!pc && !foco){ o += arvores(v, m, E, natal); o += uso(v, m, E, k === 'livro'); }
     if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
@@ -62311,7 +62318,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
     E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
     const n = ++pedido, P = lugar(v, pc), des = v === 'd' && !pc, molha = des && m === 'noite' && (E.chuva || tira().includes('luzes')), L = (des ? (molha ? [] : ['descanso3', 'rede']) : [P.f]).concat(P.t || 'serra', P.ceu || 'ceu', P.a ? arvore(P.a[0], E) : []);
-    const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
+    const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); redeLiga(E); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
     const pega = s => new Promise((ok, no) => { const i = new Image(); i.src = img(s + '-' + m); (i.decode ? i.decode() : Promise.reject()).then(ok, () => { if(i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } }); });
     Promise.all(L.map(pega).concat(molha ? ['descanso3-chuva', 'rede-chuva'].map(x => { const i = new Image(); i.src = img(x); return i.decode().catch(() => {}); }) : [])).then(poe, () => { if(n === pedido){ chave = ''; caixa.replaceChildren(); } });
@@ -62386,10 +62393,10 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-sol-n .vl-sh{opacity:.8}#mt-cena .vl-sol-n .vl-sr{opacity:.34}
 #mt-cena .vl-sol-tarde .vl-sd,#mt-cena .vl-sol-amanhecer .vl-sd{background:radial-gradient(closest-side,#fff6dc 0 10%,rgba(255,222,160,.94) 12%,rgba(255,190,116,.5) 19%,rgba(255,170,96,.24) 34%,transparent 74%)}
 #mt-cena .vl-sol-tarde .vl-sh,#mt-cena .vl-sol-amanhecer .vl-sh{background:radial-gradient(closest-side,rgba(255,204,136,.56),rgba(255,180,110,.22) 45%,transparent)}#mt-cena .vl-sol-tarde .vl-sr,#mt-cena .vl-sol-amanhecer .vl-sr{opacity:.22}
-#mt-cena .vl-luz{background:linear-gradient(200deg,rgba(255,236,176,.34),rgba(255,226,150,.14) 45%,transparent 78%);mix-blend-mode:soft-light;-webkit-mask:linear-gradient(180deg,transparent,#000 34%);mask:linear-gradient(180deg,transparent,#000 34%)}#mt-cena .vl-luz-n{opacity:.7}
+#mt-cena .vl-luz{background:linear-gradient(200deg,rgba(240,250,120,.14),rgba(240,250,120,.057) 45%,transparent 78%);-webkit-mask:linear-gradient(180deg,transparent,#000 34%);mask:linear-gradient(180deg,transparent,#000 34%)}#mt-cena .vl-luz-n{opacity:.7}
 #mt-cena .vl-claridade{background:radial-gradient(closest-side,rgba(255,250,236,.55),rgba(255,248,232,.2) 50%,transparent)}
 @keyframes vl-gira{to{transform:rotate(36deg)}}@keyframes vl-resp{from{transform:scale(.94);opacity:.72}to{transform:scale(1.05);opacity:1}}@keyframes vl-passa{0%,30%,100%{opacity:1}48%,62%{opacity:.35}}
-#mt-cena.anda .vl-sr{animation:vl-gira 90s linear infinite;will-change:transform}#mt-cena.anda .vl-sh{animation:vl-resp 7s ease-in-out infinite alternate;will-change:transform,opacity}#mt-cena.anda .vl-luz-n:not(.vl-fixo){animation:vl-passa 34s ease-in-out infinite;will-change:opacity}
+#mt-cena.anda .vl-sh{animation:vl-resp 7s ease-in-out infinite alternate;will-change:transform,opacity}#mt-cena.anda .vl-luz-n:not(.vl-fixo){animation:vl-passa 34s ease-in-out infinite;will-change:opacity}
 #mt-cena .vl-lua{background:radial-gradient(closest-side,rgba(214,224,244,var(--h)) 34%,rgba(200,214,240,calc(var(--h)*.3)) 58%,transparent)}
 #mt-cena .vl-pv{opacity:0;transform:none}
 #mt-cena .vl-num{position:absolute;width:300px;height:96px;transform-origin:0 0}#mt-cena .vl-num text{font:900 98px Archivo,sans-serif;font-stretch:118%}
@@ -62433,7 +62440,7 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 #mt-cena.anda .vl-a1{animation:vl-a1 19s ease-in-out infinite;will-change:transform}#mt-cena.anda .vl-a2{animation:vl-a2 19s ease-in-out infinite;will-change:transform}
 #mt-cena .vl-cp{background-size:100% 100%;transform-origin:50% 100%}#mt-cena.anda .vl-cp{animation:vl-cp 19s ease-in-out infinite;will-change:transform}
 #mt-cena.anda .vl-arg{animation:vl-arg 3.6s ease-in-out infinite alternate;will-change:transform}
-#mt-cena .vl-rede{overflow:visible}#mt-cena .vl-rede b{display:block;position:absolute;inset:0;overflow:hidden;transform-origin:50% 4%}#mt-cena .vl-rede u{display:block;position:absolute;left:0;top:0;width:300%;height:700%;background-size:100% 100%;transform:translate(-33.333%,-42.857%)}#mt-cena.anda .vl-rede:not(.vl-fixo) u{animation:vl-rq var(--d) step-end infinite;will-change:transform}#mt-cena.anda .vl-rede:not(.vl-fixo) b{animation:vl-rs var(--d) linear infinite;will-change:transform}
+#mt-cena .vl-rede{position:absolute;display:block}
 #mt-cena .vl-ch{overflow:hidden}#mt-cena .vl-ch b,#mt-cena .vl-ch u{display:block;position:absolute;left:0;top:0;text-decoration:none}#mt-cena .vl-ch b{width:100%;height:600%}#mt-cena .vl-ch u{width:800%;height:100%;background-size:100% 100%}#mt-cena:not(.anda) .vl-ch b{transform:translateY(-16.667%)}#mt-cena:not(.anda) .vl-ch u{transform:translateX(-37.5%)}
 #mt-cena.anda .vl-ch b{animation:vl-chy 2.4s steps(6) var(--at) infinite;will-change:transform}#mt-cena.anda .vl-ch u{animation:vl-chx .4s steps(8) var(--at) infinite;will-change:transform}
 #mt-cena .vl-ca{background:radial-gradient(closest-side,rgba(255,170,70,.5),rgba(255,152,50,.29) 22%,rgba(255,140,36,.13) 46%,rgba(255,130,28,.045) 70%,rgba(255,120,20,0));opacity:.85}#mt-cena.anda .vl-ca{animation:vl-ca 3.1s ease-in-out infinite;will-change:opacity}
