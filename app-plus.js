@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.61 — app-plus.js
+// MetaTreino 2027 RC 36.62 teste 1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.61' };
+const MTP = { versao: '2027-rc.36.62.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -61988,7 +61988,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const u = n => `calc(var(--u)*${(+n).toFixed(2)})`, cx = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};`, img = n => `./cena/vale-${troca(n)}.webp`;
 
   // ---------- movimentos que podem ser desligados um a um (para testar no aparelho) ----------
-  const MOV = [['arvore', 'Árvore e capim'], ['nuvens', 'Nuvens'], ['agua', 'Cachoeira'], ['lago', 'Lago'], ['luzes', 'Fogo e luzes'], ['bichos', 'Pássaros e vaga-lumes']];
+  const MOV = [['arvore', 'Árvore, capim e rede'], ['nuvens', 'Nuvens'], ['agua', 'Cachoeira'], ['lago', 'Lago'], ['luzes', 'Fogo e luzes'], ['bichos', 'Pássaros e vaga-lumes']];
   const tira = () => { try{ return JSON.parse(localStorage.getItem('mt_vale_sem') || '[]'); }catch(e){ return []; } };
   window.mt3630Mov = d => { const s = tira(), e = document.createElement('div'); e.id = 'mt30-mov';
     e.innerHTML = `<b>O que se move</b><div class="mt26-op" role="group" aria-label="O que se move">${MOV.map(m => `<button type="button" aria-pressed="${!s.includes(m[0])}" onclick="mt3630Troca('${m[0]}')">${m[1]}: ${s.includes(m[0]) ? 'desligado' : 'ligado'}</button>`).join('')}</div>`; d.appendChild(e); };
@@ -62174,7 +62174,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(festa === 'natal') for(const f of [I.fa, I.fb]) poe(f, [0, 500, 1000, 200]);
     if(I.chama){ const w = I.chama.naturalWidth/8, h = I.chama.naturalHeight/6, [X, Y] = FOGO; [[3, 1, -20, 34, 96, 104], [6, 1, 24, 34, 92, 94], [2, 4, 0, 30, 138, 158]].forEach(f => x.drawImage(I.chama, f[0]*w, f[1]*h, w, h, X + f[2] - f[4]/2, Y + f[3] - f[5] + sobe, f[4], f[5])); }
     return c; }catch(e){ return null; } }
-  window.MT3650 = { sol, quadro, sorteio, dado, lua, ar, choveu, pressa };
+  window.MT3650 = { sol, quadro, sorteio, dado, lua, ar, choveu, pressa, vento:E => forca(E || {}) };
 
   // atrás do chão: sombra de nuvem na serra, pássaros, estrelas
   function vidaFundo(v, m, E, lv, pc, limpo, on, voa){
@@ -62218,6 +62218,18 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const L = ARVT[v], X = window.MTLugar && window.MTLugar.estado(); if(!L || !X || !X.arvore || (natal && v === 'd')) return '';
     const uma = (x, y, h) => { const w = h*431/447; return `<i class="vl-img" style="${cx(x - w*.34, y - h*.045, w*.68, h*.1)}background:radial-gradient(closest-side,rgba(14,24,10,.5),transparent)"></i><i class="vl-img vl-lg" data-k="arvore" style="background:url('${img(arvore('ipe', E) + '-' + m)}') 0 0/${u(w)} ${u(h*672/447)} no-repeat;${cx(x - w*.5, y - h, w, h)}"></i>`; };
     return L.slice(1, 1 + (X.anos > 1 ? X.anos - 1 : 0)).reverse().map(a => uma(...a)).join('') + uma(L[0][0], L[0][1], L[0][1 + X.arvore]); }
+  // ---------- RC 36.62: a rede balança ----------
+  // 21 quadros feitos em 3D dentro da própria cena (fonte/arte/vale/rede62.py), de um extremo ao outro (14 graus para cada lado), um conjunto por horário e clima.
+  // A força e o ritmo seguem o vento da cidade: parado, quase não se mexe; ventania, vai longe e volta mais depressa. Sem clima, brisa leve. Rajadas desiguais.
+  // Entre um quadro e outro, um esticão de menos de 1% na altura completa o caminho: sem ele, com vento fraco, o movimento aparecia aos pulinhos.
+  const REDE = [610, 282, 410, 208];   // recorte na pintura de 1080 x 799
+  const forca = E => { const x = tempo().vento, v = x == null ? (E.chuva ? 16 : 7) : Math.max(0, Math.min(40, +x || 0)); return { v, graus:Math.min(13, 1.8 + v*.29), volta:3.7 - v/40*.9, desvio:v/40*1.4 }; };
+  function rede(m, E, fixa, luz){ const k = 1000/1080, F = forca(E), N = 4, tot = F.volta*N, G = [1, .74, .9, .6], P = 720; let a = '', b = '', ant = -1;
+    const cel = q => `transform:translate(${(-(q % 3)*100/3).toFixed(3)}%,${(-(q/3 | 0)*100/7).toFixed(3)}%)`;
+    for(let i = 0; i <= P; i++){ const t = i/P*N, g = t | 0, z = (1 - Math.cos((t - g)*Math.PI))/2, amp = G[g % N]*(1 - z) + G[(g + 1) % N]*z, q = 10 + (F.desvio + F.graus*amp*Math.sin(t*2*Math.PI))/1.4, n = Math.max(0, Math.min(20, Math.round(q))), sy = d => `transform:scaleY(${(1 + (q - d)*.0092).toFixed(4)})`, pc = (i/P*100).toFixed(4);
+      if(n !== ant){ a += `${pc}%{${cel(n)}}`; if(ant >= 0) b += `${(i/P*100 - .0004).toFixed(4)}%{${sy(ant)}}`; b += `${pc}%{${sy(n)}}`; ant = n; } else if(i % 12 === 0 || i === P) b += `${pc}%{${sy(n)}}`; }
+    if(!fixa) quadrosVivos += `@keyframes vl-rq{${a}}@keyframes vl-rs{${b}}`;
+    return `<i class="vl-rede${fixa ? ' vl-fixo' : ''}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}--d:${tot.toFixed(1)}s;${luz || ''}"><b><u style="background-image:url('${img('rede-' + m)}')"></u></b></i>`; }
   function monta(v, m, E, lv, pc, txt){
     const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
@@ -62244,7 +62256,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa' || (calor === 'frio' && noite)) o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
     if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
     const gal = v === 'm' && !pc; if(gal) o += copa(m, P, corPe).replace('vl-coq"', 'vl-coq' + on('arvore') + (lv ? ' vl-fixo' : '') + '"');
-    o += v === 'd' && !pc && (molhada || (m === 'noite' && tira().includes('luzes'))) ? `<i class="vl-frente" style="${peca(P.f, 'chuva', P.un)}filter:brightness(.56) saturate(.75) hue-rotate(8deg);"></i>` : `<i class="vl-frente" style="${peca(P.f, m, P.un)}${gal ? `clip-path:polygon(0 0,${TELHA[0]}% 0,${TELHA[0]}% ${TELHA[1]}%,100% ${TELHA[2]}%,100% 100%,0 100%);` : ''}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
+    const des = v === 'd' && !pc, chao = des ? 'descanso3' : P.f, apagada = des && (molhada || (m === 'noite' && tira().includes('luzes'))), luzN = 'filter:brightness(.56) saturate(.75) hue-rotate(8deg);';   // 36.62: chão sem a rede, que agora é peça
+    o += apagada ? `<i class="vl-frente" style="${peca(chao, 'chuva', P.un)}${luzN}"></i>` : `<i class="vl-frente" style="${peca(chao, m, P.un)}${gal ? `clip-path:polygon(0 0,${TELHA[0]}% 0,${TELHA[0]}% ${TELHA[1]}%,100% ${TELHA[2]}%,100% 100%,0 100%);` : ''}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
+    if(des) o += rede(apagada ? 'chuva' : m, E, !!lv || !!on('arvore'), apagada ? luzN : '');
     if(gal && !lv) o += lampadas(m, P, corPe, on); if(gal && aberto && m === 'dia') o += solPiso(c); if(!pc && !foco){ o += arvores(v, m, E, natal); o += uso(v, m, E, k === 'livro'); }
     if(!foco) o += pista(P.f.startsWith('corrida') ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
@@ -62295,22 +62309,22 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero() : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
-    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu()].join('|'); if(k === chave) return; chave = k;
-    const n = ++pedido, P = lugar(v, pc), L = [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], E) : []);
+    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
+    const n = ++pedido, P = lugar(v, pc), des = v === 'd' && !pc, molha = des && m === 'noite' && (E.chuva || tira().includes('luzes')), L = (des ? (molha ? [] : ['descanso3', 'rede']) : [P.f]).concat(P.t || 'serra', P.ceu || 'ceu', P.a ? arvore(P.a[0], E) : []);
     const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
     const pega = s => new Promise((ok, no) => { const i = new Image(); i.src = img(s + '-' + m); (i.decode ? i.decode() : Promise.reject()).then(ok, () => { if(i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } }); });
-    Promise.all(L.map(pega)).then(poe, () => { if(n === pedido){ chave = ''; caixa.replaceChildren(); } });
+    Promise.all(L.map(pega).concat(molha ? ['descanso3-chuva', 'rede-chuva'].map(x => { const i = new Image(); i.src = img(x); return i.decode().catch(() => {}); }) : [])).then(poe, () => { if(n === pedido){ chave = ''; caixa.replaceChildren(); } });
   };
   // cada nuvem que sai da tela volta em outra altura, para o céu não se repetir
   caixa.addEventListener('animationiteration', e => { const t = e.target; if(t.classList && t.classList.contains('vl-nu') && e.animationName === 'vl-nu') t.style.top = u(20 + Math.random()*300); });
 
   // sem internet: com o app quieto, guarda as outras horas do dia (uma vez; respeita a economia de dados do aparelho)
-  const guarda = '4' + estacao({ epoca:window.MT3615C.epoca() });   // cada estação guarda as próprias imagens
+  const guarda = '5' + estacao({ epoca:window.MT3615C.epoca() });   // cada estação guarda as próprias imagens
   setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === guarda) return;
     // só os lugares do plano de quem usa (mais o descanso), e não todos
     const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c'))); }catch(e){}
-    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['corrida', 'caminhada', 'descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
+    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); if(!pc) S.add('descanso3').add('rede'); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['corrida', 'caminhada', 'descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
     (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', guarda); })().catch(() => {}); }catch(e){} }, 15000);
 
   // ---------- temas: nomes, Automático com entardecer, Foco ----------
@@ -62385,7 +62399,7 @@ html.vl-claro #mt-cena .vl-tx{background:linear-gradient(180deg,rgba(255,255,255
 #mt-cena .vl-fim{left:0;right:0;bottom:-1px;height:96px;background:linear-gradient(180deg,transparent,var(--bg) 78%)}
 ${V}[data-foco] #mt-cena .vl{filter:grayscale(.88) brightness(.7)}
 /* outras telas: só uma faixa do vale no topo, parada */
-${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a1,.vl-a2,.vl-coq,.vl-lam,.vl-piso,.vl-frente,.vl-ch,.vl-ca,.vl-cone,.vl-lp,.vl-arg,.vl-cp,.vl-ave,.vl-num,.vl-fl,.vl-so,.vl-es,.vl-cd,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa,.vl-letra,.vl-pingo,.vl-cortina,.vl-arco,.vl-guia,.vl-raios){display:none}
+${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a1,.vl-a2,.vl-coq,.vl-lam,.vl-piso,.vl-frente,.vl-rede,.vl-ch,.vl-ca,.vl-cone,.vl-lp,.vl-arg,.vl-cp,.vl-ave,.vl-num,.vl-fl,.vl-so,.vl-es,.vl-cd,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa,.vl-letra,.vl-pingo,.vl-cortina,.vl-arco,.vl-guia,.vl-raios){display:none}
 ${V} #mt-cena[data-modo="calma"] .vl-tx{background:color-mix(in srgb,var(--bg) 46%,transparent)!important}
 ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 20%,transparent),var(--bg) 88%)}
 @keyframes vl-nu{from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--v),0,0)}}
@@ -62419,6 +62433,7 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 #mt-cena.anda .vl-a1{animation:vl-a1 19s ease-in-out infinite;will-change:transform}#mt-cena.anda .vl-a2{animation:vl-a2 19s ease-in-out infinite;will-change:transform}
 #mt-cena .vl-cp{background-size:100% 100%;transform-origin:50% 100%}#mt-cena.anda .vl-cp{animation:vl-cp 19s ease-in-out infinite;will-change:transform}
 #mt-cena.anda .vl-arg{animation:vl-arg 3.6s ease-in-out infinite alternate;will-change:transform}
+#mt-cena .vl-rede{overflow:visible}#mt-cena .vl-rede b{display:block;position:absolute;inset:0;overflow:hidden;transform-origin:50% 4%}#mt-cena .vl-rede u{display:block;position:absolute;left:0;top:0;width:300%;height:700%;background-size:100% 100%;transform:translate(-33.333%,-42.857%)}#mt-cena.anda .vl-rede:not(.vl-fixo) u{animation:vl-rq var(--d) step-end infinite;will-change:transform}#mt-cena.anda .vl-rede:not(.vl-fixo) b{animation:vl-rs var(--d) linear infinite;will-change:transform}
 #mt-cena .vl-ch{overflow:hidden}#mt-cena .vl-ch b,#mt-cena .vl-ch u{display:block;position:absolute;left:0;top:0;text-decoration:none}#mt-cena .vl-ch b{width:100%;height:600%}#mt-cena .vl-ch u{width:800%;height:100%;background-size:100% 100%}#mt-cena:not(.anda) .vl-ch b{transform:translateY(-16.667%)}#mt-cena:not(.anda) .vl-ch u{transform:translateX(-37.5%)}
 #mt-cena.anda .vl-ch b{animation:vl-chy 2.4s steps(6) var(--at) infinite;will-change:transform}#mt-cena.anda .vl-ch u{animation:vl-chx .4s steps(8) var(--at) infinite;will-change:transform}
 #mt-cena .vl-ca{background:radial-gradient(closest-side,rgba(255,170,70,.5),rgba(255,152,50,.29) 22%,rgba(255,140,36,.13) 46%,rgba(255,130,28,.045) 70%,rgba(255,120,20,0));opacity:.85}#mt-cena.anda .vl-ca{animation:vl-ca 3.1s ease-in-out infinite;will-change:opacity}
@@ -64933,5 +64948,57 @@ html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .
     if(k === 'terms' || k === 'privacy') mi.innerHTML = (k === 'terms' ? TERMOS : PRIV) + `<button type="button" class="btn btn-ghost btn-block" style="margin-top:14px" onclick="openModal('${k === 'terms' ? 'privacy' : 'terms'}')">${k === 'terms' ? 'Ver Privacidade' : 'Ver Termos de Uso'}</button><button type="button" class="btn btn-primary btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`;
   } });
   const st = document.createElement('style'); st.id = 'rc3661e'; st.textContent = '.tx61 p{font-size:14.5px;line-height:1.55;margin:0 0 12px;color:var(--text)}.tx61 .tx61-d{font-size:13px;color:var(--text-dim)}.tx61-l{border:0;background:none;padding:6px 0;color:var(--accent-2);font:inherit;font-weight:650;text-decoration:underline}.tx61-s{padding:12px 14px 2px;margin:0 0 12px;border:1.5px solid var(--accent);border-radius:16px;background:var(--surface)}';
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.62 — REGISTRO DE SÉRIES MAIS BAIXO. Teste: testes/ia/rc3662_registro.py
+//  Com o descanso rodando, o cronômetro e as dicas empurravam as séries para fora da tela. Agora:
+//  • Cronômetro dentro do registro em duas linhas: tempo e próxima série; −15s, Pausar, +15s, Pular. Som, vibração e Reiniciar ficam em "Mais".
+//  • A instrução de como registrar só aparece até o terceiro treino salvo; a dica de como anotar a carga, só na primeira vez do exercício.
+//  • "Última vez" ocupa uma linha e abre ao toque.
+//  Nada muda na conta do tempo, nas séries ou no que é salvo. O cronômetro flutuante (fora do registro) continua igual.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  let mais = false, aberta = '';
+  const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function crono(){
+    const el = document.querySelector('#rt-dock > .rt2'); if(!el) return;
+    let b = el.querySelector('.mt62-mais');
+    if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'mt62-mais'; b.innerHTML = '<span>Mais</span>' + SETA; b.onclick = () => { mais = !mais; crono(); }; el.querySelector('.rt2-cheio').appendChild(b); }
+    if(el.classList.contains('mt62-ab') !== mais) el.classList.toggle('mt62-ab', mais);
+    const v = String(mais); if(b.getAttribute('aria-expanded') !== v){ b.setAttribute('aria-expanded', v); b.setAttribute('aria-label', mais ? 'Fechar som, vibração e reiniciar' : 'Som, vibração e reiniciar'); }
+  }
+  function arruma(){
+    const mi = document.getElementById('modal-inner'); if(!mi || typeof curLog === 'undefined' || !curLog || !document.getElementById('rt-dock')) return;
+    const id = curLog.exId, novato = ((((state.modules || {}).lift || {}).history) || []).length < 3;
+    const pr = mi.querySelector('.sl-prog'), p = pr && pr.closest('p'); if(p) p.classList.toggle('mt62-so', !novato);
+    const c = document.getElementById('sl-carga-dica'); if(c){ let ja = false; try{ ja = !!getLastLog(id); }catch(e){} c.hidden = ja; c.style.display = ja ? 'none' : ''; }
+    const d = mi.querySelector('.mt3512-dica'); if(d && !d.dataset.mt62 && /ltima vez:/.test(d.textContent)){ d.dataset.mt62 = '1'; d.classList.add('mt62-uma');
+      const poe = v => { d.classList.toggle('ab', v); d.setAttribute('aria-expanded', String(v)); }; d.setAttribute('role', 'button'); d.tabIndex = 0; poe(aberta === id);
+      const vira = () => { aberta = aberta === id ? '' : id; poe(aberta === id); }; d.onclick = e => { if(!e.target.closest('button,a')) vira(); }; d.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); vira(); } }; }
+    crono();
+  }
+  mtGancho('renderSetLogModal', { depois(){ arruma(); typeof mtLogo === 'function' ? mtLogo(arruma, 40) : setTimeout(arruma, 40); } });
+  const des0 = window.restDesenha; if(typeof des0 === 'function') window.restDesenha = function(){ const r = des0.apply(this, arguments); try{ crono(); }catch(e){} return r; };
+
+  const D = 'html #modal-inner #rt-dock .rt2.doca', st = document.createElement('style'); st.id = 'rc3662-registro'; st.textContent = `
+html #modal-inner p.mt62-so{font-size:0!important;margin:0 0 8px!important;line-height:1}html #modal-inner p.mt62-so b{display:none}html #modal-inner p.mt62-so .sl-prog{margin:0!important;font-size:12.5px;line-height:1.4}
+html #modal-inner #rt-dock:not(:empty){margin:0 0 10px!important}html #modal-inner #rt-dock:empty{margin:0!important}
+${D}{padding:10px 12px!important;margin:0!important}
+${D} .rt2-cheio{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px 10px}
+${D} .rt2-topo,${D} .rt-sub{display:none!important}${D} .rt2-corpo,${D} .rt2-lado{display:contents!important}
+${D} .rt2-anel{display:flex!important;align-items:center;gap:8px;width:auto!important;height:36px!important;margin:0!important;filter:none!important;background:none!important;grid-area:1/1}
+${D} .rt2-anel .rt2-svg{width:32px!important;height:32px!important;flex:none}${D} .rt2-anel .rt2-svg circle{stroke-width:13!important}
+${D} .rt2-centro{position:static!important;display:block!important}${D} .rt-tempo{font-size:27px!important;line-height:1!important;min-width:2.1em;text-align:left}
+${D} .rt2-prox{grid-area:1/2;min-height:0!important;margin:0!important;text-align:left!important;font-size:13px!important;line-height:1.3;text-wrap:balance}
+${D} .mt62-mais{grid-area:1/3;display:flex;align-items:center;gap:2px;min-height:44px;padding:0 2px 0 8px;margin:-4px -4px -4px 0;border:0;background:none;color:var(--text-dim);font:inherit;font-size:13px;font-weight:700}
+${D} .mt62-mais svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}${D}.mt62-ab .mt62-mais svg{transform:rotate(180deg)}
+${D} .rt2-botoes{grid-area:2/1/3/4;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;width:auto!important}
+${D} .rt2-botoes .rt2-b{min-height:44px!important;height:44px!important;padding:0 2px!important;font-size:13.5px!important}${D} .rt2-botoes .rt2-b svg{display:none}
+${D} .rt2-linha{grid-area:3/1/4/4;display:none!important}${D}.mt62-ab .rt2-linha{display:flex!important;justify-content:flex-start;gap:6px}${D} .rt2-linha .mt354-reiniciar{flex:1;min-height:44px;margin:0!important}${D} .rt2-linha .rt2-ic{width:44px;height:44px}
+.rt2:not(.doca) .mt62-mais{display:none!important}
+html #modal-inner .mt62-uma{padding:9px 12px!important;margin-bottom:10px!important;cursor:pointer}html #modal-inner .mt62-uma:not(.ab) .card-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html #modal-inner .mt62-uma{position:relative;padding-right:32px!important}html #modal-inner .mt62-uma::after{content:'';position:absolute;right:14px;top:14px;width:7px;height:7px;border:solid var(--text-dim);border-width:0 2px 2px 0;transform:rotate(45deg)}html #modal-inner .mt62-uma.ab::after{top:18px;transform:rotate(225deg)}html #modal-inner .mt62-uma .card-sub{margin:0}@media(prefers-reduced-motion:reduce){${D} .mt62-mais svg{transition:none}}`;
   document.head.appendChild(st);
 })();
