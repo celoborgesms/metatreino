@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.61 teste 4 — app-plus.js
+// MetaTreino 2027 RC 36.61 teste 5 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.61.4' };
+const MTP = { versao: '2027-rc.36.61.5' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -32860,7 +32860,7 @@ function rc29ConqEvidencias(){
   const neutros = ['unlockTrophy', 'checkMonthly', 'queueAward', 'saveData', 'toast'];
   const orig = {}; neutros.forEach(k=>{ orig[k] = window[k]; });
   const fila = JSON.stringify({ p: state.conqPend || null, s: state.stats || null });
-  window.unlockTrophy = function(id){ if(RC29_VOLTAM_SET.has(id)) achou.add(id); return false; };
+  window.unlockTrophy = function(id){ if(RC29_VOLTAM_SET.has(id) && !(window.mt3661Regra && mt3661Regra.tem(id) && !mt3661Regra.ok(id))) achou.add(id); return false; };
   ['checkMonthly', 'queueAward', 'saveData', 'toast'].forEach(k=>{ if(typeof orig[k] === 'function') window[k] = function(){}; });
   try{ checkTrophies(); }catch(e){ console.log('conquistas (coleta):', e); }
   try{ if(typeof window.__conqChecadores !== 'undefined') window.__conqChecadores.forEach(f=>{ try{ f(); }catch(e){} }); }catch(e){}
@@ -42707,7 +42707,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
           if(mi && !mi.querySelector('.mt353-faq')){
             const p = document.createElement('p');
             p.className = 'mt353-faq';
-            p.innerHTML = '<b>Avisos do treino:</b> o app mostra avisos curtos de prontidão, carga e resumo da semana. A comunicação é por botões — aceitar, recusar, desfazer, informar cansaço, pouco tempo ou dor. Não há conversa escrita com assistente.';
+            p.innerHTML = '<b>Avisos do treino:</b> o app mostra avisos curtos de prontidão, carga e resumo da semana. A comunicação é por botões — aceitar, recusar, desfazer, informar cansaço, pouco tempo ou dor. Conversar por escrito com o Meta Assistente é opcional: exige ligar a IA com uma chave sua em Configurações.';
             const bt = mi.querySelector('button'); if(bt) bt.before(p); else mi.appendChild(p);
           }
         }
@@ -49225,6 +49225,7 @@ const MT357E = (function(){
       double: [num(c.diasDuplos) > 0 ? 1 : 0, 1, 'dia com musculação e corrida'],
       versatile: [num(c.modalidades), 3, 'modalidades']
     };
+    const nova = ctx.regras && ctx.regras[id]; if(nova && mapa[id]) return { atual: nova.n, alvo: nova.alvo, unidade: { consistent:'treinos', streak_7:'dias no plano', streak_30:'dias no plano', monday:'segundas seguidas' }[id] || mapa[id][2] };   // RC 36.61
     const p = mapa[id];
     return p ? { atual: p[0], alvo: p[1], unidade: p[2] } : null;
   }
@@ -49449,6 +49450,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
   function ctxProgresso(){
     const c = E.contagens(histBruto());
     const ctx = { c, ajustado: ajustado(), pr: 0 };
+    try{ ctx.regras = window.mt3661Regra ? window.mt3661Regra.todas() : null; }catch(e){}
     try{ ctx.pr = typeof mtPrTotal === 'function' ? mtPrTotal() : 0; }catch(e){}
     try{
       const regs = typeof _mtCaliRegistros === 'function' ? _mtCaliRegistros() : [];
@@ -49825,12 +49827,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
     const ctx = ctxProgresso(), c = ctx.c;
     const ev = [];
     const add = (id, data) => { if(id) ev.push({ id, data: data || null }); };
-    if(c.melhorSeq >= 7) add('streak_7', c.melhorSeqFim);
-    if(c.melhorSeq >= 30) add('streak_30', c.melhorSeqFim);
     if(ctx.ajustado.total >= 100) add('century', null);
     if(c.diasDuplos > 0) add('double', null);
-    if(c.modalidades >= 3) add('versatile', null);
-    if(c.segundas >= 4) add('monday', null);
+    // sequências, segundas e Faz-Tudo: regras novas em 999999-rc3661-d-regras.js
     if(c.prDistEm) add('run_pr_distance', c.prDistEm);
     const antes = { trophies: (state.trophies || []).slice(), trophyDates: Object.assign({}, state.trophyDates || {}) };
     const r = E.mesclaConquistas(
@@ -51573,6 +51572,100 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   [300, 900, 1800].forEach(ms => setTimeout(limpar359, ms));
   setInterval(() => { if(!document.hidden) limpar359(); }, 15000);
   limpar359();
+})();
+// =====================================================================
+// RC 36.61 — OITO REGRAS DE CONQUISTA (aprovadas em 29/12/2026). Testes: testes/rc3661-regras.test.js e testes/ia/rc3661_regras.py
+//  monday        4 segundas-feiras seguidas com treino; perdeu uma, volta a zero
+//  streak_7/30   7 (30) dias seguidos dentro do plano, treino no dia de treino e descanso no de descanso, com 3 (12) dias de treino ou mais
+//  consistent    12 treinos desde a última semana vazia
+//  comeback      3 dias de treino nas 2 semanas seguintes a uma pausa de 10 dias ou mais, na mesma modalidade
+//  early_bird    5 dias com treino entre 4h e 6h
+//  versatile     3 registros em cada uma de 3 modalidades
+//  marathon_time 2 h ou mais de corrida, caminhada ou pedal com distância
+//  • Férias e semana com dor moderada ou forte ficam de fora: não contam e não zeram.
+//  • Quem já tinha continua com a conquista, a data e o XP, mesmo se um recálculo rodar. Sequência terminada antes de 29/12/2026 não desbloqueia.
+//  • Dia pelo fuso do aparelho, semana de segunda a domingo. Treino do plano feito em outro dia da mesma semana vale como cumprido.
+//  • Sem plano de treino, a sequência aceita até 2 dias de descanso seguidos.
+// =====================================================================
+const MT3661R_IDS = ['monday', 'streak_7', 'streak_30', 'consistent', 'comeback', 'early_bird', 'versatile', 'marathon_time'];
+const MT3661R_DESDE = new Date(2026, 11, 29).getTime();
+// o = { agora, desde, sess:[sessões válidas em ordem, com _t], plano:[{ mod, k, dia:1..7, desde }], ferias:dia=>bool, dor:semana=>bool }
+// devolve { id: { ok: instante em que cumpriu (ou 0), n: progresso, alvo } }
+function mt3661Regras(o){
+  const D0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }, mais = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getTime(); };
+  const wd = d => new Date(d).getDay() || 7, seg = d => mais(D0(d), 1 - wd(d)), hoje = D0(o.agora), desde = o.desde == null ? MT3661R_DESDE : o.desde;
+  const S = (o.sess || []).filter(x => x && x.at && x.at <= o.agora).slice().sort((a, b) => a.at - b.at), fer = o.ferias || (() => false), dor = o.dor || (() => false);
+  const neutro = d => !!(fer(d) || dor(seg(d))), porDia = new Map(); S.forEach(x => { const d = D0(x.at); porDia.has(d) ? porDia.get(d).push(x) : porDia.set(d, [x]); });
+  const V = S.filter(x => !neutro(D0(x.at))), R = {}, por = (id, n, alvo, ok) => { const v = ok && ok >= desde; R[id] = { ok:v ? ok : 0, n:v ? alvo : Math.max(0, Math.min(n, ok ? alvo - 1 : alvo)), alvo }; };
+  const fimDe = d => porDia.get(d)[porDia.get(d).length - 1].at, ini = S.length ? D0(S[0].at) : hoje;
+
+  // segundas seguidas
+  { let c = 0, ok = 0; for(let d = seg(ini) < ini ? mais(seg(ini), 7) : ini; d <= hoje; d = mais(d, 7)){ if(neutro(d)) continue; if(porDia.has(d)){ if(++c >= 4) ok = fimDe(d); } else if(d < hoje) c = 0; } por('monday', c, 4, ok); }
+
+  // dentro do plano
+  { const P = o.plano || [], feitoNaSemana = (p, d) => { const a = seg(d), b = mais(a, 7); return S.some(x => x.at >= a && x.at < b && (x._t === 'musculacao' ? 'lift' : 'run') === p.mod && (x.id === p.k || +x.dayIdx === p.dia)); };
+    let dias = 0, tr = 0, folga = 0, ok7 = 0, ok30 = 0, cauda = [];
+    for(let d = ini; d <= hoje; d = mais(d, 1)){
+      if(neutro(d)) continue;
+      const treinou = porDia.has(d), temPlano = P.some(p => d >= D0(p.desde || 0)), prev = P.filter(p => p.dia === wd(d) && d >= D0(p.desde || 0));
+      if(!treinou && d === hoje) break;   // hoje ainda não acabou
+      const cumpriu = treinou || (temPlano ? prev.every(p => feitoNaSemana(p, d)) : folga < 2);
+      folga = treinou ? 0 : folga + 1;
+      if(!cumpriu){ cauda = []; continue; }
+      cauda.push(treinou ? 1 : 0); const t = n => cauda.slice(-n).reduce((a, b) => a + b, 0), q = treinou ? fimDe(d) : mais(d, 1) - 1;
+      if(cauda.length >= 7 && t(7) >= 3) ok7 = q; if(cauda.length >= 30 && t(30) >= 12) ok30 = q;
+    }
+    // progresso: dias seguidos; se faltam treinos na janela, a barra não chega ao fim
+    const prog = (n, min) => { const L = cauda.slice(-n), f = min - L.reduce((a, b) => a + b, 0); return Math.min(L.length, n - Math.max(0, f)); };
+    por('streak_7', prog(7, 3), 7, ok7); por('streak_30', prog(30, 12), 30, ok30); }
+
+  // 12 treinos sem semana vazia
+  { let n = 0, ok = 0; for(let w = seg(ini); w <= hoje; w = mais(w, 7)){ const f = mais(w, 7), L = V.filter(x => x.at >= w && x.at < f), algum = S.some(x => x.at >= w && x.at < f); let livre = false; for(let i = 0; i < 7; i++) if(neutro(mais(w, i))) livre = true;
+      if(!algum && !livre && f <= hoje){ n = 0; continue; } L.forEach(x => { if(++n >= 12) ok = x.at; }); } por('consistent', n, 12, ok); }
+
+  // a volta por cima
+  { let melhor = 0, ok = 0; [['musculacao'], ['corrida', 'caminhada', 'bike']].forEach(T => { const dd = [...porDia.keys()].filter(d => porDia.get(d).some(x => T.includes(x._t))).sort((a, b) => a - b);
+      dd.forEach((d, i) => { if(!i || Math.round((d - dd[i - 1])/864e5) < 10) return; const u = dd[i - 1], base = dd.filter(x => x <= u && x > mais(u, -42)).length; if(base < 2) return;   // só vale para quem treinava antes da pausa
+        const V2 = dd.filter(x => x >= d && x < mais(d, 14)); if(d > mais(hoje, -14)) melhor = Math.max(melhor, V2.length); if(V2.length >= 3) ok = Math.max(ok, fimDe(V2[2])); }); }); por('comeback', melhor, 3, ok); }
+
+  // cinco manhãs, três modalidades, duas horas
+  { const m = new Map(); S.forEach(x => { const h = new Date(x.at).getHours(); if(h >= 4 && h < 6 && !m.has(D0(x.at))) m.set(D0(x.at), x.at); }); const L = [...m.values()]; por('early_bird', L.length, 5, L.length >= 5 ? L[L.length - 1] : 0); }
+  { const c = { musculacao:0, corrida:0, caminhada:0, bike:0 }; let ok = 0; const cheias = () => Object.values(c).filter(v => v >= 3).length; S.forEach(x => { if(!(x._t in c)) return; c[x._t]++; if(cheias() >= 3) ok = x.at; }); por('versatile', cheias(), 3, ok); }
+  { const L = S.filter(x => ['corrida', 'caminhada', 'bike'].includes(x._t) && +x.distance > 0 && +x.duration >= 120); por('marathon_time', L.length ? 1 : 0, 1, L.length ? L[L.length - 1].at : 0); }
+  return R;
+}
+if(typeof module !== 'undefined' && module.exports) module.exports = { mt3661Regras, MT3661R_IDS, MT3661R_DESDE };
+
+if(typeof window !== 'undefined' && typeof document !== 'undefined') (function(){
+  const E = window.MT357E, NOVAS = new Set(MT3661R_IDS);
+  function calcula(){
+    const H = E.sessoesValidas(mtHist()), plano = [];
+    ['lift', 'run'].forEach(m => { const mod = state.modules && state.modules[m]; if(!mod || !mod.plan) return; const de = planStartTs(mod) || 0; (mod.plan.workouts || []).forEach(w => { if(+w.dayIdx) plano.push({ mod:m, k:w.k, dia:+w.dayIdx, desde:de }); }); });
+    // semana com dor: check-in com dor moderada ou forte, ou treino adaptado por dor
+    const D = new Set(), sem = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + 1 - (d.getDay() || 7)); return d.getTime(); };
+    try{ Object.entries((state.recup && state.recup.c) || {}).forEach(([k, v]) => { if(v && v.dor && +v.dor.n >= 2) D.add(sem(new Date(k + 'T12:00:00'))); }); }catch(e){}
+    H.forEach(x => { if(x.adaptedWith && /dor/i.test(x.adaptedWith)) D.add(sem(x.at)); });
+    return mt3661Regras({ agora:Date.now(), sess:H, plano, dor:w => D.has(w), ferias:d => { try{ return isVacationDay(new Date(d + 12*3600000)); }catch(e){ return false; } } });
+  }
+  const ver = id => { try{ return calcula()[id]; }catch(e){ console.log('regras:', e); return null; } };
+  window.mt3661Regra = { tem:id => NOVAS.has(id), ver, todas:calcula, ok:id => { const r = ver(id); return !!(r && r.ok); } };
+
+  const abre0 = window.unlockTrophy;
+  window.unlockTrophy = function(id){ if(NOVAS.has(id) && !(state.trophies || []).includes(id) && !window.mt3661Regra.ok(id)) return false; return abre0.apply(this, arguments); };
+  try{ unlockTrophy = window.unlockTrophy; }catch(e){}
+  const prog0 = window.trophyProgress;
+  window.trophyProgress = function(id){ if(NOVAS.has(id)){ const r = ver(id); if(r) return [r.n, r.alvo]; } return prog0.apply(this, arguments); };
+  try{ trophyProgress = window.trophyProgress; }catch(e){}
+
+  // quem já tinha pela regra antiga: anotado uma vez, e protegido do recálculo
+  function anota(){ if(!state || !state.user || state.regras3661 || !(state.trophies || []).length) return; state.regras3661 = { em:Date.now(), antes:state.trophies.filter(id => NOVAS.has(id)) }; }
+  window.mt3661Antiga = id => !!(state && state.regras3661 && (state.regras3661.antes || []).includes(id) && (state.trophies || []).includes(id));
+  if(typeof mtGancho === 'function') mtGancho('checkTrophies', { antes:anota, depois(){ let R; try{ R = calcula(); }catch(e){ console.log('regras:', e); return; } MT3661R_IDS.forEach(id => { if(R[id].ok && !(state.trophies || []).includes(id)) window.unlockTrophy(id); }); } });
+  const rec0 = window.recomputeAchievements;
+  if(typeof rec0 === 'function'){ window.recomputeAchievements = function(){ anota(); const dt = Object.assign({}, state.trophyDates || {}), fica = (state.trophies || []).filter(window.mt3661Antiga), r = rec0.apply(this, arguments); fica.forEach(id => { if(!state.trophies.includes(id)) state.trophies.push(id); if(dt[id]) state.trophyDates[id] = dt[id]; }); return r; }; try{ recomputeAchievements = window.recomputeAchievements; }catch(e){} }
+
+  const T = { monday:'Treinou em 4 segundas-feiras seguidas', early_bird:'Treinou entre 4h e 6h da manhã em 5 dias', marathon_time:'Duas horas ou mais de corrida, caminhada ou pedal, com distância', versatile:'Três registros em cada uma de 3 modalidades', comeback:'Treinou 3 vezes nas duas semanas depois de uma pausa de 10 dias ou mais', consistent:'12 treinos sem deixar uma semana vazia', streak_7:'Uma semana inteira dentro do plano', streak_30:'Um mês inteiro dentro do plano' };
+  TROPHIES.forEach(t => { if(T[t.id]) t.desc = T[t.id]; });
 })();
 // =====================================================================
 // RC 35.10 — musculação igual à RC29.1 enviada por Marcelo, sobre a 35.9.
@@ -63168,7 +63261,7 @@ html:not(.mt-desk) #scr-sessions #mt358-treinos-acoes{order:3;margin:12px 0 0}ht
 //  • A conquista especial (pedido) não é carta e não é tocada aqui.
 // Dados: id → [raridade, número, o que é, o que significa, como desbloquear, XP]
 // =====================================================================
-window.MT_CARTAS = {"first_workout":["comum",1,"A primeira sessão registrada, do aquecimento ao último exercício.","Começar custa mais do que continuar. Você já passou pela parte difícil.","Concluir e registrar 1 treino",40],"week_goal":["comum",2,"Uma semana inteira do jeito que você planejou.","Plano no papel é intenção. Semana cumprida é compromisso.","Cumprir a meta de treinos de uma semana",80],"lift_10":["comum",3,"Dez sessões de musculação completas.","O corpo já reconhece os movimentos e a técnica começa a firmar.","10 treinos de musculação",40],"first_pr":["comum",4,"A primeira vez que você superou a própria marca.","Seu adversário sempre foi a sua versão anterior.","Bater 1 recorde pessoal",40],"run_10":["comum",5,"Dez saídas para correr.","O fôlego que faltava na primeira já não falta mais.","10 corridas concluídas",40],"walk_10":["comum",6,"Dez caminhadas registradas.","O exercício mais antigo do mundo, feito com constância.","10 caminhadas concluídas",40],"bike_10":["comum",7,"Dez pedaladas, na rua ou na ergométrica.","A roda só fica em pé enquanto anda. O hábito também.","10 pedais concluídos",40],"cali_1":["comum",8,"O primeiro treino usando só o seu corpo como carga.","O equipamento mais completo está sempre com você.","1 treino de calistenia registrado",40],"hib_semana":["comum",9,"Força e fôlego na mesma semana.","Você não precisa escolher entre ser forte e ter resistência.","Musculação e corrida ou bike na mesma semana",40],"dupla_1":["comum",10,"O primeiro treino ao lado de alguém do seu grupo.","Companhia não levanta o peso, mas ajuda a chegar.","1 treino junto, com horários que se cruzam",40],"consistent":["incomum",11,"Doze treinos sem deixar uma semana em branco.","É aqui que o treino deixa de depender de motivação.","12 treinos sem pular uma semana inteira",80],"streak_7":["incomum",12,"Sete dias em movimento, sem intervalo.","Uma semana cheia mostra do que a sua rotina é capaz.","7 dias seguidos com atividade",60],"run_5k_run":["incomum",13,"Cinco quilômetros sem dividir em partes.","A primeira distância que faz alguém dizer: eu corro.","Correr 5 km em uma sessão",60],"run_pr_pace":["incomum",14,"Seu melhor ritmo, mais rápido do que o de antes.","O relógio só confirma o que o treino construiu.","Bater o seu recorde de ritmo",80],"walk_5k":["incomum",15,"Cinco quilômetros no seu passo.","Ir longe não exige pressa.","Caminhar 5 km em uma sessão",60],"run_pr_distance":["incomum",16,"A corrida mais longa que você já fez.","O limite de ontem virou o caminho de hoje.","Bater o seu recorde de distância",80],"cali_prancha":["incomum",17,"Um minuto inteiro sem ceder.","Parado por fora, tudo trabalhando por dentro.","60 s em uma série de isometria de core",60],"dupla_5":["incomum",18,"Cinco dias diferentes de treino em companhia.","Nos dias fracos de um, o outro puxa.","5 dias treinando juntos",80],"lift_50":["rara",19,"Meia centena de sessões com carga.","A barra que parecia pesada no começo virou aquecimento.","50 treinos de musculação",80],"pr_20":["rara",20,"Vinte marcas pessoais deixadas para trás.","Progresso não é um salto. São vinte degraus.","20 recordes pessoais",80],"run_50":["rara",21,"Cinquenta vezes você amarrou o tênis e foi.","Correr virou parte da semana, com sol ou sem vontade.","50 corridas concluídas",80],"run_km_100":["rara",22,"Cem quilômetros somados, passo a passo.","A distância entre duas cidades, vencida em pedaços.","100 km de corrida no total",80],"run_10k_run":["rara",23,"Dois dígitos no relógio, em uma corrida só.","Nos dez, a cabeça passa a trabalhar tanto quanto as pernas.","Correr 10 km em uma sessão",80],"bike_50k":["rara",24,"Cinquenta quilômetros em um pedal só.","Uma distância para administrar água, ritmo e cabeça.","Pedalar 50 km em uma sessão",80],"cali_barra5":["rara",25,"Cinco subidas limpas na barra fixa.","Puxar o próprio peso cinco vezes é um marco de força relativa.","5 repetições de barra em uma série, nível Intermediário ou acima",80],"hib_4sem":["rara",26,"Quatro semanas seguidas unindo força e cardio.","Conciliar os dois uma vez é vontade. Quatro vezes é método.","4 semanas híbridas seguidas",80],"jun_4sem":["rara",27,"O grupo inteiro bateu a meta quatro semanas seguidas.","Ninguém ficou para trás, e isso vale mais do que qualquer marca individual.","4 semanas em que todos do desafio cumprem a meta",80],"century":["epica",28,"Cem sessões somadas, em qualquer modalidade.","Ninguém chega a cem por acaso. Isso já faz parte de quem você é.","100 treinos registrados",120],"streak_30":["epica",29,"Um mês de atividade diária, com dias fortes e dias leves.","Trinta dias pedem inteligência: saber quando pegar leve também é treinar.","30 dias seguidos com atividade",120],"lift_100":["epica",30,"Cem treinos de força. O nome vem do centurião, o oficial que ia à frente da tropa romana.","Força de verdade é repetir o básico cem vezes.","100 treinos de musculação",120],"run_21k_run":["epica",31,"Vinte e um quilômetros de ritmo e paciência.","Metade da maratona, com o respeito inteiro.","Correr 21 km em uma sessão",120],"hib_12":["epica",32,"Doze semanas equilibrando ferro e estrada.","Um trimestre inteiro treinando como atleta de verdade.","12 semanas híbridas",120],"run_km_500":["epica",33,"Quinhentos quilômetros de corrida acumulados.","Um par de tênis inteiro gasto em troca de fôlego.","500 km de corrida no total",120],"bike_km_500":["epica",34,"Quinhentos quilômetros sobre duas rodas.","Somando os pedais, você já atravessou um estado.","500 km pedalados no total",120],"cali_skill":["epica",35,"O primeiro movimento de habilidade registrado.","Força, equilíbrio e paciência no mesmo gesto.","1 exercício de habilidade, como parada de mão ou lever",120],"dupla_20":["epica",36,"Vinte dias lado a lado.","Parceria assim se forja como o ferro: com repetição.","20 dias treinando juntos",120],"run_42k_run":["lendaria",37,"A distância lendária: de Maratona a Atenas.","Poucas pessoas correm uma maratona na vida. Você é uma delas.","Correr 42 km em uma sessão",200],"cali_mestre":["lendaria",38,"Um exercício do nível mais alto da calistenia.","O corpo virou instrumento, e você aprendeu a tocar.","1 exercício de nível Especialista",200],"comeback":["secreta",39,"A volta depois de uma pausa longa.","Parar acontece com todo mundo. Voltar é uma escolha.","Treinar depois de mais de 10 dias parado",120],"bday_active":["secreta",40,"Treino no dia em que você completou mais um ano.","O melhor presente do dia foi você quem deu.","Treinar no dia do seu aniversário",120],"monday":["secreta",41,"Quatro segundas-feiras vencidas.","O dia mais adiado da semana não adia mais você.","Treinar em 4 segundas-feiras",120],"early_bird":["secreta",42,"Treino pronto antes de o dia nascer.","Enquanto a cidade dormia, a parte difícil já estava feita.","Treinar antes das 6h",120],"night_owl":["secreta",43,"Treino depois que a maioria já encerrou o dia.","Não existe horário perfeito. Existe o horário que você tem.","Treinar depois das 22h",120],"humble":["secreta",44,"Um treino ajustado para respeitar uma dor.","Recuar na hora certa é o que mantém você treinando no ano que vem.","Adaptar o treino por dor em vez de forçar",120],"marathon_time":["secreta",45,"Mais de duas horas em atividade.","Resistência é continuar presente quando a novidade acaba.","1 atividade com mais de 2 horas",120],"newyear":["secreta",46,"O ano mal começou e o primeiro treino já foi.","Promessa de Ano Novo dura pouco. Treino feito não.","Treinar em 1º de janeiro",120],"double":["secreta",47,"Musculação e corrida no mesmo dia.","Dois esforços diferentes e uma só disposição.","Musculação e corrida no mesmo dia",120],"friday13":["secreta",48,"Treino em plena sexta-feira 13.","Sorte é o nome que dão para quem aparece todo dia.","Treinar em uma sexta-feira 13",120],"christmas":["secreta",49,"Um tempo para o corpo no meio da festa.","A mesa pode esperar uma hora. O cuidado com você, não.","Treinar em 25 de dezembro",120],"versatile":["secreta",50,"Três formas diferentes de se mover.","Quem varia o estímulo não deixa ponto fraco sem visita.","Registrar 3 modalidades diferentes",120],"sec_dupla4sem":["secreta",51,"Quatro semanas seguidas sem deixar o parceiro sozinho.","Compromisso com alguém dura mais do que a preguiça.","Treinar juntos em 4 semanas seguidas",120]};
+window.MT_CARTAS = {"first_workout":["comum",1,"A primeira sessão registrada, do aquecimento ao último exercício.","Começar custa mais do que continuar. Você já passou pela parte difícil.","Concluir e registrar 1 treino",40],"week_goal":["comum",2,"Uma semana inteira do jeito que você planejou.","Plano no papel é intenção. Semana cumprida é compromisso.","Cumprir a meta de treinos de uma semana",80],"lift_10":["comum",3,"Dez sessões de musculação completas.","O corpo já reconhece os movimentos e a técnica começa a firmar.","10 treinos de musculação",40],"first_pr":["comum",4,"A primeira vez que você superou a própria marca.","Seu adversário sempre foi a sua versão anterior.","Bater 1 recorde pessoal",40],"run_10":["comum",5,"Dez saídas para correr.","O fôlego que faltava na primeira já não falta mais.","10 corridas concluídas",40],"walk_10":["comum",6,"Dez caminhadas registradas.","O exercício mais antigo do mundo, feito com constância.","10 caminhadas concluídas",40],"bike_10":["comum",7,"Dez pedaladas, na rua ou na ergométrica.","A roda só fica em pé enquanto anda. O hábito também.","10 pedais concluídos",40],"cali_1":["comum",8,"O primeiro treino usando só o seu corpo como carga.","O equipamento mais completo está sempre com você.","1 treino de calistenia registrado",40],"hib_semana":["comum",9,"Força e fôlego na mesma semana.","Você não precisa escolher entre ser forte e ter resistência.","Musculação e corrida ou bike na mesma semana",40],"dupla_1":["comum",10,"O primeiro treino ao lado de alguém do seu grupo.","Companhia não levanta o peso, mas ajuda a chegar.","1 treino junto, com horários que se cruzam",40],"consistent":["incomum",11,"Doze treinos sem deixar uma semana em branco.","É aqui que o treino deixa de depender de motivação.","12 treinos desde a última semana vazia",80],"streak_7":["incomum",12,"Uma semana inteira dentro do plano.","Treinar no dia de treino e descansar no dia de descanso também é disciplina.","7 dias seguidos cumprindo o plano, com pelo menos 3 treinos",60],"run_5k_run":["incomum",13,"Cinco quilômetros sem dividir em partes.","A primeira distância que faz alguém dizer: eu corro.","Correr 5 km em uma sessão",60],"run_pr_pace":["incomum",14,"Seu melhor ritmo, mais rápido do que o de antes.","O relógio só confirma o que o treino construiu.","Bater o seu recorde de ritmo",80],"walk_5k":["incomum",15,"Cinco quilômetros no seu passo.","Ir longe não exige pressa.","Caminhar 5 km em uma sessão",60],"run_pr_distance":["incomum",16,"A corrida mais longa que você já fez.","O limite de ontem virou o caminho de hoje.","Bater o seu recorde de distância",80],"cali_prancha":["incomum",17,"Um minuto inteiro sem ceder.","Parado por fora, tudo trabalhando por dentro.","60 s em uma série de isometria de core",60],"dupla_5":["incomum",18,"Cinco dias diferentes de treino em companhia.","Nos dias fracos de um, o outro puxa.","5 dias treinando juntos",80],"lift_50":["rara",19,"Meia centena de sessões com carga.","A barra que parecia pesada no começo virou aquecimento.","50 treinos de musculação",80],"pr_20":["rara",20,"Vinte marcas pessoais deixadas para trás.","Progresso não é um salto. São vinte degraus.","20 recordes pessoais",80],"run_50":["rara",21,"Cinquenta vezes você amarrou o tênis e foi.","Correr virou parte da semana, com sol ou sem vontade.","50 corridas concluídas",80],"run_km_100":["rara",22,"Cem quilômetros somados, passo a passo.","A distância entre duas cidades, vencida em pedaços.","100 km de corrida no total",80],"run_10k_run":["rara",23,"Dois dígitos no relógio, em uma corrida só.","Nos dez, a cabeça passa a trabalhar tanto quanto as pernas.","Correr 10 km em uma sessão",80],"bike_50k":["rara",24,"Cinquenta quilômetros em um pedal só.","Uma distância para administrar água, ritmo e cabeça.","Pedalar 50 km em uma sessão",80],"cali_barra5":["rara",25,"Cinco subidas limpas na barra fixa.","Puxar o próprio peso cinco vezes é um marco de força relativa.","5 repetições de barra em uma série, nível Intermediário ou acima",80],"hib_4sem":["rara",26,"Quatro semanas seguidas unindo força e cardio.","Conciliar os dois uma vez é vontade. Quatro vezes é método.","4 semanas híbridas seguidas",80],"jun_4sem":["rara",27,"O grupo inteiro bateu a meta quatro semanas seguidas.","Ninguém ficou para trás, e isso vale mais do que qualquer marca individual.","4 semanas em que todos do desafio cumprem a meta",80],"century":["epica",28,"Cem sessões somadas, em qualquer modalidade.","Ninguém chega a cem por acaso. Isso já faz parte de quem você é.","100 treinos registrados",120],"streak_30":["epica",29,"Um mês inteiro dentro do plano, com treino e descanso.","Trinta dias pedem inteligência: o descanso faz parte do resultado.","30 dias seguidos cumprindo o plano, com pelo menos 12 treinos",120],"lift_100":["epica",30,"Cem treinos de força. O nome vem do centurião, o oficial que ia à frente da tropa romana.","Força de verdade é repetir o básico cem vezes.","100 treinos de musculação",120],"run_21k_run":["epica",31,"Vinte e um quilômetros de ritmo e paciência.","Metade da maratona, com o respeito inteiro.","Correr 21 km em uma sessão",120],"hib_12":["epica",32,"Doze semanas equilibrando ferro e estrada.","Um trimestre inteiro treinando como atleta de verdade.","12 semanas híbridas",120],"run_km_500":["epica",33,"Quinhentos quilômetros de corrida acumulados.","Um par de tênis inteiro gasto em troca de fôlego.","500 km de corrida no total",120],"bike_km_500":["epica",34,"Quinhentos quilômetros sobre duas rodas.","Somando os pedais, você já atravessou um estado.","500 km pedalados no total",120],"cali_skill":["epica",35,"O primeiro movimento de habilidade registrado.","Força, equilíbrio e paciência no mesmo gesto.","1 exercício de habilidade, como parada de mão ou lever",120],"dupla_20":["epica",36,"Vinte dias lado a lado.","Parceria assim se forja como o ferro: com repetição.","20 dias treinando juntos",120],"run_42k_run":["lendaria",37,"A distância lendária: de Maratona a Atenas.","Poucas pessoas correm uma maratona na vida. Você é uma delas.","Correr 42 km em uma sessão",200],"cali_mestre":["lendaria",38,"Um exercício do nível mais alto da calistenia.","O corpo virou instrumento, e você aprendeu a tocar.","1 exercício de nível Especialista",200],"comeback":["secreta",39,"A volta de verdade depois de uma pausa longa.","Parar acontece com todo mundo. Voltar é uma escolha.","3 treinos nas 2 semanas depois de uma pausa de 10 dias ou mais",120],"bday_active":["secreta",40,"Treino no dia em que você completou mais um ano.","O melhor presente do dia foi você quem deu.","Treinar no dia do seu aniversário",120],"monday":["secreta",41,"Quatro segundas-feiras seguidas vencidas.","O dia mais adiado da semana não adia mais você.","Treinar em 4 segundas-feiras seguidas",120],"early_bird":["secreta",42,"Cinco treinos prontos antes de o dia nascer.","Enquanto a cidade dormia, a parte difícil já estava feita.","Treinar entre 4h e 6h em 5 dias",120],"night_owl":["secreta",43,"Treino depois que a maioria já encerrou o dia.","Não existe horário perfeito. Existe o horário que você tem.","Treinar depois das 22h",120],"humble":["secreta",44,"Um treino ajustado para respeitar uma dor.","Recuar na hora certa é o que mantém você treinando no ano que vem.","Adaptar o treino por dor em vez de forçar",120],"marathon_time":["secreta",45,"Duas horas ou mais em movimento.","Resistência é continuar presente quando a novidade acaba.","2 horas ou mais de corrida, caminhada ou pedal, com distância registrada",120],"newyear":["secreta",46,"O ano mal começou e o primeiro treino já foi.","Promessa de Ano Novo dura pouco. Treino feito não.","Treinar em 1º de janeiro",120],"double":["secreta",47,"Musculação e corrida no mesmo dia.","Dois esforços diferentes e uma só disposição.","Musculação e corrida no mesmo dia",120],"friday13":["secreta",48,"Treino em plena sexta-feira 13.","Sorte é o nome que dão para quem aparece todo dia.","Treinar em uma sexta-feira 13",120],"christmas":["secreta",49,"Um tempo para o corpo no meio da festa.","A mesa pode esperar uma hora. O cuidado com você, não.","Treinar em 25 de dezembro",120],"versatile":["secreta",50,"Três formas diferentes de se mover.","Quem varia o estímulo não deixa ponto fraco sem visita.","3 registros em cada uma de 3 modalidades",120],"sec_dupla4sem":["secreta",51,"Quatro semanas seguidas sem deixar o parceiro sozinho.","Compromisso com alguém dura mais do que a preguiça.","Treinar juntos em 4 semanas seguidas",120]};
 (function(){
   if(typeof document === 'undefined' || typeof TROPHIES === 'undefined') return;
   const C = window.MT_CARTAS, TOT = Object.keys(C).length;
@@ -63183,6 +63276,8 @@ window.MT_CARTAS = {"first_workout":["comum",1,"A primeira sessão registrada, d
   const xp0 = window.cqXpDe; window.cqXpDe = function(t){ return (t && C[t.id] && C[t.id][5]) || xp0.apply(this, arguments); };
   Object.assign(CQ_NV, NOME); Object.assign(_CQ_NV_NOME, NOME);
 
+  // RC 36.61: a regra de quem conquistou antes da mudança continua escrita no verso da carta dela
+  const ANTES = {"consistent": "12 treinos sem pular uma semana inteira", "streak_7": "7 dias seguidos com atividade", "streak_30": "30 dias seguidos com atividade", "comeback": "Treinar depois de mais de 10 dias parado", "monday": "Treinar em 4 segundas-feiras", "early_bird": "Treinar antes das 6h", "marathon_time": "1 atividade com mais de 2 horas", "versatile": "Registrar 3 modalidades diferentes"};
   // ---------- a carta ----------
   const tam = n => { const m = Math.max(...n.split(' ').map(x => x.length)); return n.length > 20 || m > 12 ? ' xl' : n.length > 13 || m > 10 ? ' l' : ''; };
   const pedras = r => r === 'secreta' ? '<i></i>' : '<i></i>'.repeat(PEDRAS[r]) + '<i class="o"></i>'.repeat(5 - PEDRAS[r]);
@@ -63190,7 +63285,7 @@ window.MT_CARTAS = {"first_workout":["comum",1,"A primeira sessão registrada, d
   const moldura = (q, r) => `<img class="ct-fio" src="./cartas/${q}-${r}.svg" alt="" decoding="async">`;
   function frente(t, grande){ const [r, , de] = C[t.id];
     return `<span class="ct ${r}${grande ? ' g' : ''}${tem(t.id) ? '' : ' fora'}"><img class="ct-im" src="./cartas/${grande ? '' : 'm/'}${t.id}.webp" alt="" onerror="this.style.visibility='hidden'" ${grande ? '' : 'loading="lazy" '}decoding="async"${grande ? ` style="background-image:url(./cartas/m/${t.id}.webp)"` : ''}><span class="ct-ve"></span>${moldura('f', r)}${grande ? `<span class="ct-al"><span>${esc(CAT[t.cat] || 'Geral')}</span><span>${cqXpDe(t)} XP</span></span>` : ''}<span class="ct-pe"><span class="ct-ra">${pedras(r)}${grande ? ' ' + NOME[r] : ''}</span><span class="ct-no${tam(t.name)}">${esc(t.name)}</span>${grande ? `<span class="ct-de">${esc(de)}</span>` : ''}</span>${tem(t.id) ? '' : `<span class="ct-cad">${CQ_CADEADO}</span>`}${grande ? '<span class="ct-lu"></span>' : ''}</span>`; }
-  function verso(t){ const [r, n, de, sg, rq] = C[t.id], q = dataTx(t.id), exp = (state.trophyExp || {})[t.id];
+  function verso(t){ const [r, n, de, sg, rq0] = C[t.id], rq = window.mt3661Antiga && mt3661Antiga(t.id) ? ANTES[t.id] + ' (regra de quando você conquistou)' : rq0, q = dataTx(t.id), exp = (state.trophyExp || {})[t.id];
     return `<span class="ct ct-vs g ${r}">${moldura('v', r)}${moldura('f', r)}<span class="ct-tx${tam(t.name) === ' xl' ? ' ap' : ''}"><span class="ct-no${tam(t.name)}">${esc(t.name)}</span><span><small>O que é</small>${esc(de)}</span><span><small>O que significa</small>${esc(sg)}</span><span><small>Como desbloquear</small>${esc(rq)}</span><span class="ct-rd"><span><small>Raridade</small><b>${NOME[r]}</b></span><span><small>Vale</small><b>${cqXpDe(t)} XP</b></span><span><small>${exp ? 'Experiência anterior' : 'Conquistada em'}</small><b>${tem(t.id) ? q || 'Sem data' : 'Ainda não'}</b></span><span><small>Carta</small><b>${n} de ${TOT}</b></span></span></span></span>`; }
   // carta aberta: vira ao toque; nova = entra pelo verso e se revela
   function aberta(t, nova){
@@ -64792,4 +64887,51 @@ html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .
   // entrada pronta: o app terminou de montar e o tema já foi aplicado
   const pronto = () => { if(!window.__mtSaindo) setTimeout(() => { if(!window.__mtSaindo) window.mt61Descobre(); }, 350); };
   if(document.readyState === 'complete') pronto(); else window.addEventListener('load', pronto, { once:true });
+})();
+// =====================================================================
+// RC 36.61 — TERMOS, PRIVACIDADE E FAQ DE ACORDO COM O APP DE HOJE. Teste: testes/ia/rc3661_textos.py
+//  Os textos antigos diziam que nada era coletado nem compartilhado e que não havia conversa com assistente. O app tem Comunidade, clima por
+//  localização, vídeos do YouTube e IA opcional com a chave da pessoa. Nada de regra nova: só a descrição certa do que já acontece.
+//  O Termo de ciência (parte rc3655-b) não mudou: ninguém precisa aceitar de novo. Mudou o que o app faz com dados? Atualize aqui também.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  const MAIL = 'metatreinooficial@gmail.com', b = (t, x) => `<p><b>${t}</b> ${x}</p>`;
+  const TERMOS = `<h3>Termos de Uso</h3><div class="tx61"><p class="tx61-d">Atualizado em 29 de dezembro de 2026</p>
+    ${b('1. Quem oferece.', 'O MetaTreino é oferecido por Marcelo Borges, pessoa física, de Sorriso-MT. Ao usar o app, você concorda com estes termos.')}
+    ${b('2. O que o app faz.', 'Monta planos de musculação e corrida por regras próprias, a partir das suas respostas, registra seu histórico e sugere ajustes de carga pelo que você registra.')}
+    <div class="tx61-s">${b('3. Sua saúde.', 'O MetaTreino é uma ferramenta de apoio. Os treinos são sugestões, não uma prescrição individual, e as regras do app ainda não foram revisadas por um profissional de educação física. O app não vê a sua execução, não avalia a sua saúde e não substitui médico nem profissional de educação física.')}
+    <p>Fale com um médico antes de começar se você tem doença, lesão ou dor, se está grávida ou teve bebê há pouco tempo, ou se passou muito tempo parado. Dor no peito, desmaio, tontura forte ou falta de ar fora do normal: pare e procure atendimento. Em emergência, ligue 192 (SAMU).</p>
+    <p>Descanso faz parte do treino. Conquistas, sequências e desafios nunca são motivo para treinar com dor ou doente.</p></div>
+    ${b('4. Idade.', 'O app é para maiores de 18 anos. Menor de idade só usa com a concordância e o acompanhamento de um responsável.')}
+    ${b('5. Sua conta.', 'O acesso é individual e intransferível. É proibido revender ou compartilhar. Você responde pelos dados que informa e pelo que publica na Comunidade.')}
+    ${b('6. Seus dados.', 'Estão explicados em Privacidade, com o que é guardado, quem vê e como apagar. O registro do termo de ciência (e-mail, data, hora e texto aceito) pode ser mantido depois da exclusão da conta, para comprovar o aceite.')}
+    ${b('7. Resultados e funcionamento.', 'Não há garantia de resultado, que varia de pessoa para pessoa, nem de funcionamento sem interrupção. Números como recuperação, calorias e força máxima são estimativas.')}
+    ${b('8. Inteligência artificial.', 'É opcional e usa a chave que você cadastrar. As respostas podem conter erros e não são orientação profissional.')}
+    ${b('9. Encerramento.', 'O acesso pode ser suspenso em caso de uso indevido. Você pode parar de usar e excluir a conta quando quiser.')}
+    ${b('10. Seus direitos.', 'Valem as leis brasileiras, incluindo o Código de Defesa do Consumidor e a LGPD. Nada nestes termos retira direitos que a lei garante a você.')}
+    ${b('11. Contato.', MAIL)}</div>`;
+  const PRIV = `<h3>Privacidade</h3><div class="tx61"><p class="tx61-d">Atualizado em 29 de dezembro de 2026</p>
+    ${b('O que fica na nuvem.', 'Seu e-mail e nome, as respostas do cadastro e o que você registra: treinos, corridas, peso, medidas, sono, check-ins e conquistas. Servem para o app funcionar e para você abrir a conta em outro aparelho. A nuvem usada é o Firebase, do Google.')}
+    ${b('Saúde.', 'As situações que você marca nas perguntas de saúde não são salvas. O resultado (se precisa ou não falar com um médico) só é guardado se você autorizar, e a autorização pode ser retirada em Configurações › Ajuda e sobre › Termo de ciência.')}
+    ${b('O que fica só no seu aparelho.', 'Fotos de evolução, conversas com a IA e a chave da IA. Limpar os dados do app ou trocar de celular apaga essas informações.')}
+    ${b('Quem vê.', 'Você e a administração do MetaTreino, para dar suporte e acompanhar o treino. Outras pessoas só veem o que você publica ou deixa visível na Comunidade e nos treinos em dupla. Fotos publicadas na Comunidade saem depois de 48 horas.')}
+    ${b('O que vai para outros serviços.', 'Se você permitir a localização, ela é enviada ao Open-Meteo para buscar o clima. Se você ligar a IA, sua pergunta e um resumo do treino vão para o provedor que você escolheu, e dá para ver esse resumo antes. Os vídeos são do YouTube, que recebe os dados de acesso ao abrir um vídeo.')}
+    ${b('Venda e propaganda.', 'Seus dados não são vendidos nem usados para anúncios.')}
+    ${b('Apagar.', 'Em Perfil › Excluir minha conta, você apaga a conta e os treinos. O registro do termo de ciência (e-mail, data, hora e texto aceito) pode ser mantido para comprovar o aceite. Se for a administração a excluir a conta, o e-mail fica numa lista de contas excluídas.')}
+    ${b('Seus direitos.', 'Pela LGPD, você pode pedir acesso, correção ou exclusão dos seus dados: ' + MAIL)}</div>`;
+  // o aviso da parte rc353 entrava dentro do cabeçalho e espremia o título; a classe mt353-faq avisa que ele já está aqui
+  const FAQ = `<h3>Perguntas frequentes</h3><div class="tx61">
+    ${b('Como funciona?', 'Você responde ao questionário e recebe um plano de musculação, de corrida ou dos dois. O app registra cada treino e sugere o próximo passo pelo que você fez.')}
+    ${b('Um profissional revisou os treinos?', 'Ainda não. Eles são montados por regras do próprio app. <button type="button" class="tx61-l" onclick="mtComoMontamos()">Como montamos seu treino</button>')}
+    <p class="mt353-faq"><b>Avisos do treino.</b> São curtos, sobre prontidão, carga e resumo da semana, e você responde por botões. Conversar por escrito com o Meta Assistente é opcional: exige ligar a IA com uma chave sua em Configurações.</p>
+    ${b('Meus dados ficam salvos?', 'Sim, na nuvem, ligados à sua conta. Dá para entrar de outro aparelho. Os últimos 90 dias ficam detalhados no app; o histórico mais antigo aparece em Histórico › Histórico completo e no relatório em PDF. <button type="button" class="tx61-l" onclick="openModal(\'privacy\')">Privacidade</button>')}
+    ${b('Contato.', MAIL)}</div>`;
+  mtGancho('openModal', { depois(k){
+    const mi = document.getElementById('modal-inner'); if(!mi) return;
+    if(k === 'faq'){ mi.innerHTML = FAQ + '<button type="button" class="btn btn-primary btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>'; return; }
+    if(k === 'terms' || k === 'privacy') mi.innerHTML = (k === 'terms' ? TERMOS : PRIV) + `<button type="button" class="btn btn-ghost btn-block" style="margin-top:14px" onclick="openModal('${k === 'terms' ? 'privacy' : 'terms'}')">${k === 'terms' ? 'Ver Privacidade' : 'Ver Termos de Uso'}</button><button type="button" class="btn btn-primary btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button>`;
+  } });
+  const st = document.createElement('style'); st.id = 'rc3661e'; st.textContent = '.tx61 p{font-size:14.5px;line-height:1.55;margin:0 0 12px;color:var(--text)}.tx61 .tx61-d{font-size:13px;color:var(--text-dim)}.tx61-l{border:0;background:none;padding:6px 0;color:var(--accent-2);font:inherit;font-weight:650;text-decoration:underline}.tx61-s{padding:12px 14px 2px;margin:0 0 12px;border:1.5px solid var(--accent);border-radius:16px;background:var(--surface)}';
+  document.head.appendChild(st);
 })();
