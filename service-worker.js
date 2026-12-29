@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.61.3';
+const APP_VERSION = '2027-rc.36.61.4';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -25,6 +25,11 @@ const DESENHOS = './exercicios/encaixe-2';
 const trocaDesenhos = () => caches.open(IMAGENS).then(c => c.match(DESENHOS).then(ja => ja ? undefined : c.keys()
   .then(ks => Promise.all(ks.filter(r => new URL(r.url).pathname.includes('/exercicios/')).map(r => c.delete(r))))
   .then(() => c.put(DESENHOS, new Response('ok'))))).catch(() => {});
+// 36.61 teste 4: cinco cartas foram endireitadas com os mesmos nomes. Troca só essas (uma vez), junto com o movimento e o selo delas.
+const CARTAS = './cartas/ajuste-1', CINCO = /\/cartas\/(?:[a-z]+\/)*(?:first_pr|cali_skill|early_bird|lift_50|week_goal)\.webp$/;
+const trocaCartas = () => caches.open(IMAGENS).then(c => c.match(CARTAS).then(ja => ja ? undefined : c.keys()
+  .then(ks => Promise.all(ks.filter(r => CINCO.test(new URL(r.url).pathname)).map(r => c.delete(r))))
+  .then(() => c.put(CARTAS, new Response('ok'))))).catch(() => {});
 
 // Beta 33: a instalação baixa direto do servidor (cache:'reload'). Antes podia guardar o app.js
 // antigo que ainda estava no cache HTTP do navegador (o GitHub Pages guarda por 10 min) e,
@@ -45,6 +50,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('metatreino-') && k !== CACHE) || (k.startsWith('mtimg-') && k !== IMAGENS)).map(k => caches.delete(k))))
       .then(trocaDesenhos)
+      .then(trocaCartas)
       .then(() => self.clients.claim())
   );
 });
