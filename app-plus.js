@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.62 teste 2 — app-plus.js
+// MetaTreino 2027 RC 36.62 teste 3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.62.2' };
+const MTP = { versao: '2027-rc.36.62.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -3686,7 +3686,7 @@ function _dataExtenso(sa){ const d = sa.data ? new Date(sa.data+'T12:00:00') : n
 function saFrame(g, W, H, t, sa){
   const u = W/1080;
   g.save();
-  g.fillStyle = '#05060b'; g.fillRect(0,0,W,H);
+  g.fillStyle = '#05060b'; g.fillRect(0,0,W,H); if(window.mt62Fundo) window.mt62Fundo(g, W, H, t, sa);
   const cx = W/2, cy = H*0.34;
   // luz de fundo
   const temAnel = !!(window.mt3618Anel && window.mt3618Anel(sa.emo));
@@ -3833,7 +3833,7 @@ showSpecialReveal = function(sa, opts){
   opts = opts || {};
   _saHistParar();
   try{ requestWakeLock && requestWakeLock(); }catch(e){}
-  if(!opts.reviver){
+  if(!opts.reviver && !opts.previa){
     try{
       const ant = state.specialTrophy || {};
       state.specialTrophy = { emo: sa.emo||'💍', titulo: sa.titulo||'', descricao: sa.descricao||'', frases: (sa.frases && sa.frases.length) ? sa.frases.slice() : (ant.frases || []),
@@ -3858,7 +3858,7 @@ showSpecialReveal = function(sa, opts){
     </div>`;
   document.body.appendChild(ov);
   const ph = ov.querySelector('.sa-frase');
-  const H = _saHist = { ov, i:-1, vel:1, pausado:false, timer:null, fn:null, restante:0, inicio:0, vivo:true, total:frases.length };
+  const H = _saHist = { ov, i:-1, vel:1, pausado:false, timer:null, fn:null, restante:0, inicio:0, vivo:true, total:frases.length, frases };
   const trans = ()=>{ const d = reduz ? 0 : 1/H.vel; ph.style.transitionDuration = d+'s'; ov.style.transitionDuration = (reduz ? 0 : 1.2/H.vel)+'s'; };
   const exec = ()=>{ H.timer = null; const f = H.fn; H.fn = null; if(H.vivo && f) f(); };
   const agenda = (fn, msBase)=>{ if(H.timer) clearTimeout(H.timer); H.timer = null; H.fn = fn; H.restante = msBase / H.vel; H.inicio = performance.now(); if(!H.pausado) H.timer = setTimeout(exec, H.restante); };
@@ -3873,7 +3873,7 @@ showSpecialReveal = function(sa, opts){
     if(!H.vivo) return;
     if(H.timer){ clearTimeout(H.timer); H.timer = null; } H.fn = null;
     H.pausado = false; ph.classList.remove('on'); ov.classList.add('saindo');
-    setTimeout(()=>{ if(_saHist !== H) return; _saHistParar(); saFinalConquista(dados); }, reduz ? 50 : 650);
+    setTimeout(()=>{ if(_saHist !== H) return; _saHistParar(); saFinalConquista(dados, opts.previa); }, reduz ? 50 : 650);
   }
   const pausar = ()=>{ if(H.pausado) return; H.pausado = true; if(H.timer){ clearTimeout(H.timer); H.timer = null; H.restante -= performance.now() - H.inicio; } ov.classList.add('pausado'); const b = ov.querySelector('[data-a=pausa]'); b.innerHTML = SA_ICO_PLAY; b.setAttribute('aria-label','Continuar'); };
   const continuar = ()=>{ if(!H.pausado) return; H.pausado = false; if(H.fn){ H.inicio = performance.now(); H.timer = setTimeout(exec, Math.max(0, H.restante)); } ov.classList.remove('pausado'); const b = ov.querySelector('[data-a=pausa]'); b.innerHTML = SA_ICO_PAUSA; b.setAttribute('aria-label','Pausar'); };
@@ -3897,7 +3897,8 @@ showSpecialReveal = function(sa, opts){
   agenda(proxima, reduz ? 200 : 1200);
 };
 // final da história (e "pular história"): o mesmo palco animado, com guardar e compartilhar
-function saFinalConquista(dados){
+function saFinalConquista(dados, previa){
+  if(previa){ saPalco(dados, { id:'special-previa', acoes:'<button class="btn btn-ghost" onclick="saFecharPalco();setTimeout(openSpecialAwardAdmin,350)">Fechar prévia</button>' }); return; }
   const podeCompartilhar = !!(state.specialTrophy && typeof saFormatoVideo === 'function');
   saPalco(dados, { id:'special-reveal', topo:`<button class="sa-x" aria-label="Fechar" onclick="saFecharPalco()">✕</button>`,
     acoes:`<button class="btn btn-primary" onclick="saGuardarParaSempre()">Guardar para sempre</button>${podeCompartilhar ? `<button class="btn btn-ghost" onclick="saFecharPalco();setTimeout(openMinhaConquistaShare,350)">Compartilhar</button>` : ''}` });
@@ -13697,7 +13698,7 @@ window.openTrophies = function(){
     <div class="cq-filtros" id="cq-filtros" role="group" aria-label="Filtrar conquistas">${filtros.map(([f,l])=>`<button type="button" data-f="${f}" class="filter-chip ${_cqFiltro===f?'on':''}" aria-pressed="${_cqFiltro===f}" onclick="cqFiltrar('${f}')">${l}</button>`).join('')}</div>
     <div id="cq-grade-box" class="${animar?'cq-entra':''}">${cqGrade()}</div>
     ${state.specialTrophy ? `<div class="sa-card cq-eterna" role="button" tabindex="0" onclick="openSpecialTrophy()" onkeydown="if(event.key==='Enter')openSpecialTrophy()">
-      <div class="cq-eterna-emo">${window.mt3618Anel && window.mt3618Anel(state.specialTrophy.emo||'💍') ? '<img src="./medalhas/pedido.webp" alt="" width="148" height="148">' : mtEsc(state.specialTrophy.emo||'💍')}</div><small>Conquista eterna</small><b>${mtEsc(state.specialTrophy.titulo||'')}</b>
+      <div class="cq-eterna-emo">${window.mt3618Anel && window.mt3618Anel(state.specialTrophy.emo||'💍') ? '<img src="./medalhas/alianca.webp" alt="" width="148" height="148">' : mtEsc(state.specialTrophy.emo||'💍')}</div><small>Conquista eterna</small><b>${mtEsc(state.specialTrophy.titulo||'')}</b>
       <span>${mtEsc(state.specialTrophy.descricao||'')}</span><em>Toque para ver sua conquista · a história completa é opcional</em></div>` : ''}
     <div class="cq-links"><button class="btn btn-ghost" onclick="closeModal();openMonthly()">Desafios do mês</button><button class="btn btn-ghost" onclick="closeModal();openMedals()">Medalhas e selos</button></div>
     ${antigos.length?`<details class="cq-hist"><summary>Desafios mensais anteriores (${antigos.length})</summary>${antigos.map(d=>`<div class="cq-hist-l ${d.selo?'ok':''}"><span>${mtEsc(d.tema.emo||'')} ${mtEsc(d.tema.nome)} · ${mtEsc(typeof monthName==='function'?monthName(d.key):d.key)}</span><b>${d.selo?'Concluído':'Não concluído'} · ${Math.min(d.niveis,d.meta)}/${d.meta}</b></div>`).join('')}</details>`:''}
@@ -60612,7 +60613,7 @@ html:not(.tema-claro) .exi-par,html:not(.tema-claro) .exi-mini img{filter:bright
 //  • Início: recuperação em um cartão curto e a próxima conquista em "Seu progresso".
 //  • Metas do mês e Medalhas: medalhas desenhadas no lugar dos textos e explicações recolhidas.
 //  • Comunidade: toque duplo curte; de novo, tira a curtida (RC 36.23).
-//  • Conquista especial de pedido de casamento: anel de ouro com diamante em 3D (sequência gerada por fonte/arte/anel.c).
+//  • Conquista especial de pedido de casamento: desde a RC 36.62, duas alianças lisas em 3D (fonte/arte/historia/alianca62.py). O anel antigo continua em medalhas/pedido*.webp.
 (function(){
   if(window.mt3618) return;
   const $id = i => document.getElementById(i), parado = () => { try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } };
@@ -60628,7 +60629,7 @@ html:not(.tema-claro) .exi-par,html:not(.tema-claro) .exi-mini img{filter:bright
       else{ g.moveTo(-v[0], 0); g.quadraticCurveTo(0, 0, 0, v[1]); g.quadraticCurveTo(0, 0, v[0], 0); g.quadraticCurveTo(0, 0, 0, -v[1]); g.quadraticCurveTo(0, 0, -v[0], 0); } g.fillStyle = `rgba(255,252,244,${a})`; g.fill(); });
     g.restore(); }
   const desenho = { desenha(g, cx, cy, u, t){
-    if(!giro){ giro = carrega('./medalhas/pedido-giro.webp'); foto = carrega('./medalhas/pedido.webp'); }
+    if(!giro){ giro = carrega('./medalhas/alianca-giro.webp'); foto = carrega('./medalhas/alianca.webp'); }
     const e = Math.max(0, Math.min(1, (t - .7)/1.5)), s = 1 - Math.pow(1 - e, 3); if(s <= 0) return;
     const L = 640*u*(.82 + .18*s), x = cx - L/2, y = cy - L/2 - 14*u;
     g.save(); const h = g.createRadialGradient(cx, cy - 210*u, 0, cx, cy - 120*u, 520*u); h.addColorStop(0, `rgba(255,226,186,${.20*s})`); h.addColorStop(.35, `rgba(255,150,160,${.10*s})`); h.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = h; g.fillRect(cx - 540*u, cy - 660*u, 1080*u, 1080*u);
@@ -60638,14 +60639,14 @@ html:not(.tema-claro) .exi-par,html:not(.tema-claro) .exi-mini img{filter:bright
     const quadro = (k, a) => { if(k > N-1) k = N-1; g.globalAlpha = a; g.drawImage(giro, (k%COL)*LADO, Math.floor(k/COL)*LADO, LADO, LADO, x, y, L, L); };
     if(ok(giro)){ quadro(i, s); if(m > .03) quadro(i+1, s*m); } else if(ok(foto)) g.drawImage(foto, x, y, L, L);
     g.restore();
-    const B = [[-.10,-.37,2.9,0],[.13,-.40,3.7,1.3],[.02,-.33,4.3,2.6],[-.17,-.40,5.1,3.9],[.18,-.35,4.7,.7]];
+    const B = [[.12,-.29,2.9,0],[-.22,-.23,3.7,1.3],[.37,-.06,4.3,2.6],[-.42,.04,5.1,3.9],[-.06,.25,4.7,.7]];
     B.forEach(b => { const q = ((t + b[3]) % b[2])/b[2], a = q < .22 ? Math.sin(q/.22*Math.PI) : 0; faisca(g, cx + b[0]*L, cy - 14*u + b[1]*L, (70 + 40*a)*u, a*s); });
   } };
   window.mt3618Anel = emo => /💍/.test(String(emo || '💍')) ? desenho : null;
   // prepara as imagens antes de abrir, para o primeiro quadro já ter o anel
   ['saPalco', 'openMinhaConquistaShare', 'showSpecialReveal'].forEach(f => { const antes = window[f]; if(typeof antes !== 'function') return;
-    window[f] = function(){ if(!giro){ giro = carrega('./medalhas/pedido-giro.webp'); foto = carrega('./medalhas/pedido.webp'); } return antes.apply(this, arguments); }; });
-  setTimeout(() => { try{ if(state.specialTrophy && !giro && !(navigator.connection && navigator.connection.saveData)){ giro = carrega('./medalhas/pedido-giro.webp'); foto = carrega('./medalhas/pedido.webp'); } }catch(e){} }, 12000);
+    window[f] = function(){ if(!giro){ giro = carrega('./medalhas/alianca-giro.webp'); foto = carrega('./medalhas/alianca.webp'); } return antes.apply(this, arguments); }; });
+  setTimeout(() => { try{ if(state.specialTrophy && !giro && !(navigator.connection && navigator.connection.saveData)){ giro = carrega('./medalhas/alianca-giro.webp'); foto = carrega('./medalhas/alianca.webp'); } }catch(e){} }, 12000);
 
   // ---------- metas do mês ----------
   function mes(){
@@ -65008,4 +65009,267 @@ ${D} .rt2-linha{grid-area:3/1/4/4;display:none!important}${D}.mt62-ab .rt2-linha
 html #modal-inner .mt62-uma{padding:9px 12px!important;margin-bottom:10px!important;cursor:pointer}html #modal-inner .mt62-uma:not(.ab) .card-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html #modal-inner .mt62-uma{position:relative;padding-right:32px!important}html #modal-inner .mt62-uma::after{content:'';position:absolute;right:14px;top:14px;width:7px;height:7px;border:solid var(--text-dim);border-width:0 2px 2px 0;transform:rotate(45deg)}html #modal-inner .mt62-uma.ab::after{top:18px;transform:rotate(225deg)}html #modal-inner .mt62-uma .card-sub{margin:0}@media(prefers-reduced-motion:reduce){${D} .mt62-mais svg{transition:none}}`;
   document.head.appendChild(st);
+})();
+// =====================================================================
+// RC 36.62 — A HISTÓRIA DA CONQUISTA ESPECIAL GANHA CENAS. Teste: testes/ia/rc3662_historia.py
+//  Antes, as frases apareciam numa tela preta. Agora cada assunto tem um cenário em 3D (fonte/arte/historia), com movimento de câmera lento e um efeito leve.
+//  • O texto continua só no painel ADM (config/specialAward). Aqui não há nenhuma frase pessoal: o app escolhe a cena por palavras comuns.
+//  • Sem palavra conhecida, a cena anterior continua. Sem internet ou sem a imagem, fica o fundo escuro de sempre.
+//  • Pausar, velocidade, pular e reviver continuam iguais. As imagens só são baixadas quando a história é aberta.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  const R = [   // a primeira que combinar vale
+    ['final', /n[oó]s dois|maior conquista|aplicativo/],
+    ['caixa', /\ban[eé]is\b|\banel\b|alian[cç]a|t[eê]nis\b|dentro da caixa/],
+    ['apagada', /dormindo|dormia|voltei para casa|luz apagada/],
+    ['manha', /dia seguinte|manh[aã] seguinte|entregar o presente\.?$/],
+    ['nascer', /algum tempo depois|\b\d{1,2} de [a-zç]+ de \d{4}/],
+    ['serra', /\bserra\b|santa catarina|montanha|subi\b/],
+    ['cesta', /cesta|chocolate|buqu[eê]|flores/],
+    ['praca', /sorvete|pra[cç]a/],
+    ['estrada', /viagem|estrada|mato grosso|\bsa[ií] de\b|cheguei|mudei de/],
+    ['casa', /at[eé] em casa|sua casa|port[aã]o|na sua porta|rua/],
+    ['tempestade', /\bmedo\b|dificuldade|dif[ií]ce?i?s?\b|tempestade|chor|desafio|perdid/],
+    ['canecas', /trabalho|responsabilidade|cansa[cç]o|rotina|correria|hoje a vida/],
+    ['nascer', /\bamo\b|apaixon|obrigad|caminhar ao meu lado|para sempre\b.*você|casar|pergunta/],
+    ['estrelas', /primeiro beijo|primeiro amor|cora[cç][aã]o|sonho|noite|c[eé]u|momento/]
+  ];
+  const ARQ = { final:'estrelas' };
+  function cenas(frases){ let a = ''; return (frases || []).map(f => { const t = String(f || '').toLowerCase(), r = R.find(x => x[1].test(t)); return a = r ? r[0] : (a || 'estrelas'); }); }
+  const url = c => `./historia/${ARQ[c] || c}.webp`, mem = {};
+  const pega = c => mem[c] || (mem[c] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete mem[c]; ok(null); }; i.src = url(c); }));
+
+  // ---------- efeitos leves, num canvas só ----------
+  // n quantos; c cor; v velocidade (x, y) em telas por segundo; r tamanho; p pisca
+  const EF = {
+    estrada:{ n:26, c:'255,214,150', v:[.012, -.012], r:[1, 2.6], p:1 }, tempestade:{ chuva:1, n:90, c:'205,220,240' }, serra:{ n:16, c:'225,232,255', v:[.004, 0], r:[.8, 1.5], p:1, alto:.4, nevoa:1 },
+    casa:{ n:14, c:'255,206,130', v:[.01, -.008], r:[1, 2.2], p:1 }, apagada:{ n:18, c:'225,235,255', v:[0, 0], r:[.8, 1.6], p:1, alto:.32 }, cesta:{ n:24, c:'255,196,120', v:[.004, -.014], r:[1.2, 3.4], p:1 },
+    manha:{ n:34, c:'255,240,205', v:[.007, .006], r:[.8, 2], p:1 }, canecas:{ n:10, c:'255,220,180', v:[.004, -.006], r:[.8, 1.6], p:1, vapor:[[.335, .47], [.68, .485]] }, caixa:{ n:20, c:'255,226,160', v:[.002, -.008], r:[.8, 2.2], p:1, brilho:[[.40, .455], [.52, .375]] },
+    estrelas:{ n:30, c:'232,238,255', v:[0, 0], r:[.8, 1.9], p:1, alto:.5, cadente:1 }, nascer:{ n:20, c:'255,190,40', v:[-.022, .045], r:[2.2, 4], folha:1 }, praca:{ n:26, c:'220,230,255', v:[.006, .012], r:[.8, 1.8], p:1 }, final:{ n:40, c:'255,226,170', v:[0, -.018], r:[1, 2.6], p:1, duas:1 }
+  };
+  function pinta(g, W, H, t, c, tc){ const e = EF[c] || EF.estrelas, f = (i, k) => { const x = Math.sin(i*127.1 + k*311.7)*43758.5453; return x - Math.floor(x); }, q = W/390, m = (a, b) => ((a % b) + b) % b;
+    g.clearRect(0, 0, W, H); const luz = (x, y, r, a, cor) => { if(a <= .01) return; const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(${cor},${a})`); s.addColorStop(.4, `rgba(${cor},${a*.34})`); s.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = s; g.fillRect(x - r, y - r, r*2, r*2); };
+    if(e.chuva){ g.strokeStyle = `rgba(${e.c},.26)`; g.lineWidth = q; g.beginPath(); for(let i = 0; i < e.n; i++){ const v = .9 + f(i, 1)*.5, y = m(f(i, 2) + t*v, 1.1)*H - H*.05, x = m(f(i, 3) - t*v*.09, 1)*W, l = (12 + f(i, 4)*14)*q; g.moveTo(x, y); g.lineTo(x - l*.1, y + l); } g.stroke(); return; }
+    for(let i = 0; i < e.n; i++){ const x = m(f(i, 1) + t*e.v[0]*(.5 + f(i, 5)) + .012*Math.sin(t*.5 + i), 1)*W, y = m(f(i, 2) + t*e.v[1]*(.5 + f(i, 6)), 1)*H*(e.alto || 1), r = (e.r[0] + (e.r[1] - e.r[0])*f(i, 3))*q, a = (e.p ? .2 + .6*Math.abs(Math.sin(t*(.5 + f(i, 4)) + i*2)) : .8)*Math.min(1, tc/1.2);
+      if(e.folha){ g.save(); g.translate(x, y); g.rotate(t*(.6 + f(i, 7)) + i); g.scale(1, .3 + .7*Math.abs(Math.sin(t*1.2 + i))); g.fillStyle = `rgba(${e.c},${.75*Math.min(1, tc)})`; g.beginPath(); g.ellipse(0, 0, r*1.5, r*.9, 0, 0, 7); g.fill(); g.restore(); } else luz(x, y, r*3.4, a, e.c); }
+    if(e.nevoa) for(let i = 0; i < 3; i++){ g.save(); g.translate(m(.2 + i*.4 + t*.012, 1.6)*W - W*.3, H*(.40 + i*.10)); g.scale(1, .17); luz(0, 0, W*.55, .15, '205,212,245'); g.restore(); }
+    if(e.vapor) e.vapor.forEach(([x, y], j) => { for(let i = 0; i < 5; i++){ const k = m(t*.16 + i/5 + j*.37, 1); luz((x + .018*Math.sin(k*6 + i + j))*W, (y - k*.13)*H, (7 + k*20)*q, .13*Math.sin(k*Math.PI), '240,240,250'); } });
+    if(e.brilho) e.brilho.forEach(([x, y], j) => { const k = Math.pow(Math.max(0, Math.sin(t*1.1 + j*2.1)), 10); if(k < .03) return; const X = x*W, Y = y*H, L = 24*q*k; luz(X, Y, 20*q, .7*k, '255,240,200'); g.strokeStyle = `rgba(255,248,224,${.9*k})`; g.lineWidth = 1.3*q; g.beginPath(); g.moveTo(X - L, Y); g.lineTo(X + L, Y); g.moveTo(X, Y - L); g.lineTo(X, Y + L); g.stroke(); });
+    if(e.cadente){ const k = m(t, 9)/.9; if(k < 1){ const n = Math.floor(t/9), x = (.15 + .5*f(n, 1) + .38*k)*W, y = (.06 + .16*f(n, 2) + .11*k)*H, s = g.createLinearGradient(x - 80*q, y - 40*q, x, y); s.addColorStop(0, 'rgba(255,255,255,0)'); s.addColorStop(1, `rgba(255,255,255,${.9*Math.sin(k*Math.PI)})`); g.strokeStyle = s; g.lineWidth = 1.6*q; g.beginPath(); g.moveTo(x - 80*q, y - 40*q); g.lineTo(x, y); g.stroke(); } }
+    if(e.duas){ const k = Math.min(1, tc/9), z = 1 - Math.pow(1 - k, 2.2), Y = H*(.60 - .30*z), D = W*.24*(1 - z) + W*.022, a = Math.min(1, tc/1.5), w = tc*.9; [-1, 1].forEach(s => { const x = W*.36 + Math.cos(w)*D*s, y = Y + Math.sin(w)*D*.45*s; luz(x, y, 40*q, .55*a, s < 0 ? '255,196,110' : '206,150,255'); luz(x, y, 9*q, a, '255,250,235'); }); luz(W*.36, Y, 90*q*z, .3*z*a, '255,214,150'); } }
+
+  const st = document.createElement('style'); st.id = 'rc3662-historia'; const S = '.sa-intro.mt62-h'; st.textContent = `
+${S}{padding:0;overflow:hidden;background:#05060b}${S} .mt62-c{position:absolute;inset:0;opacity:0;transition:opacity 1.8s ease;overflow:hidden}${S} .mt62-c.on{opacity:1}
+${S} .mt62-c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;animation:mt62-cam 22s ease-in-out infinite alternate;will-change:transform}${S} .mt62-c:nth-child(even) img{animation-name:mt62-cam2}
+${S} .mt62-c[data-c=praca]{top:-21%;bottom:21%;-webkit-mask:linear-gradient(#000 82%,transparent);mask:linear-gradient(#000 82%,transparent)}${S} .sa-frase svg{fill:#ff4d6d!important;stroke:#ff4d6d!important;color:#ff4d6d}${S} .sa-frase svg *{fill:#ff4d6d!important;stroke:#ff4d6d!important}
+@keyframes mt62-cam{from{transform:scale(1.03)}to{transform:scale(1.13) translate(-1.2%,1.2%)}}@keyframes mt62-cam2{from{transform:scale(1.13) translate(1.2%,.8%)}to{transform:scale(1.03)}}
+${S}.pausado .mt62-c img{animation-play-state:paused}${S} canvas.mt62-f{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+${S} .mt62-v{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(5,6,14,.42),transparent 17%,transparent 44%,rgba(5,6,14,.50) 61%,rgba(5,6,14,.86) 80%,rgba(5,6,14,.95))}
+${S} .sa-frase{position:absolute;left:24px;right:24px;bottom:calc(118px + env(safe-area-inset-bottom));max-width:440px;margin:0 auto;min-height:5.4em;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,5.7vw,26px);font-weight:600;line-height:1.38;color:#fff;text-wrap:balance;text-shadow:0 1px 2px rgba(0,0,0,.7),0 2px 22px rgba(0,0,0,.75);transform:none}
+${S} .sa-frase.curta{font-size:clamp(26px,7.6vw,34px);font-weight:750;line-height:1.24}${S} .sa-frase>span{display:block}${S} .sa-frase i{font-style:normal;display:inline-block;opacity:0;transform:translateY(.45em);transition:opacity .55s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--k)}${S} .sa-frase.on i{opacity:1;transform:none}${S} .sa-frase:not(.on) i{transition-delay:0s}
+${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(100%,360px);gap:2px}${S} .sa-prog i{flex:1 1 0;width:auto;min-width:1px;background:rgba(255,255,255,.28)}${S} .sa-ctrl-row{flex-wrap:nowrap}
+@media(max-height:620px){${S} .sa-frase{bottom:calc(98px + env(safe-area-inset-bottom));min-height:4.2em}}
+@media(orientation:landscape) and (min-width:700px){${S} .mt62-c img{object-fit:contain;animation:none}}
+@media(prefers-reduced-motion:reduce){${S} .mt62-c img{animation:none}${S} .mt62-c,${S} .sa-frase i{transition:none}}`;
+  document.head.appendChild(st);
+
+  function veste(){
+    const ov = document.querySelector('.sa-intro'); if(!ov || ov.classList.contains('mt62-h')) return; const H = typeof _saHist !== 'undefined' ? _saHist : null, ph = ov.querySelector('.sa-frase'); if(!H || !ph) return;
+    const frases = H.frases || [], C = cenas(frases); ov.classList.add('mt62-h'); ov.insertAdjacentHTML('afterbegin', '<div class="mt62-cs"></div><canvas class="mt62-f" aria-hidden="true"></canvas><div class="mt62-v"></div>');
+    const cs = ov.firstElementChild, cv = ov.querySelector('.mt62-f'), g = cv.getContext('2d'), reduz = _saReduz(); let cena = '', tc = 0, t = 0, u = 0, timer = 0;
+    const vai = async i => { const c = C[i] || C[C.length - 1]; if(!c) return; C.slice(i + 1).filter((x, k, a) => x !== c && a.indexOf(x) === k).slice(0, 2).forEach(pega); if(c === cena) return; cena = c; const im = await pega(c); if(cena !== c || !ov.isConnected || !im) return; tc = 0;
+      const d = document.createElement('div'); d.className = 'mt62-c'; d.dataset.c = c; d.appendChild(im.cloneNode()); d.firstChild.alt = ''; try{ await d.firstChild.decode(); }catch(e){} cs.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('on'))); const velhas = [...cs.children].slice(0, -1); setTimeout(() => velhas.forEach(x => x.remove()), 2000); };
+    vai(0);
+    const palavras = () => { if(ph.querySelector('span')) return; const x = ph.textContent; if(!x) return; const P = x.split(/\s+/), k = Math.min(.09, 1.6/P.length), s = document.createElement('span'); P.forEach((p, i) => { const e = document.createElement('i'); e.textContent = p; e.style.setProperty('--k', (i*k).toFixed(2) + 's'); s.append(e, i < P.length - 1 ? ' ' : ''); }); ph.classList.toggle('curta', x.length <= 26); ph.replaceChildren(s); vai(H.i); };
+    const ob = new MutationObserver(palavras); ob.observe(ph, { childList:true });
+    const laco = n => { if(!ov.isConnected){ ob.disconnect(); return; } if(!document.hidden && !ov.classList.contains('pausado')){ const W = Math.round(ov.clientWidth*1.5), A = Math.round(ov.clientHeight*1.5); if(cv.width !== W || cv.height !== A){ cv.width = W; cv.height = A; } const d = u ? Math.min(.1, (n - u)/1000) : 0; t += d; tc += d; if(cs.children.length) pinta(g, W, A, t, cena, tc); } u = n; if(reduz) return; timer = setTimeout(() => requestAnimationFrame(laco), 24); };
+    requestAnimationFrame(laco);
+  }
+  // ---------- botão voltar do Android: fecha a história, a apresentação ou a retrospectiva, e não a tela que está atrás ----------
+  let naPilha = false, ignora = false, ob2 = null; const cheia = () => document.querySelector('.sa-intro,.sa-stage');
+  window.mt62Voltar = function(){ if(naPilha || !cheia()) return; try{ history.pushState(Object.assign({}, history.state, { mt62:1 }), ''); }catch(e){ return; } naPilha = true;
+    ob2 = ob2 || new MutationObserver(() => { if(naPilha) setTimeout(() => { if(naPilha && !cheia()){ naPilha = false; if(history.state && history.state.mt62){ ignora = true; history.back(); } } }, 60); }); ob2.observe(document.body, { childList:true }); };
+  window.addEventListener('popstate', e => { if(ignora){ ignora = false; e.stopImmediatePropagation(); return; } if(!naPilha) return; naPilha = false; e.stopImmediatePropagation(); saHistoriaFechar(); }, true);
+  // a parte original monta a tela; aqui ela é vestida logo em seguida
+  const rev = showSpecialReveal; showSpecialReveal = function(sa, o){ const r = rev.apply(this, arguments); try{ veste(); mt62Voltar(); }catch(e){ console.log('história:', e); } return r; }; window.showSpecialReveal = showSpecialReveal;
+
+  // ---------- quadro final: o mesmo céu, bem escurecido, atrás do anel (também no vídeo) ----------
+  let ceu = null; window.mt62Fundo = function(g, W, H, t, sa){ if(!(window.mt3618Anel && window.mt3618Anel(sa.emo))) return; if(!ceu){ ceu = {}; pega('estrelas').then(i => { ceu.i = i; }); } const i = ceu.i; if(!i) return; const e = Math.max(W/i.width, H/i.height)*(1.04 + .05*Math.min(1, t/9)), k = Math.min(1, t/1.6);
+    g.save(); g.globalAlpha = k; g.drawImage(i, (W - i.width*e)/2, (H - i.height*e)*.3, i.width*e, i.height*e); g.globalAlpha = 1; const s = g.createLinearGradient(0, 0, 0, H); [[0, .55], [.3, .72], [.5, .86], [1, .93]].forEach(p => s.addColorStop(p[0], `rgba(5,6,14,${p[1]})`)); g.fillStyle = s; g.fillRect(0, 0, W, H); g.restore(); };
+
+  // ---------- painel: ver a história inteira antes de ela ser vista ----------
+  window.mt62Previa = function(){ if(!ehDonoDoApp()) return; const s = Object.assign({}, specialAward || {}), c = $('sa-frases'), v = n => { const e = $(n); return e ? e.value : undefined; }; if(c) s.frases = c.value.split('\n').map(x => x.trim()).filter(Boolean); if(v('sa-titulo')) s.titulo = v('sa-titulo'); if(v('sa-nome')) s.nome = v('sa-nome'); closeModal(); showSpecialReveal(s, { previa:true }); };
+  mtGancho('openSpecialAwardAdmin', { depois(){ try{ if(!ehDonoDoApp()) return; const c = $('sa-frases'); if(!c || document.getElementById('mt62-previa')) return; c.rows = 8; const f = c.closest('.field') || c; f.insertAdjacentHTML('afterend', `<div id="mt62-previa" style="margin:-2px 0 12px"><button type="button" class="btn btn-ghost btn-block" onclick="mt62Previa()">Ver a história com as cenas</button><p class="mt-muted" style="font-size:12px;margin:6px 0 0">Uma frase por linha. O app escolhe o cenário pelo assunto (viagem, serra, casa, cesta, anéis, praça, trabalho…). A prévia não salva nem envia nada.</p></div>`); }catch(e){} } });
+  window.MT3662H = { cenas, pega, nomes:[...new Set(R.map(r => ARQ[r[0]] || r[0]))] };
+})();
+// =====================================================================
+// RC 36.62 — RETROSPECTIVA DO ANO. Teste: testes/ia/rc3662_retrospectiva.py
+//  Um vídeo vertical (9:16) do ano da pessoa: o vale vai do amanhecer à noite enquanto os números aparecem, e no fim fica um cartão com o resumo.
+//  • De 26/12 a 31/1. Aparece no Início (dá para dispensar) e em Progresso. Precisa de 3 dias de treino no ano.
+//  • Só lê: o que está no aparelho e o arquivo do semestre (no máximo 2 documentos por ano). Não grava nada no Firebase; o vídeo é feito e fica no aparelho.
+//  • Nada é inventado: cena sem dado não entra; quem começou no meio do ano vê "desde agosto". Sem o arquivo carregado, não abre com número pela metade.
+//  • Não mostra peso corporal, percurso nem mapa. Sem música: direitos autorais.
+//  • Uma função só (quadro) desenha a tela, o vídeo e a imagem: o que se vê é o que se compartilha.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], SEM = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'], DIA = 864e5;
+  const anoDe = d => { d = d || new Date(); return d.getMonth() === 11 && d.getDate() >= 26 ? d.getFullYear() : d.getMonth() === 0 ? d.getFullYear() - 1 : 0; };
+  const nb = (v, c) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits:c || 0, maximumFractionDigits:c || 0 });
+  const chaveD = t => { const d = new Date(t); return d.getFullYear()*1e4 + (d.getMonth() + 1)*100 + d.getDate(); };
+
+  // ---------- as contas (pura: recebe o que arqDados devolve) ----------
+  function contas(D, ano, extra){
+    extra = extra || {}; const a = new Date(ano, 0, 1).getTime(), b = new Date(ano + 1, 0, 1).getTime(), no = t => +t >= a && +t < b;
+    const L = (D.lift || []).filter(x => no(x.at)), R = (D.run || []).filter(x => no(x.at)), T = L.map(x => ({ at:+x.at, m:'lift', min:+x.duration || 0 })).concat(R.map(x => ({ at:+x.at, m:/bike|cicl|pedal/i.test(x.activity || '') ? 'bike' : /caminhada|walk/i.test(x.activity || '') ? 'walk' : 'run', min:+x.duration || 0, km:Math.max(0, +x.distance || 0) }))).sort((x, y) => x.at - y.at);
+    const o = { ano, treinos:T.length, lift:L.length, min:Math.round(T.reduce((s, x) => s + x.min, 0)), dias:{}, km:{ run:0, walk:0, bike:0 }, n:{ run:0, walk:0, bike:0 }, volMes:Array(12).fill(0), vol:0, series:0 };
+    T.forEach(x => { const k = chaveD(x.at); (o.dias[k] = o.dias[k] || new Set()).add(x.m); if(x.m !== 'lift'){ o.km[x.m] += x.km; o.n[x.m]++; if(x.m === 'run' && x.km > ((o.maior || {}).km || 0)) o.maior = { km:x.km, at:x.at }; } });
+    o.nDias = Object.keys(o.dias).length; o.kmTot = o.km.run + o.km.walk + o.km.bike; o.desde = T.length ? T[0].at : 0;
+    // carga: séries completas quando existem; senão o resumo da sessão
+    const cresce = []; new Set([...Object.keys(D.prog || {}), ...Object.keys(D.resumo || {})]).forEach(ex => { const vis = new Set(), P = []; if((extra.tempo || (() => false))(ex)) return;   // prancha e afins guardam segundos: não entram na carga
+      ((D.prog || {})[ex] || []).forEach(p => { if(!p || !p.sets || !p.sets.length) return; vis.add(+p.date); if(!no(p.date)) return; const v = p.sets.reduce((s, q) => s + (+q.peso || 0)*(+q.reps || 0), 0); o.vol += v; o.volMes[new Date(+p.date).getMonth()] += v; o.series += p.sets.length; P.push({ t:+p.date, kg:Math.max(0, ...p.sets.map(q => +q.peso || 0)) }); });
+      ((D.resumo || {})[ex] || []).forEach(r => { if(vis.has(+r.d) || !no(r.d)) return; o.vol += +r.v || 0; o.volMes[new Date(+r.d).getMonth()] += +r.v || 0; P.push({ t:+r.d, kg:+r.p || 0 }); });
+      const S = P.filter(p => p.kg > 0).sort((x, y) => x.t - y.t); if(S.length < 5 || S[S.length - 1].t - S[0].t < 35*DIA) return;
+      const i = Math.max(S[0].kg, S[1].kg), f = Math.max(...S.slice(-3).map(x => x.kg)); if(f > i) cresce.push({ ex, de:i, para:f, pct:Math.round((f/i - 1)*100), pts:S, n:S.length }); });
+    o.vol = Math.round(o.vol); o.cresce = cresce.sort((x, y) => (y.n >= 8) - (x.n >= 8) || y.pct - x.pct)[0] || null;
+    // ritmo: melhor mês, dia preferido e semanas seguidas
+    const pm = Array(12).fill(0), ps = Array(7).fill(0), sem = new Set(); Object.keys(o.dias).forEach(k => { const d = new Date(k/1e4 | 0, (k/100 | 0) % 100 - 1, k % 100, 12); pm[d.getMonth()]++; ps[d.getDay()]++; const s = new Date(d); s.setDate(d.getDate() - (d.getDay() + 6) % 7); sem.add(Math.round(s.getTime()/(7*DIA))); });
+    o.porMes = pm; const mm = Math.max(...pm); o.mes = pm.filter(x => x === mm).length === 1 && mm ? { m:pm.indexOf(mm), n:mm } : null; const sm = Math.max(...ps); o.dia = ps.filter(x => x === sm).length === 1 && sm > 3 ? { d:ps.indexOf(sm), n:sm } : null;
+    let seq = 0, at = 0, ant = -9; [...sem].sort((x, y) => x - y).forEach(s => { at = s === ant + 1 ? at + 1 : 1; ant = s; seq = Math.max(seq, at); }); o.semanas = seq;
+    o.cartas = (extra.cartas || []).filter(c => no(c.at)); return o;
+  }
+
+  // ---------- cenas: só entra a que tem o que mostrar ----------
+  function roteiro(o){ const C = [{ k:'abre', d:3.6, f:'amanhecer' }];
+    if(o.vol >= 500) C.push({ k:'carga', d:4.4, f:'dia' }); if(o.cresce) C.push({ k:'forca', d:4, f:'dia' }); if(o.kmTot >= 1) C.push({ k:'km', d:4.2, f:'tarde' });
+    C.push({ k:'luzes', d:5.2, f:'noite' }); if((o.mes && 1) + (o.dia ? 1 : 0) + (o.semanas > 1 ? 1 : 0) >= 2) C.push({ k:'ritmo', d:4, f:'noite' }); if(o.cartas.length) C.push({ k:'cartas', d:4, f:'noite' }); C.push({ k:'fim', d:4.6, f:'noite' });
+    let t = 0; C.forEach(c => { c.t = t; t += c.d; }); C.total = t; return C; }
+  const COR = { lift:'255,196,92', run:'96,190,255', walk:'150,226,140', bike:'255,138,120' }, NM = { lift:'Musculação', run:'Corrida', walk:'Caminhada', bike:'Bike' };
+  const ALTO = { amanhecer:['#2b2a52', '#7d6484'], dia:['#0a2f63', '#2a6fae'], tarde:['#3a1a3c', '#a14f3a'], noite:['#04071a', '#0a1230'] };
+
+  // ---------- fundo: a paisagem do app, com o céu continuado para cima ----------
+  async function fundos(R, W, H){ const F = {}, ks = [...new Set(R.map(c => c.f))], V = { amanhecer:'c', dia:'m', tarde:R.o && R.o.km.bike > R.o.km.run + R.o.km.walk ? 'cic' : R.o && R.o.km.walk > R.o.km.run ? 'cam' : 'c', noite:'d' };
+    for(const k of ks){ const q = await MT3650.quadro(V[k], k).catch(() => null), c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 0, H*.56); s.addColorStop(0, ALTO[k][0]); s.addColorStop(1, ALTO[k][1]); g.fillStyle = s; g.fillRect(0, 0, W, H);
+      if(q){ const h = Math.round(W*q.height/q.width), y = H - h, m = document.createElement('canvas'); m.width = W; m.height = h; const x = m.getContext('2d'); x.drawImage(q, 0, 0, W, h); x.globalCompositeOperation = 'destination-in'; const d = x.createLinearGradient(0, 0, 0, h*.34); d.addColorStop(0, 'rgba(0,0,0,0)'); d.addColorStop(1, '#000'); x.fillStyle = d; x.fillRect(0, 0, W, h); g.drawImage(m, 0, y); }
+      if(k === 'noite') for(let i = 0; i < 190; i++){ const r = n => { const z = Math.sin(i*91.7 + n*37.3)*43758.5; return z - Math.floor(z); }; g.fillStyle = `rgba(226,234,255,${.15 + .6*r(3)})`; g.beginPath(); g.arc(r(1)*W, r(2)*H*.52, (.7 + 1.5*r(4))*W/1080, 0, 7); g.fill(); }
+      F[k] = c; }
+    return F; }
+
+  const lim = x => Math.max(0, Math.min(1, x)), sai = x => 1 - Math.pow(1 - lim(x), 3), fase = (t, a, b) => sai((t - a)/(b - a));
+  function quadro(g, W, H, t, o, R, F){
+    const u = W/1080, i = Math.max(0, R.findIndex((c, k) => t < c.t + c.d || k === R.length - 1)), c = R[i], tc = t - c.t, fim = i === R.length - 1, fora = fim ? 1 : 1 - fase(tc, c.d - .42, c.d - .06);
+    const fundo = (k, al) => { const im = F[k]; if(!im) return; const p = R.filter(x => x.f === k), z = 1.015 + .055*lim((t - p[0].t)/(p[p.length - 1].t + p[p.length - 1].d - p[0].t)); g.globalAlpha = al; g.drawImage(im, W/2 - W*z/2, H - H*z, W*z, H*z); g.globalAlpha = 1; };
+    fundo(c.f, 1); if(!fim && R[i + 1].f !== c.f && tc > c.d - .5) fundo(R[i + 1].f, lim((tc - c.d + .5)/.5));
+    if(c.k !== 'abre'){ const v = (c.k === 'fim' ? .5 : c.k === 'luzes' ? .3 : .16)*fase(tc, 0, .6)*fora; const s = g.createLinearGradient(0, 0, 0, H); s.addColorStop(0, `rgba(3,8,20,${v})`); s.addColorStop(.62, `rgba(3,8,20,${v})`); s.addColorStop(1, `rgba(3,8,20,${v*(c.k === 'fim' ? 1.5 : .3)})`); g.fillStyle = s; g.fillRect(0, 0, W, H); }
+    g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(2,8,20,.45)';
+    const fonte = (px, p, num) => { g.font = `${p || 600} ${px*u}px ${num ? 'Archivo' : 'Outfit'}, system-ui, sans-serif`; try{ g.fontStretch = num ? 'semi-condensed' : 'normal'; }catch(e){} };
+    const larg = (s, px, p, num, max) => { do{ fonte(px, p, num); if(g.measureText(s).width <= max*u) break; px -= 4; }while(px > 24); return px; };
+    const txt = (s, x, y, px, op) => { op = op || {}; const a = fase(tc, op.em || 0, (op.em || 0) + .55)*fora; if(a <= .004) return; px = op.max ? larg(s, px, op.p, op.num, op.max) : px; fonte(px, op.p, op.num); g.textAlign = op.al || 'left'; g.globalAlpha = a*(op.o || 1); g.fillStyle = op.c || '#fff'; g.shadowBlur = 16*u; g.fillText(s, x*u, (y + (1 - a)*26)*u); g.shadowBlur = 0; g.globalAlpha = 1; };
+    const X = 80, LG = 920, conta = (v, a, b) => v*fase(tc, a, b), luz = (x, y, r, cor, a) => { const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, `rgba(${cor},${a})`); s.addColorStop(.35, `rgba(${cor},${a*.32})`); s.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = s; g.fillRect(x - r, y - r, r*2, r*2); };
+    const barra = (x, y, w, h, r) => { g.beginPath(); if(g.roundRect) g.roundRect(x*u, y*u, Math.max(.1, w*u), Math.max(.1, h*u), Math.min(r, h/2, w/2)*u); else g.rect(x*u, y*u, w*u, h*u); g.fill(); };
+
+    if(c.k === 'abre'){
+      txt(o.nome ? o.nome + ',' : 'Atleta,', X, 330, 62, { p:600, em:.25, max:LG }); txt('este foi o seu ano', X, 410, 62, { p:600, em:.4 });
+      const s = String(o.ano), px = larg(s, 520, 900, 1, LG); fonte(px, 900, 1); g.textAlign = 'left'; let x = X*u; for(let k = 0; k < s.length; k++){ const a = fase(tc, .7 + k*.12, 1.5 + k*.12), l = g.measureText(s[k]).width; g.save(); g.beginPath(); g.rect(0, 440*u, W, (px*.80 + 24)*u); g.clip(); g.fillStyle = '#fff'; g.globalAlpha = lim(a*1.4)*fora; g.fillText(s[k], x, (440 + px*.76 + (1 - a)*px*.8)*u); g.restore(); x += l; }
+      txt(o.desdeTxt || 'de janeiro a dezembro', X, 440 + px*.76 + 92, 46, { p:500, em:1.7, o:.92 });
+    }
+    if(c.k === 'carga'){
+      txt('Você levantou', X, 270, 58, { em:.1 }); const v = conta(o.vol, .3, 2.2), ton = o.vol >= 1e6, s = ton ? nb(v/1000) : nb(v), px = larg(ton ? nb(o.vol/1000) : nb(o.vol), 300, 900, 1, LG); txt(s, X, 300 + px*.80, px, { p:900, num:1, em:.2 }); const y = 300 + px*.80; txt(ton ? 'toneladas na musculação' : 'quilos na musculação', X, y + 84, 58, { em:.45 });
+      const carros = Math.round(o.vol/1000); if(carros >= 2) txt(`O peso de uns ${nb(carros)} carros de 1 tonelada`, X, y + 160, 42, { p:500, em:1.9, o:.92, max:LG });
+      const mx = Math.max(...o.volMes), y1 = 1010, h1 = Math.min(230, y1 - y - 220); o.volMes.forEach((q, k) => { const a = fase(tc, .7 + k*.07, 1.6 + k*.07), w = LG/12, x = X + k*w; g.globalAlpha = fora*lim(a*2); g.fillStyle = 'rgba(255,255,255,.20)'; barra(x + 8, y1 - 6, w - 16, 6, 3); if(q > 0){ g.fillStyle = q === mx ? 'rgb(255,196,92)' : 'rgba(255,255,255,.86)'; const h = Math.max(8, h1*q/mx*a); barra(x + 8, y1 - h, w - 16, h, 10); } g.globalAlpha = 1; txt(MESES[k][0].toUpperCase(), x + w/2, y1 + 46, 30, { p:700, em:.8, al:'center', o:.9 }); });
+    }
+    if(c.k === 'forca'){
+      const e = o.cresce; txt('Onde você mais cresceu', X, 270, 58, { em:.1 }); txt(e.nome, X, 356, 72, { p:800, em:.25, max:LG });
+      const p1 = `${nb(e.de, e.de % 1 ? 1 : 0)}`, v = e.de + (e.para - e.de)*fase(tc, .9, 2), p2 = nb(e.para % 1 ? v : Math.round(v), e.para % 1 ? 1 : 0); txt('de ' + p1 + ' kg para', X, 450, 50, { p:500, em:.5, o:.94 }); const px = larg(p2, 260, 900, 1, 640); txt(p2, X, 470 + px*.80, px, { p:900, num:1, em:.7, c:'#ffd27a' }); fonte(px, 900, 1); const lx = g.measureText(p2).width/u; txt('kg', X + lx + 22, 470 + px*.80, 84, { p:800, em:.8, c:'#ffd27a' });
+      const P = e.pts, y0 = 760, y1 = 1000, mn = Math.min(...P.map(q => q.kg)), mx = Math.max(...P.map(q => q.kg)), t0 = P[0].t, t1 = P[P.length - 1].t, pt = q => [(X + LG*(q.t - t0)/(t1 - t0))*u, (y1 - (y1 - y0)*(q.kg - mn)/Math.max(1, mx - mn))*u], k = fase(tc, 1, 2.6); g.save(); g.beginPath(); g.rect(0, 0, (X + LG*k + 14)*u, H); g.clip(); g.globalAlpha = fora; g.strokeStyle = '#fff'; g.lineWidth = 7*u; g.lineJoin = g.lineCap = 'round'; g.beginPath(); P.forEach((q, n) => { const [x, y] = pt(q); n ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.restore(); if(k > .97){ const [x, y] = pt(P[P.length - 1]); g.globalAlpha = fora; luz(x, y, 60*u, COR.lift, .9); g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(x, y, 13*u, 0, 7); g.fill(); g.globalAlpha = 1; }
+      txt(`+${e.pct}% em ${e.n} treinos`, X, 1070, 42, { p:600, em:2, o:.95 });
+    }
+    if(c.k === 'km'){
+      const v = conta(o.kmTot, .3, 2.2), dec = o.kmTot < 100 ? 1 : 0, px = larg(nb(o.kmTot, dec), 330, 900, 1, 700); txt('Você percorreu', X, 270, 58, { em:.1 }); txt(nb(v, dec), X, 300 + px*.80, px, { p:900, num:1, em:.2 }); fonte(px, 900, 1); const lx = g.measureText(nb(v, dec)).width/u, y = 300 + px*.80; txt('km', X + lx + 24, y, 100, { p:800, em:.3 });
+      const L = ['run', 'walk', 'bike'].filter(m => o.km[m] > 0).sort((a, b) => o.km[b] - o.km[a]), mx = Math.max(...L.map(m => o.km[m])); L.forEach((m, n) => { const yy = y + 130 + n*112, a = fase(tc, .8 + n*.2, 2 + n*.2); txt(NM[m], X, yy, 44, { p:600, em:.7 + n*.2 }); txt(nb(o.km[m], o.km[m] < 100 ? 1 : 0) + ' km', X + LG, yy, 44, { p:800, em:.8 + n*.2, al:'right' }); g.globalAlpha = fora*lim(a*2); g.fillStyle = 'rgba(255,255,255,.22)'; barra(X, yy + 20, LG, 14, 7); g.fillStyle = `rgb(${COR[m]})`; barra(X, yy + 20, Math.max(14, LG*o.km[m]/mx*a), 14, 7); g.globalAlpha = 1; });
+      if(o.maior && o.maior.km >= 1){ const d = new Date(o.maior.at); txt(`Maior corrida: ${nb(o.maior.km, 1)} km, em ${d.getDate()} de ${MESES[d.getMonth()]}`, X, y + 150 + L.length*112, 40, { p:500, em:1.8, o:.95, max:LG }); }
+    }
+    if(c.k === 'luzes'){
+      const k = lim((tc - .5)/3), ks = Object.keys(o.dias).map(Number).sort((a, b) => a - b), dia = Math.floor(k*366), nd = (a, m, d) => Math.round((new Date(a, m, d, 12) - new Date(a, 0, 1, 12))/DIA); let n = 0; const x0 = 122, y0 = 300, cx = (LG - 42)/11.6, cy = 21.4;
+      for(let m = 0; m < 12; m++){ const nn = new Date(o.ano, m + 1, 0).getDate(); txt(MESES[m].slice(0, 3), x0 + m*cx, y0 - 34, 28, { p:600, em:.1 + m*.03, al:'center', o:.8 }); g.globalAlpha = fase(tc, .1, .6)*fora; g.fillStyle = 'rgba(200,216,255,.20)'; for(let d = 1; d <= nn; d++){ if(o.dias[o.ano*1e4 + (m + 1)*100 + d]) continue; g.beginPath(); g.arc((x0 + m*cx)*u, (y0 + d*cy)*u, 3.2*u, 0, 7); g.fill(); } }
+      g.globalAlpha = 1; ks.forEach(q => { const m = (q/100 | 0) % 100 - 1, d = q % 100, z = nd(o.ano, m, d); if(z > dia && k < 1) return; n++; const x = (x0 + m*cx)*u, y = (y0 + d*cy)*u, M = [...o.dias[q]], cor = COR[M[0]], q2 = k < 1 ? lim(1 - (dia - z)/26) : 0; g.globalAlpha = fora; luz(x, y, (21 + 26*q2)*u, cor, .75 + .25*q2); g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(x, y, (4.8 + 3*q2)*u, 0, 7); g.fill(); if(M[1]){ g.strokeStyle = `rgb(${COR[M[1]]})`; g.lineWidth = 2.6*u; g.beginPath(); g.arc(x, y, 9.5*u, 0, 7); g.stroke(); } g.globalAlpha = 1; });
+      const s = String(n), px = 190; txt(s, X, 1172, px, { p:900, num:1, em:.2 }); fonte(px, 900, 1); const lx = g.measureText(s).width/u; txt(n === 1 ? 'dia de treino' : 'dias de treino', X + lx + 28, 1108, 54, { p:700, em:.3 }); txt('Cada luz é um deles', X + lx + 28, 1170, 42, { p:500, em:.6, o:.9 });
+      const M = ['lift', 'run', 'walk', 'bike'].filter(m => m === 'lift' ? o.lift : o.n[m]); if(M.length > 1){ let x = X; M.forEach((m, j) => { const a = fase(tc, 1 + j*.1, 1.6 + j*.1)*fora; g.globalAlpha = a; g.fillStyle = `rgb(${COR[m]})`; g.beginPath(); g.arc((x + 10)*u, 1229*u, 10*u, 0, 7); g.fill(); g.globalAlpha = 1; txt(NM[m], x + 32, 1241, 34, { p:600, em:1 + j*.1, o:.95 }); fonte(34, 600); x += 32 + g.measureText(NM[m]).width/u + 38; }); }
+    }
+    if(c.k === 'ritmo'){
+      txt('O seu ritmo', X, 270, 58, { em:.1 }); const L = []; if(o.semanas > 1) L.push([String(o.semanas), 'semanas seguidas', 'sem deixar nenhuma vazia']); if(o.mes) L.push([MESES[o.mes.m], '', `o mês mais forte, com ${o.mes.n} dias de treino`]); if(o.dia) L.push([SEM[o.dia.d], '', `o dia preferido: ${o.dia.n} treinos`]);
+      L.forEach((l, n) => { const y = 440 + n*225, em = .35 + n*.45, s = l[0][0].toUpperCase() + l[0].slice(1); g.globalAlpha = fase(tc, em, em + .5)*fora; g.fillStyle = 'rgba(255,196,92,.95)'; barra(X, y - 88, 8, 160*fase(tc, em, em + .6), 4); g.globalAlpha = 1; const px = larg(s, 118, 900, 1, l[1] ? 260 : 860); txt(s, X + 40, y, px, { p:900, num:1, em }); if(l[1]){ fonte(px, 900, 1); const lx = g.measureText(s).width/u; txt(l[1], X + 62 + lx, y, 62, { p:700, em:em + .1 }); } txt(l[2], X + 40, y + 64, 42, { p:500, em:em + .2, o:.92, max:860 }); });
+    }
+    if(c.k === 'cartas'){
+      const N = o.cartas.length, C = (o.imgs || []), m = C.length; txt('E ganhou', X, 270, 58, { em:.1 }); const s = String(N); txt(s, X, 455, 210, { p:900, num:1, em:.2 }); fonte(210, 900, 1); const lx = g.measureText(s).width/u; txt(N === 1 ? 'conquista' : 'conquistas', X + lx + 28, 455, 70, { p:700, em:.3 });
+      C.forEach((im, k) => { const a = fase(tc, .5 + k*.16, 1.25 + k*.16), q = k - (m - 1)/2, w = m > 3 ? 400 : 450, h = w*1.4; g.save(); g.globalAlpha = lim(a*1.6)*fora; g.translate((540 + q*(m > 3 ? 132 : 190)*a)*u, (900 + Math.abs(q)*Math.abs(q)*16 + (1 - a)*260)*u); g.rotate(q*.10*a); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 34*u; g.shadowOffsetY = 14*u; g.drawImage(im, -w/2*u, -h/2*u, w*u, h*u); g.restore(); });
+    }
+    if(c.k === 'fim'){
+      txt(o.nome ? `${o.nome} em ${o.ano}` : `O meu ${o.ano}`, X, 330, 92, { p:800, em:.1, max:LG }); txt(o.desdeTxt || 'de janeiro a dezembro', X, 396, 42, { p:500, em:.2, o:.88 });
+      const h = o.min/60, L = [[nb(o.nDias), o.nDias === 1 ? 'dia de treino' : 'dias de treino'], h >= 1 && [nb(h), Math.round(h) === 1 ? 'hora em movimento' : 'horas em movimento'], o.vol >= 500 && (o.vol >= 1e6 ? [nb(o.vol/1000), 'toneladas levantadas'] : [nb(o.vol), 'quilos levantados']), o.kmTot >= 1 && [nb(o.kmTot, o.kmTot < 100 ? 1 : 0), 'km percorridos'], o.semanas > 1 && [nb(o.semanas), 'semanas seguidas'], o.cartas.length > 0 && [nb(o.cartas.length), o.cartas.length === 1 ? 'conquista' : 'conquistas']].filter(Boolean);
+      L.forEach((l, n) => { const x = X + (n % 2)*475, y = 610 + (n >> 1)*240, em = .35 + n*.13; g.globalAlpha = fase(tc, em, em + .5)*fora*.5; g.fillStyle = '#fff'; barra(x, y - 150, 430, 2.5, 1); g.globalAlpha = 1; txt(l[0], x, y, 128, { p:900, num:1, em, max:425, c:n === 0 ? '#ffd27a' : '#fff' }); txt(l[1], x, y + 52, 38, { p:500, em:em + .08, o:.94, max:430 }); });
+      txt(`Que venha ${o.ano + 1}.`, X, 610 + Math.ceil(L.length/2)*240 - 30, 58, { p:700, em:1.5 });
+    }
+    // marca
+    const mk = c.k === 'abre' ? fase(tc, .2, .9) : 1; g.globalAlpha = mk*.96; g.shadowBlur = 10*u; fonte(34, 800); g.fillStyle = '#fff'; g.textAlign = 'left'; try{ g.letterSpacing = 6*u + 'px'; }catch(e){} if(window.mt3619Marca) window.mt3619Marca(g, X*u, 118*u, 60*u, '#fff'); g.fillText('METATREINO', (X + 82)*u, 154*u); try{ g.letterSpacing = '0px'; }catch(e){} if(fim){ fonte(34, 600); g.textAlign = 'right'; g.fillText('metatreino.app', (X + LG)*u, 154*u); } g.shadowBlur = 0; g.globalAlpha = 1; g.textAlign = 'left';
+  }
+
+  // ---------- junta os dados desta conta ----------
+  async function prepara(ano){
+    if(typeof arqTemArquivo === 'function' && arqTemArquivo() && !_arqCarregado()) await arqCarregar();
+    const T = new Set(state.trophies || []), DT = state.trophyDates || {}, C = [...T].filter(id => window.MT_CARTAS && MT_CARTAS[id] && +DT[id]).map(id => ({ id, at:+DT[id] }));
+    const o = contas(arqDados(), ano, { cartas:C, tempo:x => { try{ return exUsaTempo(x); }catch(e){ return false; } } }); try{ o.nome = _mtsPrimeiroNome() || ''; }catch(e){ o.nome = ''; }
+    if(o.cresce) o.cresce.nome = _evNome(o.cresce.ex); const d = new Date(o.desde || 0); if(o.desde && (d.getMonth() > 0 || d.getDate() > 20)) o.desdeTxt = `desde ${d.getDate() === 1 ? '1º' : d.getDate()} de ${MESES[d.getMonth()]}`;
+    const PR = ['lendaria', 'epica', 'secreta', 'rara', 'incomum', 'comum'], es = o.cartas.slice().sort((a, b) => PR.indexOf(MT_CARTAS[a.id][0]) - PR.indexOf(MT_CARTAS[b.id][0])).slice(0, 5); o.imgs = (await Promise.all(es.map(c => mtCartaImagem(c.id, 420).catch(() => null)))).filter(Boolean).reverse(); return o; }
+
+  // ---------- tela ----------
+  let P = null;
+  const st = document.createElement('style'); st.id = 'rc3662-retro'; st.textContent = `
+.mt62-r{position:fixed;inset:0;z-index:100060;background:#04071a;display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity .3s;touch-action:manipulation;user-select:none;-webkit-user-select:none}.mt62-r.on{opacity:1}
+.mt62-r .pal{position:relative;flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}.mt62-r canvas{display:block;max-width:100%;max-height:100%;aspect-ratio:9/16}
+.mt62-r .bars{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;width:calc(100% - 24px);max-width:520px}.mt62-r .bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}.mt62-r .bars i::after{content:'';display:block;height:100%;width:calc(var(--p,0)*100%);background:#fff}
+.mt62-r .x{position:absolute;top:calc(16px + env(safe-area-inset-top));right:8px;width:48px;height:48px;border:0;background:none;color:#fff;display:grid;place-items:center;z-index:3}.mt62-r .x svg{width:26px;height:26px;stroke:#fff;stroke-width:2.2;fill:none;stroke-linecap:round;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.mt62-r .z{position:absolute;top:70px;bottom:0;width:34%;border:0;background:none;padding:0}.mt62-r .z.a{left:0}.mt62-r .z.d{right:0;width:66%}
+.mt62-r .pe{width:100%;max-width:520px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#04071a}.mt62-r .pe .btn{min-height:50px;margin:0}.mt62-r .pe .so{grid-column:1/-1}.mt62-r .pe p{grid-column:1/-1;margin:0;font-size:13px;line-height:1.4;color:rgba(235,240,255,.82);text-align:center}
+.mt62-r .prog{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}.mt62-r .prog i{display:block;height:100%;width:0;background:#f5a22a}
+.mt62-cd{position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:20px;padding:16px 52px 16px 18px;margin:0 0 14px;color:#fff;font:inherit;min-height:92px;overflow:hidden;background:#0a1230 url('./cena/vale-ceu2-noite.webp') center 30%/cover}.mt62-cd::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,8,26,.72),rgba(4,8,26,.25))}.mt62-cd>*{position:relative}.mt62-cd b{display:block;font-size:19px;line-height:1.2}.mt62-cd span span{display:block;font-size:14px;line-height:1.4;opacity:.92;margin-top:3px}.mt62-cd em{font:900 40px/1 Archivo,sans-serif;font-stretch:75%;color:#ffd27a}
+.mt62-cw{position:relative}#scr-home .wrap>#mt62-ini{order:12!important}#scr-perf .wrap>#mt62-prog{order:4}.mt62-cw .f{position:absolute;right:2px;top:2px;width:44px;height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;z-index:2}.mt62-cw .f svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}`; document.head.appendChild(st);
+  const XIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  function fecha(){ if(!P) return; const o = P; P = null; o.vivo = 0; cancelAnimationFrame(o.raf); if(o.rec) try{ o.rec.cancela(); }catch(e){} o.ov.classList.remove('on'); setTimeout(() => o.ov.remove(), 300); }
+  async function abre(ano){
+    ano = ano || anoDe() || new Date().getFullYear(); fecha(); const ov = document.createElement('div'); ov.className = 'sa-stage mt62-r'; ov.id = 'mt62-retro'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Retrospectiva de ' + ano); ov.style.cssText = 'position:fixed;inset:0';
+    ov.innerHTML = `<div class="pal"><canvas width="1080" height="1920" role="img"></canvas><div class="bars"></div><button class="z a" aria-label="Voltar uma cena"></button><button class="z d" aria-label="Próxima cena"></button><button class="x" aria-label="Fechar">${XIS}</button></div><div class="pe"><p class="av" role="status">Juntando o seu ano…</p></div>`; document.body.appendChild(ov); if(window.mt62Voltar) mt62Voltar(); requestAnimationFrame(() => ov.classList.add('on'));
+    const me = P = { ov, vivo:1, raf:0, t:0 }; ov.__parar = () => { if(P === me) fecha(); }; ov.querySelector('.x').onclick = fecha; const pe = ov.querySelector('.pe'), cv = ov.querySelector('canvas');
+    let o; try{ o = await prepara(ano); }catch(e){ if(P !== me) return; pe.innerHTML = '<p>Os treinos com mais de 90 dias ficam na nuvem e não consegui buscá-los. Confira a internet e tente de novo.</p><button class="btn btn-ghost">Fechar</button><button class="btn btn-primary">Tentar de novo</button>'; pe.children[1].onclick = fecha; pe.children[2].onclick = () => abre(ano); return; }
+    if(P !== me) return; if(o.nDias < 3){ pe.innerHTML = `<p>Ainda há poucos treinos em ${ano} para uma retrospectiva. Com 3 dias de treino ela aparece.</p><button class="btn btn-ghost so">Fechar</button>`; pe.children[1].onclick = fecha; return; }
+    const R = roteiro(o); R.o = o; const F = await fundos(R, 1080, 1920); try{ await Promise.all([document.fonts.load('900 100px Archivo'), document.fonts.load('600 40px Outfit')]); }catch(e){} if(P !== me) return; Object.assign(me, { o, R, F });
+    const dpr = Math.min(2, devicePixelRatio || 1), w = Math.min(1080, Math.round(Math.min(innerWidth, 520)*dpr)); cv.width = w; cv.height = Math.round(w*16/9); const g = cv.getContext('2d'); me.F2 = {}; for(const k in F){ const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(F[k], 0, 0, c.width, c.height); me.F2[k] = c; }
+    const bars = ov.querySelector('.bars'); bars.innerHTML = R.map(() => '<i></i>').join(''); cv.setAttribute('aria-label', fala(o)); const reduz = _saReduz(); me.t = reduz ? R.total : 0; let u = 0; me.segura = 0;
+    const pinta = () => { quadro(g, cv.width, cv.height, me.t, o, R, me.F2); [...bars.children].forEach((b, i) => b.style.setProperty('--p', lim((me.t - R[i].t)/R[i].d).toFixed(3))); }; me.pinta = pinta;
+    const f = n => { if(!me.vivo || !ov.isConnected) return; if(!document.hidden && !me.segura && !me.rec){ const d = u ? Math.min(.1, (n - u)/1000) : 0; if(me.t < R.total){ me.t = Math.min(R.total, me.t + d); pinta(); } } u = n; me.raf = requestAnimationFrame(f); }; pinta(); me.raf = requestAnimationFrame(f);
+    const vai = s => { if(me.rec) return; const i = R.findIndex((c, k) => me.t < c.t + c.d || k === R.length - 1), k = Math.max(0, Math.min(R.length - 1, i + (s < 0 && me.t - R[i].t > 1.2 ? 0 : s))); me.t = s > 0 && i === R.length - 1 ? R.total : R[k].t + (reduz ? R[k].d - .5 : 0); pinta(); }; me.vai = vai;
+    [['.z.a', -1], ['.z.d', 1]].forEach(([q, s]) => { const b = ov.querySelector(q); let t0 = 0; b.addEventListener('pointerdown', () => { t0 = performance.now(); me.segura = 1; }); const sol = () => { me.segura = 0; }; b.addEventListener('pointerup', sol); b.addEventListener('pointercancel', sol); b.addEventListener('pointerleave', sol); b.addEventListener('contextmenu', e => e.preventDefault()); b.onclick = () => { if(t0 && performance.now() - t0 > 320){ t0 = 0; return; } t0 = 0; vai(s); }; });
+    acoes(me); }
+  const fala = o => [`Retrospectiva de ${o.ano}`, `${o.nDias} dias de treino`, o.vol >= 500 && `${nb(o.vol)} quilos levantados`, o.kmTot >= 1 && `${nb(o.kmTot, 1)} quilômetros`, o.semanas > 1 && `${o.semanas} semanas seguidas`, o.cartas.length && `${o.cartas.length} conquistas`].filter(Boolean).join('. ');
+  function acoes(me, aviso){ const pe = me.ov.querySelector('.pe'), fmt = saFormatoVideo(); pe.innerHTML = `${aviso ? `<p role="status">${aviso}</p>` : ''}<button class="btn btn-ghost">Imagem</button><button class="btn btn-primary">${fmt ? 'Criar vídeo' : 'Ver de novo'}</button>`; const [a, b] = pe.querySelectorAll('.btn');
+    a.onclick = async () => { a.disabled = true; const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920; quadro(cv.getContext('2d'), 1080, 1920, me.R.total, me.o, me.R, me.F); cv.toBlob(async x => { const r = await saCompartilharArquivo(x, `metatreino-${me.o.ano}.png`, ''); a.disabled = false; if(r === 'baixado') toast('Imagem salva nos seus downloads.'); }, 'image/png'); };
+    b.onclick = () => fmt ? grava(me, fmt) : (me.t = 0); }
+  async function grava(me, fmt){ const pe = me.ov.querySelector('.pe'); pe.innerHTML = `<p role="status">Criando o vídeo. Leva uns ${Math.ceil(me.R.total)} segundos: deixe esta tela aberta.</p><div class="prog"><i></i></div><button class="btn btn-ghost so">Cancelar</button>`; const bar = pe.querySelector('.prog i'), ctl = me.rec = { off:0, cancela(){ this.off = 1; } }; pe.querySelector('.btn').onclick = () => ctl.cancela(); try{ requestWakeLock && requestWakeLock(); }catch(e){}
+    const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'sa-rec-canvas'; document.body.appendChild(cv); const g = cv.getContext('2d'); let blob = null, rec = null, stream = null, oculto = 0; const vis = () => { if(document.hidden) oculto = 1; }; document.addEventListener('visibilitychange', vis);
+    try{ quadro(g, W, H, 0, me.o, me.R, me.F); stream = cv.captureStream(30); rec = new MediaRecorder(stream, { mimeType:fmt.mime, videoBitsPerSecond:4500000 }); const L = []; rec.ondataavailable = e => { if(e.data && e.data.size) L.push(e.data); }; const pronto = new Promise(r => { rec.onstop = r; }); rec.start(500); const t0 = performance.now(), T = me.R.total + .4;
+      await new Promise(r => { let u = 0; const f = n => { const t = (performance.now() - t0)/1000; if(ctl.off || oculto || !me.vivo || t >= T) return r(); if(n - u >= 28){ u = n; quadro(g, W, H, Math.min(t, me.R.total), me.o, me.R, me.F); bar.style.width = (t/T*100).toFixed(1) + '%'; me.t = Math.min(t, me.R.total); me.pinta(); } requestAnimationFrame(f); }; requestAnimationFrame(f); }); rec.stop(); await pronto; blob = new Blob(L, { type:fmt.mime.split(';')[0] }); }catch(e){ console.log('retrospectiva:', e); }
+    document.removeEventListener('visibilitychange', vis); if(stream) stream.getTracks().forEach(x => x.stop()); cv.remove(); try{ releaseWakeLock && releaseWakeLock(); }catch(e){} me.rec = null; if(!me.vivo) return; me.t = me.R.total; me.pinta();
+    if(ctl.off) return acoes(me); if(oculto) return acoes(me, 'O vídeo parou porque o app saiu da tela. Toque em Criar vídeo de novo.'); if(!blob || !blob.size) return acoes(me, 'Este navegador não conseguiu gravar o vídeo. Use a imagem.');
+    me.blob = blob; const nome = `metatreino-${me.o.ano}.${fmt.ext}`; pe.innerHTML = `<p role="status">Vídeo pronto (${nb(blob.size/1048576, 1)} MB), sem som: escolha a música no Instagram.${fmt.ext === 'mp4' ? '' : ' Este navegador grava em WebM, que alguns apps não aceitam. Se não abrir, use a imagem.'}</p><button class="btn btn-ghost">Voltar</button><button class="btn btn-primary">Compartilhar</button>`; const [a, b] = pe.querySelectorAll('.btn'); a.onclick = () => acoes(me); b.onclick = async () => { const r = await saCompartilharArquivo(blob, nome, ''); if(r === 'baixado') toast('Vídeo salvo nos seus downloads.'); }; }
+
+  // ---------- entrada: Início e Progresso ----------
+  const temAno = a => { const i = new Date(a, 0, 1).getTime(), f = new Date(a + 1, 0, 1).getTime(), D = new Set(); try{ ['lift', 'run'].forEach(m => (((state.modules || {})[m] || {}).history || []).forEach(x => { if(x && x.at >= i && x.at < f) D.add(chaveD(x.at)); })); if((state.arquivo && state.arquivo.docs || []).some(d => d.startsWith(a + '-'))) return true; }catch(e){} return D.size >= 3; };
+  const html = (a, x) => `<button type="button" class="mt62-cd" onclick="mt62Ano()"><em>${a}</em><span><b>O seu ano em vídeo</b><span>Veja a retrospectiva dos seus treinos e compartilhe.</span></span></button>${x ? `<button type="button" class="f" aria-label="Dispensar" onclick="mt62AnoFora()">${XIS}</button>` : ''}`;
+  function cartao(){ try{ const a = anoDe(), ok = a && state && state.user && temAno(a); let fora = ''; try{ fora = localStorage.getItem('mt_retro_fora'); }catch(e){}
+      const poe = (id, alvo, onde, x) => { let e = $(id); if(!ok || (x && fora === String(a)) || !alvo){ if(e) e.remove(); return; } if(!e){ e = document.createElement('div'); e.id = id; e.className = 'mt62-cw'; } if(e.dataset.a !== String(a)){ e.dataset.a = a; e.innerHTML = html(a, x); } if(!e.isConnected) alvo.insertAdjacentElement(onde, e); };
+      poe('mt62-ini', $('home-greet-row'), 'afterend', 1); const w = document.querySelector('#scr-perf .wrap'); poe('mt62-prog', w, 'beforeend', 0); }catch(e){ console.log('retrospectiva:', e); } }
+  window.mt62Ano = a => abre(a); window.mt62AnoFora = () => { try{ localStorage.setItem('mt_retro_fora', String(anoDe())); }catch(e){} cartao(); toast('Ela continua em Progresso até 31 de janeiro.'); };
+  mtGancho('renderHome', { depois(){ cartao(); } }); mtGancho('goTab', { depois(){ setTimeout(cartao, 0); } });
+  window.MT3662R = { contas, roteiro, anoDe, quadro, prepara, fundos, eu:() => P };
 })();
