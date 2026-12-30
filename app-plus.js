@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.64 teste 1 — app-plus.js
+// MetaTreino 2027 RC 36.64 teste 2 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.64.1' };
+const MTP = { versao: '2027-rc.36.64.2' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -63831,8 +63831,9 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   window.mtSeloProx = (t, atual, alvo) => window.mtSelo(t, { ok:false, pct:100*atual/alvo, mudo:1 });   // RC 36.61: o desenho deste círculo virou o de todas as conquistas
 
   // ---------- de onde a carta foi aberta ----------
-  let origem = '', ponto = 0, daNotif = 0;
+  let origem = '', ponto = 0, daNotif = 0, carta = '', altura = null, saiu = '', tocou = 0, voltarEm = 0;
   const naCarta = () => !!document.querySelector('#modal-inner .ct-cena, #modal-inner .cqd');
+  const cartao = id => { const b = $('modal-inner'); return b && [...b.querySelectorAll('[onclick*="openTrophyDetail"]')].filter(q => q.offsetHeight && (q.getAttribute('onclick') || '').includes("'" + id + "'")).pop(); };
   const abr0 = window.mt36Abrir;
   if(typeof abr0 === 'function') window.mt36Abrir = function(chave){ daNotif = /^cq:/.test(String(chave)) && !/^cq:mes:/.test(String(chave)) ? Date.now() : 0; return abr0.apply(this, arguments); };
   const det0 = window.openTrophyDetail;
@@ -63840,9 +63841,10 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
     const mb = $('modal-back'), box = $('modal-inner'), aberta = mb && mb.classList.contains('on');
     if(!(aberta && naCarta())){   // de uma carta para a outra, a origem continua a mesma
       if(daNotif && Date.now() - daNotif < 1500) origem = 'notif';
-      else if(aberta && $('cq-filtros')){ origem = 'lista'; ponto = box.scrollTop || 0; }
-      else origem = 'tela';
+      else if(aberta && $('cq-filtros')){ origem = 'lista'; saiu = id; ponto = box.scrollTop || 0; const e = cartao(id); altura = e ? e.getBoundingClientRect().top : null; }
+      else { origem = 'tela'; altura = null; }
       daNotif = 0; }
+    carta = id;
     const r = det0.apply(this, arguments);
     try{ const c = [...document.querySelectorAll('#modal-inner .ct-nav>div')].find(e => /^\d+ de \d+$/.test(e.textContent.trim())); if(c && C[id]) c.textContent = `Carta ${C[id][1]} de ${Object.keys(C).length}`; }catch(e){}
     return r;
@@ -63850,11 +63852,27 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   function volta(){
     const o = origem, y = ponto; origem = '';
     if(o === 'notif'){ window.mtSeguraFundo && mtSeguraFundo(); closeModal(); return; }   // RC 36.61: quem volta para Notificações é a parte rc3661-b, para o ✕, o Fechar e o Voltar do Android
-    if(o === 'lista'){ window._trophyScroll = y; openTrophiesKeepScroll(); const b = $('modal-inner'); requestAnimationFrame(() => { if(b) b.scrollTop = y; }); return; }
-    closeModal();
+    lista(o === 'lista' ? y : 0);   // RC 36.64: de qualquer lugar (Início, Desafios, lista), fechar a carta leva às conquistas, na mesma carta
+  }
+  // a lista na posição de antes; se a carta não estiver à vista (veio de outra tela ou passou pelas setas), rola até ela
+  function lista(y){
+    const id = carta, id0 = saiu, alt = altura; altura = null; window._trophyScroll = y; openTrophiesKeepScroll(); tocou = Date.now();
+    const b = $('modal-inner'), poe = () => { if(!b || !$('cq-filtros')) return; b.scrollTop = y; const e = cartao(id); if(!e) return;
+      const k = e.getBoundingClientRect(), m = b.getBoundingClientRect(); if(alt != null && id === id0){ b.scrollTop += k.top - alt; return; }   // a mesma carta, no mesmo ponto da tela (a altura da lista muda conforme ela desenha)
+      if(k.top < m.top + 60 || k.bottom > m.bottom - 80) b.scrollTop += k.top - m.top - Math.max(70, (m.height - k.height)/2); };
+    // as imagens de cima podem mudar a altura logo depois: confere mais duas vezes, se a pessoa ainda não rolou
+    let mexeu = false; const mx = () => { mexeu = true; }, de = () => { if(!mexeu) poe(); }; ['touchmove', 'wheel', 'keydown'].forEach(t => addEventListener(t, mx, { once:true, passive:true, capture:true }));
+    poe(); requestAnimationFrame(() => { de(); setTimeout(de, 60); setTimeout(de, 280); });
   }
   window.mtCartaVolta = volta;
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#modal-inner .jan-x, #modal-inner .cq-x'); if(!b || !origem || !naCarta()) return; e.preventDefault(); e.stopImmediatePropagation(); volta(); }, true);
+  // Voltar do Android dentro da carta: a janela já fechou quando chega aqui; abre a lista no lugar
+  if(typeof mtGancho === 'function') mtGancho('closeModal', { antes(){ const e = window.event; voltarEm = e && e.type === 'popstate' ? Date.now() : 0; } });
+  { const mb = $('modal-back'); let era = false; if(mb && window.MutationObserver) new MutationObserver(() => { const on = mb.classList.contains('on'); if(on === era) return; era = on; if(on || !origem || origem === 'notif' || !naCarta() || Date.now() - voltarEm > 700) return;   // quem fechou foi o app, não o Voltar
+    const o = origem, c = carta, y = o === 'lista' ? ponto : 0, s = (document.querySelector('.screen.active') || {}).id;
+    setTimeout(() => { if(origem !== o || carta !== c || mb.classList.contains('on') || ((document.querySelector('.screen.active') || {}).id) !== s) return; origem = ''; lista(y); }, 90); }).observe(mb, { attributes:true, attributeFilter:['class'] }); }
+  // segundo toque seguido no ✕: a lista acabou de abrir no mesmo lugar e fecharia junto
+  document.addEventListener('click', e => { if(Date.now() - tocou < 450 && $('cq-filtros') && e.target.closest && e.target.closest('#modal-inner .jan-x')){ e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#modal-inner .jan-x, #modal-inner .cq-x, #modal-inner button[onclick*="openTrophiesKeepScroll"]'); if(!b || !origem || !naCarta()) return; e.preventDefault(); e.stopImmediatePropagation(); volta(); }, true);
 
   // ---------- treino concluído no Início ----------
   const hm = m => { m = Math.round(m); const h = Math.floor(m/60); return h ? `${h} h${m%60 ? ` ${String(m%60).padStart(2, '0')} min` : ''}` : `${m} min`; };
@@ -65553,7 +65571,8 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
 //  comum: poeira que sobe e assenta · incomum: anel que gira e fecha · rara: a figura em relevo, uma onda e faíscas ·
 //  épica: galáxia em espiral, figura girando, raios · lendária: céu inteiro de pontos, volta completa, clarão e chuva dourada · secreta: primeiro um "?".
 //  • Nada para baixar: os pontos saem da imagem que a carta já usa. A conta toda é da placa de vídeo; o aparelho só passa a hora.
-//  • Uma vez por carta ganha neste aparelho, nova ou antiga (RC 36.64). Depois, só em "Rever a abertura". Tocar na tela pula. A coleção continua parada.
+//  • RC 36.64: toca toda vez que a pessoa entra numa carta ganha. Passando de carta em carta pelas setas, só na primeira vez de cada uma. O palco é escuro em todos
+//    os temas: no tema claro os pontos sumiam no branco. "Rever a abertura" repete. Tocar na tela pula. A coleção continua parada.
 //  • Aparelho que não acompanha: metade dos pontos; se ainda assim não der, a carta aparece direto. "Reduzir movimento" ou sem placa de vídeo: como era.
 //  • A animação da carta aberta (rc3632-w-vida) espera esta acabar. Critérios, datas, XP e avisos não são tocados.
 // =====================================================================
@@ -65563,12 +65582,12 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
   const C = window.MT_CARTAS, tem = id => (state.trophies || []).includes(id);
   // n pontos · junta: até formar a figura · segura: tempo da figura · pousa: volta a ser carta · resto: faíscas e saída · veu: escurece o fundo · z relevo · giro (radianos)
   const N = {
-    comum:{ k:0, n:6500, junta:.80, segura:0, pousa:.22, resto:.45, veu:0, z:0, giro:0, fa:0, cor:[.86, .92, .95] },
-    incomum:{ k:1, n:10000, junta:1.10, segura:.10, pousa:.35, resto:.65, veu:.45, z:.10, giro:.45, fa:60, cor:[1, .74, .52] },
-    rara:{ k:2, n:15000, junta:1.35, segura:.55, pousa:.45, resto:.95, veu:.68, z:.26, giro:1.0, fa:190, onda:1, cor:[.66, .84, 1] },
-    epica:{ k:3, n:20000, junta:1.85, segura:1.0, pousa:.55, resto:1.25, veu:.84, z:.40, giro:2.2, fa:380, onda:2, raios:.5, cor:[1, .86, .52] },
-    lendaria:{ k:4, n:28000, junta:2.50, segura:1.60, pousa:.65, resto:2.30, veu:.95, z:.42, giro:6.2832, fa:820, onda:3, raios:.85, clarao:1, cor:[1, .82, .42] },
-    secreta:{ k:5, n:17000, junta:1.35, enigma:1.0, vira:1.0, segura:.35, pousa:.5, resto:1.1, veu:.86, z:.24, giro:1.4, fa:260, onda:1, cor:[.80, .70, 1] } };
+    comum:{ k:0, n:6500, junta:.80, segura:0, pousa:.22, resto:.45, veu:.985, z:0, giro:0, fa:0, cor:[.86, .92, .95] },
+    incomum:{ k:1, n:10000, junta:1.10, segura:.10, pousa:.35, resto:.65, veu:.985, z:.10, giro:.45, fa:60, cor:[1, .74, .52] },
+    rara:{ k:2, n:15000, junta:1.35, segura:.55, pousa:.45, resto:.95, veu:.985, z:.26, giro:1.0, fa:190, onda:1, cor:[.66, .84, 1] },
+    epica:{ k:3, n:20000, junta:1.85, segura:1.0, pousa:.55, resto:1.25, veu:.985, z:.40, giro:2.2, fa:380, onda:2, raios:.5, cor:[1, .86, .52] },
+    lendaria:{ k:4, n:28000, junta:2.50, segura:1.60, pousa:.65, resto:2.30, veu:.985, z:.42, giro:6.2832, fa:820, onda:3, raios:.85, clarao:1, cor:[1, .82, .42] },
+    secreta:{ k:5, n:17000, junta:1.35, enigma:1.0, vira:1.0, segura:.35, pousa:.5, resto:1.1, veu:.985, z:.24, giro:1.4, fa:260, onda:1, cor:[.80, .70, 1] } };
   // o relógio da abertura anda mais devagar que o de verdade: LENTO até a carta surgir, SAIDA depois (teste 2: o Marcelo achou rápido)
   const LENTO = .58, SAIDA = .85, dura = p => T3de(p)/LENTO + (total(p) - T3de(p))/SAIDA, T3de = p => pousaEm(p) + p.pousa*.55;
   const pousaEm = p => p.junta + (p.enigma || 0) + (p.vira || 0) + p.segura, total = p => pousaEm(p) + p.pousa + p.resto;
@@ -65622,7 +65641,7 @@ if(m<.5){
     const b = document.querySelector('#modal-inner .ct-vira'), r = C[id] && C[id][0], p = N[r], im = b && b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!p || !im || !mtMovimentoOk() || document.hidden) return false;
     if(vivo) fim(vivo, 0); if(window.mtVida) mtVida.para(); const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha:true, premultipliedAlpha:true, antialias:false, depth:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:!window.__mtTeste }); if(!gl) return false;
     const ov = document.createElement('div'); ov.className = 'cp-ov cp-n-' + r; ov.setAttribute('aria-hidden', 'true'); const T3 = T3de(p); ov.style.cssText = `--v:${p.veu};--t3:${T3.toFixed(2)}s;--jt:${(p.junta*.7/LENTO).toFixed(2)}s;--c:rgb(${p.cor.map(x => Math.round(x*255)).join()})`;
-    ov.innerHTML = `<i class="cp-veu"></i>${p.raios ? `<i class="cp-ra" style="--o:${p.raios}"></i>` : ''}`; ov.appendChild(cv); ov.insertAdjacentHTML('beforeend', `${p.clarao ? '<i class="cp-cl"></i>' : ''}${'<i class="cp-on"></i>'.repeat(p.onda || 0)}${p.k > 1 ? '<span class="cp-pu">Toque para pular</span>' : ''}`); [...ov.querySelectorAll('.cp-on')].forEach((e, i) => e.style.setProperty('--i', i));
+    ov.innerHTML = `<i class="cp-veu"></i>${p.raios ? `<i class="cp-ra" style="--o:${p.raios}"></i>` : ''}`; ov.appendChild(cv); ov.insertAdjacentHTML('beforeend', `${p.clarao ? '<i class="cp-cl"></i>' : ''}${'<i class="cp-on"></i>'.repeat(p.onda || 0)}${p.k > 0 ? '<span class="cp-pu">Toque para pular</span>' : ''}`); [...ov.querySelectorAll('.cp-on')].forEach((e, i) => e.style.setProperty('--i', i));
     const a = vivo = { id, r, b, ov, cv, gl, q:0, t:0, n:p.n, p, T3, T:total(p) }; b.classList.add('cp-nasce'); b.classList.remove('brilha');
     const pronta = im.complete && im.naturalWidth ? Promise.resolve(im) : new Promise((ok, no) => { im.addEventListener('load', () => ok(im), { once:true }); im.addEventListener('error', no, { once:true }); setTimeout(no, 2500); });
     // a carta que vai aparecer é montada já, escondida e parada no primeiro quadro: os pontos saem dela, então nada muda de lugar quando ela surge
@@ -65642,12 +65661,13 @@ if(m<.5){
     // tocar no ✕ fecha a carta na hora; em qualquer outro lugar, pula a abertura
     const xis = e => [...mb.querySelectorAll('.jan-x')].find(q => { const k = q.getBoundingClientRect(); return e.clientX >= k.left - 4 && e.clientX <= k.right + 4 && e.clientY >= k.top - 4 && e.clientY <= k.bottom + 4; });
     ov.addEventListener('click', e => { const q = xis(e); if(q){ fim(a, 0); q.click(); } });
-    ov.addEventListener('pointerdown', e => { if(xis(e)) return; e.preventDefault(); if(a.t < a.T3 - .12) fim(a); }); requestAnimationFrame(() => ov.classList.add('on')); a.q = requestAnimationFrame(roda); }
+    ov.addEventListener('pointerdown', e => { if(xis(e)) return; e.preventDefault(); if(a.t < a.T3 - .12) fim(a); }); { const q = mb && mb.querySelector('.jan-x'), k = q && q.getBoundingClientRect(); if(k && k.width) ov.insertAdjacentHTML('beforeend', `<svg class="cp-x" style="left:${k.left + k.width/2 - 20}px;top:${k.top + k.height/2 - 20}px" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="rgba(255,255,255,.10)"/><path d="M14 14l12 12M26 14 14 26" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`); }
+    requestAnimationFrame(() => ov.classList.add('on')); a.q = requestAnimationFrame(roda); }
 
   // ---------- quando toca ----------
-  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtMovimentoOk()) botao(b, id); const jaViu = vista(id); if(b.classList.contains('nova') || (!jaViu && mtMovimentoOk())) nasce(id); } }catch(e){ console.log('carta nasce:', e); } return r; };
-  // cartas cuja abertura já tocou neste aparelho; '*' = todas. Sem armazenamento, só as novas tocam sozinhas
-  function vista(id){ try{ const v = JSON.parse(localStorage.getItem('mt_cartas_vistas') || '[]'); if(v === '*' || v.includes(id)) return true; v.push(id); localStorage.setItem('mt_cartas_vistas', JSON.stringify(v)); return false; }catch(e){ return true; } }
+  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const mo = document.getElementById('modal-back'), setas = !!(mo && mo.classList.contains('on') && document.querySelector('#modal-inner .ct-vira')); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtMovimentoOk()) botao(b, id); const jaViu = vista(id); if(b.classList.contains('nova') || (mtMovimentoOk() && jaViu !== '*' && (!setas || !jaViu))) nasce(id); } }catch(e){ console.log('carta nasce:', e); } return r; };
+  // cartas cuja abertura já tocou neste aparelho; '*' = não tocar sozinha (usado nos testes)
+  function vista(id){ try{ const v = JSON.parse(localStorage.getItem('mt_cartas_vistas') || '[]'); if(v === '*') return '*'; if(v.includes(id)) return true; v.push(id); localStorage.setItem('mt_cartas_vistas', JSON.stringify(v)); return false; }catch(e){ return true; } }
   function botao(b, id){ const d = b.parentNode.querySelector('.ct-dica'); if(!d) return; const l = document.createElement('div'); l.className = 'cp-li'; d.replaceWith(l); l.appendChild(d); const n = document.createElement('button'); n.type = 'button'; n.className = 'cp-re'; n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>Rever a abertura'; n.onclick = () => { if(!vivo) nasce(id); }; l.appendChild(n); }
   mtGancho('closeModal', { depois(){ if(vivo) setTimeout(() => { const m = document.getElementById('modal-back'); if(vivo && (!m || !m.classList.contains('on'))) fim(vivo, 0); }, 60); } });
   window.mt63 = { pontos, dura, nasce, agora:() => vivo, N, total, pousaEm };
@@ -65657,7 +65677,8 @@ if(m<.5){
 @keyframes cpSurge{from{opacity:0}to{opacity:1}}
 .cp-ov{position:fixed;inset:0;z-index:100050;overflow:hidden;touch-action:none;transition:opacity .35s}.cp-ov.sai{opacity:0;pointer-events:none}.cp-ov.luz{pointer-events:none}.cp-ov canvas{position:absolute;inset:0;width:100%;height:100%}.cp-ov i{position:absolute;display:block;pointer-events:none}
 .cp-pu{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:rgba(235,240,255,.72);opacity:0}.cp-ov.on .cp-pu{animation:cpPu .6s ease-out 1.8s both}.cp-ov.luz .cp-pu{display:none}@keyframes cpPu{to{opacity:1}}
-.cp-veu{inset:0;background:#04060f;opacity:0;transition:opacity .4s}.cp-ov.on .cp-veu{opacity:var(--v)}.cp-ov.luz .cp-veu{opacity:0;transition-duration:.7s}
+.cp-x{position:absolute;width:40px;height:40px;opacity:0;transition:opacity .4s}.cp-ov.on .cp-x{opacity:.8}.cp-ov.luz .cp-x{opacity:0}
+.cp-veu{inset:0;background:#04060f;background:radial-gradient(circle at var(--x,50%) var(--y,42%),#141b30,#070b17 46%,#04060f 78%);opacity:0;transition:opacity .35s}.cp-ov.on .cp-veu{opacity:var(--v)}.cp-ov.luz .cp-veu{opacity:0;transition-duration:1s}
 .cp-ra{left:var(--x);top:var(--y);width:calc(var(--w)*3.4);height:calc(var(--w)*3.4);margin:calc(var(--w)*-1.7) 0 0 calc(var(--w)*-1.7);opacity:0;background:repeating-conic-gradient(from 0deg,transparent 0 9deg,var(--c) 14deg,transparent 19deg 30deg);-webkit-mask:radial-gradient(closest-side,#0000 12%,#000 30%,#0000 96%);mask:radial-gradient(closest-side,#0000 12%,#000 30%,#0000 96%)}
 .cp-ov.on .cp-ra{animation:cpRaio 9s linear both,cpAcende 1.1s ease-out var(--jt) both}.cp-ov.luz .cp-ra{animation:cpRaio 9s linear both,cpApaga .9s ease-out both}@keyframes cpRaio{to{transform:rotate(70deg)}}@keyframes cpAcende{from{opacity:0}to{opacity:calc(var(--o)*.36)}}@keyframes cpApaga{from{opacity:calc(var(--o)*.36)}to{opacity:0}}
 .cp-on{left:var(--x);top:var(--y);width:var(--w);height:var(--w);margin:calc(var(--w)/-2) 0 0 calc(var(--w)/-2);border-radius:50%;border:2px solid var(--c);opacity:0}.cp-ov.luz .cp-on{animation:cpOnda .95s cubic-bezier(.15,.7,.3,1) calc(var(--i)*.14s) both}@keyframes cpOnda{from{opacity:.85;transform:scale(.35)}to{opacity:0;transform:scale(2.5)}}
