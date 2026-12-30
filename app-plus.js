@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.63 — app-plus.js
+// MetaTreino 2027 RC 36.64 teste 1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.63' };
+const MTP = { versao: '2027-rc.36.64.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -26374,12 +26374,14 @@ function mtAbertura(){
   if(document.getElementById('mt-diag')){ ov.remove(); return null; }
   const ja = Math.max(0, performance.now() - (+ov.dataset.ini || performance.now())), t0 = Date.now() - ja; let terminou = false;
   const sai = ()=>{ if(!ov.isConnected || ov.classList.contains('ab-sai')) return; ov.classList.add('ab-sai'); setTimeout(()=>ov.remove(), 420); };
-  ov.addEventListener('pointerdown', ()=>{ if(terminou) sai(); });       // durante a animação, o toque não corta
+  ov.addEventListener('pointerdown', ()=>{ if(terminou && _mtAppPronto()) sai(); });       // RC 36.64: com a conta ainda carregando, o toque também não corta (aparecia uma tela vazia)
   const confere = ()=>{
     if(!ov.isConnected || ov.classList.contains('ab-sai')) return;
     if(_mtAppPronto() || Date.now() - t0 >= MT_ABERTURA_MAX) return sai();
     // RC 36.35: o nome só "respira" quando o app está mesmo carregando. Na mensagem de Natal e Ano Novo ele apagava e acendia
-    if(!(window.__mtSazAte && Date.now() < window.__mtSazAte)) ov.classList.add('ab-espera'); setTimeout(confere, 150);              // ainda carregando: espera o carregamento real
+    if(!(window.__mtSazAte && Date.now() < window.__mtSazAte)) ov.classList.add('ab-espera');
+    if(Date.now() - t0 > 2600 && !ov.querySelector('.ab-ent')){ const e = document.createElement('div'); e.className = 'ab-ent'; e.setAttribute('role', 'status'); e.innerHTML = '<span class="spin-dot"></span> ' + (document.documentElement.classList.contains('restaurando') ? 'Entrando na sua conta…' : 'Abrindo…'); ov.appendChild(e); }
+    setTimeout(confere, 150);              // ainda carregando: espera o carregamento real
   };
   setTimeout(()=>{ terminou = true; confere(); }, Math.max(0, MT_ABERTURA_ANIM - ja));
   setTimeout(()=>{ if(ov.isConnected) ov.remove(); }, MT_ABERTURA_MAX + 1500);   // nunca fica na frente
@@ -65551,7 +65553,7 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
 //  comum: poeira que sobe e assenta · incomum: anel que gira e fecha · rara: a figura em relevo, uma onda e faíscas ·
 //  épica: galáxia em espiral, figura girando, raios · lendária: céu inteiro de pontos, volta completa, clarão e chuva dourada · secreta: primeiro um "?".
 //  • Nada para baixar: os pontos saem da imagem que a carta já usa. A conta toda é da placa de vídeo; o aparelho só passa a hora.
-//  • Uma vez por conquista nova. Depois, só em "Rever a abertura". Tocar na tela pula. A coleção continua parada.
+//  • Uma vez por carta ganha neste aparelho, nova ou antiga (RC 36.64). Depois, só em "Rever a abertura". Tocar na tela pula. A coleção continua parada.
 //  • Aparelho que não acompanha: metade dos pontos; se ainda assim não der, a carta aparece direto. "Reduzir movimento" ou sem placa de vídeo: como era.
 //  • A animação da carta aberta (rc3632-w-vida) espera esta acabar. Critérios, datas, XP e avisos não são tocados.
 // =====================================================================
@@ -65643,7 +65645,9 @@ if(m<.5){
     ov.addEventListener('pointerdown', e => { if(xis(e)) return; e.preventDefault(); if(a.t < a.T3 - .12) fim(a); }); requestAnimationFrame(() => ov.classList.add('on')); a.q = requestAnimationFrame(roda); }
 
   // ---------- quando toca ----------
-  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtMovimentoOk()) botao(b, id); if(b.classList.contains('nova')) nasce(id); } }catch(e){ console.log('carta nasce:', e); } return r; };
+  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtMovimentoOk()) botao(b, id); const jaViu = vista(id); if(b.classList.contains('nova') || (!jaViu && mtMovimentoOk())) nasce(id); } }catch(e){ console.log('carta nasce:', e); } return r; };
+  // cartas cuja abertura já tocou neste aparelho; '*' = todas. Sem armazenamento, só as novas tocam sozinhas
+  function vista(id){ try{ const v = JSON.parse(localStorage.getItem('mt_cartas_vistas') || '[]'); if(v === '*' || v.includes(id)) return true; v.push(id); localStorage.setItem('mt_cartas_vistas', JSON.stringify(v)); return false; }catch(e){ return true; } }
   function botao(b, id){ const d = b.parentNode.querySelector('.ct-dica'); if(!d) return; const l = document.createElement('div'); l.className = 'cp-li'; d.replaceWith(l); l.appendChild(d); const n = document.createElement('button'); n.type = 'button'; n.className = 'cp-re'; n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>Rever a abertura'; n.onclick = () => { if(!vivo) nasce(id); }; l.appendChild(n); }
   mtGancho('closeModal', { depois(){ if(vivo) setTimeout(() => { const m = document.getElementById('modal-back'); if(vivo && (!m || !m.classList.contains('on'))) fim(vivo, 0); }, 60); } });
   window.mt63 = { pontos, dura, nasce, agora:() => vivo, N, total, pousaEm };
@@ -65660,4 +65664,26 @@ if(m<.5){
 .cp-cl{left:var(--x);top:var(--y);width:calc(var(--w)*3.6);height:calc(var(--w)*3.6);margin:calc(var(--w)*-1.8) 0 0 calc(var(--w)*-1.8);opacity:0;background:radial-gradient(closest-side,#fffdf2,#ffe9a8d9 22%,#ffc94c55 48%,#ffc94c00)}.cp-ov.luz .cp-cl{animation:cpClarao .9s ease-out both}@keyframes cpClarao{0%{opacity:0;transform:scale(.3)}16%{opacity:.95}to{opacity:0;transform:scale(1)}}
 .cp-li{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 14px;margin-top:4px}.cp-li .ct-dica{margin:0}.cp-re{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;border:0;background:none;color:var(--primary);font:inherit;font-size:13px;font-weight:700}.cp-re svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}`;
   document.head.appendChild(s);
+})();
+// =====================================================================
+// RC 36.64 — ENTRADA NA CONTA sem troca de cenário e sem rolar
+//  • Enquanto a conta carrega (html.restaurando), o app não sabe se a pessoa recusou o tema da temporada. Um "Ano Novo" antigo anotado no
+//    aparelho entrava por um instante, no meio do dia. Agora vale o tema com que a página abriu, até a conta responder.
+//  • "Entrando na sua conta…" fica parada: a página era mais alta que a tela e rolava, com um vazio embaixo.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || !document.documentElement) return;
+  const R = document.documentElement, s = document.createElement('style');
+  s.textContent = `html.restaurando:not(.mt-desk),html.restaurando:not(.mt-desk) body:has(#scr-auth.active){overflow:hidden!important;overscroll-behavior:none}
+html.restaurando:not(.mt-desk) #scr-auth.active{position:fixed;inset:0;height:100dvh;min-height:0;overflow:hidden;touch-action:none;z-index:1}
+.ab-ent{position:absolute;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.55);animation:abEnt .5s ease-out both}@keyframes abEnt{from{opacity:0}}`;
+  document.head.appendChild(s);
+  const entrando = () => R.classList.contains('restaurando'), ini = window.__mtTemaIni; if(!entrando() || !ini || typeof applyTheme !== 'function') return;
+  const base = applyTheme; let pedido = null;
+  if(R.getAttribute('data-theme') !== ini){ pedido = R.getAttribute('data-theme'); base.call(window, ini, true); }
+  const guarda = function(t){ if(entrando() && t !== ini){ pedido = t; return; } return base.apply(this, arguments); };
+  applyTheme = guarda; window.applyTheme = guarda;
+  const o = new MutationObserver(() => { if(entrando()) return; o.disconnect();
+    try{ if(state && state.user){ if(typeof mtTemaResolve === 'function') mtTemaResolve(); if(window.mt3623TemaAuto) mt3623TemaAuto.aplica(); } else if(pedido) base.call(window, pedido, true); }catch(e){ console.log('tema (entrada):', e); } });
+  o.observe(R, { attributes:true, attributeFilter:['class'] });
 })();
