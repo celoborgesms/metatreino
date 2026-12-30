@@ -120,3 +120,31 @@ Geradas por código para o MetaTreino. Não usam fotos nem material de terceiros
 Exercise data by RepDB (https://repdb.co). As imagens em `exercicios/` vêm da edição gratuita da RepDB (RepDB Free Tier License v1.0): uso livre dentro de aplicativos, inclusive comerciais, com crédito visível. O crédito com link aparece na ficha de cada exercício e no README.
 
 Condições que o projeto respeita: não republicar as imagens como conjunto de dados ou API; não usar as imagens para gerar outras com IA; não usar as animações de amostra do plano pago. As imagens foram reduzidas para 400 px, o que a licença permite.
+
+# mp4-muxer.min.js (RC 36.62)
+
+mp4-muxer 5.2.2 (npm), reduzido com esbuild, sem alteração.
+
+```
+MIT License
+
+Copyright (c) 2023 Vanilagy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
