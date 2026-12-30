@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.62 teste 4 — app-plus.js
+// MetaTreino 2027 RC 36.62 teste 5 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.62.4' };
+const MTP = { versao: '2027-rc.36.62.5' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -65092,9 +65092,13 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
   }
   // ---------- botão voltar do Android: fecha a história, a apresentação ou a retrospectiva, e não a tela que está atrás ----------
   let naPilha = false, ignora = false, ob2 = null; const cheia = () => document.querySelector('.sa-intro,.sa-stage');
-  let marca = 0; window.mt62Voltar = function(){ try{ mt3615Cena.atualiza(); }catch(e){} clearTimeout(marca); marca = setTimeout(empilha, 450); };   // a janela que abriu isto pode estar fechando, e o fechamento dela também anda no histórico: espera ela terminar
+  let marca = 0; window.mt62Voltar = function(){ try{ mt3615Cena.atualiza(); }catch(e){} clearTimeout(marca); marca = setTimeout(empilha, 450); mantem(); };   // a janela que abriu isto pode estar fechando, e o fechamento dela também anda no histórico: espera ela terminar
   const empilha = () => { if(naPilha || !cheia()) return; try{ history.pushState(Object.assign({}, history.state, { mt62:1 }), ''); }catch(e){ return; } naPilha = true; try{ mt3615Cena.atualiza(); }catch(e){}
     ob2 = ob2 || new MutationObserver(() => { if(naPilha) setTimeout(() => { if(naPilha && !cheia()){ naPilha = false; try{ mt3615Cena.atualiza(); }catch(e){} if(history.state && history.state.mt62){ ignora = true; history.back(); } } }, 60); }); ob2.observe(document.body, { childList:true }); };
+  // ---------- a tela do celular não apaga durante o filme ----------
+  // Pede de novo a cada 4 s: o aparelho pode negar ou soltar o pedido. Na retrospectiva parada no resumo, larga depois de 1 minuto.
+  let vigia = 0, parou = 0; const acesa = () => { let quer = !!cheia(); const r = quer && window.MT3662R && MT3662R.eu(); if(r && r.R && !r.rec){ if(r.t < r.R.total) parou = 0; else { parou = parou || Date.now(); quer = Date.now() - parou < 6e4; } } try{ quer ? telaLigadaPedir('filme') : telaLigadaSoltar('filme'); }catch(e){} if(!cheia()){ clearInterval(vigia); vigia = parou = 0; } };
+  const mantem = () => { acesa(); if(!vigia) vigia = setInterval(acesa, 4000); }; document.addEventListener('pointerdown', () => { if(vigia) acesa(); }, true);
   window.addEventListener('popstate', e => { if(ignora){ ignora = false; e.stopImmediatePropagation(); return; } if(!naPilha) return; naPilha = false; e.stopImmediatePropagation(); saHistoriaFechar(); setTimeout(() => { try{ mt3615Cena.atualiza(); }catch(x){} }, 600); }, true);
   // a parte original monta a tela; aqui ela é vestida logo em seguida
   const rev = showSpecialReveal; showSpecialReveal = function(sa, o){ const r = rev.apply(this, arguments); try{ veste(); mt62Voltar(); }catch(e){ console.log('história:', e); } return r; }; window.showSpecialReveal = showSpecialReveal;
@@ -65275,7 +65279,7 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
   function acoes(me, aviso){ const pe = me.ov.querySelector('.pe'), fmt = saFormatoVideo(); pe.innerHTML = `${aviso ? `<p role="status">${aviso}</p>` : ''}<button class="btn btn-ghost">Imagem</button><button class="btn btn-primary">${fmt || window.VideoEncoder ? 'Criar vídeo' : 'Ver de novo'}</button>`; const [a, b] = pe.querySelectorAll('.btn');
     a.onclick = async () => { a.disabled = true; const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920; quadro(cv.getContext('2d'), 1080, 1920, me.R.total, me.o, me.R, me.F); cv.toBlob(async x => { const r = await saCompartilharArquivo(x, `metatreino-${me.o.ano}.png`, ''); a.disabled = false; if(r === 'baixado') toast('Imagem salva nos seus downloads.'); }, 'image/png'); };
     b.onclick = async () => { const p = window.mt62Video ? await mt62Video.pode().catch(() => null) : null; if(p) return p.a ? escolhe(me) : monta(me, 0); fmt ? grava(me, fmt) : (me.t = 0); }; }
-  function escolhe(me){ const pe = me.ov.querySelector('.pe'); pe.innerHTML = '<p role="status">Como você quer o vídeo?</p><button class="btn btn-ghost">Sem som</button><button class="btn btn-primary">Com som</button>'; const [a, b] = pe.querySelectorAll('.btn'); a.onclick = () => monta(me, 0); b.onclick = () => monta(me, 1); }
+  function escolhe(me){ const pe = me.ov.querySelector('.pe'); pe.innerHTML = '<p role="status">Como você quer o vídeo?</p><button class="btn btn-ghost">Com som</button><button class="btn btn-primary">Sem som</button>'; const [a, b] = pe.querySelectorAll('.btn'); a.onclick = () => monta(me, 1); b.onclick = () => monta(me, 0); }
   // quadro a quadro: não depende da velocidade do celular, então o vídeo não trava
   async function monta(me, com){ const pe = me.ov.querySelector('.pe'); pe.innerHTML = '<p role="status">Montando o vídeo. <b>0%</b>. Deixe esta tela aberta.</p><div class="prog"><i></i></div><button class="btn btn-ghost so">Cancelar</button>'; const bar = pe.querySelector('.prog i'), nu = pe.querySelector('b'), ctl = me.rec = { off:0, cancela(){ this.off = 1; } }; pe.querySelector('.btn').onclick = () => ctl.cancela(); if(me.toc) me.toc.para(); try{ requestWakeLock && requestWakeLock(); }catch(e){}
     let r = null, mudo = '', s = null; if(com) try{ s = await mt62Som.retro(me.R); }catch(e){ mudo = ' Não consegui baixar a música: confira a internet.'; }
@@ -65338,14 +65342,14 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
   if(typeof saGravarVideo === 'function'){ const antigo = saGravarVideo; window.saGravarVideo = saGravarVideo = async function(sa, anda){ const p = await pode().catch(() => null); if(!p) return antigo.apply(this, arguments);
       const dados = Object.assign({}, sa, { nome:saNome(sa) }), c = document.getElementById('mt62-somc'), quer = !!(c && c.checked), som = quer && p.a && window.mt62Som ? await mt62Som.final().catch(() => null) : null; if(typeof mt62PreparaFim === 'function') await mt62PreparaFim(dados);
       for(const q of som ? [som, null] : [null]) try{ return await cria({ dur:SA_DUR + .5, desenha:(g, W, H, t) => saFrame(g, W, H, t, dados), som:q, anda }); }catch(e){ console.log('vídeo:', e); } return antigo.apply(this, arguments); }; }
-  ['openMinhaConquistaShare', 'openSpecialShare'].forEach(f => { if(typeof window[f] === 'function' && typeof mtGancho === 'function') mtGancho(f, { depois(){ pode().then(p => { const b = document.querySelector('#sa-vid-minha,#sa-vid-btn'); if(!b || document.getElementById('mt62-somc') || !p || !p.a || !window.mt62Som) return; b.insertAdjacentHTML('beforebegin', '<div role="radiogroup" aria-label="Som do vídeo" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">' + [['mt62-somc', 'Com som', 1], ['mt62-somn', 'Sem som', 0]].map(q => `<label class="btn btn-ghost" style="display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin:0;text-transform:none"><input type="radio" name="mt62-som" id="${q[0]}"${q[2] ? ' checked' : ''} style="width:20px;height:20px;margin:0;accent-color:var(--primary)">${q[1]}</label>`).join('') + '</div>'); }).catch(() => {}); } }); });
+  ['openMinhaConquistaShare', 'openSpecialShare'].forEach(f => { if(typeof window[f] === 'function' && typeof mtGancho === 'function') mtGancho(f, { depois(){ pode().then(p => { const b = document.querySelector('#sa-vid-minha,#sa-vid-btn'); if(!b || document.getElementById('mt62-somc') || !p || !p.a || !window.mt62Som) return; b.insertAdjacentHTML('beforebegin', '<div role="radiogroup" aria-label="Som do vídeo" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">' + [['mt62-somn', 'Sem som', 1], ['mt62-somc', 'Com som', 0]].map(q => `<label class="btn btn-ghost" style="display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin:0;text-transform:none"><input type="radio" name="mt62-som" id="${q[0]}"${q[2] ? ' checked' : ''} style="width:20px;height:20px;margin:0;accent-color:var(--primary)">${q[1]}</label>`).join('') + '</div>'); }).catch(() => {}); } }); });
 })();
 // =====================================================================
 // RC 36.62 — TRILHA DA RETROSPECTIVA E DA CONQUISTA ESPECIAL. Teste: testes/ia/rc3662_video.py
 //  Música original (fonte/arte/som): sem direitos autorais de ninguém. As faixas são pequenas e só baixam quando o filme abre com som.
 //  • Retrospectiva: calma na abertura, com ritmo nos números, sinos nas luzes do céu, acorde final. As viradas caem nas trocas de cena.
 //  • História: violão, piano e cordas em tom maior; chuva, vento e grilos bem baixos conforme a cena. Pausar a história pausa o som.
-//  • Botão de som na tela; a escolha fica guardada no aparelho. O navegador só libera som depois de um toque.
+//  • Começa sempre sem som. Botão na tela para ligar; a escolha fica guardada no aparelho. O navegador só libera som depois de um toque.
 // =====================================================================
 (function(){
   if(typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -65362,7 +65366,7 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
 
   // ---------- tocar ----------
   let ac = null; const liga = () => { try{ ac = ac || new Ctx(); if(ac.state === 'suspended') ac.resume().catch(() => {}); }catch(e){} return ac; };
-  const ls = (k, v) => { try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){} return null; }, quer = () => ls('mt_som_filme') !== '0';
+  const ls = (k, v) => { try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){} return null; }, quer = () => ls('mt_som_filme') === '1';   // mudo por padrão (decisão do Marcelo, 29/12): só toca para quem ligar no botão
   function tocador(buf, op){ op = op || {}; liga(); const g = ac.createGain(); g.gain.value = 0.0001; g.connect(ac.destination); let s = null; const T = { toca(t){ T.para(.03); if(!quer()) return; liga(); s = ac.createBufferSource(); s.buffer = buf; if(op.volta){ s.loop = true; s.loopStart = .5; s.loopEnd = .5 + 128*BH; } s.connect(g); g.gain.cancelScheduledValues(ac.currentTime); g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.linearRampToValueAtTime(op.v || 1, ac.currentTime + (op.entra || .05)); s.start(0, Math.max(0, Math.min(t || 0, buf.duration - .01))); }, para(d){ if(!s) return; const x = s; s = null; d = d || .12; const n = ac.currentTime; try{ g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0.0001, n + d); x.stop(n + d + .02); }catch(e){} }, get tocando(){ return !!s; } }; return T; }
   // ambiente da história: chuva, vento e grilos, sempre bem baixos
   function ambiente(){ liga(); const o = { ruido:null }, n = ac.sampleRate*3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), r = azar(9); let y = 0; for(let i = 0; i < n; i++){ const w = r()*2 - 1; y += (w - y)*.35; d[i] = y; } for(let i = 0; i < 4000; i++) d[i] = d[i]*i/4000 + d[n - 4000 + i]*(1 - i/4000);
