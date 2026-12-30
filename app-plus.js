@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.62 — app-plus.js
+// MetaTreino 2027 RC 36.63 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.62' };
+const MTP = { versao: '2027-rc.36.63' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -49227,6 +49227,7 @@ const MT357E = (function(){
       versatile: [num(c.modalidades), 3, 'modalidades']
     };
     const nova = ctx.regras && ctx.regras[id]; if(nova && mapa[id]) return { atual: nova.n, alvo: nova.alvo, unidade: { consistent:'treinos', streak_7:'dias no plano', streak_30:'dias no plano', monday:'segundas seguidas' }[id] || mapa[id][2] };   // RC 36.61
+    const n63 = ctx.novas63 && ctx.novas63[id]; if(n63) return { atual:n63.n, alvo:n63.alvo, unidade:{ ano_12meses:'meses no ritmo', lift_mil_ton:'toneladas', hib_100:'treinos e corridas', walk_km_200:'km caminhados', meio_ano:'semanas no ritmo', corpo_inteiro:'semanas completas', bike_20k:'km num pedal' }[id] || '' };   // RC 36.63
     const p = mapa[id];
     return p ? { atual: p[0], alvo: p[1], unidade: p[2] } : null;
   }
@@ -49452,6 +49453,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357E;
     const c = E.contagens(histBruto());
     const ctx = { c, ajustado: ajustado(), pr: 0 };
     try{ ctx.regras = window.mt3661Regra ? window.mt3661Regra.todas() : null; }catch(e){}
+    try{ ctx.novas63 = window.mt3663Regra ? window.mt3663Regra.todas() : null; }catch(e){}
     try{ ctx.pr = typeof mtPrTotal === 'function' ? mtPrTotal() : 0; }catch(e){}
     try{
       const regs = typeof _mtCaliRegistros === 'function' ? _mtCaliRegistros() : [];
@@ -51667,6 +51669,161 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
 
   const T = { monday:'Treinou em 4 segundas-feiras seguidas', early_bird:'Treinou entre 4h e 6h da manhã em 5 dias', marathon_time:'Duas horas ou mais de corrida, caminhada ou pedal, com distância', versatile:'Três registros em cada uma de 3 modalidades', comeback:'Treinou 3 vezes nas duas semanas depois de uma pausa de 10 dias ou mais', consistent:'12 treinos sem deixar uma semana vazia', streak_7:'Uma semana inteira dentro do plano', streak_30:'Um mês inteiro dentro do plano' };
   TROPHIES.forEach(t => { if(T[t.id]) t.desc = T[t.id]; });
+})();
+// =====================================================================
+// RC 36.63 — DEZ CONQUISTAS NOVAS (51 → 61), aprovadas em 30/12/2026. Testes: testes/rc3663-regras.test.js e testes/ia/rc3663_novas.py
+//  ano_12meses   12 meses seguidos, cada um com 3 semanas no ritmo ou mais (a semana no ritmo é a da parte rc3632-p)
+//  lift_mil_ton  1.000.000 kg somados na musculação (carga × repetições)
+//  hib_100       100 treinos de musculação e 100 corridas
+//  walk_km_200   200 km de caminhada somados
+//  meio_ano      24 semanas no ritmo em 26
+//  corpo_inteiro 4 semanas seguidas com peito, costas, ombros, braços e pernas
+//  bike_20k      20 km num pedal
+//  sec_1ano      treinar no dia em que faz 1 ano (ou mais) do primeiro treino
+//  sec_namosca   corrida importada do relógio com 5,00 ou 10,00 km exatos. Digitada não vale: quem digita quase sempre escreve número redondo
+//  sec_chuva     corrida ou caminhada na rua, com chuva na cidade e sem tempestade. Só daqui para a frente: o app não guardava o tempo do dia
+//  • Férias não contam e não zeram. Mês inteiro de férias é pulado.
+//  • O aparelho guarda 90 dias de treino. O que depende de mais tempo fica anotado na conta (state.marcos63): quilos, treinos, corridas e km de caminhada por mês, primeiro treino e o que já foi cumprido.
+//    Na primeira vez, os treinos antigos são lidos do arquivo anual da própria pessoa, uma vez só. Nenhuma regra do Firebase muda.
+//  • Recomeço (marco zero): vale só o que veio depois dele.
+//  • Os totais do app (state.stats: treinos, corridas, km…) caíam quando os treinos passavam de 90 dias. Agora têm um piso: o que está anotado por mês.
+//    Só devolve o que foi treinado de verdade. Apagar um treino recente continua diminuindo; com recomeço, o piso é o que já havia mais o que veio depois.
+//  • Nenhuma pede treinar todo dia nem bater carga máxima.
+// =====================================================================
+const MT3663_NOVAS = [
+  { id:'bike_20k', emoji:'🚴', name:'Pedal 20K', desc:'20 km em um pedal', cat:'bike', nv:'rara', r:'incomum', xp:60, de:'Vinte quilômetros sem descer da bicicleta.', sg:'A perna aprende primeiro. A cabeça vem logo atrás.', rq:'Pedalar 20 km em uma sessão' },
+  { id:'corpo_inteiro', emoji:'⚙️', name:'Corpo Inteiro', desc:'4 semanas seguidas treinando peito, costas, ombros, braços e pernas', cat:'lift', nv:'rara', r:'rara', xp:80, de:'Quatro semanas seguidas sem esquecer nenhum grupo muscular.', sg:'Uma engrenagem parada segura todas as outras.', rq:'Peito, costas, ombros, braços e pernas em 4 semanas seguidas' },
+  { id:'walk_km_200', emoji:'🥾', name:'200 km a Pé', desc:'Distância total caminhando: 200 km', cat:'walk', nv:'especial', r:'epica', xp:120, de:'Duzentos quilômetros de caminhada somados.', sg:'Cada passo parece pouco. Juntos, viraram uma viagem.', rq:'200 km de caminhada no total' },
+  { id:'meio_ano', emoji:'⚓', name:'Meio Ano Firme', desc:'24 semanas no ritmo em 26', cat:'streak', nv:'especial', r:'epica', xp:120, de:'Seis meses com quase todas as semanas no ritmo do plano.', sg:'O mar mexe. A âncora fica.', rq:'24 semanas no ritmo dentro de 26 semanas' },
+  { id:'ano_12meses', emoji:'🌅', name:'Doze Meses', desc:'12 meses seguidos no ritmo', cat:'streak', nv:'especial', r:'lendaria', xp:200, de:'Um ano inteiro de treino, mês após mês.', sg:'Doze pedras, uma por mês. Nenhuma ficou faltando.', rq:'12 meses seguidos com 3 semanas ou mais no ritmo em cada um' },
+  { id:'lift_mil_ton', emoji:'🏋️', name:'Mil Toneladas', desc:'1.000.000 kg somados na musculação', cat:'lift', nv:'especial', r:'lendaria', xp:200, de:'Um milhão de quilos levantados, série por série.', sg:'Ninguém ergue isso de uma vez. Você ergueu aos poucos.', rq:'1.000.000 kg somados, contando carga × repetições' },
+  { id:'hib_100', emoji:'🛣️', name:'Ferro e Estrada', desc:'100 treinos de musculação e 100 corridas', cat:'hibrido', nv:'especial', r:'lendaria', xp:200, de:'Cem treinos de força e cem corridas na mesma história.', sg:'Dois caminhos que quase ninguém percorre juntos.', rq:'100 treinos de musculação e 100 corridas' },
+  { secret:true, id:'sec_1ano', emoji:'🪐', name:'Um Ano Depois', desc:'Treinou no dia em que fez 1 ano do primeiro treino', cat:'geral', r:'secreta', xp:120, de:'Treino no aniversário do seu primeiro treino.', sg:'A Terra deu uma volta inteira no Sol. Você continua aqui.', rq:'Treinar no dia em que faz 1 ano ou mais do primeiro treino' },
+  { secret:true, id:'sec_namosca', emoji:'🎯', name:'Na Mosca', desc:'Terminou uma corrida em 5,00 ou 10,00 km exatos', cat:'geral', r:'secreta', xp:120, de:'O relógio parou no número redondo.', sg:'Nem um passo a menos, nem um passo a mais.', rq:'Importar do relógio uma corrida de 5,00 ou 10,00 km exatos' },
+  { secret:true, id:'sec_chuva', emoji:'☔', name:"Debaixo d'Água", desc:'Correu ou caminhou com chuva na cidade', cat:'geral', r:'secreta', xp:120, de:'Um treino na rua, com chuva.', sg:'O tempo fechou. O seu plano continuou aberto.', rq:'Correr ou caminhar na rua com chuva na cidade, sem tempestade' }
+];
+const MT3663_IDS = MT3663_NOVAS.map(t => t.id), MT3663_GRUPOS = ['Peito', 'Costas', 'Ombros', 'Braços', 'Pernas'];
+// o = { agora, sess:[sessões válidas, com _t], ritmo:{'AAAA-MM-DD' da segunda: 's'|'f'|'n'}, atual:'s'|'', kg, lift, run, kmWalk, ini:1º treino, grupo:exercício feito=>grupo, chuva, guardado:{id:instante} }
+// devolve { id: { ok, n, alvo } }
+function mt3663Regras(o){
+  const D0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }, mais = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.getTime(); }, seg = t => { const d = D0(t); return mais(d, 1 - (new Date(d).getDay() || 7)); };
+  const chave = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const S = (o.sess || []).filter(x => x && x.at && x.at <= o.agora).slice().sort((a, b) => a.at - b.at), G = o.guardado || {}, R = {}, esta = seg(o.agora);
+  const por = (id, n, alvo, ok) => { const v = ok || G[id] || 0; R[id] = { ok:v, n:v ? alvo : Math.max(0, Math.min(n, alvo)), alvo }; };
+  const W = Object.assign({}, o.ritmo || {}); if(o.atual === 's') W[chave(esta)] = 's'; const ks = Object.keys(W).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort();
+
+  // 12 meses seguidos: a semana pertence ao mês da segunda-feira dela
+  { const M = {}; ks.forEach(k => { const m = k.slice(0, 7); M[m] = M[m] || { s:0, f:0, n:0 }; M[m][W[k]] = (M[m][W[k]] || 0) + 1; });
+    const agora = chave(o.agora).slice(0, 7), prox = m => { const [a, b] = m.split('-').map(Number); return b === 12 ? (a + 1) + '-01' : a + '-' + String(b + 1).padStart(2, '0'); }; let c = 0, ok = 0;
+    if(ks.length) for(let m = ks[0].slice(0, 7), i = 0; m <= agora && i < 60; m = prox(m), i++){ const q = M[m] || { s:0, f:0, n:0 }, tot = segundas(m) - q.f; if(tot <= 0) continue; if(q.s >= Math.min(3, tot)){ if(++c >= 12) ok = ok || o.agora; } else if(m !== agora) c = 0; }
+    por('ano_12meses', c, 12, ok); }
+  function segundas(m){ const [a, b] = m.split('-').map(Number); let n = 0; for(let d = new Date(a, b - 1, 1, 12); d.getMonth() === b - 1; d.setDate(d.getDate() + 1)) if(d.getDay() === 1) n++; return n; }
+
+  // 24 em 26: férias saem da conta; semana sem anotação quebra
+  { let L = [], ant = null, ok = 0; const s26 = () => L.slice(-26).reduce((a, b) => a + b, 0); ks.forEach(k => { const t = new Date(k + 'T12:00:00').getTime(); if(ant != null && Math.round((t - ant)/864e5) > 8) L = []; ant = t; if(W[k] === 'f') return; L.push(W[k] === 's' ? 1 : 0); if(s26() >= 24) ok = o.agora; });
+    if(ant != null && (esta - ant)/864e5 > 15) L = []; por('meio_ano', s26(), 24, ok); }
+
+  por('lift_mil_ton', Math.floor((+o.kg || 0)/1000), 1000, +o.kg >= 1e6 ? o.agora : 0);
+  { const a = Math.min(100, +o.lift || 0), b = Math.min(100, +o.run || 0); por('hib_100', a + b, 200, a >= 100 && b >= 100 ? o.agora : 0); }
+  por('walk_km_200', +o.kmWalk || 0, 200, +o.kmWalk >= 200 ? o.agora : 0);
+  { let m = 0, ok = 0; S.forEach(x => { if(x._t !== 'bike') return; const k = +x.distance || 0; m = Math.max(m, k); if(k >= 20) ok = ok || x.at; }); por('bike_20k', m, 20, ok); }
+
+  // todos os grandes grupos em 4 semanas seguidas
+  { const g = o.grupo || (e => e && e.part), Q = {}; S.forEach(x => { if(x._t !== 'musculacao') return; const w = seg(x.at), q = Q[w] = Q[w] || { g:new Set(), em:0 }; (x.exercisesDone || []).forEach(e => { const p = g(e); if(MT3663_GRUPOS.includes(p) && !q.g.has(p)){ q.g.add(p); q.em = x.at; } }); });
+    let c = 0, ok = 0; const w0 = S.length ? seg(S[0].at) : esta; for(let w = w0; w <= esta; w = mais(w, 7)){ if(Q[w] && Q[w].g.size === MT3663_GRUPOS.length){ if(++c >= 4) ok = ok || Q[w].em; } else if(w !== esta) c = 0; } por('corpo_inteiro', c, 4, ok); }
+
+  // secretas
+  { let ok = 0; if(o.ini){ const a = new Date(o.ini), am = a.getMonth(), ad = a.getDate(), bis = am === 1 && ad === 29; S.forEach(x => { const d = new Date(x.at), b = d.getFullYear() % 4 === 0; if(d.getFullYear() > a.getFullYear() && ((d.getMonth() === am && d.getDate() === ad) || (bis && !b && d.getMonth() === 1 && d.getDate() === 28))) ok = ok || x.at; }); } por('sec_1ano', 0, 1, ok); }
+  { const x = S.find(x => x._t === 'corrida' && x.imp && [500, 1000].includes(Math.round((+x.distance || 0)*100))); por('sec_namosca', 0, 1, x ? x.at : 0); }
+  por('sec_chuva', 0, 1, +o.chuva || 0);
+  return R;
+}
+// chuva durante o treino: horas = [[instante, código do tempo]] (uma por hora). Garoa não conta; tempestade em qualquer hora do treino anula.
+function mt3663Chuva(x, horas){
+  if(!x || !['corrida', 'caminhada'].includes(x._t) || !(+x.duration >= 10) || !horas || !horas.length) return false; const b = +x.at, a = b - x.duration*6e4, H = horas.filter(h => h[0] < b && h[0] + 36e5 > a);
+  return H.length > 0 && !H.some(h => h[1] >= 95) && H.some(h => (h[1] >= 61 && h[1] <= 67) || (h[1] >= 80 && h[1] <= 82));
+}
+// quilos por mês: carga × repetições das séries completas; sem elas, o resumo da sessão
+function mt3663Quilos(prog, resumo, desde, fora){
+  const M = {}, mes = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }, soma = (t, v) => { if(t >= (desde || 0) && v > 0) M[mes(t)] = (M[mes(t)] || 0) + v; };
+  new Set([...Object.keys(prog || {}), ...Object.keys(resumo || {})]).forEach(ex => { if(fora && fora(ex)) return; const vis = new Set();
+    ((prog || {})[ex] || []).forEach(p => { if(!p || !+p.date || !p.sets || !p.sets.length) return; vis.add(+p.date); soma(+p.date, p.sets.reduce((s, q) => s + Math.min(1000, Math.max(0, +q.peso || 0))*Math.min(200, Math.max(0, +q.reps || 0)), 0)); });
+    ((resumo || {})[ex] || []).forEach(r => { if(Array.isArray(r)) r = { d:r[0], v:r[2] }; if(r && +r.d && !vis.has(+r.d)) soma(+r.d, +r.v || 0); }); });
+  Object.keys(M).forEach(k => { M[k] = Math.round(M[k]); }); return M;
+}
+if(typeof module !== 'undefined' && module.exports) module.exports = { mt3663Regras, mt3663Chuva, mt3663Quilos, MT3663_IDS, MT3663_NOVAS };
+
+if(typeof window !== 'undefined' && typeof document !== 'undefined' && typeof TROPHIES !== 'undefined') (function(){
+  const E = window.MT357E || MT357E, NOVAS = new Set(MT3663_IDS), GUARDA = ['corpo_inteiro', 'bike_20k', 'sec_1ano', 'sec_namosca', 'ano_12meses', 'meio_ano'];
+  // ---------- catálogo ----------
+  MT3663_NOVAS.forEach(t => { if(!TROPHIES.some(x => x.id === t.id)){ const { r, xp, de, sg, rq, ...c } = t; TROPHIES.push(c); } });
+  try{ MT3663_IDS.forEach(id => { if(!MT_CONQ_FICAM.includes(id)) MT_CONQ_FICAM.push(id); }); for(let i = MT_CONQ_SAIRAM.length - 1; i >= 0; i--) if(NOVAS.has(MT_CONQ_SAIRAM[i])) MT_CONQ_SAIRAM.splice(i, 1); }catch(e){ console.log('conquistas novas (catálogo):', e); }
+  try{ Object.assign(TROPHY_ICO, { bike_20k:['bike', '20'], corpo_inteiro:['calcheck', '4'], walk_km_200:['shoe', '200'], meio_ano:['calcheck', '24'], ano_12meses:['calcheck', '12'], lift_mil_ton:['dumbbell', '1000'], hib_100:['hybrid', '100'] }); }catch(e){}
+
+  // ---------- o que fica anotado na conta ----------
+  function anotado(){ const z = window.mtMarcoZero ? mtMarcoZero() : 0; let M = state.marcos63; if(!M || typeof M !== 'object' || (M.z || 0) !== z) M = state.marcos63 = { v:1, z, kg:{}, q:{}, t:{}, ini:0, ok:{} }; M.kg = M.kg || {}; M.q = M.q || {}; M.t = M.t || {}; M.ok = M.ok || {}; return M; }
+  const fora = ex => { try{ return typeof exTipoRegistro === 'function' && exTipoRegistro(ex) === 'tempo'; }catch(e){ return false; } };
+  const mesK = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+  // treinos de musculação, corridas e km de caminhada por mês. Não uso state.stats: ele cai quando os treinos passam de 90 dias e vão para o arquivo
+  function porMes(L){ const o = {}; L.forEach(x => { const q = o[mesK(x.at)] = o[mesK(x.at)] || [0, 0, 0]; if(x._t === 'musculacao') q[0]++; else if(x._t === 'corrida') q[1]++; else if(x._t === 'caminhada') q[2] = Math.round((q[2] + Math.min(60, Math.max(0, +x.distance || 0)))*100)/100; }); return o; }
+  // os mesmos números de state.stats, por mês, na ordem de NOS_TOTAIS
+  const NOS_TOTAIS = ['liftTotal', 'runTotal', 'runKmTotal', 'walkTotal', 'walkKmTotal', 'bikeTotal', 'bikeKmTotal'], POS = { corrida:1, caminhada:3, bike:5 };
+  function porMesTotais(L){ const o = {}; L.forEach(x => { const q = o[mesK(x.at)] = o[mesK(x.at)] || [0, 0, 0, 0, 0, 0, 0], i = POS[x._t]; if(x._t === 'musculacao') q[0]++; else if(i){ q[i]++; q[i + 1] += +x.distance || 0; } }); Object.values(o).forEach(q => [2, 4, 6].forEach(i => { q[i] = Math.round(q[i]*1e4)/1e4; })); return o; }
+  function piso(){ if(!state || !state.user || !state.modules || !state.stats) return; const M = anotado(), S = state.stats, vista = Object.prototype.hasOwnProperty.call(S, 'toJSON'), base = (!vista && M.z && state.marcoZero && state.marcoZero.stats) || {};
+    junta(M.t, porMesTotais(mtHist().filter(x => x.at >= M.z)), mesK(Date.now() - 85*864e5));
+    NOS_TOTAIS.forEach((k, i) => { const v = (+base[k] || 0) + Object.values(M.t).reduce((s, q) => s + (+q[i] || 0), 0); if(v > (+S[k] || 0) + .01) S[k] = Math.round(v*1000)/1000; }); }
+  function junta(A, Q, corte){ Object.keys(A).forEach(k => { if(corte && k > corte && !Q[k]) delete A[k]; }); Object.keys(Q).forEach(k => { const v = A[k]; A[k] = !v || (corte && k > corte) ? Q[k] : Q[k].map((n, i) => Math.max(n, +v[i] || 0)); }); }
+  const total = (M, i) => Object.values(M.q).reduce((s, v) => s + (+v[i] || 0), 0);
+  function atualiza(M){
+    const K = mt3663Quilos(state.progress, state.progResumo, M.z, fora), corte = mesK(Date.now() - 85*864e5);
+    // mês inteiro ainda no aparelho: vale a conta de agora (corrigir um peso digitado errado corrige aqui). Mês que já começou a ser arquivado: fica o maior
+    Object.keys(M.kg).forEach(k => { if(k > corte && !K[k]) delete M.kg[k]; }); Object.keys(K).forEach(k => { M.kg[k] = k > corte ? K[k] : Math.max(+M.kg[k] || 0, K[k]); });
+    const H = E.sessoesValidas(mtHist()).filter(x => x.at >= M.z); junta(M.q, porMes(H), corte); if(H.length && (!M.ini || H[0].at < M.ini)) M.ini = H[0].at; return H;
+  }
+  const grupo = e => { if(!e) return ''; let p = e.part; if(!p) try{ const x = mtExPorId(e.id); p = x && x.grupo; }catch(x){} p = String(p || ''); return /^ombro/i.test(p) ? 'Ombros' : /^(bra[çc]o|b[ií]ceps|tr[ií]ceps)/i.test(p) ? 'Braços' : /^(perna|gl[úu]teo|quadr|posterior)/i.test(p) ? 'Pernas' : p; };
+  let memo = null;
+  function calcula(sess){
+    const h = mtHist(), k = [h.length, (h[h.length - 1] || {}).at, Math.floor(Date.now()/1000)].join(); if(!sess && memo && memo.k === k && memo.s === state) return memo.r;
+    const M = anotado(), H = atualiza(M); let rit = {}, at = ''; try{ at = (window.mtRitmo ? mtRitmo() : {}).agora || ''; rit = (state.ritmo && state.ritmo.s) || {}; }catch(e){}
+    if(M.z){ const z = new Date(M.z); z.setHours(0, 0, 0, 0); const c = z.getFullYear() + '-' + String(z.getMonth() + 1).padStart(2, '0') + '-' + String(z.getDate()).padStart(2, '0'); rit = Object.fromEntries(Object.entries(rit).filter(([q]) => q >= c)); }
+    const r = mt3663Regras({ agora:Date.now(), sess:sess || H, ritmo:rit, atual:at, kg:Object.values(M.kg).reduce((a, b) => a + (+b || 0), 0), lift:total(M, 0), run:total(M, 1), kmWalk:total(M, 2), ini:M.ini, grupo, chuva:M.chuva, guardado:M.ok });
+    GUARDA.forEach(id => { if(r[id].ok && !M.ok[id]) M.ok[id] = r[id].ok; }); if(!sess) memo = { k, s:state, r }; return r;
+  }
+  const ver = id => { try{ return calcula()[id]; }catch(e){ console.log('conquistas novas:', e); return null; } };
+  window.mt3663Regra = { tem:id => NOVAS.has(id), ver, todas:() => calcula(), limpa:() => { memo = null; } };
+
+  // ---------- tempo na hora do treino ----------
+  function choveu(){
+    const M = anotado(); if(M.chuva || !state.modules) return; const w = typeof weatherData !== 'undefined' ? weatherData : null; if(!w || !w.at || Date.now() - w.at > 3*36e5 || !w.horas || !w.hcode) return;
+    if(((state.modules.run || {}).setup || {}).terrain === 'esteira') return; const H = w.horas.map((h, i) => [new Date(h).getTime(), +w.hcode[i]]).filter(h => h[0] > 0);
+    const x = E.sessoesValidas(mtHist()).find(x => x.at >= M.z && Date.now() - x.at < 3*36e5 && x.at <= Date.now() && mt3663Chuva(x, H)); if(x) M.chuva = x.at;
+  }
+
+  if(typeof mtGancho === 'function') mtGancho('ensureStats', { depois(){ try{ piso(); }catch(e){ console.log('totais:', e); } } });
+
+  // ---------- desbloqueio e progresso ----------
+  const abre0 = window.unlockTrophy;
+  window.unlockTrophy = function(id){ if(NOVAS.has(id) && !(state.trophies || []).includes(id)){ const r = ver(id); if(!r || !r.ok) return false; } return abre0.apply(this, arguments); };
+  try{ unlockTrophy = window.unlockTrophy; }catch(e){}
+  const prog0 = window.trophyProgress;
+  window.trophyProgress = function(id){ if(NOVAS.has(id)){ const r = ver(id); if(r) return [r.n, r.alvo]; } return prog0.apply(this, arguments); };
+  try{ trophyProgress = window.trophyProgress; }catch(e){}
+  if(typeof mtGancho === 'function') mtGancho('checkTrophies', { depois(){ if(!state || !state.user || !state.modules) return; let R; try{ memo = null; choveu(); R = calcula(); }catch(e){ console.log('conquistas novas:', e); return; }
+    MT3663_IDS.forEach(id => { if(R[id].ok && !(state.trophies || []).includes(id)) window.unlockTrophy(id); }); } });
+  // recálculo: o que já foi ganho por algo que saiu do aparelho não se perde
+  const rec0 = window.recomputeAchievements;
+  if(typeof rec0 === 'function'){ window.recomputeAchievements = function(){ const dt = Object.assign({}, state.trophyDates || {}), fica = (state.trophies || []).filter(id => NOVAS.has(id)), r = rec0.apply(this, arguments); fica.forEach(id => { if((state.conqRevogadas || {})[id]) return; const v = ver(id); if(!v || !v.ok) return; if(!state.trophies.includes(id)) state.trophies.push(id); if(dt[id]) state.trophyDates[id] = dt[id]; }); return r; }; try{ recomputeAchievements = window.recomputeAchievements; }catch(e){} }
+
+  // ---------- uma vez só: os treinos antigos, do arquivo da própria pessoa ----------
+  let lendo = false;
+  async function antigos(){
+    if(lendo || !state || !state.user || !state.modules || typeof arqCarregar !== 'function') return false; const M = anotado(); if(M.arq) return true; if(!arqTemArquivo()){ M.arq = 1; return true; } if(!navigator.onLine) return false; lendo = true; const S = state;
+    try{ await arqCarregar(); if(state !== S) return false; const D = arqDados(), K = mt3663Quilos(D.prog, D.resumo, M.z, fora); Object.keys(K).forEach(k => { M.kg[k] = Math.max(+M.kg[k] || 0, K[k]); });
+      const T = [...D.lift.map(x => Object.assign({}, x, { _t:'musculacao' })), ...D.run.map(x => Object.assign({}, x, { _t:!x.activity || x.activity === 'corrida' ? 'corrida' : x.activity }))], H = E.sessoesValidas(T).filter(x => x.at >= M.z); if(H.length && (!M.ini || H[0].at < M.ini)) M.ini = H[0].at;
+      junta(M.q, porMes(H), ''); junta(M.t, porMesTotais(T.filter(x => x.at >= M.z)), ''); calcula(H); M.arq = 1; memo = null; ensureStats(); checkTrophies(); saveData(); return true;
+    }catch(e){ console.log('conquistas novas (arquivo):', e); return false; }finally{ lendo = false; } }
+  window.mt3663Regra.antigos = antigos;
+  let vez = 0; mtGancho('renderHome', { depois(){ if(vez || !state || !state.user) return; vez = 1; setTimeout(() => { antigos().then(ok => { if(!ok) setTimeout(() => { vez = 0; }, 6e4); }); }, 9000); } });
 })();
 // =====================================================================
 // RC 35.10 — musculação igual à RC29.1 enviada por Marcelo, sobre a 35.9.
@@ -60446,6 +60603,7 @@ window.MT_EXI = {"skin-the-cat":[["skin-the-cat-start","skin-the-cat-peak"]],"tu
   const esc = t => (typeof mtEsc === 'function' ? mtEsc(t) : String(t == null ? '' : t));
   // ---------- medalhas ----------
   const IDS = new Set(["comeback", "consistent", "century", "bday_active", "first_workout", "week_goal", "streak_7", "streak_30", "lift_10", "lift_50", "lift_100", "first_pr", "pr_20", "run_10", "run_50", "run_km_100", "run_5k_run", "run_10k_run", "run_21k_run", "run_42k_run", "run_pr_pace", "walk_10", "walk_5k", "bike_10", "bike_50k", "cali_1", "cali_barra5", "hib_semana", "hib_12", "dupla_1", "monday", "early_bird", "night_owl", "humble", "marathon_time", "newyear", "double", "friday13", "christmas", "versatile", "run_pr_distance", "run_km_500", "bike_km_500", "cali_prancha", "cali_skill", "cali_mestre", "hib_4sem", "dupla_5", "dupla_20", "sec_dupla4sem", "jun_4sem"]), CHAVE = {"uturn||especial": "comeback", "calcheck|12|rara": "consistent", "hundred||especial": "century", "cake||especial": "bday_active", "star|1º|comum": "first_workout", "target||rara": "week_goal", "flame|7|comum": "streak_7", "flame|30|rara": "streak_30", "dumbbell|10|comum": "lift_10", "dumbbell|50|comum": "lift_50", "dumbbell|100|rara": "lift_100", "prup|PR|comum": "first_pr", "prup|20|rara": "pr_20", "shoe|10|comum": "run_10", "shoe|50|comum": "run_50", "road|100km|comum": "run_km_100", "flag|5K|comum": "run_5k_run", "flag|10K|comum": "run_10k_run", "flag|21K|rara": "run_21k_run", "flag|42K|especial": "run_42k_run", "stopwatch||rara": "run_pr_pace", "feet|10|comum": "walk_10", "bike|10|comum": "bike_10", "flag|50K|comum": "bike_50k", "rings|1º|comum": "cali_1", "pullbar|5|rara": "cali_barra5", "hybrid|1|comum": "hib_semana", "hybrid|12|especial": "hib_12", "pair|1º|comum": "dupla_1", "calseg||especial": "monday", "sunrise||especial": "early_bird", "owl||especial": "night_owl", "shieldheart||especial": "humble", "hourglass||especial": "marathon_time", "fireworks||especial": "newyear", "double||especial": "double", "clover||especial": "friday13", "tree||especial": "christmas", "juggle||especial": "versatile", "ruler||rara": "run_pr_distance", "road|500km|especial": "run_km_500", "bike|500km|especial": "bike_km_500", "stopwatch|60s|comum": "cali_prancha", "star||especial": "cali_skill", "crown||especial": "cali_mestre", "hybrid|4|rara": "hib_4sem", "pair|5|rara": "dupla_5", "pair|20|especial": "dupla_20", "pair||especial": "sec_dupla4sem", "calcheck|4|rara": "jun_4sem"}, SOLTAS = new Set(['medal','star','crown','calendar','lock']), EVENTOS = new Set(["ev_anonovo", "ev_natal", "ev_halloween", "ev_carnaval", "ev_consistencia", "ev_pascoa", "ev_equilibrio", "ev_evolucao", "ev_arraia", "ev_inverno", "ev_superacao", "ev_independencia", "ev_primavera", "ev_retafinal"]);
+  if(typeof MT3663_IDS !== 'undefined') MT3663_IDS.forEach(i => IDS.add(i));   // RC 36.63: as dez novas
   // RC 36.18 (autorizado): marcos maiores sobem de nível. O XP da conquista acompanha o nível.
   const NIVEL = {"streak_30": "rara", "lift_100": "rara", "run_21k_run": "rara", "run_42k_run": "especial"}, nivelAntes = window.medalNivel;
   window.medalNivel = function(t){ return (t && NIVEL[t.id]) || nivelAntes.apply(this, arguments); };
@@ -63285,6 +63443,8 @@ html:not(.mt-desk) #scr-sessions #mt358-treinos-acoes{order:3;margin:12px 0 0}ht
 // Dados: id → [raridade, número, o que é, o que significa, como desbloquear, XP]
 // =====================================================================
 window.MT_CARTAS = {"first_workout":["comum",1,"A primeira sessão registrada, do aquecimento ao último exercício.","Começar custa mais do que continuar. Você já passou pela parte difícil.","Concluir e registrar 1 treino",40],"week_goal":["comum",2,"Uma semana inteira do jeito que você planejou.","Plano no papel é intenção. Semana cumprida é compromisso.","Cumprir a meta de treinos de uma semana",80],"lift_10":["comum",3,"Dez sessões de musculação completas.","O corpo já reconhece os movimentos e a técnica começa a firmar.","10 treinos de musculação",40],"first_pr":["comum",4,"A primeira vez que você superou a própria marca.","Seu adversário sempre foi a sua versão anterior.","Bater 1 recorde pessoal",40],"run_10":["comum",5,"Dez saídas para correr.","O fôlego que faltava na primeira já não falta mais.","10 corridas concluídas",40],"walk_10":["comum",6,"Dez caminhadas registradas.","O exercício mais antigo do mundo, feito com constância.","10 caminhadas concluídas",40],"bike_10":["comum",7,"Dez pedaladas, na rua ou na ergométrica.","A roda só fica em pé enquanto anda. O hábito também.","10 pedais concluídos",40],"cali_1":["comum",8,"O primeiro treino usando só o seu corpo como carga.","O equipamento mais completo está sempre com você.","1 treino de calistenia registrado",40],"hib_semana":["comum",9,"Força e fôlego na mesma semana.","Você não precisa escolher entre ser forte e ter resistência.","Musculação e corrida ou bike na mesma semana",40],"dupla_1":["comum",10,"O primeiro treino ao lado de alguém do seu grupo.","Companhia não levanta o peso, mas ajuda a chegar.","1 treino junto, com horários que se cruzam",40],"consistent":["incomum",11,"Doze treinos sem deixar uma semana em branco.","É aqui que o treino deixa de depender de motivação.","12 treinos desde a última semana vazia",80],"streak_7":["incomum",12,"Uma semana inteira dentro do plano.","Treinar no dia de treino e descansar no dia de descanso também é disciplina.","7 dias seguidos cumprindo o plano, com pelo menos 3 treinos",60],"run_5k_run":["incomum",13,"Cinco quilômetros sem dividir em partes.","A primeira distância que faz alguém dizer: eu corro.","Correr 5 km em uma sessão",60],"run_pr_pace":["incomum",14,"Seu melhor ritmo, mais rápido do que o de antes.","O relógio só confirma o que o treino construiu.","Bater o seu recorde de ritmo",80],"walk_5k":["incomum",15,"Cinco quilômetros no seu passo.","Ir longe não exige pressa.","Caminhar 5 km em uma sessão",60],"run_pr_distance":["incomum",16,"A corrida mais longa que você já fez.","O limite de ontem virou o caminho de hoje.","Bater o seu recorde de distância",80],"cali_prancha":["incomum",17,"Um minuto inteiro sem ceder.","Parado por fora, tudo trabalhando por dentro.","60 s em uma série de isometria de core",60],"dupla_5":["incomum",18,"Cinco dias diferentes de treino em companhia.","Nos dias fracos de um, o outro puxa.","5 dias treinando juntos",80],"lift_50":["rara",19,"Meia centena de sessões com carga.","A barra que parecia pesada no começo virou aquecimento.","50 treinos de musculação",80],"pr_20":["rara",20,"Vinte marcas pessoais deixadas para trás.","Progresso não é um salto. São vinte degraus.","20 recordes pessoais",80],"run_50":["rara",21,"Cinquenta vezes você amarrou o tênis e foi.","Correr virou parte da semana, com sol ou sem vontade.","50 corridas concluídas",80],"run_km_100":["rara",22,"Cem quilômetros somados, passo a passo.","A distância entre duas cidades, vencida em pedaços.","100 km de corrida no total",80],"run_10k_run":["rara",23,"Dois dígitos no relógio, em uma corrida só.","Nos dez, a cabeça passa a trabalhar tanto quanto as pernas.","Correr 10 km em uma sessão",80],"bike_50k":["rara",24,"Cinquenta quilômetros em um pedal só.","Uma distância para administrar água, ritmo e cabeça.","Pedalar 50 km em uma sessão",80],"cali_barra5":["rara",25,"Cinco subidas limpas na barra fixa.","Puxar o próprio peso cinco vezes é um marco de força relativa.","5 repetições de barra em uma série, nível Intermediário ou acima",80],"hib_4sem":["rara",26,"Quatro semanas seguidas unindo força e cardio.","Conciliar os dois uma vez é vontade. Quatro vezes é método.","4 semanas híbridas seguidas",80],"jun_4sem":["rara",27,"O grupo inteiro bateu a meta quatro semanas seguidas.","Ninguém ficou para trás, e isso vale mais do que qualquer marca individual.","4 semanas em que todos do desafio cumprem a meta",80],"century":["epica",28,"Cem sessões somadas, em qualquer modalidade.","Ninguém chega a cem por acaso. Isso já faz parte de quem você é.","100 treinos registrados",120],"streak_30":["epica",29,"Um mês inteiro dentro do plano, com treino e descanso.","Trinta dias pedem inteligência: o descanso faz parte do resultado.","30 dias seguidos cumprindo o plano, com pelo menos 12 treinos",120],"lift_100":["epica",30,"Cem treinos de força. O nome vem do centurião, o oficial que ia à frente da tropa romana.","Força de verdade é repetir o básico cem vezes.","100 treinos de musculação",120],"run_21k_run":["epica",31,"Vinte e um quilômetros de ritmo e paciência.","Metade da maratona, com o respeito inteiro.","Correr 21 km em uma sessão",120],"hib_12":["epica",32,"Doze semanas equilibrando ferro e estrada.","Um trimestre inteiro treinando como atleta de verdade.","12 semanas híbridas",120],"run_km_500":["epica",33,"Quinhentos quilômetros de corrida acumulados.","Um par de tênis inteiro gasto em troca de fôlego.","500 km de corrida no total",120],"bike_km_500":["epica",34,"Quinhentos quilômetros sobre duas rodas.","Somando os pedais, você já atravessou um estado.","500 km pedalados no total",120],"cali_skill":["epica",35,"O primeiro movimento de habilidade registrado.","Força, equilíbrio e paciência no mesmo gesto.","1 exercício de habilidade, como parada de mão ou lever",120],"dupla_20":["epica",36,"Vinte dias lado a lado.","Parceria assim se forja como o ferro: com repetição.","20 dias treinando juntos",120],"run_42k_run":["lendaria",37,"A distância lendária: de Maratona a Atenas.","Poucas pessoas correm uma maratona na vida. Você é uma delas.","Correr 42 km em uma sessão",200],"cali_mestre":["lendaria",38,"Um exercício do nível mais alto da calistenia.","O corpo virou instrumento, e você aprendeu a tocar.","1 exercício de nível Especialista",200],"comeback":["secreta",39,"A volta de verdade depois de uma pausa longa.","Parar acontece com todo mundo. Voltar é uma escolha.","3 treinos nas 2 semanas depois de uma pausa de 10 dias ou mais",120],"bday_active":["secreta",40,"Treino no dia em que você completou mais um ano.","O melhor presente do dia foi você quem deu.","Treinar no dia do seu aniversário",120],"monday":["secreta",41,"Quatro segundas-feiras seguidas vencidas.","O dia mais adiado da semana não adia mais você.","Treinar em 4 segundas-feiras seguidas",120],"early_bird":["secreta",42,"Cinco treinos prontos antes de o dia nascer.","Enquanto a cidade dormia, a parte difícil já estava feita.","Treinar entre 4h e 6h em 5 dias",120],"night_owl":["secreta",43,"Treino depois que a maioria já encerrou o dia.","Não existe horário perfeito. Existe o horário que você tem.","Treinar depois das 22h",120],"humble":["secreta",44,"Um treino ajustado para respeitar uma dor.","Recuar na hora certa é o que mantém você treinando no ano que vem.","Adaptar o treino por dor em vez de forçar",120],"marathon_time":["secreta",45,"Duas horas ou mais em movimento.","Resistência é continuar presente quando a novidade acaba.","2 horas ou mais de corrida, caminhada ou pedal, com distância registrada",120],"newyear":["secreta",46,"O ano mal começou e o primeiro treino já foi.","Promessa de Ano Novo dura pouco. Treino feito não.","Treinar em 1º de janeiro",120],"double":["secreta",47,"Musculação e corrida no mesmo dia.","Dois esforços diferentes e uma só disposição.","Musculação e corrida no mesmo dia",120],"friday13":["secreta",48,"Treino em plena sexta-feira 13.","Sorte é o nome que dão para quem aparece todo dia.","Treinar em uma sexta-feira 13",120],"christmas":["secreta",49,"Um tempo para o corpo no meio da festa.","A mesa pode esperar uma hora. O cuidado com você, não.","Treinar em 25 de dezembro",120],"versatile":["secreta",50,"Três formas diferentes de se mover.","Quem varia o estímulo não deixa ponto fraco sem visita.","3 registros em cada uma de 3 modalidades",120],"sec_dupla4sem":["secreta",51,"Quatro semanas seguidas sem deixar o parceiro sozinho.","Compromisso com alguém dura mais do que a preguiça.","Treinar juntos em 4 semanas seguidas",120]};
+// RC 36.63: as dez novas entram aqui, e o número da carta segue a raridade
+if(typeof MT3663_NOVAS !== 'undefined'){ MT3663_NOVAS.forEach(t => { MT_CARTAS[t.id] = [t.r, 0, t.de, t.sg, t.rq, t.xp]; }); const O = ['comum', 'incomum', 'rara', 'epica', 'lendaria', 'secreta']; let n = 0; O.forEach(r => Object.values(MT_CARTAS).forEach(c => { if(c[0] === r) c[1] = ++n; })); }
 (function(){
   if(typeof document === 'undefined' || typeof TROPHIES === 'undefined') return;
   const C = window.MT_CARTAS, TOT = Object.keys(C).length;
@@ -63792,7 +63952,10 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
     run_42k_run:{ base:1, t:345, p:1, v:26, raios:[271, 285], h:[271, 285, 150, 95], f:[[163, 495, 568, 28], [417, 498, 576, 34], [305, 468, 514, 20], [459, 470, 514, 20], [447, 425, 464, 16], [346, 426, 464, 14], [335, 389, 414, 11], [263, 390, 416, 10], [253, 362, 383, 9], [211, 343, 361, 8], [200, 362, 383, 9]] },
     cali_mestre:{ v:26, raios:[272, 250], h:[272, 260, 190, 140] },
     comeback:{ base:1, f:[[264, 170, 410, 62]], v:13 }, bday_active:{ g:[[266, 205, 60], [222, 232, 40], [324, 232, 40]], v:8 }, monday:{}, early_bird:{ h:[270, 420, 200, 110] }, night_owl:{ olhos:[[240.6, 271, 10.4], [276.3, 268.8, 10.4]], h:[290, 150, 190, 150] },
-    humble:{}, marathon_time:{ h:[270, 230, 90, 180], q:.7, v:8 }, newyear:{ o:[[195, 200, 105], [364, 262, 72], [162, 334, 48], [313, 338, 40]], a:445, s:[[256, 600, 95, 200]] }, double:{ t:270, tb:1 }, friday13:{ q:1.1 }, christmas:{ k:[266, 340, 110, 200], g:[[30, 520, 44], [464, 510, 44], [266, 98, 60]] }, versatile:{}, sec_dupla4sem:{ a:300, g:[[190, 410, 90], [334, 400, 90], [104, 340, 36], [420, 320, 36]], s:[[190, 400, 70, 90], [334, 395, 70, 85]] }
+    humble:{}, marathon_time:{ h:[270, 230, 90, 180], q:.7, v:8 }, newyear:{ o:[[195, 200, 105], [364, 262, 72], [162, 334, 48], [313, 338, 40]], a:445, s:[[256, 600, 95, 200]] }, double:{ t:270, tb:1 }, friday13:{ q:1.1 }, christmas:{ k:[266, 340, 110, 200], g:[[30, 520, 44], [464, 510, 44], [266, 98, 60]] }, versatile:{}, sec_dupla4sem:{ a:300, g:[[190, 410, 90], [334, 400, 90], [104, 340, 36], [420, 320, 36]], s:[[190, 400, 70, 90], [334, 395, 70, 85]] },
+    // RC 36.63: as dez novas · ch chuva caindo
+    ano_12meses:{ v:26, raios:[267, 40], h:[267, 237, 120, 120], p:.8 }, lift_mil_ton:{ v:26, p:.6, g:[[270, 520, 120], [110, 545, 70], [440, 525, 80]], h:[350, 345, 90, 90] }, hib_100:{ t:310, p:1, v:18, h:[395, 330, 90, 70] },
+    sec_1ano:{ v:10, h:[266, 288, 120, 120] }, sec_namosca:{ q:.9, h:[263, 288, 80, 80] }, sec_chuva:{ ch:1, g:[[354, 452, 70]] }, walk_km_200:{ p:.7, v:8, h:[245, 297, 110, 80], g:[[374, 486, 56], [263, 387, 24], [288, 365, 16]] }, meio_ano:{ v:14, q:.8 }, corpo_inteiro:{ p:.6, v:8, q:.8 }, bike_20k:{ q:.6 }
   };
   const n2 = x => { const s = String(+(+x).toFixed(4)); return /[.e]/.test(s) ? s : s + '.'; }, vec = a => `vec${a.length}(${a.map(n2).join()})`;
   // RC 36.48: a peça que se move foi filmada em 3D, com o cenário parado (fonte/arte/cartas/filma48.py). [x0, y0, x1, y1 do recorte em 432 × 605, quadros, colunas,
@@ -63841,6 +64004,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
     if(c.f) depois += cada(c.f, (k, i) => { const cam = k[3] > 25 ? 3 : 2; return `{float I=0.;` + [0, 1, 2].slice(0, cam).map(j => { const e = [1, .74, .62][j]; return `{vec2 q=vec2((x.x-${n2(k[0] + [0, -.42, .44][j]*k[3])})/${n2(k[3]*3*(j ? .86 : 1))}+.5,(x.y-${n2(k[2])})/${n2((k[2] - k[1])*1.08*e)}+1.);${j === 1 ? 'q.x=1.-q.x;' : ''}if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)I=max(I,quadro(q,t*${n2([21, 23, 19][j])}+${n2(i*11 + j*17)})*${j ? '.92' : '1.'});}`; }).join('') + `if(I>0.){vec3 F=fogo(I);float a=smoothstep(.04,.42,I);c=mix(c,F,a*.93)+F*(1.-a)*.35;}}`; }) + '\n';
     if(c.v){ const z = (c.f && c.f[0]) || [270, 260, 640, 120], larg = c.f && c.f.length < 3 ? z[3]*2 : 480, cx = c.f && c.f.length < 3 ? z[0] : 270, bs = c.f && c.f.length < 3 ? z[2] - 20 : 680, tp = c.f && c.f.length < 3 ? z[1] - 150 : 120;
       depois += `for(int i=0;i<${c.v};i++){float I=float(i),q=fract(t*(.07+.08*h(vec2(I,2.)))+h(vec2(I,5.)));vec2 E=vec2(${n2(cx)}+(h(vec2(I,8.))-.5)*${n2(larg)}+sin(t*1.3+I*2.)*26.*q,mix(${n2(bs)},${n2(tp)},q));vec2 r=x-E;c+=exp(-dot(r,r)/(3.2+3.*h(vec2(I,1.))))*vec3(1.,.72,.34)*sin(q*3.14)*1.1;}\n`; }
+    if(c.ch) depois += `for(int i=0;i<3;i++){float I=float(i),e=1.+.5*I;vec2 q=vec2(x.x+x.y*.10,x.y)/vec2(17.*e,150.*e);float k=floor(q.x),r=h(vec2(k,I+3.)),f=fract(q.y-t*(2.6+1.1*r)/e+r*7.);c+=smoothstep(.10,.0,abs(fract(q.x)-.5))*smoothstep(.0,.05,f)*smoothstep(.34,.05,f)*step(.35,h(vec2(k,floor(q.y-t*(2.6+1.1*r)/e+r*7.))))*vec3(.62,.70,1.)*(.10+.16*I);}\n`;
     if(c.onda) depois += `{float a=mod(t,8.5)/1.9,R=length((x-vec2(270,360))/vec2(1.,1.25))/420.;if(a<1.25){float w=exp(-pow((R-a)*7.,2.))*(1.-smoothstep(.6,1.25,a));c+=w*(c*.9+vec3(1.,.8,.42)*.16);}}\n`;
     return `precision highp float;varying vec2 v;uniform sampler2D T,Q,S;uniform float t;uniform vec2 o;
 float h(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.3);return fract(p.x*p.y);}
@@ -63857,11 +64021,11 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
   let vivo = null;
   const img = s => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = s; });
   function para(){ const a = vivo; vivo = null; if(!a) return; cancelAnimationFrame(a.q); try{ a.cv.remove(); const e = a.gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); }catch(e){} }
-  async function liga(id){
+  async function liga(id, preso){   // preso (RC 36.63): fica no primeiro quadro enquanto a carta nasce de partículas
     para(); const c = V[id], b = document.querySelector('#modal-inner .ct-vira'); if(!c || !b || !(state.trophies || []).includes(id) || !mtMovimentoOk()) return;
     const im = b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!im) return;
     const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha:false, antialias:false, depth:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:!window.__mtTeste }); if(!gl) return;
-    const a = vivo = { cv, gl, q:0, id }; cv.className = 'ct-im cv-gl'; cv.width = 432; cv.height = 605; cv.setAttribute('aria-hidden', 'true');
+    const a = vivo = { cv, gl, q:0, id, preso:!!preso }; cv.className = 'ct-im cv-gl'; cv.width = 432; cv.height = 605; cv.setAttribute('aria-hidden', 'true');
     let ts; try{ ts = await Promise.all([img(`./cartas/${c.base ? 'base/' : ''}${id}.webp`), c.f ? img('./cartas/chama.webp') : null, FILME[id] ? img(`./cartas/gesto/${id}.webp`) : null]); }catch(e){ if(vivo === a) para(); return; }
     if(vivo !== a || !im.isConnected) return vivo === a ? para() : undefined;
     const pg = gl.createProgram(); let ok = true;
@@ -63870,20 +64034,21 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
     gl.useProgram(pg); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const p = gl.getAttribLocation(pg, 'p'); gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
     ts.forEach((m, i) => { if(!m) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m); for(const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); });
     const U = k => gl.getUniformLocation(pg, k), ut = U('t'), uo = U('o'); gl.uniform1i(U('T'), 0); gl.uniform1i(U('Q'), 1); gl.uniform1i(U('S'), 2);
-    let ox = 0, oy = 0, t = 0, ant = 0, n = 0, soma = 0, baixou = 0; const mb = document.getElementById('modal-back');
-    a.passo = dt => { t += dt; const g = parseFloat(b.style.getPropertyValue('--ry')) || 0, w = parseFloat(b.style.getPropertyValue('--rx')) || 0; ox += (g/9 - ox)*.08; oy += (-w/9 - oy)*.08; gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(ut, t); gl.uniform2f(uo, ox, oy); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    let ox = 0, oy = 0, t = 0, solto = preso ? 0 : 9, ant = 0, n = 0, soma = 0, baixou = 0; const mb = document.getElementById('modal-back');
+    a.passo = dt => { a.t = t += dt; const g = parseFloat(b.style.getPropertyValue('--ry')) || 0, w = parseFloat(b.style.getPropertyValue('--rx')) || 0; ox += (g/9 - ox)*.08; oy += (-w/9 - oy)*.08; gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(ut, t); gl.uniform2f(uo, ox, oy); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     t = 2; a.passo(0); im.after(cv); requestAnimationFrame(() => cv.classList.add('on')); b.classList.add('gl-on');
     const roda = ms => {
       if(vivo !== a) return; if(!cv.isConnected || !mb || !mb.classList.contains('on') || gl.isContextLost()) return para();
-      a.q = requestAnimationFrame(roda); const d = ms - ant; ant = ms; if(document.hidden || b.classList.contains('v') || d > 400){ n = soma = 0; return; }
-      a.passo(d/1000);
+      a.q = requestAnimationFrame(roda); const d = ms - ant; ant = ms; if(document.hidden || a.preso || b.classList.contains('v') || d > 400){ n = soma = 0; return; }
+      // depois de nascer de partículas (RC 36.63): 1 s parada e o movimento entra aos poucos em 2 s, para o objeto não parecer que pulou
+      solto += d/1000; const f = Math.max(0, Math.min(1, (solto - 1)/2)); a.passo(d/1000*f*f*(3 - 2*f));
       if(++n > 20) soma += d; if(n === 80){ const m = soma/60; n = soma = 0; if(m > 27){ if(baixou++ > 1){ cancelAnimationFrame(a.q); a.q = 0; b.classList.remove('gl-on'); vivo = null; return; } cv.width = Math.round(cv.width*.72); cv.height = Math.round(cv.height*.72); } }
     };
-    a.q = requestAnimationFrame(roda);
+    a.q = requestAnimationFrame(roda); return a;
   }
   window.mtVida = { liga, para, programa, agora:() => vivo };
   const det0 = window.openTrophyDetail;
-  window.openTrophyDetail = function(id){ const r = det0.apply(this, arguments); try{ if(V[id]) setTimeout(() => liga(id), 60); else para(); }catch(e){} return r; };
+  window.openTrophyDetail = function(id){ const r = det0.apply(this, arguments); try{ if(V[id]) setTimeout(() => { if(!(window.mt63 && mt63.agora())) liga(id); }, 60); else para(); }catch(e){} return r; };
   mtGancho('closeModal', { depois(){ setTimeout(() => { const m = document.getElementById('modal-back'); if(!m || !m.classList.contains('on')) para(); }, 80); } });
 
   const s = document.createElement('style'); s.id = 'rc3634-vida';
@@ -65379,4 +65544,120 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
   const st = document.createElement('style'); st.textContent = '.mt62-som{position:absolute;top:calc(16px + env(safe-area-inset-top));right:56px;width:48px;height:48px;border:0;background:none;color:#fff;display:grid;place-items:center;z-index:4;padding:0}.mt62-som svg{width:25px;height:25px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}.sa-intro .mt62-som,.sa-stage:not(.mt62-r) .mt62-som{right:62px;top:calc(12px + env(safe-area-inset-top))}'; document.head.appendChild(st);
   window.mt62Som = { retro, final, hist, tocador, ambiente, botao, quer, liga, suspende:s => { if(ac) (s ? ac.suspend() : ac.resume()).catch(() => {}); }, estado:() => ac && ac.state };
   document.addEventListener('visibilitychange', () => { if(ac && document.querySelector('.sa-intro,.sa-stage')) mt62Som.suspende(document.hidden || !!document.querySelector('.sa-intro.pausado')); });
+})();
+// =====================================================================
+// RC 36.63 — A CARTA NASCE DE PARTÍCULAS. Teste: testes/ia/rc3663_nascer.py
+//  Ao abrir uma conquista nova (pelo aviso ou pela coleção), a imagem da própria carta se forma ponto a ponto. Quanto mais rara, mais etapas:
+//  comum: poeira que sobe e assenta · incomum: anel que gira e fecha · rara: a figura em relevo, uma onda e faíscas ·
+//  épica: galáxia em espiral, figura girando, raios · lendária: céu inteiro de pontos, volta completa, clarão e chuva dourada · secreta: primeiro um "?".
+//  • Nada para baixar: os pontos saem da imagem que a carta já usa. A conta toda é da placa de vídeo; o aparelho só passa a hora.
+//  • Uma vez por conquista nova. Depois, só em "Rever a abertura". Tocar na tela pula. A coleção continua parada.
+//  • Aparelho que não acompanha: metade dos pontos; se ainda assim não der, a carta aparece direto. "Reduzir movimento" ou sem placa de vídeo: como era.
+//  • A animação da carta aberta (rc3632-w-vida) espera esta acabar. Critérios, datas, XP e avisos não são tocados.
+// =====================================================================
+(function(){
+  'use strict';
+  if(typeof document === 'undefined' || !window.MT_CARTAS || typeof window.openTrophyDetail !== 'function') return;
+  const C = window.MT_CARTAS, tem = id => (state.trophies || []).includes(id);
+  // n pontos · junta: até formar a figura · segura: tempo da figura · pousa: volta a ser carta · resto: faíscas e saída · veu: escurece o fundo · z relevo · giro (radianos)
+  const N = {
+    comum:{ k:0, n:6500, junta:.80, segura:0, pousa:.22, resto:.45, veu:0, z:0, giro:0, fa:0, cor:[.86, .92, .95] },
+    incomum:{ k:1, n:10000, junta:1.10, segura:.10, pousa:.35, resto:.65, veu:.45, z:.10, giro:.45, fa:60, cor:[1, .74, .52] },
+    rara:{ k:2, n:15000, junta:1.35, segura:.55, pousa:.45, resto:.95, veu:.68, z:.26, giro:1.0, fa:190, onda:1, cor:[.66, .84, 1] },
+    epica:{ k:3, n:20000, junta:1.85, segura:1.0, pousa:.55, resto:1.25, veu:.84, z:.40, giro:2.2, fa:380, onda:2, raios:.5, cor:[1, .86, .52] },
+    lendaria:{ k:4, n:28000, junta:2.50, segura:1.60, pousa:.65, resto:2.30, veu:.95, z:.42, giro:6.2832, fa:820, onda:3, raios:.85, clarao:1, cor:[1, .82, .42] },
+    secreta:{ k:5, n:17000, junta:1.35, enigma:1.0, vira:1.0, segura:.35, pousa:.5, resto:1.1, veu:.86, z:.24, giro:1.4, fa:260, onda:1, cor:[.80, .70, 1] } };
+  // o relógio da abertura anda mais devagar que o de verdade: LENTO até a carta surgir, SAIDA depois (teste 2: o Marcelo achou rápido)
+  const LENTO = .58, SAIDA = .85, dura = p => T3de(p)/LENTO + (total(p) - T3de(p))/SAIDA, T3de = p => pousaEm(p) + p.pousa*.55;
+  const pousaEm = p => p.junta + (p.enigma || 0) + (p.vira || 0) + p.segura, total = p => pousaEm(p) + p.pousa + p.resto;
+
+  const VS = `precision highp float;attribute vec4 a;attribute vec3 c;attribute vec4 r;attribute vec2 q;uniform vec2 R,O,S;uniform float t,m,K,D,J,E,V,P0,PD,Z,G,FF;uniform vec3 X;varying vec4 w;
+float s(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}float o(float x){x=1.-clamp(x,0.,1.);return 1.-x*x*x;}
+void main(){vec3 p;float A=1.,g=1.;
+if(m<.5){
+ float pousa=s((t-P0)/(PD*.5)),at=.42*r.x*J,e=s((t-at)/(J-at));vec3 F=vec3((a.xy-.5)*S,a.z*Z*S.x*(1.-pousa));
+ float an=G*(1.-s((t-J*.45)/(P0+PD*.5-J*.45)));vec3 f=vec3(F.x*cos(an)+F.z*sin(an),F.y,F.z*cos(an)-F.x*sin(an));
+ vec3 i;float h=6.2832*r.y;
+ if(K<.5)i=vec3((a.x-.5)*S.x*1.12+18.*sin(t*2.+h),S.y*(.62+.45*r.z)-t*S.y*.22,0.);
+ else if(K<1.5){float b=h+t*(2.6-1.2*r.z);i=vec3(cos(b)*S.x*(.72+.16*r.z),sin(b)*S.x*.26+S.y*(r.w-.5)*.5,sin(b)*S.x*.5);}
+ else if(K<2.5){float b=h+t*1.1,y=r.z*2.-1.,k=sqrt(1.-y*y);i=vec3(cos(b)*k,y,sin(b)*k)*S.x*(1.05+.35*r.w-.25*t);}
+ else if(K<3.5){float d=.12+1.05*sqrt(r.z),b=h*.12+floor(r.y*3.)*2.0944+d*5.2+t*(2.3-1.1*d);i=vec3(cos(b)*d*S.x,sin(b)*d*S.x*.42+(r.w-.5)*S.x*.10,sin(b)*d*S.x*.8);}
+ else if(K<4.5){float v=s(t/(J*.62)),b;vec2 L=(vec2(r.y,r.z)-.5)*R*1.15;float d=mix(length(L),S.x*(.18+.62*r.w),v);b=atan(L.y,L.x)+v*(4.+3.*r.w);i=vec3(cos(b)*d,sin(b)*d*mix(1.,.55,v),sin(b)*d*.7*v);}
+ else{i=vec3(cos(h+t)*S.x*(.5+.8*r.z),sin(h*1.7+t*.8)*S.y*(.3+.5*r.w),sin(h)*S.x*.5);}
+ if(K>4.5){float e2=s((t-J-E-.35*r.w*V)/(V*.65));vec3 Q=vec3((q-.5)*S.x*.95,(r.z-.5)*S.x*.10);float b=.5*sin(t*1.3);Q=vec3(Q.x*cos(b)+Q.z*sin(b),Q.y,Q.z*cos(b)-Q.x*sin(b));Q.xy+=2.2*vec2(sin(t*3.+h),cos(t*2.6+h));vec3 M=mix(i,Q,e);float so=sin(3.1416*e2);p=mix(M,f,e2)+vec3(cos(h),sin(h),sin(h*2.))*so*S.x*.30;}
+ else p=mix(i,f,e);
+ float solto=1.-e;p.xy+=solto*9.*vec2(sin(t*2.7+h*3.),cos(t*2.3+h*2.))+(1.-pousa)*e*1.1*vec2(sin(t*4.+h),cos(t*3.4+h*2.));
+ A=s(t/(K>3.5&&K<4.5?.9:.35)-r.x*.5)*(1.-s((t-P0-PD*.45)/(PD*.75)))*mix(1.,.60,e);g=(.75+.55*r.w)*(1.+solto*.55*r.z);w=vec4(mix(mix(c,X,.35*solto),c,e),1.);
+ if(K>4.5)w.rgb=mix(w.rgb,X*(.62+.5*r.z),(1.-s((t-J-E)/V))*.85);
+}else{
+ float u=t-P0-PD*.45-a.w;h2: ;
+ float an=r.x*6.2832,v=(.35+1.15*r.y*r.y)*S.x;
+ if(r.w<.5){float k=(1.-exp(-2.4*u))/2.4;p=vec3((a.xy-.5)*S+vec2(cos(an),sin(an)-.35)*v*k*1.9+vec2(0.,S.x*.34*u*u),0.);A=step(0.,u)*(1.-s(u/(.55+.75*r.z)));}
+ else{p=vec3((r.x-.5)*R.x*1.05+16.*sin(u*2.+an),-O.y-10.+u*(.20+.22*r.y)*R.y,0.);A=step(0.,u)*s(u*4.)*(1.-s((u-1.1)/.9));}
+ g=.7+1.1*r.z;w=vec4(mix(X,vec3(1.),.45*r.y),1.);A*=.55+.45*sin(u*17.+an);
+}
+ float d=S.x*3.4,z=d/(d-p.z);vec2 y=(O+p.xy*z)/R*2.-1.;gl_Position=vec4(y.x,-y.y,0.,1.);gl_PointSize=max(1.,FF*g*z*D);w.a=max(0.,A);}`.replace('h2: ;', '');
+  const FS = 'precision mediump float;varying vec4 w;void main(){float d=length(gl_PointCoord-.5)*2.;float k=smoothstep(1.,.25,d);gl_FragColor=vec4(w.rgb*w.a*k,0.);}';
+
+  // ---------- pontos: mais onde a imagem tem luz e contorno, para a figura aparecer no escuro ----------
+  const azar = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
+  function pontos(im, p){
+    const W = 220, H = 308, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently:true }); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, L = new Float32Array(W*H); for(let i = 0; i < W*H; i++) L[i] = (d[i*4]*.3 + d[i*4 + 1]*.59 + d[i*4 + 2]*.11)/255;
+    const ac = new Float32Array(W*H); let s = 0; for(let j = 0; j < H; j++) for(let i = 0; i < W; i++){ const k = j*W + i, e = Math.abs(L[k] - L[k + (i < W - 1 ? 1 : 0)]) + Math.abs(L[k] - L[k + (j < H - 1 ? W : 0)]); s += (.05 + L[k]*.75 + Math.min(.6, e*3.2))*(j > H*.66 ? .45 : 1); ac[k] = s; }
+    const r = azar(4177), T = p.n + p.fa, B = new Float32Array(T*13); let Q = null;
+    if(p.enigma){ const c = document.createElement('canvas'); c.width = c.height = 120; const g = c.getContext('2d', { willReadFrequently:true }); g.font = '900 128px Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('?', 60, 66); const D = g.getImageData(0, 0, 120, 120).data; Q = []; for(let i = 0; i < 14400; i++) if(D[i*4 + 3] > 120) Q.push(i); }
+    for(let n = 0; n < T; n++){ const o = n*13; let u = r(), v = r(), z = 0, sd = 0, R = 1, G = 1, A = 1;
+      if(n < p.n){ const q = r()*s; let a = 0, b = W*H - 1; while(a < b){ const m = (a + b) >> 1; ac[m] < q ? a = m + 1 : b = m; } const i = a % W, j = a/W | 0; u = (i + r())/W; v = (j + r())/H; const cx = (u - .5)*2, cy = (v - .42)*2; z = (L[a] - .38)*.75 + .42*Math.max(0, 1 - cx*cx*1.3 - cy*cy) - .12; const f = 1.12; R = Math.min(1, d[a*4]/255*f + .03); G = Math.min(1, d[a*4 + 1]/255*f + .03); A = Math.min(1, d[a*4 + 2]/255*f + .03); }
+      else { const l = r(); if(l < .5){ u = l < .25 ? 0 : 1; } else v = l < .75 ? 0 : 1; }
+      const chuva = n >= p.n && p.k === 4 && r() < .45; if(n >= p.n) sd = chuva ? r()*.9 : r()*.12;
+      B.set([u, v, z, sd, R, G, A, r(), r(), r(), n >= p.n ? (chuva ? .9 : .1) : r()], o); if(Q){ const i = Q[r()*Q.length | 0]; B[o + 11] = (i % 120 + r())/120; B[o + 12] = ((i/120 | 0) + r())/120; } }
+    return B; }
+
+  let vivo = null;
+  const fim = (a, mostra) => { if(!a || a.morto) return; a.morto = 1; cancelAnimationFrame(a.q); if(vivo === a) vivo = null; if(a.pv) a.pv.then(v => { if(v) v.preso = false; }); if(mostra !== 0 && a.b.isConnected) surge(a); a.b.classList.remove('cp-nasce'); a.ov.classList.add('sai'); setTimeout(() => { try{ const e = a.gl && a.gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); }catch(e){} a.ov.remove(); }, 380); if(a.b.isConnected && window.mtVida) setTimeout(() => { if(!vivo && a.b.isConnected && !(mtVida.agora() && mtVida.agora().cv.isConnected)) mtVida.liga(a.id); }, 60); };
+  function surge(a){ if(a.surgiu) return; a.surgiu = 1; const b = a.b; b.classList.remove('nova', 'cp-nasce'); if(b.classList.contains('v')) b.click(); b.classList.add('cp-surge', 'cp-' + a.r); setTimeout(() => b.classList.add('brilha'), 160); setTimeout(() => b.classList.remove('cp-surge', 'cp-' + a.r), 1300); a.ov.classList.add('luz'); }
+  function nasce(id){
+    const b = document.querySelector('#modal-inner .ct-vira'), r = C[id] && C[id][0], p = N[r], im = b && b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!p || !im || !mtMovimentoOk() || document.hidden) return false;
+    if(vivo) fim(vivo, 0); if(window.mtVida) mtVida.para(); const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha:true, premultipliedAlpha:true, antialias:false, depth:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:!window.__mtTeste }); if(!gl) return false;
+    const ov = document.createElement('div'); ov.className = 'cp-ov cp-n-' + r; ov.setAttribute('aria-hidden', 'true'); const T3 = T3de(p); ov.style.cssText = `--v:${p.veu};--t3:${T3.toFixed(2)}s;--jt:${(p.junta*.7/LENTO).toFixed(2)}s;--c:rgb(${p.cor.map(x => Math.round(x*255)).join()})`;
+    ov.innerHTML = `<i class="cp-veu"></i>${p.raios ? `<i class="cp-ra" style="--o:${p.raios}"></i>` : ''}`; ov.appendChild(cv); ov.insertAdjacentHTML('beforeend', `${p.clarao ? '<i class="cp-cl"></i>' : ''}${'<i class="cp-on"></i>'.repeat(p.onda || 0)}${p.k > 1 ? '<span class="cp-pu">Toque para pular</span>' : ''}`); [...ov.querySelectorAll('.cp-on')].forEach((e, i) => e.style.setProperty('--i', i));
+    const a = vivo = { id, r, b, ov, cv, gl, q:0, t:0, n:p.n, p, T3, T:total(p) }; b.classList.add('cp-nasce'); b.classList.remove('brilha');
+    const pronta = im.complete && im.naturalWidth ? Promise.resolve(im) : new Promise((ok, no) => { im.addEventListener('load', () => ok(im), { once:true }); im.addEventListener('error', no, { once:true }); setTimeout(no, 2500); });
+    // a carta que vai aparecer é montada já, escondida e parada no primeiro quadro: os pontos saem dela, então nada muda de lugar quando ela surge
+    pronta.then(() => window.mtVida ? Promise.race([a.pv = mtVida.liga(id, 1).catch(() => null), new Promise(r => setTimeout(r, 1800))]) : null).then(v => { if(vivo !== a || !b.isConnected) return fim(a, 0); a.vida = v && v === mtVida.agora() ? v : null; monta(a, im); }).catch(() => fim(a)); return true; }
+  function monta(a, im){
+    const { gl, p, cv, ov, b } = a, pg = gl.createProgram(); for(const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]){ const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); if(!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()){ console.log('carta nasce:', gl.getShaderInfoLog(h)); return fim(a); } gl.attachShader(pg, h); }
+    gl.linkProgram(pg); if(!gl.getProgramParameter(pg, gl.LINK_STATUS)) return fim(a); gl.useProgram(pg); let B; try{ if(a.vida) a.vida.passo(0); B = pontos(a.vida ? a.vida.cv : im, p); }catch(e){ console.log('carta nasce:', e); return fim(a); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW); [['a', 4, 0], ['c', 3, 16], ['r', 4, 28], ['q', 2, 44]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(pg, n); if(l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 52, o); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
+    document.body.appendChild(ov); const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); gl.viewport(0, 0, cv.width, cv.height);
+    const U = {}, u = (n, ...v) => { const l = U[n] || (U[n] = gl.getUniformLocation(pg, n)); if(l) gl['uniform' + v.length + 'f'](l, ...v); }; u('R', W, H); u('K', p.k); u('D', dpr); u('J', p.junta); u('E', p.enigma || 0); u('V', p.vira || .001); u('P0', pousaEm(p)); u('PD', p.pousa); u('Z', p.z); u('G', p.giro); u('X', ...p.cor);
+    const mb = document.getElementById('modal-back'); let S = 0;
+    const desenha = () => { const k = (a.vida && a.vida.cv.isConnected ? a.vida.cv : im).getBoundingClientRect(); if(!k.width) return; const x = k.left + k.width/2, y = k.top + k.height/2; u('O', x, y); u('S', k.width, k.height); if(S !== k.width){ S = k.width; ov.style.setProperty('--x', x + 'px'); ov.style.setProperty('--y', y + 'px'); ov.style.setProperty('--w', k.width + 'px'); } u('t', a.t); u('FF', Math.max(1.7, Math.sqrt(k.width*k.height/p.n)*1.02)); gl.clear(gl.COLOR_BUFFER_BIT); u('m', 0); gl.drawArrays(gl.POINTS, 0, a.n); if(p.fa && a.t > a.T3 - .5){ u('m', 1); gl.drawArrays(gl.POINTS, p.n, p.fa); } }; a.desenha = desenha;
+    let ant = 0, c = 0, soma = 0, corte = 0; const roda = ms => { if(a.morto) return; if(!b.isConnected || !mb || !mb.classList.contains('on') || gl.isContextLost()) return fim(a, 0); a.q = requestAnimationFrame(roda); if(document.hidden || a.segura){ ant = 0; return; } const d = ant ? ms - ant : 0; ant = ms; a.t += Math.min(.05, d/1000)*(a.t < a.T3 ? LENTO : SAIDA);
+      if(d && ++c > 4){ soma += d; if(c === 18){ const m = soma/14; c = soma = 0; if(m > 42){ if(corte++) return fim(a); a.n = Math.round(a.n*.5); } } }
+      if(a.t >= a.T3) surge(a); if(a.vida && a.t > pousaEm(p) + p.pousa*1.3) a.vida.preso = false; if(a.t >= a.T) return fim(a); desenha(); };
+    // tocar no ✕ fecha a carta na hora; em qualquer outro lugar, pula a abertura
+    const xis = e => [...mb.querySelectorAll('.jan-x')].find(q => { const k = q.getBoundingClientRect(); return e.clientX >= k.left - 4 && e.clientX <= k.right + 4 && e.clientY >= k.top - 4 && e.clientY <= k.bottom + 4; });
+    ov.addEventListener('click', e => { const q = xis(e); if(q){ fim(a, 0); q.click(); } });
+    ov.addEventListener('pointerdown', e => { if(xis(e)) return; e.preventDefault(); if(a.t < a.T3 - .12) fim(a); }); requestAnimationFrame(() => ov.classList.add('on')); a.q = requestAnimationFrame(roda); }
+
+  // ---------- quando toca ----------
+  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtMovimentoOk()) botao(b, id); if(b.classList.contains('nova')) nasce(id); } }catch(e){ console.log('carta nasce:', e); } return r; };
+  function botao(b, id){ const d = b.parentNode.querySelector('.ct-dica'); if(!d) return; const l = document.createElement('div'); l.className = 'cp-li'; d.replaceWith(l); l.appendChild(d); const n = document.createElement('button'); n.type = 'button'; n.className = 'cp-re'; n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>Rever a abertura'; n.onclick = () => { if(!vivo) nasce(id); }; l.appendChild(n); }
+  mtGancho('closeModal', { depois(){ if(vivo) setTimeout(() => { const m = document.getElementById('modal-back'); if(vivo && (!m || !m.classList.contains('on'))) fim(vivo, 0); }, 60); } });
+  window.mt63 = { pontos, dura, nasce, agora:() => vivo, N, total, pousaEm };
+
+  const s = document.createElement('style'); s.id = 'rc3663-nascer'; s.textContent = `
+.ct-vira.cp-nasce{opacity:0!important;animation:none!important}.ct-vira.cp-surge{animation:cpSurge .7s ease-out both!important}.ct-vira.cp-epica.cp-surge,.ct-vira.cp-lendaria.cp-surge{animation-duration:.9s!important}
+@keyframes cpSurge{from{opacity:0}to{opacity:1}}
+.cp-ov{position:fixed;inset:0;z-index:100050;overflow:hidden;touch-action:none;transition:opacity .35s}.cp-ov.sai{opacity:0;pointer-events:none}.cp-ov.luz{pointer-events:none}.cp-ov canvas{position:absolute;inset:0;width:100%;height:100%}.cp-ov i{position:absolute;display:block;pointer-events:none}
+.cp-pu{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:rgba(235,240,255,.72);opacity:0}.cp-ov.on .cp-pu{animation:cpPu .6s ease-out 1.8s both}.cp-ov.luz .cp-pu{display:none}@keyframes cpPu{to{opacity:1}}
+.cp-veu{inset:0;background:#04060f;opacity:0;transition:opacity .4s}.cp-ov.on .cp-veu{opacity:var(--v)}.cp-ov.luz .cp-veu{opacity:0;transition-duration:.7s}
+.cp-ra{left:var(--x);top:var(--y);width:calc(var(--w)*3.4);height:calc(var(--w)*3.4);margin:calc(var(--w)*-1.7) 0 0 calc(var(--w)*-1.7);opacity:0;background:repeating-conic-gradient(from 0deg,transparent 0 9deg,var(--c) 14deg,transparent 19deg 30deg);-webkit-mask:radial-gradient(closest-side,#0000 12%,#000 30%,#0000 96%);mask:radial-gradient(closest-side,#0000 12%,#000 30%,#0000 96%)}
+.cp-ov.on .cp-ra{animation:cpRaio 9s linear both,cpAcende 1.1s ease-out var(--jt) both}.cp-ov.luz .cp-ra{animation:cpRaio 9s linear both,cpApaga .9s ease-out both}@keyframes cpRaio{to{transform:rotate(70deg)}}@keyframes cpAcende{from{opacity:0}to{opacity:calc(var(--o)*.36)}}@keyframes cpApaga{from{opacity:calc(var(--o)*.36)}to{opacity:0}}
+.cp-on{left:var(--x);top:var(--y);width:var(--w);height:var(--w);margin:calc(var(--w)/-2) 0 0 calc(var(--w)/-2);border-radius:50%;border:2px solid var(--c);opacity:0}.cp-ov.luz .cp-on{animation:cpOnda .95s cubic-bezier(.15,.7,.3,1) calc(var(--i)*.14s) both}@keyframes cpOnda{from{opacity:.85;transform:scale(.35)}to{opacity:0;transform:scale(2.5)}}
+.cp-cl{left:var(--x);top:var(--y);width:calc(var(--w)*3.6);height:calc(var(--w)*3.6);margin:calc(var(--w)*-1.8) 0 0 calc(var(--w)*-1.8);opacity:0;background:radial-gradient(closest-side,#fffdf2,#ffe9a8d9 22%,#ffc94c55 48%,#ffc94c00)}.cp-ov.luz .cp-cl{animation:cpClarao .9s ease-out both}@keyframes cpClarao{0%{opacity:0;transform:scale(.3)}16%{opacity:.95}to{opacity:0;transform:scale(1)}}
+.cp-li{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 14px;margin-top:4px}.cp-li .ct-dica{margin:0}.cp-re{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;border:0;background:none;color:var(--primary);font:inherit;font-size:13px;font-weight:700}.cp-re svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}`;
+  document.head.appendChild(s);
 })();
