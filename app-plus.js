@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.72 — app-plus.js
+// MetaTreino 2027 RC 36.73 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.72' };
+const MTP = { versao: '2027-rc.36.73' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -2065,12 +2065,12 @@ function mtSyncPill(txt, tipo, ms){
   MT_SYNC.el.innerHTML = (tipo==='sync'?'<span class="btn-spin"></span>':'') + txt;
   if(ms) MT_SYNC.t = setTimeout(()=>mtSyncPill(''), ms);
 }
-window.addEventListener('offline', ()=>{ if(fbUser) mtSyncPill('Sem conexão · suas alterações ficam salvas neste aparelho', 'off'); });
+window.addEventListener('offline', ()=>{ if(fbUser) mtSyncPill(mtFalhaLocal73 ? 'Sem conexão · confira o espaço disponível no aparelho' : 'Sem conexão · salvamento local', 'off'); });
 window.addEventListener('online', ()=>{
   if(!fbUser){ mtSyncPill(''); return; }
   mtSyncPill('Sincronizando suas informações…', 'sync');
   try{ syncToCloud(); }catch(e){}
-  const fim = ()=>window.mtNuvemFim(12000).then(ok => ok ? mtSyncPill('Informações sincronizadas', 'ok', 2200) : mtSyncPill('Ainda não chegou à nuvem · está salvo neste aparelho', 'off', 4200));   // RC 36.49: antes dizia "sincronizadas" até quando o envio falhava
+  const fim = ()=>window.mtNuvemFim(12000).then(ok => ok ? mtSyncPill('Informações sincronizadas', 'ok', 2200) : mtSyncPill('A nuvem ainda não confirmou o envio', 'off', 4200));   // RC 36.49: antes dizia "sincronizadas" até quando o envio falhava
   try{ (db.waitForPendingWrites ? db.waitForPendingWrites() : Promise.resolve()).then(fim, fim); }catch(e){ fim(); }
 });
 
@@ -9547,7 +9547,7 @@ async function syncAgora(){
 }
 // a internet voltou: envia o que ficou pendente (o Firestore também reenvia sozinho; isto cobre o
 // caso em que o app foi aberto offline e nada foi gravado na nuvem ainda)
-window.addEventListener('online', ()=>{ setTimeout(()=>{ try{ if(fbUser && state && state.user && !state.user.blocked){ _assinaturaNuvem = ''; syncToCloud(); ouveNuvem(); } }catch(e){} }, 2500); });
+window.addEventListener('online', ()=>{ setTimeout(()=>{ try{ if(fbUser && state && state.user && !state.user.blocked){ if(window.mt3611Pendente()) syncToCloud(); ouveNuvem(); } }catch(e){} }, 2500); });
 mtGancho('renderProfile', { depois(){ try{ const el = $('pf-sync-val'); if(el){ const ack = +mtLS('mt_nuvem_ok_' + uidDados()) || 0; el.textContent = navigator.onLine === false ? 'sem internet ›' : (ack ? 'sincronizado ' + _syncQuando(ack) + ' ›' : 'ver status ›'); } }catch(e){} }});
 
 // ---------- 3. Parceiros e créditos dos vídeos (administradores) ----------
@@ -52744,22 +52744,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     window.mtPlanoVerifica = verificaNovo;
     try{ mtPlanoVerifica = verificaNovo; }catch(e){}
   }
-  // hidden + pagehide chamavam syncToCloud duas vezes seguidas,
-  // serializando e gravando o documento inteiro em duplicidade.
-  if(typeof syncToCloud === 'function'){
-    const syncAntes = syncToCloud;
-    let ultimoSyncOculto = 0;
-    const syncNovo = function(){
-      if(document.visibilityState === 'hidden'){
-        const agora = Date.now();
-        if(agora - ultimoSyncOculto < 1500) return;
-        ultimoSyncOculto = agora;
-      }
-      return syncAntes.apply(this, arguments);
-    };
-    window.syncToCloud = syncNovo;
-    try{ syncToCloud = syncNovo; }catch(e){}
-  }
+  // RC 36.73: syncToCloud deduplica por conteúdo, inclusive quando a aba está oculta.
   // Ciclo inserir/remover da dica de progressão: a 35.9 removia
   // .card-info do registro a cada 5 s e a 35.10 reinseria por observer.
   // Renomear a classe da dica (mesmo visual via CSS) encerra o ciclo;
@@ -56412,15 +56397,15 @@ if(typeof window !== 'undefined'){
 // =====================================================================
 (function(){
   if(typeof window === 'undefined') return;
-  const PEND = 'mt3611_pendente';
+  // RC 36.73: cada conta tem sua própria pendência, baixada somente pelo envio confirmado.
   const pill = (t, tipo, ms) => { try{ if(typeof mtSyncPill === 'function') mtSyncPill(t, tipo, ms); }catch(e){} };
   const logado = () => { try{ return typeof fbUser !== 'undefined' && !!fbUser; }catch(e){ return false; } };
   let ultimoAviso = 0;
   function marcaPendente(){
-    try{ localStorage.setItem(PEND, String(Date.now())); }catch(e){}
+    if(mtFalhaLocal73 || !mtPendente73(uidDados())) return;
     if(Date.now() - ultimoAviso > 45000){ ultimoAviso = Date.now(); pill('Salvo neste aparelho · sincroniza quando a internet voltar', 'off', 3200); }
   }
-  window.mt3611Pendente = () => { try{ return +localStorage.getItem(PEND) || 0; }catch(e){ return 0; } };
+  window.mt3611Pendente = () => logado() ? +mtPendente73(uidDados()) || 0 : 0;
   if(typeof window.saveData === 'function' && !window.saveData.__mt311){
     const orig = window.saveData;
     window.saveData = function(){
@@ -56431,13 +56416,13 @@ if(typeof window !== 'undefined'){
     window.saveData.__mt311 = true;
     try{ saveData = window.saveData; }catch(e){}
   }
-  window.addEventListener('online', () => { setTimeout(() => { try{ localStorage.removeItem(PEND); }catch(e){} }, 2500); });
+
   // abriu o app sem internet: avisa uma vez, sem bloquear nada
   setTimeout(() => {
     try{
-      if(navigator.onLine === false) pill('Sem conexão · tudo é salvo neste aparelho', 'off', 4200);
+      if(navigator.onLine === false && !mtFalhaLocal73) pill('Sem conexão · salvamento local', 'off', 4200);
       else if(window.mt3611Pendente()){ pill('Sincronizando suas informações…', 'sync'); try{ if(typeof syncToCloud === 'function') syncToCloud(); }catch(e){}
-        const fim = () => window.mtNuvemFim(12000).then(ok => { if(!ok) return pill('Ainda não chegou à nuvem · está salvo neste aparelho', 'off', 4200); try{ localStorage.removeItem(PEND); }catch(e){} pill('Informações sincronizadas', 'ok', 2200); });   // RC 36.49: só confirma o que a nuvem confirmou
+        const fim = () => window.mtNuvemFim(12000).then(ok => { if(!ok) return pill('A nuvem ainda não confirmou o envio', 'off', 4200); pill('Informações sincronizadas', 'ok', 2200); });   // RC 36.49: só confirma o que a nuvem confirmou
         try{ (typeof db !== 'undefined' && db.waitForPendingWrites ? db.waitForPendingWrites() : Promise.resolve()).then(fim, fim); }catch(e){ fim(); } }
     }catch(e){}
   }, 1800);
@@ -64840,7 +64825,10 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   window.mtNuvemOk = function(){ clearTimeout(S.t); const havia = S.seguidas; S.seguidas = 0; S.codigo = ''; if(havia) aviso(); };
   window.mtNuvemMotivo = () => (TXT[S.codigo] || TXT.outro) + ' Está salvo neste aparelho.';
   // true: a nuvem confirmou o último envio · false: recusou · null: sem resposta no prazo
-  window.mtNuvemFim = ms => Promise.race([ Promise.resolve(window.__mtUltimoEnvio).then(() => !S.seguidas, () => false), new Promise(r => setTimeout(() => r(null), ms || 12000)) ]);
+  window.mtNuvemFim = ms => {
+    const envio = window.__mtUltimoEnvio, uid = uidDados(), revisao = state._savedAt;
+    return Promise.race([Promise.resolve(envio).then(() => !!uid && uid===uidDados() && envio===window.__mtUltimoEnvio && revisao===state._savedAt && !S.seguidas && !mtPendente73(uid), () => false), new Promise(r=>setTimeout(()=>r(null),ms||12000))]);
+  };
   const conta = () => { try{ return !!(fbUser && state && state.user); }catch(e){ return false; } };
   const confirmado = () => { try{ return +localStorage.getItem('mt_nuvem_ok_' + uidDados()) || 0; }catch(e){ return 0; } };
   // com internet e sem resposta da nuvem por mais de 10 minutos também é falha (o envio não erra, só não termina)

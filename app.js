@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.72 =====
-const APP_VERSION = '2027-rc.36.72';
+// ===== MetaTreino 2027 RC 36.73 =====
+const APP_VERSION = '2027-rc.36.73';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -291,6 +291,14 @@ function gravaLocal(uid){
   if(!_memoriaAvisada){ _memoriaAvisada = true; try{ toast('A memória do navegador está cheia. Mantenha o app aberto e com internet para o treino ir para a nuvem.', 9000); }catch(e){} }
   return false;
 }
+let mtEnvio73 = null, mtFalhaLocal73 = false;
+function mtPend73(uid){ return 'mt3611_pendente_' + uid; }
+function mtPendente73(uid){
+  try{ return uid ? localStorage.getItem(mtPend73(uid)) : null; }catch(e){ return null; }
+}
+function mtBaixa73(uid, valor){
+  try{ if(valor && mtPendente73(uid) === valor) localStorage.removeItem(mtPend73(uid)); }catch(e){}
+}
 function salvarLocal(){
   if(!state.user || !fbUser) return;
   gravaLocal(uidDados());
@@ -304,8 +312,12 @@ function planoMarcaBase(){ ['lift','run'].forEach(m=>{ _planoAssinatura[m] = pla
 function saveData(){
   if(!state.user || !fbUser) return;
   ['lift','run'].forEach(m=>{ const a = planoAssinatura(m); if(_planoAssinatura[m] !== undefined && a && a !== _planoAssinatura[m] && state.modules[m]) state.modules[m].planAt = Date.now(); _planoAssinatura[m] = a; });
-  state._savedAt = Date.now(); // carimbo para decidir quem é mais novo (nuvem × local)
-  gravaLocal(uidDados());
+  state._savedAt = Math.max(Date.now(), (+state._savedAt||0)+1, _carimboEnviado+1);
+  const uid = uidDados();
+  mtFalhaLocal73 = !gravaLocal(uid);
+  if(navigator.onLine === false || mtPendente73(uid)){
+    try{ localStorage.setItem(mtPend73(uid),String(state._savedAt)); }catch(e){}
+  }
   clearTimeout(cloudSyncTimer);
   cloudSyncTimer = setTimeout(syncToCloud, 800);
 }
@@ -352,10 +364,14 @@ function syncToCloud(){
     // Beta 33: trocar de aba chamava saveData e regravava o documento inteiro na nuvem a cada toque.
     // Se só mudou a aba aberta, não grava (economiza a cota gratuita do Firestore e bateria).
     const assinatura = JSON.stringify(Object.assign({}, limpo, { ui:null, _savedAt:null, _viu:null }));
-    if(assinatura === _assinaturaNuvem) return;
+    const dono = uidDados(), pendente = mtPendente73(dono);
+    // A → B → A também deve gravar A quando B ainda está em trânsito.
+    if(mtEnvio73 && mtEnvio73.uid===dono){
+      if(mtEnvio73.assinatura===assinatura){ mtEnvio73.pendente = pendente; return; }
+    }else if(assinatura === _assinaturaNuvem && !pendente) return;
     // Beta 34: toda mudança de conteúdo enviada leva um carimbo NOVO (o outro aparelho usa o carimbo
     // para saber que há novidade; antes uma mudança gravada sem saveData podia passar despercebida)
-    if((+state._savedAt||0) <= _carimboEnviado){ state._savedAt = Math.max(Date.now(), _carimboEnviado + 1); limpo._savedAt = state._savedAt; }
+    if((+state._savedAt||0) <= _carimboEnviado){ state._savedAt = Math.max(Date.now(), _carimboEnviado + 1); limpo._savedAt = state._savedAt; mtFalhaLocal73 = !gravaLocal(dono); }
     _carimboEnviado = +state._savedAt || Date.now();
     const enviadoEm = state._savedAt || Date.now(), uidEnvio = uidDados();
     MTSinc.meus.add(enviadoEm); if(MTSinc.meus.size > 60) MTSinc.meus.delete(MTSinc.meus.values().next().value);
@@ -369,7 +385,28 @@ function syncToCloud(){
       estadoApp: limpo
     });
     window.__mtUltimoEnvio = p;   // RC 3: o "Sair" espera este envio (com limite) antes de desconectar
-    if(p && p.then) p.then(()=>{ _assinaturaNuvem = assinatura; MTSinc.guarda(uidEnvio, limpo); try{ localStorage.removeItem('mt_syncerr'); localStorage.setItem('mt_nuvem_ok_'+uidEnvio, String(enviadoEm)); }catch(_){} if(window.mtNuvemOk) window.mtNuvemOk(); }, e=>{ console.log('Erro ao salvar na nuvem:', e); if(window.mtNuvemFalhou) window.mtNuvemFalhou(e, 'envio'); try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){} });
+    const envio = mtEnvio73 = { uid:uidEnvio, assinatura, pendente };
+    const atual = () => mtEnvio73===envio && fbUser && uidDados()===uidEnvio;
+    if(p && p.then) p.then(()=>{
+      if(!atual()) return;
+      mtEnvio73 = null;
+      _assinaturaNuvem = assinatura;
+      MTSinc.guarda(uidEnvio,limpo);
+      mtBaixa73(uidEnvio,envio.pendente);
+      try{
+        localStorage.removeItem('mt_syncerr');
+        localStorage.setItem('mt_nuvem_ok_'+uidEnvio,String(enviadoEm));
+      }catch(_){}
+      if(window.mtNuvemOk) window.mtNuvemOk();
+    }, e=>{
+      if(!atual()) return;
+      mtEnvio73 = null;
+      _assinaturaNuvem = '';
+      MTSinc.meus.delete(enviadoEm);
+      try{ if(!mtPendente73(uidEnvio)) localStorage.setItem(mtPend73(uidEnvio),String(enviadoEm)); }catch(_){}
+      if(window.mtNuvemFalhou) window.mtNuvemFalhou(e,'envio');
+      try{ localStorage.setItem('mt_syncerr',String(e&&e.message||e).slice(0,200)); }catch(_){}
+    });
   }catch(e){
     console.log('Falha ao preparar o salvamento na nuvem:', e); if(window.mtNuvemFalhou) window.mtNuvemFalhou(e, 'preparo');
     try{ localStorage.setItem('mt_syncerr', String(e&&e.message||e).slice(0,200)); }catch(_){}
@@ -405,8 +442,8 @@ async function loadData(){
   let localOutro = null;
   if(fbUser && uid !== fbUser.uid){ try{ localOutro = JSON.parse(localStorage.getItem(localCacheKey(fbUser.uid))||'null'); }catch(e){} }
   // decide pela cópia mais recente — nunca deixa a nuvem antiga apagar treino recém-salvo no aparelho
-  const cloudAt = (cloud && cloud._savedAt) || 0;
-  const localAt = (local && local._savedAt) || 0;
+  const cloudAt = +(cloud && cloud._savedAt) || 0;
+  const localAt = +(local && local._savedAt) || 0;
   let chosen = null, needPush = false;
   if(cloud && local){
     chosen = localAt > cloudAt ? local : cloud; needPush = localAt > cloudAt;
@@ -416,7 +453,7 @@ async function loadData(){
     try{
       const ack = +localStorage.getItem('mt_nuvem_ok_'+uid) || 0, remoto = JSON.parse(JSON.stringify(cloud));
       if(chosen === local) juntaCopias(local, cloud, { baseLocal:true, uid });
-      else if((ack || MTSinc.tem(uid)) && juntaCopias(cloud, local, { desde: ack, uid }).daOutra) needPush = true;
+      else if((ack || MTSinc.tem(uid) || mtPendente73(uid)) && juntaCopias(cloud, local, { desde: ack, uid }).daOutra) needPush = true;
       MTSinc.guarda(uid, remoto);
     }catch(e){ console.log('mesclar cópias', e); }
   }
@@ -432,8 +469,8 @@ async function loadData(){
   if(chosen){
     state = {...state, ...chosen, ui:{...state.ui, ...(chosen.ui||{})}};
     _nuvemVistaEm = cloudAt; planoMarcaBase();
-    gravaLocal(uid);
-    if(needPush){ state._savedAt = Date.now(); syncToCloud(); } // devolve para nuvem a versão mais completa
+    if(!needPush) mtFalhaLocal73 = !gravaLocal(uid);
+    if(needPush){ state._savedAt = Math.max(Date.now(),cloudAt+1,localAt+1); mtFalhaLocal73 = !gravaLocal(uid); syncToCloud(); } // devolve para nuvem a versão mais completa
   }
 }
 
@@ -678,6 +715,23 @@ function juntaCopias(base, outra, opts){
       B.history.sort((a, b)=>a.at - b.at);
     });
     if(A && (L.progress || N.progress)) poe(base, 'progress', T('progress', L.progress, N.progress), base.progress, N.progress);
+    // Sem resumo anterior, preserve apenas séries locais pendentes de hoje
+    // que não têm registro correspondente na cópia mais nova.
+    if(!A && !nl && mtPendente73(o.uid) && L.progress){
+      const hoje = mtDia0Ts(Date.now());
+      for(const [id,lista] of Object.entries(L.progress)){
+        if(!Array.isArray(lista)) continue;
+        const p = lista.find(x=>x && !x.sid && x.date>=hoje && x.date<=Date.now() && x.date>(+o.desde||0));
+        if(!p || !Array.isArray(p.sets)) continue;
+        const sets = p.sets.filter(s=>s && !s.__pre && +s.reps>0 && +s.peso>=0);
+        if(!sets.length) continue;
+        base.progress = base.progress || {};
+        const arr = base.progress[id] || [];
+        if(!Array.isArray(arr) || arr.some(x=>x && (x.date===p.date || (!x.sid && mtDia0Ts(x.date)===hoje)))) continue;
+        base.progress[id] = arr.concat([{...p,sets}]).sort((a,b)=>a.date-b.date);
+        r.daOutra++; r.falta++;
+      }
+    }
   }catch(e){ console.log('juntar cópias:', e); }
   return r;
 }
@@ -686,7 +740,9 @@ let _ouvinteNuvem = null, _nuvemVistaEm = 0;
 function ouveNuvem(){
   try{
     if(_ouvinteNuvem || !fbUser || !db.collection('usuarios').doc(uidDados()).onSnapshot) return;
-    _ouvinteNuvem = db.collection('usuarios').doc(uidDados()).onSnapshot(doc=>{
+    const conta73 = uidDados();
+    _ouvinteNuvem = db.collection('usuarios').doc(conta73).onSnapshot(doc=>{
+      if(!fbUser || uidDados()!==conta73) return;
       try{
         if(!doc || !doc.exists || (doc.metadata && (doc.metadata.hasPendingWrites || doc.metadata.fromCache))) return;
         const remoto = doc.data() && doc.data().estadoApp; if(!remoto || !state || !state.user) return;
@@ -695,6 +751,7 @@ function ouveNuvem(){
         // visto": a mudança de um celular com o relógio atrasado era ignorada e depois apagada pela próxima gravação.
         if(MTSinc.meus.has(at) || at === MTSinc.ultima || at === state._savedAt) { _nuvemVistaEm = Math.max(_nuvemVistaEm, at); return; }
         _nuvemVistaEm = Math.max(_nuvemVistaEm, at);
+        _assinaturaNuvem = '';
         const copia = JSON.parse(JSON.stringify(remoto));
         // Beta 34: se a nuvem tem uma versão MAIS NOVA que a deste aparelho (perfil, plano, conquistas
         // mudados no outro aparelho), ela passa a valer aqui — mantendo o que este aparelho registrou e
@@ -735,7 +792,7 @@ function mostraSemDados(){
   const rt = $('noaccess-retry'); if(rt){ rt.classList.remove('hidden'); rt.textContent = '🔄 Tentar de novo'; }
   showScreen('scr-noaccess');
 }
-function paraDeOuvirNuvem(){ MTSinc.ultima = 0; MTSinc.meus.clear(); try{ if(_ouvinteNuvem) _ouvinteNuvem(); }catch(e){} _ouvinteNuvem = null; _nuvemVistaEm = 0; }
+function paraDeOuvirNuvem(){ mtEnvio73 = null; window.__mtUltimoEnvio = null; MTSinc.ultima = 0; MTSinc.meus.clear(); try{ if(_ouvinteNuvem) _ouvinteNuvem(); }catch(e){} _ouvinteNuvem = null; _nuvemVistaEm = 0; }
 
 // ---------- AUTH (Google) ----------
 // ===== LOGIN POR E-MAIL/USUÁRIO + SENHA =====
@@ -4849,8 +4906,11 @@ function openSetLog(exId, exName){
   const today = new Date(); today.setHours(0,0,0,0);
   const logs = state.progress[exId]||[];
   let entry = logs.find(p=>{ const d=new Date(p.date); d.setHours(0,0,0,0); return !p.sid && d.getTime()===today.getTime(); });   // RC 4: só a entrada do treino em andamento
-  if(!entry){ entry = { date:Date.now(), sets:[] }; logs.push(entry); state.progress[exId] = logs; }
-  curLog = { exId, exName, entry, feitas: entry.sets.map(()=>true) };   // Beta 36: o que já estava salvo hoje conta como concluído
+  // Editar ou copiar sugestões não altera os dados salvos até confirmar.
+  const original73 = entry ? JSON.stringify(entry.sets) : null;
+  entry = entry ? JSON.parse(JSON.stringify(entry)) : {date:Date.now(), sets:[]};
+  entry.sets = entry.sets.filter(s=>s && !s.__pre);
+  curLog = { exId, exName, entry, original73, conta73:uidDados(), reset73:state.zeradoEm, feitas: entry.sets.map(()=>true) };   // Beta 36: o que já estava salvo hoje conta como concluído
   renderSetLogModal();
   $('modal-back').classList.add('on');
 }
@@ -5096,14 +5156,38 @@ function seriesPlanejadas(exId){
     return n > 0 ? n : 0;
   }catch(e){ return 0; }
 }
+function mtGuardaSeries73(final){
+  const c = curLog;
+  if(!c || !c.entry || c.conta73!==uidDados() || c.reset73!==state.zeradoEm) return false;
+  const lista = state.progress[c.exId] || [];
+  const dia = mtDia0Ts(c.entry.date);
+  const antiga = lista.find(p=>p && !p.sid && mtDia0Ts(p.date)===dia);
+  const series = c.entry.sets.filter((s,i)=>s && !s.__pre && (final || c.feitas[i]) && +s.reps>0 && +s.peso>=0);
+  const salvo = antiga ? JSON.stringify(antiga.sets) : null;
+  const novo = series.length ? JSON.stringify(series) : null;
+  if((salvo!==c.original73 && salvo!==novo) || lista.some(p=>p && p.sid && p.date===c.entry.date)){
+    toast('Este registro mudou em outro lugar. Confira as séries antes de salvar novamente.',6000);
+    return false;
+  }
+  if(salvo===novo){ c.original73 = novo; return true; }
+  if(!antiga && !series.length) return true;
+  if(antiga && !series.length) lista.splice(lista.indexOf(antiga),1);
+  else if(antiga) antiga.sets = JSON.parse(novo);
+  else lista.push({...c.entry,sets:JSON.parse(novo)});
+  state.progress[c.exId] = lista;
+  c.original73 = novo;
+  if(!final) saveData();
+  return true;
+}
 function concluirSerie(i, opts){
   if(!curLog || !curLog.entry.sets[i]) return;
   opts = opts || {};
   if(!Array.isArray(curLog.feitas)) curLog.feitas = curLog.entry.sets.map(()=>true);
-  if(curLog.feitas[i] && !opts.implicito){ curLog.feitas[i] = false; renderSetLogModal(); return; }   // tocar de novo desfaz (o descanso que já começou continua)
+  if(curLog.feitas[i] && !opts.implicito){ curLog.feitas[i] = false; if(!mtGuardaSeries73(false)) curLog.feitas[i] = true; renderSetLogModal(); return; }   // tocar de novo desfaz (o descanso que já começou continua)
   curLog.feitas[i] = true;
   const s0 = curLog.entry.sets[i];
   if(!(+s0.reps > 0)){ toast(exUsaTempo(curLog.exId) ? 'Preencha o tempo da série antes de concluir.' : 'Preencha as repetições da série antes de concluir.'); curLog.feitas[i] = false; renderSetLogModal(); return; }
+  if(!mtGuardaSeries73(false)){ curLog.feitas[i] = false; renderSetLogModal(); return; }
   const planejadas = seriesPlanejadas(curLog.exId);
   const nFeitas = curLog.entry.sets.filter((_,k)=>curLog.feitas[k]).length;
   const ultimaPrevista = !opts.implicito && planejadas && nFeitas >= planejadas && i === curLog.entry.sets.length-1;
@@ -5118,7 +5202,7 @@ function addSet(){
   // "+ Nova série" com a série anterior ainda aberta = ela foi feita (é o hábito de quem usava o botão antes):
   // conclui a anterior com as mesmas regras (descanso automático, se estiver ligado). Concluída antes, não repete.
   const ultima = sets.length - 1;
-  if(ultima >= 0 && !curLog.feitas[ultima] && +sets[ultima].reps > 0){ curLog.feitas[ultima] = true; if(descansoAutomatico()){ try{ startRestTimer(descansoDoExercicio(curLog.exId), curLog.exName || ''); }catch(e){} } }
+  if(ultima >= 0 && !curLog.feitas[ultima] && +sets[ultima].reps > 0){ curLog.feitas[ultima] = true; if(!mtGuardaSeries73(false)){ curLog.feitas[ultima] = false; return; } if(descansoAutomatico()){ try{ startRestTimer(descansoDoExercicio(curLog.exId), curLog.exName || ''); }catch(e){} } }
   const last = sets[sets.length-1];
   const prev = getLastLog(curLog.exId);
   const seedDefault = exUsaTempo(curLog.exId) ? 30 : 10;   // isométrico: começa sugerindo 30s
@@ -5135,6 +5219,7 @@ function updateSet(i,k,v){
 function closeSetLog(save){
   const savedExId = curLog ? curLog.exId : null;
   if(save){
+    if(!mtGuardaSeries73(true)) return;
     // reps>0 basta: peso 0 é válido (exercícios de peso corporal)
     curLog.entry.sets = curLog.entry.sets.filter(s=>s.reps>0 && s.peso>=0);
     const isTempo = exUsaTempo(curLog.exId);
@@ -5150,7 +5235,7 @@ function closeSetLog(save){
         toast(`🏆 Novo recorde em ${curLog.exName}!`);
     }catch(e){ console.log('recorde:', e); }
     // clean empty entries
-    const arr = state.progress[curLog.exId];
+    const arr = state.progress[curLog.exId] || [];
     state.progress[curLog.exId] = arr.filter(p=>p.sets.length>0);
     if(!state.progress[curLog.exId].length) delete state.progress[curLog.exId];
     saveData();
