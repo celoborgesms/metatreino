@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.71 =====
-const APP_VERSION = '2027-rc.36.71';
+// ===== MetaTreino 2027 RC 36.72 =====
+const APP_VERSION = '2027-rc.36.72';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -4569,14 +4569,12 @@ function renderSessionDetail(w){
   $('session-detail-slot').innerHTML = html;
 }
 
-function liftDoneToday(w){
-  const today = new Date(); today.setHours(0,0,0,0);
-  return (state.modules.lift?.history||[]).some(h=>{
-    if(!h || h.adicional || h.id!==w.k || h.at>Date.now()) return false;
-    const d = new Date(h.at); d.setHours(0,0,0,0);
-    return d.getTime()===today.getTime();
-  });
+function mtFeitoHoje72(w,m){
+  if(!w) return false;
+  const registro = entradaConcluidaSemana(w,m);
+  return !!registro && mtDia0Ts(registro.at) === mtDia0Ts(Date.now());
 }
+function liftDoneToday(w){ return mtFeitoHoje72(w,'lift'); }
 function checkLiftDone(w){
   const today = new Date(); today.setHours(0,0,0,0);
   if(!w || !Array.isArray(w.exercises)) return false;   // plano corrompido não derruba a tela
@@ -4905,9 +4903,14 @@ function exTipoRegistro(exId){
     return 'carga';
   }catch(e){ return 'carga'; }
 }
+function mtExAtual72(exId){
+  const treino = typeof mtTreinoDoEx === 'function' ? mtTreinoDoEx(exId) : null;
+  const exs = treino ? treino.exercises : (state.modules.lift?.plan?.workouts||[]).flatMap(w=>w.exercises||[]);
+  return (exs||[]).find(e=>e.id===exId);
+}
 function exExigeTempo(exId){
-  const ex = (state.modules.lift?.plan?.workouts||[]).flatMap(w=>w.exercises||[]).find(e=>e.id===exId);
-  return !!(ex && ex.unit==='tempo');
+  const ex = mtExAtual72(exId);
+  return !!ex && (ex.unit==='tempo' || /\d\s*s$/i.test(ex.reps||''));
 }
 // Isométrico mesmo fora do plano atual (útil para PRs antigos/Recordes) — varre o banco pelo id
 function exBankIsIso(exId){
@@ -4915,15 +4918,22 @@ function exBankIsIso(exId){
   return false;
 }
 function repRangeFor(exId){
-  const w = (state.modules.lift?.plan?.workouts||[]).flatMap(x=>x.exercises||[]).find(e=>e.id===exId);
-  if(!w || !w.reps) return {lo:8, hi:12};
-  const m = String(w.reps).match(/(\d+)\s*-\s*(\d+)/);
-  return m ? {lo:parseInt(m[1]), hi:parseInt(m[2])} : {lo:8, hi:12};
+  const w = mtExAtual72(exId);
+  const m = String(w?.reps || '').trim().match(/^(\d+)\s*(?:[-–—]\s*(\d+))?\s*s?$/i);
+  if(m && +m[1]>0 && (!m[2] || +m[2]>=+m[1])) return {lo:+m[1],hi:+(m[2]||m[1])};
+  return {lo:8,hi:12};
+}
+function mtSessaoEx72(exId,log){
+  const hist = state.modules.lift?.history || [];
+  if(log.sid) return hist.find(h=>h && h.sid===log.sid);
+  const dia = mtDia0Ts(log.date);
+  return hist.filter(h=>h && mtDia0Ts(h.at)===dia && (h.exercisesDone||[]).some(e=>e.id===exId)).pop();
 }
 function smartProgressionHint(exId){
   const logs = (state.progress[exId]||[]).filter(p=>p.sets && p.sets.length);
   const prev = logs.filter(p=>{ const d=new Date(p.date); d.setHours(0,0,0,0); const t=new Date(); t.setHours(0,0,0,0); return d.getTime()<t.getTime(); });
-  const isTempo = exExigeTempo(exId);
+  const isTempo = exUsaTempo(exId);
+  prev.sort((a,b)=>a.date-b.date);
   if(!prev.length) return {cls:'card-info', txt: isTempo
     ? '🌱 Primeira vez neste exercício: segure com boa postura até onde conseguir, sem forçar. O app vai aprender com seus registros.'
     : (exCargaOpcional(exId)
@@ -4936,16 +4946,14 @@ function smartProgressionHint(exId){
   const anyBelow = last.sets.some(s=>(+s.reps||0) > 0 && (+s.reps||0) < range.lo);
   // Beta 40: o esforço (RPE 1 a 10) que vale é o da SESSÃO em que este exercício foi feito por último —
   // antes era o do último treino de qualquer grupo, e só o 9–10 ("exausto") mudava alguma coisa.
-  const _hist = (state.modules.lift?.history||[]);
-  const _diaDe = t=>{ const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
-  const _sessDe = log=>_hist.filter(x=>_diaDe(x.at)===_diaDe(log.date) && (!(x.exercisesDone||[]).length || (x.exercisesDone||[]).some(e=>e.id===exId))).slice(-1)[0];
+  const _sessDe = log=>mtSessaoEx72(exId,log);
   const _sLast = _sessDe(last);
-  const rpeLast = _sLast && +_sLast.rpe ? +_sLast.rpe : null;
-  const lastFeel = (_sLast && _sLast.feel) || (rpeLast ? rpeToFeel(rpeLast) : null) || _hist.filter(x=>x.feel).slice(-1)[0]?.feel;
+  const rpeLast = +_sLast?.rpe || +last.rpe || null;
+  const lastFeel = (_sLast && _sLast.feel) || (rpeLast ? rpeToFeel(rpeLast) : null);
   const isBodyweight = lastW === 0 || exCargaOpcional(exId);
   // duas sessões seguidas deste exercício no limite (RPE 9+) e repetições caindo abaixo da faixa = cansaço acumulado
   if(!isTempo && prev.length >= 2 && !isBodyweight){
-    const s2 = _sessDe(prev[prev.length-2]); const r2 = s2 && +s2.rpe;
+    const s2 = _sessDe(prev[prev.length-2]); const r2 = +s2?.rpe || +prev[prev.length-2].rpe || 0;
     if(rpeLast >= 9 && r2 >= 9 && anyBelow){
       const reduz = Math.max(0, Math.round(lastW*0.9*2)/2);
       return {cls:'card-warn', txt:`🔋 As duas últimas sessões deste exercício foram no limite (esforço ${r2} e ${rpeLast}/10) e as repetições caíram. Hoje use cerca de ${String(reduz).replace('.',',')}kg (−10%) e caprichem na técnica: recuperar agora faz a carga voltar a subir depois.`};
@@ -4965,7 +4973,7 @@ function smartProgressionHint(exId){
   if(lastFeel==='exausto'){
     return {cls:'card-warn', txt:`😌 Último treino terminou em exaustão — hoje mantenha ${isBodyweight?'as repetições de sempre':lastW+'kg'} (ou um pouco menos) e priorize a execução.`};
   }
-  const twoTop = prev.length>=2 && allTop(prev[prev.length-1]) && allTop(prev[prev.length-2]) && Math.max(...prev[prev.length-2].sets.map(s=>+s.peso||0)) >= lastW;
+  const twoTop = prev.length>=2 && allTop(prev[prev.length-1]) && allTop(prev[prev.length-2]) && Math.max(...prev[prev.length-2].sets.map(s=>+s.peso||0)) === lastW;
   if(twoTop){
     if(isBodyweight) return {cls:'card-ok', txt:`📈 Você bateu o topo da faixa (${range.hi} reps) nas 2 últimas sessões — hora de dificultar: +2 repetições por série ou uma variação mais difícil.`};
     // RC32: em carga baixa o degrau de kg é grande demais — repetições extras primeiro
@@ -9910,14 +9918,7 @@ function recalibrateRunPlan(){
   });
 }
 // treino de corrida já registrado hoje?
-function runDoneToday(w){
-  const today = new Date(); today.setHours(0,0,0,0);
-  return (state.modules.run?.history||[]).some(h=>{
-    if(!h || h.adicional || h.id!==w.k || h.at>Date.now()) return false;
-    const d=new Date(h.at); d.setHours(0,0,0,0);
-    return d.getTime()===today.getTime();
-  });
-}
+function runDoneToday(w){ return mtFeitoHoje72(w,'run'); }
 
 // ---------- INTELIGÊNCIA DE CORRIDA ----------
 // Sugestão adaptativa: aprende com as últimas corridas registradas (distância vs alvo e sensação)

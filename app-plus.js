@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.71 — app-plus.js
+// MetaTreino 2027 RC 36.72 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.71' };
+const MTP = { versao: '2027-rc.36.72' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -29204,11 +29204,11 @@ function mtFichaEditaEx(t, i){
 }
 function mtFichaEditaOk(t, i){
   const e = _fc.treinos[t].ex[i];
-  const sets = parseInt(($('fc-sets')||{}).value, 10); const reps = String(($('fc-reps')||{}).value||'').trim().replace(/\s/g, '');
+  const sets = Number(($('fc-sets')||{}).value); const reps = String(($('fc-reps')||{}).value||'').trim().replace(/\s/g, '');
   const ok = e.unit === 'tempo' ? /^\d{1,3}(-\d{1,3})?s$/.test(reps) : /^\d{1,3}(-\d{1,3})?$/.test(reps);
-  if(!(sets >= 1 && sets <= 10)){ $('fc-msg').textContent = 'Séries: de 1 a 10.'; return; }
+  if(!Number.isInteger(sets) || !(sets >= 1 && sets <= 10)){ $('fc-msg').textContent = 'Séries: de 1 a 10.'; return; }
   if(!ok){ $('fc-msg').textContent = e.unit === 'tempo' ? 'Tempo como 30s ou 30-45s.' : 'Repetições como 10 ou 8-12.'; return; }
-  const [a, b] = reps.replace('s','').split('-').map(Number); if(b != null && b < a){ $('fc-msg').textContent = 'O primeiro número da faixa precisa ser o menor.'; return; }
+  const [a, b] = reps.replace('s','').split('-').map(Number); if(!a){ $('fc-msg').textContent='Use um valor maior que zero.'; return; } if(b != null && b < a){ $('fc-msg').textContent = 'O primeiro número da faixa precisa ser o menor.'; return; }
   e.sets = sets; e.reps = reps; e.rest = ($('fc-rest')||{}).value || e.rest; const bi = $('fc-bi'); e.biset = !!(bi && bi.checked);
   _fcTela();
 }
@@ -35436,8 +35436,19 @@ function mt31Analisar(hist, agora){
 // faixa: {lo, hi} repetições alvo. Regras: topo da faixa + esforço ≤7 em 2 sessões → subir
 // ~2,5% (arredondado a 0,5 kg); esforço ≥9 repetido ou reps caindo → manter/reduzir;
 // 3+ sessões iguais sem fechar a faixa → trocar estímulo (reps/variação), não só carga.
+function mtSessoes72(id){
+  const hist = state.modules.lift?.history || [];
+  const porId = new Map(hist.filter(h=>h && h.sid).map(h=>[h.sid,h]));
+  return ((state.progress || {})[id] || []).filter(p=>p && p.sets && p.sets.length).map(p=>{
+    const s = p.sid ? porId.get(p.sid) : (!p.rpe && mtSessaoEx72(id,p));
+    return {at:p.date,sets:p.sets,rpe:+s?.rpe || +p.rpe || 0};
+  }).sort((a,b)=>a.at-b.at);
+}
+function mtFaixa72(id){
+  return { ...repRangeFor(id), tempo:exUsaTempo(id) };
+}
 function mt31Progressao(sessoes, faixa){
-  const S = (sessoes || []).filter(s => s && Array.isArray(s.sets) && s.sets.length);
+  const S = (sessoes || []).filter(s => s && Array.isArray(s.sets) && s.sets.length).sort((a,b)=>a.at-b.at);
   if(!S.length) return { acao:'sem-dados', motivo:'Ainda não há registros deste exercício para sugerir carga.' };
   const lo = (faixa && +faixa.lo) || 8, hi = (faixa && +faixa.hi) || 12;
   const ult = S[S.length - 1];
@@ -35447,13 +35458,17 @@ function mt31Progressao(sessoes, faixa){
   const rpe = +ult.rpe || 0;
   const pen = S.length > 1 ? S[S.length - 2] : null;
   const penFechou = pen ? Math.min(...pen.sets.map(s => +s.reps || 0)) >= hi : false;
+  if(faixa && faixa.tempo) return {acao:'manter', cargaSugerida:0,
+    motivo:'Meta de ' + (lo===hi ? hi : lo + '–' + hi) + ' s por série. Na última sessão, a série mais curta durou ' + repsMin + ' s.'};
   const penRpe = pen ? (+pen.rpe || 0) : 0;
   const arred = v => Math.round(v * 2) / 2;
   if(rpe >= 9 && penRpe >= 9) return { acao:'reduzir', cargaSugerida: carga ? arred(carga * 0.9) : 0,
     motivo:'Duas sessões seguidas no limite (esforço 9–10). Reduzir ~10% hoje protege a técnica e faz a carga voltar a subir depois.' };
-  if(fechou && penFechou && (!rpe || rpe <= 7) && (!penRpe || penRpe <= 7)){
+  if(fechou && penFechou && Math.max(...pen.sets.map(s=>+s.peso||0)) === carga && (!rpe || rpe <= 7) && (!penRpe || penRpe <= 7)){
     if(!carga) return { acao:'subir', cargaSugerida:0, motivo:'Você fechou o topo da faixa duas vezes com margem. Hora de uma variação mais difícil ou +2 repetições por série.' };
-    const nova = Math.max(arred(carga * 1.025), carga + 0.5);
+    const passo = MT32T.incrementoCarga(carga, {topo:hi, repsFeitas:repsMin});
+    if(passo.acao === 'reps') return {acao:'manter', cargaSugerida:carga, motivo:'Mantenha a carga. ' + passo.motivo + '.'};
+    const nova = passo.novaCarga;
     return { acao:'subir', cargaSugerida: nova, motivo:`Você fechou ${hi}+ repetições em todas as séries nas últimas duas sessões${rpe ? ` com esforço ${rpe}/10` : ''}. Sugiro ${String(nova).replace('.', ',')} kg — você confirma na hora de registrar.` };
   }
   if(fechou && rpe >= 9) return { acao:'manter', cargaSugerida: carga,
@@ -36145,11 +36160,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT31;
   if(typeof mtGancho === 'function') mtGancho('openExProgress', { depois(exId){
     try{
       const box = $('modal-inner'); if(!box || box.querySelector('.rc31-prog')) return;
-      const sessoes = ((state.progress || {})[exId] || [])
-        .filter(p => p && p.sets && p.sets.length)
-        .map(p => ({ at:p.date, sets:p.sets, rpe:+p.rpe || 0 }));
+      const sessoes = mtSessoes72(exId);
       if(!sessoes.length) return;
-      const R = MT31.progressao(sessoes, { lo:8, hi:12 });
+      const R = MT31.progressao(sessoes, mtFaixa72(exId));
       if(R.acao === 'sem-dados') return;
       const rotulo = { subir:'Pronto para progredir', manter:'Manter e consolidar',
         reduzir:'Recuperar hoje', 'trocar-estimulo':'Trocar o estímulo' }[R.acao] || 'Progressão';
@@ -37352,22 +37365,22 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
       let sessoes = [];
       try{
         const exId = slug(ctx.exercicio);
-        sessoes = (state.progress[exId] || []).filter(p => p && p.sets && p.sets.length)
-          .map(p => ({ at: p.date, sets: p.sets, rpe: +p.rpe || 0 })).sort((a, b) => a.at - b.at);
+        sessoes = mtSessoes72(exId);
       }catch(e){}
       if(!sessoes.length) return responderDireto(
         `Ainda não tenho séries registradas de <b>${esc(ctx.exercicio)}</b> para sugerir carga sem inventar. Registre uma série (pode ser por aqui: “${esc(norm(ctx.exercicio).split(' ').slice(0, 2).join(' '))} 40 por 10”) que eu passo a acompanhar.`);
       const ult = sessoes[sessoes.length - 1];
-      const top = ult.sets.reduce((b, s) => ((+s.peso || 0) > (+b.peso || 0) ? s : b), ult.sets[0]);
+      const tempo72 = exUsaTempo(slug(ctx.exercicio));
+      const top = ult.sets.reduce((b,s)=> (tempo72 ? +s.reps > +b.reps : +s.peso > +b.peso) ? s : b,ult.sets[0]);
       let sugestao = '';
       try{
         if(typeof MT31 !== 'undefined' && MT31.progressao){
-          const R = MT31.progressao(sessoes, { lo: 8, hi: 12 });
+          const R = MT31.progressao(sessoes, mtFaixa72(slug(ctx.exercicio)));
           if(R && R.acao !== 'sem-dados') sugestao = `<br><br>${esc(R.motivo)}${R.cargaSugerida ? ` Sugestão: <b>${String(R.cargaSugerida).replace('.', ',')} kg</b> — quem confirma é você, na hora de treinar.` : ''}`;
         }
       }catch(e){}
       const nota = mt32vNotaMemoria(vetor32Memoria(), 'aumentar carga treino');
-      return responderDireto(`<b>${esc(ctx.exercicio)}</b>: última sessão com ${ult.sets.length} série(s), topo de <b>${String(top.peso).replace('.', ',')} kg × ${top.reps}</b>.` +
+      return responderDireto(`<b>${esc(ctx.exercicio)}</b>: última sessão com ${ult.sets.length} série(s), topo de <b>${tempo72 ? top.reps + ' s' : (+top.peso ? String(top.peso).replace('.', ',') + ' kg × ' : '') + top.reps + ' reps'}</b>.` +
         sugestao + (nota ? '<br><br>' + nota : ''));
     }
   }
@@ -59943,6 +59956,11 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
   const mesmosDias = (ds, W) => JSON.stringify(ds.map(Number).sort((a, b) => a - b)) === JSON.stringify((W || []).map(w => +w.dayIdx).sort((a, b) => a - b));
   const IGUAL = o => ({ ok:false, igual:true, porque: o + ' Não há o que confirmar.' });
   const REPS = /^\d{1,2}(\s*-\s*\d{1,2})?\s*s?$/i;
+  function repsValidas72(reps){
+    if(!REPS.test(reps)) return false;
+    const [a,b=a] = reps.replace(/s$/i,'').split('-').map(Number);
+    return a>0 && b>=a;
+  }
   const DESC = /^(\d{2,3})\s*(?:-\s*(\d{2,3}))?\s*s$|^(\d)(?:[.,](\d))?\s*(?:-\s*(\d))?\s*min$/i;
   function descansoValido(txt){
     const t = String(txt || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -59953,14 +59971,12 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
   }
   const MODS = { corrida:'corrida' };
   const SO_REG = 'Caminhada e ciclismo não têm plano nem meta no MetaTreino: é só registrar quando fizer. Eles contam na recuperação e no histórico.';
-  const DIAS = { segunda:1, seg:1, terca:2, ter:2, quarta:3, qua:3, quinta:4, qui:4, sexta:5, sex:5, sabado:6, sab:6, domingo:7, dom:7 };
   const NOME_DIA = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
-  function diaDe(txt){ const t = norm(txt).replace(/-feira/, '').split(/[\s,]/)[0]; return DIAS[t] || 0; }
 
   // RC 36.14: exercício que pede aparelho que o aluno não tem → um equivalente que ele consegue fazer
   function comEquip(c, setup, usados){
     const pool = g => { try{ return _treinoPoolDoGrupo(g, setup).filter(x => typeof mt352PermitidoSetup !== 'function' || mt352PermitidoSetup(x, setup)); }catch(e){ return null; } };
-    const P = pool(c.grupo); if(!P) return c;
+    const P = pool(c.grupo); if(!P) return null;
     if(P.some(x => x.name === c.item.name)) return c;
     const papel = x => { try{ return exPapel(x, c.grupo).id; }catch(e){ return ''; } };
     const livres = P.filter(x => !usados.has(x.name)), alvo = papel(c.item);
@@ -59974,7 +59990,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     const dias = (p.dias || []).filter(d => d && Array.isArray(d.exercicios) && d.exercicios.length);
     if(dias.length < 1 || dias.length > 7) return { ok:false, porque:'A ficha sugerida não tem dias válidos.' };
     // dias da semana: os que a IA disse; se faltar ou repetir, os dias de treino do aluno; senão, dias alternados
-    let usados = dias.map(d => diaDe(d.dia));
+    let usados = dias.map(d => MTPlan.dia(d.dia));
     if(usados.some(x => !x) || new Set(usados).size !== usados.length){
       const sel = (((m.setup || {}).selectedDays) || []).map(Number).filter(x => x >= 1 && x <= 7).sort((a, b) => a - b);
       usados = sel.length >= dias.length ? sel.slice(0, dias.length) : [1, 3, 5, 2, 4, 6, 7].slice(0, dias.length).sort((a, b) => a - b);
@@ -59993,7 +60009,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
         const pequeno = ['Core', 'Panturrilha', 'Trapézio'].includes(c.grupo);
         let series = Math.round(+x.series); if(!(series >= 1 && series <= 10)) series = 3;
         let reps = String(x.repeticoes == null ? '' : x.repeticoes).replace(/\s+/g, '');
-        if(!REPS.test(reps)) reps = iso ? '30-45s' : (pequeno ? '12-15' : '8-12');
+        if(!repsValidas72(reps) || (iso && !/s$/i.test(reps))) reps = iso ? '30-45s' : (pequeno ? '12-15' : '8-12');
         ex.push({ id: typeof slug === 'function' ? slug(c.item.name) : c.item.name, name: c.item.name, sub: c.item.sub || c.grupo, part: c.grupo, equip: c.item.equip || [],
           sets: series, reps, rest: pequeno || iso ? '45s' : '60-90s', unit: iso || /s$/i.test(reps) ? 'tempo' : 'reps', biset: false });
       });
@@ -60034,16 +60050,21 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
       const alvo = a[0];
       const it = candidatoPorNome(alvo.w, alvo.ex, p.para);
       if(!it) return { ok:false, porque:'"' + p.para + '" não está entre as alternativas compatíveis que o MetaTreino calcula para ' + alvo.ex.name + '. Use o botão Trocar no treino para ver as opções.' };
+      for(const x of a.slice(1)){
+        const outra = candidatoPorNome(x.w,x.ex,it.ex.name);
+        if(!outra || outra.id!==it.id) return {ok:false, porque:'A troca não é compatível com todos os treinos ou repetiria um exercício. Faça a troca apenas no treino desejado.'};
+      }
       const onde = a.map(x => 'Treino ' + (x.w.k || (x.wi + 1))).join(', ');
-      return { ok:true, titulo:'Trocar exercício', antes: alvo.ex.name + ' (' + onde + ')', depois: it.ex.name + ' · mesmas séries, repetições e descanso', alvos: a, novoId: it.id, novo: it.ex };
+      return { ok:true, titulo:'Trocar exercício', antes: alvo.ex.name + ' (' + onde + ')', depois: it.ex.name + (a.some(x=>!!it.ex.iso !== (x.ex.unit==='tempo')) ? (it.ex.iso ? ' · 20–30 s nas séries convertidas para tempo' : ' · 10–12 repetições nas séries convertidas para repetições') : ' · mesmas séries, repetições e descanso'), alvos: a, novoId: it.id, novo: it.ex };
     }
     if(p.tipo === 'ajustar_series'){
       const a = acharNoPlano(p.exercicio);
       if(!a) return { ok:false, porque:'Não encontrei "' + p.exercicio + '" no seu plano.' };
-      const series = Math.round(+p.series);
-      const reps = String(p.repeticoes == null ? '' : p.repeticoes).trim().replace(/\s+/g, '');
-      if(!(series >= 1 && series <= 10)) return { ok:false, porque:'Número de séries fora do razoável (1 a 10).' };
-      if(!REPS.test(reps)) return { ok:false, porque:'Repetições num formato que o app não entende (use 8, 8-12 ou 20-30s).' };
+      const series = +p.series;
+      const reps = nReps(p.repeticoes);
+      if(!Number.isInteger(series) || !(series >= 1 && series <= 10)) return { ok:false, porque:'Número de séries fora do razoável (1 a 10).' };
+      if(a.some(x => (x.ex.unit==='tempo' || /s$/i.test(x.ex.reps)) !== /s$/i.test(reps))) return {ok:false,porque:'Mantenha a unidade da ficha. Use segundos para exercícios por tempo e números para repetições.'};
+      if(!repsValidas72(reps)) return { ok:false, porque:'Repetições num formato que o app não entende (use 8, 8-12 ou 20-30s).' };
       if(a.every(x => +x.ex.sets === series && nReps(x.ex.reps) === nReps(reps))) return IGUAL('Seu plano já está com essas séries e repetições.');
       const ex = a[0].ex;
       return { ok:true, titulo:'Ajustar séries', antes: ex.name + ': ' + ex.sets + ' × ' + ex.reps, depois: ex.name + ': ' + series + ' × ' + reps, alvos: a, series, reps };
@@ -60066,7 +60087,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     if(p.nivel) return { ok:false, porque:'O nível do plano de corrida muda em Treinos › Corrida (o próprio app refaz o plano).' };
     let novosDias = null;
     if(Array.isArray(p.dias) && p.dias.length){
-      const ds = p.dias.map(diaDe);
+      const ds = p.dias.map(MTPlan.dia);
       if(ds.some(x => !x) || new Set(ds).size !== ds.length) return { ok:false, porque:'Dias da semana sugeridos não reconhecidos.' };
       if(ds.length !== n) return { ok:false, porque:'A sugestão tem ' + ds.length + (ds.length === 1 ? ' dia' : ' dias') + ', mas o seu plano tem ' + n + (n === 1 ? ' treino' : ' treinos') + ' de corrida. Para mudar a quantidade, ajuste o plano em Treinos › Corrida.' };
       novosDias = destinos(W,ds.slice().sort((a, b) => a - b));
