@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.64 teste 2 — app-plus.js
+// MetaTreino 2027 RC 36.65 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.64.2' };
+const MTP = { versao: '2027-rc.36.65' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -8210,7 +8210,7 @@ function _mtsPrimeiroNome(){
   return n.slice(0, 20);
 }
 function _mtsDur(min){ min = Math.round(+min||0); if(min < 60) return {v:String(min), u:'min'}; const h = Math.floor(min/60), m = min%60; return {v:`${h} h ${String(m).padStart(2,'0')}`, u:'min'}; }   // RC 3: "3 h 03 min", como no app
-function _mtsPace(dur, km){ if(!(km > 0 && dur > 0)) return null; const p = dur/km; const mm = Math.floor(p), ss = Math.round((p-mm)*60); return `${mm}:${String(ss===60?0:ss).padStart(2,'0')}`; }
+function _mtsPace(dur, km){ return km > 0 && dur > 0 ? mtPaceSegundos(dur*60/km) : null; }
 function _mtsCatCor(cat){ return { streak:'#ff8a3d', run:'#5ac8fa', walk:'#34d399', bike:'#a78bfa', body:'#e5e7eb', secret:'#f5c451', geral:'#f5c451', lift:'#ff7a3d' }[cat] || '#f5c451'; }
 function _mtsCssCor(v){ try{ const el = document.createElement('span'); el.style.color = v; document.body.appendChild(el); const c = getComputedStyle(el).color; el.remove(); return c; }catch(e){ return v; } }
 
@@ -12317,7 +12317,7 @@ function mcLer(){
   return { dist: d ? d.value : '', seg: h*3600 + mi*60 + s };
 }
 function mcTxt(seg){ const h = Math.floor(seg/3600), m = Math.floor(seg%3600/60), s = seg%60; return (h ? `${h}h ` : '') + `${String(m).padStart(h?2:1,'0')}min ${String(s).padStart(2,'0')}s`; }
-function mcRitmo(km, seg){ if(!km || !seg) return ''; const p = seg/km/60; const mm = Math.floor(p), ss = Math.round((p-mm)*60); return `${mm}:${String(ss===60?0:ss).padStart(2,'0')}/km`; }
+function mcRitmo(km, seg){ return km > 0 && seg > 0 ? mtPaceSegundos(seg/km)+'/km' : ''; }
 // faixa plausível de ritmo por distância (min/km): abaixo do recorde mundial ou acima de caminhada lenta = impossível
 const MC_LIM = { 3:[2.4,15], 5:[2.45,15], 10:[2.55,15.5], 21.0975:[2.7,16], 42.195:[2.8,17] };
 function mcValida(dist, seg){
@@ -18413,7 +18413,7 @@ function _atvHav(a, b){
 }
 function _atvNum(v){ const n = typeof v === 'number' ? v : parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : null; }
 function _atvFmtDur(s){ return fmtDur(Math.round(s || 0)/60); }   // RC 3: mesmo formato de duração do app inteiro
-function _atvFmtPace(sKm){ if(!sKm || !isFinite(sKm)) return '—'; const m = Math.floor(sKm/60), s = Math.round(sKm%60); return s === 60 ? `${m+1}:00` : `${m}:${String(s).padStart(2,'0')}`; }
+function _atvFmtPace(sKm){ return mtPaceSegundos(+sKm); }
 function _atvBr(v, d){ return (Math.round(v * 10**(d||0)) / 10**(d||0)).toFixed(d||0).replace('.', ','); }
 async function _atvHash(buf){
   try{ if(window.crypto && crypto.subtle){ const h = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(h)].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join(''); } }catch(e){}
@@ -42477,8 +42477,16 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT353;
       b.type = 'button'; b.id = 'mt353-sino'; b.className = 'mt353-sino';
       b.setAttribute('aria-label', 'Notificações');
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><i hidden></i>';
-      b.onclick = function(){ (window.mt36Central || window.mt353Avisos)(); };
+      b.onclick = function(){ if(window.mt36Central) window.mt36Central('not'); else window.mt353Avisos(); };
       brand.appendChild(b);
+    }
+    if(!document.getElementById('mt365-chat')){
+      const chat=document.createElement('button');
+      chat.type='button'; chat.id='mt365-chat'; chat.className='mt353-sino';
+      chat.setAttribute('aria-label','Meta Assistente');
+      chat.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-12.6 8.3L3 21l1.4-5A9 9 0 1 1 21 11.5Z"/><path d="M8 10h8m-8 4h5"/></svg><i hidden></i>';
+      chat.onclick=()=>window.mt36Central(window.mt367IaPronta && window.mt367IaPronta()?'ia':'voce');
+      brand.insertBefore(chat,document.getElementById('mt353-sino'));
     }
     atualizarSino();
   }
@@ -53207,28 +53215,19 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   window.mt36Contagem = contagem;
   window.mt36Sino = function(){
     const sino = $id('mt353-sino'); if(!sino) return;
-    sino.onclick = function(){ window.mt36Central(); };
-    // RC 36.10: com IA conectada, o sino vira o ícone de IA (brilho) e abre direto na conversa
+    sino.onclick = () => window.mt36Central('not');
+    const chat = $id('mt365-chat');
     const ia = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
-    const svg = sino.querySelector('svg');
-    if(svg && svg.dataset.ia !== String(ia)){
-      svg.dataset.ia = String(ia);
-      svg.innerHTML = ia ? '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'
-        : '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>';
-      sino.classList.toggle('mt3610-ia', ia);
+    const {nNot,nVoce} = contagem();
+    function selo(botao,n,rotulo){
+      if(!botao) return;
+      const i=botao.querySelector('i'), txt=n>9?'9+':String(n);
+      if(i && i.textContent!==txt) i.textContent=txt;
+      if(i && i.hidden!==!n) i.hidden=!n;
+      if(botao.getAttribute('aria-label')!==rotulo){ botao.setAttribute('aria-label',rotulo); botao.title=rotulo; }
     }
-    const { nNot, nVoce, total } = contagem();
-    const badge = sino.querySelector('i');
-    if(badge){
-      const txt = total > 9 ? '9+' : String(total);
-      if(badge.textContent !== txt) badge.textContent = txt;
-      if(badge.hidden !== !total) badge.hidden = !total;
-    }
-    const partes = [];
-    if(nVoce) partes.push(nVoce + (nVoce === 1 ? ' recomendação nova' : ' recomendações novas'));
-    if(nNot) partes.push(nNot + (nNot === 1 ? ' notificação não lida' : ' notificações não lidas'));
-    const aria = (ia ? 'Conversar com a IA e central do MetaTreino' : 'Central do MetaTreino') + (partes.length ? ': ' + partes.join(' e ') : '');
-    if(sino.getAttribute('aria-label') !== aria){ sino.setAttribute('aria-label', aria); sino.title = ia ? 'Conversar, Para você e notificações' : 'Para você e notificações'; }
+    selo(sino,nNot,'Notificações'+(nNot?' · '+nNot+' por ler':''));
+    selo(chat,nVoce,'Meta Assistente'+(ia?' · Conversar':' · Para você')+(nVoce?' · Recomendações novas ('+nVoce+')':''));
   };
 
   // ---------- tela ----------
@@ -53813,12 +53812,12 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   function prazoTxt(c){
     const R = REGRA[c.regra] || REGRA.motor;
     if(R.horas) return 'por ' + R.horas + ' horas';
-    const ate = dia0() + (R.dias + 1) * D - 1;
+    const ate = dia0() + R.dias * D;
     return R.dias === 1 ? 'até amanhã' : 'até ' + dataCurta(ate);
   }
   function explica(c){
     const R = REGRA[c.regra] || REGRA.motor;
-    return { agora:'Agora não: some ' + prazoTxt(c) + ' e volta depois' + (R.volta && !R.horas ? ' (ou ' + R.volta + ')' : R.volta ? ' ' + R.volta : '') + '.',
+    return { agora:'Adiar oculta o aviso ' + prazoTxt(c) + ' e volta depois' + (R.volta && !R.horas ? ' (ou ' + R.volta + ')' : R.volta ? ' ' + R.volta : '') + '.',
       recusar:'Recusar: não mostro mais esta recomendação. Ela só volta ' + R.muda + '.' };
   }
 
@@ -53840,7 +53839,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
     const perguntar = iaOk ? `<button type="button" class="mt36-a-agora mt367-perguntar" onclick="mt367PerguntarCartao('${js(c.id)}')">Perguntar à IA</button>` : '';
     const dec = c.fixo ? (perguntar ? `<div class="mt36-a-dec">${perguntar}</div>` : '') : `<div class="mt36-a-dec">${perguntar}
-        <button type="button" class="mt36-a-agora" title="${esc(E.agora)}" onclick="${c.agora || `mt36AssistOcultar('${js(c.id)}')`}">Agora não</button>
+        <button type="button" class="mt36-a-agora" title="${esc(E.agora)}" onclick="${c.agora || `mt36AssistOcultar('${js(c.id)}')`}">Adiar ${esc(prazoTxt(c))}</button>
         <button type="button" class="mt36-a-agora" title="${esc(E.recusar)}" onclick="${c.recusar ? c.recusar + `;mt36AssistRecusar('${js(c.id)}',1)` : `mt36AssistRecusar('${js(c.id)}')`}">Recusar</button>
         <details class="mt36-a-regra"><summary aria-label="O que cada opção faz">?</summary><p>${esc(E.agora)}</p><p>${esc(E.recusar)}</p>${c.aplicar ? `<p>${esc(c.aplicar.rot)}: faz a mudança${c.aplicar.sub ? ' (' + esc(c.aplicar.sub) + ')' : ''}. Depois dá para desfazer aqui mesmo.</p>` : ''}</details></div>`;
     return `<div class="mt36-a-card t-${c.tipo}${destaque ? ' destaque' : ''}" data-card="${esc(c.id)}">
@@ -53905,7 +53904,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     const L = cartoes(), c = L.find(x => x.id === id);
     const R = REGRA[c && c.regra] || REGRA.motor;
     const n = dias || R.dias || 1;
-    const ate = dia0() + (n + 1) * D - 1;
+    const ate = dia0() + n * D;
     memoria().ocultos[id] = { ate, volta: R.volta || '' };
     try{ saveData(); }catch(e){}
     ultimoAviso = '<b>' + esc(c ? c.titulo : 'Recomendação') + '</b> oculta até ' + esc(dataCurta(ate)) + '. ' + (R.volta ? 'Volta ' + esc(R.volta) + '. ' : '') +
@@ -56758,6 +56757,63 @@ const MTPlan = (function(){
   // ---------- proposta montada pelo próprio app (sem IA), quando a IA não devolve um plano ----------
   // e = { texto (pedidos do aluno juntos), lift:{n, dias}|null, run:{n}|null, nivel }
   const NUM = { um:1, uma:1, dois:2, duas:2, tres:3, quatro:4, cinco:5, seis:6, sete:7 };
+  // RC 36.65. Restrições expressas pelo aluno, separadas por modalidade.
+  function agenda(texto){
+    const t = norm(texto).replace(/-feiras?\b/g,'').replace(/\b(segundas|tercas|quartas|quintas|sextas|sabados|domingos)\b/g, x=>x.slice(0,-1));
+    const regras = {}, geral = {sim:[], nao:[]};
+    let r = geral, negar = false, anterior = -1;
+    const tokens = /\b(musculacao|academia|ficha|corridas?|correr|caminhada|caminhar|bike|ciclismo|segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/g;
+    let m;
+    while((m=tokens.exec(t))){
+      const palavra=m[0], d=dia(palavra);
+      if(!d){
+        const chave=/^corr/.test(palavra)?'corrida':/^(musculacao|academia|ficha)$/.test(palavra)?'musculacao':'outro';
+        r=regras[chave] ||= {sim:[],nao:[]}; negar=false; anterior=tokens.lastIndex;
+        continue;
+      }
+      const antes=t.slice(Math.max(0,anterior),m.index);
+      anterior=tokens.lastIndex;
+      if(/\b(?:comec\w*|inici\w*|a partir)\b(?: \w+){0,3} $/.test(antes)) continue;
+      if(/\b(?:sem|nao|menos|exceto|evitar|fora|folga|descanso|indisponivel)\b(?: \w+){0,5} $/.test(antes)) negar=true;
+      else if(!/^[, ]*(?:e |ou )?(?:na |no |aos |as )?$/.test(antes)) negar=false;
+      const lista=r[negar?'nao':'sim'];
+      if(!lista.includes(d)) lista.push(d);
+    }
+    for(const x of t.matchAll(/\b(\d+|um|uma|duas|dois|tres|quatro|cinco|seis|sete)\s*(?:dias?|vezes|x|treinos?)\b/g)){
+      const antes=t.slice(0,x.index), depois=t.slice(x.index+x[0].length);
+      const mods=antes.match(/\b(musculacao|academia|ficha|corridas?|correr|caminhada|caminhar|bike|ciclismo)\b/g)||[];
+      const tipo=(/^\s*(?:de |para )?(musculacao|corrida|caminhada|bike)\b/.exec(depois)||[])[1] || mods.pop();
+      const obj=!tipo?geral:/^corr/.test(tipo)?regras.corrida:/^(musculacao|academia|ficha)$/.test(tipo)?regras.musculacao:null;
+      if(obj) obj.n=NUM[x[1]] || +x[1];
+    }
+    return {regras,geral};
+  }
+  function conferirAgenda(p,texto,ajustar){
+    if(!p || p.tipo!=='plano_semanal') return true;
+    const {regras,geral}=agenda(texto);
+    for(const k of ['musculacao','corrida']){
+      const r=regras[k];
+      if(r && (r.sim.length || r.n) && (!p[k] || p[k].remover)) return false;
+    }
+    const chaves=['musculacao','corrida'].filter(k=>p[k] && !p[k].remover);
+    for(const k of chaves){
+      const r=regras[k] || {sim:[],nao:[]}, bloqueio=new Set([...geral.nao,...r.nao]);
+      const pedidos=[...new Set([...r.sim,...(chaves.length===1?geral.sim:[])])];
+      const n=r.n || (chaves.length===1 && geral.n) || pedidos.length;
+      if(!n && !bloqueio.size) continue;
+      let ds=dias(p[k].dias);
+      if(!ds || (n && (n<2 || n>6 || pedidos.length>n)) || pedidos.some(d=>bloqueio.has(d))) return false;
+      if(ajustar){
+        const ordem=[...new Set([...pedidos,...ds,1,4,6,2,5,3,7])].filter(d=>!bloqueio.has(d));
+        const alvo=n||ds.length;
+        if(ordem.length<alvo) return false;
+        ds=ordem.slice(0,alvo).sort((a,b)=>a-b);
+        p[k].dias=ds.map(d=>NOME[d].toLowerCase());
+      }
+      if((n && ds.length!==n) || ds.some(d=>bloqueio.has(d)) || pedidos.some(d=>!ds.includes(d))) return false;
+    }
+    return true;
+  }
   function local(e){
     const t = norm(e.texto), p = { tipo:'plano_semanal' };
     const quer = re => { const m = re.exec(t); return m && !new RegExp('\\b(?:nao|sem|nem)\\b(?: \\w+){0,2} ' + m[0]).test(t); };
@@ -56780,11 +56836,16 @@ const MTPlan = (function(){
     if(cor){ const n = e.run ? e.run.n : (occ.length >= 5 ? 2 : 3); const ocCor = espalhar(Math.min(n, Math.max(2, 6 - Math.min(4, occ.length))), occ); p.corrida = { dias: ocCor.map(d => NOME[d].toLowerCase()) }; lista.push('corrida ' + ocCor.length + 'x'); }
     fora.forEach(m => { if((m === 'corrida' && e.run) || (m === 'musculacao' && e.lift)){ p[m] = { remover:true }; lista.push('sem ' + ({ musculacao:'musculação' }[m] || m)); } });
     if(!lista.length) return null;
+    if(!conferirAgenda(p,e.texto,true)) return null;
+    for(const k of ['musculacao','corrida']) if(p[k] && p[k].dias){
+      const nome=k==='musculacao'?'musculação':'corrida';
+      const i=lista.findIndex(x=>x.startsWith(nome+' ')); if(i>=0) lista[i]=nome+' '+p[k].dias.length+'x';
+    }
     p.motivo = 'proposta montada pelo próprio MetaTreino com os seus dados (' + lista.join(', ') + ')';
     const ini = /(?:comec|inici|a partir)\w*(?: \w+){0,3} (segunda|terca|quarta|quinta|sexta|sabado|domingo)/.exec(t); if(ini) p.inicio = ini[1];
     return p;
   }
-  return { DIA, NOME, norm, dia, dias, soRegistro, equipNasFrases, aparelhos, conferirDiasForca, espalhar, pedePlano, liberou, tirar, local };
+  return { DIA, NOME, norm, dia, dias, soRegistro, equipNasFrases, aparelhos, conferirDiasForca, espalhar, pedePlano, liberou, tirar, local, conferirAgenda };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MTPlan;
 
@@ -56937,7 +56998,7 @@ if(typeof window !== 'undefined') (function(){
 
   MTPlan.propostaLocal = function(falas){
     const L = state.modules.lift, R = state.modules.run, W = m => (m && m.plan && m.plan.workouts) || [];
-    return MTPlan.local({ texto: (falas || []).join(' . '), lift: W(L).length ? { n: W(L).length, dias: W(L).map(w => w.dayIdx).sort((a, b) => a - b) } : null, run: W(R).length ? { n: W(R).length } : null,
+    return MTPlan.local({ texto: (falas || []).slice(-1).filter(x=>MTPlan.pedePlano(x,[]) && !MTPlan.liberou(x))[0] || (falas || []).join(' . '), lift: W(L).length ? { n: W(L).length, dias: W(L).map(w => w.dayIdx).sort((a, b) => a - b) } : null, run: W(R).length ? { n: W(R).length } : null,
       nivel: ((L || {}).setup || {}).level || (typeof MT32T !== 'undefined' && (MT32T.explicacaoNivel(((state.user || {}).profile || {}).level) || {}).setup) || 'iniciante' });
   };
 
@@ -57294,6 +57355,13 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
 #home-brand-row .brand-name{white-space:nowrap;overflow:visible;text-overflow:clip}
 #home-brand-row .brand-tag{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #home-brand-row #mt353-sino,#home-brand-row .avatar{flex:0 0 auto}
+#home-brand-row>#mt365-chat{order:3;margin-left:0}
+@media(max-width:430px){
+ #scr-home #home-brand-row{gap:5px}
+ #scr-home #home-brand-row>.mt353-sino{width:40px;height:40px;flex:0 0 40px}
+ #scr-home #home-brand-row .brand-name{font-size:clamp(12px,3.6vw,15px);letter-spacing:.06em}
+}
+@media(max-width:355px){#scr-home #home-brand-row .brand-logo{display:none}}
 #home-clima,#mt36-assist-bt{display:none!important}
 .mt366-clima{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:-3px;color:var(--text-strong);opacity:1}
 .mt366-clima svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -58543,6 +58611,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     else if(acao === 'confirmar'){
       confirmando = '';
       const r = window.mt369Aplicar(p);
+      if(r.saude) return; // manter o questionário aberto
       if(r.ok){ p.aplicada = r.id; gravar(d); const avisa = () => { try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }; if(!(window.mt3622Mostra && window.mt3622Mostra(p, avisa))) avisa(); }
       else { try{ toast(r.porque, 4200); }catch(e){} }
     } else if(acao === 'recusar'){
@@ -59513,6 +59582,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
               const s2 = separarPropostas(semSegredo(r2.texto, k)), L2 = semIguais(cumpre(s2.propostas)); s2.propostas = L2.propostas; iguais = L2.iguais; if(temCartao(s2) || iguais){ sep = s2; r.cortada = r2.cortada; }
             }catch(e){ falhou2 = e.codigo || 'erro'; }   // a primeira resposta vale; a falha desta segunda fica contada
             if(!iguais && !temCartao(sep) && typeof PL.propostaLocal === 'function'){ const q = PL.propostaLocal(falas.slice(-4)); if(q && !semIguais([q]).iguais){ sep = { texto: 'Montei uma proposta com os seus dados e o que você pediu. Confira a semana completa no cartão, ajuste o que quiser e confirme se fizer sentido.', propostas: sep.propostas.concat([q]) }; montadoPeloApp = true; } }
+          }
+          if(!auto && PL && sep.propostas.some(p=>!PL.conferirAgenda(p,PL.liberou(falas[falas.length-1]) ? falas.slice(-2).join(' . ') : falas[falas.length-1],false))){
+            sep = { texto:'A proposta não bate com os dias que você pediu. Nada foi alterado. Quais dias da semana você quer reservar para cada modalidade?', propostas:[] };
           }
           const u = await usoDe(agora); u.req++;
           if(refeita) somaMotivo(u, 'contornadas', 'resposta_cortada');
@@ -64627,7 +64699,7 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
     if(!atual() && window.mtTermoAceito && mtTermoAceito() && mtTermoSaude() === false){ try{ mtSaudeAbrir(); toast('Responda antes de montar o plano. A resposta não será salva.'); }catch(e){} return true; }
     if(situacao() !== 'parar') return false; try{ mtSaudeAbrir(); toast('Fale com um médico antes: o plano novo só sai depois da liberação.'); }catch(e){} return true; };
   const _f = window.finishSetup; if(typeof _f === 'function') window.finishSetup = function(){ if(barra()) return; return _f.apply(this, arguments); };
-  const _a = window.mt369Aplicar; if(typeof _a === 'function') window.mt369Aplicar = function(p){ if(p && p.tipo === 'plano_semanal' && barra()) return Promise.resolve({ ok:false, porque: situacao() === 'parar' ? 'Fale com um médico antes: o plano novo só sai depois da liberação.' : 'Responda às perguntas de saúde e confirme de novo.' }); return _a.apply(this, arguments); };
+  const _a = window.mt369Aplicar; if(typeof _a === 'function') window.mt369Aplicar = function(p){ if(p && p.tipo === 'plano_semanal' && barra()) return { ok:false, saude:true, porque: situacao() === 'parar' ? 'Fale com um médico antes: o plano novo só sai depois da liberação.' : 'Responda às perguntas de saúde e confirme de novo.' }; return _a.apply(this, arguments); };
 
   // ---------- como montamos seu treino ----------
   window.mtComoMontamos = function(){
@@ -65044,8 +65116,7 @@ html.tema-claro .selo .sl-anel{stroke:#1b2f3f2e}html.tema-claro .selo .sl-anel .
   if(typeof central0 === 'function'){
     // sem aba pedida (sino) e com a central fechada; dentro dela, a troca de aba é livre
     window.mt36Central = function(aba){ const a = [].slice.call(arguments), mi = $i('modal-inner'), dentro = aberta() && mi && (mi.dataset.tela === 'mt36-central' || $i('ma-thread')); if(!aba && !dentro){ try{ if(!a[2] && typeof mt36NotifAtualizar === 'function'){ mt36NotifAtualizar(); a[2] = true; } }catch(e){} if(pendentes()) a[0] = 'not'; } return central0.apply(this, a); };
-    const assist0 = window.mt36Assistente;
-    window.mt36Assistente = function(){ try{ mt36NotifAtualizar(); }catch(e){} return pendentes() ? window.mt36Central('not', null, true) : assist0.apply(this, arguments); };
+    window.mt36Assistente = () => window.mt36Central(window.mt367IaPronta && window.mt367IaPronta()?'ia':'voce');
   }
 
   // ---------- 4) de onde a janela veio ----------

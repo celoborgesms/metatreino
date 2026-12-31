@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.64.2 =====
-const APP_VERSION = '2027-rc.36.64.2';
+// ===== MetaTreino 2027 RC 36.65 =====
+const APP_VERSION = '2027-rc.36.65';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -780,7 +780,13 @@ function dicaLogin(){
     box.style.color = limpo ? 'var(--primary-2)' : 'var(--accent-2)';
   }
 }
+function authOcultarSenha(){
+  const campo=document.getElementById('auth-pass'), btn=document.getElementById('auth-ver');
+  if(campo && campo.type==='text') campo.type='password';
+  if(btn){ btn.textContent='Mostrar'; btn.setAttribute('aria-pressed','false'); }
+}
 function toggleAuthMode(){
+  authOcultarSenha();
   authModo = authModo==='entrar' ? 'criar' : 'entrar';
   const criar = authModo==='criar';
   const el=(id)=>document.getElementById(id);
@@ -817,7 +823,7 @@ function resetAuthUI(){
   const gb=g('google-btn'); if(gb){ gb.style.opacity='1'; gb.disabled=false; }
   const gl=g('google-btn-lbl'); if(gl) gl.textContent='Continuar com Google';
   const err=g('auth-err'); if(err) err.innerHTML='';
-  const p=g('auth-pass'); if(p) p.value='';
+  const p=g('auth-pass'); if(p) p.value=''; authOcultarSenha();
   const rt=g('noaccess-retry'); if(rt){ rt.disabled=false; rt.textContent='🔄 Tentar de novo'; rt.classList.add('hidden'); }
   const rs=g('noaccess-resend'); if(rs) rs.classList.add('hidden');
 }
@@ -2550,10 +2556,12 @@ function myRunPaceMin(){
     return paces.length%2 ? paces[mid] : (paces[mid-1]+paces[mid])/2;  // mediana: ignora corrida atípica
   }catch(e){ return null; }
 }
-function fmtPaceMin(min){
-  const m = Math.floor(min), sec = Math.round((min-m)*60);
-  return (sec===60 ? (m+1)+':00' : m+':'+String(sec).padStart(2,'0'))+'/km';
+function mtPaceSegundos(valor){
+  if(!(valor > 0) || !Number.isFinite(valor)) return '—';
+  const total = Math.round(valor);
+  return Math.floor(total / 60) + ':' + String(total % 60).padStart(2,'0');
 }
+function fmtPaceMin(min){ return mtPaceSegundos(min*60) + '/km'; }
 function runPace(kind, setup){
   // Se o aluno já corre, os alvos saem do ritmo DELE — não de uma tabela genérica
   const real = myRunPaceMin();
