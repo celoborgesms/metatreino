@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.68 — app-plus.js
+// MetaTreino 2027 RC 36.69 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.68' };
+const MTP = { versao: '2027-rc.36.69' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -33902,7 +33902,7 @@ const _pfSvg = (k, c)=>`<svg class="${c||'pf-ic'}" viewBox="0 0 24 24" aria-hidd
 const CFG_SECOES = [
   { k:'conta',       t:'Conta',                       d:'dados pessoais, senha e sair da conta',          g:1, cor:'#4f46e5' },
   { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
-  { k:'aparencia',   t:'Aparência',                   d:'tema, fundo e ícones',          g:2, cor:'#9333ea' },
+  { k:'aparencia',   t:'Aparência',                   d:'tema, fundo, ícones e animação das cartas',          g:2, cor:'#9333ea' },
   { k:'sons',        t:'Notificações e som',         d:'avisos, cronômetro, música e vibração',                 g:2, cor:'#ea580c' },
   { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
   { k:'ia',          t:'Inteligência Artificial',     d:'opcional: conecte a sua própria IA',            g:2, cor:'#7c3aed' },
@@ -33918,7 +33918,7 @@ function cfgBusca68(valor){
   const termos = normal(valor).split(/\s+/).filter(Boolean);
   const extras = {conta:'email e-mail nome sair da conta logout acesso', treino:'equipamentos terreno exercícios',
     sons:'notificações sino sons vibrar descanso vídeos áudio alerta', ia:'IA assistente chave API',
-    dados:'exportar pdf excel json excluir apagar conta', aparencia:'claro escuro paisagem cores temas',
+    dados:'exportar pdf excel json excluir apagar conta', aparencia:'claro escuro paisagem cores temas cartas conquistas animação animações abertura efeitos movimento',
     privacidade:'social bloquear público', ajuda:'suporte contato'};
   return CFG_SECOES.filter(s => s.k !== 'assistente' && termos.every(p => p === 'ia' ? s.k === 'ia' :
     normal([s.t,s.d,extras[s.k]].join(' ')).includes(p))).map(s=>s.k);
@@ -33998,8 +33998,26 @@ function pfEstrutura(){
   return wrap;
 }
 // linhas novas das Configurações (opções que existiam escondidas em outros lugares)
+function mtModoCarta69(){
+  try{ const v = localStorage.getItem('mt_cartas_mov'); if(['sempre','parada'].includes(v)) return v; }catch(e){}
+  return 'primeira';
+}
+function mtAnimaCarta69(){
+  return mtMovimentoOk() && !document.documentElement.hasAttribute('data-foco') && mtModoCarta69() !== 'parada';
+}
+function mtAbertura69(vista,setas){
+  return vista !== '*' && (!vista || (!setas && mtModoCarta69() === 'sempre'));
+}
 function cfgLinhasNovas(){
   const L = $('cfg-l-aparencia');
+  if(L && !$('cfg-cartas69')){
+    L.insertAdjacentHTML('beforeend', `<label id="cfg-cartas69"><b>Animação das cartas</b>
+      <select aria-label="Animação das cartas"><option value="primeira">Primeira vez por carta</option><option value="sempre">Sempre ao abrir</option><option value="parada">Sem animações</option></select>
+      <small>Você pode rever a abertura na carta conquistada. O tema Foco e a opção de reduzir movimento do aparelho desativam os efeitos.</small></label>`);
+    const sel = L.querySelector('#cfg-cartas69 select');
+    sel.value = mtModoCarta69();
+    sel.onchange = () => { try{ localStorage.setItem('mt_cartas_mov',sel.value); }catch(e){ sel.value = mtModoCarta69(); toast('Não foi possível salvar neste aparelho.'); } };
+  }
   if(L && !$('cfg-progresso-row')) L.insertAdjacentHTML('beforeend', `<div class="list-row" id="cfg-progresso-row" onclick="openPersonalizarProgresso()"><span>📈</span> <span>Personalizar progresso</span><span id="cfg-progresso-val" class="cfg-val">ordem e blocos ›</span></div>`);
   const S = $('cfg-l-sons');
   if(S && !$('cfg-vibrar-row')) S.insertAdjacentHTML('beforeend', `<label class="pf-toggle-row" id="cfg-vibrar-row"><span><b>Vibrar no fim do descanso</b><small>O celular vibra quando o descanso entre as séries acaba.</small></span><input type="checkbox" onchange="setRestVibrar(this.checked)"></label>`);
@@ -53589,15 +53607,18 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     const C = { ativo: state.active === 'run' ? 'run' : 'lift', pausas:{}, hoje:{}, prox:{}, n:{} };
     try{ C.ferias = typeof vacationActive === 'function' && !!vacationActive(); }catch(e){}
     try{ C.REC = typeof window.mt36Recuperacao === 'function' ? window.mt36Recuperacao() : null; }catch(e){ C.REC = null; }
-    const dHoje = (new Date().getDay() + 6) % 7 + 1, h0 = dia0();
+    const dHoje = getDayIdx(), h0 = dia0(), agenda = _awPlanoSemana();
     ['lift', 'run'].forEach(mk => {
       const mod = state.modules && state.modules[mk]; if(!mod || !mod.plan) return;
       try{ const p = window.mt36Pausa ? window.mt36Pausa(mk) : null; if(p && p.emPausa && !p.encerrada && ['curta', 'intermediaria', 'prolongada'].includes(p.faixa)) C.pausas[mk] = p; }catch(e){}
       C.n[mk] = (mod.history || []).filter(x => x && x.id !== 'ma').length;
       const ws = (mod.plan.workouts || []).slice().sort((a, b) => a.dayIdx - b.dayIdx);
-      const feitoHoje = (mod.history || []).some(x => x && x.id !== 'ma' && dia0(x.at) === h0);
-      const w = ws.find(x => x.dayIdx === dHoje);
-      C.hoje[mk] = { w, feito: feitoHoje };
+      // A mesma sessão da Semana. Atividade livre e adicional não dão baixa no plano.
+      const slot = agenda.find(i=>i.m === mk && i.w.dayIdx === dHoje && i.st !== 'desc');
+      const prova = ws.find(x=>x.dayIdx === dHoje && x.motor && x.motor.tipo === 'prova' && (!mod.startAt || h0 >= mtDia0(mod.startAt)));
+      const w = slot ? slot.w : prova;
+      const registro = slot ? slot.feito : prova && entradaConcluidaSemana(prova,mk);
+      C.hoje[mk] = { w, feito:!!registro, antecipado:!!registro && dia0(registro.at) < h0 };
       const n = ws.find(x => x.dayIdx > dHoje) || ws[0];
       if(n) C.prox[mk] = { w:n, dias: n.dayIdx > dHoje ? n.dayIdx - dHoje : 7 - dHoje + n.dayIdx };
     });
@@ -53613,9 +53634,14 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     const partes = [];
     const mk = C.ativo, H = C.hoje[mk] || {}, P = C.pausas[mk], R = C.REC;
     // RC 36.32: a outra modalidade do plano também conta (antes, "hoje é descanso" num dia com corrida marcada)
-    const ok2 = mk === 'run' ? 'lift' : 'run', O = C.hoje[ok2] || {}, outro = O.w && !O.feito && !C.pausas[ok2] ? nomeW(ok2, O.w) : '';
+    const ok2 = mk === 'run' ? 'lift' : 'run', O = C.hoje[ok2] || {}, outro = O.w && !O.feito ? nomeW(ok2, O.w) + (C.pausas[ok2] ? ' (retomada)' : '') : '';
     if(C.ferias) return 'Você está de férias: nada de cobrança por aqui. Se quiser se mexer, faça algo leve; o plano volta quando as férias acabarem.';
-    if(P){
+    const rec = R && R.temDados && R.recomendacao;
+    if(P && outro && !C.pausas[ok2]){
+      partes.push('Hoje tem ' + outro + ' no plano. A pausa é na ' + nomeMod(mk) + '.');
+    } else if(P && rec && rec.nivel === 'descanso'){
+      partes.push('A retomada de ' + nomeMod(mk) + ' pode esperar.');
+    } else if(P){
       const prox = C.prox[mk];
       // RC 36.43: corrida fala de duração e ritmo; carga é assunto da musculação. Os números são os da regra única.
       const RC = mk === 'run' && window.mt36RegraCorrida ? window.mt36RegraCorrida(P) : null;
@@ -53625,22 +53651,22 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
         (H.w && !H.feito ? 'Hoje tem ' + nomeW(mk, H.w) + ' no plano: volte ' + carga + '.'
           : prox ? 'No próximo treino (' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '), volte ' + carga + '.' : 'Ao voltar, ' + carga + '.'));
     } else if(H.feito){
-      partes.push(outro ? (mk === 'run' ? 'Corrida' : 'Musculação') + ' de hoje registrada. Ainda há ' + outro + ' no plano de hoje.' : 'Treino de hoje registrado. Agora é recuperação.');
+      partes.push((H.antecipado ? 'Você já adiantou o treino de ' + nomeMod(mk) + ' de hoje.' : (mk === 'run' ? 'Corrida' : 'Musculação') + ' de hoje registrada.') + (outro ? ' Ainda há ' + outro + ' no plano de hoje.' : ''));
     } else if(H.w){
-      const rc = R && R.temDados && R.recomendacao;
-      partes.push('Hoje tem ' + nomeW(mk, H.w) + (outro ? ' e ' + outro : '') + ' no plano.' + (rc ? ' ' + rc.titulo + '.' : ''));
+      partes.push('Hoje tem ' + nomeW(mk, H.w) + (outro ? ' e ' + outro : '') + ' no plano.');
     } else if(outro){
       partes.push('Hoje não tem ' + nomeMod(mk) + ', mas tem ' + outro + ' no plano.');
     } else {
       const prox = C.prox[mk];
-      partes.push(O.feito ? 'Treino de hoje registrado' : 'Hoje é dia de descanso no plano' + (prox ? '; o próximo é ' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '.' : '.'));
+      partes.push(O.feito ? (O.antecipado ? 'Você já adiantou o treino de hoje.' : 'Treino de hoje registrado.') : 'Hoje é dia de descanso no plano' + (prox ? '; o próximo é ' + nomeW(mk, prox.w) + ', ' + quandoDias(prox.dias) + '.' : '.'));
     }
+    if(rec && rec.titulo && rec.nivel !== 'feito' && ((H.w && !H.feito) || outro) && (!P || outro || rec.nivel === 'descanso')) partes.push(rec.titulo.replace(/[.!]+$/, '') + '.');
     if(R && R.temDados){
       const baixos = (R.recomendacao && R.recomendacao.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m).toLowerCase());
       if(R.soMusculos) partes.push('Músculos ' + R.ind.mus.rot.toLowerCase() + '; o app ainda não sabe como você dormiu.');
       else partes.push('Recuperação ' + R.nota + '/100 (' + R.faixa.rotulo.toLowerCase() + ')' + (baixos.length ? ', com ' + baixos.join(' e ') + ' ainda se recuperando' : '') + '.');
     }
-    if(R && !R.checkinHoje && (H.w && !H.feito)) partes.push('Um check-in rápido deixa essa leitura mais precisa.');
+    if(R && !R.checkinHoje && ((H.w && !H.feito) || outro)) partes.push('Um check-in rápido deixa essa leitura mais precisa.');
     return partes.join(' ');
   }
 
@@ -53697,7 +53723,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       const R = C.REC, rc = R && R.temDados && R.recomendacao;
       // RC 36.32: só quando ainda há treino para fazer hoje
       const pend = ['lift', 'run'].filter(m => C.hoje[m] && C.hoje[m].w && !C.hoje[m].feito && !C.pausas[m]), soRun = pend.length === 1 && pend[0] === 'run' && rc && rc.nivel !== 'descanso';
-      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel) && pend.length && !C.ferias && !C.pausas[C.ativo]) add({ base:'rec:' + dia0(), sig:rc.nivel, regra:'rec', prio:80, tipo:'atencao',
+      if(rc && ['ajustar', 'leve', 'descanso'].includes(rc.nivel) && pend.length && !C.ferias) add({ base:'rec:' + dia0(), sig:rc.nivel, regra:'rec', prio:80, tipo:'atencao',
         titulo:soRun ? 'Vá mais leve na corrida de hoje' : rc.titulo, texto:(soRun ? 'Corra menos tempo e em ritmo de conversa. Se não der para falar frases inteiras, caminhe.' : rc.texto) + (R.soMusculos ? '' : ' Recuperação ' + R.nota + '/100.'),
         porque:R.fatores.filter(f => f.tipo === 'neg').map(f => f.t).concat((rc.baixos || []).map(m => (typeof MT36R !== 'undefined' ? MT36R.NOME[m] : m) + ': ' + R.musculos[m].rec + '% recuperado')),
         acao:{ rot:'Ver recuperação', fn:'mt36RecDetalhe()' },
@@ -62753,8 +62779,8 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const esc0 = window.mt354EscolherTema;
   window.mt354EscolherTema = function(k){ const f = k === 'foco'; ls('mt_foco', f ? '1' : null); R.toggleAttribute('data-foco', f); chave = ''; const r = esc0.call(this, f ? 'zepp' : k); marca(document); window.mt3615Cena.atualiza(); return r; };
   function marca(raiz){ const f = R.hasAttribute('data-foco'); raiz.querySelectorAll('.mt354-temas').forEach(g => { let b = g.querySelector('[data-k="foco"]');
-      if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'mt354-tema'; b.dataset.k = 'foco'; b.setAttribute('onclick', "mt354EscolherTema('foco')"); b.innerHTML = '<span class="mt354-tema-prev"><i style="background:#f3a22c"></i><i style="background:#0c0c0c"></i><i style="background:#7fb6d6"></i></span><b>Foco</b><small>Preto, paisagem parada e apagada</small>'; g.append(b); }
-      const uso = (x, on) => { x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); const s = x.querySelector('.mt354-tema-uso'); if(on && !s) x.insertAdjacentHTML('beforeend', '<span class="mt354-tema-uso">Em uso</span>'); else if(!on && s) s.remove(); };
+      if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'mt354-tema'; b.dataset.k = 'foco'; b.setAttribute('onclick', "mt354EscolherTema('foco')"); b.innerHTML = '<span class="mt354-tema-prev"><i style="background:#f3a22c"></i><i style="background:#0c0c0c"></i><i style="background:#7fb6d6"></i></span><b>Foco</b><small>Fundo preto, paisagem estática e cartas sem animação</small>'; g.append(b); }
+      const uso = (x, on) => { x.setAttribute('aria-label','Tema ' + x.querySelector('b').textContent + (x.querySelector('.mt354-tema-prem') ? ' (Premium)' : '') + (on ? ' (em uso)' : '')); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); const s = x.querySelector('.mt354-tema-uso'); if(on && !s) x.insertAdjacentHTML('beforeend', '<span class="mt354-tema-uso">Em uso</span>'); else if(!on && s) s.remove(); };
       if(f) g.querySelectorAll('.mt354-tema').forEach(x => uso(x, x === b)); else uso(b, false); }); }
   ['mtTemaCarrossel', 'mt354GradeTemas'].forEach(f => { const a = window[f]; if(typeof a !== 'function') return; window[f] = function(h){ const r = a.apply(this, arguments); try{ if(h) marca(h); }catch(e){} return r; }; }); try{ mtTemaCarrossel = window.mtTemaCarrossel; }catch(e){}
   try{
@@ -63720,10 +63746,13 @@ if(typeof MT3663_NOVAS !== 'undefined'){ MT3663_NOVAS.forEach(t => { MT_CARTAS[t
     return `<span class="ct ct-vs g ${r}">${moldura('v', r)}${moldura('f', r)}<span class="ct-tx${tam(t.name) === ' xl' ? ' ap' : ''}"><span class="ct-no${tam(t.name)}">${esc(t.name)}</span><span><small>O que é</small>${esc(de)}</span><span><small>O que significa</small>${esc(sg)}</span><span><small>Como desbloquear</small>${esc(rq)}</span><span class="ct-rd"><span><small>Raridade</small><b>${NOME[r]}</b></span><span><small>Vale</small><b>${cqXpDe(t)} XP</b></span><span><small>${exp ? 'Experiência anterior' : 'Conquistada em'}</small><b>${tem(t.id) ? q || 'Sem data' : 'Ainda não'}</b></span><span><small>Carta</small><b>${n} de ${TOT}</b></span></span></span></span>`; }
   // carta aberta: vira ao toque; nova = entra pelo verso e se revela
   function aberta(t, nova){
+    const animar = mtAnimaCarta69();
+    nova = nova && animar;
     const w = document.createElement('div'); w.className = 'ct-cena';
     w.innerHTML = `<button type="button" class="ct-vira${nova ? ' v nova' : ''}" aria-pressed="false" aria-label="Carta ${esc(t.name)}, ${NOME[C[t.id][0]]}. Virar para ver o verso"><span class="ct-gi">${frente(t, true)}${verso(t)}</span></button><p class="ct-dica">Toque na carta para virar</p>`;
     const b = w.firstChild, faces = b.querySelectorAll('.ct');
-    const marca = () => { const v = b.classList.contains('v'); b.setAttribute('aria-pressed', v); faces[0].setAttribute('aria-hidden', v); faces[1].setAttribute('aria-hidden', !v); }; marca();
+    b.classList.toggle('ct-parada69', !animar);
+    const marca = () => { const v = b.classList.contains('v'); b.setAttribute('aria-label', 'Carta ' + t.name + ', ' + NOME[C[t.id][0]] + (v ? '. Virar para ver a frente' : '. Virar para ver o verso')); b.setAttribute('aria-pressed', v); faces[0].setAttribute('aria-hidden', v); faces[1].setAttribute('aria-hidden', !v); }; marca();
     b.onclick = () => { b.classList.remove('nova'); b.classList.toggle('v'); marca(); };
     if(nova) setTimeout(() => { b.classList.remove('v'); marca(); setTimeout(() => b.classList.add('brilha'), 650); }, mtMovimentoOk() ? 520 : 0);
     return w;
@@ -64004,7 +64033,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   };
   function anima(id){
     const b = document.querySelector('#modal-inner .ct-vira'); if(!b || b.dataset.cv || !C[id] || !tem(id)) return; b.dataset.cv = '1';
-    if(!mtMovimentoOk()) return;
+    if(!mtAnimaCarta69()) return;
     const r = C[id][0], frente = b.querySelector('.ct-gi>.ct:not(.ct-vs)'); if(!frente || r === 'comum') return;
     b.classList.add('cv', 'cv-' + r); if(EXTRA[r]) frente.querySelector('.ct-ve').insertAdjacentHTML('afterend', EXTRA[r]());
     if(!b.classList.contains('nova')) setTimeout(() => b.classList.add('brilha'), 380);
@@ -64288,7 +64317,7 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
   const img = s => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = s; });
   function para(){ const a = vivo; vivo = null; if(!a) return; cancelAnimationFrame(a.q); try{ a.cv.remove(); const e = a.gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); }catch(e){} }
   async function liga(id, preso){   // preso (RC 36.63): fica no primeiro quadro enquanto a carta nasce de partículas
-    para(); const c = V[id], b = document.querySelector('#modal-inner .ct-vira'); if(!c || !b || !(state.trophies || []).includes(id) || !mtMovimentoOk()) return;
+    para(); const c = V[id], b = document.querySelector('#modal-inner .ct-vira'); if(!c || !b || !(state.trophies || []).includes(id) || !mtAnimaCarta69()) return;
     const im = b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!im) return;
     const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha:false, antialias:false, depth:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:!window.__mtTeste }); if(!gl) return;
     const a = vivo = { cv, gl, q:0, id, preso:!!preso }; cv.className = 'ct-im cv-gl'; cv.width = 432; cv.height = 605; cv.setAttribute('aria-hidden', 'true');
@@ -64308,7 +64337,7 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
       a.q = requestAnimationFrame(roda); const d = ms - ant; ant = ms; if(document.hidden || a.preso || b.classList.contains('v') || d > 400){ n = soma = 0; return; }
       // depois de nascer de partículas (RC 36.63): 1 s parada e o movimento entra aos poucos em 2 s, para o objeto não parecer que pulou
       solto += d/1000; const f = Math.max(0, Math.min(1, (solto - 1)/2)); a.passo(d/1000*f*f*(3 - 2*f));
-      if(++n > 20) soma += d; if(n === 80){ const m = soma/60; n = soma = 0; if(m > 27){ if(baixou++ > 1){ cancelAnimationFrame(a.q); a.q = 0; b.classList.remove('gl-on'); vivo = null; return; } cv.width = Math.round(cv.width*.72); cv.height = Math.round(cv.height*.72); } }
+      if(++n > 20) soma += d; if(n === 80){ const m = soma/60; n = soma = 0; if(m > 27){ if(baixou++ > 1){ b.classList.remove('gl-on'); para(); return; } cv.width = Math.round(cv.width*.72); cv.height = Math.round(cv.height*.72); } }
     };
     a.q = requestAnimationFrame(roda); return a;
   }
@@ -65828,7 +65857,7 @@ ${S} .sa-ctrl{opacity:.8;z-index:2}${S} .sa-x{z-index:3}${S} .sa-prog{width:min(
 //  comum: poeira que sobe e assenta · incomum: anel que gira e fecha · rara: a figura em relevo, uma onda e faíscas ·
 //  épica: galáxia em espiral, figura girando, raios · lendária: céu inteiro de pontos, volta completa, clarão e chuva dourada · secreta: primeiro um "?".
 //  • Nada para baixar: os pontos saem da imagem que a carta já usa. A conta toda é da placa de vídeo; o aparelho só passa a hora.
-//  • RC 36.64: toca toda vez que a pessoa entra numa carta ganha. Passando de carta em carta pelas setas, só na primeira vez de cada uma. O palco é escuro em todos
+//  • RC 36.69: a abertura automática segue a preferência do aparelho. Pelas setas, só na primeira vez de cada uma. O palco é escuro em todos
 //    os temas: no tema claro os pontos sumiam no branco. "Rever a abertura" repete. Tocar na tela pula. A coleção continua parada.
 //  • Aparelho que não acompanha: metade dos pontos; se ainda assim não der, a carta aparece direto. "Reduzir movimento" ou sem placa de vídeo: como era.
 //  • A animação da carta aberta (rc3632-w-vida) espera esta acabar. Critérios, datas, XP e avisos não são tocados.
@@ -65895,7 +65924,7 @@ if(m<.5){
   const fim = (a, mostra) => { if(!a || a.morto) return; a.morto = 1; cancelAnimationFrame(a.q); if(vivo === a) vivo = null; if(a.pv) a.pv.then(v => { if(v) v.preso = false; }); if(mostra !== 0 && a.b.isConnected) surge(a); a.b.classList.remove('cp-nasce'); a.ov.classList.add('sai'); setTimeout(() => { try{ const e = a.gl && a.gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); }catch(e){} a.ov.remove(); }, 380); if(a.b.isConnected && window.mtVida) setTimeout(() => { if(!vivo && a.b.isConnected && !(mtVida.agora() && mtVida.agora().cv.isConnected)) mtVida.liga(a.id); }, 60); };
   function surge(a){ if(a.surgiu) return; a.surgiu = 1; const b = a.b; b.classList.remove('nova', 'cp-nasce'); if(b.classList.contains('v')) b.click(); b.classList.add('cp-surge', 'cp-' + a.r); setTimeout(() => b.classList.add('brilha'), 160); setTimeout(() => b.classList.remove('cp-surge', 'cp-' + a.r), 1300); a.ov.classList.add('luz'); }
   function nasce(id){
-    const b = document.querySelector('#modal-inner .ct-vira'), r = C[id] && C[id][0], p = N[r], im = b && b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!p || !im || !mtMovimentoOk() || document.hidden) return false;
+    const b = document.querySelector('#modal-inner .ct-vira'), r = C[id] && C[id][0], p = N[r], im = b && b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!p || !im || !mtAnimaCarta69() || document.hidden) return false;
     if(vivo) fim(vivo, 0); if(window.mtVida) mtVida.para(); const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha:true, premultipliedAlpha:true, antialias:false, depth:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:!window.__mtTeste }); if(!gl) return false;
     const ov = document.createElement('div'); ov.className = 'cp-ov cp-n-' + r; ov.setAttribute('aria-hidden', 'true'); const T3 = T3de(p); ov.style.cssText = `--v:${p.veu};--t3:${T3.toFixed(2)}s;--jt:${(p.junta*.7/LENTO).toFixed(2)}s;--c:rgb(${p.cor.map(x => Math.round(x*255)).join()})`;
     ov.innerHTML = `<i class="cp-veu"></i>${p.raios ? `<i class="cp-ra" style="--o:${p.raios}"></i>` : ''}`; ov.appendChild(cv); ov.insertAdjacentHTML('beforeend', `${p.clarao ? '<i class="cp-cl"></i>' : ''}${'<i class="cp-on"></i>'.repeat(p.onda || 0)}${p.k > 0 ? '<span class="cp-pu">Toque para pular</span>' : ''}`); [...ov.querySelectorAll('.cp-on')].forEach((e, i) => e.style.setProperty('--i', i));
@@ -65922,10 +65951,22 @@ if(m<.5){
     requestAnimationFrame(() => ov.classList.add('on')); a.q = requestAnimationFrame(roda); }
 
   // ---------- quando toca ----------
-  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const mo = document.getElementById('modal-back'), setas = !!(mo && mo.classList.contains('on') && document.querySelector('#modal-inner .ct-vira')); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtMovimentoOk()) botao(b, id); const jaViu = vista(id); if(b.classList.contains('nova') || (mtMovimentoOk() && jaViu !== '*' && (!setas || !jaViu))) nasce(id); } }catch(e){ console.log('carta nasce:', e); } return r; };
+  const det0 = window.openTrophyDetail; window.openTrophyDetail = function(id){ if(vivo) fim(vivo, 0); const mo = document.getElementById('modal-back'), setas = !!(mo && mo.classList.contains('on') && document.querySelector('#modal-inner .ct-vira')); const r = det0.apply(this, arguments); try{ const b = document.querySelector('#modal-inner .ct-vira'); if(b && C[id] && tem(id) && !b.dataset.cp){ b.dataset.cp = '1'; if(mtAnimaCarta69()){
+      botao(b, id);
+      if(mtAbertura69(vista(id),setas) && nasce(id)) vista(id,true);
+    } } }catch(e){ console.log('carta nasce:', e); } return r; };
   // cartas cuja abertura já tocou neste aparelho; '*' = não tocar sozinha (usado nos testes)
-  function vista(id){ try{ const v = JSON.parse(localStorage.getItem('mt_cartas_vistas') || '[]'); if(v === '*') return '*'; if(v.includes(id)) return true; v.push(id); localStorage.setItem('mt_cartas_vistas', JSON.stringify(v)); return false; }catch(e){ return true; } }
-  function botao(b, id){ const d = b.parentNode.querySelector('.ct-dica'); if(!d) return; const l = document.createElement('div'); l.className = 'cp-li'; d.replaceWith(l); l.appendChild(d); const n = document.createElement('button'); n.type = 'button'; n.className = 'cp-re'; n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>Rever a abertura'; n.onclick = () => { if(!vivo) nasce(id); }; l.appendChild(n); }
+  function vista(id, salvar){
+    try{
+      const k = 'mt_cartas_vistas';
+      const v = JSON.parse(localStorage.getItem(k) || '[]');
+      if(v === '*') return '*';
+      if(v.includes(id)) return true;
+      if(salvar) localStorage.setItem(k, JSON.stringify(v.concat(id)));
+      return false;
+    }catch(e){ return true; }
+  }
+  function botao(b, id){ const d = b.parentNode.querySelector('.ct-dica'); if(!d) return; const l = document.createElement('div'); l.className = 'cp-li'; d.replaceWith(l); l.appendChild(d); const n = document.createElement('button'); n.type = 'button'; n.className = 'cp-re'; n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>Rever a abertura'; n.onclick = () => { if(!vivo && nasce(id)) vista(id,true); }; l.appendChild(n); }
   mtGancho('closeModal', { depois(){ if(vivo) setTimeout(() => { const m = document.getElementById('modal-back'); if(vivo && (!m || !m.classList.contains('on'))) fim(vivo, 0); }, 60); } });
   window.mt63 = { pontos, dura, nasce, agora:() => vivo, N, total, pousaEm };
 
