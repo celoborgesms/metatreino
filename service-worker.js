@@ -20,6 +20,21 @@ const REDE_PAGINA_MS = 700;
 // RC 36.17: imagens dos exercícios e das medalhas ficam num cache próprio, que NÃO é apagado a cada versão
 // (senão o aluno baixaria tudo de novo). Se alguma imagem mudar de desenho com o mesmo nome, troque o número.
 const IMAGENS = 'mtimg-2';
+const MAPA = ['m-frente','m-costas','f-frente','f-costas'].flatMap(k => ['./cena/corpo-' + k + '.webp','./cena/tinta-' + k + '.webp']);
+// Copia também as imagens que a versão anterior guardava junto com o app.
+async function preparaMapa(buscar){
+  const c = await caches.open(IMAGENS);
+  await Promise.all(MAPA.map(async caminho => {
+    try{
+      const existente = await c.match(caminho);
+      if(existente && existente.ok && /^image\//i.test(existente.headers.get('content-type') || '')) return;
+      const antiga = await caches.match(caminho);
+      const imagem = r => r && r.ok && /^image\//i.test(r.headers.get('content-type') || '');
+      const r = imagem(antiga) ? antiga : await buscar(new Request(caminho, {cache:'reload'}));
+      if(imagem(r)) await c.put(caminho, r);
+    }catch(e){} // rede indisponível: o app tenta novamente na reconexão
+  }));
+}
 // 36.49 teste 2: os desenhos dos exercícios foram encaixados com os mesmos nomes. Troca só esses (uma vez); cartas, medalhas e cenas ficam.
 const DESENHOS = './exercicios/encaixe-2';
 const trocaDesenhos = () => caches.open(IMAGENS).then(c => c.match(DESENHOS).then(ja => ja ? undefined : c.keys()
@@ -40,6 +55,7 @@ const FIREBASE = ['app', 'auth', 'firestore'].map(m => `https://www.gstatic.com/
 self.addEventListener('install', (e) => {
   // RC 36.61 teste 2: só o essencial é obrigatório, e cada arquivo opcional tem 12 s. Antes, um deles lento segurava a instalação inteira.
   const fetch = (r) => { const a = new AbortController(), t = setTimeout(() => a.abort(), 12000); return self.fetch(r, { signal: a.signal }).finally(() => clearTimeout(t)); };
+  e.waitUntil(preparaMapa(fetch).catch(() => {}));
   e.waitUntil(caches.open(CACHE).then(c => c.addAll([...CRITICAL, './'].map(u => new Request(u, { cache: 'reload' })))
     .then(() => Promise.all(STATIC.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (guardavel(r)) return c.put(u, r); }).catch(() => {}))))
     .then(() => Promise.all(FIREBASE.map(async u => {
@@ -180,7 +196,7 @@ self.addEventListener('fetch', (e) => {
     const mesmo = url.origin === self.location.origin;
     let gravacao;
     const resposta = caches.match(e.request).then(r => r || (mesmo ? caches.match(e.request, { ignoreSearch: true }) : undefined)).catch(() => null).then(cached => cached || fetch(e.request).then(res => {
-        if (guardavel(res)) { const clone = res.clone(); gravacao = caches.open(mesmo && /\/(exercicios|medalhas|cartas)\/|\/cena\/vale-/.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
+        if (guardavel(res)) { const clone = res.clone(); gravacao = caches.open(mesmo && /\/(exercicios|medalhas|cartas)\/|\/cena\/(?:vale-|corpo-|tinta-)/.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
         return res;
       }));
     e.respondWith(resposta);
