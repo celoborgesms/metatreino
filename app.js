@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.65 =====
-const APP_VERSION = '2027-rc.36.65';
+// ===== MetaTreino 2027 RC 36.66 =====
+const APP_VERSION = '2027-rc.36.66';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -4551,7 +4551,7 @@ function renderSessionDetail(w){
 function liftDoneToday(w){
   const today = new Date(); today.setHours(0,0,0,0);
   return (state.modules.lift?.history||[]).some(h=>{
-    if(h.id!==w.k) return false;
+    if(!h || h.adicional || h.id!==w.k || h.at>Date.now()) return false;
     const d = new Date(h.at); d.setHours(0,0,0,0);
     return d.getTime()===today.getTime();
   });
@@ -4639,7 +4639,8 @@ function entradaConcluidaSemana(w, modKey){
   try{
     const mod = state.modules[modKey]; if(!mod || !w) return null;
     const ini = inicioSemanaTs();
-    const arr = (mod.history||[]).filter(h=>h.id===w.k && h.at>=ini);
+    if(typeof mtVinculosSemana==='function') return mtVinculosSemana(modKey).get(String(w.k)) || null;
+    const arr = (mod.history||[]).filter(h=>h && !h.adicional && h.id===w.k && h.at>=ini && h.at<=Date.now());
     return arr.length ? arr[arr.length-1] : null;
   }catch(e){ return null; }
 }
@@ -9891,7 +9892,7 @@ function recalibrateRunPlan(){
 function runDoneToday(w){
   const today = new Date(); today.setHours(0,0,0,0);
   return (state.modules.run?.history||[]).some(h=>{
-    if(h.id!==w.k) return false;
+    if(!h || h.adicional || h.id!==w.k || h.at>Date.now()) return false;
     const d=new Date(h.at); d.setHours(0,0,0,0);
     return d.getTime()===today.getTime();
   });

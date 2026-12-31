@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.65 — app-plus.js
+// MetaTreino 2027 RC 36.66 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.65' };
+const MTP = { versao: '2027-rc.36.66' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -23958,6 +23958,17 @@ mtGancho('openNutri', { depois(){
 // Agora: os 7 dias da semana em colunas (feito, planejado, hoje, descanso escolhido, faltou), o placar de
 // treinos do PLANO (mesma regra do resto do app: mtAdesao) com as atividades extras à parte, séries da
 // semana (musculação) e semanas seguidas na meta. Nenhum número inventado: sem plano, mostra só o que fez.
+function mtVinculosSemana(m){
+  const mod = state.modules[m] || {}, mapa = new Map();
+  const ini = Math.max(mtSemanaIni(Date.now()), mod.startAt ? mtDia0(mod.startAt) : 0);
+  const agora = Date.now();
+  for(const h of mod.history || []){
+    if(!h || h.adicional || (m==='run' && h.activity==='forca') || h.id == null || !(+h.at >= ini && +h.at <= agora)) continue;
+    const k=String(h.id);
+    if(!mapa.has(k) || +h.at < +mapa.get(k).at) mapa.set(k,h);
+  }
+  return mapa;
+}
 function mtSemanaAtiv(){
   const ini = mtSemanaIni(Date.now()); const DIA = 86400000;
   const A = mtAdesao(ini, Date.now() + 1);
@@ -23982,7 +23993,8 @@ function mtSemanaAtiv(){
   const metaSem = A.porSem ? Math.max(1, Math.ceil(A.porSem*0.75)) : 0;
   let semanas = 0;
   if(metaSem){ if(Math.min(A.feitos, A.porSem) >= metaSem) semanas++; for(let k=1; k<=26; k++){ const a = ini - k*7*DIA; const B = mtAdesao(a, a + 7*DIA); if(Math.min(B.feitos, B.porSem) >= metaSem) semanas++; else break; } }
-  return { feitos: Math.min(A.feitos, A.porSem || A.feitos), plan: A.porSem, extras: A.extras, dias, setsFeitas, setsPlan, temLift, semanas, metaSem, hoje };
+  const agenda = _awPlanoSemana(), feitos = agenda.filter(i=>i.feito).length;
+  return { feitos, plan:agenda.length, extras:_awExtras(agenda).length, dias, setsFeitas, setsPlan, temLift, semanas, metaSem, hoje };
 }
 // RC 4: cada parte do cartão abre o SEU detalhe (antes o cartão inteiro abria a mesma janela genérica):
 //  • placar/barra → treinos do plano desta semana (planejados e concluídos, com o dia em que foram feitos);
@@ -23992,22 +24004,29 @@ function mtSemanaAtiv(){
 // Visual: feito (cheio), feito em outro dia (contorno cheio + ✓), planejado (tracejado), hoje (anel), descanso
 // escolhido (cinza), faltou (contorno cinza com –), sem treino (só o fundo). Cores: só a do tema e tons neutros.
 function _awPlanoSemana(){
-  const ini = mtSemanaIni(Date.now()); const fim = ini + 7*DIA_MS; const hj = getDayIdx(); const DIAS = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
-  const H = mtHist().filter(x=>x.at >= ini && x.at < fim);
+  const ini = mtSemanaIni(Date.now()); const hj = getDayIdx(); const DIAS = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const vinculos = {lift:mtVinculosSemana("lift"),run:mtVinculosSemana("run")};
   const itens = [];
   ['lift','run'].forEach(m=>{ const mod = state.modules[m]; ((mod && mod.plan && mod.plan.workouts)||[]).forEach(w=>{
     if(w.motor && w.motor.tipo === 'prova') return;
-    const mH = (mod.history||[]).filter(h=>h.at >= ini && h.at < fim && !h.adicional);
-    // musculação: pelo treino (A, B…), em qualquer dia; corrida: pelo treino ou pela atividade feita no dia dele
-    const feito = (w.k != null ? mH.find(h=>h.id === w.k) : null) || (m === 'run' ? mH.find(h=>(new Date(h.at).getDay()||7) === w.dayIdx) : null);
     const t = ini + (w.dayIdx-1)*DIA_MS;
+    if(mod.startAt && t < mtDia0(mod.startAt)) return;
+    const feito = vinculos[m].get(String(w.k));
     const pulado = (state.skips||[]).some(s=>s.at === t && s.module === m && (typeof skipEDoTreino !== 'function' || skipEDoTreino(s, w)));
     const st = feito ? ((new Date(feito.at).getDay()||7) === w.dayIdx ? 'feito' : 'movido') : pulado ? 'desc' : w.dayIdx < hj ? 'faltou' : w.dayIdx === hj ? 'hoje' : 'plan';
     itens.push({ m, w, dia: DIAS[w.dayIdx-1], nome: m === 'lift' ? `Treino ${w.k} — ${w.name}` : w.name, st, feito });
   }); });
   return itens.sort((a,b)=>a.w.dayIdx - b.w.dayIdx || (a.m < b.m ? -1 : 1));
 }
-function _awExtras(){ return mtExtrasEntre(mtSemanaIni(Date.now()));   // RC 11: mesma regra do motor (parte 86)
+function _awExtras(agenda){
+  const ini=mtSemanaIni(Date.now()), agora=Date.now();
+  const usados=(agenda || _awPlanoSemana()).filter(i=>i.feito).map(i=>i.feito);
+  return mtHist().filter(x=>{
+    if(x.at<ini || x.at>agora) return false;
+    const j=usados.findIndex(h=>h.at===x.at && h.id===x.id && !!h.adicional===!!x.adicional && h.activity===x.activity);
+    if(j<0) return true;
+    usados.splice(j,1); return false;
+  });
 }
 const _awNomeAtv = x=>x._t === 'musculacao' ? String(x.name||'Musculação') : ({ corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' }[x._t] || 'Atividade');
 const _awDetAtv = x=>[x.duration ? fmtDur(x.duration) : '', x.distance ? `${mtFmtKm(x.distance)} km` : '', +x.rpe > 0 ? `esforço ${x.rpe}/10` : ''].filter(Boolean).join(' · ');
@@ -24063,7 +24082,7 @@ window.openAwDetalhe = function(tipo, d){
     tit = 'Treinos do plano nesta semana';
     corpo = `<div class="aw-lista">${P.map(i=>linha(`${i.dia} · ${mtEsc(i.nome)}`, i.st === 'movido' && i.feito ? `✓ feito na ${['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date(i.feito.at).getDay()]}` : stTxt[i.st], 'st-' + i.st)).join('') || '<p class="integ-mini">Sem treinos no plano.</p>'}</div>
       <p class="integ-p" style="margin-top:10px">${falta ? `Faltam <b>${falta}</b> ${falta===1?'treino':'treinos'} do plano para fechar a semana${prox ? `. Próximo: <b>${mtEsc(prox.nome)}</b> (${mtEsc(prox.quando)}).` : '.'}` : 'Semana do plano completa.'}</p>
-      <p class="integ-mini">Conta no máximo um treino por modalidade por dia. Treino adicional e atividades fora do plano aparecem em "Extras".</p>`;
+      <p class="integ-mini">Cada sessão do plano conta uma vez na semana. Treino adicional e atividades fora do plano aparecem em "Extras".</p>`;
   } else if(tipo === 'dia'){
     const t0 = ini + (d-1)*DIA_MS; const o = S.dias.find(x=>x.d === d) || {};
     const H = mtHist().filter(x=>x.at >= t0 && x.at < t0 + DIA_MS);
@@ -29925,18 +29944,19 @@ if(typeof window._tcAplica === 'function'){ const _tcaRC25 = window._tcAplica; w
 
 // ---------- 3. Início ----------
 const SI_DIA = 86400000, SI_NOMES = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
-function _siMods(){ return ['lift','run'].filter(m=>state.modules && state.modules[m] && state.modules[m].plan); }
+function _siMods(){ return ['lift','run'].filter(m=>state.modules?.[m]); }
 // a semana integrada: por dia, o que estava previsto e o que foi feito em cada modalidade
 function _siTipo(h, m, prev, camVale){
   if(m !== 'run') return m;
   if(h.activity === 'bike' || h.activity === 'ciclismo') return 'bike';   // 36.49 teste 2: pedal é ciclismo mesmo quando foi feito no lugar da corrida do plano
   if(prev && String(h.id) === String(prev.k)) return 'run';
   const a = h.activity || 'corrida';
-  if(a === 'caminhada') return camVale ? 'run' : 'walk';
+  if(a === 'caminhada') return 'walk';
   return a === 'bike' || a === 'ciclismo' ? 'bike' : 'run';
 }
 function mtSemanaIntegrada(){
   const ini = mtSemanaIni(Date.now()), h0 = mtDia0(), mods = _siMods();
+  const agenda = _awPlanoSemana();
   const dias = []; const tot = { lift:{ p:0, f:0 }, run:{ p:0, f:0, km:0, min:0 }, walk:{ p:0, f:0, km:0, min:0 }, bike:{ p:0, f:0, km:0, min:0 } };
   for(let d = 0; d < 7; d++){
     const t0 = ini + d*SI_DIA, t1 = t0 + SI_DIA; const itens = [];
@@ -29944,31 +29964,44 @@ function mtSemanaIntegrada(){
       const mod = state.modules[m];
       // RC 27.1: as sessões de calistenia (plano de calistenia ou dias de calistenia do híbrido) são treinos do plano
       // como os outros — antes ficavam de fora (o dia aparecia vazio e a contagem não as somava)
-      const prev = (mod.plan.workouts||[]).find(w=>w.dayIdx === d + 1);
+      const slot = agenda.find(i=>i.m===m && i.w.dayIdx === d+1);
+      const prev = slot && slot.w;
       // RC 36.14: caminhada e bike registradas são da modalidade delas, e não "corrida" (a não ser que sejam a sessão do plano de corrida)
-      const doDia = (mod.history||[]).filter(h=>h && h.at >= t0 && h.at < t1);
+      const doDia = (mod.history||[]).filter(h=>h && h.at >= t0 && h.at < t1 && h.at <= Date.now() && (m !== 'run' || h.activity !== 'forca'));
       const camPlano = prev && prev.motor && ['caminhada','camcorre'].includes(prev.motor.tipo);
       const feitos = doDia.filter(h=>_siTipo(h, m, prev, camPlano) === m);
-      const pulou = (state.skips||[]).some(s=>s.module === m && s.at >= t0 && s.at < t1);
-      const trocou = m === 'run' && prev && doDia.some(h=>String(h.id) === String(prev.k) && _siTipo(h, m, prev, false) === 'bike');   // o dia do plano foi cumprido com pedal
-      if(prev) tot[m].p++; if(trocou && !feitos.length) tot[m].f++;
+      const pulou = slot?.st === 'desc';
+      if(prev) tot[m].p++;
+      if(slot && slot.feito) tot[m].cumpridos=(tot[m].cumpridos||0)+1;
       feitos.forEach(h=>{ tot[m].f++; if(m === 'run'){ tot.run.km += +h.distance || 0; tot.run.min += +h.duration || 0; } });
-      const ehCali = h=>m === 'lift' && !!((h && h.cali) || (h && h.id && (mod.plan.workouts||[]).some(w=>w.k === h.id && w.cali)) || (!h && prev && prev.cali));
+      const ehCali = h=>m === 'lift' && !!((h && h.cali) || (h && h.id && (mod.plan?.workouts||[]).some(w=>w.k === h.id && w.cali)) || (!h && prev && prev.cali));
       const antesDoPlano = t0 < h0 && mod.startAt && t0 < mtDia0(mod.startAt);   // o plano ainda não existia neste dia
       if(feitos.length) feitos.forEach(h=>itens.push({ m, mk:m, cali:ehCali(h), st:'feito', nome:h.name || (prev && prev.name) || '', at:h.at, id:h.id || null, km:+h.distance || 0, min:+h.duration || 0 }));
-      else if(prev && !antesDoPlano && !trocou) itens.push({ m, mk:m, cali:ehCali(null), st: t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : (pulou ? 'pulou' : 'faltou'), nome:prev.name || '', min:+prev.duration || 0 });
+      if(prev && !antesDoPlano && !slot.feito) itens.push({ m, mk:m, cali:ehCali(null), st: pulou ? 'pulou' : t0 > h0 ? 'previsto' : t0 === h0 ? 'hoje' : 'faltou', nome:prev.name || '', min:+prev.duration || 0 });
     });
     const Rn = (state.modules||{}).run, pRun = Rn && Rn.plan ? (Rn.plan.workouts||[]).find(w=>w.dayIdx === d + 1) : null;
     const camRun = pRun && pRun.motor && ['caminhada','camcorre'].includes(pRun.motor.tipo);
+    for(const h of Rn?.history || []){
+      if(h?.activity!=='forca' || !(h.at>=t0 && h.at<t1 && h.at<=Date.now())) continue;
+      tot.lift.f++;
+      itens.push({m:'lift',mk:'run',st:'feito',nome:h.name || 'Musculação',at:h.at,id:h.id || null,min:+h.duration || 0});
+    }
+    const prova=pRun?.motor?.tipo==='prova' && pRun;
+    if(prova && (!Rn.startAt || t0>=mtDia0(Rn.startAt)) && !mtVinculosSemana('run').has(String(prova.k))){
+      itens.push({m:'run',mk:'run',nome:prova.name || 'Prova',min:+prova.duration || 0,st:t0>h0?'previsto':t0===h0?'hoje':'faltou'});
+    }
     ['walk','bike'].forEach(m=>{
-      const feitos = ((Rn && Rn.history)||[]).filter(h=>h && h.at >= t0 && h.at < t1 && _siTipo(h, 'run', pRun, camRun) === m);
+      const feitos = ((Rn && Rn.history)||[]).filter(h=>h && h.at >= t0 && h.at < t1 && h.at <= Date.now() && _siTipo(h, 'run', pRun, camRun) === m);
       feitos.forEach(h=>{ tot[m].f++; tot[m].km += +h.distance || 0; tot[m].min += +h.duration || 0; itens.push({ m, mk:'run', st:'feito', nome:h.name || '', at:h.at, id:h.id || null, km:+h.distance || 0, min:+h.duration || 0 }); });
     });
     dias.push({ d:d + 1, t0, hoje: t0 === h0, futuro: t0 > h0, itens });
   }
-  let S = null; try{ S = mtSemanaAtiv(); }catch(e){}
-  // RC 36.56: caminhada e ciclismo não têm plano; aparecem só no dia em que foram feitos
-  const plan = S ? S.plan : tot.lift.p + tot.run.p, feitos = S ? S.feitos : tot.lift.f + tot.run.f;
+  const plan=agenda.length, feitos=agenda.filter(i=>i.feito).length;
+  for(const m of ['lift','run']){
+    const T=tot[m], n=T.cumpridos || 0;
+    T.extras=Math.max(0,T.f-agenda.filter(i=>i.m===m && i.feito && _siTipo(i.feito,m,i.w,false)===m).length);
+    T.f=n+T.extras; T.cumpridos=n;
+  }
   return { dias, tot, plan, feitos, ferias: typeof vacationActive === 'function' && vacationActive() };
 }
 // RC 27.1: calistenia tem o próprio desenho (pessoa na barra fixa), no mesmo traço dos outros ícones
@@ -29992,12 +30025,12 @@ function _siMarcador(x){
   const extra = x.itens.length > ms.length ? `<b class="si-cont" aria-hidden="true">${x.itens.length}</b>` : '';
   if(ms.length === 1){
     // uma modalidade (uma ou mais vezes no dia): o ícone de sempre; se repetiu, um número pequeno no canto
-    const its = x.itens, st = its.every(i=>i.st === 'feito') ? 'feito' : its.some(i=>i.st === 'feito') ? 'feito' : its[0].st;
+    const its=x.itens, st=its.find(i=>i.st!=='feito')?.st || 'feito';
     return `<i class="si-m ${ms[0]} ${st}${extra ? ' com-cont' : ''}">${_siIco(ms[0], its.every(_siCali))}${extra}</i>`;
   }
   // RC 26: musculação + corrida no mesmo dia = um círculo cortado na diagonal: metade do halter (na cor da
   // musculação) encontrando metade do corredor (na cor da corrida). Cada metade mostra a situação da sua modalidade.
-  const st = m=>{ const a = x.itens.filter(i=>i.m === m); return a.some(i=>i.st === 'feito') ? 'feito' : a[0].st; };
+  const st = m=>{ const a = x.itens.filter(i=>i.m === m); return a.find(i=>i.st!=='feito')?.st || 'feito'; };
   // RC 36.14: três ou mais modalidades = um anel com o número e a cor de cada uma (a lista do dia mostra os nomes)
   if(ms.length > 2){ const f = 100 / ms.length, n = ms.filter(m=>st(m) === 'feito').length;
     return `<i class="si-m si-n3${n === ms.length ? ' tudo' : ''}" style="background:linear-gradient(var(--surface),var(--surface)) padding-box,conic-gradient(${ms.map((m, k)=>`var(--${m}) ${f*k}% ${f*(k+1)}%`).join(',')}) border-box">${ms.length}</i>`; }
@@ -30036,7 +30069,7 @@ function mtSemanaCartaoHTML(){
     return `<button type="button" class="si-dia${x.hoje ? ' hoje' : ''}${x.futuro ? ' fut' : ''}${multi && x.t0 === sel ? ' sel' : ''}" onclick="${multi ? `mtSiDia(${x.t0})` : `openDayDetail(${x.t0})`}" aria-label="${SI_NOMES[x.d-1]}: ${lab}"${multi ? ` aria-expanded="${x.t0 === sel}"` : ''}>
       <span class="si-n">${SI_NOMES[x.d-1]}</span><span class="si-it">${_siMarcador(x)}</span></button>`; };
   // feitos além do previsto aparecem como "extra" (antes: "4 de 2")
-  const cont = T=>T.p ? `<b>${Math.min(T.f, T.p)}</b> de ${T.p}${T.f > T.p ? ` + ${T.f - T.p} ${T.f - T.p === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
+  const cont = T=>T.p ? `<b>${T.cumpridos || 0}</b> de ${T.p}${T.extras ? ` + ${T.extras} ${T.extras === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
   const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift', _siNomeLift() === 'Calistenia')} ${_siNomeLift()} ${cont(W.tot.lift)}</span>`);
   if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
   if(W.tot.walk.p || W.tot.walk.f) L.push(`<span class="si-leg walk">${_siIco('walk')} Caminhada ${cont(W.tot.walk)}</span>`);
@@ -30054,7 +30087,7 @@ function mtSiAbrir(t0, k){
   try{
     const x = mtSemanaIntegrada().dias.find(d=>d.t0 === t0); const i = x && x.itens[k]; if(!i) return;
     if(i.st === 'feito'){
-      const mk = i.mk || i.m; const h = (state.modules[mk].history || []); let idx = i.id ? h.findIndex(e=>e && e.id === i.id) : -1; if(idx < 0) idx = h.findIndex(e=>e && e.at === i.at);
+      const mk = i.mk || i.m; const h = (state.modules[mk].history || []); const idx = h.findIndex(e=>e && e.at === i.at && (i.id == null || e.id === i.id));
       if(idx < 0) return openDayDetail(t0);
       if(state.active !== mk && typeof switchModule === 'function') switchModule(mk);
       return openHistoryEntry(idx);
@@ -51175,7 +51208,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     }else if(destino === 'retomada'){
       if(typeof window.mt36PlanoRetomada === 'function') setTimeout(() => window.mt36PlanoRetomada(), 60);
     }else if(destino === 'assistente'){
-      if(typeof window.openAssistant === 'function') setTimeout(() => window.openAssistant(), 60);
+      if(typeof window.mt36Central === 'function') setTimeout(() => window.mt36Central('voce'), 60);
     }else if(destino === 'progresso'){
       if(typeof goTab === 'function') goTab('perf');
     }else if(typeof goTab === 'function') goTab('home');
@@ -53266,7 +53299,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       ${total ? bloco('Não lidas', g.naoLidas) + bloco('Hoje', g.hoje) + bloco('Últimos 7 dias', g.semana) + bloco('Anteriores', g.antes)
         : `<div class="mt36-vazio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>
           <b>Nenhuma notificação ainda</b>
-          <p>Aqui ficam as conquistas, a comunidade e o fechamento da semana. Pausas, treinos que ficaram para trás e recomendações ficam só em "Para você", sem aviso repetido aqui.</p></div>`}
+          <p>Aqui ficam as conquistas, a comunidade e o fechamento da semana. Para ver recomendações, abra o balão do Meta Assistente no Início.</p></div>`}
       <p class="mt36-nota">O histórico guarda os últimos 45 dias.</p>
       <button type="button" class="btn btn-ghost btn-block" onclick="mt359ConfigNotificacoes()">Configurar notificações</button>`;
   }
@@ -53282,35 +53315,26 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
       if(mudou){ state.notif = reg; try{ if(typeof saveData === 'function') saveData(); }catch(e){} }
     }catch(e){}
   }
-  let abaAtual = 'voce';
   window.mt36Central = function(aba, foco, semAtualizar){
     if(!semAtualizar) atualizar();
     const mi = $id('modal-inner'), mb = $id('modal-back');
     if(!mi || !mb) return;
-    const c0 = contagem();
+    // O sino tem tela própria. Só o balão alterna entre conversa e recomendações.
     // RC 36.7: terceira aba "Conversar", só com uma IA conectada e validada (parte rc367)
     const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
     if(aba === 'ia' && !iaOk) aba = 'voce';
-    if(aba !== 'ia') mb.classList.remove('mt367-tela-chat');
-    if(aba !== 'voce' && aba !== 'not' && aba !== 'ia'){
-      // abre onde está a novidade: recomendação nova (ou aviso que aponta para ela) → Para você; só notificação comum → Notificações
-      const ponteiro = (registro().itens || []).some(x => !x.lida && PARA_VOCE(x.d));
-      const comum = (registro().itens || []).some(x => !x.lida && !PARA_VOCE(x.d));
-      // RC 36.10: com IA conectada, a conversa é a primeira tela da central
-      aba = mi.dataset.tela === 'mt36-central' && (abaAtual !== 'ia' || iaOk) ? abaAtual : iaOk ? 'ia' : (c0.nVoce || ponteiro) ? 'voce' : comum ? 'not' : 'voce';
-    }
-    abaAtual = aba;
+    if(aba !== 'ia'){ mb.classList.remove('mt367-tela-chat','mt367-teclado'); mb.style?.removeProperty('--mt367-h'); }
+    if(aba !== 'voce' && aba !== 'ia') aba = 'not';
     if(aba === 'ia'){ window.mt367Conversa(foco); window.mt36Sino(); return; }
     const sc = mi.dataset.tela === 'mt36-central' && semAtualizar ? mi.scrollTop : 0;
     const corpo = aba === 'voce' && typeof window.mt36ParaVoceHtml === 'function' ? window.mt36ParaVoceHtml(foco) : notificacoesHtml();
     if(aba === 'voce') voceVisto();
     const c = contagem();
-    const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
     mi.innerHTML = `<div class="mt36-central">
-      <div class="mt36-central-cab"><span class="mt36-a-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICO.assistente}</svg></span>
+      <div class="mt36-central-cab"><span class="${aba === 'not' ? 'mt36-n-ico' : 'mt36-a-ico'}" aria-hidden="true"><svg viewBox="0 0 24 24">${aba === 'not' ? '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9M10 20a2.2 2.2 0 0 0 4 0"/>' : ICO.assistente}</svg></span>
         <div><h3>${aba === 'voce' ? 'Meta Assistente' : 'Notificações'}</h3><small>${aba === 'voce' ? 'No seu aparelho · funciona sem internet' : 'Deste aparelho e da sua conta'}</small></div></div>
       ${abasHtml(aba, c)}
-      <div class="mt36-aba-corpo" role="tabpanel">${corpo}</div>
+      <div class="mt36-aba-corpo" role="${aba === 'not' || !iaOk ? 'region' : 'tabpanel'}" aria-label="${aba === 'not' ? 'Notificações' : 'Para você'}">${corpo}</div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Fechar</button></div>`;
     mi.dataset.tela = 'mt36-central';
     mb.classList.add('on');
@@ -53321,10 +53345,11 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   };
   // abas da central (também usadas pela tela da conversa, parte rc367)
   function abasHtml(aba, c){
+    if(aba === 'not') return '';
     const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
     const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
     const bt = (id, rot, extra) => `<button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'on' : ''}" onclick="mt36Central('${id}',null,true)">${rot}${extra || ''}</button>`;
-    return `<div class="mt36-abas${iaOk ? ' tres' : ''}" role="tablist">${iaOk ? bt('ia', 'Conversar') : ''}${bt('voce', 'Para você', n(c.nVoce))}${bt('not', 'Notificações', n(c.nNot))}</div>`;
+    return iaOk ? `<div class="mt36-abas" role="tablist" aria-label="Meta Assistente">${bt('ia','Conversar')}${bt('voce','Para você',n(c.nVoce))}</div>` : '';
   }
   window.mt36AbasHtml = function(aba){ return abasHtml(aba, contagem()); };
   function marcaConquistaVista(x){
@@ -54697,19 +54722,16 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     try{
       const di = (typeof getDayIdx === 'function') ? getDayIdx() : ((new Date().getDay()) || 7);
       const h0 = dia0();
-      const fez = mk => (((state.modules[mk] || {}).history) || []).some(x => x && +x.at >= h0);
-      const wL = (((state.modules.lift || {}).plan || {}).workouts || []).find(w => w.dayIdx === di);
-      const wR = (((state.modules.run || {}).plan || {}).workouts || []).find(w => w.dayIdx === di);
       if(typeof vacationActive === 'function' && vacationActive()) return { tipo:null };
-      const ordem = state.active === 'run' ? [['run', wR], ['lift', wL]] : [['lift', wL], ['run', wR]];
-      for(const [mk, w] of ordem){
-        if(!w) continue;
+      const hoje = _awPlanoSemana().filter(i=>i.w.dayIdx===di && i.st!=='desc');
+      hoje.sort((a,b)=>Number(!!a.feito)-Number(!!b.feito) || Number(b.m===state.active)-Number(a.m===state.active));
+      for(const {m:mk,w,feito} of hoje){
         if(mk === 'lift'){
           const ms = new Set();
           (w.exercises || []).forEach(e0 => { const e = (typeof _exPlano === 'function' ? _exPlano(e0) : e0) || e0; (muscDe(e).prim || []).forEach(m => ms.add(m)); });
-          return { tipo:'lift', nome:'Treino ' + (w.k || ''), musculos:[...ms], feito: fez('lift') };
+          return { tipo:'lift', nome:'Treino ' + (w.k || ''), musculos:[...ms], feito:!!feito };
         }
-        return { tipo:'run', nome:String(w.name || 'Corrida').split(' — ')[0], feito: fez('run') };
+        return { tipo:'run', nome:String(w.name || 'Corrida').split(' — ')[0], feito:!!feito };
       }
       return { tipo:null };
     }catch(e){ return { tipo:null }; }
@@ -54717,6 +54739,7 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   function checkins(){ try{ return (state.recup && state.recup.c) || {}; }catch(e){ return {}; } }
   function relatos(){ try{ return (state.relatosCansaco || []).map(x => +(x && x.at || x)).filter(Boolean); }catch(e){ return []; } }
   let cache = { k:'', r:null };
+  if(typeof mtGancho==='function') mtGancho('saveData',{antes(){ cache.k=''; }});
   function entrada(){ return { agora:Date.now(), sessoes:sessoes(), checkins:checkins(), relatosCansaco:relatos(), treinoHoje:treinoHoje(), pausa:pausaHoje() }; }
   // RC 36.32: volta de pausa pela mesma regra do Início (mt36Pausa); na corrida a volta é por ritmo e duração, não por carga
   function pausaHoje(){
@@ -54731,7 +54754,7 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   window.mt36Recuperacao = function(forcar){
     try{
       const L = ((state.modules.lift || {}).history || []), Rn = ((state.modules.run || {}).history || []);
-      const k = [Math.floor(Date.now() / (10 * 60000)), L.length, Rn.length, L.length ? L[L.length - 1].at : 0, Rn.length ? Rn[Rn.length - 1].at : 0,
+      const k = [state.user?.uid,MT36R.chaveDia(Date.now()),JSON.stringify(treinoHoje()), Math.floor(Date.now() / (10 * 60000)), L.length, Rn.length, L.length ? L[L.length - 1].at : 0, Rn.length ? Rn[Rn.length - 1].at : 0,
         JSON.stringify([0, 1, 2, 3].map(i => checkins()[MT36R.chaveDia(Date.now() - i * DIA)] || null)), state.active, (state.relatosCansaco || []).length].join('|');
       if(!forcar && cache.k === k && cache.r) return cache.r;
       const r = MT36R.calcular(entrada());
@@ -58704,7 +58727,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     return gravar(d) ? id : null;
   };
   window.mt367Tem = id => ler().lista.some(c => c.id === id);
-  window.mt367Conversa = function(opc){ retoma(); vista = 'chat'; desenha(opc && typeof opc === 'object' ? opc : null); if(M() && !M().carregando) M().carregar().then(() => { if(!window.mt367IaPronta()) { try{ window.mt36Central('voce', null, true); }catch(e){} } }); };
+  window.mt367Conversa = function(opc){ retoma(); vista = 'chat'; desenha(opc && typeof opc === 'object' ? opc : null); if(M() && !M().carregando) M().carregar().then(() => { if(!window.mt367IaPronta() && $id('modal-back')?.classList.contains('on') && $id('modal-inner')?.querySelector('.mt367-chat')) { try{ window.mt36Central('voce', null, true); }catch(e){} } }); };
   window.mt367Vista = function(v){ vista = v; desenha(); };
   window.mt367Lembrar = function(on){ const d = ler(); d.lembrar = !!on; gravar(d); };
   window.mt367Cresce = function(t){ t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; t.style.overflowY = t.scrollHeight > 141 ? 'auto' : 'hidden'; };
@@ -62135,8 +62158,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const novos = window.mt36ParaVoceNovos, visto = window.mt36ParaVoceVisto;
     window.mt36ParaVoceNovos = function(){ const n = nova(); return (novos ? novos.apply(this, arguments) : 0) + (n && !n.visto ? 1 : 0); };
     window.mt36ParaVoceVisto = function(){ const n = nova(); if(n && !n.visto){ n.visto = true; guardar().catch(() => {}); } return visto ? visto.apply(this, arguments) : { mudou:false, ids:[] }; };
-    const central = window.mt36Central;
-    window.mt36Central = function(aba){ const n = nova(), a = [].slice.call(arguments); if(!aba && n && !n.visto) a[0] = 'voce'; return central.apply(this, a); };
+
   }
   if(!$id('mt25-css')){
     const s = document.createElement('style'); s.id = 'mt25-css';
@@ -62936,7 +62958,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32G;
   // ---------- 1 e 2: semana e mês ----------
   function placar(m){
     const mod = state.modules[m] || {}, W = mtSemanaIntegrada().tot, chaves = m === 'run' ? ['run', 'walk', 'bike'] : ['lift'];
-    const sem = chaves.reduce((s, k) => { const T = W[k] || { p:0, f:0 }; s.p += T.p; s.f += T.p ? Math.min(T.f, T.p) : 0; s.x += T.p ? Math.max(0, T.f - T.p) : T.f; return s; }, { p:0, f:0, x:0 });
+    const sem = chaves.reduce((s, k) => { const T = W[k] || { p:0, f:0 }; s.p += T.p; s.f += T.cumpridos || 0; s.x += T.p ? T.extras : T.f; return s; }, { p:0, f:0, x:0 });
     const h = new Date(), a = new Date(h.getFullYear(), h.getMonth(), 1).getTime(), b = new Date(h.getFullYear(), h.getMonth() + 1, 1).getTime();
     const fer = t => typeof isVacationDay === 'function' && isVacationDay(new Date(t + 12 * 3600000)), ini = tenta('início do plano', () => planStartTs(mod)) || 0;
     const p = MT32G.previstas(((mod.plan || {}).workouts || []).map(w => +w.dayIdx).filter(Boolean), a, b, ini, fer);
