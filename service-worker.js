@@ -1,4 +1,4 @@
-const APP_VERSION = '2027-rc.36.70';
+const APP_VERSION = '2027-rc.36.71';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -42,7 +42,14 @@ self.addEventListener('install', (e) => {
   const fetch = (r) => { const a = new AbortController(), t = setTimeout(() => a.abort(), 12000); return self.fetch(r, { signal: a.signal }).finally(() => clearTimeout(t)); };
   e.waitUntil(caches.open(CACHE).then(c => c.addAll([...CRITICAL, './'].map(u => new Request(u, { cache: 'reload' })))
     .then(() => Promise.all(STATIC.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (guardavel(r)) return c.put(u, r); }).catch(() => {}))))
-    .then(() => Promise.all(FIREBASE.map(u => fetch(new Request(u, { mode: 'no-cors' })).then(r => c.put(u, r)).catch(() => {}))))
+    .then(() => Promise.all(FIREBASE.map(async u => {
+      // O endereço já inclui a versão. Preserve o SDK local mesmo se o CDN estiver fora.
+      try{
+        const anterior = await caches.match(u).catch(() => null);
+        const r = anterior || await fetch(new Request(u, { mode:'no-cors' }));
+        if(guardavel(r)) await c.put(u, r);
+      }catch(e){}
+    })))
     .then(() => Promise.all(OPCIONAIS.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => { if (guardavel(r)) return c.put(u, r); }).catch(() => {}))))));
 });
 
@@ -150,8 +157,10 @@ self.addEventListener('fetch', (e) => {
     // logo depois de uma atualização.
     const doCache = () => caches.match(e.request).then(r => r || caches.match(e.request, { ignoreSearch: true }))
       .then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+    let gravacao;
     const rede = fetch(e.request, { cache: 'no-cache' }).then(res => {
-      if (guardavel(res)) { const clone = res.clone(); caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
+      if(res.status === 404 || res.status >= 500) return doCache().then(r => r || res, () => res);
+      if (guardavel(res)) { const clone = res.clone(); gravacao = caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
       return res;
     });
     e.respondWith(new Promise(resolve => {
@@ -160,21 +169,22 @@ self.addEventListener('fetch', (e) => {
       // rede lenta: depois de 4 s, abre com a cópia guardada (se houver); senão continua esperando a rede
       const t = setTimeout(() => doCache().then(entrega).catch(() => {}), e.request.mode === 'navigate' ? REDE_PAGINA_MS : REDE_TIMEOUT_MS);
       rede.then(r => { clearTimeout(t); entrega(r); })
-        .catch(() => { clearTimeout(t); doCache().then(r => { if (!feito) { feito = true; resolve(r || Response.error()); } }); });
+        .catch(() => { clearTimeout(t); doCache().catch(() => null).then(r => { if (!feito) { feito = true; resolve(r || Response.error()); } }); });
     }));
-    e.waitUntil(rede.catch(() => {}));
+    e.waitUntil(rede.then(() => gravacao).catch(() => {}));
   } else {
     // Cache-first for static assets
     // RC 0: arquivos do próprio app guardados na instalação SEM "?v=" (jspdf, fit-parser) são pedidos COM
     // "?v=versão". Sem o ignoreSearch não batiam e, sem internet, o primeiro PDF / arquivo .fit falhava.
     // O cache é da versão (os antigos são apagados no activate), então a cópia sem "?v" é a desta versão.
     const mesmo = url.origin === self.location.origin;
-    e.respondWith(
-      caches.match(e.request).then(r => r || (mesmo ? caches.match(e.request, { ignoreSearch: true }) : undefined)).then(cached => cached || fetch(e.request).then(res => {
-        if (guardavel(res)) { const clone = res.clone(); caches.open(mesmo && /\/(exercicios|medalhas|cartas)\/|\/cena\/vale-/.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
+    let gravacao;
+    const resposta = caches.match(e.request).then(r => r || (mesmo ? caches.match(e.request, { ignoreSearch: true }) : undefined)).catch(() => null).then(cached => cached || fetch(e.request).then(res => {
+        if (guardavel(res)) { const clone = res.clone(); gravacao = caches.open(mesmo && /\/(exercicios|medalhas|cartas)\/|\/cena\/vale-/.test(url.pathname) ? IMAGENS : CACHE).then(c => c.put(e.request, clone)).catch(() => {}); }
         return res;
-      }))
-    );
+      }));
+    e.respondWith(resposta);
+    e.waitUntil(resposta.then(() => gravacao).catch(() => {}));
   }
 });
 

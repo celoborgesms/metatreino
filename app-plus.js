@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.70 — app-plus.js
+// MetaTreino 2027 RC 36.71 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.70' };
+const MTP = { versao: '2027-rc.36.71' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -26385,7 +26385,8 @@ function mtAberturaPode(){
 //    com limite de 9 s (o diagnóstico de abertura do index.html só entra aos 16 s). Um toque só sai depois que a
 //    animação terminou. Nenhuma espera é acrescentada quando o app já está pronto.
 const MT_ABERTURA_ANIM = 1100, MT_ABERTURA_MAX = 9000;
-function _mtAppPronto(){ try{ return !!window.__mtOk && !document.documentElement.classList.contains('restaurando'); }catch(e){ return true; } }
+function _mtAppPronto(){ try{ const login = window.__mtSemSessao71 && !window.__mtAuthUid && !window.__mtCarregandoConta && !window.__loginIniciado && document.querySelector('#scr-auth.active');
+    return !!(window.__mtOk || login) && !document.documentElement.classList.contains('restaurando'); }catch(e){ return true; } }
 // RC 36.20: a cena nasce no index.html (primeiro quadro). Aqui ficam só o tempo e a saída. Se ela não existir, é porque
 // não era para aparecer (mesma sessão, "reduzir movimento" ou descanso em andamento).
 function mtAbertura(){
@@ -60652,8 +60653,8 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   function desenha(modo){
     const h = document.documentElement;
     if(modo === 'home' && cena.dataset.modo !== 'home'){ chegou = performance.now() + 550; clearTimeout(tChegou); tChegou = setTimeout(pausa, 570); }
-    cena.dataset.modo = modo; cena.hidden = modo === 'sem'; h.classList.toggle('com-cena', modo === 'home');
-    if(modo === 'sem'){ kVisto = ''; pausa(); return; }
+    if(cena.dataset.modo !== modo) cena.dataset.modo = modo; cena.hidden = modo === 'sem'; h.classList.toggle('com-cena', modo === 'home');
+    if(modo === 'sem'){ if(kVisto && window.mtValeCena) window.mtValeCena('sem'); kVisto = ''; pausa(); return; }
     E = decide({ tema:h.getAttribute('data-theme'), hora:_cenaHora(), clima:_cenaClima(), data:_cenaData(), epoca:window.MT3615C.epoca(), niver:aniversario() });
     const pausaAtual = parado(), nAtual = nivel(), k = [modo, E.k, nAtual, pausaAtual].join('|');
     if(window.mtValeCena) window.mtValeCena(modo, E, pausaAtual, nAtual===1);
@@ -60685,7 +60686,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   setInterval(() => { if(document.visibilityState === 'visible') atualiza(); }, 60000);
   document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') atualiza(); });
   let tr = 0; window.addEventListener('resize', () => { clearTimeout(tr); tr = setTimeout(atualiza, 160); });
-  if(mqm && mqm.addEventListener) mqm.addEventListener('change', () => { kVisto = ''; atualiza(); });
+  if(mqm && mqm.addEventListener) mqm.addEventListener('change', () => { kVisto = ''; atualiza(); if(window.mt70AtualizarMov && $id('mt26-mov')) window.mt70AtualizarMov(); });
   ['renderHome', 'toggleDeco', 'saveData'].forEach(f => { try{ if(typeof window[f] === 'function') mtGancho(f, { depois(){ if(f !== 'saveData' || cena.dataset.modo === 'home') setTimeout(atualiza, 0); } }); }catch(e){} });
   atualiza();
 })();
@@ -62755,7 +62756,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   }
   window.mtValeCena = function(modo, E, parado, lv){
     if(modo === 'mede'){ mede('home'); return; }
-    if(modo === 'sem') return;
+    if(modo === 'sem'){ ++pedido; chave = ''; caixa.replaceChildren(); return; }
     if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero(true) : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
@@ -62763,19 +62764,65 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const n = ++pedido, P = lugar(v, pc), des = v === 'd' && !pc, molha = des && m === 'noite' && (E.chuva || tira().includes('luzes')), L = (des ? (molha ? [] : ['descanso3', 'rede']) : [P.f]).concat(P.t || 'serra', P.ceu || 'ceu', P.a ? arvore(P.a[0], E) : []);
     const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); redeLiga(E); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
-    const pega = s => new Promise((ok, no) => { const i = new Image(); i.src = img(s + '-' + m); (i.decode ? i.decode() : Promise.reject()).then(ok, () => { if(i.complete && i.naturalWidth) ok(); else { i.onload = ok; i.onerror = no; } }); });
-    Promise.all(L.map(pega).concat(molha ? ['descanso3-chuva', 'rede-chuva'].map(x => { const i = new Image(); i.src = img(x); return i.decode().catch(() => {}); }) : [])).then(poe, () => { if(n === pedido){ chave = ''; caixa.replaceChildren(); } });
+    const pega = nome => new Promise((ok, no) => {
+      const i = new Image();
+      i.onerror = no;
+      i.onload = () => {
+        if(n !== pedido || !i.decode) return ok();
+        i.decode().then(ok, () => i.naturalWidth ? ok() : no());
+      };
+      i.src = img(nome);
+    });
+    const pecas = L.map(s => s + '-' + m);
+    if(molha) pecas.push('descanso3-chuva','rede-chuva');
+    Promise.all([...new Set(pecas)].map(pega)).then(poe, () => {
+      if(n === pedido){ chave = ''; caixa.replaceChildren(); }
+    });
   };
   // cada nuvem que sai da tela volta em outra altura, para o céu não se repetir
   caixa.addEventListener('animationiteration', e => { const t = e.target; if(t.classList && t.classList.contains('vl-nu') && e.animationName === 'vl-nu') t.style.top = u(20 + Math.random()*300); });
 
   // sem internet: com o app quieto, guarda as outras horas do dia (uma vez; respeita a economia de dados do aparelho)
-  const guarda = '5' + estacao({ epoca:window.MT3615C.epoca() });   // cada estação guarda as próprias imagens
-  setTimeout(() => { try{ const c = navigator.connection || {}; if(c.saveData || /2g/.test(c.effectiveType || '') || navigator.onLine === false || !navigator.serviceWorker || !navigator.serviceWorker.controller || localStorage.getItem('mt_vale_guardou') === guarda) return;
+  let preparando71 = false, ultimo71 = '';
+  function podePreparar71(){
+    const c = navigator.connection || {};
+    return !document.hidden && navigator.onLine !== false && !c.saveData && !/2g/.test(c.effectiveType || '') &&
+      !!(navigator.serviceWorker && navigator.serviceWorker.controller && state.user && cena.dataset.modo === 'home' && !cena.hidden);
+  }
+  async function preparar71(){
+    if(preparando71 || !podePreparar71()) return;
+    preparando71 = true;
+    try{
+    const epoca = window.MT3615C.epoca();
     // só os lugares do plano de quem usa (mais o descanso), e não todos
     const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c'))); }catch(e){}
     const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); if(!pc) S.add('descanso3').add('rede'); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['corrida', 'caminhada', 'descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
-    (async () => { for(const l of L){ if(document.hidden) return; const r = await fetch(l); if(!r.ok) return; await r.blob(); await new Promise(f => setTimeout(f, 400)); } localStorage.setItem('mt_vale_guardou', guarda); })().catch(() => {}); }catch(e){} }, 15000);
+    const lista = [...new Set(L)];
+    const assinatura = [epoca, pc, ...lista].join('|');
+    if(ultimo71 === assinatura) return;
+    let completo = true;
+    for(const l of lista){
+      if(!podePreparar71()) return;
+      try{
+        if(window.caches && await caches.match(l).catch(() => null)) continue;
+        if(!podePreparar71()) return;
+        const r = await fetch(l, { priority:'low' });
+        if(r.ok) await r.blob(); else completo = false;
+      }catch(e){ completo = false; }
+      await new Promise(f => setTimeout(f, 450));
+    }
+    if(completo) ultimo71 = assinatura;
+    }catch(e){}finally{ preparando71 = false; }
+  }
+  let espera71;
+  function agendar71(){
+    clearTimeout(espera71);
+    if(!document.hidden) espera71 = setTimeout(preparar71, 15000);
+  }
+  window.addEventListener('online', () => { if(!chave && window.mt3615Cena) window.mt3615Cena.atualiza(); agendar71(); });
+  document.addEventListener('visibilitychange', agendar71);
+  try{ new MutationObserver(agendar71).observe(cena,{attributes:true,attributeFilter:['data-epoca','data-modo','data-vista']}); }catch(e){}
+  agendar71();
 
   // ---------- temas: nomes, Automático com entardecer, Foco ----------
   try{

@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.70 =====
-const APP_VERSION = '2027-rc.36.70';
+// ===== MetaTreino 2027 RC 36.71 =====
+const APP_VERSION = '2027-rc.36.71';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -1313,6 +1313,8 @@ async function afterGoogleSignIn(user){
 window.__mtAuthUid = null;
 setTimeout(()=>{ if(!window.__mtAuthUid) document.documentElement.classList.remove('restaurando'); }, 7000);
 fbAuth.onAuthStateChanged(function(user){
+  // A tela de acesso pode estar pronta sem uma conta carregada.
+  window.__mtSemSessao71 = !user;
   if(user){
     // RC 3: o mesmo login já carregado não refaz a entrada (refazer passava pela tela de login de novo)
     if(window.__mtAuthUid === user.uid && window.__mtOk && state && state.user && !state.user.blocked){ fbUser = user; return; }
