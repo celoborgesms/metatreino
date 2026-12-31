@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.75 =====
-const APP_VERSION = '2027-rc.36.75';
+// ===== MetaTreino 2027.1.0 =====
+const APP_VERSION = '2027.1.0';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -13524,7 +13524,7 @@ function setSomFim(k){ try{ localStorage.setItem('metatreino_som', k); }catch(e)
 
 
 // ===== ATUALIZAÇÕES (cartão na Home + aviso discreto no assistente) =====
-function appVersaoLabel(){ return String(APP_VERSION).replace(/-beta\./,' Beta ').replace(/-rc\./,' RC ').replace(/-/g,' ').replace(/(\d+\.\d+)\.(\d+)$/,'$1 teste $2'); }
+function appVersaoLabel(){ if(/^\d+\.\d+\.\d+$/.test(APP_VERSION)) return APP_VERSION; return String(APP_VERSION).replace(/-beta\./,' Beta ').replace(/-rc\./,' RC ').replace(/-/g,' ').replace(/(\d+\.\d+)\.(\d+)$/,'$1 teste $2'); }
 function renderUpdateCard(){
   const row = $('upd-row'); if(!row) return;
   const txt = $('upd-row-txt'), val = $('upd-row-val');
