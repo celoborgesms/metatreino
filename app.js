@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.69 =====
-const APP_VERSION = '2027-rc.36.69';
+// ===== MetaTreino 2027 RC 36.70 =====
+const APP_VERSION = '2027-rc.36.70';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -785,13 +785,28 @@ function authOcultarSenha(){
   if(campo && campo.type==='text') campo.type='password';
   if(btn){ btn.textContent='Mostrar'; btn.setAttribute('aria-pressed','false'); }
 }
+function mtAuthTecla70(e){
+  if(e.key!=='Enter'||e.isComposing||e.repeat||e.target.tagName!=='INPUT') return;
+  const id=e.target.id, criar=authModo==='criar';
+  if(!['auth-email','auth-pass','auth-name'].includes(id)) return;
+  e.preventDefault();
+  const btn=document.getElementById('auth-submit');
+  if(!btn || btn.disabled) return;
+  if(id==='auth-email') document.getElementById('auth-pass').focus();
+  else if(id==='auth-pass' && criar) document.getElementById('auth-name').focus();
+  else btn.click();
+}
 function toggleAuthMode(){
+  if(document.getElementById('auth-submit')?.disabled) return;
   authOcultarSenha();
   authModo = authModo==='entrar' ? 'criar' : 'entrar';
   const criar = authModo==='criar';
   const el=(id)=>document.getElementById(id);
   if(el('auth-submit')) el('auth-submit').textContent = criar ? 'Criar conta' : 'Entrar';
   if(el('auth-toggle-lbl')) el('auth-toggle-lbl').textContent = criar ? 'Já tenho conta' : 'Criar uma conta';
+  el('auth-email')?.setAttribute('inputmode',criar ? 'email' : 'text');
+  el('auth-pass')?.setAttribute('enterkeyhint',criar ? 'next' : 'go');
+  el('auth-pass')?.setAttribute('placeholder',criar ? 'Pelo menos 6 caracteres' : 'Sua senha');
   if(el('auth-name-field')) el('auth-name-field').classList.toggle('hidden', !criar);
   if(el('auth-user-lbl')) el('auth-user-lbl').textContent = criar ? 'E-mail' : 'E-mail ou usuário';
   if(el('auth-email')) el('auth-email').setAttribute('placeholder', criar ? 'seu@email.com' : 'seu@email.com ou seu usuário');

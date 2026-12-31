@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.69 — app-plus.js
+// MetaTreino 2027 RC 36.70 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.69' };
+const MTP = { versao: '2027-rc.36.70' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -13846,7 +13846,7 @@ window._decoAgenda = function(){
 const _setThemeB41 = window.setTheme;
 window.setTheme = function(){
   const h = document.documentElement;
-  if(mtMovimentoOk()){ h.classList.add('tema-transicao'); clearTimeout(window.__temaTo); window.__temaTo = setTimeout(()=>h.classList.remove('tema-transicao'), 380); }
+  if(mtMovimentoOk() && !h.hasAttribute('data-foco')){ h.classList.add('tema-transicao'); clearTimeout(window.__temaTo); window.__temaTo = setTimeout(()=>h.classList.remove('tema-transicao'), 380); }
   return _setThemeB41.apply(this, arguments);
 };
 
@@ -60594,7 +60594,15 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
   let mqm = null; try{ mqm = matchMedia('(prefers-reduced-motion: reduce)'); }catch(e){}
   // paisagem em movimento é do Premium; Natal e Ano Novo (tema ou data) se movem para todos. No Básico ela fica parada, mas muda com a hora.
   const animaPlano = () => { try{ if(E && (E.mundo === 'natal' || E.mundo === 'anonovo' || E.data === 'natal' || E.data === 'anonovo')) return true; return typeof mtPremium !== 'function' || (typeof _planoConhecido === 'function' && !_planoConhecido()) || mtPremium(); }catch(e){ return true; } };
-  const parado = () => !!(mqm && mqm.matches) || nivel() === 0 || !animaPlano() || document.documentElement.hasAttribute('data-foco');
+  function motivoParada(){
+    if(document.documentElement.hasAttribute('data-foco')) return 'No tema Foco, a paisagem fica parada.';
+    if(mqm && mqm.matches) return 'A opção de reduzir movimento do aparelho está ativa.';
+    if(escolha() === 'parado') return 'A paisagem fica parada e acompanha o horário.';
+    if(!animaPlano()) return 'No Básico, a paisagem se move no Natal e no Ano Novo.';
+    if(nivel() === 0) return 'O modo automático pausou os efeitos para manter o app fluido.';
+    return '';
+  }
+  const parado = () => !!motivoParada();
   // ---------- Automático, Leve, Parado ----------
   // RC 36.29. Automático: o app lê o nome da placa de vídeo. As modestas (Adreno até 619, Mali-G57/G68 e anteriores, PowerVR) vão para o Leve;
   // nas outras, tudo se move, e uma medição com o Início quieto ainda pode passar para o Leve. Se nem o Leve der conta, a paisagem para sozinha.
@@ -60647,9 +60655,9 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     cena.dataset.modo = modo; cena.hidden = modo === 'sem'; h.classList.toggle('com-cena', modo === 'home');
     if(modo === 'sem'){ kVisto = ''; pausa(); return; }
     E = decide({ tema:h.getAttribute('data-theme'), hora:_cenaHora(), clima:_cenaClima(), data:_cenaData(), epoca:window.MT3615C.epoca(), niver:aniversario() });
-    const k = [modo, E.k, nivel(), parado()].join('|');
-    if(window.mtValeCena) window.mtValeCena(modo, E, parado(), leve());
-    if(k !== kVisto){ kVisto = k; cena.dataset.mundo = E.mundo; cena.dataset.hora = E.hora; cena.dataset.epoca = E.epoca || ''; cena.classList.toggle('anda', !parado()); cena.classList.toggle('leve', leve()); }
+    const pausaAtual = parado(), nAtual = nivel(), k = [modo, E.k, nAtual, pausaAtual].join('|');
+    if(window.mtValeCena) window.mtValeCena(modo, E, pausaAtual, nAtual===1);
+    if(k !== kVisto){ kVisto = k; cena.dataset.mundo = E.mundo; cena.dataset.hora = E.hora; cena.dataset.epoca = E.epoca || ''; cena.classList.toggle('anda', !pausaAtual); cena.classList.toggle('leve', nAtual===1); }
     pausa();
   }
   function atualiza(){
@@ -60662,7 +60670,7 @@ html.mt-desk.com-cena #scr-home .greet-sub{max-width:420px}
     }catch(e){ console.log('cenário:', e); }
   }
   window.updateDeco = atualiza; try{ updateDeco = atualiza; }catch(e){}
-  window.mt3615Cena = { atualiza, estado:() => E, nivel, placa:nomePlaca, modesta:n => PLACA_MODESTA.test(n), rebaixa, corda, anda:() => !cena.classList.contains('espera') && cena.classList.contains('anda'), leve, julga, movimento(v){ if(v === undefined) return escolha(); try{ v === 'auto' ? localStorage.removeItem('mt_cena_mov') : localStorage.setItem('mt_cena_mov', v); ['mt_cena_29', 'mt_cena_27', 'mt_cena_nivel'].forEach(k => localStorage.removeItem(k)); }catch(e){} kVisto = ''; atualiza(); } };
+  window.mt3615Cena = { atualiza, motivoParada, estado:() => E, nivel, placa:nomePlaca, modesta:n => PLACA_MODESTA.test(n), rebaixa, corda, anda:() => !cena.classList.contains('espera') && cena.classList.contains('anda'), leve, julga, movimento(v){ if(v === undefined) return escolha(); try{ v === 'auto' ? localStorage.removeItem('mt_cena_mov') : localStorage.setItem('mt_cena_mov', v); ['mt_cena_29', 'mt_cena_27', 'mt_cena_nivel'].forEach(k => localStorage.removeItem(k)); }catch(e){} kVisto = ''; atualiza(); } };
   // o topo mudou de tamanho (frase do dia, clima, letra do aparelho): a paisagem acompanha
   try{ let hAnt = 0; const g = $id('home-greet-row'); if(g && window.ResizeObserver) new ResizeObserver(() => { const h = g.offsetHeight; if(!h || h === hAnt) return; hAnt = h; if(cena.dataset.modo === 'home' && !cena.hidden){ if(window.mtValeCena) window.mtValeCena('mede'); } }).observe(g); }catch(e){}
   try{ const ob = new MutationObserver(atualiza); [...document.querySelectorAll('.screen')].forEach(s => ob.observe(s, { attributes:true, attributeFilter:['class'] })); }catch(e){}
@@ -62363,10 +62371,12 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const sw = [...mi.querySelectorAll('.ap-switch')].find(x => /Fundo decorativo/.test(x.textContent)); const velho = document.getElementById('mt26-mov'); if(velho) velho.remove(); if(!sw || !on) return;
     const v = window.mt3615Cena.movimento(), d = document.createElement('div'); d.id = 'mt26-mov';
     d.innerHTML = `<b>Movimento da paisagem</b><div class="mt26-op" role="group" aria-label="Movimento da paisagem">${OP.map(o => `<button type="button" aria-pressed="${o[0] === v}" onclick="mt3626Mov('${o[0]}')">${o[1]}</button>`).join('')}</div>
-      <small>${v === 'auto' ? window.mt3615Cena.nivel() === 0 ? 'Este aparelho não deu conta do movimento: a paisagem ficou parada para o app responder bem.' : (window.mt3615Cena.leve() ? 'Neste aparelho o app escolheu a versão mais leve.' : 'Tudo se move.') : v === 'completo' ? 'Tudo se move. Em aparelho mais simples pode pesar.' : v === 'leve' ? 'Menos coisas se movendo e menos bateria.' : 'A paisagem continua mudando com o horário e o tempo.'} Vale só neste aparelho.</small>`;
-    sw.after(d); if(window.mt3630Mov) window.mt3630Mov(d);
+      <small role="status">${window.mt3615Cena.motivoParada() || (v === 'auto' ? (window.mt3615Cena.leve() ? 'O app escolheu o modo leve.' : 'O app ajusta os efeitos ao desempenho do aparelho.') : v === 'leve' ? 'Menos efeitos para poupar bateria.' : 'Efeitos completos podem exigir mais do aparelho.')} A escolha vale só neste aparelho.</small>`;
+    sw.after(d); if(window.mt3630Mov && !window.mt3615Cena.motivoParada()) window.mt3630Mov(d);
   }
-  window.mt3626Mov = v => { window.mt3615Cena.movimento(v); poe(); };
+  window.mt70AtualizarMov = poe;
+  window.mt3626Mov = v => { window.mt3615Cena.movimento(v); poe();
+    document.querySelector('#mt26-mov > .mt26-op button[aria-pressed="true"]')?.focus({preventScroll:true}); };
   mtGancho('openAparencia', { depois(){ poe(); } });
   const s = document.createElement('style'); s.id = 'rc3626-css'; s.textContent = `
 #mt26-mov{padding:12px 0 4px}#mt26-mov b{font-size:14px}#mt26-mov small{display:block;color:var(--text-mute);font-size:12px;line-height:1.45}
@@ -62430,17 +62440,17 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // ---------- o que mostrar ----------
   let hoje = null;   // o item de hoje na semana (o que falta fazer vem primeiro)
   function vista(){
-    try{ const W = mtSemanaIntegrada(), h = W.dias.find(x => x.hoje); if(W.ferias) return 'd';
+    try{ const W = mtSemanaIntegrada(), h = W.dias.find(x => x.hoje); if(W.ferias){ hoje = null; return 'd'; }
       const it = (h && h.itens) || [], falta = it.filter(i => i.st === 'hoje'), daAba = L => L.find(i => (i.m === 'lift' ? 'lift' : 'run') === state.active),   // RC 36.34: com dois treinos no dia, a cena é a da aba escolhida
-        i = hoje = daAba(falta) || daAba(it) || falta[0] || it[0] || null;
+        i = hoje = daAba(falta) || falta[0] || daAba(it.filter(x=>x.st==='feito')) || it.find(x=>x.st==='feito') || null;
       if(i) return i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c';
       return W.plan ? 'd' : 'm';
     }catch(e){ return 'm'; }
   }
   function humor(E){ if(R.hasAttribute('data-foco')) return 'noite'; const c = E.clima; if(E.hora === 'noite') return 'noite'; if(E.chuva) return 'chuva'; if(c === 'nevoa') return 'neblina'; return E.hora; }
   // o número pintado na pista é o do treino de hoje: distância; sem distância, os minutos; sem treino de corrida, nada
-  function numero(){
-    try{ vista(); if(!hoje || hoje.m !== 'run') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
+  function numero(reusar){
+    try{ if(!reusar) vista(); if(!hoje || hoje.m !== 'run') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
       if(hoje.st !== 'feito'){ const w = ((state.modules.run.plan || {}).workouts || []).find(x => x.dayIdx === ((new Date().getDay() + 6) % 7) + 1); km = w && +w.targetKm || 0; min = w && +w.duration || min; }
       return km ? (km >= 10 ? Math.round(km) : Math.round(km*10)/10).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
   }
@@ -62746,7 +62756,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   window.mtValeCena = function(modo, E, parado, lv){
     if(modo === 'mede'){ mede('home'); return; }
     if(modo === 'sem') return;
-    if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero() : '';
+    if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero(true) : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
     E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
@@ -62777,7 +62787,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const claroSync = () => { const t = R.getAttribute('data-theme'), c = t === 'areia' || t === 'ardosia'; if(R.classList.contains('tema-claro') !== c) R.classList.toggle('tema-claro', c); };
   new MutationObserver(claroSync).observe(R, { attributes:true, attributeFilter:['data-theme', 'class'] }); claroSync();
   const esc0 = window.mt354EscolherTema;
-  window.mt354EscolherTema = function(k){ const f = k === 'foco'; ls('mt_foco', f ? '1' : null); R.toggleAttribute('data-foco', f); chave = ''; const r = esc0.call(this, f ? 'zepp' : k); marca(document); window.mt3615Cena.atualiza(); return r; };
+  window.mt354EscolherTema = function(k){ const f = k === 'foco'; ls('mt_foco', f ? '1' : null); R.toggleAttribute('data-foco', f); chave = ''; const r = esc0.call(this, f ? 'zepp' : k); marca(document); window.mt3615Cena.atualiza(); if(window.mt70AtualizarMov && document.getElementById('mt26-mov')) window.mt70AtualizarMov(); return r; };
   function marca(raiz){ const f = R.hasAttribute('data-foco'); raiz.querySelectorAll('.mt354-temas').forEach(g => { let b = g.querySelector('[data-k="foco"]');
       if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'mt354-tema'; b.dataset.k = 'foco'; b.setAttribute('onclick', "mt354EscolherTema('foco')"); b.innerHTML = '<span class="mt354-tema-prev"><i style="background:#f3a22c"></i><i style="background:#0c0c0c"></i><i style="background:#7fb6d6"></i></span><b>Foco</b><small>Fundo preto, paisagem estática e cartas sem animação</small>'; g.append(b); }
       const uso = (x, on) => { x.setAttribute('aria-label','Tema ' + x.querySelector('b').textContent + (x.querySelector('.mt354-tema-prem') ? ' (Premium)' : '') + (on ? ' (em uso)' : '')); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); const s = x.querySelector('.mt354-tema-uso'); if(on && !s) x.insertAdjacentHTML('beforeend', '<span class="mt354-tema-uso">Em uso</span>'); else if(!on && s) s.remove(); };

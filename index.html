@@ -3177,6 +3177,27 @@ html[data-theme]{--t-rc:22px;--t-rb:16px;--radius-card:22px;--radius-btn:16px}
 @media(min-width:840px){body .mt354-temas{grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr))!important}}
 .ct-vira.ct-parada69,.ct-vira.ct-parada69 *{transition:none!important;animation:none!important}
 </style>
+<style id="mt70">
+html:not(.mt-desk):not(.restaurando) #scr-auth{--topo70:clamp(22px,5vh,44px);--respiro70:clamp(36px,calc(30vh - 124px),156px)}
+html:not(.mt-desk):not(.restaurando) #scr-auth .auth-wrap{padding-top:calc(var(--topo70) + env(safe-area-inset-top,0px))}
+html:not(.mt-desk):not(.restaurando) #scr-auth .auth-hero{margin-bottom:var(--respiro70)}
+html:not(.mt-desk):not(.restaurando) #scr-auth .ent-cena{height:calc(var(--topo70) + var(--respiro70) + 164px + env(safe-area-inset-top,0px))}
+#scr-auth #auth-form .input,#scr-quiz input.input{font-size:max(16px,1rem);min-height:48px;scroll-margin-block:20px}
+#scr-auth #auth-form .row{flex-wrap:wrap;gap:6px}
+#scr-auth #auth-form .row button{flex:1 1 135px;white-space:normal}
+#scr-auth #auth-form #auth-ver{min-width:76px;min-height:44px;font-weight:650}
+#scr-auth #auth-hint:empty{display:none}
+#scr-auth #auth-hint:not(:empty){font-size:13px!important;overflow-wrap:anywhere}
+#scr-auth #google-btn,#scr-auth #auth-submit,#scr-quiz .btn-primary{min-height:50px}
+#scr-auth :is(button,a,input,summary):focus-visible,#scr-quiz :is(button,input,select):focus-visible,#home-brand-row button:focus-visible,#mt26-mov button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+#scr-home #home-brand-row :is(#mt365-chat,#mt353-sino){width:44px;height:44px;flex:0 0 44px;margin-left:0}
+#scr-home #home-brand-row :is(#mt365-chat,#mt353-sino) svg{width:22px;height:22px}
+#mt26-mov .mt26-op button{padding:9px 6px;line-height:1.3;overflow-wrap:anywhere}
+#mt26-mov .mt26-op button[aria-pressed=true]::before{content:'✓ '}
+#mt26-mov small{color:var(--text-dim)!important;font-size:13px!important}
+@media(max-width:340px){#mt30-mov .mt26-op{grid-template-columns:1fr}}
+@media(max-height:500px){html:not(.mt-desk):not(.restaurando) #scr-auth .auth-logo{width:48px;height:38px;flex-basis:38px;margin-bottom:8px}}
+</style>
 </head>
 <body>
 <!-- RC 36.20: abertura. Fica aqui (e não no app-plus.js) para ser o PRIMEIRO quadro: antes o Início aparecia por um instante e só depois a abertura cobria.
@@ -3272,23 +3293,23 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
     </div>
 
     <!-- ENTRAR / CRIAR CONTA por e-mail (contas antigas de usuário continuam entrando) -->
-    <div id="auth-form">
+    <div id="auth-form" role="group" aria-label="Acesso por e-mail" onkeydown="mtAuthTecla70(event)">
       <div class="field" style="margin-top:6px">
         <label for="auth-email" id="auth-user-lbl">E-mail ou usuário</label>
-        <input class="input" id="auth-email" type="text" autocomplete="username" placeholder="seu@email.com ou um usuário" autocapitalize="none" spellcheck="false" oninput="dicaLogin()">
+        <input class="input" id="auth-email" aria-describedby="auth-hint" enterkeyhint="next" type="text" autocomplete="username" placeholder="seu@email.com ou um usuário" autocapitalize="none" spellcheck="false" oninput="dicaLogin()">
         <div id="auth-hint" style="font-size:12px;color:var(--text-mute);margin-top:5px;line-height:1.45"></div>
       </div>
       <div class="field">
         <label for="auth-pass">Senha</label>
-        <div style="position:relative"><input class="input" id="auth-pass" style="padding-right:82px" type="password" autocomplete="current-password" placeholder="Sua senha">
+        <div style="position:relative"><input class="input" id="auth-pass" enterkeyhint="go" style="padding-right:82px" type="password" autocomplete="current-password" placeholder="Sua senha">
         <button type="button" id="auth-ver" aria-controls="auth-pass" aria-pressed="false" style="position:absolute;right:0;top:0;bottom:0;padding:0 12px;color:var(--text);background:transparent;border:none;font:inherit;font-size:13px;cursor:pointer" onclick="const campo=document.getElementById('auth-pass');const ver=campo.type==='password';campo.type=ver?'text':'password';this.textContent=ver?'Ocultar':'Mostrar';this.setAttribute('aria-pressed',String(ver))">Mostrar</button></div>
       </div>
       <div class="field hidden" id="auth-name-field">
-        <label>Seu nome</label>
-        <input class="input" id="auth-name" type="text" placeholder="Como quer ser chamado">
+        <label for="auth-name">Seu nome</label>
+        <input class="input" id="auth-name" autocomplete="name" enterkeyhint="go" type="text" placeholder="Como quer ser chamado">
       </div>
       <button class="btn btn-primary btn-block" id="auth-submit" style="margin-top:4px" onclick="doEmailAuth()">Entrar</button>
-      <div id="auth-err" style="margin-top:10px"></div>
+      <div id="auth-err" role="alert" aria-atomic="true" style="margin-top:10px"></div>
       <div class="row" style="justify-content:space-between;margin-top:10px">
         <button class="btn btn-ghost" style="padding:8px 10px;font-size:12px" onclick="toggleAuthMode()"><span id="auth-toggle-lbl">Criar uma conta</span></button>
         <button class="btn btn-ghost" style="padding:8px 10px;font-size:12px" id="auth-forgot" onclick="doResetPassword()">Esqueci a senha</button>
@@ -4162,7 +4183,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.69</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027 RC 36.70</span>
     </div>
   </div>
 </div>
@@ -4260,7 +4281,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027-rc.36.69"></script>
+<script src="./app.js?v=2027-rc.36.70"></script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4278,7 +4299,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
 })();
 </script>
-<script src="./app-plus.js?v=2027-rc.36.69"></script>
+<script src="./app-plus.js?v=2027-rc.36.70"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
