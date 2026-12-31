@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.74 =====
-const APP_VERSION = '2027-rc.36.74';
+// ===== MetaTreino 2027 RC 36.75 =====
+const APP_VERSION = '2027-rc.36.75';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -675,7 +675,7 @@ const MTSinc = (function(){
   }
   const K = uid=>'mt_sinc_' + uid;
   function le(uid){ try{ const l = JSON.parse(localStorage.getItem(K(uid)) || '[]'); return Array.isArray(l) ? l : []; }catch(e){ return []; } }
-  const S = { meus:new Set(), ultima:0, H, cod, tres, resumo, NAO,
+  const S = { meus:new Set(), ultima:0, H, cod, canon, tres, resumo, NAO,
     tem: uid=>le(uid).length > 0,
     guarda(uid, e){
       const at = +(e && e._savedAt) || 0; if(!at) return; S.ultima = at;
@@ -4907,7 +4907,7 @@ function openSetLog(exId, exName){
   const logs = state.progress[exId]||[];
   let entry = logs.find(p=>{ const d=new Date(p.date); d.setHours(0,0,0,0); return !p.sid && d.getTime()===today.getTime(); });   // RC 4: só a entrada do treino em andamento
   // Editar ou copiar sugestões não altera os dados salvos até confirmar.
-  const original73 = entry ? JSON.stringify(entry.sets) : null;
+  const original73 = entry ? MTSinc.canon(entry.sets) : null;
   entry = entry ? JSON.parse(JSON.stringify(entry)) : {date:Date.now(), sets:[]};
   entry.sets = entry.sets.filter(s=>s && !s.__pre);
   curLog = { exId, exName, entry, original73, conta73:uidDados(), reset73:state.zeradoEm, feitas: entry.sets.map(()=>true) };   // Beta 36: o que já estava salvo hoje conta como concluído
@@ -5162,9 +5162,14 @@ function mtGuardaSeries73(final){
   const lista = state.progress[c.exId] || [];
   const dia = mtDia0Ts(c.entry.date);
   const antiga = lista.find(p=>p && !p.sid && mtDia0Ts(p.date)===dia);
+  if(c.entry.sets.some((s,i)=>s && !s.__pre && (final || c.feitas[i]) &&
+      (!Number.isFinite(+s.peso) || +s.peso<0 || !Number.isFinite(+s.reps) || +s.reps<=0))){
+    toast('Confira a carga e as repetições ou o tempo. Para excluir uma série, use o botão de remover.',6000);
+    return false;
+  }
   const series = c.entry.sets.filter((s,i)=>s && !s.__pre && (final || c.feitas[i]) && +s.reps>0 && +s.peso>=0);
-  const salvo = antiga ? JSON.stringify(antiga.sets) : null;
-  const novo = series.length ? JSON.stringify(series) : null;
+  const salvo = antiga ? MTSinc.canon(antiga.sets) : null;
+  const novo = series.length ? MTSinc.canon(series) : null;
   if((salvo!==c.original73 && salvo!==novo) || lista.some(p=>p && p.sid && p.date===c.entry.date)){
     toast('Este registro mudou em outro lugar. Confira as séries antes de salvar novamente.',6000);
     return false;
@@ -5202,7 +5207,7 @@ function addSet(){
   // "+ Nova série" com a série anterior ainda aberta = ela foi feita (é o hábito de quem usava o botão antes):
   // conclui a anterior com as mesmas regras (descanso automático, se estiver ligado). Concluída antes, não repete.
   const ultima = sets.length - 1;
-  if(ultima >= 0 && !curLog.feitas[ultima] && +sets[ultima].reps > 0){ curLog.feitas[ultima] = true; if(!mtGuardaSeries73(false)){ curLog.feitas[ultima] = false; return; } if(descansoAutomatico()){ try{ startRestTimer(descansoDoExercicio(curLog.exId), curLog.exName || ''); }catch(e){} } }
+  if(ultima >= 0 && !sets[ultima].__pre && !curLog.feitas[ultima] && +sets[ultima].reps > 0){ curLog.feitas[ultima] = true; if(!mtGuardaSeries73(false)){ curLog.feitas[ultima] = false; return; } if(descansoAutomatico()){ try{ startRestTimer(descansoDoExercicio(curLog.exId), curLog.exName || ''); }catch(e){} } }
   const last = sets[sets.length-1];
   const prev = getLastLog(curLog.exId);
   const seedDefault = exUsaTempo(curLog.exId) ? 30 : 10;   // isométrico: começa sugerindo 30s
@@ -5221,7 +5226,7 @@ function closeSetLog(save){
   if(save){
     if(!mtGuardaSeries73(true)) return;
     // reps>0 basta: peso 0 é válido (exercícios de peso corporal)
-    curLog.entry.sets = curLog.entry.sets.filter(s=>s.reps>0 && s.peso>=0);
+    curLog.entry.sets = curLog.entry.sets.filter(s=>!s.__pre && s.reps>0 && s.peso>=0);
     const isTempo = exUsaTempo(curLog.exId);
     // Isométricos: o recorde é o TEMPO segurado, com ou sem peso extra —
     // senão a Prancha sem peso nunca teria PR registrado.

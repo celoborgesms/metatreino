@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.74 — app-plus.js
+// MetaTreino 2027 RC 36.75 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.74' };
+const MTP = { versao: '2027-rc.36.75' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -28008,7 +28008,7 @@ mtGancho('closeSetLog', {
   },
   depois(save){
     const c = window.__tgCSL; window.__tgCSL = null;
-    if(!save || !c || !c.entry || !(c.entry.sets || []).length) return;   // só registro salvo de verdade
+    if(!save || curLog || !c || !c.entry || !(c.entry.sets || []).length) return;   // só registro salvo de verdade
     try{ mtSessaoIniciar(c.w ? _twk(c.w) : '', c.abriuEm, 'registro'); }catch(e){}
     try{
       if(!c.w || c.g == null || c.antes || (state.prefs && state.prefs.treinoAvanco === false)) return;
@@ -28863,8 +28863,7 @@ mtGancho('renderSetLogModal', { depois(){
 }});
 // confirmar ou editar a série tira a marca de "a confirmar"
 ['concluirSerie', 'updateSet'].forEach(nome=>mtGancho(nome, { antes(i){ try{ const s = curLog && curLog.entry.sets[i]; if(s && s.__pre) delete s.__pre; }catch(e){} } }));
-// salvar ou voltar: o que só foi preenchido e não confirmado não vira registro
-mtGancho('closeSetLog', { antes(){ try{ if(curLog && curLog.entry && Array.isArray(curLog.entry.sets)) curLog.entry.sets = curLog.entry.sets.filter(s=>!s.__pre); }catch(e){} } });
+// A gravação filtra as sugestões sem alterar o rascunho em caso de conflito.
 
 // ---------- 3. sugestões do assistente ----------
 const MA_SUGS_LIFT = ['visao','treino_hoje','proximo','cargas','evolucao','analise_semana','recuperacao','trocar_ex','persona'];
