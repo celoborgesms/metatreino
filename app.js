@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027 RC 36.67 =====
-const APP_VERSION = '2027-rc.36.67';
+// ===== MetaTreino 2027 RC 36.68 =====
+const APP_VERSION = '2027-rc.36.68';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -3762,7 +3762,11 @@ function goTab(tab){
   // novo): o aparelho que só navegava parecia mais atual que o que registrou um treino.
   state.ui.tab = tab; salvarLocal();
   if(tab==='perf' || tab==='history') window.__ultProg = tab;
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===DONO[tab]));
+  document.querySelectorAll('.tab').forEach(t=>{
+    const atual = t.dataset.tab === DONO[tab];
+    t.classList.toggle('active', atual);
+    if(atual) t.setAttribute('aria-current','page'); else t.removeAttribute('aria-current');
+  });
   $('tabbar').classList.remove('hidden');
   const map = {home:'scr-home',sessions:'scr-sessions',library:'scr-library',perf:'scr-perf',history:'scr-history',plan:'scr-plan',profile:'scr-profile',challenges:'scr-challenges'};
   showScreen(map[tab] || 'scr-home');

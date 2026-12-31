@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.67 — app-plus.js
+// MetaTreino 2027 RC 36.68 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.67' };
+const MTP = { versao: '2027-rc.36.68' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -33900,10 +33900,10 @@ const PF_ICO = {
 };
 const _pfSvg = (k, c)=>`<svg class="${c||'pf-ic'}" viewBox="0 0 24 24" aria-hidden="true">${PF_ICO[k] || (typeof MTC_ICO !== 'undefined' ? MTC_ICO[k] : '')}</svg>`;
 const CFG_SECOES = [
-  { k:'conta',       t:'Conta',                       d:'plano, dados pessoais, login e senha',          g:1, cor:'#4f46e5' },
+  { k:'conta',       t:'Conta',                       d:'dados pessoais, senha e sair da conta',          g:1, cor:'#4f46e5' },
   { k:'treino',      t:'Treino e plano',              d:'modalidade, plano, dor, férias e rotina',       g:2, cor:'#16a34a' },
-  { k:'aparencia',   t:'Aparência',                   d:'tema, ícones e organização das telas',          g:2, cor:'#9333ea' },
-  { k:'sons',        t:'Sons e vibração',             d:'cronômetro, descanso e vídeos',                 g:2, cor:'#ea580c' },
+  { k:'aparencia',   t:'Aparência',                   d:'tema, fundo e ícones',          g:2, cor:'#9333ea' },
+  { k:'sons',        t:'Notificações e som',         d:'avisos, cronômetro, música e vibração',                 g:2, cor:'#ea580c' },
   { k:'assistente',  t:'Meta Assistente',             d:'personalidade e iniciativa',                    g:2, cor:'#0284c7' },
   { k:'ia',          t:'Inteligência Artificial',     d:'opcional: conecte a sua própria IA',            g:2, cor:'#7c3aed' },
   { k:'privacidade', t:'Privacidade e comunidade',    d:'perfil, quem vê, bloqueios',                    g:3, cor:'#0d9488' },
@@ -33913,6 +33913,34 @@ const CFG_SECOES = [
 ];
 // RC 30.2: a primeira tela das Configurações é só a lista de categorias, em grupos (como as Configurações do
 // Android); cada categoria abre a própria tela. O conteúdo de cada categoria é o mesmo de antes.
+function cfgBusca68(valor){
+  const normal = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const termos = normal(valor).split(/\s+/).filter(Boolean);
+  const extras = {conta:'email e-mail nome sair da conta logout acesso', treino:'equipamentos terreno exercícios',
+    sons:'notificações sino sons vibrar descanso vídeos áudio alerta', ia:'IA assistente chave API',
+    dados:'exportar pdf excel json excluir apagar conta', aparencia:'claro escuro paisagem cores temas',
+    privacidade:'social bloquear público', ajuda:'suporte contato'};
+  return CFG_SECOES.filter(s => s.k !== 'assistente' && termos.every(p => p === 'ia' ? s.k === 'ia' :
+    normal([s.t,s.d,extras[s.k]].join(' ')).includes(p))).map(s=>s.k);
+}
+function cfgFiltrar68(){
+  const menu = $('cfg-menu'), campo = $('cfg-busca68');
+  if(!menu || !campo) return;
+  const chaves = cfgBusca68(campo.value || '');
+  let total = 0;
+  menu.querySelectorAll('.cfg-grupo').forEach(g=>{
+    let n = 0;
+    g.querySelectorAll('.cfg-item').forEach(item=>{
+      const ok = chaves.includes(item.dataset.k);
+      item.classList.toggle('cfg-fora68', !ok);
+      if(ok && !item.hidden && item.style.display !== 'none') n++;
+    });
+    g.classList.toggle('cfg-fora68', !n);
+    total += n;
+  });
+  const vazio = $('cfg-vazio68');
+  if(vazio) vazio.hidden = total > 0 || !campo.value;
+}
 function _cfgMenuHTML(){
   const grupos = [...new Set(CFG_SECOES.map(s=>s.g))];
   return grupos.map(g=>`<div class="cfg-grupo" data-g="${g}">${CFG_SECOES.filter(s=>s.g === g).map(s=>`<button type="button" class="cfg-item" data-k="${s.k}" ${s.adm ? 'hidden' : ''} onclick="cfgIr('${s.k}')"><span class="cfg-bola" style="background:${s.cor}">${_pfSvg(s.k)}</span><span class="cfg-txt"><b>${s.t}</b><small>${s.d}</small></span>${_pfSvg('seta', 'pf-ic cfg-seta')}</button>`).join('')}</div>`).join('');
@@ -33955,7 +33983,10 @@ function pfEstrutura(){
   if(!$('cfg-vista')){
     const cv = document.createElement('div'); cv.id = 'cfg-vista'; cv.hidden = true;
     cv.innerHTML = `<div class="pf-vcab"><button type="button" class="pf-circ" id="cfg-voltar" aria-label="Voltar" onclick="cfgVoltar()">${_pfSvg('voltar')}</button><h2 id="cfg-titulo">Configurações</h2></div>
-      <nav class="cfg-menu" id="cfg-menu" aria-label="Categorias">${_cfgMenuHTML()}</nav>
+      <nav class="cfg-menu" id="cfg-menu" aria-label="Categorias">
+        <input id="cfg-busca68" type="search" autocomplete="off" aria-label="Buscar nas configurações" placeholder="Buscar nas configurações" oninput="cfgFiltrar68()">
+        <div id="cfg-vazio68" role="status" hidden>Nenhuma categoria encontrada. Tente “senha”, “vibração” ou “tema”.</div>
+        ${_cfgMenuHTML()}</nav>
       ${CFG_SECOES.map(s=>`<section class="cfg-sec" id="cfg-s-${s.k}" hidden><h3 class="cfg-t">${_pfSvg(s.k)}<span>${s.t}</span></h3><div class="cfg-lista" id="cfg-l-${s.k}"></div></section>`).join('')}`;
     wrap.appendChild(cv);
   }
@@ -34031,10 +34062,11 @@ let _cfgOrigem = null;
 function cfgAplica(){
   const menu = $('cfg-menu'); if(!menu) return;
   menu.hidden = !!_cfgSec;
+  if(!menu.hidden) cfgFiltrar68();
   CFG_SECOES.forEach(s=>{ const el = $('cfg-s-' + s.k); if(el) el.hidden = _cfgSec !== s.k; });
   const sec = CFG_SECOES.find(s=>s.k === _cfgSec);
   const t = $('cfg-titulo'); if(t) t.textContent = sec ? sec.t : 'Configurações';
-  const v = $('cfg-voltar'); if(v) v.setAttribute('aria-label', sec ? 'Voltar às configurações' : 'Voltar ao perfil');
+  const v = $('cfg-voltar'); if(v) v.setAttribute('aria-label', sec && _cfgOrigem !== 'pf' ? 'Voltar às configurações' : 'Voltar ao perfil');
   const cv = $('cfg-vista'); if(cv) cv.dataset.sec = _cfgSec || '';
 }
 function _cfgTopo(){ try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); } }
@@ -34072,7 +34104,7 @@ function pfVista(v){
   scr.dataset.vista = v;
   $('pf-vista').hidden = v !== 'pf'; $('cfg-vista').hidden = v !== 'cfg'; $('com-vista').hidden = v !== 'com';
   document.documentElement.classList.toggle('pf-subvista', v !== 'pf');
-  if(v === 'cfg'){ if(antes !== 'cfg') _cfgSec = null; cfgRender(); cfgAplica(); }
+  if(v === 'cfg'){ if(antes !== 'cfg'){ _cfgSec = null; const busca = $('cfg-busca68'); if(busca) busca.value = ''; } cfgRender(); cfgAplica(); }
   if(v === 'pf') try{ pfRenderSocial(); }catch(e){}
   try{ window.scrollTo({ top:0, behavior:'instant' }); }catch(e){ window.scrollTo(0, 0); }
   // Voltar do Android: um registro no histórico para cada vista aberta
@@ -43786,18 +43818,12 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT355;
     try{
       const vista = document.getElementById('pf-vista');
       if(!vista || document.getElementById('mt355-perfil-atalhos')) { limparResiduo(); return; }
-      const adminBtn = document.getElementById('pf-admin-btn');
-      const admin = !!(adminBtn && adminBtn.offsetParent !== null);
       const botoes = [
         ['plano', 'Meu plano', 'Básico/Premium e cupom', "openPlanos()"],
-        ['notificacoes', 'Notificações e som', 'descanso, vibração e avisos', "cfgIr('sons',false,'pf')"],
         ['aparencia', 'Aparência e temas', 'tema, fundo e ícones', "cfgIr('aparencia',false,'pf')"],
         ['personalizar', 'Personalizar telas', 'Início e Progresso', 'mt355Personalizar()'],
         ['conta', 'Dados e senha', 'nome, e-mail e formas de entrar', "cfgIr('conta',false,'pf')"],
-        ['privacidade', 'Privacidade', 'perfil, quem vê e bloqueios', "cfgIr('privacidade',false,'pf')"],
-        ['sair', 'Sair da conta', 'neste aparelho', 'doLogout()']
       ];
-      if(admin) botoes.push(['admin', 'Administração', 'só para admin', 'goAdmin()']);
       const div = document.createElement('div');
       div.id = 'mt355-perfil-atalhos';
       div.className = 'mt355-atalhos';
@@ -44371,8 +44397,8 @@ const MT356 = (function(){
     return { cargas:'cargas', recuperacao:'resumo', consistencia:'resumo',
       analise_semana:'resumo', corrida_analise:'corrida', retomada:'retomada' }[key] || 'resumo';
   }
-  // ---- engrenagem sem repetir o Acesso rápido ----
-  function cfgOcultasNoMenu(){ return ['conta', 'aparencia', 'sons']; }
+  // ---- A categoria antiga de avisos foi incorporada a Notificações e som ----
+  function cfgOcultasNoMenu(){ return ['assistente']; }
 
   // ---- diagnóstico de vídeos: cota diária ≠ limite temporário ≠ restrição ----
   function videoStatus(o){
@@ -53891,7 +53917,7 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     if(typeof window.mt36CheckIn === 'function') atalhos.unshift(['Check-in de hoje', 'mt36CheckIn']);
     const aviso = ultimoAviso; ultimoAviso = '';
     return `<div class="mt36-assist">
-      ${(() => { const r = resumo(lista, lista.contexto), i = r.indexOf('. '); return `<div class="mt3619-oi"><div class="mt36-a-resumo"><b>${esc(r.slice(0, i))}</b> <span>${esc(r.slice(i + 2))}</span></div></div>`; })()}
+      ${(() => { const r = resumo(lista, lista.contexto), i = r.indexOf('. '); return `<div class="mt3619-oi"><svg class="mt68-marca" viewBox="0 0 80 52" fill="none" aria-hidden="true"><path d="M5 43 25 10 40 34 55 10 75 43" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="6"/><path d="M21 43 28 32M59 43 52 32" stroke="currentColor" stroke-opacity=".46" stroke-linecap="round" stroke-width="5"/><path class="mt68-luz" fill="currentColor" d="M40 1Q41 10 49 11Q41 12 40 21Q39 12 31 11Q39 10 40 1"/></svg><div class="mt36-a-resumo"><b>${esc(r.slice(0, i))}</b> <span>${esc(r.slice(i + 2))}</span></div></div>`; })()}
       ${aviso ? `<div class="mt36-a-aviso" role="status">${aviso}</div>` : ''}
       ${vis.length ? vis.map(c => cartaoHtml(c, foco && c.id.indexOf(foco) === 0)).join('') : `<p class="mt36-a-vazio">Nada pedindo ajuste agora. Siga o plano.</p>`}
       ${atalhos.length ? `<div class="mt36-a-sec">Contar para o assistente</div><div class="mt36-a-chips">${atalhos.map(([r, f]) => `<button type="button" class="mt36-a-chip" onclick="${f}()">${window.mt3619Ico ? window.mt3619Ico({ regra:f }) : ''}<span>${esc(r)}</span></button>`).join('')}</div>` : ''}
@@ -58771,6 +58797,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     if(lista) html += '</ul>';
     return html;
   }
+  const marca68 = `<svg class="mt68-marca" viewBox="0 0 80 52" fill="none" aria-hidden="true"><path d="M5 43 25 10 40 34 55 10 75 43" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="6"/><path d="M21 43 28 32M59 43 52 32" stroke="currentColor" stroke-opacity=".46" stroke-linecap="round" stroke-width="5"/><path class="mt68-luz" fill="currentColor" d="M40 1Q41 10 49 11Q41 12 40 21Q39 12 31 11Q39 10 40 1"/></svg>`;
   function desenha(foco){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
     const d = ler(), c = atual(d);
@@ -58778,7 +58805,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     const abas = typeof window.mt36AbasHtml === 'function' ? window.mt36AbasHtml('ia') : '';
     let corpo;
     if(vista === 'lista'){
-      corpo = `<div class="mt367-msgs" id="mt367-msgs"><div class="mt367-lista-cab"><b>Conversas neste aparelho</b><button type="button" class="mt367-link" onclick="mt367Nova()">+ Nova conversa</button></div>
+      corpo = `<div class="mt367-msgs" id="mt367-msgs"><div class="mt367-lista-cab"><b>Conversas neste aparelho</b></div>
         ${d.lista.length ? d.lista.map(x => `<div class="mt367-conv ${x.id === atualId ? 'on' : ''}"><button type="button" class="mt367-conv-abre" onclick="mt367Abrir('${esc(x.id)}')"><b>${esc(x.titulo)}</b><small>${esc(new Date(x.atualizada).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }))} · ${x.msgs.length} mensagens</small></button>
           <button type="button" class="mt367-mini" aria-label="Excluir a conversa ${esc(x.titulo)}" onclick="mt367Excluir('${esc(x.id)}')"><svg class="mt367-ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>`).join('')
           : '<p class="mt367-vazio">Nenhuma conversa guardada.</p>'}
@@ -58789,9 +58816,9 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
       const sobre = (c && c.cartao) || (!c && cartaoPendente);
       corpo = `<div class="mt367-msgs" id="mt367-msgs" aria-live="polite">
         ${sobre ? `<div class="mt367-sobre">Sobre o cartão: <b>${esc(sobre.titulo)}</b></div>` : ''}
-        ${msgs.length ? msgs.map(bolha).join('') : sobre ? '' : `<div class="mt367-boas"><span class="mt3619-av g" aria-hidden="true"></span><b>Pergunte sobre os seus treinos</b><p>Monto ou refaço sua semana, troco exercícios e ajusto séries, com o resumo que você autorizou. Nada muda sem você confirmar, e tudo pode ser desfeito.</p>
+        ${msgs.length ? msgs.map(bolha).join('') : sobre ? '' : `<div class="mt367-boas"><div class="mt68-capa">${marca68}<b>Meta Assistente</b><p>Quer organizar a semana ou trocar um exercício? Você confere e confirma antes de mudar o plano.</p></div>
           <div class="mt367-prontas">${prontas().map(p => `<button type="button" onclick="mt367Pronta(this)">${esc(p)}</button>`).join('')}</div></div>`}
-        ${enviando ? '<div class="mt367-b ia digitando" role="status"><span></span><span></span><span></span><small class="mt367-sr">A IA está respondendo</small></div>' : ''}
+        ${enviando ? '<div class="mt367-b ia digitando" role="status">' + marca68 + 'Preparando resposta…</div>' : ''}
       </div>
       <form class="mt367-barra" onsubmit="event.preventDefault();mt367Enviar()">
         <textarea id="mt367-entrada" rows="1" maxlength="${MAX_TEXTO}" placeholder="Pergunte sobre o seu treino…" aria-label="Mensagem para a IA" enterkeyhint="send"
