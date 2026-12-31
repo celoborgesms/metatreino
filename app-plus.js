@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027 RC 36.73 — app-plus.js
+// MetaTreino 2027 RC 36.74 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027-rc.36.73' };
+const MTP = { versao: '2027-rc.36.74' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -34006,6 +34006,14 @@ function mtModoCarta69(){
 function mtAnimaCarta69(){
   return mtMovimentoOk() && !document.documentElement.hasAttribute('data-foco') && mtModoCarta69() !== 'parada';
 }
+function cartaAtual74(b){
+  const m = document.getElementById('modal-back');
+  return !!(b && b.isConnected && m && m.classList.contains('on') &&
+    document.querySelector('#modal-inner .ct-vira') === b && mtAnimaCarta69());
+}
+function escalaCarta74(w,h,d){
+  return Math.min(2, d || 1, Math.sqrt(1500000 / Math.max(1,w*h)));
+}
 function mtAbertura69(vista,setas){
   return vista !== '*' && (!vista || (!setas && mtModoCarta69() === 'sempre'));
 }
@@ -61917,7 +61925,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
 (function(){
   if(typeof document === 'undefined' || !window.MutationObserver) return;
   const b = document.getElementById('modal-back'), mi = document.getElementById('modal-inner'); if(!b || !mi || !b.animate) return;
-  const mexe = () => !(typeof mtMovimentoOk === 'function' && !mtMovimentoOk());
+  const mexe = () => !document.documentElement.hasAttribute('data-foco') && mtMovimentoOk();
   let aberta = b.classList.contains('on'), sai = null, fim = 0;
   // 36.54: quando o botão tocado fecha esta janela e, 60 a 350 ms depois, abre outra, a antiga segura a tela até a nova chegar.
   // Antes segurava 95 ms para todas: em celular mais lento a janela já estava apagando quando a outra abria, e a tela piscava.
@@ -63817,7 +63825,7 @@ if(typeof MT3663_NOVAS !== 'undefined'){ MT3663_NOVAS.forEach(t => { MT_CARTAS[t
     b.classList.toggle('ct-parada69', !animar);
     const marca = () => { const v = b.classList.contains('v'); b.setAttribute('aria-label', 'Carta ' + t.name + ', ' + NOME[C[t.id][0]] + (v ? '. Virar para ver a frente' : '. Virar para ver o verso')); b.setAttribute('aria-pressed', v); faces[0].setAttribute('aria-hidden', v); faces[1].setAttribute('aria-hidden', !v); }; marca();
     b.onclick = () => { b.classList.remove('nova'); b.classList.toggle('v'); marca(); };
-    if(nova) setTimeout(() => { b.classList.remove('v'); marca(); setTimeout(() => b.classList.add('brilha'), 650); }, mtMovimentoOk() ? 520 : 0);
+    if(nova) setTimeout(() => { if(!b.isConnected || !b.classList.contains('nova')) return; b.classList.remove('v'); marca(); setTimeout(() => b.classList.add('brilha'), 650); }, mtMovimentoOk() ? 520 : 0);
     return w;
   }
 
@@ -63893,7 +63901,7 @@ if(typeof MT3663_NOVAS !== 'undefined'){ MT3663_NOVAS.forEach(t => { MT_CARTAS[t
 .ct-tx{position:absolute;inset:${q(15)} ${q(12)} ${q(13.2)};display:flex;flex-direction:column;gap:${q(3.8)};color:#e9eef0;font-size:max(12.5px,${q(4.3)});line-height:1.33;font-weight:450}.ct-tx.ap{gap:${q(2.8)}}.ct-tx .ct-no{font-size:${q(10)}}.ct-tx .ct-no.l{font-size:${q(9)}}.ct-tx .ct-no.xl{font-size:${q(7.4)}}
 .ct-tx small{display:block;color:var(--f);font-size:max(12px,${q(3.8)});font-weight:680;line-height:1.25}.ct-rd{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:${q(3)} ${q(4)};border-top:1px solid var(--f2);padding-top:${q(3.4)}}.ct-rd b{font-size:${q(4.8)};font-weight:760}
 @container (max-width:275px){.ct-tx,.ct-tx.ap{inset:${q(12.6)} ${q(11)} ${q(11.4)};gap:${q(2.1)};font-size:12px;line-height:1.24}.ct-tx .ct-no{font-size:${q(9)}}.ct-tx small{line-height:1.2}.ct-rd{gap:${q(1.8)} ${q(4)};padding-top:${q(2.4)}}.ct-rd b{line-height:1.2}}
-.ct-cena{display:flex;flex-direction:column;align-items:center;margin:2px 0 6px}.ct-vira{display:block;width:min(100%,296px,calc((100dvh - 250px)*5/7));min-width:236px;aspect-ratio:5/7;border:0;padding:0;margin:0;background:none!important;box-shadow:none!important;perspective:1400px;cursor:pointer;color:#fff;font:inherit;-webkit-tap-highlight-color:transparent}
+.ct-cena{display:flex;flex-direction:column;align-items:center;margin:2px 0 6px}.ct-vira{display:block;width:min(100%,296px,calc((100dvh - 250px)*5/7));min-width:min(100%,236px);aspect-ratio:5/7;border:0;padding:0;margin:0;background:none!important;box-shadow:none!important;perspective:1400px;cursor:pointer;color:#fff;font:inherit;-webkit-tap-highlight-color:transparent}
 .ct-vira:focus-visible{outline:3px solid var(--primary);outline-offset:6px;border-radius:20px}
 .ct-gi{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .75s cubic-bezier(.3,.7,.2,1)}.ct-vira.v .ct-gi{transform:rotateY(180deg)}.ct-gi>.ct{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}.ct-gi>.ct-vs{transform:rotateY(180deg)}
 .ct-vira.brilha .ct-lu{transition:transform 1.3s ease-out;transform:translateX(62%)}.ct-vira.nova{animation:ctChega .5s cubic-bezier(.2,.8,.3,1) both}@keyframes ctChega{from{transform:translateY(26px) scale(.9);opacity:0}}
@@ -64139,7 +64147,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
 
   const s = document.createElement('style'); s.id = 'rc3633-cartinhas';
   s.textContent = `
-.ct-nav{display:grid!important;grid-template-columns:48px auto 48px;justify-content:center;gap:12px!important}.ct-nav>button{width:48px;min-height:44px;padding:0!important}.ct-nav>button:last-child{grid-column:3}.ct-nav>div{white-space:nowrap}
+.ct-nav{display:grid!important;grid-template-columns:48px minmax(0,auto) 48px;align-items:center;justify-content:center;gap:8px!important}.ct-nav>button{width:48px;min-height:44px;padding:0!important}.ct-nav>button:last-child{grid-column:3}.ct-nav>div:empty{display:none}.ct-nav>div:not(:empty){grid-column:2;grid-row:1;text-align:center;white-space:normal;line-height:1.25}.ct-nav>button{grid-row:1}.ct-nav>button:first-child{grid-column:1}
 .ct-vira.cv{touch-action:pan-y}.ct-vira.cv:not(.nova){transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s cubic-bezier(.2,.7,.3,1)}.ct-vira.cv.toca:not(.nova){transition-duration:.12s}
 .cv .ct:not(.ct-vs)>.ct-im{transform:translate(var(--px,0),var(--py,0)) scale(1.04);transition:transform .5s cubic-bezier(.2,.7,.3,1)}
 .cv-fio,.cv-fa,.cv-sol,.cv-lu,.cv-es{position:absolute;inset:0;pointer-events:none;display:block}
@@ -64385,7 +64393,7 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
     const cv = document.createElement('canvas'), gl = cv.getContext('webgl', { alpha:false, antialias:false, depth:false, powerPreference:'low-power', failIfMajorPerformanceCaveat:!window.__mtTeste }); if(!gl) return;
     const a = vivo = { cv, gl, q:0, id, preso:!!preso }; cv.className = 'ct-im cv-gl'; cv.width = 432; cv.height = 605; cv.setAttribute('aria-hidden', 'true');
     let ts; try{ ts = await Promise.all([img(`./cartas/${c.base ? 'base/' : ''}${id}.webp`), c.f ? img('./cartas/chama.webp') : null, FILME[id] ? img(`./cartas/gesto/${id}.webp`) : null]); }catch(e){ if(vivo === a) para(); return; }
-    if(vivo !== a || !im.isConnected) return vivo === a ? para() : undefined;
+    if(vivo !== a || !im.isConnected || !cartaAtual74(b)) return vivo === a ? para() : undefined;
     const pg = gl.createProgram(); let ok = true;
     for(const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, programa(c, id)]]){ const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); if(!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()){ ok = false; console.log('carta viva', id, gl.getShaderInfoLog(h)); } gl.attachShader(pg, h); }
     gl.linkProgram(pg); if(!ok || !gl.getProgramParameter(pg, gl.LINK_STATUS)) return para();
@@ -64406,7 +64414,10 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
   }
   window.mtVida = { liga, para, programa, agora:() => vivo };
   const det0 = window.openTrophyDetail;
-  window.openTrophyDetail = function(id){ const r = det0.apply(this, arguments); try{ if(V[id]) setTimeout(() => { if(!(window.mt63 && mt63.agora())) liga(id); }, 60); else para(); }catch(e){} return r; };
+  window.openTrophyDetail = function(id){ const r = det0.apply(this, arguments); try{ const alvo = document.querySelector('#modal-inner .ct-vira');
+    if(V[id] && alvo) setTimeout(() => {
+      if(cartaAtual74(alvo) && !(window.mt63 && mt63.agora())) liga(id);
+    }, 60); else para(); }catch(e){} return r; };
   mtGancho('closeModal', { depois(){ setTimeout(() => { const m = document.getElementById('modal-back'); if(!m || !m.classList.contains('on')) para(); }, 80); } });
 
   const s = document.createElement('style'); s.id = 'rc3634-vida';
@@ -65987,7 +65998,7 @@ if(m<.5){
     return B; }
 
   let vivo = null;
-  const fim = (a, mostra) => { if(!a || a.morto) return; a.morto = 1; cancelAnimationFrame(a.q); if(vivo === a) vivo = null; if(a.pv) a.pv.then(v => { if(v) v.preso = false; }); if(mostra !== 0 && a.b.isConnected) surge(a); a.b.classList.remove('cp-nasce'); a.ov.classList.add('sai'); setTimeout(() => { try{ const e = a.gl && a.gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); }catch(e){} a.ov.remove(); }, 380); if(a.b.isConnected && window.mtVida) setTimeout(() => { if(!vivo && a.b.isConnected && !(mtVida.agora() && mtVida.agora().cv.isConnected)) mtVida.liga(a.id); }, 60); };
+  const fim = (a, mostra) => { if(!a || a.morto) return; a.morto = 1; cancelAnimationFrame(a.q); if(vivo === a) vivo = null; if(a.pv) a.pv.then(v => { if(v) v.preso = false; }); if(mostra !== 0 && a.b.isConnected) surge(a); a.b.classList.remove('cp-nasce'); a.ov.classList.add('sai'); setTimeout(() => { try{ const e = a.gl && a.gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); }catch(e){} a.ov.remove(); }, 380); if(a.b.isConnected && window.mtVida) setTimeout(() => { if(!vivo && cartaAtual74(a.b) && !(mtVida.agora() && mtVida.agora().cv.isConnected)) mtVida.liga(a.id); }, 60); };
   function surge(a){ if(a.surgiu) return; a.surgiu = 1; const b = a.b; b.classList.remove('nova', 'cp-nasce'); if(b.classList.contains('v')) b.click(); b.classList.add('cp-surge', 'cp-' + a.r); setTimeout(() => b.classList.add('brilha'), 160); setTimeout(() => b.classList.remove('cp-surge', 'cp-' + a.r), 1300); a.ov.classList.add('luz'); }
   function nasce(id){
     const b = document.querySelector('#modal-inner .ct-vira'), r = C[id] && C[id][0], p = N[r], im = b && b.querySelector('.ct-gi>.ct:not(.ct-vs)>.ct-im'); if(!p || !im || !mtAnimaCarta69() || document.hidden) return false;
@@ -65997,17 +66008,17 @@ if(m<.5){
     const a = vivo = { id, r, b, ov, cv, gl, q:0, t:0, n:p.n, p, T3, T:total(p) }; b.classList.add('cp-nasce'); b.classList.remove('brilha');
     const pronta = im.complete && im.naturalWidth ? Promise.resolve(im) : new Promise((ok, no) => { im.addEventListener('load', () => ok(im), { once:true }); im.addEventListener('error', no, { once:true }); setTimeout(no, 2500); });
     // a carta que vai aparecer é montada já, escondida e parada no primeiro quadro: os pontos saem dela, então nada muda de lugar quando ela surge
-    pronta.then(() => window.mtVida ? Promise.race([a.pv = mtVida.liga(id, 1).catch(() => null), new Promise(r => setTimeout(r, 1800))]) : null).then(v => { if(vivo !== a || !b.isConnected) return fim(a, 0); a.vida = v && v === mtVida.agora() ? v : null; monta(a, im); }).catch(() => fim(a)); return true; }
+    pronta.then(() => vivo === a && cartaAtual74(b) && window.mtVida ? Promise.race([a.pv = mtVida.liga(id, 1).catch(() => null), new Promise(r => setTimeout(r, 1800))]) : null).then(v => { if(vivo !== a || !cartaAtual74(b)) return fim(a, 0); a.vida = v && v === mtVida.agora() ? v : null; monta(a, im); }).catch(() => fim(a)); return true; }
   function monta(a, im){
     const { gl, p, cv, ov, b } = a, pg = gl.createProgram(); for(const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]){ const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); if(!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()){ console.log('carta nasce:', gl.getShaderInfoLog(h)); return fim(a); } gl.attachShader(pg, h); }
     gl.linkProgram(pg); if(!gl.getProgramParameter(pg, gl.LINK_STATUS)) return fim(a); gl.useProgram(pg); let B; try{ if(a.vida) a.vida.passo(0); B = pontos(a.vida ? a.vida.cv : im, p); }catch(e){ console.log('carta nasce:', e); return fim(a); }
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, B, gl.STATIC_DRAW); [['a', 4, 0], ['c', 3, 16], ['r', 4, 28], ['q', 2, 44]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(pg, n); if(l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 52, o); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
-    document.body.appendChild(ov); const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight; cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); gl.viewport(0, 0, cv.width, cv.height);
+    document.body.appendChild(ov); const W = innerWidth, H = innerHeight, dpr = escalaCarta74(W,H,devicePixelRatio); cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); gl.viewport(0, 0, cv.width, cv.height);
     const U = {}, u = (n, ...v) => { const l = U[n] || (U[n] = gl.getUniformLocation(pg, n)); if(l) gl['uniform' + v.length + 'f'](l, ...v); }; u('R', W, H); u('K', p.k); u('D', dpr); u('J', p.junta); u('E', p.enigma || 0); u('V', p.vira || .001); u('P0', pousaEm(p)); u('PD', p.pousa); u('Z', p.z); u('G', p.giro); u('X', ...p.cor);
     const mb = document.getElementById('modal-back'); let S = 0;
     const desenha = () => { const k = (a.vida && a.vida.cv.isConnected ? a.vida.cv : im).getBoundingClientRect(); if(!k.width) return; const x = k.left + k.width/2, y = k.top + k.height/2; u('O', x, y); u('S', k.width, k.height); if(S !== k.width){ S = k.width; ov.style.setProperty('--x', x + 'px'); ov.style.setProperty('--y', y + 'px'); ov.style.setProperty('--w', k.width + 'px'); } u('t', a.t); u('FF', Math.max(1.7, Math.sqrt(k.width*k.height/p.n)*1.02)); gl.clear(gl.COLOR_BUFFER_BIT); u('m', 0); gl.drawArrays(gl.POINTS, 0, a.n); if(p.fa && a.t > a.T3 - .5){ u('m', 1); gl.drawArrays(gl.POINTS, p.n, p.fa); } }; a.desenha = desenha;
-    let ant = 0, c = 0, soma = 0, corte = 0; const roda = ms => { if(a.morto) return; if(!b.isConnected || !mb || !mb.classList.contains('on') || gl.isContextLost()) return fim(a, 0); a.q = requestAnimationFrame(roda); if(document.hidden || a.segura){ ant = 0; return; } const d = ant ? ms - ant : 0; ant = ms; a.t += Math.min(.05, d/1000)*(a.t < a.T3 ? LENTO : SAIDA);
+    let ant = 0, c = 0, soma = 0, corte = 0; const roda = ms => { if(a.morto) return; if(!b.isConnected || !mb || !mb.classList.contains('on') || gl.isContextLost()) return fim(a, 0); if(innerWidth !== W || innerHeight !== H) return fim(a); a.q = requestAnimationFrame(roda); if(document.hidden || a.segura){ ant = 0; return; } const d = ant ? ms - ant : 0; ant = ms; a.t += Math.min(.05, d/1000)*(a.t < a.T3 ? LENTO : SAIDA);
       if(d && ++c > 4){ soma += d; if(c === 18){ const m = soma/14; c = soma = 0; if(m > 42){ if(corte++) return fim(a); a.n = Math.round(a.n*.5); } } }
       if(a.t >= a.T3) surge(a); if(a.vida && a.t > pousaEm(p) + p.pousa*1.3) a.vida.preso = false; if(a.t >= a.T) return fim(a); desenha(); };
     // tocar no ✕ fecha a carta na hora; em qualquer outro lugar, pula a abertura
@@ -66034,6 +66045,18 @@ if(m<.5){
   }
   function botao(b, id){ const d = b.parentNode.querySelector('.ct-dica'); if(!d) return; const l = document.createElement('div'); l.className = 'cp-li'; d.replaceWith(l); l.appendChild(d); const n = document.createElement('button'); n.type = 'button'; n.className = 'cp-re'; n.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.5v4h4"/></svg>Rever a abertura'; n.onclick = () => { if(!vivo && nasce(id)) vista(id,true); }; l.appendChild(n); }
   mtGancho('closeModal', { depois(){ if(vivo) setTimeout(() => { const m = document.getElementById('modal-back'); if(vivo && (!m || !m.classList.contains('on'))) fim(vivo, 0); }, 60); } });
+  if(MT_POUCO_MOV.addEventListener) MT_POUCO_MOV.addEventListener('change', e => {
+    if(!e.matches) return;
+    if(vivo) fim(vivo, 0);
+    if(window.mtVida) mtVida.para();
+    const b = document.querySelector('#modal-inner .ct-vira');
+    if(b){
+      b.classList.add('ct-parada69');
+      b.classList.remove('gl-on','cv','toca');
+      const replay = b.parentNode.querySelector('.cp-re');
+      if(replay) replay.remove();
+    }
+  });
   window.mt63 = { pontos, dura, nasce, agora:() => vivo, N, total, pousaEm };
 
   const s = document.createElement('style'); s.id = 'rc3663-nascer'; s.textContent = `
