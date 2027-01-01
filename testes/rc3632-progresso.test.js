@@ -1,0 +1,13 @@
+// RC 36.32 — atividades repetidas e sessões previstas (núcleo puro). Rodar: node testes/rc3632-progresso.test.js
+const M = require('../fonte/app-plus/99999999-rc3632-e-progresso.js'); let ok = 0, fa = 0; const t = (n, c, x) => { c ? ok++ : (fa++, console.log('FALHOU: ' + n, JSON.stringify(x))); };
+const D = 864e5, dia = (y, m, d, h) => new Date(y, m - 1, d, h == null ? 7 : h).getTime(), c = (at, km, min, x) => Object.assign({ at, distance:km, duration:min, activity:'corrida' }, x), imp = { imp:{ id:1 } }, a = dia(2026, 12, 21);
+t('importada + à mão', M.repetidas([c(a, 5.17, 33), c(a + 3e5, 5.2, 34, imp)]).length === 1); t('o registro à mão vem primeiro', !M.repetidas([c(a, 5.2, 34, imp), c(a + 3e5, 5.17, 33)])[0][0].imp);
+t('à mão às 19h e importada das 7h (registrou depois)', M.repetidas([c(a, 5.2, 34, imp), c(a + 12 * 36e5, 5, 33)]).length === 1);
+t('duas corridas à mão no mesmo dia, longe uma da outra: não', !M.repetidas([c(a, 5, 30), c(a + 10 * 36e5, 5, 30)]).length); t('dois toques seguidos: sim', M.repetidas([c(a, 5, 30), c(a + 2e4, 5, 30)]).length === 1);
+t('duas importadas: não', !M.repetidas([c(a, 5, 30, imp), c(a + 1e3, 5, 30, imp)]).length); t('distância diferente: não', !M.repetidas([c(a, 5, 33), c(a, 6, 34, imp)]).length); t('tempo diferente: não', !M.repetidas([c(a, 5, 25), c(a, 5, 34, imp)]).length);
+t('modalidade diferente: não', !M.repetidas([c(a, 5, 33, { activity:'caminhada' }), c(a, 5, 33, imp)]).length); t('outro dia: não', !M.repetidas([c(a, 5, 33), c(a + D, 5, 33, imp)]).length); t('sem distância nos dois: pelo tempo', M.repetidas([c(a, 0, 33), c(a, 0, 34, imp)]).length === 1);
+t('sem distância em um só: não', !M.repetidas([c(a, 0, 33), c(a, 5, 33, imp)]).length); t('já respondido "são duas": não pergunta mais', !M.repetidas([c(a, 5, 33, { naoRep:1 }), c(a, 5, 33, imp)]).length); t('três registros viram um par por vez', M.repetidas([c(a, 5, 33), c(a, 5, 33, imp), c(a + 1e3, 5, 33)]).length === 1);
+t('vazio e lixo', !M.repetidas([null, {}, c(a, 5, 0)]).length && !M.repetidas().length);
+const m1 = dia(2026, 12, 1, 0), m2 = dia(2027, 1, 1, 0); t('dezembro/2026, seg-qua-sex: 13', M.previstas([1, 3, 5], m1, m2) === 13, M.previstas([1, 3, 5], m1, m2)); t('plano começa dia 15: 7', M.previstas([1, 3, 5], m1, m2, dia(2026, 12, 15)) === 7, M.previstas([1, 3, 5], m1, m2, dia(2026, 12, 15)));
+t('duas sessões no mesmo dia contam duas', M.previstas([1, 1], m1, m2) === 8); t('férias não contam', M.previstas([1, 3, 5], m1, m2, 0, x => new Date(x).getDate() >= 21) === 8, M.previstas([1, 3, 5], m1, m2, 0, x => new Date(x).getDate() >= 21)); t('sem plano: zero', M.previstas([], m1, m2) === 0 && M.previstas(null, m1, m2) === 0);
+console.log(`RC 36.32 progresso: ${ok} ok / ${fa} falhas`); process.exit(fa ? 1 : 0);

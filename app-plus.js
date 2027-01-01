@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.6 — app-plus.js
+// MetaTreino 2027.2.7 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.6' };
+const MTP = { versao: '2027.2.7' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -67,8 +67,8 @@ function mtHist(){
   return r.slice();
 }
 function mtDiasAtivos(desde, ate){ const s = new Set(); mtAllHist().forEach(x=>{ if(x.at>=desde && x.at<(ate||Infinity)) s.add(mtDia0(x.at)); }); return s; }
-function mtFmtKm(v){ return (Math.round((+v||0)*10)/10).toLocaleString('pt-BR',{minimumFractionDigits:(Math.round(v*10)%10)?1:0, maximumFractionDigits:1}); }
-function mtFmtData(t, opt){ return new Date(t).toLocaleDateString('pt-BR', opt||{day:'2-digit', month:'2-digit'}); }
+/* mtFmtKm: a versão que vale está em 01-94-legado-extraido-rc28.1 */
+/* mtFmtData: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 function mtSemanaIni(t){ const d = new Date(mtDia0(t)); const wd = d.getDay()===0?7:d.getDay(); d.setDate(d.getDate()-(wd-1)); return d.getTime(); }
 // administrador (principal ou secundário autorizado) — o Firestore confere de novo no servidor
 function mtAdmin(){ return mtPrincipal() || !!(state.user && state.user.isAdmin); }
@@ -175,11 +175,7 @@ function muscleIco(key, cls){
   return `<span class="mi-ico ${cls||''}" aria-hidden="true"><svg viewBox="0 0 24 24">${svg}</svg></span>`;
 }
 // Medalha desenhada: anel + glifo + rótulo. Cada conquista tem a sua.
-function medalSvg(glyph, label, extra){
-  const g = TROPHY_GLYPH[glyph] || TROPHY_GLYPH.medal;
-  const yG = label ? 6.5 : 12;
-  return `<svg viewBox="0 0 48 48">${extra||''}<circle class="tb-ring" cx="24" cy="24" r="22"/><circle class="tb-in" cx="24" cy="24" r="18.5"/><g class="tb-g" transform="translate(12 ${yG})">${g}</g>${label?`<text x="24" y="40.5" class="tb-l">${mtEsc(label)}</text>`:''}</svg>`;
-}
+/* medalSvg: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 // RC 36.33: a imagem da conquista nas telas do app (cartinha). Sem as cartas carregadas, a medalha de sempre
 window.mtConqIco = function(t, dim){ return trophyIco(t, dim); };
 function trophyIco(t, dim){
@@ -2226,36 +2222,7 @@ window.openNutri = function(){
 const MT_MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function _niceMax(v){ if(v<=0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const n = v/p; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p; }
 function _fmtNum(v, dec){ return (+v).toLocaleString('pt-BR', {maximumFractionDigits: dec==null?1:dec, minimumFractionDigits:0}); }
-function mtChart(cfg){
-  // cfg: {tipo:'bar'|'line', pts:[{v, rot, tip}], un, meta, dec, fmt, inverter}
-  const W = 340, H = 170, L = 34, R = 8, T = 12, B = 24;
-  const pts = cfg.pts; const vals = pts.map(p=>p.v).filter(v=>v!=null);
-  if(!vals.length) return '';
-  let max = Math.max(...vals, cfg.meta||0), min = cfg.tipo==='line' ? Math.min(...vals) : 0;
-  if(cfg.tipo==='line'){ const pad = Math.max((max-min)*0.15, (cfg.dec===0?1:0.5)); max += pad; min = Math.max(0, min-pad); }
-  else { max = _niceMax(max); if(cfg.dec===0 && max>1 && max%2) max += 1; }
-  const rng = (max-min) || 1;
-  const x = i => L + (pts.length===1 ? (W-L-R)/2 : i*(W-L-R)/(pts.length-1));
-  const y = v => T + (1-(v-min)/rng)*(H-T-B);
-  const fmt = cfg.fmt || (v=>_fmtNum(v, cfg.dec));
-  const axf = cfg.axFmt || fmt;
-  let g = '';
-  [0,0.5,1].forEach(f=>{ const v = min + rng*f; const yy = y(v); g += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" class="ch-grid"/><text x="${L-5}" y="${yy+3.5}" class="ch-ax" text-anchor="end">${axf(cfg.tipo==='line'?v:Math.round(v*10)/10)}</text>`; });
-  const step = Math.max(1, Math.ceil(pts.length/5));
-  pts.forEach((p,i)=>{ if(i%step===0 || i===pts.length-1 && (pts.length-1)%step>step/2) g += `<text x="${cfg.tipo==='bar'? L + (i+0.5)*(W-L-R)/pts.length : x(i)}" y="${H-7}" class="ch-ax" text-anchor="middle">${mtEsc(p.rot)}</text>`; });
-  if(cfg.meta){ const ym = y(cfg.meta); g += `<line x1="${L}" x2="${W-R}" y1="${ym}" y2="${ym}" class="ch-meta"/><text x="${W-R}" y="${ym-4}" class="ch-ax" text-anchor="end">meta ${fmt(cfg.meta)}</text>`; }
-  let marks = '';
-  if(cfg.tipo==='bar'){
-    const bw = (W-L-R)/pts.length;
-    pts.forEach((p,i)=>{ const v = p.v||0; const h = Math.max(v>0?2:0, (H-T-B)*(v-min)/rng); const bx = L + i*bw + bw*0.18;
-      marks += `<rect x="${bx}" y="${H-B-h}" width="${bw*0.64}" height="${h}" rx="${Math.min(4,bw*0.2)}" class="ch-bar${i===pts.length-1?' cur':''}"/><rect x="${L+i*bw}" y="${T}" width="${bw}" height="${H-T-B}" class="ch-hit" data-tip="${mtEsc(p.tip)}"/>`; });
-  } else {
-    const ok = pts.map((p,i)=>p.v==null?null:[x(i), y(p.v)]).filter(Boolean);
-    if(ok.length>1) marks += `<path d="M${ok.map(c=>c.join(' ')).join('L')}" class="ch-line"/>`;
-    pts.forEach((p,i)=>{ if(p.v==null) return; marks += `<circle cx="${x(i)}" cy="${y(p.v)}" r="3.2" class="ch-dot"/><circle cx="${x(i)}" cy="${y(p.v)}" r="12" class="ch-hit" data-tip="${mtEsc(p.tip)}"/>`; });
-  }
-  return `<div class="ch-tip" aria-live="polite">Toque no gráfico para ver os valores</div><svg class="mt-ch" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" onclick="mtChartTip(event)">${g}${marks}</svg>`;
-}
+/* mtChart: a versão que vale está em 999999-rc355-graficos-perfil-semana-videos */
 function mtChartTip(ev){
   const t = ev.target.closest && ev.target.closest('.ch-hit'); if(!t) return;
   const svg = t.ownerSVGElement; svg.querySelectorAll('.ch-hit.sel').forEach(x=>x.classList.remove('sel')); t.classList.add('sel');
@@ -5955,20 +5922,7 @@ function saReviverHistoria(){
 }
 // cartão na tela de Conquistas: abre a conquista, não a história
 const _openTrophiesB17 = window.openTrophies;
-window.openTrophies = function(){
-  const r = _openTrophiesB17.apply(this, arguments);
-  try{
-    const card = [...document.querySelectorAll('#modal-inner [onclick*="showSpecialReveal"]')][0];
-    if(card){
-      card.setAttribute('onclick', 'openSpecialTrophy()'); card.setAttribute('role','button'); card.setAttribute('tabindex','0');
-      card.classList.add('sa-card');
-      card.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); openSpecialTrophy(); } });
-      const leg = [...card.querySelectorAll('div')].find(d=>/reviver este momento/i.test(d.textContent));
-      if(leg) leg.textContent = 'Toque para ver sua conquista · a história completa é opcional';
-    }
-  }catch(e){}
-  return r;
-};
+/* openTrophies: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 // a revelação automática acontece uma vez por conquista — também registrada na conta (não só no aparelho)
 const _checkSpecialB17 = window.checkSpecialAward;
 window.checkSpecialAward = function(trigger){
@@ -6728,21 +6682,7 @@ function arqSeusDados(){
 }
 
 // backup .json passa a levar o arquivo anual junto
-window.exportMyData = async function(){
-  let arquivo = null;
-  if(arqTemArquivo()){
-    toast('📦 Juntando seu arquivo anual...');
-    try{ const docs = (await arqCarregar()).docs; arquivo = {}; Object.keys(docs).forEach(id=>{ arquivo[id] = _arqLer(docs[id]); }); }catch(e){ toast('📶 Sem conexão: o backup vai sem o arquivo anual (os últimos 90 dias vão completos)'); }
-  }
-  const data = { app:'MetaTreino', versao:APP_VERSION, exportadoEm:new Date().toISOString(), estado:state };
-  if(arquivo) data.arquivo = arquivo;
-  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `metatreino-backup-${chaveDia(new Date())}.json`;
-  a.click();
-  toast('📥 Backup baixado — guarde em local seguro');
-};
+/* exportMyData: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 
 // ---------- Painel ADM: tamanho dos dados por aluno ----------
 mtGancho('goAdmin', { depois(){
@@ -7737,21 +7677,7 @@ function medalNivel(t){
   const i = mesma.findIndex(x=>x.id===t.id);
   return (mesma.length >= 3 && i >= Math.ceil(mesma.length*2/3)) ? 'rara' : 'comum';
 }
-window.medalSvg = function(glyph, label, extra, nivel){
-  const g = TROPHY_GLYPH[glyph] || TROPHY_GLYPH.medal;
-  // glifo de 24 u. ampliado: 30 u. sem rótulo, 25 u. com rótulo (o número fica embaixo)
-  const esc = label ? 1.05 : 1.25, tam = 24*esc;
-  const gx = 24 - tam/2, gy = label ? 4.6 : 24 - tam/2;
-  const aro = nivel === 'especial'
-    ? `<circle class="tb-orn" cx="24" cy="24" r="23.2"/><circle class="tb-ring" cx="24" cy="24" r="21.6"/>`
-    : nivel === 'rara'
-      ? `<circle class="tb-ring" cx="24" cy="24" r="22.4"/><circle class="tb-ring2" cx="24" cy="24" r="20.3"/>`
-      : `<circle class="tb-ring" cx="24" cy="24" r="22"/>`;
-  return `<svg viewBox="0 0 48 48">${extra||''}${aro}<circle class="tb-in" cx="24" cy="24" r="18.5"/>`
-    + `<path class="tb-luz" d="M8.2 21.5A16 16 0 0 1 39.8 21.5A19 14 0 0 0 8.2 21.5Z"/><circle class="tb-sombra" cx="24" cy="24" r="18"/>`
-    + `<g class="tb-g" transform="translate(${gx.toFixed(2)} ${gy.toFixed(2)}) scale(${esc})">${g}</g>`
-    + `${label?`<text x="24" y="41.6" class="tb-l"${String(label).length >= 4 ? ' textLength="21" lengthAdjust="spacingAndGlyphs"' : ''}>${mtEsc(label)}</text>`:''}</svg>`;
-};
+/* medalSvg: a versão que vale está em 99999999-rc3617-b-medalhas-exercicios */
 window.trophyIco = function(t, dim){
   if(!t) return '';
   const def = TROPHY_ICO[t.id] || ['medal'];
@@ -7885,7 +7811,7 @@ function decoPosiciona(){
   el.style.setProperty('--deco-h', h + 'px');
   el.classList.toggle('deco-baixa', h < 40);   // faixa muito baixa (fonte grande, tela pequena): o desenho some
 }
-function _decoAgenda(){ decoPosiciona(); cancelAnimationFrame(window.__decoRaf); window.__decoRaf = requestAnimationFrame(()=>{ decoPosiciona(); setTimeout(decoPosiciona, 180); }); }
+/* _decoAgenda: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 window.updateDeco = function(tab){
   const el = document.getElementById('app-deco'); if(!el) return;
   const on = decoEnabled();
@@ -8750,7 +8676,7 @@ window.shareTrophyImage = function(id){
 const _shareTrophiesImageB27 = window.shareTrophiesImage;
 window.shareTrophiesImage = function(){ let d = null; try{ d = mtsDeColecao(); }catch(e){ console.log('card da coleção', e); } if(!d){ toast('Você ainda não tem conquistas para compartilhar.'); return; } mtsAbrir(d); };
 const _shareWeekImageB26 = window.shareWeekImage;
-window.shareWeekImage = function(){ const d = mtsDeSemana(); if(!d) return _shareWeekImageB26.apply(this, arguments); mtsAbrir(d, ()=>_shareWeekImageB26()); };
+/* shareWeekImage: a versão que vale está em 95-rc18-correcoes-criticas */
 if(typeof window.shareWeekSummary === 'function'){ const _sws = window.shareWeekSummary; window.shareWeekSummary = function(){ const d = mtsDeSemana(); if(!d) return _sws.apply(this, arguments); mtsAbrir(d, ()=>_sws()); }; }
 const _shareEventoImagemB26 = window.shareEventoImagem;
 window.shareEventoImagem = function(key){ const d = mtsDeDesafio(key); if(!d) return _shareEventoImagemB26.apply(this, arguments); mtsAbrir(d, ()=>_shareEventoImagemB26(key)); };
@@ -8986,7 +8912,7 @@ function _cenaData(){
   if(m===12 && (dia===24 || dia===25)) return 'natal';
   return null;
 }
-function _cenaHora(){ const h = new Date().getHours(); return h>=5 && h<9 ? 'amanhecer' : h>=9 && h<17 ? 'dia' : h>=17 && h<19 ? 'tarde' : 'noite'; }
+/* _cenaHora: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 function _solAparece(w){ const s = +w.sol, l = +w.luz, n = v => typeof v === 'number' && isFinite(v); if(n(w.sol) && n(w.luz) && s + l > 60) return s >= 90 && s/(s + l) >= .3; return n(w.baixas) && n(w.medias) && Math.max(w.baixas, w.medias) <= 50; }
 function _cenaClima(){
   const w = (typeof weatherData!=='undefined') ? weatherData : null;
@@ -9123,14 +9049,7 @@ window.weatherHomeLine = function(){
 };
 // Beta 36: o chip do clima nunca encosta no nome do app. Se a descrição ("Tempestade", "Céu limpo"…)
 // não couber com folga, fica só o ícone e a temperatura (a descrição continua no toque longo/leitor de tela).
-function climaChipCabe(){
-  const br = $('home-brand-row'), chip = $('home-clima'); if(!br || !chip) return;
-  chip.classList.remove('so-temp');
-  const nome = [...br.children].find(e=>!e.classList.contains('brand-logo') && !e.classList.contains('avatar') && e.id!=='home-clima'); if(!nome) return;
-  const r = document.createRange(); r.selectNodeContents(nome);
-  const fim = Math.max(...[...r.getClientRects()].map(x=>x.right));
-  if(chip.getBoundingClientRect().left - fim < 14) chip.classList.add('so-temp');
-}
+/* climaChipCabe: a versão que vale está em 9999999-rc366-a-cabecalho */
 window.addEventListener('resize', ()=>{ try{ climaChipCabe(); }catch(e){} }, { passive:true });
 // Beta 36: a foto do perfil sobe para a linha do METATREINO (à direita, depois do clima). Assim a janela
 // ao lado da saudação fica livre para o desenho do céu. Tocar na foto abre o Perfil.
@@ -15367,12 +15286,7 @@ function _cqCelAtual(){
   if(i !== _cqCelIdx){ _cqCelIdx = i; _cqCelVer(i); }
 }
 // o cartão que aparece conta como visto (sai das "novas"); nada fica preso esperando um toque
-function _cqCelVer(i){
-  const p = _cqCelLista[i]; if(p){ try{ _cqCelMarca(p.k); }catch(e){} }
-  const pos = document.getElementById('cel-pos'); if(pos) pos.textContent = `${i+1} de ${_cqCelLista.length}`;
-  document.querySelectorAll('.cel-pontos i').forEach((d,k)=>d.classList.toggle('on', k===i));
-  document.querySelectorAll('.cel-seta').forEach((b,k)=>{ b.disabled = k===0 ? i===0 : i===_cqCelLista.length-1; });
-}
+/* _cqCelVer: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 // Beta 48: o carrossel marca cada conquista como vista só neste aparelho e grava na nuvem ao fechar.
 //     Antes gravava no instante em que abria — logo depois do registro, bem quando o outro aparelho
 //     (aberto ao mesmo tempo) também podia estar gravando; a gravação mais nova apagava a mudança do outro.
@@ -15799,14 +15713,7 @@ window.nutriRemover = function(mid, fid){
   ]);
 };
 const _nutriAddAbrirB49 = window.nutriAddAbrir;
-window.nutriAddAbrir = function(mid){
-  window.__famAddCasa = false;
-  if(!famSouAdm() || !famCompartilhada(mid)) return _nutriAddAbrirB49.apply(this, arguments);
-  famEscolha('Acrescentar alimento', 'Acrescentar ao prato compartilhado (todos recebem, cada um na própria proporção) ou só para você?', [
-    { t:'Acrescentar ao prato compartilhado', f:()=>{ window.__famAddCasa = true; _nutriAddAbrirB49(mid); } },
-    { t:'Só para mim', f:()=>{ window.__famAddCasa = false; _nutriAddAbrirB49(mid); } }
-  ]);
-};
+/* nutriAddAbrir: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 const _nutriAddCustomB49 = window.nutriAddCustom;
 window.nutriAddCustom = function(){
   if(window.__famAddCasa){ window.__famAddCasa = false; toast('Alimento digitado à mão vale só para você (não tem a tabela nutricional para calcular a porção de cada um).'); }
@@ -16393,15 +16300,7 @@ MA_ANSWERS.run_avancar = function(){
 // ---------- primeiro acesso: um aviso de cada vez ----------
 function _temAviso(){ const w = document.getElementById('toast-wrap'); return !!(w && w.children.length); }
 const _updateFabNudgeB46 = window.updateFabNudge;
-window.updateFabNudge = function(){
-  if(_temAviso()){
-    clearTimeout(window.__fabEsperaT);
-    const ini = window.__fabEsperaIni || (window.__fabEsperaIni = Date.now());
-    if(Date.now() - ini < 20000){ window.__fabEsperaT = setTimeout(()=>window.updateFabNudge(), 1200); return; }
-  }
-  window.__fabEsperaIni = 0;
-  return _updateFabNudgeB46.apply(this, arguments);
-};
+/* updateFabNudge: a versão que vale está em 999999-rc353-treinador-silencioso */
 const _toastB46 = window.toast;
 window.toast = function(){
   try{
@@ -16708,10 +16607,7 @@ window.aplicaTomEmoji = function(root){
   lista.forEach(t=>{ const novo = _aplicaTomTexto(t.nodeValue, mod); if(novo !== t.nodeValue) t.nodeValue = novo; });
 };
 const _setEmojiToneB48 = window.setEmojiTone;
-window.setEmojiTone = function(id){
-  document.querySelectorAll('.tom-op').forEach(b=>{ const on = b.getAttribute('onclick') === `setEmojiTone('${id}')`; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-  return _setEmojiToneB48.apply(this, arguments);
-};
+/* setEmojiTone: a versão que vale está em 9999999-rc366-b-perfil-dados-telas */
 
 // 7) O painel só abre para administrador. O botão já ficava escondido para os outros, e o Firestore já
 //    recusava os dados; agora nem a tela vazia abre se alguém chamar goAdmin() por fora.
@@ -18827,15 +18723,7 @@ function atvParciaisHTML(A){
   const bike = A.esporte === 'bike';
   return `<div class="ip-parc"><div class="ip-parc-h"><span>${bike ? 'Trecho' : 'Km'}</span><span>${bike ? 'Velocidade' : 'Ritmo'}</span><span>FC</span></div>${A.parciais.map(p=>`<div><span>${_atvBr(p.km, p.km % 1 ? 1 : 0)}</span><span>${bike ? _atvBr((A.esporte==='bike'?5:1)/(p.s/3600),1) + ' km/h' : _atvFmtPace(p.s)}</span><span>${p.fc || '—'}</span></div>`).join('')}</div>`;
 }
-function atvPercursoSVG(tr){
-  if(!tr || tr.length < 2) return '';
-  const lats = tr.map(p=>p[0]), lons = tr.map(p=>p[1]); const la0 = Math.min(...lats), la1 = Math.max(...lats), lo0 = Math.min(...lons), lo1 = Math.max(...lons);
-  const k = Math.cos((la0+la1)/2*Math.PI/180); const w = Math.max(1e-6, (lo1-lo0)*k), h = Math.max(1e-6, la1-la0); const s = 280/Math.max(w, h);
-  const W = Math.max(40, w*s), H = Math.max(40, h*s);
-  const pts = tr.map(([la,lo])=>`${((lo-lo0)*k*s+10).toFixed(1)},${((la1-la)*s+10).toFixed(1)}`).join(' ');
-  const [a, z] = [pts.split(' ')[0], pts.split(' ').pop()];
-  return `<svg viewBox="0 0 ${(W+20).toFixed(0)} ${(H+20).toFixed(0)}" class="ip-svg" role="img" aria-label="Percurso"><polyline points="${pts}" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${a.split(',')[0]}" cy="${a.split(',')[1]}" r="5" fill="#3ecf8e"/><circle cx="${z.split(',')[0]}" cy="${z.split(',')[1]}" r="5" fill="var(--text-strong,#fff)"/></svg>`;
-}
+/* atvPercursoSVG: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 // comparação honesta com atividades parecidas (mesma modalidade, distância ±25%, mín. 3 no histórico)
 function atvComparacao(A){
   try{
@@ -18972,16 +18860,7 @@ async function atvBaixaOriginal(id){
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([loc.raw])); a.download = loc.arq || ('atividade.' + (loc.fmt||'fit')); document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }catch(e){ toast('Não foi possível baixar o arquivo.'); }
 }
-function atvGraficoSerie(I){
-  const s = I.serie; const bike = I.esporte === 'bike';
-  const lin = (idx, cor, inverte)=>{ const vs = s.map(p=>p[idx]).filter(v=>v != null && v > 0); if(vs.length < 3) return ''; const mn = Math.min(...vs), mx = Math.max(...vs) || 1, rng = mx - mn || 1;
-    const x0 = s[0][0], x1 = s[s.length-1][0] || 1;
-    const pts = s.filter(p=>p[idx] != null && p[idx] > 0).map(p=>`${((p[0]-x0)/(x1-x0||1)*300).toFixed(1)},${(inverte ? (p[idx]-mn)/rng*70 : 70-(p[idx]-mn)/rng*70).toFixed(1)}`).join(' ');
-    return `<polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2"/>`; };
-  // velocidade (km/h) na coluna 1; para corrida e caminhada o gráfico mostra o ritmo (mais alto = mais rápido)
-  return `<div class="ip-graf"><svg viewBox="0 0 300 74" preserveAspectRatio="none">${lin(1,'var(--primary)')}${lin(2,'#e5484d')}${lin(3,'#8a8f98')}</svg>
-    <div class="ip-leg"><span><i style="background:var(--cheio,var(--primary))"></i>${bike ? 'velocidade' : 'velocidade (ritmo)'}</span>${s.some(p=>p[2]) ? '<span><i style="background:#e5484d"></i>frequência cardíaca</span>' : ''}${s.some(p=>p[3] != null) ? '<span><i style="background:#8a8f98"></i>altitude</span>' : ''}</div></div>`;
-}
+/* atvGraficoSerie: a versão que vale está em 01-94-legado-extraido-rc28.1 */
 function atvExcluir(mk, idx){
   const mod = state.modules[mk]; const x = mod && mod.history && mod.history[idx]; if(!x) return;
   appConfirm('A atividade sai do histórico, dos gráficos e dos recordes, e o percurso e o arquivo guardados neste aparelho são apagados. Os totais passam a contar sem ela, e conquistas e desafios ganhos nas últimas 48 horas que dependiam dela também saem.', async ()=>{
@@ -21660,7 +21539,7 @@ function _rtDesenha(el){
 function rtExpandir(){ _rtModo = 'exp'; restDesenha(); }
 function rtMinimizar(){ _rtModo = 'min'; restDesenha(); }
 function rtPular(){ if(!restTimerInt) return; stopRestTimer(); toast('Descanso encerrado. Bora para a próxima série!'); }
-function rtVibrar(){ setRestVibrar(!restVibrarLigado()); restDesenha(); }
+/* rtVibrar: a versão que vale está em 99991-rc29-treino */
 function rtVoltarTreino(){
   const ex = _rtEx; _rtModo = 'min';
   try{
@@ -23416,22 +23295,7 @@ window.mtsDeHistorico = function(x){
 // Semana: CAUSA da confusão — o card juntava "2 treinos · 6,1 km · 3h03" com UMA data (a de hoje), e parecia uma
 // sessão só. Agora: o período da semana no lugar da data e a lista de atividades, cada uma com o seu dia.
 const _mtsDeSemanaRC3 = window.mtsDeSemana;
-window.mtsDeSemana = function(){
-  const d = _mtsDeSemanaRC3.apply(this, arguments); if(!d) return d;
-  try{
-    const ini = mtSemanaIni(Date.now()), fim = ini + 6*86400000;
-    const fmt = t=>new Date(t).toLocaleDateString('pt-BR', { day:'numeric', month:'short' }).replace('.', '');
-    d.data = null; d.periodo = `Semana de ${fmt(ini)} a ${fmt(fim)}`;
-    const DN = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
-    const H = mtHist().filter(x=>x.at >= ini && x.at < fim + 86400000).sort((a,b)=>a.at-b.at);
-    d.lista = H.map(x=>{ const t = new Date(x.at); const dia = `${DN[t.getDay()]} ${t.getDate()}`;
-      const nome = x._t === 'musculacao' ? (String(x.name||'Musculação').replace(/^Treino (\w+) — .*$/, 'Musculação · Treino $1') + (x.adicional ? ' (adicional)' : '')) : ({ corrida:'Corrida', caminhada:'Caminhada', bike:'Bike' }[x._t] || 'Atividade');
-      const det = [x.distance ? `${mtFmtKm(x.distance)} km` : '', x.duration ? fmtDur(x.duration, true) : ''].filter(Boolean).join(' · ');
-      return { dia, txt: nome + (det ? ' · ' + det : '') }; });
-    (d.nums||[]).forEach(n=>{ if(n.l === 'Tempo') n.l = 'Tempo total'; if(n.l === 'Distância') n.l = 'Distância total'; });
-  }catch(e){ console.log('card semana:', e); }
-  return d;
-};
+/* mtsDeSemana: a versão que vale está em 95-rc18-correcoes-criticas */
 
 // ---------- 3. Registro de atividades: um lugar certo para cada pessoa ----------
 // • Com plano de corrida: registrar fica no treino do dia (Treinos), e a tela de registro tem "Importar do relógio".
@@ -26752,24 +26616,7 @@ const BDAY2_ARTE = `<svg viewBox="0 0 64 64" class="bd2-arte" aria-hidden="true"
   <path d="M32 34v-5"/><path class="bd2-chama" d="M32 26.4c-1.3-1.1-1.3-2.6 0-4.3 1.3 1.7 1.3 3.2 0 4.3z"/>
   <path class="bd2-brilho b1" d="M16 18l1 2.2 2.2 1-2.2 1L16 24.4l-1-2.2-2.2-1 2.2-1z"/><path class="bd2-brilho b2" d="M48 14l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8z"/><path class="bd2-brilho b3" d="M50 40l.7 1.4 1.4.7-1.4.7-.7 1.4-.7-1.4-1.4-.7 1.4-.7z"/>
 </svg>`;
-window.mtAniversarioDesenha = function(){
-  try{
-    const card = $('card-birthday'); if(!card || card.classList.contains('hidden')) return;
-    const prof = state.user && state.user.profile;
-    const nome = String((prof && prof.nickname) || (state.user && state.user.name) || '').trim().split(/\s+/)[0] || 'atleta';
-    const total = mtHist().length;
-    const i = new Date().getFullYear() % 5;
-    const n = `${total} ${total === 1 ? 'treino registrado' : 'treinos registrados'}`;
-    const msg = total > 0 ? BDAY2_COM[i](n) : BDAY2_SEM[i]();
-    const chave = nome + '|' + msg, txt = msg.charAt(0).toUpperCase() + msg.slice(1);
-    // RC 19: o renderHome antigo (app.js) escreve em #bday-title e #bday-msg a cada visita ao Início; os dois
-    // continuam existindo (o título fica oculto) e a mensagem nova é reposta — antes, no dia do aniversário,
-    // a segunda visita ao Início dava erro por falta do #bday-title.
-    if(card.dataset.bd2 === chave && $('bday-title')){ const m = $('bday-msg'); if(m && m.textContent !== txt) m.textContent = txt; return; }
-    card.dataset.bd2 = chave; card.className = 'card bd2-card'; card.removeAttribute('style');
-    card.innerHTML = `${BDAY2_ARTE}<div class="bd2-tx"><small>Hoje é o seu dia</small><b>Feliz aniversário, <span>${mtEsc(nome)}</span></b><span id="bday-title" hidden></span><p id="bday-msg">${mtEsc(txt)}</p></div>`;
-  }catch(e){ console.log('aniversário (RC 18):', e); }
-};
+/* mtAniversarioDesenha: a versão que vale está em 9994-rc251-acabamento */
 
 // ---------- 5. frase do dia mais alta (padrão) ----------
 try{ if(Array.isArray(INICIO_ORDEM_PADRAO) && INICIO_ORDEM_PADRAO[0] !== 'frase'){ const i = INICIO_ORDEM_PADRAO.indexOf('frase'); if(i > 0){ INICIO_ORDEM_PADRAO.splice(i, 1); INICIO_ORDEM_PADRAO.unshift('frase'); } } }catch(e){}
@@ -39496,11 +39343,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT34D;
     }catch(e){ console.log('vídeo automático:', e); return null; }
     finally{ buscando.delete(id); }
   }
-  window.mt34BuscarVideoAuto = function(nome, id){
-    const tarefa = fila.then(()=> buscarAutomatico(nome, id));
-    fila = tarefa.catch(()=> null);
-    return tarefa;
-  };
+  /* mt34BuscarVideoAuto: a versão que vale está em 999999-rc355-graficos-perfil-semana-videos */
 
   // ficha sem vídeo: busca automática discreta; achou → reabre a ficha com o player
   if(typeof mtGancho === 'function') mtGancho('openExerciseSheet', { depois(name, idKey){
@@ -40495,6 +40338,20 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       }catch(e){ if(tipo) registraEnvio(tipo, false, e); return false; }
     });
   }
+  // 2027.2.7: cada fim de descanso tem etiqueta própria, e os antigos ficavam na barra (um treino deixava mais de dez iguais).
+  // Agora só existe um: o anterior sai quando chega outro, quando começa novo descanso ou quando o aluno volta ao app.
+  async function fechaFinais(){
+    if(!('serviceWorker' in navigator)) return false;
+    return enfileira(async ()=>{
+      try{
+        for(const reg of await navigator.serviceWorker.getRegistrations()){
+          if(typeof reg.getNotifications !== 'function') continue;
+          (await reg.getNotifications()).forEach(n=>{ if(String(n.tag || '').startsWith('mt-descanso-fim-')) try{ n.close(); }catch(e){} });
+        }
+        return true;
+      }catch(e){ return false; }
+    });
+  }
   async function payloadComAcoes(monta){
     let max = 0;
     try{ const reg = await registroSW(); max = +reg.maxActions || 0; }catch(e){}
@@ -40602,6 +40459,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     if(d.vibrarReserva) vibraReserva();
     if(d.notificar){
       const renotify = triggerPossivelFim !== fimEm;
+      if(renotify) fechaFinais();
       enviaFinal({ fimEm:fimEm, nome:nome, proximaSerie:serie }, { renotify:renotify }).then(ok=>{
         if(ok){
           ls('mt351_descanso_avisado', String(fimEm));
@@ -40740,6 +40598,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   // ---------- ganchos no cronômetro existente ----------
   if(typeof mtGancho === 'function'){
     mtGancho('startRestTimer', { depois(){
+      fechaFinais();
       sincronizaCronometro('inicio', true);
       agendaTrigger('inicio-escondido');
     }});
@@ -40773,6 +40632,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       agendaTrigger('minimizou');
     }else{
       cancelaTrigger(triggerFim);
+      fechaFinais();
       avisarPendente();
       consomeIntencao();
       if(rodando()) sincronizaCronometro('voltou', true);
