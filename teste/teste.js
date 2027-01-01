@@ -38,7 +38,6 @@
     b.setAttribute('style', 'position:fixed;z-index:2147483000;left:0;top:42%;transform:rotate(180deg);writing-mode:vertical-rl;padding:8px 2px;border-radius:8px 0 0 8px;background:#f3a22c;color:#1d1303;font:700 9px/1.2 system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;opacity:.9');
     document.body.appendChild(b);
     var g = document.getElementById('google-btn'); if(!g) return;
-    var n = document.createElement('p'); n.setAttribute('role', 'note'); n.setAttribute('style', 'margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1.5px solid #f3a22c;font-size:14px;line-height:1.45');
-    n.textContent = 'Versão de teste. Crie uma conta separada: o que você faz aqui é salvo no mesmo servidor do app publicado.'; g.parentNode.insertBefore(n, g);
+var n = document.createElement('p'); n.setAttribute('role', 'note'); n.setAttribute('style', 'margin:0 0 12px;text-align:center;font-size:13.5px;line-height:1.4'); n.textContent = 'Versão de teste: use uma conta separada.'; g.parentNode.insertBefore(n, g);
   });
 })();

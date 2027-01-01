@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.0-dev.2 — app-plus.js
+// MetaTreino 2027.2.0-dev.3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.0-dev.2' };
+const MTP = { versao: '2027.2.0-dev.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -26584,16 +26584,17 @@ function _mtFormasDasEtapas(mod, vis){
 }
 const MT_MONTA_PASSO = 2050, MT_MONTA_FINAL = 2600, MT_MONTA_LIMITE = 25000;
 // a parte visual, sozinha: usada pela montagem do plano e pela confirmação no Meta Assistente (RC 36.22)
-function mtMetamorfose(mod, vis, aoFim){
+function mtMetamorfose(mod, vis, aoFim, rot){
+  rot = rot || {};
   document.querySelectorAll('#mt-monta-ov').forEach(e=>e.remove());
   const ov = document.createElement('div'); ov.id = 'mt-monta-ov'; ov.className = 'mf mf-' + mod; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'polite');
   const formas = _mtFormasDasEtapas(mod, vis).map((k, i)=>(vis[i] && vis[i].forma) || k);
   ov.innerHTML = `<i class="mf-vale"></i><div class="mf-box">
-    <div class="mf-cab"><span class="mf-marca">METATREINO</span><span class="mf-tag">${mod === 'run' ? 'Plano de corrida' : 'Plano de musculação'}</span></div>
+    <div class="mf-cab"><span class="mf-marca">METATREINO</span><span class="mf-tag">${mtEsc(rot.tag || (mod === 'run' ? 'Plano de corrida' : 'Plano de musculação'))}</span></div>
     <div class="mf-palco"><div class="mf-halo"></div><svg viewBox="-8 -8 116 116" class="mf-svg" aria-hidden="true"><defs><linearGradient id="mf-metal" gradientUnits="userSpaceOnUse" x1="18" y1="6" x2="80" y2="98"><stop class="mf-m1" offset="0"/><stop class="mf-m2" offset=".34"/><stop class="mf-m3" offset=".78"/><stop class="mf-m4" offset="1"/></linearGradient><linearGradient id="mf-brilho" gradientUnits="userSpaceOnUse" x1="14" y1="4" x2="70" y2="84"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".55" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><circle class="mf-orbita" cx="50" cy="50" r="56"/><g class="mf-corpo"><path class="mf-forma" d=""/><path class="mf-luz" d=""/><g class="mf-det"></g></g></svg></div>
     <div class="mf-txt"><div class="mf-fase"></div><div class="mf-real"></div></div>
     <div class="mf-pontos">${vis.map(()=>'<i></i>').join('')}</div>
-    <div class="mf-fim"><div class="mf-fim-nome">METATREINO</div><div class="mf-fim-t">${mod === 'run' ? 'Seu plano de corrida está pronto' : 'Sua ficha está pronta'}</div><div class="mf-fim-r">${mtEsc(_mtResumoPlano(mod))}</div></div>
+    <div class="mf-fim"><div class="mf-fim-nome">METATREINO</div><div class="mf-fim-t">${mtEsc(rot.fim || (mod === 'run' ? 'Seu plano de corrida está pronto' : 'Sua ficha está pronta'))}</div><div class="mf-fim-r">${mtEsc(rot.resumo || _mtResumoPlano(mod))}</div></div>
   </div>`;
   document.body.appendChild(ov); requestAnimationFrame(()=>ov.classList.add('on'));
   const corpo = [...ov.querySelectorAll('.mf-forma,.mf-luz')];   // RC 36.23: o corpo e o fio de luz se deformam juntos
@@ -61759,15 +61760,18 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   function etapas(p){
     const forca = p.tipo === 'ficha' || (p.tipo === 'plano_semanal' && tem(p.musculacao)) || (p.tipo === 'plano_dupla' && p.modo === 'mesmo_treino'), corre = p.tipo === 'plano_semanal' && (tem(p.corrida) || tem(p.caminhada)), anda = !!((((state.modules || {}).run || {}).setup || {}).caminhar);
     const L = forca ? plano('lift') : null, R = corre ? plano('run') : null, E = []; if(!L && !R) return null;
+    const q = (n, s, p) => `<b>${n} ${n === 1 ? s : p}</b>`, nR = R ? (R.workouts || []).length : 0, corr = anda ? ['caminhada', 'caminhadas'] : ['corrida', 'corridas'];
     if(L){
-      const W = L.workouts || [], ex = W.reduce((s, w) => s + (w.exercises || []).length, 0), se = W.reduce((s, w) => s + (w.exercises || []).reduce((t, e) => t + (+e.sets || 0), 0), 0);
-      if(ex) E.push({ forma:'halter', fase:'Colocando os exercícios na ficha', txt:`<b>${ex} exercícios</b> em ${W.length} ${W.length === 1 ? 'treino' : 'treinos'}` });
-      if(dias(L)) E.push({ forma:'ficha', fase:'Organizando a semana', txt:`Musculação: <b>${dias(L)}</b>` });
+      const W = L.workouts || [], ex = W.reduce((s, w) => s + (w.exercises || []).length, 0);
+      if(ex) E.push({ forma:'halter', fase:'Musculação', txt: `${q(W.length, 'treino', 'treinos')} com ${ex} exercícios` });
+      if(!R && dias(L)) E.push({ forma:'ficha', fase:'Seus dias', txt:`<b>${dias(L)}</b>` });
     }
-    if(R){ const n = (R.workouts || []).length;
-      if(n) E.push({ forma:'tenis', fase: anda ? 'Montando as caminhadas' : 'Montando as corridas', txt:`<b>${n} ${anda ? (n === 1 ? 'caminhada' : 'caminhadas') : n === 1 ? 'corrida' : 'corridas'}</b> por semana` });
-      }
-    E.push({ emo:'✅', forma:'m', fase:'Plano salvo', txt:'Dá para desfazer quando quiser' });
+    if(nR) E.push({ forma:'tenis', fase: anda ? 'Caminhada' : 'Corrida', txt:`${q(nR, corr[0], corr[1])} por semana` });
+    if(R && !L && dias(R)) E.push({ forma:'ficha', fase:'Seus dias', txt:`<b>${dias(R)}</b>` });
+    // dois planos: uma animação só, com a semana inteira no meio
+    if(L && R) E.push({ forma:'ficha', fase:'Sua semana', txt:`<b>${dias({ workouts:(L.workouts || []).concat(R.workouts || []) })}</b>` });
+    E.push({ emo:'✅', forma:'m', fase:'Tudo salvo', txt:'Dá para desfazer quando quiser' });
+    if(L && R) return { mod:'lift', E, rot:{ tag:'Sua semana de treinos', fim:'Sua semana está pronta', resumo:`${(L.workouts || []).length} de musculação · ${nR} de ${corr[0]}` } };
     return { mod: L ? 'lift' : 'run', E };
   }
   window.mt3622Etapas = etapas;
@@ -61777,7 +61781,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
       if(typeof window.mtMetamorfose !== 'function' || !p || document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return false;
       const x = etapas(p); if(!x) return false;
       let feito = false, ov = null; const fim = () => { if(feito) return; feito = true; if(ov){ ov.classList.add('mf-sai'); ov.style.pointerEvents = 'none'; setTimeout(() => ov.remove(), 520); } if(depois) depois(); };
-      ov = window.mtMetamorfose(x.mod, x.E, fim); ov.classList.add('mf-toque'); ov.addEventListener('click', fim); setTimeout(fim, 20000); return true;
+      ov = window.mtMetamorfose(x.mod, x.E, fim, x.rot); ov.classList.add('mf-toque'); ov.addEventListener('click', fim); setTimeout(fim, 20000); return true;
     }catch(e){ console.log('metamorfose do assistente:', e); return false; }
   };
 })();
@@ -66866,4 +66870,41 @@ html #scr-home#scr-home #home-goal#home-goal .mt366-clima{display:inline-flex;al
     return p;
   };
   const s = document.createElement('style'); s.textContent = '#session-detail-slot.tr-salvo>#trc{display:none!important}'; document.head.appendChild(s);
+})();
+// =====================================================================
+// 2027.2 — LOGIN enxuto: Google primeiro; e-mail e senha abrem no toque (e já vêm abertos para quem usa esse caminho neste aparelho).
+// Também acerta a cor da barra do celular nas telas de fundo liso (conversa e Configurações).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined') return;
+  const $i = id => document.getElementById(id), USA = 'mt_login_email';
+  const f = $i('auth-form'), b = $i('auth-abre');
+  function abre(foco){ if(!f || !f.hidden) return; f.hidden = false; if(b){ b.hidden = true; b.setAttribute('aria-expanded', 'true'); } if(foco){ const e = $i('auth-email'); if(e) e.focus({ preventScroll:true }); f.scrollIntoView({ block:'nearest' }); } }
+  window.mtLoginEmail = () => abre(true);
+  try{ if(localStorage.getItem(USA) === '1') abre(false); }catch(e){}
+  if(typeof mtGancho === 'function'){
+    mtGancho('doEmailAuth', { antes(){ try{ localStorage.setItem(USA, '1'); }catch(e){} } });
+    ['toggleAuthMode', 'doResetPassword'].forEach(n => mtGancho(n, { antes(){ abre(false); } }));
+  }
+  const a = $i('auth-conhecer'), n = $i('auth-links'); if(a && n){ a.className = ''; a.removeAttribute('style'); a.textContent = 'Conhecer o app'; n.insertBefore(a, n.lastElementChild); }
+
+  // ---------- barra do celular ----------
+  const meta = document.querySelector('meta[name="theme-color"]'), R = document.documentElement;
+  function barra(){
+    if(!meta || R.hasAttribute('data-foco')) return; const t = (typeof THEMES !== 'undefined' && THEMES[R.getAttribute('data-theme')]) || null; if(!t) return;
+    const mb = $i('modal-back'), p = $i('scr-profile'), liso = (mb && mb.classList.contains('on') && mb.classList.contains('mt367-tela-chat')) || (p && p.classList.contains('active') && p.dataset.vista === 'cfg');
+    const cor = liso ? getComputedStyle(R).getPropertyValue(mb && mb.classList.contains('mt367-tela-chat') && mb.classList.contains('on') ? '--bg-2' : '--bg').trim() : t.bar; if(cor && meta.content !== cor) meta.content = cor;
+  }
+  const ob = new MutationObserver(barra); [['modal-back', ['class']], ['scr-profile', ['class', 'data-vista']]].forEach(([id, at]) => { const e = $i(id); if(e) ob.observe(e, { attributes:true, attributeFilter:at }); });
+
+  const s = document.createElement('style'); s.id = 'rc3700-login'; s.textContent = `
+#scr-auth #google-btn{min-height:54px}#scr-auth #auth-abre{min-height:50px;margin-top:10px}#scr-auth [hidden]{display:none!important}
+#scr-auth #auth-err:not(:empty){margin-top:12px}#scr-auth #auth-form{margin-top:14px}
+#scr-auth p.auth-teste{display:block;margin:16px 0 0;padding:0!important;border:0;background:none;text-align:center;font-size:14px;line-height:1.45;color:var(--text-dim)}#scr-auth p.auth-teste b{color:var(--text)}#scr-auth p.auth-teste a{color:var(--accent-2);font-weight:650;white-space:nowrap}
+html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,53dvh)}html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .auth-hero{margin-bottom:clamp(140px,calc(53dvh - 218px),300px)}
+#scr-auth:has(#auth-form:not([hidden])) #google-btn{background:var(--surface-2)!important;border:1px solid var(--border)!important;color:var(--text)!important;box-shadow:none!important}#scr-auth #auth-conhecer{margin:0;min-height:44px;font-size:14px;gap:0}
+.auth-pe{margin-top:18px;text-align:center}.auth-pe nav{display:flex;flex-wrap:wrap;justify-content:center;column-gap:18px}.auth-pe nav :is(a,button){display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.auth-pe>p{max-width:36em;margin:4px auto 0;font-size:12.5px;line-height:1.45;color:var(--text-dim)}#auth-contact{margin:8px 0 12px}
+.sd-ico{display:inline-grid;place-items:center}`;
+  document.head.appendChild(s);
 })();
