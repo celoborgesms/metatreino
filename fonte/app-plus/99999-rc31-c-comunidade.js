@@ -67,9 +67,20 @@
   }
 
   // ---------- expiração: feed/perfil nunca mostram vencida; limpeza oportunista ----------
+  // "leitores" é escrito por quem publica: sem isto, um estranho poderia se colocar no feed de qualquer pessoa.
+  // Sem conseguir ler a lista (ou com ela no limite de 500), mostra como veio.
+  async function soc31SoDeQuemSigo(posts){
+    try{
+      const uid = socUid(); if(!MTC.perfil || !posts.some(p=>p.autor !== uid)) return posts;
+      let sigo = (await socListas()).seguindo || [];
+      if(posts.some(p=>p.autor !== uid && !sigo.some(x=>x.alvo === p.autor))) sigo = (await socListas(true)).seguindo || [];   // segui agora em outro aparelho
+      if(sigo.length >= 500) return posts;
+      const S = new Set(sigo.map(x=>x.alvo)); return posts.filter(p=>p.autor === uid || S.has(p.autor));
+    }catch(e){ return posts; }
+  }
   socFeed = async function(cursor){
     const out = await _feed0(cursor);
-    const vivos = MT31.filtrarVivos(out);
+    const vivos = await soc31SoDeQuemSigo(MT31.filtrarVivos(out));
     vivos.cursor = out.cursor; vivos.ultimo = out.ultimo;
     soc31ColetaPosts(out.filter(p=>MT31.postApagavel(p))).catch(()=>{});
     return vivos;

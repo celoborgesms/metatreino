@@ -127,8 +127,8 @@ function pfEstrutura(){
 }
 // linhas novas das Configurações (opções que existiam escondidas em outros lugares)
 function mtModoCarta69(){
-  try{ const v = localStorage.getItem('mt_cartas_mov'); if(['sempre','parada'].includes(v)) return v; }catch(e){}
-  return 'primeira';
+  try{ const v = localStorage.getItem('mt_cartas_mov'); if(v === 'parada') return v; }catch(e){}
+  return 'viva';   // 2027.3: saiu a abertura com pontos; quem tinha escolhido "sempre" ou "primeira vez" fica com a carta em movimento
 }
 function mtAnimaCarta69(){
   return mtMovimentoOk() && !document.documentElement.hasAttribute('data-foco') && mtModoCarta69() !== 'parada';
@@ -138,18 +138,12 @@ function cartaAtual74(b){
   return !!(b && b.isConnected && m && m.classList.contains('on') &&
     document.querySelector('#modal-inner .ct-vira') === b && mtAnimaCarta69());
 }
-function escalaCarta74(w,h,d){
-  return Math.min(2, d || 1, Math.sqrt(1500000 / Math.max(1,w*h)));
-}
-function mtAbertura69(vista,setas){
-  return vista !== '*' && (!vista || (!setas && mtModoCarta69() === 'sempre'));
-}
 function cfgLinhasNovas(){
   const L = $('cfg-l-aparencia');
   if(L && !$('cfg-cartas69')){
     L.insertAdjacentHTML('beforeend', `<label id="cfg-cartas69"><b>Animação das cartas</b>
-      <select aria-label="Animação das cartas"><option value="primeira">Primeira vez por carta</option><option value="sempre">Sempre ao abrir</option><option value="parada">Sem animações</option></select>
-      <small>Você pode rever a abertura na carta conquistada. O tema Foco e a opção de reduzir movimento do aparelho desativam os efeitos.</small></label>`);
+      <select aria-label="Animação das cartas"><option value="viva">Em movimento</option><option value="parada">Paradas</option></select>
+      <small>O tema Foco e a opção de reduzir movimento do aparelho desativam os efeitos.</small></label>`);
     const sel = L.querySelector('#cfg-cartas69 select');
     sel.value = mtModoCarta69();
     sel.onchange = () => { try{ localStorage.setItem('mt_cartas_mov',sel.value); }catch(e){ sel.value = mtModoCarta69(); toast('Não foi possível salvar neste aparelho.'); } };

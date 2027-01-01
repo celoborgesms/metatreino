@@ -46,11 +46,11 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   function contexto(){
     const back = $id('modal-back');
     const perfil = $id('scr-profile');
-    const cfg = $id('cfg-vista');
+    const cfg = $id('cfg-vista'), pg = $id('scr-perf');   // 2027.3: assunto aberto em Progresso
     return {
       modal: !!((back && back.classList.contains('on')) || $id('mt358-sheet') || $id('mt-perg')),
       subvista: !!((perfil && perfil.dataset.vista && perfil.dataset.vista !== 'pf') ||
-        (cfg && cfg.dataset.sec)),
+        (cfg && cfg.dataset.sec) || (pg && pg.classList.contains('active') && pg.dataset.vista && pg.dataset.vista !== 'ini')),
       aba: abaAtual()
     };
   }

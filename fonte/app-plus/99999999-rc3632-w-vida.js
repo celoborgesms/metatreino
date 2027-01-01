@@ -121,7 +121,7 @@ ${depois}gl_FragColor=vec4(c,1.);}`;
   const det0 = window.openTrophyDetail;
   window.openTrophyDetail = function(id){ const r = det0.apply(this, arguments); try{ const alvo = document.querySelector('#modal-inner .ct-vira');
     if(V[id] && alvo) setTimeout(() => {
-      if(cartaAtual74(alvo) && !(window.mt63 && mt63.agora())) liga(id);
+      if(cartaAtual74(alvo)) liga(id);
     }, 60); else para(); }catch(e){} return r; };
   mtGancho('closeModal', { depois(){ setTimeout(() => { const m = document.getElementById('modal-back'); if(!m || !m.classList.contains('on')) para(); }, 80); } });
 
