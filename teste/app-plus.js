@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.3-dev.1 — app-plus.js
+// MetaTreino 2027.2.4-dev.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.3-dev.1' };
+const MTP = { versao: '2027.2.4-dev.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -56936,8 +56936,8 @@ const MTPlan = (function(){
       const lista=r[negar?'nao':'sim'];
       if(!lista.includes(d)) lista.push(d);
     }
-    for(const x of t.matchAll(/\b(\d+|um|uma|duas|dois|tres|quatro|cinco|seis|sete)\s*(?:dias?|vezes|x|treinos?)\b/g)){
-      const antes=t.slice(0,x.index), depois=t.slice(x.index+x[0].length);
+    const tq=t.replace(/\b(?:um|uma) treinos?\b/g,'treino'); for(const x of tq.matchAll(/\b(\d+|um|uma|duas|dois|tres|quatro|cinco|seis|sete)\s*(?:dias?|vezes|x|treinos?)\b/g)){
+      const antes=tq.slice(0,x.index), depois=tq.slice(x.index+x[0].length);
       const mods=antes.match(/\b(musculacao|academia|ficha|corridas?|correr|caminhada|caminhar|bike|ciclismo)\b/g)||[];
       const tipo=(/^\s*(?:de |para )?(musculacao|corrida|caminhada|bike)\b/.exec(depois)||[])[1] || mods.pop();
       const obj=!tipo?geral:/^corr/.test(tipo)||(/^caminha/.test(tipo)&&soCaminhar(t))?regras.corrida:/^(musculacao|academia|ficha)$/.test(tipo)?regras.musculacao:null;
@@ -58828,7 +58828,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     if(m.papel === 'aluno') return `<div class="mt367-b aluno"><p>${esc(m.texto)}</p></div>`;
     // RC 36.12: aviso do Meta Assistente LOCAL (sem IA): falta permissão para o que foi pedido
     if(m.papel === 'local') return `<div class="mt367-b local" role="note"><small class="mt367-b-aviso">No seu aparelho</small>
-      <p>${esc((m.propostas || []).length && m.propostas.every(p => p.aplicada && window.mt369Aplicada && window.mt369Aplicada(p.aplicada)) ? 'Pronto. Seu plano mudou.' : m.texto)}</p>${(m.propostas || []).map((p, j) => propHtml(p, i, j)).join('')}${m.conectar ? `<div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt36Central('voce',null,true)">Ver minhas recomendações</button><button type="button" class="btn btn-ghost" onclick="closeModal();goTab('profile');cfgIr('ia')">Conectar uma IA</button></div>` : ''}${m.pendente ? `<div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt3612Permitir(${i}, true)">Ligar e enviar</button>
+      <p>${esc((m.propostas || []).length && m.propostas.every(p => p.aplicada && window.mt369Aplicada && window.mt369Aplicada(p.aplicada)) ? 'Pronto. Seu plano mudou.' : m.texto)}</p>${(m.propostas || []).map((p, j) => propHtml(p, i, j)).join('')}${m.acoes && window.mtRespBotoes ? window.mtRespBotoes(m.acoes) : ''}${m.conectar ? `<div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt36Central('voce',null,true)">Ver minhas recomendações</button><button type="button" class="btn btn-ghost" onclick="closeModal();goTab('profile');cfgIr('ia')">Conectar uma IA</button></div>` : ''}${m.pendente ? `<div class="mt367-prop-b"><button type="button" class="btn btn-primary" onclick="mt3612Permitir(${i}, true)">Ligar e enviar</button>
       <button type="button" class="btn btn-ghost" onclick="mt3612Permitir(${i}, false)">Enviar sem ligar</button></div>` : ''}</div>`;
     if(m.erro) return `<div class="mt367-b erro" role="alert"><p>${esc(m.texto)}</p>${m.acao === 'config' ? `<button type="button" class="mt367-link" onclick="closeModal();goTab('profile');cfgIr('ia')">Abrir Inteligência Artificial</button>` : `<button type="button" class="mt367-link" onclick="mt367Reenviar(${i})">Tentar de novo</button>`}</div>`;
     const props = (m.propostas || []).map((p, j) => propHtml(p, i, j)).join('');
@@ -59084,10 +59084,12 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     const falas = c.msgs.filter(m => m.papel === 'aluno').map(m => m.texto), r = { papel:'local', em: Date.now() };
     let q = null; const pediu = P && P.pedePlano(texto, falas.slice(0, -1));
     if(pediu) try{ q = P.propostaLocal(falas.slice(-4)); }catch(e){ console.log('pedido local:', e); }
+    const rl = !q && window.mtRespostaLocal ? window.mtRespostaLocal(texto) : null; if(rl && rl.q) q = rl.q;
     const an = q ? window.mt369Analisar(q) : null;
     if(an && an.igual) r.texto = /parad|pausa|sem treinar/.test(P.norm(texto)) ? 'Seus dias continuam valendo. Quando os registros mostram a pausa, o app reduz as cargas e o volume na volta; não precisa repor o que ficou para trás.' : 'Seu plano já está assim. Nada para mudar.';
-    else if(an && an.ok){ r.texto = 'Ficaria assim. Só muda se você confirmar.' + (an.folga ? '\n\n' + an.folga : ''); r.propostas = [q]; if(!P.conferirAgenda(q, P.pedidoAtual(falas), false)) q.aviso = 'Confira os dias: eles podem não ser exatamente os que você pediu.'; }
+    else if(an && an.ok){ r.texto = (rl && rl.texto || 'Ficaria assim. Só muda se você confirmar.') + (an.folga ? '\n\n' + an.folga : ''); r.propostas = [q]; if(!(rl && rl.q) && !P.conferirAgenda(q, P.pedidoAtual(falas), false)) q.aviso = 'Confira os dias: eles podem não ser exatamente os que você pediu.'; }
     else if(an && an.porque) r.texto = an.porque;
+    else if(rl && rl.texto){ r.texto = rl.texto; if(rl.acoes) r.acoes = rl.acoes; }
     else if(P && P.soRegistro(texto)) r.texto = 'O ciclismo não tem plano no MetaTreino. Registre quando pedalar: conta na recuperação e no histórico.';
     else if(pediu) r.texto = 'Não consegui montar com essas informações e nada mudou. Diga a modalidade e os dias, por exemplo: musculação segunda, quarta e sexta.';
     else { r.texto = 'Aqui no aparelho eu monto e reorganizo treinos: dias, tempo, equipamento, corrida, caminhada e volta de pausa. Para perguntas livres, é preciso conectar uma IA.'; r.conectar = true; }
@@ -66797,7 +66799,7 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     const min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = dica(v), feitos = prog.length - faz.length;
     const cab = !faz.length ? (prog.some(x => x.st === 'feito' || x.st === 'antes') ? 'Tudo feito por hoje' : 'Hoje você vai descansar') : feitos && prog.length > 1 ? 'Falta ' + (v.k === 'run' ? (caminha() ? 'a caminhada' : 'a corrida') : 'a ' + nomeMod('lift').toLowerCase()) : prog.length > 1 ? 'Dois treinos hoje' : 'Treino de hoje';
     const nRun = caminha() ? 'caminhada' : 'corrida';
-    const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' ? 'Continuar treino' : 'Começar ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino')}</button>`
+    const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Começar ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino')}</button>`
       : `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('run','${v.w.k || v.w.dayIdx}')">Ver ${nRun} de hoje</button><button type="button" class="btn btn-ghost btn-block hj-reg" onclick="mtHojeRegistra('${v.w.dayIdx}')">Já fiz, registrar</button>`;
     return `<section class="hj" aria-label="Treinos de hoje"><header><h2>${esc(cab)}</h2>${faz.length && min ? `<span>${esc(fmtDur(min, true))}</span>` : ''}</header>
       <div class="hj-ls">${L.map((x, i) => linha(x, i, prog.length)).join('')}</div>
@@ -66885,10 +66887,10 @@ html #scr-home#scr-home #home-goal#home-goal .mt366-clima{display:inline-flex;al
     const h0 = new Date().setHours(0, 0, 0, 0), u = ((state.progress || {})[id] || []).filter(p => p.sets && p.sets.length && p.date < h0).pop(), us = u ? u.sets.filter(s => +s.reps > 0) : [];
     let max = Infinity; try{ const e = estadoTreino(); if(e.tipo === 'retomada' && us.length && !ehCali(id) && !tempo){ const c = cargaRetomada(id, e); if(c && c.sugerido > 0) max = c.sugerido; } }catch(e){}
     curLog.entry.sets = Array.from({ length:n }, (_, i) => { const s = us[i] || us[us.length - 1]; return { peso: s ? Math.min(+s.peso || 0, max) : 0, reps: s ? +s.reps : alvo, __pre:true }; });
-    curLog.feitas = curLog.entry.sets.map(() => false); curLog.daUltima = !!us.length; renderSetLogModal();
+    curLog.feitas = curLog.entry.sets.map(() => false); curLog.daUltima = !!us.length; curLog.reduz = us.some(s => +s.peso > max); renderSetLogModal();
   }
   mtGancho('openSetLog', { depois(){ try{ preenche(); }catch(e){ console.log('séries preenchidas:', e); } } });
-  mtGancho('renderSetLogModal', { depois(){ try{ const n = $i('sl-copia'); if(n && curLog && curLog.daUltima === false && n.tagName === 'P') n.textContent = 'Séries do seu plano. Ponha a carga e confirme cada uma (✓). Série não confirmada não é salva.'; else if(n && curLog && curLog.daUltima && n.tagName === 'P') n.textContent = 'Preenchido com a última vez. Ajuste o que mudar e confirme cada série (✓). Série não confirmada não é salva.'; }catch(e){} } });
+  mtGancho('renderSetLogModal', { depois(){ try{ const n = $i('sl-copia'); if(n && curLog && curLog.daUltima === false && n.tagName === 'P') n.textContent = 'Séries do seu plano. Ponha a carga e confirme cada uma (✓). Série não confirmada não é salva.'; else if(n && curLog && curLog.daUltima && n.tagName === 'P') n.textContent = (curLog.reduz ? 'Preenchido com a última vez, já com a carga menor da retomada. ' : 'Preenchido com a última vez. ') + 'Ajuste o que mudar e confirme cada série (✓). Série não confirmada não é salva.'; }catch(e){} } });
 
   // ---------- esforço obrigatório só quando a pergunta está na tela ----------
   const falta = () => { const b = $i('rpe-bars'); if(!b || window.__rpe) return false; b.scrollIntoView({ block:'center' }); toast('Toque num número de 1 a 10 para dizer como foi o esforço.'); try{ b.querySelector('button').focus({ preventScroll:true }); }catch(e){} return true; };
@@ -66995,4 +66997,170 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
 #pf-mod.cfg-trocado,.cfg-so-lift{display:none!important}
 #cfg-seg{margin:12px}#cfg-seg .seg{min-height:44px;flex:1}`;
   document.head.appendChild(st);
+})();
+// =====================================================================
+// 2027.2.4 — CORREÇÕES DO PENTE FINO (01/01/2027)
+// 1. O mesmo exercício com dois nomes no mesmo treino ("Flexão Diamante" e "Flexão Fechada (diamante)"): a regra existia, mas uma
+//    camada posterior (rodízio da semana) trazia o repetido de volta. Agora é a última conferência, para qualquer caminho.
+// 2. Exercício com o peso do corpo não recebe prescrição de carga máxima (4-6, 6-8): sem peso para somar, a faixa é 8-12.
+// 3. Corrida abria no dia errado quando o último treino aberto era de musculação.
+// 4. Plano de corrida que ainda não começou não diz "Ficou treino para trás".
+// 5. Exercício improvisado (garrafa, mochila, toalha) diz "Objetos de casa", não "Peso do corpo".
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof mtGancho !== 'function') return;
+  const $i = id => document.getElementById(id);
+  const item = nome => { for(const c of EX_BANK) for(const x of c.items) if(x.name === nome) return x; return null; };
+
+  // ---------- 1 e 2 ----------
+  function semRepetir(w, setup){
+    const L = w.exercises || [], fixos = new Set(L.filter(e => e && e.troca).map(e => e.id)), c = {};
+    const rep = L.some(e => treinoChaves(e.name).some(k => k.igual && (c[k.k] = (c[k.k] || 0) + 1) > k.max)); if(!rep) return null;
+    const n = treinoSemRepeticao(L, setup || {}, fixos), ids = x => x.map(e => e.id).join(); if(ids(n) === ids(L)) return null;
+    w.exercises = n; return { sai: L.filter(e => !n.some(x => x.id === e.id)).map(e => e.name), entra: n.filter(e => !L.some(x => x.id === e.id)).map(e => e.name) };
+  }
+  function faixaDoCorpo(w){
+    (w.exercises || []).forEach(e => { if(e.unit === 'tempo' || e.cali) return; const x = item(e.name); if(!x || !(x.equip || []).includes('casa') || /barra fixa|chin-?up|mergulho/i.test(x.name)) return;
+      const hi = +String(e.reps).split('-').pop().replace(/\D.*/, ''); if(!hi || hi > 8) return; if(x.improv){ e.reps = '10-15'; e.rest = '60-75s'; } else { e.reps = '8-12'; e.rest = '90s'; } });
+  }
+  const gera = window.generatePlan;
+  if(typeof gera === 'function') window.generatePlan = function(m, setup){
+    const p = gera.apply(this, arguments);
+    try{ if(m === 'lift' && p && setup && setup.modalidade !== 'calistenia') (p.workouts || []).forEach(w => { if(!w || w.cali) return; semRepetir(w, setup); faixaDoCorpo(w); }); }catch(e){ console.log('conferência do treino:', e); }
+    return p;
+  };
+  // plano já salvo: troca só o repetido, nunca num treino com série registrada hoje nem na ficha montada pela pessoa
+  function confere(){
+    try{
+      const L = (state.modules || {}).lift; if(!L || !L.plan || !L.setup || L.setup.modalidade === 'calistenia' || (typeof mtFichaAtiva === 'function' && mtFichaAtiva())) return;
+      const hj = new Date().setHours(0, 0, 0, 0), T = [];
+      (L.plan.workouts || []).forEach(w => { if(!w || w.cali || (w.exercises || []).some(e => ((state.progress || {})[e.id] || []).some(r => r && new Date(r.date).setHours(0, 0, 0, 0) === hj))) return; const r = semRepetir(w, L.setup); if(r) T.push(r); });
+      if(!T.length) return; setTimeout(() => { try{ saveData(); toast(T[0].entra.length ? T[0].sai[0] + ' repetia outro exercício do treino. No lugar entrou ' + T[0].entra[0] + '.' : T[0].sai[0] + ' era repetido no treino e saiu.'); }catch(e){} }, 0);
+    }catch(e){ console.log('treino repetido:', e); }
+  }
+  ['renderHome', 'renderSessions'].forEach(f => mtGancho(f, { antes: confere }));
+
+  // ---------- 3 ----------
+  const sel = window.currentSelectedWorkout;
+  if(typeof sel === 'function') window.currentSelectedWorkout = function(m){
+    try{ const s = state.ui && state.ui.selectedSession; if(s != null && m && m.plan && !(m.plan.workouts || []).some(w => String(w.k) === String(s) || String(w.dayIdx) === String(s))) state.ui.selectedSession = null; }catch(e){}
+    return sel.apply(this, arguments);
+  };
+
+  // ---------- 4 ----------
+  const rj = window.rjSemana;
+  if(typeof rj === 'function') window.rjSemana = function(){
+    const r = rj.apply(this, arguments);
+    try{ const ini = new Date(planStartTs(state.modules.run)).setHours(0, 0, 0, 0), h = new Date(), seg = new Date(h.getFullYear(), h.getMonth(), h.getDate() - ((h.getDay() || 7) - 1)).getTime(); if(r && ini > seg && ini >= new Date().setHours(0, 0, 0, 0)) r.perdidos = 0; }catch(e){}
+    return r;
+  };
+  const nomePlano = () => { try{
+    if(state.active !== 'run' || !((state.modules.run || {}).history || []).some(h => (h.activity || 'corrida') === 'corrida')) return;
+    const r = $i('scr-sessions'), W = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); let n; while((n = W.nextNode())) if(/^\s*Seu primeiro treino é/.test(n.textContent)){ n.textContent = n.textContent.replace('Seu primeiro treino é', 'Este plano começa'); break; }
+  }catch(e){} };
+  mtGancho('renderSessions', { depois(){ nomePlano(); setTimeout(nomePlano, 0); } });
+
+  // ---------- 5 ----------
+  mtGancho('openExerciseSheet', { depois(nome){ try{
+    const x = item(nome); if(!x || !x.improv) return;
+    [...document.querySelectorAll('#modal-inner span,#modal-inner .chip')].filter(e => !e.children.length && e.textContent.trim() === 'Peso do corpo').slice(0, 1).forEach(e => { e.textContent = 'Objetos de casa'; });
+  }catch(e){} } });
+
+  // ---------- desafio do mês: em tela estreita a medalha cobria o título ----------
+  const s = document.createElement('style'); s.id = 'rc3700-e'; s.textContent = `@media (max-width:420px){#scr-challenges .ev-hero .ev-kicker,#scr-challenges .ev-hero .ev-title{padding-right:112px}#scr-challenges .ev-hero .ev-title{overflow-wrap:anywhere}}`;
+  document.head.appendChild(s);
+})();
+// =====================================================================
+// 2027.2.4 — ASSISTENTE SEM IA: responde o que o próprio app sabe.
+// Antes, 45 de 60 pedidos comuns caíam em "é preciso conectar uma IA", até "qual meu treino de hoje?".
+// Aqui não há texto inventado: as respostas saem do plano, do histórico e da recuperação já calculada.
+// Devolve { q } (proposta, com a mesma prévia e confirmação de sempre), { texto, acoes } ou null (segue para o aviso da IA).
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof MTPlan === 'undefined') return;
+  const P = MTPlan, N = P.norm, DS = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'], MK = ['lift', 'run'];
+  const NUM = { um:1, uma:1, dois:2, duas:2, tres:3, quatro:4, cinco:5, seis:6, sete:7 };
+  const mod = k => (state.modules || {})[k] || null, tem = k => !!(mod(k) && mod(k).plan), W = k => tem(k) ? mod(k).plan.workouts : [], dias = k => W(k).map(w => +w.dayIdx).sort((a, b) => a - b), nomes = l => l.map(d => DS[d]);
+  const d0 = t => new Date(t == null ? Date.now() : t).setHours(0, 0, 0, 0), di = t => new Date(t).getDay() || 7, pl = (n, a, b) => n + ' ' + (n === 1 ? a : b), br = n => String(Math.round(n * 10) / 10).replace('.', ',');
+  const lista = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || '';
+  const A = { treinos:['Abrir Treinos', () => { closeModal(); goTab('sessions'); }], progresso:['Ver progresso', () => { closeModal(); goTab('perf'); }], historico:['Ver histórico', () => { closeModal(); goTab('history'); }], dor:['Registrar a dor', () => openModal('pain')], recuperacao:['Ver recuperação', () => { closeModal(); goTab('home'); setTimeout(() => { const b = [...document.querySelectorAll('#home-pront button')].find(x => /Detalhes/.test(x.textContent)); if(b) b.click(); }, 400); }], ferias:['Abrir Treino e plano', () => { closeModal(); goTab('profile'); cfgIr('treino'); }] };
+  window.mtRespAcao = (k, x) => { if(k === 'ficha') return openExerciseSheet(x); if(A[k]) A[k][1](); };
+  window.mtRespBotoes = L => `<div class="mt367-prop-b">${L.map(a => { const [k, x] = Array.isArray(a) ? a : [a]; return `<button type="button" class="btn btn-ghost" onclick="mtRespAcao('${k}'${x ? `,'${mtEsc(String(x)).replace(/'/g, '&#39;')}'` : ''})">${mtEsc(k === 'ficha' ? 'Ver como fazer' : A[k][0])}</button>`; }).join('')}</div>`;
+
+  // ---------- o plano ----------
+  const nomeT = (k, w) => k === 'lift' ? 'Treino ' + w.k + ' (' + String(w.name).trim() + ')' : String(w.name || 'Corrida').replace(/\s*—\s*treino \d+$/, '');
+  function doDia(t){ return MK.flatMap(k => W(k).filter(w => +w.dayIdx === di(t) && d0(planStartTs(mod(k))) <= d0(t)).map(w => nomeT(k, w) + (w.duration ? ', ' + w.duration + ' min' : ''))); }
+  const feitos = desde => ({ m: ((mod('lift') || {}).history || []).filter(h => +h.at >= desde).length, c: ((mod('run') || {}).history || []).filter(h => +h.at >= desde && (h.activity || 'corrida') === 'corrida').length, o: ((mod('run') || {}).history || []).filter(h => +h.at >= desde && h.activity && h.activity !== 'corrida').length });
+  const segunda = () => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate() - (di(h) - 1)).getTime(); };
+  function exercicio(t){   // exercício citado: o nome do plano, depois o do banco
+    const limpa = s => N(s).replace(/\(.*?\)/g, '').trim(), L = W('lift').flatMap(w => w.exercises || []).map(e => e.name).concat(EX_BANK.flatMap(c => c.items.map(i => i.name)));
+    const inteiro = L.filter(n => t.includes(limpa(n))).sort((a, b) => b.length - a.length)[0]; if(inteiro) return inteiro;
+    const marca = n => { const i = slug(n); return (state.prs || {})[i] ? 2 : ((state.progress || {})[i] || []).length ? 1 : 0; }, p = (t.match(/\b(supino|agachamento|stiff|leg press|remada|puxada|rosca|triceps|desenvolvimento|elevacao lateral|afundo|prancha|flexao|panturrilha|hack|barra fixa|ponte|crucifixo|extensora|flexora|terra)\b/) || [])[1]; return p ? L.filter(n => limpa(n).includes(p)).sort((a, b) => marca(b) - marca(a))[0] || '' : '';
+  }
+  const semanal = (k, o) => ({ tipo:'plano_semanal', [k]: o });
+
+  function pedido(t){
+    const nega = /\b(?:nao|sem|nunca)\b/.test(t.replace(/\bsem (?:nenhum )?(?:equipamento|aparelho|nada)s?\b/g, '')), q = (k, o, m) => ({ q: Object.assign(semanal(k, o), { motivo: m || '' }) }), dl = tem('lift') ? dias('lift') : [1, 3, 5];
+    // as duas modalidades com quantidade ou dias, sem verbo: "corrida 2x e musculação 3x"
+    const ditos = re => { const i = t.search(re); if(i < 0) return null; const resto = t.slice(i), fim = resto.slice(4).search(/\b(?:corrida|correr|musculacao|academia)\b/), s = fim < 0 ? resto : resto.slice(0, fim + 4), antes = t.slice(Math.max(0, i - 22), i), d = [...new Set((s.match(/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/g) || []).map(P.dia))].sort((a, b) => a - b), n = (/\b(\d|dois|duas|tres|quatro|cinco|seis) ?(?:x|dias?|vezes)\b/.exec(s) || /\b(\d|dois|duas|tres|quatro|cinco|seis) ?(?:x|dias?|vezes) (?:de |na |para )?$/.exec(antes) || [])[1]; return d.length ? { d } : n ? { n: NUM[n] || +n } : null; };
+    if(!nega && !/\?/.test(t) && /\b(?:corrida|correr)\b/.test(t) && /\b(?:musculacao|academia)\b/.test(t)){
+      const m = ditos(/\b(?:musculacao|academia)\b/), c = ditos(/\b(?:corrida|correr)\b/);
+      if(m && c){ const dm = m.d || MT32T.diasPadrao(Math.max(2, Math.min(6, m.n))), dc = c.d || P.espalhar(c.n, dm); return { q:{ tipo:'plano_semanal', musculacao:{ dias: nomes(dm) }, corrida:{ dias: nomes(dc) }, motivo:'', livre: !m.d && !c.d } }; }
+    }
+    if(/\bnao (?:quero|vou|posso)(?: mais)? (?:correr|corrida)\b/.test(t) && tem('run')) return q('corrida', { remover:true }, 'você pediu para parar de correr; os registros ficam');
+    if(/\bnao (?:quero|vou|posso)(?: mais)? (?:fazer )?(?:musculacao|academia)\b/.test(t) && tem('lift') && tem('run')) return q('musculacao', { remover:true }, 'você pediu para parar a musculação; os registros ficam');
+    if(nega || /\?/.test(t)) return null;
+    // "quero treinar 5x", "treinar todos os dias", "treinar só segunda, quarta e sexta", "diminui para 2 dias"
+    if(!/\b(?:corr\w+|caminha\w*|bike|pedal\w*)\b/.test(t) && /\b(?:trein\w*|musculacao|academia|diminu\w*|aument\w*|reduz\w*|passa)\b/.test(t)){
+      const d = [...new Set((t.match(/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/g) || []).map(P.dia))].sort((a, b) => a - b), x = (/\b(\d|um|dois|duas|tres|quatro|cinco|seis|sete) ?(?:x|dias?|vezes)\b/.exec(t) || [])[1], n = /\btodos os dias\b/.test(t) ? 7 : x ? NUM[x] || +x : 0;
+      if(d.length >= 2 && d.length <= 6) return q('musculacao', { dias: nomes(d) });
+      if(n === 1) return { texto:'O plano de musculação vai de 2 a 6 dias. Com 1 dia só, a saída é um plano de 2 dias de corpo inteiro: peça "musculação 2 dias".' };
+      if(n >= 7) return { q: Object.assign(semanal('musculacao', { dias: nomes([1, 2, 3, 4, 5, 6]) }), { motivo:'' }), texto:'Musculação nos 7 dias não deixa o corpo recuperar. Montei com 6, que é o máximo do app. Só muda se você confirmar.' };
+      if(n >= 2) return q('musculacao', { dias: nomes(MT32T.diasPadrao(n)) });
+    }
+    // corrida
+    const km = (/\bcorrer (?:os |uma? )?(5|10|21|42) ?k(?:m)?\b/.exec(t) || [])[1], meia = /\bmeia maratona\b/.test(t) ? '21' : /\bmaratona\b/.test(t) ? '42' : '';
+    if(km || meia || /\b(?:quero|vou|gostaria de) (?:comecar a )?correr\b|\bcomecar a correr\b/.test(t)){ const o = km || meia ? (km || meia) + 'km' : '', d = tem('run') ? dias('run') : P.espalhar(dl.length >= 5 ? 2 : 3, tem('lift') ? dl : []); return { q: Object.assign(semanal('corrida', Object.assign({ dias: nomes(d) }, o ? { objetivo:o } : tem('run') ? {} : { objetivo:'comecar' })), { motivo: o ? 'meta de ' + o.replace('km', ' km') : '', livre: !tem('run') }) }; }
+    // objetivo, foco e lugar
+    const ob = /\b(?:emagrec\w*|perder (?:peso|gordura|barriga)|secar)\b/.test(t) ? ['emagrecimento', 'foco em emagrecer'] : /\b(?:ganhar massa|hipertrofia|massa muscular|ficar (?:forte|grande)|crescer)\b/.test(t) ? ['hipertrofia', 'foco em ganhar massa'] : /\bganhar forca\b/.test(t) ? ['forca', 'foco em força'] : null;
+    if(ob && /\b(?:quero|objetivo|preciso|foco|meta|treino)\b/.test(t)) return q('musculacao', { dias: nomes(dl), objetivo: ob[0] }, ob[1]);
+    const G = [[/\bglute\w*/, 'Glúteos'], [/\bpernas?\b/, 'Pernas'], [/\bpeito\w*/, 'Peito'], [/\bcostas\b/, 'Costas'], [/\bombros?\b/, 'Ombro'], [/\bbiceps\b|\bbracos?\b/, 'Bíceps'], [/\btriceps\b|\bbracos?\b/, 'Tríceps'], [/\babdomen\b|\bbarriga\b|\bcore\b/, 'Core'], [/\bpanturrilhas?\b/, 'Panturrilha']].filter(g => g[0].test(t)).map(g => g[1]);
+    if(G.length && /\b(?:foco|focar|priori\w+|enfase|quero (?:mais|crescer|aumentar)|mais treino)\b/.test(t)) return q('musculacao', { dias: nomes(dl), prioridades: G.slice(0, 2) }, 'prioridade em ' + lista(G.slice(0, 2)).toLowerCase());
+    if(/\b(?:em casa|sem equipamento|sem aparelho)\b/.test(t) && /\b(?:trein\w*|vou|quero|so)\b/.test(t) && !/halter/.test(t)) return q('musculacao', { dias: nomes(dl), equipamento:'casa' }, 'treino em casa, com o peso do corpo');
+    if(/\b(?:voltei|volto|vou voltar|entrei|matricul\w+|comecei)\b.*\b(?:academia|gym)\b/.test(t)) return q('musculacao', { dias: nomes(dl), equipamento:'academia' }, 'montado para a academia');
+    return null;
+  }
+
+  function resposta(t){
+    const R = (texto, acoes) => ({ texto, acoes }), amanha = /\bamanha\b/.test(t), algum = tem('lift') || tem('run');
+    if(/\b(?:dor|aperto)\b.{0,12}\bpeito\b|\bfalta de ar\b|\bdesmai\w+/.test(t) && !/supino|flexao|crucifixo/.test(t)) return R('Pare de treinar agora. Dor ou aperto no peito, falta de ar fora do normal ou desmaio precisam de atendimento: ligue 192 (SAMU).');
+    if(/\b(?:dor|doi|doendo|doeu|machuquei|lesao|lesionei)\b/.test(t)) return R('Se dói, não force. Registre onde dói: o app troca os exercícios que usam essa região até você avisar que melhorou. Dor forte, com inchaço, ou que não melhora em alguns dias precisa de um profissional de saúde.', ['dor']);
+    if(/^(?:oi|ola|bom dia|boa tarde|boa noite|e ai|opa)\b/.test(t) && t.length < 24){ const h = doDia(Date.now()); return R('Oi! ' + (h.length ? 'Hoje tem ' + lista(h) + '. ' : algum ? 'Hoje é dia livre. ' : '') + 'Posso montar e mudar seus treinos, dizer o que tem na semana, seus recordes e sua recuperação.'); }
+    if(/^(?:obrigad\w+|valeu|brigad\w+|ok|beleza|show|top)\b/.test(t) && t.length < 24) return R('Por nada. Bom treino!');
+    if(/\b(?:dieta|cardapio|suplement\w+|whey|creatina|o que comer)\b/.test(t)) return R('O MetaTreino não tem plano alimentar nem indica suplemento. Para isso, procure um nutricionista.');
+    if(/\b(?:bike|bicicleta|pedal\w*|ciclismo)\b/.test(t)) return R('O ciclismo não tem plano no MetaTreino. Registre quando pedalar: conta na recuperação e no histórico.');
+    if(/\b(?:como (?:faco|fazer|se faz|executar?)|execucao)\b/.test(t)){ const e = exercicio(t); if(e) return R('A ficha de ' + e + ' tem o movimento, os músculos e os cuidados.', [['ficha', e]]); }
+    if(/\b(?:recorde|melhor marca|pr)\b/.test(t)){ const e = exercicio(t), r = e && (state.prs || {})[slug(e)]; if(r) return R('Seu recorde em ' + e + ': ' + (+r.peso > 0 ? br(r.peso) + ' kg × ' : '') + pl(+r.reps, 'repetição', 'repetições') + (r.at ? ', em ' + new Date(r.at).toLocaleDateString('pt-BR') : '') + '.', ['progresso']); return R(e ? 'Ainda não há recorde de ' + e + '. Ele aparece depois do primeiro registro com carga.' : 'Seus recordes ficam em Progresso. Diga o exercício para eu buscar um.', ['progresso']); }
+    if(/\b(?:quanto|qual|que)\b.{0,14}\b(?:peso|carga)\b/.test(t)){ const e = exercicio(t), u = e && ((state.progress || {})[slug(e)] || []).slice(-1)[0], s = u && (u.sets || []).filter(x => +x.peso > 0).map(x => br(x.peso) + ' kg × ' + x.reps); return R(s && s.length ? 'Da última vez em ' + e + ' você fez ' + lista(s) + '. Se completou o topo da faixa com folga, suba um pouco; se não, repita.' : 'Use uma carga em que sobrem 2 ou 3 repetições no fim da série. Ao registrar, o app já traz a carga da última vez e sugere quando subir.', ['treinos']); }
+    if(/\b(?:quanto tempo|quanto|qual)\b.{0,20}\bdescans\w+/.test(t) && tem('lift')){ const r = [...new Set(W('lift').flatMap(w => w.exercises || []).map(e => e.rest).filter(Boolean))]; return R('No seu plano o descanso entre as séries é de ' + lista(r.slice(0, 3)) + ', conforme o exercício. O cronômetro começa sozinho quando você conclui a série.', ['treinos']); }
+    if(/\b(?:correr|corrida|caminha\w*)\b.*\b(?:musculacao|academia)\b.*\bmesmo dia\b|\bmesmo dia\b.*\b(?:corr\w+|musculacao)\b/.test(t) || (/\b(?:manha|tarde|noite)\b/.test(t) && /\bcorr\w+/.test(t) && /\b(?:musculacao|academia)\b/.test(t))) return R('Pode. Faça a musculação primeiro e a corrida leve depois, ou separe por algumas horas. Evite corrida forte no dia de pernas. Com muitos dias de treino, juntar os dois num dia é o que deixa outro dia livre para descansar; com poucos, dias separados costumam ser melhores.');
+    if(/\b(?:quantos?|quantas)\b.*\b(?:treinos?|corridas?|vezes)\b/.test(t)){ const mes = /\bmes\b/.test(t), h = new Date(), f = feitos(mes ? new Date(h.getFullYear(), h.getMonth(), 1).getTime() : /\bano\b/.test(t) ? new Date(h.getFullYear(), 0, 1).getTime() : segunda()); return R((mes ? 'Neste mês' : /\bano\b/.test(t) ? 'Neste ano' : 'Nesta semana') + ': ' + pl(f.m, 'treino de musculação', 'treinos de musculação') + ' e ' + pl(f.c, 'corrida', 'corridas') + (f.o ? ', mais ' + pl(f.o, 'outra atividade', 'outras atividades') : '') + '.', ['historico']); }
+    if(/\b(?:recuperacao|recuperad\w+|descansad\w+|cansad\w+|dormi|sono|posso treinar)\b/.test(t)){ let r = null; try{ r = mt36Recuperacao(); }catch(e){} const mal = /\b(?:mal|pouco|nao dormi|cansad\w+)\b/.test(t); return R((r && r.temDados && r.nota != null && !r.soMusculos ? 'Sua recuperação está em ' + Math.round(r.nota) + ' de 100 (' + String((r.faixa || {}).rotulo || '').toLowerCase() + '). ' : r && r.temDados && r.nota != null ? 'Pelos treinos registrados, seus músculos estão ' + (r.nota >= 70 ? 'descansados' : r.nota >= 50 ? 'parcialmente recuperados' : 'ainda cansados') + '. Falta o registro de sono para a nota completa. ' : 'Ainda não há registro suficiente para dar uma nota de recuperação. ') + (mal ? 'Se dormiu mal ou está cansado, treine mais leve: mesma ficha, uma série a menos e sem buscar recorde. Fazer o check-in de hoje ajuda o app a ajustar.' : r && r.nota != null && r.nota < 50 ? 'Hoje, prefira um treino leve.' : 'Pode seguir o treino planejado.'), ['recuperacao']); }
+    if(/\b(?:descansar|folga|pula\w*|pular|faltar)\b/.test(t) && !/serie/.test(t)){ const d = amanha ? Date.now() + 864e5 : Date.now(), L = doDia(d); return R(L.length ? (amanha ? 'Amanhã' : 'Hoje') + ' tem ' + lista(L) + '. ' + (amanha ? 'No dia, abra o treino e toque em "Não vou treinar hoje (pular)".' : 'Abra o treino e toque em "Não vou treinar hoje (pular)".') + ' Não conta como falta. Se quiser mudar o dia, diga, por exemplo: "passa a musculação de ' + DS[di(d)] + ' para ' + DS[di(d + 864e5)] + '".' : (amanha ? 'Amanhã' : 'Hoje') + ' já é dia livre.', ['treinos']); }
+    if(/\b(?:viajar|viagem|ferias)\b/.test(t)) return R('Ligue o Modo Férias em Configurações › Treino e plano: os treinos ficam parados e você não perde o ritmo. Na volta, desligue e o plano continua.', ['ferias']);
+    if(/\b(?:parad[oa]|parei|sem treinar|doente|gripe\w*|pausa)\b/.test(t)) return R('Volte aos poucos: retome de onde parou, sem repor os treinos perdidos. Quando os registros mostram a pausa, o app já reduz as cargas e, em pausas de 14 dias ou mais, tira uma série na primeira semana. Se ainda estiver doente ou com febre, espere melhorar.', ['treinos']);
+    if(/\b(?:troca\w*|trocar|nao gosto|outro exercicio|substitu\w+)\b/.test(t)){ const e = exercicio(t); return R('Para trocar ' + (e ? e : 'um exercício') + ', abra o treino e toque em Trocar no exercício: aparecem só opções do mesmo grupo que servem para o seu equipamento.', ['treinos']); }
+    if(/\b(?:treino diferente|enjoei|mudar os exercicios|variar)\b/.test(t)) return R('Os exercícios acessórios já mudam toda semana. Para trocar um agora, use Trocar dentro do treino; para recomeçar a ficha inteira, diga "remonta minha musculação".', ['treinos']);
+    if(/\b(?:facil|leve demais)\b/.test(t)) return R('Registre o esforço real no fim do treino: abaixo de 6 por alguns treinos, o app sugere subir a carga. Você também pode subir agora, se sobram mais de 3 repetições. Para mais volume, diga "aumenta a musculação para 4 dias".', ['treinos']);
+    if(/\b(?:dificil|pesado|puxado|nao aguento)\b/.test(t)) return R('Baixe a carga até sobrarem 2 ou 3 repetições por série e registre o esforço: o app segura a progressão. Para hoje, use Ajustar hoje em Treinos. Para diminuir a semana, diga "musculação 2 dias".', ['treinos']);
+    if(/\bantecip\w+|\btreino de amanha hoje\b/.test(t)) return R('Dá para antecipar: em Treinos, escolha o dia e toque em Fazer hoje. O treino conta para a semana.', ['treinos']);
+    if(/\b(?:hoje|amanha|semana|proximo|proximos)\b/.test(t) && /\b(?:treino\w*|faco|tem|agenda|plano)\b/.test(t) || /^(?:qual|o que) .*\btreino\b/.test(t)){
+      if(!algum) return R('Você ainda não tem um plano. Diga, por exemplo: "monta musculação 3 dias".');
+      if(/\bsemana\b/.test(t)){ const L = []; for(let d = 1; d <= 7; d++){ const x = MK.flatMap(k => W(k).filter(w => +w.dayIdx === d).map(w => nomeT(k, w))); if(x.length) L.push(DS[d][0].toUpperCase() + DS[d].slice(1) + ': ' + lista(x)); } return R('Sua semana. ' + L.join('. ') + '.', ['treinos']); }
+      const x = amanha ? Date.now() + 864e5 : Date.now(), L = doDia(x); return R((amanha ? 'Amanhã' : 'Hoje') + (L.length ? ': ' + lista(L) + '.' : ' é dia livre.'), ['treinos']);
+    }
+    return null;
+  }
+  // limpa o texto e decide: pedido de mudança antes, pergunta depois. Pergunta nunca vira proposta.
+  window.mtRespostaLocal = function(texto){ const t = N(texto).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim(); try{ const dor = /\b(?:dor|doi|doendo|machuq\w+|lesa\w+)\b/.test(t); return (!dor && pedido(t)) || resposta(t); }catch(e){ console.log('resposta local:', e); return null; } };
 })();
