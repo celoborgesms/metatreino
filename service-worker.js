@@ -1,4 +1,4 @@
-const APP_VERSION = '2027.2.5';
+const APP_VERSION = '2027.2.6';
 const CACHE = 'metatreino-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele
@@ -46,6 +46,11 @@ const trocaCartas = () => caches.open(IMAGENS).then(c => c.match(CARTAS).then(ja
   .then(ks => Promise.all(ks.filter(r => CINCO.test(new URL(r.url).pathname)).map(r => c.delete(r))))
   .then(() => c.put(CARTAS, new Response('ok'))))).catch(() => {});
 
+// 2027.2.6: as paisagens antigas de corrida, caminhada e ciclismo deram lugar ao parque. Saem uma vez do aparelho, para não ocupar espaço à toa.
+const PARQUE = './cena/parque-1', SAIU = /\/cena\/vale-(?:livro-(?:corrida|caminhada)|corrida|caminhada2?|ciclismo|uso-banco2)(?:-[a-z0-9-]+)?\.webp$/;
+const tiraAntigas = () => caches.open(IMAGENS).then(c => c.match(PARQUE).then(ja => ja ? undefined : c.keys()
+  .then(ks => Promise.all(ks.filter(r => SAIU.test(new URL(r.url).pathname)).map(r => c.delete(r))))
+  .then(() => c.put(PARQUE, new Response('ok'))))).catch(() => {});
 // Beta 33: a instalação baixa direto do servidor (cache:'reload'). Antes podia guardar o app.js
 // antigo que ainda estava no cache HTTP do navegador (o GitHub Pages guarda por 10 min) e,
 // sem internet, o app abria com arquivos de versões diferentes.
@@ -74,6 +79,7 @@ self.addEventListener('activate', (e) => {
     caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith('metatreino-') && k !== CACHE) || (k.startsWith('mtimg-') && k !== IMAGENS)).map(k => caches.delete(k))))
       .then(trocaDesenhos)
       .then(trocaCartas)
+      .then(tiraAntigas)
       .then(() => self.clients.claim())
   );
 });

@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.5 — app-plus.js
+// MetaTreino 2027.2.6 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.5' };
+const MTP = { versao: '2027.2.6' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -1368,7 +1368,6 @@ function analiseCorrida(){
   const ult = runs.slice(-4), ant = runs.slice(-8,-4);
   const pU = ult.reduce((s,x)=>s+pace(x),0)/ult.length;
   const pA = ant.length ? ant.reduce((s,x)=>s+pace(x),0)/ant.length : null;
-  const sem = t0=>runs.filter(x=>x.at>=t0 && x.at<t0+7*DIA_MS).reduce((s,x)=>s+(+x.distance),0);
   const agora = Date.now();
   const km7 = runs.filter(x=>x.at>=agora-7*DIA_MS).reduce((s,x)=>s+(+x.distance),0);
   const km28 = runs.filter(x=>x.at>=agora-28*DIA_MS && x.at<agora-7*DIA_MS).reduce((s,x)=>s+(+x.distance),0)/3;
@@ -3195,7 +3194,7 @@ window.openVideoAdmin = async function(){
 function caliAnalise(){
   if(!temCali()) return 'Você está na musculação tradicional. Se quiser treinar calistenia, troque em Perfil → Modalidade (seu histórico continua). 🤸';
   const st = state.modules.lift.setup; const nr = caliNivelReal();
-  const linhas = []; const estag = []; const prontos = []; const dificeis = [];
+   const estag = []; const prontos = []; const dificeis = [];
   Object.values(CALI_EX).forEach(it=>{
     if(caliPos(st, it.cadeia) !== it.idx) return;
     const sess = caliSessoesEx(it.id); if(!sess.length) return;
@@ -3451,7 +3450,6 @@ function estadoTreino(){
     const dp = (((state.modules.lift||{}).plan||{}).workouts||[]).map(w=>w.dayIdx);
     const lv = (state.modules.lift && state.modules.lift.setup && state.modules.lift.setup.level) || 'intermediario';
     _pi = MT36.pausaInfo({ datas:h.map(x=>x.at), agora:Date.now(), diasPlano:dp, nivel:lv });
-    const sem2 = retorno && (hoje - retorno) >= 7*DIA_MS;
     // retomada acabou (curta depois da 1ª sessão; intermediária depois de 1 semana): segue a lógica normal
     if(_pi && (_pi.encerrada || !['intermediaria', 'prolongada'].includes(_pi.faixa))){ pausa = 0; retorno = null; inicioPausa = null; }   // RC 36.43: se a regra única diz que não é retomada, aqui também não é (antes caía nos 70% antigos)
   } }catch(e){ _pi = null; } }
@@ -4210,7 +4208,6 @@ function rPerfil(ctx){
     const rs = runs.filter(r=>r.at>=a && r.at<b);
     semanas.push({ a, n: rs.length, min: rs.reduce((t,r)=>t+(+r.duration||0),0), km: rs.reduce((t,r)=>t+(+r.distance||0),0) }); }
   p.semanas = semanas;
-  const comDados = semanas.filter(w=>w.n>0);
   p.regular = semanas.filter(w=>w.n>=2).length;                     // semanas com 2+ corridas (de 6)
   const ult4 = semanas.slice(0,4);
   p.minSemana = ult4.filter(w=>w.n>0).length >= 2 ? ult4.reduce((t,w)=>t+w.min,0)/Math.max(1, ult4.filter(w=>w.n>0).length) : null;
@@ -5783,7 +5780,7 @@ renderHomeSmart = function(){
     const run = state.modules.run; const M = run && run.plan && run.plan.motor; if(!M) return;
     const el = $('home-smart'); if(!el) return;
     const F = rSemanaFase(runCtx(), M, rSem());
-    const k = el.querySelector('.smart-k'), p = el.querySelector('.smart-p'), t = el.querySelector('.smart-t');
+    const k = el.querySelector('.smart-k');
     if(F.fase === 'retomada'){
       if(!k || !/retomada/i.test(k.textContent)){
         el.innerHTML = `<div class="smart alert"><div style="display:flex;align-items:flex-start;gap:8px"><div class="smart-k" style="flex:1">Em retomada · semana ${F.k} de ${F.N}</div><button onclick="mtLS('mt_smart_fechado', String(mtDia0()));renderHomeSmart()" aria-label="Ocultar hoje" style="background:none;border:0;color:var(--text-mute);font-size:16px;padding:0 2px;cursor:pointer">✕</button></div>
@@ -7035,7 +7032,6 @@ function arqMontarPDF(jsPDF, opt, aviso, arte){
     secao('Musculação', C.lift);
     const volTotal = _volumeArq(D, ini, agora + DIA_MS);
     const prsPer = (typeof mtPrsReais==='function' ? mtPrsReais() : []).filter(p=>p.at >= ini).length;
-    const exsPer = Object.keys(D.prog).filter(ex=>D.prog[ex].some(p=>p.date >= ini)).length || Object.keys(D.resumo).filter(ex=>D.resumo[ex].some(r=>r.d >= ini)).length;
     tiles([
       { v:_fmtN(L.length), l:'treinos' },
       { v:_fmtHoras(L.reduce((s,x)=>s+(+x.duration||0), 0)), l:'de musculação' },
@@ -13321,7 +13317,7 @@ function mtTrocaAbrir(exId, motivo){
   $('modal-back').classList.add('on');
 }
 function mtTrocaAplicar(newId){
-  const mod = state.modules.lift; const exId = _mtTroca.exId;
+   const exId = _mtTroca.exId;
   const w = mtTreinoDoEx(exId); if(!w) return;
   const idx = w.exercises.findIndex(e=>e.id===exId); if(idx < 0) return;
   const cur = w.exercises[idx];
@@ -19118,7 +19114,6 @@ function openCardio(esp){
   $('modal-back').classList.add('on');
 }
 function cdGrafico(per, E){
-  const bike = E.esp === 'bike';
   if(!per.length) return '<p class="integ-mini">Nenhuma atividade neste período.</p>';
   let pts = [], tipo = 'linha', un = '';
   if(E.met === 'dist' || E.met === 'tempo' || E.met === 'subida'){
@@ -31034,7 +31029,6 @@ mtGancho('saveRunLog', { depois(){ setTimeout(()=>_ccMarcaFeito('run'), 0); } })
 
 // ---------- cartão (Início) e aviso (Treinos) ----------
 function ccCartaoHTML(p, estado, compacto){
-  const T = CC_TIPOS[p.tipo];
   if(estado === 'aplicado') return `<div class="cc-cab"><span class="cc-tag ok">${_icoHtml('check')} Ajuste aplicado · hoje</span></div>
     <p class="cc-ap"><b>Hoje:</b> ${p.para}.</p><p class="cc-ap-de">Programado era: ${p.de}.</p>
     <div class="cc-bts"><button type="button" class="btn btn-ghost" onclick="ccDecide('${p.id}','desfazer')">Desfazer</button>${compacto ? '' : `<button type="button" class="cc-link" onclick="ccAnalise()">Análise da semana ›</button>`}</div>`;
@@ -31103,7 +31097,7 @@ function ccConflitosPlano(){
 }
 function ccAnalise(){
   let M = null; try{ M = mtMotor(); }catch(e){}
-  const agora = Date.now(), h0 = mtDia0();
+  const h0 = mtDia0();
   const dias = [];
   for(let i = 6; i >= 0; i--){
     const d = h0 - i*CC_DIA, A = mtHist().filter(x=>x.at >= d && x.at < d + CC_DIA);
@@ -33716,7 +33710,6 @@ function openEvolucao(){
   const hist = dias.map(d=>{ const g = porDia[d]; const at = Object.keys(g.a).filter(k=>g.a[k] > 0).map(k=>`${EVO_ATR[k].nome} +${Math.round(g.a[k])}`).join(' · ');
     return `<li><span class="evo-hd">${_evoQuando(d)}</span><span class="evo-hi"><b>${g.itens.length ? mtEsc(g.itens[0]) : 'Pontos de atributo'}${g.itens.length > 1 ? ` <em class="evo-mais">+${g.itens.length - 1}</em>` : ''}</b>${at ? `<small>${at}</small>` : ''}</span><span class="evo-hx">${g.xp ? '+' + g.xp + ' XP' : ''}</span></li>`; }).join('');
   const niveis = R.niveisEm.slice(-4).reverse().map(x=>`<li><span class="evo-hd">${_evoQuando(x.at)}</span><span class="evo-hi"><b>Nível ${x.n} — ${evoTituloNivel(x.n)}</b></span></li>`).join('');
-  const nTrof = (state.trophies||[]).length; const nMed = (state.medals||[]).length + (((state.monthly||{}).done)||[]).length;
   $('modal-inner').innerHTML = `<div class="evo-modal">
     <div class="evo-head"><span class="evo-badge evo-badge-g">${R.nivel}</span><div><small>Nível ${R.nivel}</small><h3>${R.nome}</h3><span class="evo-xp">${R.xp.toLocaleString('pt-BR')} XP no total</span></div></div>
     ${evoBarra(R.pct)}<p class="evo-falta">${R.xpNoNivel.toLocaleString('pt-BR')} / ${R.xpDoNivel.toLocaleString('pt-BR')} XP · faltam ${R.falta.toLocaleString('pt-BR')} para o nível ${R.nivel + 1}${(()=>{ const f = EVO_NOMES.slice().reverse().find(([a])=>a > R.nivel); return f ? `<br>Próximo título: <b>${f[1]}</b> no nível ${f[0]}` : ''; })()}</p>
@@ -38081,7 +38074,6 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
 // ============================================================================================
 (function(){
   if(typeof document === 'undefined') return;
-  const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   function uid(){ try{ return (typeof uidDados === 'function' && uidDados()) || ''; }catch(e){ return ''; } }
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
   function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
@@ -48464,7 +48456,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT357D;
     return out;
   }
   function dadosAjuste(){
-    const lift = mod('lift'), run = mod('run');
+    const lift = mod('lift');
     let fech = null;
     try{ if(typeof window.mt355Fechamento === 'function') fech = window.mt355Fechamento(); }catch(e){}
     const workouts = (lift && lift.plan && lift.plan.workouts) || [];
@@ -51252,7 +51244,6 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   const esc = s => (typeof mtEsc === 'function') ? mtEsc(s)
     : String(s == null ? '' : s).replace(/[&<>"']/g,
       c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
-  const js = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const ls = (k, v) => { try{
     if(v === undefined) return localStorage.getItem(k);
     if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
@@ -52511,11 +52502,6 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
   let ultimaRecuperacao = 0;
   let ultimasAcoes = [];
 
-  function visivel(el){
-    if(!el || !el.isConnected) return false;
-    const s = getComputedStyle(el);
-    return s.display !== 'none' && s.visibility !== 'hidden';
-  }
   function modalVazio(){
     const mi = $id('modal-inner');
     if(!mi) return true;
@@ -53405,7 +53391,6 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
     if(!mi || !mb) return;
     // O sino tem tela própria. Só o balão alterna entre conversa e recomendações.
     // RC 36.7: terceira aba "Conversar", só com uma IA conectada e validada (parte rc367)
-    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
     if(aba === 'ia' && typeof window.mt367Conversa !== 'function') aba = 'voce';
     if(aba !== 'ia'){ mb.classList.remove('mt367-tela-chat','mt367-teclado'); mb.style?.removeProperty('--mt367-h'); }
     if(aba !== 'voce' && aba !== 'ia') aba = 'not';
@@ -53431,7 +53416,6 @@ if(typeof window !== 'undefined') window.MT36 = MT36;
   function abasHtml(aba, c){
     if(aba === 'not') return '';
     const n = (v) => v ? `<span class="mt36-aba-n">${v > 9 ? '9+' : v}</span>` : '';
-    const iaOk = typeof window.mt367IaPronta === 'function' && window.mt367IaPronta();
     const bt = (id, rot, extra) => `<button type="button" role="tab" aria-selected="${aba === id}" class="${aba === id ? 'on' : ''}" onclick="mt36Central('${id}',null,true)">${rot}${extra || ''}</button>`;
     return typeof window.mt367Conversa === 'function' ? `<div class="mt36-abas" role="tablist" aria-label="Meta Assistente">${bt('ia','Conversar')}${bt('voce','Para você',n(c.nVoce))}</div>` : '';
   }
@@ -54371,7 +54355,6 @@ const MT36R = (function(){
   function chaveDia(t){ const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
   function mediana(a){ const s = a.slice().sort((x, y) => x - y); if(!s.length) return 0; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
-  function percentil(a, p){ const s = a.slice().sort((x, y) => x - y); if(!s.length) return 0; const i = (s.length - 1) * p, b = Math.floor(i); return s[b] + (s[Math.min(b + 1, s.length - 1)] - s[b]) * (i - b); }
   function esforco(rpe){
     if(!(+rpe > 0)) return null;
     const r = Math.round(+rpe);
@@ -54813,7 +54796,6 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
   function treinoHoje(){
     try{
       const di = (typeof getDayIdx === 'function') ? getDayIdx() : ((new Date().getDay()) || 7);
-      const h0 = dia0();
       if(typeof vacationActive === 'function' && vacationActive()) return { tipo:null };
       const hoje = _awPlanoSemana().filter(i=>i.w.dayIdx===di && i.st!=='desc');
       hoje.sort((a,b)=>Number(!!a.feito)-Number(!!b.feito) || Number(b.m===state.active)-Number(a.m===state.active));
@@ -55007,7 +54989,6 @@ if(typeof window !== 'undefined') window.MT36R = MT36R;
     const dias = Array.from({ length: 14 }, (_, i) => MT36R.chaveDia(Date.now() - i * DIA));
     const est = estimativa();
     const q = rasc.qManual || null;
-    const hh = rasc.min == null ? null : Math.floor(rasc.min / 60), mm = rasc.min == null ? null : rasc.min % 60;
     const qTxt = q ? (est && est !== q ? 'Você corrigiu para ' + QUAL[q - 1][1].toLowerCase() + ' (a estimativa era ' + QUAL[est - 1][1].toLowerCase() + '). <button type="button" class="mt36r-mini" onclick="mt36CkSet(\'q\',0)">Usar a estimativa</button>' : 'Escolhida por você.')
       : est ? 'Estimada pelo que você informou: <b>' + QUAL[est - 1][1].toLowerCase() + '</b>. Se não for isso, toque na certa.' : 'Escolha, se quiser. Com as horas ou os despertares, o app estima sozinho.';
     const html = `<div class="mt36r-ck">
@@ -56859,8 +56840,8 @@ const MTPlan = (function(){
   // "passa a corrida de domingo pra terça e a musculação de sexta pra sábado": mais de uma troca na mesma frase
   function trocas(texto){
     const t = norm(texto).replace(/-feira\b/g,''), re = /\b(segunda|terca|quarta|quinta|sexta|sabado|domingo) (?:pela|pelo|para|por|pra|pro) (?:a |o )?(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/g, M = [...t.matchAll(re)];
-    if(M.length < 2) return null; const mods = typeof state === 'undefined' ? {} : state.modules || {}, ds = {}; let k = '', fim = 0;
-    const atuais = m => ((mods[m === 'corrida' ? 'run' : 'lift'] || {}).plan || { workouts:[] }).workouts.map(w => +w.dayIdx);
+    if(M.length < 2) return null; const ds = {}; let k = '', fim = 0;
+    
     for(const m of M){ const antes = t.slice(fim, m.index), depois = t.slice(m.index + m[0].length, m.index + m[0].length + 24), de = dia(m[1]), para = dia(m[2]); fim = m.index + m[0].length;
       const c = ['musculacao', 'corrida'].filter(x => new RegExp('\\b' + MODR[x] + '\\b').test(antes)), dono = ['musculacao', 'corrida'].filter(x => atuais(x).includes(de));
       k = c.length === 1 ? c[0] : /^ (?:da|na|de) /.test(depois) && new RegExp('\\b' + MODR.corrida + '\\b').test(depois) ? 'corrida' : k || (dono.length === 1 ? dono[0] : ''); if(!k) return {};
@@ -56870,7 +56851,7 @@ const MTPlan = (function(){
   function pedePlano(texto, anteriores){
     const t = norm(texto); if(soRegistro(t)) return false;
     if(!PERGUNTA.test(t) && !/\?\s*$/.test(t) && (trocas(t) || tempoDito(t) || (PAUSA.test(t) && /\b(?:re)?organiz|\bvolt|\brecome|\bmont/.test(t)) || (soCaminhar(t) && /\bquero|\bplano|\bmont|\bvou|\bcomec/.test(t)) || (equipNasFrases([t]) && /\bquero|\btreino\b|\btenho\b/.test(t)))) return true;
-    if(trocaDia(t) && !PERGUNTA.test(t)) return true;
+    if(!PERGUNTA.test(t) && (trocaDia(t) || ajuste(t))) return true;
     if(!PERGUNTA.test(t) && /\bquero (?:fazer )?(?:correr|corrida|musculacao|academia|um plano)\b/.test(t) && /\b(?:dias?|vezes|segunda|terca|quarta|quinta|sexta|sabado|domingo|semana|plano)\b|\d+x\b/.test(t)) return true;
     if(ACAO.test(t) && ALVO.test(t) && !(PERGUNTA.test(t) && !/\b(monte|monta|organize|crie|refaca)\b/.test(t))) return true;
     if((anteriores || []).length && /^(?:sim|ok|confirmo|pode|autorizo|isso|manda ver|faca|faz|monte|monta)\b/.test(t)){
@@ -56883,7 +56864,7 @@ const MTPlan = (function(){
   const liberou = t => LIBEROU.test(norm(t));
   // RC 36.53: o que o aluno mandou TIRAR ("sem plano de corrida", "encerra a corrida"). "Sem corrida na quarta" fala de um dia, não do plano.
   const MODR = { musculacao:'(?:musculacao|academia)', corrida:'(?:corridas?|correr)', caminhada:'(?:caminhadas?|caminhar)', ciclismo:'(?:ciclismo|bike|bicicleta|pedal(?:ar)?)' };
-  const SO_DIA = /^\W*(?:segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?|na|no|nas|nos|em|hoje|amanha|forte|fortes|intens\w+|long\w+|de (?:segunda|terca|quarta|quinta|sexta|sabado|domingo|rua))\b/;
+  const SO_DIA = /^\W*(?:que \w+ )?(?:segundas?|tercas?|quartas?|quintas?|sextas?|sabados?|domingos?|na|no|nas|nos|em|hoje|amanha|forte|fortes|intens\w+|long\w+|d[aeo]s? (?:segunda|terca|quarta|quinta|sexta|sabado|domingo|rua))\b/;
   function tirar(texto){
     const t = norm(texto).replace(/[.,;!?]+/g, ' ').replace(/\s+/g, ' ');
     return Object.keys(MODR).filter(m => {
@@ -56959,6 +56940,7 @@ const MTPlan = (function(){
     if(p?.tipo==='ajustar_corrida' && (p.dias?.length || p.dias_por_semana)) p={tipo:'plano_semanal', corrida:{dias:p.dias,vezes:p.dias_por_semana}};
     if(!p || p.tipo!=='plano_semanal') return true;
     if(p.caminhada && !p.corrida) p=Object.assign({},p,{corrida:p.caminhada});
+    const aj=ajuste(texto); if(aj) return ajusteOk(p,aj);
     const varias=trocas(texto);
     if(varias) return !!varias.ds && ['musculacao','corrida'].every(k=>varias.ds[k] ? dias((p[k]||{}).dias)?.toString()===varias.ds[k].toString() : !p[k]);
     const {regras,geral}=agenda(texto), excluir=tirar(texto);
@@ -57013,15 +56995,82 @@ const MTPlan = (function(){
     const t=norm(texto).replace(/-feira\b/g,'');
     const m=/\b(?:troc\w*|troque|mud\w+|pass\w*|mov\w+|transfir\w*|remarc\w*)\b[^.!?]{0,65}?\b(segunda|terca|quarta|quinta|sexta|sabado|domingo) (?:pela|pelo|para|por|pra|pro) (?:a |o )?(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.exec(t);
     if(!m) return null;
-    const de=dia(m[1]), para=dia(m[2]), mods=typeof state==='undefined'?{}:state.modules||{};
+    const de=dia(m[1]), para=dia(m[2]);
     const candidatos=['musculacao','corrida'].filter(k=>new RegExp('\\b'+MODR[k]+'\\b').test(t));
-    const atuais=k=>(mods[k==='corrida'?'run':'lift']?.plan?.workouts||[]).map(w=>+w.dayIdx);
     if(!candidatos.length) candidatos.push(...['musculacao','corrida'].filter(k=>atuais(k).includes(de)));
     if(candidatos.length!==1 || /\b(?:nao|sem) (?:quero |preciso )?(?:mudar|trocar|passar|mover|mude|troque)\b/.test(t)) return {};
     const k=candidatos[0], antes=atuais(k);
     if(!antes.includes(de) || antes.includes(para)) return {};
     return {k,de,ds:antes.map(d=>d===de?para:d).sort((a,b)=>a-b)};
   }
+  // ---------- 2027.2.6: pedido que AJUSTA a semana que já existe ----------
+  // "Tira a corrida de quinta e coloca na sexta" muda um dia e mantém os outros. Antes era lido como "quero correr quinta e sexta".
+  // Devolve null (não é ajuste), { erro } (é ajuste, mas falta informação) ou { ds:{ corrida:[2,5,7] }, saiu, entrou }.
+  // A base é a proposta que ainda espera o Confirmar, se houver; senão, o plano em uso.
+  let pendente = null;
+  const ROT = { musculacao:'musculação', corrida:'corrida' }, lista = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || '', nomes = l => lista(l.map(d => NOME[d].toLowerCase()));
+  function atuais(k){ const q = pendente && pendente[k]; if(q && !q.remover){ const d = dias(q.dias) || (q.treinos && dias(q.treinos.map(t => t.dia))); if(d) return d; }
+    const M = (typeof state === 'undefined' ? {} : state.modules || {})[k === 'corrida' ? 'run' : 'lift']; return [...new Set(((M && M.plan && M.plan.workouts) || []).map(w => +w.dayIdx))].sort((a, b) => a - b); }
+  const AJ = new RegExp('\\b(?:(em vez d[aeo]s?|ao inves d[aeo]s?|no lugar d[aeo]s?)|(tir(?:a|e|ar|o|ando)|retir\\w+|remov\\w+|cancel\\w+|exclu\\w+|apag\\w+|cort(?:a|e|ar)|desmarc\\w+)|(nao (?:quero|posso|consigo|vou|da pra|da para)(?: mais)?|sem)|(adicion\\w+|acrescent\\w+|inclu\\w+|inser\\w+|encaix\\w+|mais um|mais uma|tambem)|(coloc\\w+|bot(?:a|e|ar)|poe|ponha|jog(?:a|ue|ar)|deix(?:a|e|ar)|faz|faca|fazer|quero|queria|prefiro|fic(?:a|ar|e|ue))|(mud\\w+|pass(?:a|e|ar)|troc\\w+|troque|mov(?:a|e|er)|transfir\\w*|transfer\\w+|remarc\\w+|invert\\w+|adiant\\w+|adi(?:a|e|ar)|antecip\\w+)|(para|pra|pro|por|pela|pelo|com)|(musculacao|academia|ficha|corridas?|correr|caminhadas?|caminhar)|(segunda|terca|quarta|quinta|sexta|sabado|domingo))\\b', 'g');
+  const diasPorExtenso = t => { const N = ['', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo']; return t.replace(/-feiras?\b/g, '').replace(/\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)s\b/g, '$1').replace(/\b(seg|qua|qui|sex|sab|dom)\b\.?/g, x => N[dia(x.replace('.', ''))]).replace(/\bter\b(?=\s*[,;/.]|\s+e\s+|\s+(?:para|pra|pro|por|pela)\b|$)/g, 'terca'); };
+  function ajuste(texto){
+    const t = diasPorExtenso(norm(texto)); if(!/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(t) || PERGUNTA.test(t) || /\b(?:hoje|amanha|so (?:n?essa|n?esta) semana)\b/.test(t)) return null;
+    if(/\b(?:nao|nunca|sem) (?:quero |precisa |pode |e (?:para|pra) )?(?:tir|mud|troc|mex|pass|remov|alter)\w*/.test(t)) return null;
+    if(/\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo) (?:a|ate) (?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(t)) return null;
+    const anda = typeof state !== 'undefined' && !!((((state.modules || {}).run || {}).setup || {}).caminhar), mod = w => /^(?:musc|acad|ficha)/.test(w) ? 'musculacao' : /^corr/.test(w) ? 'corrida' : anda ? 'corrida' : 'outro';
+    // troca entre modalidades: "troca a corrida de quinta pela musculação de sexta"
+    const MM = '(musculacao|academia|corrida|caminhada)', DD = '(segunda|terca|quarta|quinta|sexta|sabado|domingo)', X = new RegExp('\\b(?:troc\\w+|troque|invert\\w+)\\b(?: a| o)? ' + MM + ' d[aeo] ' + DD + ' (?:com|pela|pelo|por|e) (?:a |o )?' + MM + ' d[aeo] ' + DD + '\\b').exec(t);
+    if(X){ const a = mod(X[1]), b = mod(X[3]), da = dia(X[2]), db = dia(X[4]); if(a !== b && a !== 'outro' && b !== 'outro'){ const A = atuais(a), B = atuais(b); if(!A.includes(da)) return { erro: falta(a, da) }; if(!B.includes(db)) return { erro: falta(b, db) };
+      return fecha({ [a]: A.filter(d => d !== da).concat(db), [b]: B.filter(d => d !== db).concat(da) }, [[a, da], [b, db]], [[a, db], [b, da]]); } }
+    const ops = []; let modo = '', forte = false, fraco = false, soma = false, cur = null, seg = [], segMod = null, ult = null, fim = 0, m, troca = false, incerto = false; const vistos = new Set();
+    const fechaSeg = () => { if(modo === 'mov' && seg.length) incerto = true; if(modo === 'add' && segMod && !seg.length && ult) ops.push({ op:'add', d:ult.d, k:segMod }); seg = []; segMod = null; };
+    AJ.lastIndex = 0;
+    while((m = AJ.exec(t))){
+      const antes = t.slice(fim, m.index); fim = AJ.lastIndex;
+      if(m[1]){ if(modo !== 'mov') fechaSeg(); modo = 'rem'; forte = troca = true; seg = []; segMod = null; }
+      else if(m[2]){ fechaSeg(); modo = 'rem'; forte = true; }
+      else if(m[3]){ fechaSeg(); modo = 'rem'; fraco = true; }
+      else if(m[4] || m[5]){ if(modo === 'mov' && seg.length){ forte = true; seg = []; segMod = null; } else fechaSeg(); modo = 'add'; if(m[4]) soma = true; }
+      else if(m[6]){ fechaSeg(); modo = 'mov'; }
+      else if(m[7]){ const par = seg.length && /^ (?:a |o |as |os )?(?:segunda|terca|quarta|quinta|sexta|sabado|domingo|musculacao|academia|corrida)/.test(t.slice(fim)) && /^ ?$/.test(antes);
+        if(modo === 'mov' && seg.length){ seg = []; segMod = null; modo = 'add'; forte = true; }
+        else if(modo === 'rem' && seg.length && par){ seg = []; segMod = null; modo = 'add'; }
+        else if((modo === '' || modo === 'abs') && par){ seg[seg.length - 1].op = 'rem'; ult = seg[seg.length - 1]; seg = []; modo = 'add'; forte = true; } }
+      else if(m[8]){ const k = mod(m[8]); if(k === 'outro') return null; vistos.add(k); cur = k; if(!segMod && seg.length && /^ (?:(?:a|o|de|da|na|pra|para) )*$/.test(antes)) seg.forEach(x => x.k = k); segMod = k; }
+      else { const d = dia(m[9]);
+        if(modo === 'add' && seg.length && /^,? (?:e )?(?:a |o )?d[aeo] $/.test(antes)){ seg = []; segMod = null; modo = 'rem'; }
+        else if(modo === 'rem' && seg.length && /^ n[ao] $/.test(antes)){ seg = []; segMod = null; modo = 'add'; }
+        const o = { op: modo === 'mov' ? 'rem' : modo || 'abs', d, k: cur }; ops.push(o); seg.push(o); if(o.op === 'rem') ult = o; if(!modo) modo = 'abs'; }
+    }
+    fechaSeg(); if(incerto) return null;
+    if(troca) ops.forEach(o => { if(o.op === 'abs') o.op = 'add'; });
+    const rem = ops.filter(o => o.op === 'rem'), add = ops.filter(o => o.op === 'add'); if(ops.some(o => o.op === 'abs')) return null;
+    if(!rem.length){ if(!add.length || !(soma || (add.length === 1 && /\b(?:coloc\w+|bot(?:a|e|ar)|poe|ponha)\b/.test(t))) || /\b(?:so|somente|apenas|\d+|dois|duas|tres|quatro|cinco|seis)\b/.test(t)) return null; }
+    else if(!forte && (!fraco || !add.length || add.length > rem.length || ops.indexOf(add[0]) < ops.indexOf(rem[0]))) return null;
+    const unico = vistos.size === 1 ? [...vistos][0] : null, dono = d => ['musculacao', 'corrida'].filter(k => atuais(k).includes(d));
+    for(const o of rem){ if(!o.k) o.k = unico; if(!o.k){ const q = dono(o.d); if(q.length !== 1) return { erro: q.length ? NOME[o.d] + ' tem musculação e corrida. Qual das duas você quer mudar?' : 'Não há treino na ' + NOME[o.d].toLowerCase() + '. ' + semanaTxt() }; o.k = q[0]; } }
+    for(const o of add){ if(!o.k) o.k = unico || (rem.length ? rem[rem.length - 1].k : null); if(!o.k){ const q = ['musculacao', 'corrida'].filter(k => atuais(k).length); if(q.length !== 1) return { erro:'Você quer musculação ou corrida na ' + NOME[o.d].toLowerCase() + '?' }; o.k = q[0]; } }
+    const ds = {};
+    for(const o of rem){ const L = ds[o.k] || (ds[o.k] = atuais(o.k).slice()); if(!L.includes(o.d)) return { erro: falta(o.k, o.d) }; ds[o.k] = L.filter(d => d !== o.d); }
+    for(const o of add){ const L = ds[o.k] || (ds[o.k] = atuais(o.k).slice()); if(!L.length && !rem.some(r => r.k === o.k)) return rem.length ? { erro:'Você ainda não tem plano de ' + ROT[o.k] + '. Diga em quais dias quer ' + ROT[o.k] + ' (mínimo de 2) e eu monto.' } : null; if(L.includes(o.d)) return { erro:'A ' + ROT[o.k] + ' já está na ' + NOME[o.d].toLowerCase() + '. ' + semanaTxt() }; L.push(o.d); }
+    return fecha(ds, rem.map(o => [o.k, o.d]), add.map(o => [o.k, o.d]));
+  }
+  const semanaTxt = () => ['musculacao', 'corrida'].filter(k => atuais(k).length).map(k => (k === 'corrida' ? 'Corrida: ' : 'Musculação: ') + nomes(atuais(k)) + '.').join(' ');
+  const falta = (k, d) => 'Não há ' + ROT[k] + ' na ' + NOME[d].toLowerCase() + '. ' + semanaTxt();
+  function fecha(ds, saiu, entrou){ for(const k in ds){ ds[k].sort((a, b) => a - b); const n = ds[k].length; if(n < 2 || n > 6) return { erro: 'A ' + ROT[k] + ' ficaria com ' + n + (n === 1 ? ' dia' : ' dias') + ' na semana, e o plano vai de 2 a 6. ' + (n < 2 ? 'Diga para qual dia ela vai, ou peça para encerrar a ' + ROT[k] + '.' : 'Diga qual dia sai.') }; } return { ds, saiu, entrou }; }
+  // confere o cartão da IA com o ajuste: os dias pedidos mudaram e o resto ficou onde estava
+  function ajusteOk(p, a){ if(!a || !a.ds || !p) return false; return ['musculacao', 'corrida'].every(k => { const q = p[k] || (k === 'corrida' && p.caminhada); if(!a.ds[k]) return !q || (!q.remover && String(dias(q.dias) || (q.treinos && dias(q.treinos.map(t => t.dia)))) === String(atuais(k))); return !!q && !q.remover && String(dias(q.dias) || (q.treinos && dias(q.treinos.map(t => t.dia)))) === String(a.ds[k]); }); }
+  // cartão do ajuste; o que mais estava na proposta ainda não confirmada continua nela
+  function ajusteCartao(a){ const p = { tipo:'plano_semanal' }, z = pendente ? JSON.parse(JSON.stringify(pendente)) : {}; ['musculacao', 'corrida', 'caminhada'].forEach(k => { if(z[k]) p[k] = z[k]; });
+    Object.keys(a.ds).forEach(k => { const c = k === 'corrida' && p.caminhada && !p.corrida ? 'caminhada' : k, v = p[c] && !p[c].remover ? p[c] : {}; if(v.treinos){ const at = atuais(k), sobra = a.ds[k].filter(d => !at.includes(d)); if(v.treinos.length === a.ds[k].length) v.treinos.forEach(t => { if(!a.ds[k].includes(dia(t.dia))) t.dia = NOME[sobra.shift()].toLowerCase(); }); else delete v.treinos; } delete v.vezes; v.dias = a.ds[k].map(d => NOME[d].toLowerCase()); p[c] = v; });
+    p.motivo = a.saiu.concat(a.entrou).length ? [a.saiu.length ? 'Sai ' + lista(a.saiu.map(([k, d]) => ROT[k] + ' de ' + NOME[d].toLowerCase())) : '', a.entrou.length ? (a.saiu.length ? 'entra ' : 'Entra ') + lista(a.entrou.map(([k, d]) => ROT[k] + ' na ' + NOME[d].toLowerCase()).map(x => x.replace(/na (s[áa]bado|domingo)/, 'no $1'))) : ''].filter(Boolean).join('; ') + '.' : ''; return p; }
+  // a IA devolveu só a parte ajustada: o resto da proposta que ainda esperava o Confirmar não pode sumir
+  function completa(p, a){ if(!pendente || !a || !a.ds || !p || !['plano_semanal', 'ajustar_corrida'].includes(p.tipo)) return p; if(p.tipo === 'ajustar_corrida') return ajusteCartao(a);
+    const q = Object.assign({}, p); ['musculacao', 'corrida', 'caminhada'].forEach(k => { if(!q[k] && pendente[k] && !(k !== 'musculacao' && (q.corrida || q.caminhada))) q[k] = JSON.parse(JSON.stringify(pendente[k])); }); return q; }
+  // frase de mudança com dia que o app não soube ler: o cartão da IA fica (com aviso), em vez de o app trocar pelo palpite dele
+  const duvida = x => { const t = diasPorExtenso(norm(x)); return !ajuste(x) && !trocas(x) && !trocaDia(x) && /\b(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)\b/.test(t) && /\b(?:tir(?:a|e|ar|o)|retir\w+|remov\w+|troc\w+|troque|invert\w+|em vez|ao inves|no lugar|adiant\w+|antecip\w+|transfer\w+|transfir\w+)\b/.test(t); };
+  // o que o cartão faz, em palavras e com os dias dele
+  function resumo(p){ const L = [['musculacao', 'Musculação'], ['corrida', 'Corrida'], ['caminhada', 'Caminhada']].filter(([k]) => p[k] && !p[k].remover && dias(p[k].dias)).map(([k, n]) => n + ': ' + nomes(dias(p[k].dias)) + '.'), igual = ['musculacao', 'corrida'].filter(k => !p[k] && !(k === 'corrida' && p.caminhada) && atuais(k).length).map(k => 'A ' + ROT[k] + ' continua igual.'); return L.concat(igual).join(' ') + ' Só muda quando você confirmar.'; }
   function pedidoAtual(falas){
     const lista=(falas||[]).map(x=>String(x||'').trim()).filter(Boolean);
     const ultima=lista.pop() || '';
@@ -57033,6 +57082,7 @@ const MTPlan = (function(){
     const quer = re => [...t.matchAll(new RegExp(re.source,'g'))].some(m=>!/\b(?:nao|sem|nem)\b(?: \w+){0,2} $/.test(t.slice(0,m.index)));
     const tudo = /todas as modalidades|tudo/.test(t), lista = [];
     if(soRegistro(t)) return null;
+    const aj=ajuste(t); if(aj) return aj.ds ? ajusteCartao(aj) : null;
     const troca=trocaDia(t);
     if(troca){
       if(!troca.ds) return null;
@@ -57115,17 +57165,16 @@ const MTPlan = (function(){
   const mantem = (texto, k) => new RegExp('\\b(?:mant\\w+|preserv\\w+|deix\\w+|continu\\w+)(?: (?:com|a|o|minha|meu|como|esta|igual|plano|de)){0,4} ' + MODR[k] + '\\b').test(norm(texto)) && !new RegExp('\\b' + MODR[k] + '\\b(?: \\w+){0,3} (?:mas|so|porem) ').test(norm(texto));
   const APROVA = /^(?:(?:gostei|perfeito|otimo|ok|sim|isso|legal|show|beleza|ta bom|ficou (?:bom|otimo))[,.! ]*)*(?:pode (?:fazer|aplicar|salvar|confirmar|montar|mudar|trocar|colocar)|pode|confirm(?:o|a|ar|ado)|aplic(?:a|ar|que)|manda ver|salva|fechado)(?:[,.! ]*(?:sim|isso|assim|mesmo|entao|por favor|o plano|a semana|tudo|obrigad[oa]))*[.! ]*$/;
   const aprovou = texto => APROVA.test(norm(texto));
-  return { escolheuDias, acertaQtd, lembraDito, trocas, soCaminhar, tempoDito, protege, aprovou, mantem, DIA, NOME, norm, dia, dias, pedidoMisto, soRegistro, equipNasFrases, aparelhos, conferirDiasForca, espalhar, pedePlano, liberou, tirar, local, conferirAgenda, pedidoAtual };
+  const espera = p => { pendente = p && p.tipo === 'plano_semanal' ? p : null; };
+  return { duvida, ajuste, completa, ajusteOk, resumo, espera, escolheuDias, acertaQtd, lembraDito, trocas, soCaminhar, tempoDito, protege, aprovou, mantem, DIA, NOME, norm, dia, dias, pedidoMisto, soRegistro, equipNasFrases, aparelhos, conferirDiasForca, espalhar, pedePlano, liberou, tirar, local, conferirAgenda, pedidoAtual };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MTPlan;
 
 if(typeof window !== 'undefined') (function(){
   window.MTPlan = MTPlan;
   const $id = id => document.getElementById(id);
-  const esc = s => (typeof mtEsc === 'function' ? mtEsc(String(s == null ? '' : s)) : String(s == null ? '' : s));
   const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
-  const DIA = MTPlan.DIA, NOME = MTPlan.NOME;
-  const ATIV = { caminhada:['caminhada'], ciclismo:['bike', 'ciclismo'] };
+  const DIA = MTPlan.DIA;
   const histRun = () => ((state.modules && state.modules.run && state.modules.run.history) || []).filter(h => h && +h.at > 0);
 
   // ---------- fatos do aluno ----------
@@ -58853,7 +58902,10 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     if(p.tipo === 'lembrar') return window.mt3612MemoriaPropHtml ? window.mt3612MemoriaPropHtml(p, i, j) : '';
     const aplicada = p.aplicada && typeof window.mt369Aplicada === 'function' && window.mt369Aplicada(p.aplicada);
     const dupla = p.tipo === 'plano_dupla' && typeof window.mt3612DuplaPodeEnviar === 'function' && window.mt3612DuplaPodeEnviar();
-    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${diasReais(p)}${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
+    // 2027.2.6: cada cartão mostra os dias que ELE aplicou. Os antigos mostravam o plano de agora, e pareciam ter aplicado outra coisa
+    const semanal = q => ['plano_semanal', 'ficha', 'plano_dupla', 'ajustar_corrida'].includes(q.tipo), depois = aplicada && semanal(p) && ((atual(ler()) || {}).msgs || []).some((m, k) => (m.propostas || []).some((q, l) => (k > i || (k === i && l > j)) && semanal(q) && q.aplicada && window.mt369Aplicada(q.aplicada)));
+    if(depois) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Aplicado.${p.ficou || ''} Depois você mudou de novo: vale o cartão mais novo, abaixo.</small></div>`;
+    if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${p.ficou || diasReais(p)}${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
       <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button>${dupla && !p.enviada ? `<button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'enviar')">Enviar sugestão à dupla</button>` : ''}</div></div>`;
     if(p.recusada) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Recusada. Nada mudou no seu plano.</small></div>`;
     if(p.tipo === 'plano_semanal' && ((atual(ler()) || {}).msgs || []).some((m, k) => k > i && (m.propostas || []).some(x => x.tipo === 'plano_semanal' && ((x.musculacao && p.musculacao) || ((x.corrida || x.caminhada) && (p.corrida || p.caminhada)))))) return `<div class="mt367-prop"><small class="mt367-prop-n" style="margin:0">Proposta substituída pela mais nova, abaixo.</small></div>`;
@@ -58930,7 +58982,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
           window.mt369Prop(i, j, 'confirmar', porTexto); });
         return;
       }
-      if(r.ok){ p.aplicada = r.id; if(porTexto) c.msgs.push({ papel:'local', em: Date.now(), texto:'Aplicado: ' + r.resumo + '. Para voltar atrás, toque em Desfazer no cartão.' }); gravar(d); const avisa = () => { try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }; if(!(window.mt3622Mostra && window.mt3622Mostra(p))) avisa(); }
+      if(r.ok){ p.aplicada = r.id; p.ficou = diasReais(p); if(porTexto) c.msgs.push({ papel:'local', em: Date.now(), texto:'Aplicado: ' + r.resumo + '. Para voltar atrás, toque em Desfazer no cartão.' }); gravar(d); const avisa = () => { try{ toast('Aplicado: ' + r.resumo + '. Dá para desfazer aqui.', 3600); }catch(e){} }; if(!(window.mt3622Mostra && window.mt3622Mostra(p))) avisa(); }
       else { try{ toast(r.porque, 4200); }catch(e){} }
     } else if(acao === 'recusar'){
       p.recusada = true; gravar(d);
@@ -58941,7 +58993,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
       else { try{ toast(r.porque, 4000); }catch(e){} }
     } else if(acao === 'desfazer'){
       const r = window.mt369Desfazer(p.aplicada);
-      if(r.ok){ delete p.aplicada; gravar(d); try{ toast('Mudança desfeita. O plano voltou como estava.', 3000); }catch(e){} }
+      if(r.ok){ delete p.aplicada; delete p.ficou; gravar(d); try{ toast('Mudança desfeita. O plano voltou como estava.', 3000); }catch(e){} }
       else { try{ toast(r.porque, 4200); }catch(e){} }
     }
     desenha();
@@ -59080,14 +59132,15 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
   // sem IA: o interpretador do próprio app entende pedidos de treino; para o resto, diz a verdade
   function responderLocal(texto){
     const d = ler(), c = conversaPara(d, texto), P = typeof MTPlan !== 'undefined' ? MTPlan : null;
-    c.msgs.push({ papel:'aluno', texto, em: Date.now() }); gravar(d);   // o planejador lê as falas guardadas (equipamento, tempo)
+    if(P) P.espera(esperando(c)); c.msgs.push({ papel:'aluno', texto, em: Date.now() }); gravar(d);   // o planejador lê as falas guardadas (equipamento, tempo)
     const falas = c.msgs.filter(m => m.papel === 'aluno').map(m => m.texto), r = { papel:'local', em: Date.now() };
     let q = null; const pediu = P && P.pedePlano(texto, falas.slice(0, -1));
     if(pediu) try{ q = P.propostaLocal(falas.slice(-4)); }catch(e){ console.log('pedido local:', e); }
-    const rl = !q && window.mtRespostaLocal ? window.mtRespostaLocal(texto) : null; if(rl && rl.q) q = rl.q;
+    const aj = P && !q && P.ajuste(texto), rl = !q && !(aj && aj.erro) && window.mtRespostaLocal ? window.mtRespostaLocal(texto) : null; if(rl && rl.q) q = rl.q;
     const an = q ? window.mt369Analisar(q) : null;
     if(an && an.igual) r.texto = /parad|pausa|sem treinar/.test(P.norm(texto)) ? 'Seus dias continuam valendo. Quando os registros mostram a pausa, o app reduz as cargas e o volume na volta; não precisa repor o que ficou para trás.' : 'Seu plano já está assim. Nada para mudar.';
-    else if(an && an.ok){ r.texto = (rl && rl.texto || 'Ficaria assim. Só muda se você confirmar.') + (an.folga ? '\n\n' + an.folga : ''); r.propostas = [q]; if(!(rl && rl.q) && !P.conferirAgenda(q, P.pedidoAtual(falas), false)) q.aviso = 'Confira os dias: eles podem não ser exatamente os que você pediu.'; }
+    else if(aj && aj.erro) r.texto = aj.erro;
+    else if(an && an.ok){ r.texto = (rl && rl.texto || (P.ajuste(texto) ? P.resumo(q) : 'Ficaria assim. Só muda se você confirmar.')) + (an.folga ? '\n\n' + an.folga : ''); r.propostas = [q]; if(!(rl && rl.q) && !P.conferirAgenda(q, P.pedidoAtual(falas), false)) q.aviso = 'Confira os dias: eles podem não ser exatamente os que você pediu.'; }
     else if(an && an.porque) r.texto = an.porque;
     else if(rl && rl.texto){ r.texto = rl.texto; if(rl.acoes) r.acoes = rl.acoes; }
     else if(P && P.soRegistro(texto)) r.texto = 'O ciclismo não tem plano no MetaTreino. Registre quando pedalar: conta na recuperação e no histórico.';
@@ -59095,6 +59148,8 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     else { r.texto = 'Aqui no aparelho eu monto e reorganizo treinos: dias, tempo, equipamento, corrida, caminhada e volta de pausa. Para perguntas livres, é preciso conectar uma IA.'; r.conectar = true; }
     c.msgs.push(r); c.atualizada = Date.now(); gravar(d); cartaoPendente = null; vista = 'chat'; confirmando = ''; desenha();
   }
+  // a proposta que ainda espera o Confirmar: "tira a quinta" fala dela, não do plano antigo
+  function esperando(c){ let p = null; for(const m of (c && c.msgs) || []) for(const q of m.propostas || []) if(q.tipo === 'plano_semanal') p = q; return p && !p.recusada && !p.aplicada && window.mt369Analisar(p).ok ? p : null; }
   window.mt367Enviar = function(cartaoArg){
     if(enviando) return;
     const cartao0 = (cartaoArg && cartaoArg.titulo) ? cartaoArg : cartaoPendente;
@@ -59121,6 +59176,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     const cartao = c.cartao || null;   // conversa aberta a partir de um cartão continua sobre ele
     // o que vai à IA: a pergunta (e, se pedido, as últimas mensagens DESTA conversa). Nunca o histórico guardado.
     const anteriores = d.lembrar ? c.msgs.filter(m => !m.erro && m.papel !== 'local').slice(-LEMBRAR).map(m => ({ papel: m.papel, texto: m.texto + (m.papel === 'ia' ? cartoesTxt(m) : '') })) : [];
+    if(typeof MTPlan !== 'undefined') MTPlan.espera(esperando(c));
     c.msgs.push({ papel:'aluno', texto, em: Date.now() }); c.atualizada = Date.now();
     gravar(d);
     enviando = true; vista = 'chat'; desenha();
@@ -59129,7 +59185,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
       .then(r => { const d2 = ler(), c2 = d2.lista.find(x => x.id === c.id); if(c2){ c2.msgs.push({ papel:'ia', texto: r.texto, propostas: r.propostas || [], prov: ((M().provedor(r.provedor) || {}).nome || 'IA') + (r.perfil ? ' · ' + r.perfil : ''), repetida: !!r.repetida,
           nota: window.mt3644Nota(r),
           aviso: r.trocouModelo ? 'O modelo ' + r.trocouModelo.de + ' não respondeu com a sua chave; passei a usar o ' + r.trocouModelo.para + '.'
-            : r.montadoPeloApp ? /dias diferentes/.test(r.texto) ? '' : 'A IA respondeu sem montar o plano; este cartão foi montado pelo próprio MetaTreino.'
+            : r.corrigido ? '' : r.montadoPeloApp ? 'A IA respondeu sem montar o plano; este cartão foi montado pelo próprio MetaTreino.'
             : r.socorro ? 'O ' + r.socorro.de + ' estava sobrecarregado; esta resposta veio do ' + r.socorro.para + '.' : '',
           // RC 36.13: aviso de consumo interno (70/85/100% do limite mensal do MetaTreino)
           alerta: r.alertaMes ? (r.alertaMes.pct >= 100
@@ -59969,11 +60025,14 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
           if(!auto && PL){
             // proposta que mexe no que o aluno mandou preservar sai; dia diferente do entendido vira aviso, e ele decide
             const ped = PL.pedidoAtual(falas), antes = sep.propostas.length; sep.propostas = sep.propostas.map(p => PL.protege(p, ped)).filter(Boolean);
-            if(sep.propostas.some(p => !PL.conferirAgenda(p, ped, false))){
-              const q = PL.propostaLocal(falas.slice(-4)), serve = q && !semIguais([q]).iguais && PL.conferirAgenda(q, ped, false) && (!window.mt369Analisar || window.mt369Analisar(q).ok);
-              if(serve){ sep = { texto:'A resposta da IA trazia dias diferentes dos que você pediu. Montei o cartão abaixo com os seus dias.', propostas: sep.propostas.filter(p => p.tipo !== 'plano_semanal').concat([q]) }; montadoPeloApp = true; }
+            const aj = PL.ajuste(ped);
+            if(aj && aj.erro){ sep = { corrigido:true, texto: aj.erro, propostas: sep.propostas.filter(p => p.tipo !== 'plano_semanal' && p.tipo !== 'ajustar_corrida') }; }   // dia que não existe no plano, ou falta dizer qual treino: pergunta em vez de adivinhar
+            else if(sep.propostas.some(p => !PL.conferirAgenda(p, ped, false))){
+              const q = PL.propostaLocal(falas.slice(-4)), serve = q && !PL.duvida(ped) && !semIguais([q]).iguais && PL.conferirAgenda(q, ped, false) && (!window.mt369Analisar || window.mt369Analisar(q).ok);
+              if(serve){ sep = { corrigido:true, texto: PL.resumo(q), propostas: sep.propostas.filter(p => p.tipo !== 'plano_semanal').concat([q]) }; montadoPeloApp = true; }
               else sep.propostas.forEach(p => { if(!PL.conferirAgenda(p, ped, false)) p.aviso = 'Confira os dias: eles podem não ser exatamente os que você pediu.'; });
-            } else if(antes && !sep.propostas.length) sep.texto = 'A sugestão da IA mudava uma parte que você pediu para manter. Tirei o cartão e nada foi alterado. Diga o que pode mudar e eu monto de novo.';
+            } else if(aj && aj.ds && sep.propostas.length) sep.propostas = sep.propostas.map(p => PL.completa(p, aj));
+            else if(antes && !sep.propostas.length) sep.texto = 'A sugestão da IA mudava uma parte que você pediu para manter. Tirei o cartão e nada foi alterado. Diga o que pode mudar e eu monto de novo.';
           }
           if(!auto && PL) try{
             const livre = !PL.escolheuDias(falas.slice(-4)); sep.propostas = sep.propostas.filter(p => p.tipo !== 'lembrar' || PL.lembraDito(p.texto, falas));
@@ -60000,6 +60059,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
           if(socorro) resp.modelo = socorro.para;
           if(aviso) resp.alertaMes = aviso;
           if(montadoPeloApp) resp.montadoPeloApp = true;
+          if(sep.corrigido) resp.corrigido = true;
           if(iguais) resp.iguais = iguais;
           if(r.cortada && !montadoPeloApp) resp.cortada = true;
           if(sep.defeito && !montadoPeloApp) resp.cartaoFalhou = true;
@@ -60457,7 +60517,6 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     }
     if(pertoPerna.length){ const l = pertoPerna.join(', ').replace(/, ([^,]*)$/, ' e $1'); avisos.push(l[0].toUpperCase() + l.slice(1) + ': corrida perto do treino de pernas. Faça leve.'); }
     if(Object.values(novo).every(l => l.some(x => x.mod === 'musculacao' || x.mod === 'corrida'))) avisos.push('Nenhum dia livre de musculação e corrida na semana. A alternativa é deixar um dia só para descansar.');
-    const nm = m => mud[m] && !mud[m].remover;
     const LF = lNovo || (fora.musculacao ? null : L), RF = rNovo || (fora.corrida ? null : R), totais = [LF ? LF.plan.workouts.length + ' de musculação' : '', RF ? RF.plan.workouts.length + ((RF.setup || {}).caminhar ? ' de caminhada' : ' de corrida') : fora.corrida ? 'sem corrida' : '', fora.musculacao ? 'sem musculação' : ''].filter(Boolean).join(' · ');
     return { ok:true, folga, qtd:{ musculacao: LF ? LF.plan.workouts.length : 0, corrida: RF ? RF.plan.workouts.length : 0 }, alvo:'semana', titulo: quem === 'dupla' ? 'Organização da dupla (a sua parte)' : 'Organizar a semana',
       antes: 'Semana atual', depois: 'Semana nova (' + Object.keys(mud).map(m => MODN[m]).join(', ') + ')', totais,
@@ -62682,7 +62741,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // RC 36.47: estas pinturas perderam a chama e as argolas (agora são peças que se movem). Nome novo porque o cache de imagens atravessa versões:
   // com o nome antigo, o aparelho mostraria a fogueira pintada por baixo da viva
   // 36.50: a placa da trilha ganhou nomes e o céu da noite, estrelas de verdade
-  const NOVA = { calistenia:'calistenia2', caminhada:'caminhada2', 'caminhada-p':'caminhada-p2', 'academia-p':'academia2-p' }, troca = n => { const k = n.lastIndexOf('-'), a = n.slice(0, k); return NOVA[a] ? NOVA[a] + n.slice(k) : /^(livro-)?descanso-(tarde|amanhecer)$/.test(n) ? n.replace('descanso', 'descanso2') : n === 'ceu-noite' ? 'ceu2-noite' : n === 'ceu-p-noite' ? 'ceu-p2-noite' : n; };
+  const NOVA = { calistenia:'calistenia2', 'academia-p':'academia2-p' }, troca = n => { const k = n.lastIndexOf('-'), a = n.slice(0, k); return NOVA[a] ? NOVA[a] + n.slice(k) : /^(livro-)?descanso-(tarde|amanhecer)$/.test(n) ? n.replace('descanso', 'descanso2') : n === 'ceu-noite' ? 'ceu2-noite' : n === 'ceu-p-noite' ? 'ceu-p2-noite' : n; };
   const u = n => `calc(var(--u)*${(+n).toFixed(2)})`, cx = (x, y, w, h) => `left:${u(x)};top:${u(y)};width:${u(w)};height:${u(h)};`, img = n => `./cena/vale-${troca(n)}.webp`;
 
   // ---------- movimentos que podem ser desligados um a um (para testar no aparelho) ----------
@@ -62895,7 +62954,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     return o; }
   // na frente: fogo, lâmpadas, luz que corre, argolas, capim
   function vidaFrente(v, m, E, lv, pc, on){
-    let o = ''; const esc = m !== 'dia', k = pc ? v + '-p' : v, lado = pc ? 1 : 0;
+    let o = ''; const esc = m !== 'dia', k = pc ? v + '-p' : v;
     if(esc && LZ[k] && m !== 'neblina') LZ[k].forEach((l, i) => { const r = l[2]; o += `<i class="vl-lp${on('luzes')}" style="${cx(l[0] - r*6, l[1] - r*3.4, r*12, r*10)}--f:${m === 'noite' ? 1 : .6};animation-delay:${(i*.55 - 6).toFixed(2)}s"></i>`; });
     if(v === 'm' && !pc && (m === 'noite' || m === 'tarde' || m === 'chuva')) [[237, 0], [501, -1.6], [720, -2.9]].forEach(l => { o += `<i class="vl-cone${on('luzes')}" style="${cx(l[0] - 120, 768, 240, 236)}--f:${m === 'noite' ? .34 : .2};animation-delay:${l[1]}s"></i>`; });   // as lâmpadas da academia balançam: a luz passeia pelo piso
     if(v === 'd' && !pc && !E.chuva && m === 'noite' && !tira().includes('luzes')){   // 36.53: fogueira só à noite, e apagada na chuva
@@ -63132,7 +63191,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const epoca = window.MT3615C.epoca();
     // só os lugares do plano de quem usa (mais o descanso), e não todos
     const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => { d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c')); const o = d.itens.find(i => i.m !== 'lift'); if(o && d.itens.some(i => i.m === 'lift' && !i.cali)) usa.add(JUNTO[o.m] || 'mc'); }); }catch(e){}
-    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); if(!pc) S.add('descanso3').add('rede'); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
+    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); if(!pc) S.add('descanso3').add('rede'); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'det-plaquinha'].map(img)), ...['descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
     const lista = [...new Set(L)];
     const assinatura = [epoca, pc, ...lista].join('|');
     if(ultimo71 === assinatura) return;
@@ -64687,7 +64746,7 @@ html .cq-tile.cq-carta,html .cq-tile.cq-carta.st-ok,html .cq-tile.cq-carta.st-bl
   function programa(c, id){
     const F = FILME[id], [a0, b0, a1, b1, nq, col, lin] = F || [], fw = a1 - a0, fh = b1 - b0;
     const peca = !F ? '' : `{vec2 f=u*vec2(432.,605.)-${vec([a0, b0])},z=${vec([fw, fh])};if(f.x>0.&&f.y>0.&&f.x<z.x&&f.y<z.y){float k=0.;${HORA[id]}k=clamp(k,0.,${n2(nq - .001)});float i=floor(k),m=k-i;vec3 A=celF(f,i);if(m>.01)A=mix(A,celF(f,mod(i+1.,${n2(nq)})),m);vec2 d=min(f,z-f);float w=1.;${a0 > 4 ? 'w*=smoothstep(0.,9.,f.x);' : ''}${b0 > 4 ? 'w*=smoothstep(0.,9.,f.y);' : ''}${a1 < 428 ? 'w*=smoothstep(0.,9.,z.x-f.x);' : ''}${b1 < 601 ? 'w*=smoothstep(0.,9.,z.y-f.y);' : ''}c=mix(c,A,w);}}`;
-    const L = [], cada = (A, f) => (A || []).map(f).join('\n'); let antes = '', depois = '';
+    const cada = (A, f) => (A || []).map(f).join('\n'); let antes = '', depois = '';
     // ---- movimento da imagem ----
     if(c.p) antes += `{float d=smoothstep(.40,1.,v.y);u=(u-.5)*${n2(1 - .035*c.p)}+.5;u+=o*${n2(c.p)}*(d*.022-.006);x=u*P;}\n`;
     // crina: só os fios vermelhos tremem, e só onde há vermelho em volta (o contorno e o fundo ficam no lugar)
@@ -65561,7 +65620,6 @@ html:not(.mt-desk) .mt39-trava #session-detail-slot>.mg-card{margin-top:12px!imp
   if(typeof window === 'undefined' || typeof document === 'undefined') return;
   const $i = id => document.getElementById(id), C = () => window.MT_CARTAS || {}, esc = t => typeof mtEsc === 'function' ? mtEsc(t) : String(t == null ? '' : t).replace(/[&<>"]/g, '');
   const tem = id => Array.isArray(state.trophies) && state.trophies.includes(id), dt = id => +(state.trophyDates || {})[id] || 0;
-  const dia = t => new Date(t).toLocaleDateString('pt-BR', { day:'2-digit', month:'short', year:'numeric' }).replace(/\./g, '').replace(/ de /g, ' ');
   const img = (id, ok) => `<img class="md3" src="./medalhas/3/${ok ? 'm' : 'b'}/${id}.webp" alt="" width="176" height="176" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">`;
   const selo = (t, ok) => window.mtSelo(t, { ok:!!ok, pct:ok ? 0 : mtSeloPct(t.id), mudo:1 });   // RC 36.61: as 51 em selo redondo, com a arte da carta
   // ---------- grade: só as cartas (RC 36.61 teste 3: a troca Medalhas/Cartas saiu a pedido) ----------
