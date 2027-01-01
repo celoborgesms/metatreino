@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.0-dev.3 — app-plus.js
+// MetaTreino 2027.2.1-dev.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.0-dev.3' };
+const MTP = { versao: '2027.2.1-dev.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -10066,19 +10066,16 @@ window.decoChaveDaTela = function(id){
 const WZ = {
   'scr-quiz': {
     passos: [
-      { tit:'Bem-vindo ao MetaTreino', sub:'Em poucos passos montamos um plano feito para você. Para começar, escolha o visual do app.', arte:'cadBoasVindas' },
-      { tit:'Sobre você', sub:'Como podemos te chamar e alguns dados básicos.', campos:['nick','sex','birth'] },
-      { tit:'Corpo e rotina', sub:'Usamos para ajustar a intensidade e acompanhar a sua evolução.', campos:['height','weight'] },
-      { tit:'Seu objetivo principal', sub:'Ele orienta as sugestões do plano. Dá para mudar depois.', campos:['goal'], arte:'cadObjetivo' },
-      { tit:'Sua saúde', sub:'Antes de montar o plano, marque o que vale para você.', valida:()=>window.mtSaudeErroCadastro ? mtSaudeErroCadastro() : '', campo:'saude' },
-      { tit:'Termo de ciência', sub:'Leia antes de montar o plano.', valida:()=>window.mtTermoErroCadastro ? mtTermoErroCadastro() : '', campo:'termo' }
+      { tit:'Sobre você', sub:'São 8 passos curtos. Dá para voltar e corrigir qualquer resposta.', campos:['nick','sex','birth'], arte:'cadBoasVindas' },
+      { tit:'Corpo e objetivo', sub:'Serve para ajustar a intensidade e acompanhar a sua evolução.', campos:['height','weight','goal'], arte:'cadObjetivo' },
+      { tit:'Saúde e segurança', sub:'Antes de montar o plano, marque o que vale para você e leia o termo.', campo:'saude', campo2:'termo',
+        valida(){ const s = window.mtSaudeErroCadastro ? mtSaudeErroCadastro() : ''; if(s){ this.onde = 'saude'; return s; } this.onde = 'termo'; return window.mtTermoErroCadastro ? mtTermoErroCadastro() : ''; } }
     ],
     fim: ()=>saveQuiz(), rotuloFim: 'Continuar'
   },
   'scr-setup-lift': {
     passos: [
-      { tit:'Modalidade e objetivo', sub:'Como você quer treinar e o que busca com o plano.', arte:'montarMusculacao' },
-      { tit:'Equipamentos', sub:'Marque o que você tem à disposição. O plano só usa o que você consegue fazer.' },
+      { tit:'Objetivo e equipamentos', sub:'O que você busca e o que tem à disposição. O plano só usa o que você consegue fazer.', arte:'montarMusculacao' },
       { tit:'Sua semana', sub:'Quantos dias e quanto tempo você tem. O plano se encaixa na sua rotina.', arte:'cadSemana', valida:()=>setupErroDias('lift'), campo:'dias' },
       { tit:'Experiência', sub:'O seu ponto de partida. O app recalcula com o que você registrar.', arte:'cadEvolucao' },
       { tit:'Revisão', sub:'Confira antes de montar. Toque em Alterar para corrigir qualquer item.', resumo:true, arte:'montarMusculacao' }
@@ -10087,8 +10084,7 @@ const WZ = {
   },
   'scr-setup-run': {
     passos: [
-      { tit:'Seu objetivo', sub:'Escolha a meta. O plano parte do seu nível de hoje.', arte:'cadMapa0' },
-      { tit:'Sua experiência', sub:'Responda com sinceridade: é isso que define o ponto de partida.', arte:'cadMapa1' },
+      { tit:'Objetivo e experiência', sub:'O plano parte do seu nível de hoje. Responda com sinceridade.', arte:'cadMapa1' },
       { tit:'Sua semana', sub:'Quantos dias e quanto tempo você tem para correr.', arte:'cadMapa2', valida:()=>setupErroDias('run'), campo:'dias' },
       { tit:'Cuidados e preferências', sub:'Dores ou limitações, prova alvo e onde você costuma correr.', arte:'cadMapa3' },
       { tit:'Revisão', sub:'Confira antes de montar. Toque em Alterar para corrigir qualquer item.', resumo:true, arte:'cadMapa4' }
@@ -10096,7 +10092,7 @@ const WZ = {
     fim: ()=>finishSetup('run'), rotuloFim: 'Criar meu plano'
   }
 };
-const WZ_TOTAL = 12;                 // primeiro acesso: 6 do questionário (36.55: saúde e termo) + escolha do módulo + 5 do plano
+const WZ_TOTAL = 8;                  // primeiro acesso: 3 do questionário + escolha do módulo + 4 do plano
 const wzIdx = { 'scr-quiz':0, 'scr-setup-lift':0, 'scr-setup-run':0 };
 const QUIZ_EL = { nick:'q-nick', sex:'q-sex', birth:'q-birth', height:'q-height', weight:'q-weight', goal:'q-goal' };
 const QUIZ_GOAL_LBL = { emagrecer:'Emagrecer', massa:'Ganhar massa', forca:'Ganhar força', condicionamento:'Condicionamento', tonificar:'Tonificar', saude:'Saúde geral' };
@@ -10105,8 +10101,8 @@ const GOAL_CALI_DO_QUIZ = { emagrecer:'condicionamento', massa:'hipertrofia', fo
 
 function wzNumero(id, i){
   if(id === 'scr-quiz') return { n:i+1, total:WZ_TOTAL };
-  if(id === 'scr-pick') return { n:7, total:WZ_TOTAL };
-  return cadastroPronto() ? { n:i+1, total:WZ[id].passos.length } : { n:8+i, total:WZ_TOTAL };
+  if(id === 'scr-pick') return { n:4, total:WZ_TOTAL };
+  return cadastroPronto() ? { n:i+1, total:WZ[id].passos.length } : { n:5+i, total:WZ_TOTAL };
 }
 function wzProgressoHtml(){
   return `<div class="wz-prog" role="progressbar" aria-valuemin="1"><div class="wz-prog-l"><span class="wz-n"></span></div><div class="wz-bar"><i></i></div></div>`;
@@ -10171,7 +10167,7 @@ function wzIr(id, i, op){
   tela.querySelectorAll('.wz-invalido').forEach(f=>f.classList.remove('wz-invalido'));
   if(id === 'scr-quiz' && i === 0) wzRenderTemas();
   if(id === 'scr-setup-lift' && i === 0) wzObjetivoSugerido();
-  if(id === 'scr-setup-lift' && i === 3){ try{ updateLevelHint(); }catch(e){} }
+  if(id === 'scr-setup-lift' && i === 2){ try{ updateLevelHint(); }catch(e){} }
   if(P.resumo) wzResumo(id);
   window.__wzArte = P.arte || null;
   try{ updateDeco((state && state.ui && state.ui.tab) || 'home'); }catch(e){}
@@ -10185,7 +10181,7 @@ function wzErroPasso(id, i){
   if(id === 'scr-quiz' && P.campos){
     for(const c of P.campos){ const m = quizErro(c); if(m) return { msg:m, el:$(QUIZ_EL[c]) }; }
   }
-  if(P.valida){ const m = P.valida(); if(m) return { msg:m, el: P.campo === 'saude' || P.campo === 'termo' ? $('q-' + P.campo) : wzCampoDias(id) }; }
+  if(P.valida){ const m = P.valida(); if(m) return { msg:m, el: P.onde ? $('q-' + P.onde) : wzCampoDias(id) }; }
   return null;
 }
 function wzErro(id, msg, el){
@@ -10197,7 +10193,7 @@ function wzErro(id, msg, el){
 // chamado por saveQuiz/finishSetup quando um campo barra a criação: leva à etapa dele
 function wzMostraCampo(id, campo, msg){
   const W = WZ[id]; if(!W) return;
-  const i = W.passos.findIndex(P=> (P.campos && P.campos.includes(campo)) || P.campo === campo);
+  const i = W.passos.findIndex(P=> (P.campos && P.campos.includes(campo)) || P.campo === campo || P.campo2 === campo);
   if(i < 0) return;
   if(cadTelaAtiva() !== id) showScreen(id);
   wzIr(id, i);
@@ -10291,7 +10287,7 @@ function wzResumo(id){
       ['Nome', wzEsc(p.nickname || '—')],
       ['Objetivo principal', wzEsc(QUIZ_GOAL_LBL[p.goal] || '—')],
       ['Nível de atividade', wzEsc(QUIZ_NIVEL_LBL[p.level] || '—')]
-    ], `wzEditaQuiz('${id}',1)`);
+    ], `wzEditaQuiz('${id}',0)`);
   }
   W.passos.forEach((P, i)=>{
     if(P.resumo) return;
@@ -37689,7 +37685,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     const wrapDias = document.getElementById('lift-week-days-wrap');
     if(wrapDias && !document.getElementById('lift-split')){
       wrapDias.insertAdjacentHTML('afterend', `
-        <div class="rc32-campo" data-wz="3" id="rc32-split-campo">
+        <div class="rc32-campo" data-wz="2" id="rc32-split-campo">
           <label>Divisão do treino</label>
           <div class="radio-grid" id="lift-split">
             ${optHtml('padrao', 'Clássica')}
@@ -37703,7 +37699,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
     if(prio && !document.getElementById('lift-enfase')){
       const campo = prio.closest('.field');
       if(campo) campo.insertAdjacentHTML('afterend', `
-        <div class="rc32-campo" data-wz="4" id="rc32-enfase-campo">
+        <div class="rc32-campo" data-wz="3" id="rc32-enfase-campo">
           <label>Ênfase em pernas e glúteos?</label>
           <div class="radio-grid" id="lift-enfase">
             ${optHtml('nao', 'Sem ênfase')}
@@ -41775,7 +41771,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT352;
     if(!grid || document.getElementById('mt352-casa-equip')) { sincronizaCasaEquip(); return; }
     const campo = grid.closest('.field'); if(!campo) return;
     campo.insertAdjacentHTML('beforeend', `
-      <div id="mt352-casa-equip" class="mt352-casa" data-wz="2">
+      <div id="mt352-casa-equip" class="mt352-casa" data-wz="1">
         <b>Em casa, o que você realmente tem?</b>
         <p>Marque só o que existe. Sem marcar, o plano não pressupõe barra fixa, banco/mesa nem paralelas.</p>
         <label><input type="checkbox" data-casa="barra"> Barra fixa</label>
@@ -58842,6 +58838,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32A;
     if(aplicada) return `<div class="mt367-prop ok">${cab}<small class="mt367-prop-n">Aplicado no seu plano.${diasReais(p)}${p.enviada ? ' Sugestão enviada para a sua dupla.' : ''}</small>
       <div class="mt367-prop-b"><button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'desfazer')">Desfazer</button>${dupla && !p.enviada ? `<button type="button" class="btn btn-ghost" onclick="mt369Prop(${i},${j},'enviar')">Enviar sugestão à dupla</button>` : ''}</div></div>`;
     if(p.recusada) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">Recusada. Nada mudou no seu plano.</small></div>`;
+    if(p.tipo === 'plano_semanal' && ((atual(ler()) || {}).msgs || []).some((m, k) => k > i && (m.propostas || []).some(x => x.tipo === 'plano_semanal' && ((x.musculacao && p.musculacao) || ((x.corrida || x.caminhada) && (p.corrida || p.caminhada)))))) return `<div class="mt367-prop"><small class="mt367-prop-n" style="margin:0">Proposta substituída pela mais nova, abaixo.</small></div>`;
     const an = typeof window.mt369Analisar === 'function' ? window.mt369Analisar(p) : { ok:false, porque:'' };
     if(!an.ok) return `<div class="mt367-prop">${cab}<small class="mt367-prop-n">${esc(an.porque || 'Sugestão da IA, só para você decidir.')}</small></div>`;
     if(an.semana) return semanaHtml(an, cab, i, j);
@@ -61748,7 +61745,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
 // =====================================================================
 // RC 36.22 — METAMORFOSE NO META ASSISTENTE
 // Ao confirmar um treino montado pelo Assistente, a mesma animação da montagem aparece por cima. O plano JÁ foi aplicado e
-// salvo antes dela: é só visual, um toque pula, e Confirmar, Desfazer e o plano não mudam. Os textos vêm do plano aplicado.
+// salvo antes dela: é só visual, e Confirmar, Desfazer e o plano não mudam. Os textos vêm do plano aplicado.
 // Ajustes pequenos (trocar exercício, séries, descanso, metas) continuam sem animação.
 // =====================================================================
 (function(){
@@ -61760,18 +61757,25 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
   function etapas(p){
     const forca = p.tipo === 'ficha' || (p.tipo === 'plano_semanal' && tem(p.musculacao)) || (p.tipo === 'plano_dupla' && p.modo === 'mesmo_treino'), corre = p.tipo === 'plano_semanal' && (tem(p.corrida) || tem(p.caminhada)), anda = !!((((state.modules || {}).run || {}).setup || {}).caminhar);
     const L = forca ? plano('lift') : null, R = corre ? plano('run') : null, E = []; if(!L && !R) return null;
-    const q = (n, s, p) => `<b>${n} ${n === 1 ? s : p}</b>`, nR = R ? (R.workouts || []).length : 0, corr = anda ? ['caminhada', 'caminhadas'] : ['corrida', 'corridas'];
-    if(L){
-      const W = L.workouts || [], ex = W.reduce((s, w) => s + (w.exercises || []).length, 0);
-      if(ex) E.push({ forma:'halter', fase:'Musculação', txt: `${q(W.length, 'treino', 'treinos')} com ${ex} exercícios` });
-      if(!R && dias(L)) E.push({ forma:'ficha', fase:'Seus dias', txt:`<b>${dias(L)}</b>` });
+    const q = (n, s, p) => `<b>${n} ${n === 1 ? s : p}</b>`, WL = (L && L.workouts) || [], WR = (R && R.workouts) || [], corr = anda ? ['caminhada', 'caminhadas'] : ['corrida', 'corridas'], sl = ((state.modules || {}).lift || {}).setup || {}, sr = ((state.modules || {}).run || {}).setup || {};
+    const metaL = ({ hipertrofia:'ganhar massa', forca:'ganhar força', emagrecimento:'emagrecer', resistencia:'resistência' })[sl.goal] || '', metaR = anda ? 'caminhar com regularidade' : (typeof RGOAL !== 'undefined' && RGOAL[sr.goal] ? RGOAL[sr.goal].nome.toLowerCase() : '');
+    // todas as etapas contam o que está mesmo no plano montado
+    const metas = [L && metaL ? `Musculação: <b>${mtEsc(metaL)}</b>` : '', R && metaR ? `${anda ? 'Caminhada' : 'Corrida'}: <b>${mtEsc(metaR)}</b>` : ''].filter(Boolean).join('<br>');
+    if(metas) E.push({ forma: L ? 'anilha' : 'pino', fase: L && R ? 'Definindo os objetivos' : 'Definindo o objetivo', txt: metas });
+    const ex = WL.flatMap(w => w.exercises || []), se = ex.reduce((t, e) => t + (+e.sets || 0), 0), gr = [...new Set(ex.map(e => e.part).filter(Boolean))];
+    if(ex.length){
+      E.push({ forma:'halter', fase:'Selecionando os exercícios', txt:`${q(ex.length, 'exercício', 'exercícios')} para ${q(gr.length, 'grupo muscular', 'grupos musculares')}` });
+      if(se) E.push({ forma:'barra', fase:'Organizando séries e repetições', txt:`${q(se, 'série', 'séries')} na semana, em ${q(WL.length, 'treino', 'treinos')}` });
     }
-    if(nR) E.push({ forma:'tenis', fase: anda ? 'Caminhada' : 'Corrida', txt:`${q(nR, corr[0], corr[1])} por semana` });
-    if(R && !L && dias(R)) E.push({ forma:'ficha', fase:'Seus dias', txt:`<b>${dias(R)}</b>` });
-    // dois planos: uma animação só, com a semana inteira no meio
-    if(L && R) E.push({ forma:'ficha', fase:'Sua semana', txt:`<b>${dias({ workouts:(L.workouts || []).concat(R.workouts || []) })}</b>` });
-    E.push({ emo:'✅', forma:'m', fase:'Tudo salvo', txt:'Dá para desfazer quando quiser' });
-    if(L && R) return { mod:'lift', E, rot:{ tag:'Sua semana de treinos', fim:'Sua semana está pronta', resumo:`${(L.workouts || []).length} de musculação · ${nR} de ${corr[0]}` } };
+    if(WR.length){
+      E.push({ forma:'tenis', fase: anda ? 'Montando as caminhadas' : 'Montando as corridas', txt:`${q(WR.length, corr[0], corr[1])} por semana` });
+      const d = WR.map(w => +w.duration || 0).filter(Boolean), mi = Math.min(...d), ma = Math.max(...d), zero = !anda && R.motor && R.motor.nivel === 0 && R.motor.estagio === 0;
+      if(d.length) E.push({ forma:'cronometro', fase:'Ajustando o tempo ao seu nível', txt:`<b>${mi === ma ? mi : mi + ' a ' + ma} min</b> por treino${zero ? ', começando com caminhada' : ''}` });
+    }
+    const todos = dias({ workouts:WL.concat(WR) }), outro = L && !R ? plano('run') : R && !L ? plano('lift') : null, cheios = new Set(WL.concat(WR, (outro && outro.workouts) || []).map(w => +w.dayIdx)), livres = [1, 2, 3, 4, 5, 6, 7].filter(d => !cheios.has(d));
+    if(todos) E.push({ forma:'ficha', fase:'Organizando a semana', txt:`<b>${todos}</b>${livres.length && livres.length < 4 ? `<br>Descanso: ${lista(livres.map(d => D[d]))}` : ''}` });
+    E.push({ emo:'✅', forma:'m', fase:'Preparando seu treino', txt: L && R ? 'Juntando os dois planos na sua semana' : 'Conferindo o plano' });
+    if(L && R) return { mod:'lift', E, rot:{ tag:'Sua semana de treinos', fim:'Sua semana está pronta', resumo:`${WL.length} de musculação · ${WR.length} de ${corr[0]}` } };
     return { mod: L ? 'lift' : 'run', E };
   }
   window.mt3622Etapas = etapas;
@@ -61781,7 +61785,7 @@ html.mt-desk #scr-sessions .wrap.dk-grade>*{grid-column:1!important}`;
       if(typeof window.mtMetamorfose !== 'function' || !p || document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return false;
       const x = etapas(p); if(!x) return false;
       let feito = false, ov = null; const fim = () => { if(feito) return; feito = true; if(ov){ ov.classList.add('mf-sai'); ov.style.pointerEvents = 'none'; setTimeout(() => ov.remove(), 520); } if(depois) depois(); };
-      ov = window.mtMetamorfose(x.mod, x.E, fim, x.rot); ov.classList.add('mf-toque'); ov.addEventListener('click', fim); setTimeout(fim, 20000); return true;
+      ov = window.mtMetamorfose(x.mod, x.E, fim, x.rot); setTimeout(fim, 30000); return true;
     }catch(e){ console.log('metamorfose do assistente:', e); return false; }
   };
 })();

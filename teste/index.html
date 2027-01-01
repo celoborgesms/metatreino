@@ -64,8 +64,8 @@
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="preload" href="./letras/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com">
-<link rel="preload" href="./app.js?v=2027.2.0-dev.3" as="script">
-<link rel="preload" href="./app-plus.js?v=2027.2.0-dev.3" as="script">
+<link rel="preload" href="./app.js?v=2027.2.1-dev.1" as="script">
+<link rel="preload" href="./app-plus.js?v=2027.2.1-dev.1" as="script">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -3345,7 +3345,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
     <div class="list-row hidden" id="quiz-admin-btn" onclick="goAdmin()" style="margin-bottom:16px;color:var(--accent-2);border-color:var(--line-warn);background:var(--tint-warn)"><span class="row-ico" data-ico="chave"></span><span>Acessar Painel ADM</span><span id="quiz-adm-badge" style="display:none;margin-left:auto;background:var(--danger);color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:2px 8px">0</span></div>
 
     <!-- Beta 38: cadastro em etapas. data-wz = número da etapa (parte 33 do app-plus) -->
-    <div class="field wz-boas" data-wz="1" data-rotulo="Boas-vindas">
+    <div class="field wz-boas" data-wz="99" data-rotulo="Boas-vindas">
       <ul class="wz-passos-lista">
         <li><span data-ico="dados"></span><span><b>Você e seu objetivo</b>Dados básicos para calcular o ponto de partida.</span></li>
         <li><span data-ico="modal"></span><span><b>Como você vai treinar</b>Modalidade, equipamentos e os dias da semana.</span></li>
@@ -3353,31 +3353,31 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </ul>
       <div class="wz-nota">Leva cerca de 2 minutos. Dá para voltar e corrigir qualquer resposta.</div>
     </div>
-    <div class="field" data-wz="1" data-rotulo="Tema"><label>Escolha o visual</label>
+    <div class="field" data-wz="99" data-rotulo="Tema"><label>Escolha o visual</label>
       <div class="wz-temas" id="wz-temas" role="radiogroup" aria-label="Tema do app"></div>
       <div class="wz-nota">O tema muda na hora. Você troca quando quiser em Perfil › Aparência.</div>
     </div>
-    <div class="field" data-wz="1" data-rotulo="Estilo dos ícones"><label>Estilo dos ícones</label>
+    <div class="field" data-wz="99" data-rotulo="Estilo dos ícones"><label>Estilo dos ícones</label>
       <div class="ic-opcoes" id="wz-icones" role="group" aria-label="Estilo dos ícones"></div>
       <div class="wz-nota" id="wz-icones-nota">Você troca quando quiser em Perfil › Estilo dos ícones.</div>
     </div>
 
-    <div class="apoio" data-wz="2" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M12 8v4.5M12 15.6h.01"/></svg><span><b>Os treinos são sugestões.</b> Eles usam as suas respostas e não substituem médico nem personal. Se tiver algum problema de saúde, fale com um médico antes de começar.</span></div>
-    <div class="field" data-wz="2"><label for="q-nick">Como quer ser chamado?</label><input class="input" id="q-nick" placeholder="Ex: Celo, João, Bea..." autocomplete="nickname"></div>
-    <div class="field" data-wz="2"><label>Sexo</label>
+    <div class="apoio" data-wz="3" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M12 8v4.5M12 15.6h.01"/></svg><span><b>Os treinos são sugestões.</b> Eles usam as suas respostas e não substituem médico nem personal. Se tiver algum problema de saúde, fale com um médico antes de começar.</span></div>
+    <div class="field" data-wz="1"><label for="q-nick">Como quer ser chamado?</label><input class="input" id="q-nick" placeholder="Ex: Celo, João, Bea..." autocomplete="nickname"></div>
+    <div class="field" data-wz="1"><label>Sexo</label>
       <div class="radio-grid g3" id="q-sex"><div class="opt" data-val="m">Masculino</div><div class="opt" data-val="f">Feminino</div><div class="opt" data-val="o">Outro</div></div>
     </div>
-    <div class="field" data-wz="2"><label for="q-birth">Data de nascimento</label><input class="input mono" type="date" id="q-birth"><div class="wz-nota">Usamos para ajustar o treino à sua idade e para lembrar do seu aniversário.</div></div>
-    <div class="field" data-wz="2"><label for="q-whats">WhatsApp (com DDD) <span style="font-weight:400;color:var(--text-mute)">— opcional</span></label><input class="input mono" type="tel" id="q-whats" placeholder="Ex: 61999999999" autocomplete="tel"></div>
-    <div class="field" data-wz="3"><label for="q-height">Altura (cm)</label><input class="input mono" type="number" inputmode="numeric" id="q-height" placeholder="Ex: 175" min="100" max="230"></div>
-    <div class="field" data-wz="3"><label for="q-weight">Peso atual (kg)</label><input class="input mono" type="number" inputmode="decimal" step="0.1" id="q-weight" placeholder="Ex: 78" min="30" max="250"></div>
-    <div class="field" data-wz="3" data-rotulo="IMC"><div class="wz-imc" id="wz-imc" hidden aria-live="polite"></div></div>
-    <div class="field" data-wz="3"><label>Nível atual de atividade</label>
+    <div class="field" data-wz="1"><label for="q-birth">Data de nascimento</label><input class="input mono" type="date" id="q-birth"><div class="wz-nota">Usamos para ajustar o treino à sua idade e para lembrar do seu aniversário.</div></div>
+    <div class="field" data-wz="1"><label for="q-whats">WhatsApp (com DDD) <span style="font-weight:400;color:var(--text-mute)">— opcional</span></label><input class="input mono" type="tel" id="q-whats" placeholder="Ex: 61999999999" autocomplete="tel"></div>
+    <div class="field" data-wz="2"><label for="q-height">Altura (cm)</label><input class="input mono" type="number" inputmode="numeric" id="q-height" placeholder="Ex: 175" min="100" max="230"></div>
+    <div class="field" data-wz="2"><label for="q-weight">Peso atual (kg)</label><input class="input mono" type="number" inputmode="decimal" step="0.1" id="q-weight" placeholder="Ex: 78" min="30" max="250"></div>
+    <div class="field" data-wz="2" data-rotulo="IMC"><div class="wz-imc" id="wz-imc" hidden aria-live="polite"></div></div>
+    <div class="field" data-wz="2"><label>Nível atual de atividade</label>
       <div class="radio-grid g3" id="q-level"><div class="opt on" data-val="sedentario">Sedentário</div><div class="opt" data-val="ativo">Ativo</div><div class="opt" data-val="atleta">Atleta</div></div>
       <div class="wz-nota">Sedentário: quase não treina. Ativo: treina às vezes. Atleta: treina com regularidade há meses.</div>
     </div>
 
-    <div class="field" data-wz="4"><label>Objetivo principal</label>
+    <div class="field" data-wz="2"><label>Objetivo principal</label>
       <div class="radio-grid opt-ico-grid" id="q-goal">
         <div class="opt" data-val="emagrecer"><span data-ico="baixa"></span>Emagrecer</div>
         <div class="opt" data-val="massa"><span data-ico="sobe"></span>Ganhar massa</div>
@@ -3387,8 +3387,8 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="saude"><span data-ico="coracao"></span>Saúde geral</div>
       </div>
     </div>
-    <div class="field" data-wz="5" data-rotulo="Saúde"><div id="q-saude"></div></div>
-    <div class="field" data-wz="6" data-rotulo="Termo"><div id="q-termo"></div></div>
+    <div class="field" data-wz="3" data-rotulo="Saúde"><div id="q-saude"></div></div>
+    <div class="field" data-wz="3" data-rotulo="Termo"><div id="q-termo"></div></div>
     <div id="q-err"></div>
     <button class="btn btn-primary btn-block wz-orig" style="margin-top:16px" onclick="saveQuiz()">Continuar →</button>
   </div>
@@ -3495,20 +3495,20 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
           <div class="opt" data-val="habilidades" style="grid-column:1/-1"><span data-ico="invertido"></span>Domínio de habilidades</div>
         </div>
       </div>
-      <div class="field" data-wz="3"><label>Tempo por sessão</label>
+      <div class="field" data-wz="2"><label>Tempo por sessão</label>
         <div class="radio-grid g4" id="cali-tempo" style="grid-template-columns:repeat(4,1fr)">
           <div class="opt" data-val="30">30 min</div><div class="opt on" data-val="45">45 min</div><div class="opt" data-val="60">60 min</div><div class="opt" data-val="75">75 min</div>
         </div>
         <div class="wz-nota">É o tempo que você tem disponível. Cada sessão é montada para caber nele, com aquecimento incluído.</div>
       </div>
-      <div class="field" data-wz="4"><label>Nível na calistenia</label>
+      <div class="field" data-wz="3"><label>Nível na calistenia</label>
         <div class="radio-grid" id="cali-nivel">
           <div class="opt on" data-val="1">Iniciante</div><div class="opt" data-val="2">Intermediário</div>
           <div class="opt" data-val="3">Avançado</div><div class="opt" data-val="4">Especialista</div>
         </div>
         <div class="wz-nota">Define a dificuldade das progressões, não a duração. É só o ponto de partida: o nível real é recalculado pelas suas séries registradas.</div>
       </div>
-      <div class="field" data-wz="2"><label>Equipamentos que você tem</label>
+      <div class="field" data-wz="1"><label>Equipamentos que você tem</label>
         <div class="radio-grid" id="cali-equip">
           <div class="opt opt-multi" data-val="barra">Barra fixa</div>
           <div class="opt opt-multi" data-val="paralelas">Barras paralelas</div>
@@ -3529,14 +3529,14 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="resistencia"><span data-ico="cronometro"></span>Resistência</div>
       </div>
     </div>
-    <div class="field" data-wz="3"><label>Dias por semana</label>
+    <div class="field" data-wz="2"><label>Dias por semana</label>
       <div class="radio-grid g3" id="lift-days">
         <div class="opt" data-val="3">3 dias</div>
         <div class="opt on" data-val="4">4 dias</div>
         <div class="opt" data-val="5">5 dias</div><div class="opt" data-val="6">6 dias</div>
       </div>
     </div>
-    <div id="lift-week-days-wrap"><div class="field" data-wz="3" data-rotulo="Dias da semana"><label>Quais dias? (selecione <span id="lift-days-count">4</span>)</label>
+    <div id="lift-week-days-wrap"><div class="field" data-wz="2" data-rotulo="Dias da semana"><label>Quais dias? (selecione <span id="lift-days-count">4</span>)</label>
       <div class="radio-grid" id="lift-week-days" style="grid-template-columns:repeat(4,1fr)">
         <div class="opt opt-multi" data-val="1">Seg</div>
         <div class="opt opt-multi" data-val="2">Ter</div>
@@ -3548,13 +3548,13 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </div>
     </div></div>
     <!-- Beta 63: tempo disponível por sessão também na musculação (no Híbrido vale o "Tempo por sessão" da calistenia) -->
-    <div class="field gym-only lift-tempo-f" data-wz="3" data-rotulo="Tempo por sessão"><label>Tempo por sessão</label>
+    <div class="field gym-only lift-tempo-f" data-wz="2" data-rotulo="Tempo por sessão"><label>Tempo por sessão</label>
       <div class="radio-grid" id="lift-tempo" style="grid-template-columns:repeat(5,1fr)">
         <div class="opt" data-val="30">30 min</div><div class="opt" data-val="45">45 min</div><div class="opt on" data-val="60">60 min</div><div class="opt" data-val="75">75 min</div><div class="opt" data-val="90">90 min</div>
       </div>
       <div class="wz-nota">Duração aproximada, incluindo aquecimento, descansos e troca de aparelho. O tempo real pode variar.</div>
     </div>
-    <div class="field gym-only" data-wz="2"><label>Equipamentos da academia / casa</label>
+    <div class="field gym-only" data-wz="1"><label>Equipamentos da academia / casa</label>
       <div class="radio-grid opt-ico-grid" id="lift-equip">
         <div class="opt on" data-val="academia"><span data-ico="rack"></span>Academia completa</div>
         <div class="opt" data-val="halteres"><span data-ico="halter"></span>Só halteres</div>
@@ -3567,7 +3567,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div id="equip-count" style="font-size:12px;color:var(--text-dim);margin-top:8px;text-align:center"></div>
       </div>
     </div>
-    <div class="field gym-only" data-wz="4"><label>Nível de experiência</label>
+    <div class="field gym-only" data-wz="3"><label>Nível de experiência</label>
       <div class="radio-grid g3" id="lift-level">
         <div class="opt on" data-val="iniciante">Iniciante</div>
         <div class="opt" data-val="intermediario">Intermediário</div>
@@ -3576,7 +3576,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       <div id="lift-level-hint" style="margin-top:8px;font-size:12px;color:var(--text-dim)"></div>
     </div>
     <!-- Beta 63: prioridade opcional — muda a ordem e o volume, nunca o sexo da pessoa -->
-    <div class="field gym-only" data-wz="4" data-rotulo="Prioridade"><label>Quer priorizar algum grupo? (opcional, até 2)</label>
+    <div class="field gym-only" data-wz="3" data-rotulo="Prioridade"><label>Quer priorizar algum grupo? (opcional, até 2)</label>
       <div class="radio-grid" id="lift-prio" style="grid-template-columns:repeat(3,1fr)">
         <div class="opt opt-multi" data-val="Peito">Peito</div><div class="opt opt-multi" data-val="Costas">Costas</div><div class="opt opt-multi" data-val="Ombro">Ombros</div>
         <div class="opt opt-multi" data-val="Braços">Braços</div><div class="opt opt-multi" data-val="Pernas">Pernas</div><div class="opt opt-multi" data-val="Glúteos">Glúteos</div>
@@ -3584,7 +3584,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       <div class="wz-nota">O grupo escolhido abre o treino do dia, quando você está mais descansado, e recebe um pouco mais de volume na semana.</div>
     </div>
     <!-- Beta 40: dores e limitações para TODAS as modalidades (o gerador troca os exercícios incompatíveis) -->
-    <div class="field" data-wz="4" data-rotulo="Dores ou limitações"><label>Alguma dor ou limitação? (opcional, marque quantas quiser)</label>
+    <div class="field" data-wz="3" data-rotulo="Dores ou limitações"><label>Alguma dor ou limitação? (opcional, marque quantas quiser)</label>
       <div class="radio-grid" id="lift-lim">
         <div class="opt opt-multi" data-val="joelho">Joelho</div>
         <div class="opt opt-multi" data-val="ombro">Ombro</div>
@@ -3598,7 +3598,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
     </div>
     <!-- Beta 38: teste rápido e limitações saíram de #cali-setup para virem depois do nível (etapa "Experiência") -->
     <div id="cali-setup-2" style="display:none">
-      <div class="field" data-wz="4" data-rotulo="Teste rápido"><label>Teste rápido (opcional — deixa o plano mais preciso)</label>
+      <div class="field" data-wz="3" data-rotulo="Teste rápido"><label>Teste rápido (opcional — deixa o plano mais preciso)</label>
         <div class="cali-teste">
           <label>Flexões seguidas<input class="input" type="number" min="0" max="100" inputmode="numeric" id="ct-flexao" placeholder="—"></label>
           <label>Barras seguidas<input class="input" type="number" min="0" max="50" inputmode="numeric" id="ct-barra" placeholder="—"></label>
@@ -3606,7 +3606,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
           <label>Prancha (segundos)<input class="input" type="number" min="0" max="600" inputmode="numeric" id="ct-prancha" placeholder="—"></label>
         </div>
       </div>
-      <div class="field" data-wz="4" style="display:none" aria-hidden="true"><label>Limitações (opcional)</label>
+      <div class="field" data-wz="3" style="display:none" aria-hidden="true"><label>Limitações (opcional)</label>
         <div class="radio-grid" id="cali-limites">
           <div class="opt opt-multi" data-val="semimpacto">Evitar saltos</div>
           <div class="opt opt-multi" data-val="punho">Punhos sensíveis</div>
@@ -3615,11 +3615,11 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         </div>
       </div>
     </div>
-    <div class="field" data-wz="3" data-rotulo="Início"><label>Quando você começa? (opcional)</label>
+    <div class="field" data-wz="2" data-rotulo="Início"><label>Quando você começa? (opcional)</label>
       <input class="input" type="date" id="lift-start-date" style="color-scheme:dark">
       <div style="color:var(--text-mute);font-size:12px;margin-top:4px">Deixe vazio para começar hoje. Dias antes da data escolhida não contam como falta.</div>
     </div>
-    <div class="field wz-resumo" data-wz="5" id="wz-resumo-lift"></div>
+    <div class="field wz-resumo" data-wz="4" id="wz-resumo-lift"></div>
 
     <button class="btn btn-primary btn-block wz-orig" style="margin-top:16px" onclick="finishSetup('lift')">Criar meu plano →</button>
   </div>
@@ -3644,7 +3644,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="42km">Maratona (42 km)</div>
       </div>
     </div>
-    <div class="field" data-wz="2" data-rotulo="Experiência"><label>Sua experiência com corrida</label>
+    <div class="field" data-wz="1" data-rotulo="Experiência"><label>Sua experiência com corrida</label>
       <div class="radio-grid run-col1" id="run-exp">
         <div class="opt" data-val="nunca">Nunca corri / estou sedentário(a)</div>
         <div class="opt on" data-val="caminho">Caminho, mas quase não corro</div>
@@ -3653,7 +3653,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="experiente">Corro há anos / faço provas</div>
       </div>
     </div>
-    <div class="field" data-wz="2" data-rotulo="Corre sem parar"><label>Hoje, quanto tempo você consegue correr sem parar?</label>
+    <div class="field" data-wz="1" data-rotulo="Corre sem parar"><label>Hoje, quanto tempo você consegue correr sem parar?</label>
       <div class="radio-grid" id="run-cont">
         <div class="opt on" data-val="0">Ainda não consigo</div>
         <div class="opt" data-val="5">1 a 5 min</div>
@@ -3665,7 +3665,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </div>
       <div class="run-hint-sm">Sem teste: responda pelo que você fez nas últimas semanas.</div>
     </div>
-    <div class="field run-exp-mais" id="run-kmsem-wrap" data-wz="2" data-rotulo="Km por semana"><label>Quantos km por semana, em média, nas últimas semanas?</label>
+    <div class="field run-exp-mais" id="run-kmsem-wrap" data-wz="1" data-rotulo="Km por semana"><label>Quantos km por semana, em média, nas últimas semanas?</label>
       <div class="radio-grid g3" id="run-kmsem">
         <div class="opt on" data-val="0">Quase nada</div>
         <div class="opt" data-val="8">Até 10 km</div>
@@ -3675,14 +3675,14 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="60">Mais de 50 km</div>
       </div>
     </div>
-    <div class="field run-exp-mais" id="run-marca-wrap" data-wz="2" data-rotulo="Tempo recente"><label>Um tempo seu recente em alguma distância (opcional)</label>
+    <div class="field run-exp-mais" id="run-marca-wrap" data-wz="1" data-rotulo="Tempo recente"><label>Um tempo seu recente em alguma distância (opcional)</label>
       <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
         <select class="input" id="run-marca-dist" style="flex:1.2;min-width:96px"><option value="">Distância</option><option value="3">3 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="21.0975">21 km</option><option value="42.195">42 km</option></select>
         <div class="tempo-hms" style="flex:2"><input class="input mono" type="number" min="0" max="9" inputmode="numeric" id="run-marca-h" placeholder="h"><span>:</span><input class="input mono" type="number" min="0" max="59" inputmode="numeric" id="run-marca-m" placeholder="min"><span>:</span><input class="input mono" type="number" min="0" max="59" inputmode="numeric" id="run-marca-s" placeholder="seg"></div>
       </div>
       <div class="run-hint-sm">Dos últimos 3 meses, correndo forte (prova ou teste). Com ele eu calculo seus ritmos de treino. Sem ele, os treinos vão por esforço até eu ter dados seus.</div>
     </div>
-    <div class="field" data-wz="3"><label>Tempo disponível por treino</label>
+    <div class="field" data-wz="2"><label>Tempo disponível por treino</label>
       <div class="radio-grid g3" id="run-tempo">
         <div class="opt" data-val="20">20 min</div>
         <div class="opt" data-val="30">30 min</div>
@@ -3692,7 +3692,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="120">2 horas</div>
       </div>
     </div>
-    <div class="field run-exp-mais" id="run-tempolongo-wrap" data-wz="3" data-rotulo="Treino mais longo"><label>No dia do treino mais longo, até quanto tempo?</label>
+    <div class="field run-exp-mais" id="run-tempolongo-wrap" data-wz="2" data-rotulo="Treino mais longo"><label>No dia do treino mais longo, até quanto tempo?</label>
       <div class="radio-grid g3" id="run-tempolongo">
         <div class="opt on" data-val="0">O mesmo</div>
         <div class="opt" data-val="75">1h15</div>
@@ -3702,7 +3702,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="200">3h20</div>
       </div>
     </div>
-    <div class="field" data-wz="2" data-rotulo="Parado agora"><label>Está parado(a) agora?</label>
+    <div class="field" data-wz="1" data-rotulo="Parado agora"><label>Está parado(a) agora?</label>
       <div class="radio-grid" id="run-parado">
         <div class="opt on" data-val="0">Não, estou treinando</div>
         <div class="opt" data-val="10">1 a 2 semanas parado</div>
@@ -3711,7 +3711,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </div>
       <div class="run-hint-sm">Se você já registra corridas no app, eu uso o seu histórico real.</div>
     </div>
-    <div class="field" data-wz="4" data-rotulo="Dor ou limitação"><label>Alguma dor ou limitação? (marque quantas quiser)</label>
+    <div class="field" data-wz="3" data-rotulo="Dor ou limitação"><label>Alguma dor ou limitação? (marque quantas quiser)</label>
       <div class="radio-grid" id="run-lim">
         <div class="opt opt-multi" data-val="joelho">Joelho</div>
         <div class="opt opt-multi" data-val="tornozelo">Tornozelo / pé</div>
@@ -3722,7 +3722,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </div>
       <div class="run-hint-sm">Com limitação, o plano tira subidas e tiros fortes e controla o impacto. Dor que persiste ou piora correndo precisa de avaliação profissional — o app não diagnostica lesões.</div>
     </div>
-    <div class="run-nivel-hint" id="run-nivel-hint" data-wz="2"></div>
+    <div class="run-nivel-hint" id="run-nivel-hint" data-wz="1"></div>
     <div class="field" style="display:none"><label>Nível</label>
       <div class="radio-grid g3" id="run-level">
         <div class="opt on" data-val="iniciante">Iniciante</div>
@@ -3730,7 +3730,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="avancado">Avançado</div>
       </div>
     </div>
-    <div class="field" data-wz="3"><label>Dias por semana</label>
+    <div class="field" data-wz="2"><label>Dias por semana</label>
       <div class="radio-grid g3" id="run-days">
         <div class="opt" data-val="2">2 dias</div>
         <div class="opt" data-val="3">3 dias</div>
@@ -3738,7 +3738,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt" data-val="5">5 dias</div><div class="opt" data-val="6">6 dias</div>
       </div>
     </div>
-    <div id="run-week-days-wrap"><div class="field" data-wz="3" data-rotulo="Dias da semana"><label>Quais dias? (selecione <span id="run-days-count">4</span>)</label>
+    <div id="run-week-days-wrap"><div class="field" data-wz="2" data-rotulo="Dias da semana"><label>Quais dias? (selecione <span id="run-days-count">4</span>)</label>
       <div class="radio-grid" id="run-week-days" style="grid-template-columns:repeat(4,1fr)">
         <div class="opt opt-multi" data-val="1">Seg</div>
         <div class="opt opt-multi" data-val="2">Ter</div>
@@ -3749,7 +3749,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <div class="opt opt-multi" data-val="7">Dom</div>
       </div>
     </div></div>
-    <div class="field" data-wz="4" data-rotulo="Prova alvo"><label>Tem prova alvo? (opcional)</label>
+    <div class="field" data-wz="3" data-rotulo="Prova alvo"><label>Tem prova alvo? (opcional)</label>
       <div class="row" style="gap:8px">
         <input class="input" type="date" id="run-race-date" style="color-scheme:dark;flex:1.4" aria-label="Data da prova">
         <input class="input" type="time" id="run-race-time" style="color-scheme:dark;flex:1" placeholder="Horário" aria-label="Horário da largada">
@@ -3757,7 +3757,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       <div style="color:var(--text-mute);font-size:12px;margin-top:4px">O horário é opcional — com ele eu te mando o checklist antes da largada e pergunto como foi depois.</div>
       <div class="text-dim" style="font-size:12px;margin-top:4px">Se preencher, o plano ajusta o cronograma para chegar em pico nessa data.</div>
     </div>
-    <div class="field" data-wz="4"><label>Terreno preferido</label>
+    <div class="field" data-wz="3"><label>Terreno preferido</label>
       <div class="radio-grid opt-ico-grid" id="run-terrain">
         <div class="opt on" data-val="asfalto"><span data-ico="estrada"></span>Asfalto</div>
         <div class="opt" data-val="esteira"><span data-ico="esteira"></span>Esteira</div>
@@ -3766,11 +3766,11 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </div>
     </div>
 
-    <div class="field" data-wz="3" data-rotulo="Início"><label>Quando você começa? (opcional)</label>
+    <div class="field" data-wz="2" data-rotulo="Início"><label>Quando você começa? (opcional)</label>
       <input class="input" type="date" id="run-start-date" style="color-scheme:dark">
       <div style="color:var(--text-mute);font-size:12px;margin-top:4px">Deixe vazio para começar hoje. Dias antes da data escolhida não contam como falta.</div>
     </div>
-    <div class="field wz-resumo" data-wz="5" id="wz-resumo-run"></div>
+    <div class="field wz-resumo" data-wz="4" id="wz-resumo-run"></div>
     <button class="btn btn-primary btn-block wz-orig" style="margin-top:16px" onclick="finishSetup('run')">Criar meu plano →</button>
   </div>
 </div>
@@ -4183,7 +4183,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027.2.0-dev.3</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027.2.1-dev.1</span>
     </div>
   </div>
 </div>
@@ -4281,7 +4281,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027.2.0-dev.3"></script>
+<script src="./app.js?v=2027.2.1-dev.1"></script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4299,7 +4299,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
 })();
 </script>
-<script src="./app-plus.js?v=2027.2.0-dev.3"></script>
+<script src="./app-plus.js?v=2027.2.1-dev.1"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga
