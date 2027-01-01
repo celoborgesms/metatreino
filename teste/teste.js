@@ -34,8 +34,8 @@
   }
   if(window.caches){ var ck = caches.keys.bind(caches); caches.keys = function(){ return ck().then(function(l){ return l.filter(function(n){ return n.indexOf('mtteste') === 0; }); }); }; }
   document.addEventListener('DOMContentLoaded', function(){
-    var b = document.createElement('div'); b.id = 'mt-selo-teste'; b.textContent = 'VERSÃO DE TESTE';
-    b.setAttribute('style', 'position:fixed;z-index:2147483000;top:0;left:50%;transform:translateX(-50%);padding:2px 10px 3px;border-radius:0 0 10px 10px;background:#f3a22c;color:#1d1303;font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.06em;pointer-events:none');
+    var b = document.createElement('div'); b.id = 'mt-selo-teste'; b.textContent = 'TESTE';
+    b.setAttribute('style', 'position:fixed;z-index:2147483000;left:0;top:42%;transform:rotate(180deg);writing-mode:vertical-rl;padding:8px 2px;border-radius:8px 0 0 8px;background:#f3a22c;color:#1d1303;font:700 9px/1.2 system-ui,sans-serif;letter-spacing:.08em;pointer-events:none;opacity:.9');
     document.body.appendChild(b);
     var g = document.getElementById('google-btn'); if(!g) return;
     var n = document.createElement('p'); n.setAttribute('role', 'note'); n.setAttribute('style', 'margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1.5px solid #f3a22c;font-size:14px;line-height:1.45');
