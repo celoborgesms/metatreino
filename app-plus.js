@@ -62486,7 +62486,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // livro não fica no banco em dia de chuva: choveu hoje até agora, ou chove nas próximas três horas
   const molhado = () => { try{ const h = tempo().horas, g = new Date(); return !!h && h.some(x => { const d = new Date(x[0]); return d.toDateString() === g.toDateString() && d - g < 3*36e5 && x[1] >= 51 && x[1] < 100 && !(x[1] >= 71 && x[1] <= 77); }); }catch(e){ return false; } };
   const pressa = () => { const v = tempo().vento; return v == null ? .72 : .92 - Math.min(40, Math.max(0, v))/40*.44; };
-  function nuvem(c, m, w, pc){ c = c.slice(); c[3] *= pressa(); const q = NV.px[c[0]], T = NV.tam, e = c[2]*(pc ? 1.15 : 1), l = q[2]*e, a = q[3]*e;
+  function nuvem(c, m, w, pc){ c = c.slice(); c[3] *= Math.max(.62,pressa())*.86; const q = NV.px[c[0]], T = NV.tam, e = c[2]*(pc ? 1.15 : 1), l = q[2]*e, a = q[3]*e;
     return `<i class="vl-nu" data-l="${l.toFixed(0)}" style="background:url('${img('nuvens-' + m)}') ${u(-q[0]*e)} ${u(-q[1]*e)}/${u(T[0]*e)} ${u(T[1]*e)} no-repeat;left:${u(w)};top:${u(c[1]*(pc ? .7 : 1))};width:${u(l)};height:${u(a)};--v:${u(-(w + l))};--s:${u(-(w + l)*c[4])};--d:${(c[3]*(pc ? 1.9 : 1)).toFixed(0)}s;animation-delay:${(-c[3]*(pc ? 1.9 : 1)*c[4]).toFixed(0)}s"></i>`; }
 
   // ---------- 36.49 teste 3: a estação muda a paisagem inteira ----------
@@ -62710,16 +62710,10 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
       const cinza=noite?'#adc5df':'#ecf4fa';
       let nu=halo(495,170,490,159,noite?'#142338':'#495f73',.36+F*.12);
       for(let i=0;i<6;i++)nu+=halo(148+i*136,187+i*71%54,160,64+i%3*16,noite?'#415471':'#52677c',.5);
-      let agua='';
-      for(let i=0;i<(leve?4:10);i++)agua+=halo(176+i*177%600,389+i*49%100,48+i*73%88,210+i*49%120,cinza,.07+F*.036);
-      if(!leve){
-        let fios='';
-        for(let i=0;i<84;i++)fios+='M'+(228+i*193%536)+' '+(250+i*97%121)+'v'+(75+i*73%238);
-        agua+='<path d="'+fios+'" fill="none" stroke="'+cinza+'" stroke-width="1.6" opacity="'+(.018+F*.011)+'"/>';
-      }
-      const banco=nu+'<g transform="skewX(-7)">'+agua+'</g>';
-      add('ceu',pc?872:104,pc?-80:-12,1000,826,banco,'banco','nuvens');
-      if(pc&&!leve)add('ceu',-54,-60,1000,826,banco,'banco','nuvens');
+      // A distância reduz o contraste no vale. Sem traços individuais saindo das nuvens.
+      const banco=nu+halo(493,367,485,346,cinza,.055+F*.028);
+      add('ceu',pc?1010:50,pc?-80:-12,1000,826,banco,'banco','nuvens');
+      if(pc&&!leve)add('ceu',54,-60,1000,826,banco,'banco','nuvens');
       add('vale',0,pc?370:513,W,446,halo(W*.55,204,W*.64,181,cinza,.07+.06*F)+halo(W*.33,341,W*.4,78,cinza,.14),'nevoa','nuvens');
     }else if(aberto&&quente&&!pc){
       const cor=m==='tarde'?'#ffae59':'#ffde96';
@@ -62772,7 +62766,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(nub) o += `<i class="vl-veu" style="${cx(0, -40, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(138,154,166,.58),rgba(196,206,212,.46))'}"></i>` + (noite || foco ? '' : `<i class="vl-claridade" style="${pc ? cx(1080, -60, 900, 560) : cx(430, 20, 800, 560)}"></i>`);
     o += plano11('ceu');
     if(E.raio && E.chuva && !lv && !foco && !sem.includes('luzes')) o += '<i class="vl-raio"></i>';
-    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : c === 'entrenuvens' ? 5 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(E.chuva ? [k[0],k[1],k[2]*1.6,k[3],k[4]] : k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
+    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : c === 'entrenuvens' ? 5 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(E.chuva ? [k[0],k[1],k[2]*1.47,k[3],k[4]] : k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
     if(ano){ if(E.fogos && noite) o += (pc ? [[1010, 20, 420, 1, 0], [640, 60, 330, 2, 2.1], [1420, 30, 350, 3, 3.6], [780, 20, 360, 3, 5]] : [[420, 110, 440, 1, 0], [40, 250, 290, 2, 2.1], [620, 250, 320, 3, 3.6], [200, 160, 340, 3, 5]]).slice(0, lv ? 2 : 4).map(f => `<i class="vl-img vl-fogo" style="${cx(f[0], f[1], f[2], f[2])}background-image:url('${img('fogo' + f[3])}');animation-delay:${(f[4] - 6.4).toFixed(1)}s"></i>`).join(''); }
     if(!foco) o += vidaFundo(v, m, E, lv, pc, limpo && !natal, on).replace(/<i class="vl-so.*?<\/i>/g, '');   // estrelas atrás da serra
     const est = foco ? '' : estacao(E), cor = est ? `filter:url(#vl-c-${est});` : '', corPe = est ? `filter:url(#vl-p-${est});` : '';
@@ -62785,6 +62779,11 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(seco && !foco){ const L = P.lago, q = lv ? 0 : pc ? 6 : 4; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
     if(calor && seco && !foco) o += `<i class="vl-veu" style="${cx(0, -40, w, pc ? 860 : 940)}background:${calor === 'frio' ? `linear-gradient(180deg,rgba(168,196,222,${noite ? .04 : .2}),rgba(190,208,224,${noite ? .1 : .3}) 80%,transparent)` : `linear-gradient(180deg,transparent 30%,rgba(255,206,128,${noite ? .03 : .2}) 85%,transparent)`}"></i>`;
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa' || (calor === 'frio' && noite)) o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
+      const p = (x, y, z, i) => `<i class="vl-pingo" style="${cx(x, y, z, z*.34)}--d:${(1.05 + i*.37 % .7).toFixed(2)}s;animation-delay:${(-i*.43).toFixed(2)}s"></i>`;
+    if(E.chuva && !foco && !pc && v!=='m' && !sem.includes('lago')){
+      const L=P.lago;
+      for(let i=0;i<(lv?2:4);i++) o+=p(L[0]+(L[1]-L[0])*(.24+i*.17),L[2]+(L[3]-L[2])*(.28+i*.13),E.chuva===1?9:13,i+3);
+    }
     o += plano11('vale');
     if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
     const gal = v === 'm' && !pc; if(gal) o += copa(m, P, corPe).replace('vl-coq"', 'vl-coq' + on('arvore') + (lv ? ' vl-fixo' : '') + '"');
@@ -62807,17 +62806,16 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(festa) for(let i = 0; i < 9; i++) o += `<i class="vl-pet" style="${pc ? cx((festa ? 300 + i*210 : 1800 + i*110), 280, 12, 9) : cx(festa ? 40 + i*105 : 150 + i*70, festa ? 200 + i*47 % 160 : 520 + i*30, 13, 9)}${festa ? `background:${['#f3a22c', '#62b7ea', '#fff', '#5fae6c'][i % 4]};` : ''}animation-delay:${(-i*3.1 % 9.3).toFixed(1)}s"></i>`;
     if(E.brasas && noite && !tira().includes('luzes') && !foco && !lv) for(let i = 0; i < 4; i++) o += `<i class="vl-brasa" style="${pc ? cx(1500 + i*60, 740, 8, 8) : cx(300 + i*24, 900, 8, 8)}animation-delay:${-i*1.1}s"></i>`;
     if(E.chuva && !foco){   // 36.50: gotas curtas e macias em duas distâncias, véu de água ao longe e pingos abrindo no chão e no lago. Sem riscos
-      const F = E.chuva, chao = P.ch, L = P.lago;
+      const F = E.chuva, chao = P.ch;
 
-      const p = (x, y, z, i) => `<i class="vl-pingo" style="${cx(x, y, z, z*.34)}--d:${(1.05 + i*.37 % .7).toFixed(2)}s;animation-delay:${(-i*.43).toFixed(2)}s"></i>`;
       // Respingos no solo descoberto e na pista, fora da área coberta.
       if(!gal && v !== 'd' && F>1) for(let i=0;i<(lv?3:8);i++){
         const trilha = v==='c' && !pc;
         o+=p(trilha ? 175+i*43 : (pc?200:35)+i*(pc?331:173)%(w-90),trilha ? 1120-i*21 : chao-110+i*61%117,14+i*7%12,i);
       }
-      if(!gal && !pc && !sem.includes('lago')) for(let i=0;i<(lv?2:4);i++) o+=p(287+i*67,865+i*7%18,F===1?11:16,i+3);
       if(lv) for(let i = 0; i < (F===1?5:F===2?10:16); i++) o += `<i class="vl-gota" style="left:${(i*6.3 + 2) % 100}%;--d:${(.78 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
-      else for(const [n, la, al, d, op] of [['chuva3', 560, 747, F===1 ? 1.24 : .89, F===1 ? .18 : F===2 ? .48 : .68], ['chuva4', 700, 1248, .78, F===3 ? .58 : F===2 ? .28 : 0]]) if(op) o += `<i class="vl-cai" style="--h:${u(al)};background:url('${img(n)}') 0 0/${u(la)} ${u(al)};--d:${d}s;opacity:${op}"></i>`;
+      else o += `<i class="vl-cai" style="--h:${u(747)};background:url('${img('chuva3')}') 0 0/${u(560)} ${u(747)};--d:${F===1?1.14:F===2?.84:.69}s;opacity:${F===1?.16:F===2?.41:.65}"></i>`;
+
     }
     viva(); return o;
   }
@@ -62950,16 +62948,16 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-letra text{font:750 42px Archivo,sans-serif;font-stretch:96%}
 #mt-cena .vl-pet{border-radius:60% 10% 60% 20%;background:#ffc21a}#mt-cena .vl-brasa{border-radius:50%;background:#ffb04a}
 #mt-cena .vl-cai{left:0;top:calc(var(--vy)*-1);width:100%;height:calc(100% + var(--h));transform:translate3d(0,calc(var(--h)*-.5),0)}
-#mt-cena .vl-gota{top:calc(var(--vy)*-1);width:2px;height:8px;border-radius:2px;background:#e8f2f888}
+#mt-cena .vl-gota{top:calc(var(--vy)*-1);width:2px;height:8px;border-radius:2px;background:linear-gradient(transparent,#e8f2f865)}
 #mt-cena .vl-a11{background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
 #mt-cena .vl-fumaca11{opacity:0}
-@keyframes vl-banco11{to{transform:translate3d(-6%,0,0)}}
+@keyframes vl-banco11{to{transform:translate3d(-12%,0,0)}}
 @keyframes vl-nevoa11{to{transform:translate3d(-3%,1%,0)}}
 @keyframes vl-fumaca11{0%{opacity:0}42%{opacity:.88}100%{opacity:0;transform:translate3d(11%,-26%,0)}}
 @keyframes vl-brilho11{from{opacity:.79}to{opacity:1}}
 @keyframes vl-agua11{from{opacity:.5}to{opacity:1;transform:translateY(1px)}}
 @media(prefers-reduced-motion:no-preference){
-#mt-cena.anda .vl-banco11{animation:vl-banco11 23s ease-in-out alternate infinite}
+#mt-cena.anda .vl-banco11{animation:vl-banco11 29s ease-in-out -14s alternate infinite}
 #mt-cena.anda .vl-nevoa11{animation:vl-nevoa11 16s ease-in-out alternate infinite}
 #mt-cena.anda .vl-fumaca11{animation:vl-fumaca11 4s linear infinite}
 #mt-cena.anda .vl-brilho11{animation:vl-brilho11 3s ease-in-out alternate infinite}
@@ -63023,7 +63021,7 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 @keyframes vl-brasa{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--x,20px),-92px) scale(.4)}}
 @keyframes vl-cai{from{transform:translate3d(0,calc(var(--h)*-1),0)}to{transform:translate3d(0,0,0)}}
 @keyframes vl-raio{0%,93%,100%{opacity:0}95%{opacity:.48}97%{opacity:.12}}
-@keyframes vl-gota{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(-26px,480px,0)}}
+@keyframes vl-gota{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(-26px,calc(var(--vh,460px) + 24px),0)}}
 @keyframes vl-pingo{0%{opacity:0;transform:scale(.1)}12%{opacity:.7}60%,100%{opacity:0;transform:scale(1)}}@keyframes vl-raios{0%,100%{opacity:.12}50%{opacity:.6}}
 #mt-cena.anda .vl-nu{animation:vl-nu var(--d) linear infinite;will-change:transform}
 #mt-cena.anda .vl-a1{animation:vl-a1 19s ease-in-out infinite;will-change:transform}#mt-cena.anda .vl-a2{animation:vl-a2 19s ease-in-out infinite;will-change:transform}
