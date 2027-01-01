@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.4-dev.1 — app-plus.js
+// MetaTreino 2027.2.5-dev.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.4-dev.1' };
+const MTP = { versao: '2027.2.5-dev.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -62685,11 +62685,15 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   window.mt3630Troca = k => { let s = tira(); s = s.includes(k) ? s.filter(x => x !== k) : [...s, k]; try{ localStorage.setItem('mt_vale_sem', JSON.stringify(s)); }catch(e){} chave = ''; const v = $id('mt30-mov'), p = v && v.parentNode; if(v) v.remove(); if(p) window.mt3630Mov(p); window.mt3615Cena.atualiza(); };
 
   // ---------- o que mostrar ----------
+  let dupla = false;   // 2027.2.5: musculação e cardio feitos no mesmo dia — o galpão aparece atrás da pista
+  const GALPAO = [380, 491, 620, 454];
   let hoje = null;   // o item de hoje na semana (o que falta fazer vem primeiro)
   function vista(){
+    dupla = false;
     try{ const W = mtSemanaIntegrada(), h = W.dias.find(x => x.hoje); if(W.ferias){ hoje = null; return 'd'; }
-      const it = (h && h.itens) || [], falta = it.filter(i => i.st === 'hoje'), daAba = L => L.find(i => (i.m === 'lift' ? 'lift' : 'run') === state.active),   // RC 36.34: com dois treinos no dia, a cena é a da aba escolhida
-        i = hoje = daAba(falta) || falta[0] || daAba(it.filter(x=>x.st==='feito')) || it.find(x=>x.st==='feito') || null;
+      const it = (h && h.itens) || [], falta = it.filter(i => i.st === 'hoje'), vez = (window.mtHojeVez && window.mtHojeVez()) || '', daAba = L => vez ? L.find(i => (i.m === 'lift' ? 'lift' : 'run') === vez) : null,   // 2027.2.5: o Início não tem mais aba; com dois treinos, a cena é a do próximo a fazer
+        i = hoje = daAba(falta) || falta[0] || it.filter(x=>x.st==='feito').pop() || null;
+      const ok = it.filter(x=>x.st==='feito'), card = ok.find(x => x.m !== 'lift'); if(!falta.length && card && ok.some(x => x.m === 'lift' && !x.cali)){ dupla = true; hoje = card; return card.m === 'walk' ? 'cam' : card.m === 'bike' ? 'cic' : 'c'; }
       if(i) return i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c';
       return W.plan ? 'd' : 'm';
     }catch(e){ return 'm'; }
@@ -63022,6 +63026,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
     const gal = v === 'm' && !pc; if(gal) o += copa(m, P, corPe).replace('vl-coq"', 'vl-coq' + on('arvore') + (lv ? ' vl-fixo' : '') + '"');
     const des = v === 'd' && !pc, chao = des ? 'descanso3' : P.f, apagada = des && (molhada || (m === 'noite' && tira().includes('luzes'))), luzN = 'filter:brightness(.56) saturate(.75) hue-rotate(8deg);';   // 36.62: chão sem a rede, que agora é peça
+    if(E.dupla) o += `<i style="${peca('academia', m, GALPAO)}${corPe}-webkit-mask:linear-gradient(#000,#000) 0 0/100% 57% no-repeat,linear-gradient(90deg,transparent 1%,#000 8%) 0 100%/100% 43.2% no-repeat;mask:linear-gradient(#000,#000) 0 0/100% 57% no-repeat,linear-gradient(90deg,transparent 1%,#000 8%) 0 100%/100% 43.2% no-repeat"></i>`;
     o += apagada ? `<i class="vl-frente" style="${peca(chao, 'chuva', P.un)}${luzN}"></i>` : `<i class="vl-frente" style="${peca(chao, m, P.un)}${gal ? `clip-path:polygon(0 0,${TELHA[0]}% 0,${TELHA[0]}% ${TELHA[1]}%,100% ${TELHA[2]}%,100% 100%,0 100%);` : ''}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
     if(des) o += rede(apagada ? 'chuva' : m, E, !!on('arvore'), apagada ? luzN : '');
     if(gal && !lv) o += lampadas(m, P, corPe, on); if(gal && aberto && m === 'dia') o += solPiso(c); if(!pc && !foco){ o += arvores(v, m, E, natal); o += uso(v, m, E, k === 'livro'); }
@@ -63077,8 +63082,8 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = v === 'c' && modo === 'home' ? numero(true) : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
-    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
-    const n = ++pedido, P = lugar(v, pc), des = v === 'd' && !pc, molha = des && m === 'noite' && (E.chuva || tira().includes('luzes')), L = (des ? (molha ? [] : ['descanso3', 'rede']) : [P.f]).concat(P.t || 'serra', P.ceu || 'ceu', P.a ? arvore(P.a[0], E) : []);
+    E.usou = modo === 'home' ? usou() : false; E.dupla = dupla && modo === 'home' && !pc; const k = [v, E.dupla, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
+    const n = ++pedido, P = lugar(v, pc), des = v === 'd' && !pc, molha = des && m === 'noite' && (E.chuva || tira().includes('luzes')), L = (des ? (molha ? [] : ['descanso3', 'rede']) : [P.f]).concat(E.dupla ? 'academia' : [], P.t || 'serra', P.ceu || 'ceu', P.a ? arvore(P.a[0], E) : []);
     const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); redeLiga(E); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
     const pega = nome => new Promise((ok, no) => {
@@ -66808,6 +66813,8 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
       ${dc ? `<p class="hj-dica">${esc(dc)}</p>` : ''}
       ${!faz.length ? `<p class="hj-dica">${esc(P ? 'Próximo treino. ' + proxTxt(P) + '.' : 'Nenhum treino marcado nos próximos dias.')}</p><div class="hj-rod">${livre}</div>` : ''}</section>`;
   }
+  // de quem é a vez hoje: a paisagem mostra o lugar do próximo treino
+  window.mtHojeVez = () => { try{ const v = ordena(MK.flatMap(item)).L.find(x => x.w && (x.st === 'fazer' || x.st === 'andando')); return v ? v.k : ''; }catch(e){ return ''; } };
   function pinta(){
     const s = $i('today-slot'); let a = state.active; if(!s || (typeof vacationActive === 'function' && vacationActive()) || !MK.some(temPlano)) return;
     try{ s.innerHTML = html(); const v = ordena(MK.flatMap(item)).L.find(x => x.w && (x.st === 'fazer' || x.st === 'andando')); if(v) a = v.k; }catch(e){ console.log('cartão de hoje:', e); } finally{ state.active = a; }   // se algo falhar, o cartão anterior continua na tela
@@ -67163,4 +67170,27 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
   }
   // limpa o texto e decide: pedido de mudança antes, pergunta depois. Pergunta nunca vira proposta.
   window.mtRespostaLocal = function(texto){ const t = N(texto).replace(/[.!,;]+/g, ' ').replace(/\s+/g, ' ').trim(); try{ const dor = /\b(?:dor|doi|doendo|machuq\w+|lesa\w+)\b/.test(t); return (!dor && pedido(t)) || resposta(t); }catch(e){ console.log('resposta local:', e); return null; } };
+})();
+// =====================================================================
+// 2027.2.5 — CADASTRO: saúde e termo mais curtos, e o tempo de treino dito com clareza.
+// • Nenhuma pergunta, aviso ou item do termo saiu: as opções ficaram mais baixas e o termo rola dentro da própria caixa.
+// • Quem escolhe mais tempo do que o nível pede lê, antes de criar o plano, quanto o treino vai durar e por quê.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof mtGancho !== 'function') return;
+  const $i = id => document.getElementById(id);
+  const T = document.querySelector('#q-termo .tc-itens'); if(T){ T.tabIndex = 0; T.setAttribute('role', 'region'); T.setAttribute('aria-label', 'Termo de ciência, 7 itens. Role para ler.'); }
+  function tempo(){
+    const r = $i('wz-resumo-lift'), h = ($i('lift-level-hint') || {}).textContent || '', m = /cerca de (\d+) (?:a|e|–|-) (\d+) min/.exec(h) || /cerca de (\d+)() min/.exec(h); if(!r || !m || r.querySelector('.cad-tempo')) return;
+    const l = [...r.querySelectorAll('.wz-rl')].find(x => /^Tempo por sess/.test(x.textContent)), pediu = l && parseInt(l.lastElementChild.textContent), max = +(m[2] || m[1]); if(!pediu || pediu <= max * 1.2) return;
+    l.insertAdjacentHTML('afterend', `<p class="cad-tempo">Para o seu nível, cada treino fica em torno de ${m[1]}${m[2] ? ' a ' + m[2] : ''} min, mesmo com ${pediu} min livres. É o volume de que você consegue se recuperar; ele sobe quando você muda de nível.</p>`);
+  }
+  mtGancho('wzIr', { depois(id){ if(id === 'scr-setup-lift') try{ tempo(); }catch(e){ console.log('tempo do treino:', e); } } });
+  const s = document.createElement('style'); s.id = 'rc3700-g'; s.textContent = `
+#scr-quiz .apoio{padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+#scr-quiz .sd-lista{gap:6px}#scr-quiz .sd-op{min-height:46px;padding:7px 12px;font-size:14.5px!important;line-height:1.3}
+#q-termo .tc-itens{max-height:212px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;padding:8px 12px 8px 32px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+#q-termo .tc-itens li{margin:5px 0;font-size:14px;line-height:1.45}
+.cad-tempo{margin:2px 0 8px;font-size:13px;line-height:1.45;color:var(--text-dim)}`;
+  document.head.appendChild(s);
 })();
