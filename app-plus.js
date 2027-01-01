@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.1.1 — app-plus.js
+// MetaTreino 2027.1.2 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.1.1' };
+const MTP = { versao: '2027.1.2' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -27436,6 +27436,7 @@ function _mtSazDecora(raiz, o){
 // RC 25.1: chamada pela parte 9994 DEPOIS de o tema estar resolvido com a conta. Só decora se o tema final
 // for o da temporada. Devolve 'abertura' | 'parada' | '' (nada).
 function mtSazAberturaDecide(){
+  if(window.mtViradaTick && new Date().getMonth()===0 && new Date().getDate()===1) return '';
   try{
     const o = mtSazonalAtual(); if(!_mtSazNoTema(o) || _mtSazViu(o)) return '';
     const ab = document.getElementById('mt-abertura');
@@ -27494,6 +27495,7 @@ function _mtSazLivre(){
   }catch(e){ return false; }
 }
 function mtSazonalVirada(){
+  if(window.mtViradaTick && new Date().getMonth()===0 && new Date().getDate()===1) return false;
   try{
     const o = mtSazonalAtual(); if(!o || o.fase !== 'dia' || !_mtSazNoTema(o)) return false;
     let vista = ''; try{ vista = sessionStorage.getItem('mt_saz_fase') || ''; }catch(e){}
@@ -62694,7 +62696,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   function redeLiga(E){ const c = caixa.querySelector('.vl-rede'); if(!c) return; c._f = forca(E); c._t = 0; c._q = 10; const i = c._i = new Image(); i.onload = () => { redePinta(c, 10); redeAnda(); }; i.src = c.dataset.i; }
   try{ new MutationObserver(redeAnda).observe(cena, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   function rede(m, E, fixa, luz){ const k = 1000/1080; return `<canvas class="vl-rede${fixa ? ' vl-fixo' : ''}" width="${REDE[2]}" height="${REDE[3]}" aria-hidden="true" data-i="${img('rede-' + m)}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}${luz || ''}"></canvas>`; }
-  // 2027.1.1 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
+  // 2027.1.2 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
   function atmosfera11(v,m,F,leve,pc,sem,aberto){
     const camadas=[], noite=m==='noite', quente=m==='amanhecer'||m==='tarde', luz=!sem.includes('luzes'), W=pc?2200:1000;
     const add=(plano,x,y,w,h,arte,mov='',grupo='luzes')=>{
@@ -62925,7 +62927,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   ['mtTemaCarrossel', 'mt354GradeTemas'].forEach(f => { const a = window[f]; if(typeof a !== 'function') return; window[f] = function(h){ const r = a.apply(this, arguments); try{ if(h) marca(h); }catch(e){} return r; }; }); try{ mtTemaCarrossel = window.mtTemaCarrossel; }catch(e){}
   try{
     mtGancho('openAparencia', { depois(){ marca(document); setTimeout(() => marca(document), 80); } });
-    mtGancho('renderHome', { depois(){ const g = $id('home-goal'), h = document.querySelector('.vl-festa'); if(h) h.remove(); if(!g) return; const dt = _cenaData(), x = dt === 'natal' ? 'Feliz Natal!' : dt === 'anonovo' ? 'Feliz ' + (typeof anoDaVirada === 'function' ? anoDaVirada() : '') + '!' : festaMovel(); if(x) g.insertAdjacentHTML('afterbegin', `<b class="vl-festa">${x}</b>`); } });
+    mtGancho('renderHome', { depois(){ const g = $id('home-goal'), h = document.querySelector('.vl-festa'); if(h) h.remove(); if(!g) return; const agora=new Date(); if(window.mtViradaTick && ((agora.getMonth()===11 && agora.getDate()===31)||(agora.getMonth()===0 && agora.getDate()===1))){window.mtViradaTick();return} const dt = _cenaData(), x = dt === 'natal' ? 'Feliz Natal!' : dt === 'anonovo' ? 'Feliz ' + (typeof anoDaVirada === 'function' ? anoDaVirada() : '') + '!' : festaMovel(); if(x) g.insertAdjacentHTML('afterbegin', `<b class="vl-festa">${x}</b>`); } });
     mtGancho('renderProfile', { depois(){ if(R.hasAttribute('data-foco')){ const v = $id('theme-row-val'); if(v) v.textContent = 'Foco ›'; } } });
   }catch(e){}
 
@@ -66187,4 +66189,125 @@ html.restaurando:not(.mt-desk) #scr-auth.active{position:fixed;inset:0;height:10
   const o = new MutationObserver(() => { if(entrando()) return; o.disconnect();
     try{ if(state && state.user){ if(typeof mtTemaResolve === 'function') mtTemaResolve(); if(window.mt3623TemaAuto) mt3623TemaAuto.aplica(); } else if(pedido) base.call(window, pedido, true); }catch(e){ console.log('tema (entrada):', e); } });
   o.observe(R, { attributes:true, attributeFilter:['class'] });
+})();
+
+;// Virada local. A hora civil, e não o número de callbacks, determina cada fase.
+(function(){
+  if(typeof document==='undefined'||!document.body)return;
+  const by=id=>document.getElementById(id), vistos=new Set();
+  let timer, inicio=0, chave='', painel='';
+  function fase(d){
+    const ano=d.getFullYear(), dez=d.getMonth()===11&&d.getDate()===31;
+    if(!dez && !(d.getMonth()===0&&d.getDate()===1))return null;
+    const y=ano+Number(dez), t=Math.floor((+d-new Date(y,0,1))/1000);
+    return {y,t,ritmo:t<0?'antes':t<60?'show':t<900?'curto':t<3600?'longo':''};
+  }
+  function hora(s){
+    const dois=n=>String(Math.floor(n)).padStart(2,'0');
+    return dois(s/3600)+'h '+dois(s/60%60)+'min '+dois(s%60)+'s';
+  }
+  const css=document.createElement('style');
+  css.textContent=`
+html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size:clamp(15px,4.3vw,18px);font-weight:750;font-variant-numeric:tabular-nums;display:block;line-height:1.35}
+#mt-cena[data-virada] .vl-fogo{display:none}
+#mt-virada{inset:0;overflow:hidden;pointer-events:none;z-index:2;color:white;text-align:center}
+#mt-virada .vr-painel{position:absolute;bottom:65px;left:0;right:0;display:grid;justify-items:center;align-content:center;padding:6px 12px;box-sizing:border-box;background:radial-gradient(ellipse,#06132fdf,transparent 74%);text-shadow:0 2px 8px #041125;line-height:1.15}
+#mt-virada .vr-ano{font-size:clamp(42px,14vw,72px);font-weight:850;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#ffdb92}
+#mt-virada .vr-ano span{display:inline-grid;overflow:hidden;vertical-align:bottom}
+#mt-virada .vr-ano i{grid-area:1/1;font-style:normal}
+#mt-virada .vr-ano i:first-child{animation:vr-sai 1.15s ease-in-out both}
+#mt-virada .vr-ano i:last-child{animation:vr-entra 1.15s ease-in-out both}
+@keyframes vr-sai{to{transform:translateY(-105%);opacity:0}}
+@keyframes vr-entra{from{transform:translateY(105%);opacity:0}}
+#mt-virada strong{font-size:18px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mt-virada small{font-size:14px;max-width:340px;margin-top:4px;line-height:1.25}
+#mt-virada .vr-f{position:absolute;opacity:0;aspect-ratio:1;width:min(45%,245px);animation:vr-f var(--vr-d) linear var(--vr-a) infinite}
+#mt-virada .vr-ref{position:absolute;top:76%;width:28%;height:7%;opacity:0;background:radial-gradient(ellipse,currentColor,transparent 70%);animation:vr-f var(--vr-d) linear var(--vr-a) infinite}
+@keyframes vr-f{0%{opacity:0;transform:scale(.04)}6%{opacity:1}21%{opacity:.9}43%,100%{opacity:0;transform:scale(1.1)}}
+#mt-virada .vr-curto .vr-f,#mt-virada .vr-curto .vr-ref{animation-name:vr-curto}
+#mt-virada .vr-longo .vr-f,#mt-virada .vr-longo .vr-ref{animation-name:vr-longo}
+@keyframes vr-curto{0%{opacity:0;transform:scale(.05)}2%{opacity:.9}12%,100%{opacity:0;transform:scale(1)}}
+@keyframes vr-longo{0%{opacity:0;transform:scale(.05)}.6%{opacity:.85}4%,100%{opacity:0;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#mt-virada .vr-f,#mt-virada .vr-ref{display:none}}
+`;
+  document.head.appendChild(css);
+  function fogos(modo,leve){
+    const d=modo==='show'?5:modo==='curto'?19:58, n=modo==='show'?(leve?2:4):leve?1:2;
+    const cores=['#ffcf71','#e6f5ff','#ff9989','#92deff'];
+    let html='<div class="vr-'+modo+'">';
+    for(let j=0;j<n;j++){
+      const x=[74,22,48,86][j], y=[31,48,22,54][j], cor=cores[j];
+      const st='--vr-d:'+d+'s;--vr-a:'+(j*d/n)+'s;color:'+cor+';';
+      let raios='';
+      for(let i=0;i<(leve?18:32);i++){
+        const r=36+i*17%12;
+        raios+='<path transform="rotate('+i*137.51+')" d="M0 -7 Q-3 -23 0 -'+r+'" stroke-dasharray="1 3 2 2 5 2 8 3 1 4"/>';
+      }
+      html+='<svg class="vr-f" style="'+st+'left:calc('+x+'% - min(22.5%,122.5px));top:calc('+y+'% - 85px)" viewBox="-50 -50 100 100" fill="none" stroke="currentColor" stroke-width=".96" stroke-linecap="round">'+raios+'</svg>';
+      if(!leve)html+='<i class="vr-ref" style="'+st+'left:'+(x-14)+'%"></i>';
+    }
+    return html+'</div>';
+  }
+  function limpar(c){
+    if(c&&c.hasAttribute('data-virada'))c.removeAttribute('data-virada');
+    by('mt-virada')?.remove();painel='';
+  }
+  function desenhar(d,f){
+    const c=by('mt-cena'), g=by('home-goal'), home=by('scr-home');
+    if(!f){by('mt-contagem')?.remove();limpar(c);return}
+    if(document.hidden||!home?.classList.contains('active')||!g||!state.user){limpar(c);return}
+    const {y,t,ritmo}=f;
+    let b=by('mt-contagem');
+    if(!b){b=document.createElement('b');b.id='mt-contagem';b.className='vl-festa mt-relogio';g.prepend(b)}
+    const label=t<0?'Faltam '+hora(-t)+' para '+y:'Feliz '+y+'!';
+    if(b.textContent!==label)b.textContent=label;
+    if(!c||c.hidden||c.dataset.modo!=='home'||document.documentElement.hasAttribute('data-foco')){limpar(c);return}
+    if(ritmo){if(c.dataset.virada!==ritmo)c.dataset.virada=ritmo}else if(c.hasAttribute('data-virada'))c.removeAttribute('data-virada');
+    const livre=t>=-10 && _mtSazLivre() && !(typeof treinoAtivo!=='undefined'&&treinoAtivo) && !document.querySelector('.sa-intro,.sa-stage') && c.getBoundingClientRect().bottom>110;
+    const id='mt_virada_'+y+'_'+(state.user.uid||state.user.id||'local');
+    if(id!==chave){chave=id;inicio=0;try{if(localStorage.getItem(id))vistos.add(id)}catch(e){}}
+    if(livre&&t>=0&&!vistos.has(id)){
+      inicio=+d;vistos.add(id);try{localStorage.setItem(id,'1')}catch(e){}
+    }
+    const anim=c.classList.contains('anda')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const leve=c.classList.contains('leve'), resumo=inicio&&+d>=inicio&&+d-inicio<10000;
+    const modo=livre&&anim&&t>=0?(resumo?'show':ritmo):'';
+    const texto=livre&&(t<0||resumo);
+    if(!modo&&!texto){by('mt-virada')?.remove();painel='';return}
+    const key=[id,modo,leve,anim,texto?t<0?t:'ano':''].join('|');
+    if(key===painel&&by('mt-virada'))return;
+    let el=by('mt-virada');
+    if(!el){el=document.createElement('div');el.id='mt-virada';el.setAttribute('aria-hidden','true');c.appendChild(el)}
+    if(el.dataset.modo!==modo+leve){el.innerHTML=modo?fogos(modo,leve):'';el.dataset.modo=modo+leve}
+    el.querySelector('.vr-painel')?.remove();
+    el.style.background=texto?'linear-gradient(transparent,rgba(4,15,35,.52) 55%,rgba(5,15,30,.32))':'';
+    if(texto){
+      const h=Math.floor(c.getBoundingClientRect().bottom-g.getBoundingClientRect().bottom-70);
+      if(h<52){if(t<0)b.textContent='Faltam '+(-t)+' s para '+y;else b.textContent='Feliz '+y+'! Que Deus abençoe seus passos.';painel='';return}
+      const box=document.createElement('div');box.className='vr-painel';box.style.height=Math.min(220,h)+'px';
+      const a=String(y-1), z=String(y);let i=0;while(i<a.length&&a[i]===z[i])i++;
+      const ano=anim?a.slice(0,i)+'<span><i>'+a.slice(i)+'</i><i>'+z.slice(i)+'</i></span>':z;
+      box.innerHTML='<div class="vr-ano" style="font-size:'+Math.min(66,Math.floor(h*.45))+'px">'+(t<0?-t:ano)+'</div>';
+      if(t>=0&&h>=84){
+        const nome=String(state.user.profile?.nickname||state.user.name||'').trim().split(/\s+/)[0].slice(0,24);
+        const tit=document.createElement('strong');tit.textContent='Feliz '+y+(nome?', '+nome:'')+'!';box.appendChild(tit);
+        if(h>=128){if(h<164){box.firstChild.style.fontSize='36px';box.style.padding='2px 8px'}box.insertAdjacentHTML('beforeend','<small>Que Deus abençoe seus passos, renove suas forças e ilumine suas conquistas.</small>');}
+      }
+      el.appendChild(box);
+    }
+    painel=key;
+  }
+  function tick(){
+    clearTimeout(timer);
+    const d=new Date(), f=fase(d);
+    try{desenhar(d,f)}finally{
+      const ativo=f&&(f.t<3600||!vistos.has(chave)||+d-inicio<10000);
+      if(!document.hidden)timer=setTimeout(tick,ativo?1000-d.getMilliseconds():Math.min(f?60000:3600000,new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d));
+    }
+  }
+  window.mtViradaTick=tick;
+  document.addEventListener('visibilitychange',tick);
+  window.addEventListener('pageshow',tick);
+  window.addEventListener('resize',()=>{painel='';tick()});
+  setTimeout(tick,0);
 })();
