@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.1.2 — app-plus.js
+// MetaTreino 2027.1.3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.1.2' };
+const MTP = { versao: '2027.1.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -62696,7 +62696,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   function redeLiga(E){ const c = caixa.querySelector('.vl-rede'); if(!c) return; c._f = forca(E); c._t = 0; c._q = 10; const i = c._i = new Image(); i.onload = () => { redePinta(c, 10); redeAnda(); }; i.src = c.dataset.i; }
   try{ new MutationObserver(redeAnda).observe(cena, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   function rede(m, E, fixa, luz){ const k = 1000/1080; return `<canvas class="vl-rede${fixa ? ' vl-fixo' : ''}" width="${REDE[2]}" height="${REDE[3]}" aria-hidden="true" data-i="${img('rede-' + m)}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}${luz || ''}"></canvas>`; }
-  // 2027.1.2 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
+  // 2027.1.3 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
   function atmosfera11(v,m,F,leve,pc,sem,aberto){
     const camadas=[], noite=m==='noite', quente=m==='amanhecer'||m==='tarde', luz=!sem.includes('luzes'), W=pc?2200:1000;
     const add=(plano,x,y,w,h,arte,mov='',grupo='luzes')=>{
@@ -66230,7 +66230,68 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
 @keyframes vr-longo{0%{opacity:0;transform:scale(.05)}.6%{opacity:.85}4%,100%{opacity:0;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){#mt-virada .vr-f,#mt-virada .vr-ref{display:none}}
 `;
+  css.textContent+=`#mt-cinema{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#081425;overflow:hidden;touch-action:none;outline:none;animation:vr-abre .55s ease both}
+#mt-cinema::backdrop{background:transparent}
+#mt-cinema.saindo{animation:vr-fecha .46s ease forwards}
+@keyframes vr-abre{from{opacity:0}to{opacity:1}}
+@keyframes vr-fecha{from{opacity:1}to{opacity:0}}
+#mt-cinema #mt-cena{position:absolute!important;inset:0!important;height:100%!important;width:100%!important;background:linear-gradient(#030917,#10243e 61%,#081425)!important;--vy:calc(100vh - var(--u)*1178);--vh:100vh;--agua:calc(var(--vy) + var(--u)*880)}
+#mt-cinema #mt-cena[data-vista="p"]{--vy:calc(100vh - var(--u)*1000);--agua:calc(var(--vy) + var(--u)*710)}
+@supports(height:100dvh){
+ #mt-cinema #mt-cena{--vh:100dvh;--vy:calc(100dvh - var(--u)*1178)}
+ #mt-cinema #mt-cena[data-vista="p"]{--vy:calc(100dvh - var(--u)*1000)}
+}
+#mt-cinema #mt-cena .vl-tx{background:linear-gradient(#040d20 0,rgba(5,14,29,.92) max(0px,var(--vy)),transparent max(20%,calc(var(--vy) + 140px)))!important}
+#mt-cinema .vl-num,#mt-cinema .vl-letra,#mt-cinema .vl-q text,#mt-cinema .vl-fim{display:none}
+#mt-cinema #mt-virada .vr-painel{inset:50% 0 auto;transform:translateY(-50%);background:radial-gradient(ellipse,#0309178c,transparent 72%)}
+#mt-cinema #mt-virada .vr-ano{font-size:clamp(68px,20vmin,130px)!important;line-height:1.15}
+#mt-cinema #mt-virada .vr-troca{animation:vr-ano-fim 2.95s ease both}
+@keyframes vr-ano-fim{0%,78%{opacity:1}100%{opacity:0}}
+#mt-cinema #mt-virada .vr-msg{animation:vr-abre .65s ease both}
+#mt-cinema #mt-virada strong{font-size:clamp(22px,6vw,36px);white-space:normal;overflow-wrap:anywhere}
+#mt-cinema #mt-virada small{font-size:clamp(16px,4vw,21px);line-height:1.4}
+#mt-cinema #mt-virada .vr-ref{top:var(--agua);height:calc(var(--u)*28);transform-origin:center;filter:none}
+#mt-cinema #mt-virada .vr-f{width:min(54vmin,380px);margin-left:calc(min(22.5vw,122.5px) - min(27vmin,190px));margin-top:calc(85px - min(27vmin,190px))}
+#mt-cinema .vr-halo{position:absolute;top:calc(var(--agua) - var(--u)*440);width:56%;height:calc(var(--u)*440);background:radial-gradient(ellipse,currentColor,transparent 70%);animation:vr-halo 5s linear var(--vr-a) infinite both;opacity:0}
+@keyframes vr-halo{0%,39%,100%{opacity:0}9%{opacity:.17}}
+`;
   document.head.appendChild(css);
+  // A paisagem original ocupa a camada modal. O navegador mantém a interface de fundo inerte.
+  let tela=null, origem=null, fimTela, dispensado='', direto='';
+  function fechar(suave=false){
+    if(!tela)return;
+    if(suave&&!tela.classList.contains('saindo')){
+      tela.classList.add('saindo');fimTela=setTimeout(()=>fechar(),470);return;
+    }
+    if(suave)return;
+    clearTimeout(fimTela);
+    const dlg=tela, c=dlg.querySelector('#mt-cena');tela=null;
+    if(c){if(origem?.parentNode)origem.replaceWith(c);else document.body.prepend(c)}
+    if(dlg.open)dlg.close();
+    dlg.remove();origem=null;
+    try{window.mtValeCena?.('mede')}catch(e){}
+  }
+  function abrir(c,id){
+    if(tela)return true;
+    const dlg=document.createElement('dialog');
+    if(!dlg.showModal)return false;
+    dlg.id='mt-cinema';dlg.setAttribute('aria-label','Virada do ano. Toque ou pressione Escape para sair.');
+    function sair(e){
+      e.preventDefault();e.stopPropagation();dispensado=id;inicio=0;vistos.add(id);
+      try{localStorage.setItem(id,'1')}catch(err){}
+      fechar();painel='';tick();
+    }
+    dlg.addEventListener('click',sair);
+    dlg.addEventListener('wheel',e=>e.preventDefault(),{passive:false});
+    dlg.addEventListener('cancel',sair);
+    dlg.addEventListener('keydown',e=>{if(['Escape','Enter',' '].includes(e.key))sair(e)});
+    dlg.addEventListener('close',()=>{if(tela===dlg)sair(new Event('cancel'))});
+    document.body.appendChild(dlg);
+    try{dlg.showModal()}catch(e){dlg.remove();return false}
+    tela=dlg;origem=document.createComment('mt-cena');c.before(origem);dlg.appendChild(c);
+    return true;
+  }
+
   function fogos(modo,leve){
     const d=modo==='show'?5:modo==='curto'?19:58, n=modo==='show'?(leve?2:4):leve?1:2;
     const cores=['#ffcf71','#e6f5ff','#ff9989','#92deff'];
@@ -66244,11 +66305,13 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
         raios+='<path transform="rotate('+i*137.51+')" d="M0 -7 Q-3 -23 0 -'+r+'" stroke-dasharray="1 3 2 2 5 2 8 3 1 4"/>';
       }
       html+='<svg class="vr-f" style="'+st+'left:calc('+x+'% - min(22.5%,122.5px));top:calc('+y+'% - 85px)" viewBox="-50 -50 100 100" fill="none" stroke="currentColor" stroke-width=".96" stroke-linecap="round">'+raios+'</svg>';
+      if(!leve&&modo==='show')html+='<i class="vr-halo" style="'+st+'left:'+(x-28)+'%"></i>';
       if(!leve)html+='<i class="vr-ref" style="'+st+'left:'+(x-14)+'%"></i>';
     }
     return html+'</div>';
   }
   function limpar(c){
+    fechar();
     if(c&&c.hasAttribute('data-virada'))c.removeAttribute('data-virada');
     by('mt-virada')?.remove();painel='';
   }
@@ -66271,10 +66334,14 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     }
     const anim=c.classList.contains('anda')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     const leve=c.classList.contains('leve'), resumo=inicio&&+d>=inicio&&+d-inicio<10000;
+    if(livre&&anim&&t>=-10&&t<=1&&dispensado!==id&&(t<0||inicio===+d))direto=id;
+    const aoVivo=livre&&anim&&direto===id&&dispensado!==id&&t>=-10&&t<17&&abrir(c,id);
+    if(!aoVivo)fechar(t===17&&livre&&anim);
+    const parte=aoVivo?(t<0?'conta':t<3?'troca':t<11?'ceu':'msg'):'';
     const modo=livre&&anim&&t>=0?(resumo?'show':ritmo):'';
-    const texto=livre&&(t<0||resumo);
+    const texto=aoVivo?parte!=='ceu':livre&&dispensado!==id&&(t<0||resumo);
     if(!modo&&!texto){by('mt-virada')?.remove();painel='';return}
-    const key=[id,modo,leve,anim,texto?t<0?t:'ano':''].join('|');
+    const key=[id,modo,leve,anim,parte,texto?t<0?t:'ano':''].join('|');
     if(key===painel&&by('mt-virada'))return;
     let el=by('mt-virada');
     if(!el){el=document.createElement('div');el.id='mt-virada';el.setAttribute('aria-hidden','true');c.appendChild(el)}
@@ -66282,13 +66349,13 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     el.querySelector('.vr-painel')?.remove();
     el.style.background=texto?'linear-gradient(transparent,rgba(4,15,35,.52) 55%,rgba(5,15,30,.32))':'';
     if(texto){
-      const h=Math.floor(c.getBoundingClientRect().bottom-g.getBoundingClientRect().bottom-70);
+      const h=aoVivo?220:Math.floor(c.getBoundingClientRect().bottom-g.getBoundingClientRect().bottom-70);
       if(h<52){if(t<0)b.textContent='Faltam '+(-t)+' s para '+y;else b.textContent='Feliz '+y+'! Que Deus abençoe seus passos.';painel='';return}
-      const box=document.createElement('div');box.className='vr-painel';box.style.height=Math.min(220,h)+'px';
+      const box=document.createElement('div');box.className='vr-painel vr-'+parte;box.style.height=Math.min(220,h)+'px';
       const a=String(y-1), z=String(y);let i=0;while(i<a.length&&a[i]===z[i])i++;
       const ano=anim?a.slice(0,i)+'<span><i>'+a.slice(i)+'</i><i>'+z.slice(i)+'</i></span>':z;
-      box.innerHTML='<div class="vr-ano" style="font-size:'+Math.min(66,Math.floor(h*.45))+'px">'+(t<0?-t:ano)+'</div>';
-      if(t>=0&&h>=84){
+      if(parte!=='msg')box.innerHTML='<div class="vr-ano" style="font-size:'+Math.min(66,Math.floor(h*.45))+'px">'+(t<0?-t:ano)+'</div>';
+      if(t>=0&&h>=84&&parte!=='troca'){
         const nome=String(state.user.profile?.nickname||state.user.name||'').trim().split(/\s+/)[0].slice(0,24);
         const tit=document.createElement('strong');tit.textContent='Feliz '+y+(nome?', '+nome:'')+'!';box.appendChild(tit);
         if(h>=128){if(h<164){box.firstChild.style.fontSize='36px';box.style.padding='2px 8px'}box.insertAdjacentHTML('beforeend','<small>Que Deus abençoe seus passos, renove suas forças e ilumine suas conquistas.</small>');}
@@ -66300,11 +66367,12 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
   function tick(){
     clearTimeout(timer);
     const d=new Date(), f=fase(d);
-    try{desenhar(d,f)}finally{
+    try{desenhar(d,f)}catch(e){fechar();console.warn('Virada',e)}finally{
       const ativo=f&&(f.t<3600||!vistos.has(chave)||+d-inicio<10000);
       if(!document.hidden)timer=setTimeout(tick,ativo?1000-d.getMilliseconds():Math.min(f?60000:3600000,new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d));
     }
   }
+  window.addEventListener('pagehide',()=>fechar());
   window.mtViradaTick=tick;
   document.addEventListener('visibilitychange',tick);
   window.addEventListener('pageshow',tick);
