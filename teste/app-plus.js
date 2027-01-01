@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.1-dev.1 — app-plus.js
+// MetaTreino 2027.2.1-dev.2 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.1-dev.1' };
+const MTP = { versao: '2027.2.1-dev.2' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -10352,7 +10352,7 @@ function cadFotografa(){
   CAD_PADRAO = {};
   CAD_TELAS.forEach(id=>{
     const t = $(id); if(!t) return;
-    CAD_PADRAO[id] = { opts:[...t.querySelectorAll('.opt')].map(o=>o.classList.contains('on')), ins:[...t.querySelectorAll('input, select, textarea')].map(x=>x.value) };
+    CAD_PADRAO[id] = { opts:[...t.querySelectorAll('.opt')].map(o=>o.classList.contains('on')), ins:new Map([...t.querySelectorAll('input, select, textarea')].map(x=>[x, x.value])) };
   });
 }
 function cadastroRecomecar(){
@@ -10360,7 +10360,9 @@ function cadastroRecomecar(){
   CAD_TELAS.forEach(id=>{
     const t = $(id), P = CAD_PADRAO[id]; if(!t || !P) return;
     t.querySelectorAll('.opt').forEach((o,i)=>o.classList.toggle('on', !!P.opts[i]));
-    t.querySelectorAll('input, select, textarea').forEach((x,i)=>{ x.value = P.ins[i] != null ? P.ins[i] : ''; });
+    // 2027.2.1: caixa de marcar só se desmarca. Apagar o valor dela fazia o app não reconhecer "Li e estou ciente" depois de sair ou recomeçar
+    t.querySelectorAll('input, select, textarea').forEach(x=>{ if(x.type === 'checkbox' || x.type === 'radio'){ x.checked = x.defaultChecked; return; } x.value = P.ins.get(x) || ''; });
+    t.querySelectorAll('.sd-resp').forEach(x=>{ x.innerHTML = ''; }); t.querySelectorAll('.sd-form').forEach(x=>{ delete x.dataset.mexeu; });
     t.querySelectorAll('.wz-invalido').forEach(f=>f.classList.remove('wz-invalido'));
     t.querySelectorAll('[data-wz-aberto]').forEach(f=>{ delete f.dataset.wzAberto; });
     const e = t.querySelector('.wz-err'); if(e) e.innerHTML = '';
