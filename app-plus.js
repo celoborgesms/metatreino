@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.1.0 — app-plus.js
+// MetaTreino 2027.1.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.1.0' };
+const MTP = { versao: '2027.1.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -62547,13 +62547,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
         o += `<i class="vl-ave${on('bichos')}" style="left:0;top:${u(y0)};width:${z};height:${z};--n:vl-v${g}${i};--d:${T}s;--e:${(espera - T).toFixed(1)}s;--p:translate3d(${u(c[0])},${u(c[1])},0) scale(${c[3].toFixed(2)})"><em${volta ? ' class="vl-esp"' : ''}><b style="--t:${sorte(2.7, 3.3).toFixed(2)}s;--at:${(-sorte(0, 3)).toFixed(2)}s"><u style="background-image:url('${f}')"></u></b></em></i>`; } });
     return o; }
   // 36.60: poucos, lentos e espalhados. Cada cena tem mais de uma faixa de grama ou de lago [x0, x1, y0, y1] e eles se dividem entre elas, com distância mínima
-  const VAGA = { m:[[250, 480, 800, 880], [730, 985, 850, 950]], d:[[20, 400, 850, 1000], [430, 980, 840, 1000]], c:[[20, 420, 860, 1000], [560, 980, 830, 900]], cam:[[40, 380, 880, 1010], [480, 960, 860, 1000]], cic:[[20, 420, 860, 1000], [560, 980, 830, 900]], cal:[[20, 420, 800, 890], [520, 980, 800, 890]] };
+  const VAGA = { m:[[8, 90, 891, 1020], [852, 962, 831, 912]], d:[[20, 389, 815, 909], [408, 936, 877, 946]], c:[[20, 339, 888, 970], [762, 950, 926, 1004]], cam:[[40, 380, 880, 1010], [480, 960, 860, 1000]], cic:[[20, 420, 860, 1000], [560, 980, 830, 900]], cal:[[20, 420, 800, 890], [520, 980, 800, 890]] };
   function vagalumes(v, E, lv, pc, on){
-    const e = estacao(E), n = lv ? 4 : { junina:4, ipe:5, outono:5 }[e] || 7, A = pc ? [[620, 1180, 700, 860], [1240, 1900, 700, 860]] : VAGA[v] || VAGA.d, W = A.map(a => a[1] - a[0]), T = W[0] + W[1], J = []; let o = '';
+    const e = estacao(E), n = lv ? 2 : v==="m" ? 3 : { junina:3, ipe:4, outono:4 }[e] || 5, A = pc ? [[620, 1180, 700, 860], [1240, 1900, 700, 860]] : VAGA[v] || VAGA.d, W = A.map(a => a[1] - a[0]), T = W[0] + W[1], J = []; let o = '';
     for(let i = 0; i < n; i++){ let t = (i + sorte(.2, .8))/n*T, a = t < W[0] ? A[0] : A[1]; const x = t < W[0] ? a[0] + t : a[0] + t - W[0]; let y = 0; for(let q = 0; q < 12; q++){ y = sorte(a[2], a[3]); if(J.every(p => Math.hypot(p[0] - x, p[1] - y) > 90)) break; } J.push([x, y]);
-      const P = [[0, 0]], K = 7, z = sorte(34, 50); let g = sorte(0, 6.28), px = 0, py = 0;
-      for(let k = 1; k < K; k++){ g += sorte(-1.4, 1.4); const s = sorte(14, 34); px = Math.max(-70, Math.min(70, px + Math.cos(g)*s)); py = Math.max(-55, Math.min(20, py + Math.sin(g)*s*.62)); P.push([px, py]); } P.push([0, 0]); curso('vl-w' + i, P);
-      o += `<i class="vl-vaga${on('bichos')}" style="${cx(x, y, z, z)}--n:vl-w${i};--d:${sorte(34, 52).toFixed(1)}s;--e:${(-sorte(0, 30)).toFixed(1)}s"><b style="--k:vl-pk${i % 3};--t:${sorte(7.5, 13).toFixed(2)}s;--at:${(-sorte(0, 12)).toFixed(2)}s"></b></i>`; }
+      const P = [[0, 0]], K = 9, z = sorte(21, 30); let g = sorte(0, 6.28), px = 0, py = 0;
+      for(let k = 1; k < K; k++){ g += sorte(-1.4, 1.4); const s = sorte(8, 21); px = Math.max(-32, Math.min(32, px + Math.cos(g)*s)); py = Math.max(-28, Math.min(14, py + Math.sin(g)*s*.62)); P.push([px, py]); } P.push([0, 0]); curso('vl-w' + i, P);
+      o += `<i class="vl-vaga${on('bichos')}" style="${cx(x, y, z, z)}--n:vl-w${i};--d:${sorte(15, 26).toFixed(1)}s;--e:${(-sorte(0, 30)).toFixed(1)}s"><b style="--k:vl-pk${i % 3};--t:${sorte(5.4, 9.7).toFixed(2)}s;--at:${(-sorte(0, 12)).toFixed(2)}s"></b></i>`; }
     return o; }
 
   // ---------- 36.50: aniversário discreto ----------
@@ -62694,6 +62694,68 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   function redeLiga(E){ const c = caixa.querySelector('.vl-rede'); if(!c) return; c._f = forca(E); c._t = 0; c._q = 10; const i = c._i = new Image(); i.onload = () => { redePinta(c, 10); redeAnda(); }; i.src = c.dataset.i; }
   try{ new MutationObserver(redeAnda).observe(cena, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   function rede(m, E, fixa, luz){ const k = 1000/1080; return `<canvas class="vl-rede${fixa ? ' vl-fixo' : ''}" width="${REDE[2]}" height="${REDE[3]}" aria-hidden="true" data-i="${img('rede-' + m)}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}${luz || ''}"></canvas>`; }
+  // 2027.1.1 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
+  function atmosfera11(v,m,F,leve,pc,sem,aberto){
+    const camadas=[], noite=m==='noite', quente=m==='amanhecer'||m==='tarde', luz=!sem.includes('luzes'), W=pc?2200:1000;
+    const add=(plano,x,y,w,h,arte,mov='',grupo='luzes')=>{
+      if(!arte)return;
+      camadas.push({plano,x,y,w,h,mov:leve||sem.includes(grupo)?'':mov,svg:'<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+arte+'</svg>'});
+    };
+    let id=0;
+    function halo(x,y,a,b,cor,o){
+      const k='v'+(++id);
+      return '<radialGradient id="'+k+'"><stop stop-color="'+cor+'" stop-opacity="'+o+'"/><stop offset=".48" stop-color="'+cor+'" stop-opacity="'+(o*.46)+'"/><stop offset="1" stop-color="'+cor+'" stop-opacity="0"/></radialGradient><ellipse cx="'+x+'" cy="'+y+'" rx="'+a+'" ry="'+b+'" fill="url(#'+k+')"/>';
+    }
+    if(F){
+      const cinza=noite?'#adc5df':'#ecf4fa';
+      let nu=halo(495,170,490,159,noite?'#142338':'#495f73',.36+F*.12);
+      for(let i=0;i<6;i++)nu+=halo(148+i*136,187+i*71%54,160,64+i%3*16,noite?'#415471':'#52677c',.5);
+      let agua='';
+      for(let i=0;i<(leve?4:10);i++)agua+=halo(176+i*177%600,389+i*49%100,48+i*73%88,210+i*49%120,cinza,.07+F*.036);
+      if(!leve){
+        let fios='';
+        for(let i=0;i<84;i++)fios+='M'+(228+i*193%536)+' '+(250+i*97%121)+'v'+(75+i*73%238);
+        agua+='<path d="'+fios+'" fill="none" stroke="'+cinza+'" stroke-width="1.6" opacity="'+(.018+F*.011)+'"/>';
+      }
+      const banco=nu+'<g transform="skewX(-7)">'+agua+'</g>';
+      add('ceu',pc?872:104,pc?-80:-12,1000,826,banco,'banco','nuvens');
+      if(pc&&!leve)add('ceu',-54,-60,1000,826,banco,'banco','nuvens');
+      add('vale',0,pc?370:513,W,446,halo(W*.55,204,W*.64,181,cinza,.07+.06*F)+halo(W*.33,341,W*.4,78,cinza,.14),'nevoa','nuvens');
+    }else if(aberto&&quente&&!pc){
+      const cor=m==='tarde'?'#ffae59':'#ffde96';
+      add('vale',80,350,920,555,halo(524,137,369,136,cor,.28)+'<g transform="rotate(36 524 137)">'+halo(530,286,34,249,cor,.135)+halo(458,331,16,282,cor,.11)+halo(601,341,64,301,cor,.11)+'</g>','brilho');
+    }
+    if(pc)return camadas;
+    if(!leve&&!sem.includes('lago')&&v!=='m'&&(quente||noite||F)){
+      let r='';
+      for(let i=0;i<13;i++)r+=halo(103+Math.sin(i*31)*49,5+i*3,10+i*11%30,1.2,i%3||F?'#c5e0fa':'#ffcf85',F?.3:.62);
+      add('vale',281,852,222,51,r,'agua','lago');
+    }
+    if(v==='d'&&luz&&(noite||quente||F)){
+      const ouro='#ffac43';
+      const lamp='<path d="M94 16H59V32" fill="none" stroke="#392c21" stroke-width="5"/><path fill="#241d17" d="M42 44L55 30H64L77 44V48H42ZM45 80H74V86H45Z"/><rect x="48" y="48" width="23" height="32" rx="5" fill="#ffd678" stroke="#382613" stroke-width="3"/><path stroke="#694426" stroke-width="2" d="M59 47V80M47 64H72"/>';
+      add('frente',472,666,110,98,lamp);
+      add('frente',268,526,548,516,halo(263,204,178,167,ouro,noite?.34:.16)+halo(263,204,46,50,'#ffbe59',.67)+halo(263,204,12,22,'#fff9cb',1)+halo(257,424,221,62,ouro,noite?.29:.13),'brilho');
+      if(!F&&noite&&!leve){
+        const fum=halo(77,131,17,55,'#e6d9ce',.15)+halo(87,76,28,52,'#c7cfde',.125)+halo(65,42,38,38,'#bbc5d6',.09);
+        add('frente',248,774,172,190,fum,'fumaca');
+      }
+    }
+    if(v==='m'&&luz&&(noite||F||quente)){
+      let s='';
+      for(const x of [237,501,720])s+=halo(x,64,65,42,'#ffd996',noite?.48:.26)+halo(x,65,16,6,'#fffadf',.93)+halo(x-14,243,146,29,'#fbb862',noite?.26:.14);
+      add('frente',0,704,945,294,s);
+    }
+    if(v==='c'&&(F||quente||noite)){
+      let s=halo(396,200,186,21,'#b6e1ff',F?.22:.07);
+      if(luz)for(const [x,y,k] of [[613,123,1],[890,81,.62]]){
+        s+=halo(x,y,47*k,69*k,'#ffcd80',F?.34:.16);
+        for(let i=0;i<10;i++)s+=halo(x+Math.sin(i*23)*6,y+(i-5)*8*k,7+i*3%13,2,'#ffe6b2',(F?.48:.23)*(1-i/12));
+      }
+      add('frente',0,847,1000,266,s,F?'agua':'');
+    }
+    return camadas;
+  }
   function monta(v, m, E, lv, pc, txt){
     const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
@@ -62704,8 +62766,13 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     else if(limpo && L0.alta && L0.luz > .02) o += pc ? desenhaLua(L0, 1040, 40, 200) : desenhaLua(L0, 720, 170, 200);
     if(k === 'estrela' || k === 'arco') o += poeDetalhe(k, v, m, pc, lv);
     const aberto = seco && !nub && !foco; if(aberto && !noite) o += sol(m, c, pc, lv);
+    const atmosfera = foco ? [] : atmosfera11(v,m,E.chuva,lv,pc,sem,aberto);
+    const plano11 = p => atmosfera.filter(a=>a.plano===p).map(a=>
+      '<i aria-hidden="true" class="vl-a11'+(a.mov?' vl-'+a.mov+'11':'')+'" style="'+cx(a.x,a.y,a.w,a.h)+'background-image:url(data:image/svg+xml,'+encodeURIComponent(a.svg).replace(/\(/g,'%28').replace(/\)/g,'%29')+')"></i>').join('');
     if(nub) o += `<i class="vl-veu" style="${cx(0, -40, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(138,154,166,.58),rgba(196,206,212,.46))'}"></i>` + (noite || foco ? '' : `<i class="vl-claridade" style="${pc ? cx(1080, -60, 900, 560) : cx(430, 20, 800, 560)}"></i>`);
-    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : c === 'entrenuvens' ? 5 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
+    o += plano11('ceu');
+    if(E.raio && E.chuva && !lv && !foco && !sem.includes('luzes')) o += '<i class="vl-raio"></i>';
+    if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : c === 'entrenuvens' ? 5 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(E.chuva ? [k[0],k[1],k[2]*1.6,k[3],k[4]] : k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
     if(ano){ if(E.fogos && noite) o += (pc ? [[1010, 20, 420, 1, 0], [640, 60, 330, 2, 2.1], [1420, 30, 350, 3, 3.6], [780, 20, 360, 3, 5]] : [[420, 110, 440, 1, 0], [40, 250, 290, 2, 2.1], [620, 250, 320, 3, 3.6], [200, 160, 340, 3, 5]]).slice(0, lv ? 2 : 4).map(f => `<i class="vl-img vl-fogo" style="${cx(f[0], f[1], f[2], f[2])}background-image:url('${img('fogo' + f[3])}');animation-delay:${(f[4] - 6.4).toFixed(1)}s"></i>`).join(''); }
     if(!foco) o += vidaFundo(v, m, E, lv, pc, limpo && !natal, on).replace(/<i class="vl-so.*?<\/i>/g, '');   // estrelas atrás da serra
     const est = foco ? '' : estacao(E), cor = est ? `filter:url(#vl-c-${est});` : '', corPe = est ? `filter:url(#vl-p-${est});` : '';
@@ -62718,6 +62785,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(seco && !foco){ const L = P.lago, q = lv ? 0 : pc ? 6 : 4; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
     if(calor && seco && !foco) o += `<i class="vl-veu" style="${cx(0, -40, w, pc ? 860 : 940)}background:${calor === 'frio' ? `linear-gradient(180deg,rgba(168,196,222,${noite ? .04 : .2}),rgba(190,208,224,${noite ? .1 : .3}) 80%,transparent)` : `linear-gradient(180deg,transparent 30%,rgba(255,206,128,${noite ? .03 : .2}) 85%,transparent)`}"></i>`;
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa' || (calor === 'frio' && noite)) o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
+    o += plano11('vale');
     if(P.a) o += `<i class="vl-a1${on('arvore')}${lv && v === 'd' ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a1', E)}"></i><i class="vl-a2${on('arvore')}${lv ? ' vl-fixo' : ''}" style="${galho(P.a, m, 'a2', E)}"></i>`;
     const gal = v === 'm' && !pc; if(gal) o += copa(m, P, corPe).replace('vl-coq"', 'vl-coq' + on('arvore') + (lv ? ' vl-fixo' : '') + '"');
     const des = v === 'd' && !pc, chao = des ? 'descanso3' : P.f, apagada = des && (molhada || (m === 'noite' && tira().includes('luzes'))), luzN = 'filter:brightness(.56) saturate(.75) hue-rotate(8deg);';   // 36.62: chão sem a rede, que agora é peça
@@ -62728,25 +62796,29 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
     o += E.niver ? '' : temporada(v, m, E, lv, pc, P);
     if(!foco){ o += queda(E, P.a, lv, pc); if(E.niver) o += comemora(v, m, pc); }
-    if(!foco) o += vidaFrente(v, m, E, lv, pc, on);
+    if(!foco) o += vidaFrente(v, m, E, lv, pc, on) + plano11('frente');
     if(aberto && m === 'dia') o += `<i class="vl-luz${c === 'entrenuvens' ? ' vl-luz-n' : ''}${lv ? ' vl-fixo' : ''}" style="${cx(0, pc ? 420 : 600, w, pc ? 520 : 640)}"></i>`;
     if(k && k !== 'estrela' && k !== 'arco') o += poeDetalhe(k, v, m, pc, lv, corPe);
     if(natal){ const luz = noite || m === 'tarde' || m === 'amanhecer';
       if(v === 'm' && !pc){ if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${cx(0, 500, 1000, 200)}background-image:url('${img('fio-' + l)}')"></i>`; }
       if(P.pi){ const [x, y, s] = P.pi, b = cx(x - 158.6*s, y - 20*s, 317*s, 450*s); o += `<i class="vl-img" style="${b}background-image:url('${img('pinheiro-' + (noite ? 'noite' : 'dia'))}')"></i>`; if(luz) for(const l of 'AB') o += `<i class="vl-img vl-lz${l}" style="${b}background-image:url('${img('pinheiro-' + l)}')"></i>`; } }
-    if(limpo && calor !== 'frio') o += vagalumes(v, E, lv, pc, on);
+    if(limpo && calor !== 'frio' && !sem.includes('bichos')) o += vagalumes(v, E, lv, pc, on);
     const festa = E.confete && !foco;
     if(festa) for(let i = 0; i < 9; i++) o += `<i class="vl-pet" style="${pc ? cx((festa ? 300 + i*210 : 1800 + i*110), 280, 12, 9) : cx(festa ? 40 + i*105 : 150 + i*70, festa ? 200 + i*47 % 160 : 520 + i*30, 13, 9)}${festa ? `background:${['#f3a22c', '#62b7ea', '#fff', '#5fae6c'][i % 4]};` : ''}animation-delay:${(-i*3.1 % 9.3).toFixed(1)}s"></i>`;
     if(E.brasas && noite && !tira().includes('luzes') && !foco && !lv) for(let i = 0; i < 4; i++) o += `<i class="vl-brasa" style="${pc ? cx(1500 + i*60, 740, 8, 8) : cx(300 + i*24, 900, 8, 8)}animation-delay:${-i*1.1}s"></i>`;
-    if(E.chuva){   // 36.50: gotas curtas e macias em duas distâncias, véu de água ao longe e pingos abrindo no chão e no lago. Sem riscos
+    if(E.chuva && !foco){   // 36.50: gotas curtas e macias em duas distâncias, véu de água ao longe e pingos abrindo no chão e no lago. Sem riscos
       const F = E.chuva, chao = P.ch, L = P.lago;
-      if(!lv) o += `<i class="vl-cortina" style="${pc ? cx(0, 200, 4400, 560) : cx(0, 420, 2600, 540)}opacity:${F > 1 ? .55 : .32}"></i>`;
+
       const p = (x, y, z, i) => `<i class="vl-pingo" style="${cx(x, y, z, z*.34)}--d:${(1.05 + i*.37 % .7).toFixed(2)}s;animation-delay:${(-i*.43).toFixed(2)}s"></i>`;
-      for(let i = 0; i < (lv ? 5 : F > 1 ? 16 : 8); i++) o += p((pc ? 200 : 30) + i*(pc ? 331 : 173) % (w - (pc ? 300 : 70)), chao - 190 + i*61 % 175, 20 + i*7 % 14, i);
-      if(!lv && !pc) for(let i = 0; i < 4; i++) o += p(L[0] + 40 + i*139 % 560, L[2] + i*11 % 26, 15, i + 3);
-      if(lv) for(let i = 0; i < 16; i++) o += `<i class="vl-gota" style="left:${(i*6.3 + 2) % 100}%;--d:${(.78 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
-      else for(const [n, la, al, d, op] of [['chuva3', 560, 747, .92, F > 1 ? .85 : .5], ['chuva4', 700, 1248, .98, F > 2 ? .9 : F > 1 ? .7 : .22]]) o += `<i class="vl-cai" style="--h:${u(al)};background:url('${img(n)}') 0 0/${u(la)} ${u(al)};--d:${d}s;opacity:${op}"></i>`;
-      if(E.raio && !lv) o += '<i class="vl-raio"></i>'; }
+      // Respingos no solo descoberto e na pista, fora da área coberta.
+      if(!gal && v !== 'd' && F>1) for(let i=0;i<(lv?3:8);i++){
+        const trilha = v==='c' && !pc;
+        o+=p(trilha ? 175+i*43 : (pc?200:35)+i*(pc?331:173)%(w-90),trilha ? 1120-i*21 : chao-110+i*61%117,14+i*7%12,i);
+      }
+      if(!gal && !pc && !sem.includes('lago')) for(let i=0;i<(lv?2:4);i++) o+=p(287+i*67,865+i*7%18,F===1?11:16,i+3);
+      if(lv) for(let i = 0; i < (F===1?5:F===2?10:16); i++) o += `<i class="vl-gota" style="left:${(i*6.3 + 2) % 100}%;--d:${(.78 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
+      else for(const [n, la, al, d, op] of [['chuva3', 560, 747, F===1 ? 1.24 : .89, F===1 ? .18 : F===2 ? .48 : .68], ['chuva4', 700, 1248, .78, F===3 ? .58 : F===2 ? .28 : 0]]) if(op) o += `<i class="vl-cai" style="--h:${u(al)};background:url('${img(n)}') 0 0/${u(la)} ${u(al)};--d:${d}s;opacity:${op}"></i>`;
+    }
     viva(); return o;
   }
 
@@ -62870,7 +62942,7 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-bruma{background-size:50% 100%}
 #mt-cena .vl-br2{border-radius:50%;background:radial-gradient(#ffb44a88,#ff8a1c00 66%)}
 #mt-cena .vl-fogo,#mt-cena .vl-pet,#mt-cena .vl-brasa,#mt-cena .vl-raio{opacity:0}#mt-cena.vl-parado .vl-fogo{opacity:.85}
-#mt-cena .vl-vaga b{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,#fff8d6 0 7%,#ffdc74 15%,rgba(255,194,64,.5) 27%,rgba(255,176,44,.15) 52%,rgba(255,170,40,0));opacity:.8}
+#mt-cena .vl-vaga b{display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(closest-side,#ffffbf 0 5%,#e6f47f 10%,rgba(200,234,94,.44) 23%,rgba(191,210,77,.11) 45%,rgba(185,204,58,0));opacity:.34}
 #mt-cena:not(.anda) .vl-vaga:nth-of-type(3n){display:none}
 #mt-cena .vl-fl{border-radius:70% 8% 70% 12%;opacity:0}
 #mt-cena .vl-ave em,#mt-cena .vl-ave b,#mt-cena .vl-ave u{display:block;position:absolute;left:0;top:0;text-decoration:none}#mt-cena .vl-ave em{width:100%;height:100%;overflow:hidden}#mt-cena .vl-ave .vl-esp{transform:scaleX(-1)}#mt-cena .vl-ave b{width:100%;height:500%}#mt-cena .vl-ave u{width:800%;height:100%;background-size:100% 100%}
@@ -62879,7 +62951,21 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-pet{border-radius:60% 10% 60% 20%;background:#ffc21a}#mt-cena .vl-brasa{border-radius:50%;background:#ffb04a}
 #mt-cena .vl-cai{left:0;top:calc(var(--vy)*-1);width:100%;height:calc(100% + var(--h));transform:translate3d(0,calc(var(--h)*-.5),0)}
 #mt-cena .vl-gota{top:calc(var(--vy)*-1);width:2px;height:8px;border-radius:2px;background:#e8f2f888}
-#mt-cena .vl-cortina{background:linear-gradient(90deg,rgba(206,218,226,0),rgba(206,218,226,.34) 18%,rgba(206,218,226,.1) 34%,rgba(206,218,226,.4) 54%,rgba(206,218,226,.06) 78%,rgba(206,218,226,.24) 90%,rgba(206,218,226,0)) 0 0/50% 100%;-webkit-mask:linear-gradient(180deg,transparent,#000 40% 75%,transparent);mask:linear-gradient(180deg,transparent,#000 40% 75%,transparent)}
+#mt-cena .vl-a11{background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
+#mt-cena .vl-fumaca11{opacity:0}
+@keyframes vl-banco11{to{transform:translate3d(-6%,0,0)}}
+@keyframes vl-nevoa11{to{transform:translate3d(-3%,1%,0)}}
+@keyframes vl-fumaca11{0%{opacity:0}42%{opacity:.88}100%{opacity:0;transform:translate3d(11%,-26%,0)}}
+@keyframes vl-brilho11{from{opacity:.79}to{opacity:1}}
+@keyframes vl-agua11{from{opacity:.5}to{opacity:1;transform:translateY(1px)}}
+@media(prefers-reduced-motion:no-preference){
+#mt-cena.anda .vl-banco11{animation:vl-banco11 23s ease-in-out alternate infinite}
+#mt-cena.anda .vl-nevoa11{animation:vl-nevoa11 16s ease-in-out alternate infinite}
+#mt-cena.anda .vl-fumaca11{animation:vl-fumaca11 4s linear infinite}
+#mt-cena.anda .vl-brilho11{animation:vl-brilho11 3s ease-in-out alternate infinite}
+#mt-cena.anda .vl-agua11{animation:vl-agua11 1.8s ease-in-out alternate infinite}
+}
+
 #mt-cena .vl-pingo{border-radius:50%;border:1px solid rgba(232,242,248,.75);box-sizing:border-box;opacity:0}#mt-cena:not(.anda) .vl-pingo{opacity:.35;transform:scale(.7)}
 #mt-cena .vl-arco{border-radius:50%;opacity:.17;background:radial-gradient(closest-side,transparent 88%,rgba(150,120,220,.8) 89.4%,rgba(90,150,235,.9) 91%,rgba(110,205,150,.9) 92.8%,rgba(250,225,120,.9) 94.6%,rgba(245,165,90,.9) 96%,rgba(235,110,100,.8) 97.4%,transparent 99%);-webkit-mask:linear-gradient(115deg,#000 20%,transparent 62%);mask:linear-gradient(115deg,#000 20%,transparent 62%)}
 #mt-cena .vl-guia{border-radius:50%;background:radial-gradient(closest-side,#fffdf4 0 13%,rgba(255,248,224,.5) 22%,rgba(226,234,255,.16) 48%,transparent)}
@@ -62903,13 +62989,13 @@ ${V} #mt-cena{height:var(--vh,460px)!important;opacity:1!important;transition:ba
 #mt-cena .vl-lua{background:radial-gradient(closest-side,rgba(214,224,244,var(--h)) 34%,rgba(200,214,240,calc(var(--h)*.3)) 58%,transparent)}
 #mt-cena .vl-pv{opacity:0;transform:none}
 #mt-cena .vl-num{position:absolute;width:300px;height:96px;transform-origin:0 0}#mt-cena .vl-num text{font:900 98px Archivo,sans-serif;font-stretch:118%}
-#mt-cena .vl-raio{left:0;top:0;width:100%;height:100%;background:#d6e6ff}
+#mt-cena .vl-raio{left:16%;top:0;width:84%;height:70%;background:radial-gradient(closest-side,#dcecff,transparent)}
 #mt-cena .vl-tx{inset:0;background:linear-gradient(180deg,rgba(8,20,34,.42),rgba(8,20,34,.16) 45%,transparent 62%)}
 html.vl-claro #mt-cena .vl-tx{background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.2) 42%,transparent 60%)}
 #mt-cena .vl-fim{left:0;right:0;bottom:-1px;height:96px;background:linear-gradient(180deg,transparent,var(--bg) 78%)}
 ${V}[data-foco] #mt-cena .vl{filter:grayscale(.88) brightness(.7)}
 /* outras telas: só uma faixa do vale no topo, parada */
-${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a1,.vl-a2,.vl-coq,.vl-lam,.vl-piso,.vl-frente,.vl-rede,.vl-ch,.vl-ca,.vl-cone,.vl-lp,.vl-arg,.vl-cp,.vl-ave,.vl-num,.vl-fl,.vl-so,.vl-es,.vl-cd,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa,.vl-letra,.vl-pingo,.vl-cortina,.vl-arco,.vl-guia,.vl-raios){display:none}
+${V} #mt-cena[data-modo="calma"] .vl-q>:is(.vl-a11,.vl-a1,.vl-a2,.vl-coq,.vl-lam,.vl-piso,.vl-frente,.vl-rede,.vl-ch,.vl-ca,.vl-cone,.vl-lp,.vl-arg,.vl-cp,.vl-ave,.vl-num,.vl-fl,.vl-so,.vl-es,.vl-cd,.vl-g,.vl-ag,.vl-img,.vl-pet,.vl-vaga,.vl-br2,.vl-cai,.vl-gota,.vl-raio,.vl-bruma,.vl-brasa,.vl-letra,.vl-pingo,.vl-cortina,.vl-arco,.vl-guia,.vl-raios){display:none}
 ${V} #mt-cena[data-modo="calma"] .vl-tx{background:color-mix(in srgb,var(--bg) 46%,transparent)!important}
 ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 20%,transparent),var(--bg) 88%)}
 @keyframes vl-nu{from{transform:translate3d(0,0,0)}to{transform:translate3d(var(--v),0,0)}}
@@ -62932,13 +63018,13 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 @keyframes vl-pul{from{opacity:.62}to{opacity:1}}
 @keyframes vl-fogo{0%{opacity:0;transform:scale(.08)}3%{opacity:1}9%{transform:scale(.72)}18%{opacity:1;transform:scale(.94)}34%,100%{opacity:0;transform:scale(1.03) translateY(4%)}}
 @keyframes vl-lz{0%{opacity:1}50%,100%{opacity:.12}}
-@keyframes vl-pk0{0%,8%{opacity:0}10.5%{opacity:1}14%{opacity:.75}22%,52%{opacity:0}54%{opacity:.9}62%,100%{opacity:0}}@keyframes vl-pk1{0%,30%{opacity:0}32%{opacity:1}35%{opacity:.35}37.5%{opacity:1}48%,100%{opacity:0}}@keyframes vl-pk2{0%,4%{opacity:0}7%{opacity:.85}18%,40%{opacity:0}42%{opacity:1}47%{opacity:.6}58%,76%{opacity:0}78%{opacity:.7}86%,100%{opacity:0}}
+@keyframes vl-pk0{0%,5%,21%,54%,69%,100%{opacity:0}12%{opacity:.96}59%{opacity:.56}}@keyframes vl-pk1{0%,27%,43%,62%,84%,100%{opacity:0}33%{opacity:.72}70%{opacity:.9}}@keyframes vl-pk2{0%,12%,32%,39%,51%,100%{opacity:0}20%{opacity:.91}43%{opacity:.52}}
 @keyframes vl-pet{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}50%{transform:translate(900%,1600%) rotate(200deg)}88%{opacity:1}100%{opacity:0;transform:translate(1300%,3600%) rotate(520deg)}}
 @keyframes vl-brasa{0%{opacity:0;transform:translateY(0)}20%{opacity:.9}100%{opacity:0;transform:translate(var(--x,20px),-92px) scale(.4)}}
 @keyframes vl-cai{from{transform:translate3d(0,calc(var(--h)*-1),0)}to{transform:translate3d(0,0,0)}}
-@keyframes vl-raio{0%,96%,98%,100%{opacity:0}96.8%{opacity:.2}97.2%{opacity:.05}97.5%{opacity:.15}}
+@keyframes vl-raio{0%,93%,100%{opacity:0}95%{opacity:.48}97%{opacity:.12}}
 @keyframes vl-gota{from{transform:translate3d(0,-40px,0)}to{transform:translate3d(-26px,480px,0)}}
-@keyframes vl-pingo{0%{opacity:0;transform:scale(.1)}12%{opacity:.7}60%,100%{opacity:0;transform:scale(1)}}@keyframes vl-raios{0%,100%{opacity:.12}50%{opacity:.6}}@keyframes vl-cort{to{transform:translate3d(-50%,0,0)}}
+@keyframes vl-pingo{0%{opacity:0;transform:scale(.1)}12%{opacity:.7}60%,100%{opacity:0;transform:scale(1)}}@keyframes vl-raios{0%,100%{opacity:.12}50%{opacity:.6}}
 #mt-cena.anda .vl-nu{animation:vl-nu var(--d) linear infinite;will-change:transform}
 #mt-cena.anda .vl-a1{animation:vl-a1 19s ease-in-out infinite;will-change:transform}#mt-cena.anda .vl-a2{animation:vl-a2 19s ease-in-out infinite;will-change:transform}
 #mt-cena .vl-cp{background-size:100% 100%;transform-origin:50% 100%}#mt-cena.anda .vl-cp{animation:vl-cp 19s ease-in-out infinite;will-change:transform}
@@ -62964,7 +63050,7 @@ ${V} #mt-cena[data-modo="calma"] .vl-fim{height:100%;background:linear-gradient(
 #mt-cena.anda .vl-pet{animation:vl-pet 9.3s linear infinite;will-change:transform,opacity}#mt-cena.anda .vl-brasa{animation:vl-brasa 4.4s linear infinite}
 #mt-cena.anda .vl-cai{animation:vl-cai var(--d) linear infinite;will-change:transform}#mt-cena.anda .vl-gota{animation:vl-gota var(--d) linear infinite;will-change:transform}
 #mt-cena.anda .vl-raio{animation:vl-raio 17s linear infinite}
-#mt-cena.anda .vl-pingo{animation:vl-pingo var(--d) ease-out infinite;will-change:transform,opacity}#mt-cena.anda .vl-cortina{animation:vl-cort 46s linear infinite;will-change:transform}#mt-cena.anda .vl-raios{animation:vl-raios 34s ease-in-out infinite;will-change:opacity}
+#mt-cena.anda .vl-pingo{animation:vl-pingo var(--d) ease-out infinite;will-change:transform,opacity}#mt-cena.anda .vl-raios{animation:vl-raios 34s ease-in-out infinite;will-change:opacity}
 
 #mt-cena.anda .vl-pp{animation:vl-pp 600s linear infinite}#mt-cena.anda .vl-pv{animation:vl-pv 600s linear infinite;will-change:transform,opacity}
 #mt-cena.leve .vl-bruma,#mt-cena.leve .vl-lzA,#mt-cena.leve .vl-lzB,#mt-cena .vl-fixo,#mt-cena .vl-fixo *{animation:none!important;will-change:auto!important}
