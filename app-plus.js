@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.1.3 — app-plus.js
+// MetaTreino 2027.1.4 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.1.3' };
+const MTP = { versao: '2027.1.4' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -62696,7 +62696,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   function redeLiga(E){ const c = caixa.querySelector('.vl-rede'); if(!c) return; c._f = forca(E); c._t = 0; c._q = 10; const i = c._i = new Image(); i.onload = () => { redePinta(c, 10); redeAnda(); }; i.src = c.dataset.i; }
   try{ new MutationObserver(redeAnda).observe(cena, { attributes:true, attributeFilter:['class'] }); }catch(e){}
   function rede(m, E, fixa, luz){ const k = 1000/1080; return `<canvas class="vl-rede${fixa ? ' vl-fixo' : ''}" width="${REDE[2]}" height="${REDE[3]}" aria-hidden="true" data-i="${img('rede-' + m)}" style="${cx(REDE[0]*k, 460 + REDE[1]*740/799, REDE[2]*k, REDE[3]*740/799)}${luz || ''}"></canvas>`; }
-  // 2027.1.3 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
+  // 2027.1.4 • Iluminação e chuva em planos. SVG estático, movimento só por CSS.
   function atmosfera11(v,m,F,leve,pc,sem,aberto){
     const camadas=[], noite=m==='noite', quente=m==='amanhecer'||m==='tarde', luz=!sem.includes('luzes'), W=pc?2200:1000;
     const add=(plano,x,y,w,h,arte,mov='',grupo='luzes')=>{
@@ -62766,10 +62766,11 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const plano11 = p => atmosfera.filter(a=>a.plano===p).map(a=>
       '<i aria-hidden="true" class="vl-a11'+(a.mov?' vl-'+a.mov+'11':'')+'" style="'+cx(a.x,a.y,a.w,a.h)+'background-image:url(data:image/svg+xml,'+encodeURIComponent(a.svg).replace(/\(/g,'%28').replace(/\)/g,'%29')+')"></i>').join('');
     if(nub) o += `<i class="vl-veu" style="${cx(0, -40, w, 760)}background:${noite ? 'rgba(20,28,42,.62)' : 'linear-gradient(180deg,rgba(138,154,166,.58),rgba(196,206,212,.46))'}"></i>` + (noite || foco ? '' : `<i class="vl-claridade" style="${pc ? cx(1080, -60, 900, 560) : cx(430, 20, 800, 560)}"></i>`);
+    if(!foco) o += '<template class="vr-horizonte" data-reflexo="'+Number(!sem.includes('lago')&&!sem.includes('luzes'))+'"></template>';
     o += plano11('ceu');
     if(E.raio && E.chuva && !lv && !foco && !sem.includes('luzes')) o += '<i class="vl-raio"></i>';
     if(m !== 'neblina' && !foco){ const N = nub || m === 'chuva' ? 4 : c === 'entrenuvens' ? 5 : 3; o += `<div class="vl-g${on('nuvens')}">` + NUV.slice(0, lv ? 2 : N).map(k => nuvem(E.chuva ? [k[0],k[1],k[2]*1.47,k[3],k[4]] : k, noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') + (pc && !lv ? NUV.slice(0, 2).map((k, i) => nuvem([k[0], k[1] + 60, k[2]*.8, k[3] + 70, (k[4] + .45) % 1], noite ? 'noite' : nub || m === 'chuva' ? 'chuva' : m, w, pc)).join('') : '') + '</div>'; }
-    if(ano){ if(E.fogos && noite) o += (pc ? [[1010, 20, 420, 1, 0], [640, 60, 330, 2, 2.1], [1420, 30, 350, 3, 3.6], [780, 20, 360, 3, 5]] : [[420, 110, 440, 1, 0], [40, 250, 290, 2, 2.1], [620, 250, 320, 3, 3.6], [200, 160, 340, 3, 5]]).slice(0, lv ? 2 : 4).map(f => `<i class="vl-img vl-fogo" style="${cx(f[0], f[1], f[2], f[2])}background-image:url('${img('fogo' + f[3])}');animation-delay:${(f[4] - 6.4).toFixed(1)}s"></i>`).join(''); }
+
     if(!foco) o += vidaFundo(v, m, E, lv, pc, limpo && !natal, on).replace(/<i class="vl-so.*?<\/i>/g, '');   // estrelas atrás da serra
     const est = foco ? '' : estacao(E), cor = est ? `filter:url(#vl-c-${est});` : '', corPe = est ? `filter:url(#vl-p-${est});` : '';
     if(est && LUZ[est] && seco && (m === 'dia' || m === 'amanhecer')) o += `<i class="vl-veu" style="${cx(0, -40, w, 800)}background:${LUZ[est]}"></i>`;
@@ -66200,7 +66201,7 @@ html.restaurando:not(.mt-desk) #scr-auth.active{position:fixed;inset:0;height:10
     const ano=d.getFullYear(), dez=d.getMonth()===11&&d.getDate()===31;
     if(!dez && !(d.getMonth()===0&&d.getDate()===1))return null;
     const y=ano+Number(dez), t=Math.floor((+d-new Date(y,0,1))/1000);
-    return {y,t,ritmo:t<0?'antes':t<60?'show':t<900?'curto':t<3600?'longo':''};
+    return {y,t,ritmo:t<0?'antes':t<120?'show':t<900?'curto':t<3600?'longo':''};
   }
   function hora(s){
     const dois=n=>String(Math.floor(n)).padStart(2,'0');
@@ -66221,55 +66222,39 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
 @keyframes vr-entra{from{transform:translateY(105%);opacity:0}}
 #mt-virada strong{font-size:18px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #mt-virada small{font-size:14px;max-width:340px;margin-top:4px;line-height:1.25}
-#mt-virada .vr-f{position:absolute;opacity:0;aspect-ratio:1;width:min(45%,245px);animation:vr-f var(--vr-d) linear var(--vr-a) infinite}
-#mt-virada .vr-ref{position:absolute;top:76%;width:28%;height:7%;opacity:0;background:radial-gradient(ellipse,currentColor,transparent 70%);animation:vr-f var(--vr-d) linear var(--vr-a) infinite}
-@keyframes vr-f{0%{opacity:0;transform:scale(.04)}6%{opacity:1}21%{opacity:.9}43%,100%{opacity:0;transform:scale(1.1)}}
-#mt-virada .vr-curto .vr-f,#mt-virada .vr-curto .vr-ref{animation-name:vr-curto}
-#mt-virada .vr-longo .vr-f,#mt-virada .vr-longo .vr-ref{animation-name:vr-longo}
-@keyframes vr-curto{0%{opacity:0;transform:scale(.05)}2%{opacity:.9}12%,100%{opacity:0;transform:scale(1)}}
-@keyframes vr-longo{0%{opacity:0;transform:scale(.05)}.6%{opacity:.85}4%,100%{opacity:0;transform:scale(1)}}
-@media(prefers-reduced-motion:reduce){#mt-virada .vr-f,#mt-virada .vr-ref{display:none}}
 `;
-  css.textContent+=`#mt-cinema{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#081425;overflow:hidden;touch-action:none;outline:none;animation:vr-abre .55s ease both}
+  css.textContent+=`#mt-cinema{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:transparent;touch-action:none;outline:none}
 #mt-cinema::backdrop{background:transparent}
-#mt-cinema.saindo{animation:vr-fecha .46s ease forwards}
 @keyframes vr-abre{from{opacity:0}to{opacity:1}}
-@keyframes vr-fecha{from{opacity:1}to{opacity:0}}
-#mt-cinema #mt-cena{position:absolute!important;inset:0!important;height:100%!important;width:100%!important;background:linear-gradient(#030917,#10243e 61%,#081425)!important;--vy:calc(100vh - var(--u)*1178);--vh:100vh;--agua:calc(var(--vy) + var(--u)*880)}
-#mt-cinema #mt-cena[data-vista="p"]{--vy:calc(100vh - var(--u)*1000);--agua:calc(var(--vy) + var(--u)*710)}
+#mt-cena.vr-cinema{position:fixed!important;z-index:2147483646!important;inset:0!important;height:100%!important;width:100%!important;background:linear-gradient(#030917,#10243e 61%,#081425)!important;--vy:calc(100vh - var(--u)*1178);--vh:100vh;--agua:calc(var(--vy) + var(--u)*880)}
+#mt-cena.vr-cinema[data-vista="p"]{--vy:calc(100vh - var(--u)*1000);--agua:calc(var(--vy) + var(--u)*710)}
 @supports(height:100dvh){
- #mt-cinema #mt-cena{--vh:100dvh;--vy:calc(100dvh - var(--u)*1178)}
- #mt-cinema #mt-cena[data-vista="p"]{--vy:calc(100dvh - var(--u)*1000)}
+ #mt-cena.vr-cinema{--vh:100dvh;--vy:calc(100dvh - var(--u)*1178)}
+ #mt-cena.vr-cinema[data-vista="p"]{--vy:calc(100dvh - var(--u)*1000)}
 }
-#mt-cinema #mt-cena .vl-tx{background:linear-gradient(#040d20 0,rgba(5,14,29,.92) max(0px,var(--vy)),transparent max(20%,calc(var(--vy) + 140px)))!important}
-#mt-cinema .vl-num,#mt-cinema .vl-letra,#mt-cinema .vl-q text,#mt-cinema .vl-fim{display:none}
-#mt-cinema #mt-virada .vr-painel{inset:50% 0 auto;transform:translateY(-50%);background:radial-gradient(ellipse,#0309178c,transparent 72%)}
-#mt-cinema #mt-virada .vr-ano{font-size:clamp(68px,20vmin,130px)!important;line-height:1.15}
-#mt-cinema #mt-virada .vr-troca{animation:vr-ano-fim 2.95s ease both}
+#mt-cena.vr-cinema .vl-tx{background:linear-gradient(#040d2055,transparent 55%)!important}
+#mt-cena.vr-cinema .vl-q>i:first-child,#mt-cena.vr-cinema .vl-q>i:first-child+.vl-veu{top:min(calc(-1 * var(--vy)),calc(var(--u)*-40))!important;height:calc(max(var(--vy),var(--u)*40) + var(--u)*760)!important}
+@media(max-width:600px) and (max-aspect-ratio:3/5){
+ #mt-cena.vr-cinema:not([data-vista="p"]) .vl{transform:scale(1.18);transform-origin:50% 100%}
+}
+#mt-cena.vr-cinema .vl-num,#mt-cena.vr-cinema .vl-letra,#mt-cena.vr-cinema .vl-q text,#mt-cena.vr-cinema .vl-fim{display:none}
+#mt-cena.vr-cinema #mt-virada .vr-painel{inset:50% 0 auto;transform:translateY(-50%);background:radial-gradient(ellipse,#0309178c,transparent 72%)}
+#mt-cena.vr-cinema #mt-virada .vr-ano{font-size:clamp(68px,20vmin,130px)!important;line-height:1.15}
+#mt-cena.vr-cinema #mt-virada .vr-troca{animation:vr-ano-fim 2.95s ease both}
 @keyframes vr-ano-fim{0%,78%{opacity:1}100%{opacity:0}}
-#mt-cinema #mt-virada .vr-msg{animation:vr-abre .65s ease both}
-#mt-cinema #mt-virada strong{font-size:clamp(22px,6vw,36px);white-space:normal;overflow-wrap:anywhere}
-#mt-cinema #mt-virada small{font-size:clamp(16px,4vw,21px);line-height:1.4}
-#mt-cinema #mt-virada .vr-ref{top:var(--agua);height:calc(var(--u)*28);transform-origin:center;filter:none}
-#mt-cinema #mt-virada .vr-f{width:min(54vmin,380px);margin-left:calc(min(22.5vw,122.5px) - min(27vmin,190px));margin-top:calc(85px - min(27vmin,190px))}
-#mt-cinema .vr-halo{position:absolute;top:calc(var(--agua) - var(--u)*440);width:56%;height:calc(var(--u)*440);background:radial-gradient(ellipse,currentColor,transparent 70%);animation:vr-halo 5s linear var(--vr-a) infinite both;opacity:0}
-@keyframes vr-halo{0%,39%,100%{opacity:0}9%{opacity:.17}}
+#mt-cena.vr-cinema #mt-virada .vr-msg{animation:vr-abre .65s ease both}
+#mt-cena.vr-cinema #mt-virada strong{font-size:clamp(22px,6vw,36px);white-space:normal;overflow-wrap:anywhere}
+#mt-cena.vr-cinema #mt-virada small{font-size:clamp(16px,4vw,21px);line-height:1.4}
 `;
   document.head.appendChild(css);
-  // A paisagem original ocupa a camada modal. O navegador mantém a interface de fundo inerte.
-  let tela=null, origem=null, fimTela, dispensado='', direto='';
-  function fechar(suave=false){
+  // O diálogo transparente recebe os toques. A paisagem permanece no mesmo nó.
+  let tela=null, dispensado='', direto='';
+  function fechar(){
     if(!tela)return;
-    if(suave&&!tela.classList.contains('saindo')){
-      tela.classList.add('saindo');fimTela=setTimeout(()=>fechar(),470);return;
-    }
-    if(suave)return;
-    clearTimeout(fimTela);
-    const dlg=tela, c=dlg.querySelector('#mt-cena');tela=null;
-    if(c){if(origem?.parentNode)origem.replaceWith(c);else document.body.prepend(c)}
+    const dlg=tela;tela=null;
+    by('mt-cena')?.classList.remove('vr-cinema');
     if(dlg.open)dlg.close();
-    dlg.remove();origem=null;
-    try{window.mtValeCena?.('mede')}catch(e){}
+    dlg.remove();
   }
   function abrir(c,id){
     if(tela)return true;
@@ -66288,29 +66273,115 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     dlg.addEventListener('close',()=>{if(tela===dlg)sair(new Event('cancel'))});
     document.body.appendChild(dlg);
     try{dlg.showModal()}catch(e){dlg.remove();return false}
-    tela=dlg;origem=document.createComment('mt-cena');c.before(origem);dlg.appendChild(c);
+    tela=dlg;c.classList.add('vr-cinema');
     return true;
   }
 
-  function fogos(modo,leve){
-    const d=modo==='show'?5:modo==='curto'?19:58, n=modo==='show'?(leve?2:4):leve?1:2;
-    const cores=['#ffcf71','#e6f5ff','#ff9989','#92deff'];
-    let html='<div class="vr-'+modo+'">';
-    for(let j=0;j<n;j++){
-      const x=[74,22,48,86][j], y=[31,48,22,54][j], cor=cores[j];
-      const st='--vr-d:'+d+'s;--vr-a:'+(j*d/n)+'s;color:'+cor+';';
-      let raios='';
-      for(let i=0;i<(leve?18:32);i++){
-        const r=36+i*17%12;
-        raios+='<path transform="rotate('+i*137.51+')" d="M0 -7 Q-3 -23 0 -'+r+'" stroke-dasharray="1 3 2 2 5 2 8 3 1 4"/>';
-      }
-      html+='<svg class="vr-f" style="'+st+'left:calc('+x+'% - min(22.5%,122.5px));top:calc('+y+'% - 85px)" viewBox="-50 -50 100 100" fill="none" stroke="currentColor" stroke-width=".96" stroke-linecap="round">'+raios+'</svg>';
-      if(!leve&&modo==='show')html+='<i class="vr-halo" style="'+st+'left:'+(x-28)+'%"></i>';
-      if(!leve)html+='<i class="vr-ref" style="'+st+'left:'+(x-14)+'%"></i>';
+  // Coordenadas do próprio vale. A serra e as nuvens recortam os rastros.
+  let motor;
+  function parar(){
+    if(!motor)return;
+    cancelAnimationFrame(motor.frame);clearTimeout(motor.pausa);
+    motor.ceu.remove();motor.agua?.remove();motor=null;
+  }
+  function fogos(c,modo,leve){
+    const marca=c?.querySelector('.vl-q .vr-horizonte');
+    if(!modo||!marca||c.classList.contains('espera')){parar();return}
+    if(motor?.marca===marca&&motor.modo===modo&&motor.leve===leve)return;
+    parar();
+    const pc=c.dataset.vista==='p', w=pc?2200:1000, h=pc?590:800;
+    const escala=leve?.55:pc?.7:1;
+    function plano(ref,y,altura){
+      const el=document.createElement('canvas');
+      el.width=Math.round(w*escala);el.height=Math.round(altura*escala);
+      el.style.cssText='position:absolute;pointer-events:none;left:0;top:calc(var(--u)*'+y+');width:calc(var(--u)*'+w+');height:calc(var(--u)*'+altura+')';
+      ref.before(el);
+      const ctx=el.getContext('2d');
+      if(!ctx){el.remove();return null}
+      ctx.scale(escala,escala);ctx.globalCompositeOperation='lighter';return ctx;
     }
-    return html+'</div>';
+    const ctx=plano(marca,0,h);
+    if(!ctx)return;
+    const lago=marca.parentNode.querySelector('.vl-lagoa');
+    const agua=!leve&&lago&&marca.dataset.reflexo==='1'?plano(lago.nextElementSibling||lago,pc?699:866,30):null;
+    const m=motor={marca,modo,leve,ceu:ctx.canvas,agua:agua?.canvas};
+    const rnd=(a,b)=>a+Math.random()*(b-a), cores=['#ffc36d','#ffd588','#ff8875','#a8dfff','#ffdea0','#ebbbff'];
+    const ativos=[];
+    let ultimo=0, proximo=0, anterior=0;
+    function lancar(ms){
+      let x=rnd(pc?1080:200,pc?1880:820);
+      if(Math.abs(x-anterior)<185)x+=x>(pc?1450:500)?-245:245;
+      anterior=x;
+      const salgueiro=Math.random()<.28, raio=rnd(78,155)*(pc?.86:1);
+      const f={x,y:pc?rnd(110,202):rnd(176,342),r:raio,cor:cores[Math.floor(Math.random()*cores.length)],
+        vento:rnd(-25,25),subida:rnd(.83,1.32),inicio:ms,estrelas:[]};
+      const n=leve?38:salgueiro?64:96;
+      for(let i=0;i<n;i++){
+        const a=rnd(0,2*Math.PI),z=rnd(-1,1),v=raio*Math.sqrt(1-z*z)*rnd(.72,1.12);
+        f.estrelas.push({vx:v*Math.cos(a),vy:v*Math.sin(a),vida:rnd(.85,1.7)*(salgueiro?1.42:1),
+          g:salgueiro?39:25,brilho:rnd(.72,1),cor:i%6?f.cor:'#fff4da'});
+      }
+      ativos.push(f);
+      proximo=ms+1000*(modo==='show'?rnd(leve?2:1.03,leve?3:2.1):modo==='curto'?rnd(7,14):rnd(32,65));
+    }
+    function luz(x,y,r,cor,a){
+      const grad=ctx.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,cor);grad.addColorStop(1,cor+'00');
+      ctx.globalAlpha=a;ctx.fillStyle=grad;ctx.fillRect(x-r,y-r,r*2,r*2);
+    }
+    function pintar(f,t){
+      if(t<0){
+        const p=-t/f.subida;
+        for(let i=0;i<20;i++){
+          const q=p+i*.009, x=f.x+f.vento*q, y=f.y+(h-f.y)*q*(.36+.64*q);
+          ctx.globalAlpha=(1-i/20)**2;ctx.fillStyle=i<3?'#fffad7':'#ffac51';
+          ctx.fillRect(x+Math.sin(i*7)*i*.12,y,2.7,4);
+          if(!i)luz(x,y,10,'#ffbd63',.65);
+        }
+        return;
+      }
+      const brilho=Math.exp(-t*2);
+      luz(f.x,f.y,f.r*1.7,f.cor,.31*brilho);
+      if(t<.24)luz(f.x,f.y,46,'#fff6d7',Math.exp(-t*15));
+      if(agua&&f.x>(pc?930:60)&&f.x<(pc?1500:700)){
+        agua.fillStyle=f.cor;
+        for(let j=0;j<10;j++){
+          agua.globalAlpha=.44*brilho*(1-j/11);
+          const largura=8+j*3;
+          agua.fillRect(f.x-largura/2+Math.sin(j*12+t*9)*7,j*3,largura,1.8);
+        }
+      }
+      for(const e of f.estrelas){
+        if(t>=e.vida)continue;
+        const a=(1-t/e.vida)**.78*e.brilho;
+        ctx.fillStyle=e.cor;
+        for(let i=leve?2:5;i>=0;i--){
+          const s=t-i*.032;if(s<0)continue;
+          const d=1-Math.exp(-3.55*s),x=f.x+e.vx*d+f.vento*s*.33,y=f.y+e.vy*d+e.g*s*s;
+          ctx.globalAlpha=a*(i?.59-i*.093:1);
+          ctx.fillRect(x,y,i?2.3:4,i?2.3:4);
+          if(!i&&!leve){ctx.globalAlpha=.21*a;ctx.fillRect(x-2,y-2,7,7)}
+        }
+      }
+    }
+    function quadro(ms){
+      if(motor!==m)return;
+      if(!marca.isConnected||document.hidden||c.classList.contains('espera')||!c.classList.contains('anda')){parar();return}
+      if(ms-ultimo<(leve?39:30)){m.frame=requestAnimationFrame(quadro);return}
+      ultimo=ms;
+      if(ms>=proximo&&ativos.length<(leve?2:4))lancar(ms);
+      ctx.clearRect(0,0,w,h);agua?.clearRect(0,0,w,30);
+      for(let i=ativos.length-1;i>=0;i--){
+        const f=ativos[i], t=(ms-f.inicio)/1000-f.subida;
+        if(t>2.45)ativos.splice(i,1);else pintar(f,t);
+      }
+      if(ativos.length)m.frame=requestAnimationFrame(quadro);
+      else m.pausa=setTimeout(()=>{m.frame=requestAnimationFrame(quadro)},Math.max(0,proximo-ms));
+    }
+    m.frame=requestAnimationFrame(quadro);
   }
   function limpar(c){
+    parar();
     fechar();
     if(c&&c.hasAttribute('data-virada'))c.removeAttribute('data-virada');
     by('mt-virada')?.remove();painel='';
@@ -66326,26 +66397,26 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     if(b.textContent!==label)b.textContent=label;
     if(!c||c.hidden||c.dataset.modo!=='home'||document.documentElement.hasAttribute('data-foco')){limpar(c);return}
     if(ritmo){if(c.dataset.virada!==ritmo)c.dataset.virada=ritmo}else if(c.hasAttribute('data-virada'))c.removeAttribute('data-virada');
-    const livre=t>=-10 && _mtSazLivre() && !(typeof treinoAtivo!=='undefined'&&treinoAtivo) && !document.querySelector('.sa-intro,.sa-stage') && c.getBoundingClientRect().bottom>110;
+    const livre=t>=-10 && t<3600 && _mtSazLivre() && !(typeof treinoAtivo!=='undefined'&&treinoAtivo) && !document.querySelector('.sa-intro,.sa-stage') && c.getBoundingClientRect().bottom>110;
     const id='mt_virada_'+y+'_'+(state.user.uid||state.user.id||'local');
     if(id!==chave){chave=id;inicio=0;try{if(localStorage.getItem(id))vistos.add(id)}catch(e){}}
-    if(livre&&t>=0&&!vistos.has(id)){
+    if(livre&&t>=0&&t<17&&!vistos.has(id)){
       inicio=+d;vistos.add(id);try{localStorage.setItem(id,'1')}catch(e){}
     }
     const anim=c.classList.contains('anda')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
     const leve=c.classList.contains('leve'), resumo=inicio&&+d>=inicio&&+d-inicio<10000;
     if(livre&&anim&&t>=-10&&t<=1&&dispensado!==id&&(t<0||inicio===+d))direto=id;
     const aoVivo=livre&&anim&&direto===id&&dispensado!==id&&t>=-10&&t<17&&abrir(c,id);
-    if(!aoVivo)fechar(t===17&&livre&&anim);
+    if(!aoVivo)fechar();
     const parte=aoVivo?(t<0?'conta':t<3?'troca':t<11?'ceu':'msg'):'';
-    const modo=livre&&anim&&t>=0?(resumo?'show':ritmo):'';
+    const modo=livre&&anim&&t>=0?ritmo:'';
+    fogos(c,modo,leve);
     const texto=aoVivo?parte!=='ceu':livre&&dispensado!==id&&(t<0||resumo);
-    if(!modo&&!texto){by('mt-virada')?.remove();painel='';return}
+    if(!texto){by('mt-virada')?.remove();painel='';return}
     const key=[id,modo,leve,anim,parte,texto?t<0?t:'ano':''].join('|');
     if(key===painel&&by('mt-virada'))return;
     let el=by('mt-virada');
     if(!el){el=document.createElement('div');el.id='mt-virada';el.setAttribute('aria-hidden','true');c.appendChild(el)}
-    if(el.dataset.modo!==modo+leve){el.innerHTML=modo?fogos(modo,leve):'';el.dataset.modo=modo+leve}
     el.querySelector('.vr-painel')?.remove();
     el.style.background=texto?'linear-gradient(transparent,rgba(4,15,35,.52) 55%,rgba(5,15,30,.32))':'';
     if(texto){
@@ -66368,11 +66439,11 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     clearTimeout(timer);
     const d=new Date(), f=fase(d);
     try{desenhar(d,f)}catch(e){fechar();console.warn('Virada',e)}finally{
-      const ativo=f&&(f.t<3600||!vistos.has(chave)||+d-inicio<10000);
+      const ativo=f&&f.t<3600;
       if(!document.hidden)timer=setTimeout(tick,ativo?1000-d.getMilliseconds():Math.min(f?60000:3600000,new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d));
     }
   }
-  window.addEventListener('pagehide',()=>fechar());
+  window.addEventListener('pagehide',()=>{parar();fechar()});
   window.mtViradaTick=tick;
   document.addEventListener('visibilitychange',tick);
   window.addEventListener('pageshow',tick);
