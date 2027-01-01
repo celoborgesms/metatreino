@@ -62,8 +62,8 @@
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="preload" href="./letras/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com">
-<link rel="preload" href="./app.js?v=2027.1.5" as="script">
-<link rel="preload" href="./app-plus.js?v=2027.1.5" as="script">
+<link rel="preload" href="./app.js?v=2027.2.0" as="script">
+<link rel="preload" href="./app-plus.js?v=2027.2.0" as="script">
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
@@ -3278,25 +3278,17 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       </ul>
     </div>
 
-    <!-- RC 36.55: o limite do app, antes de entrar -->
-    <div class="apoio" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><path d="M12 8v4.5M12 15.6h.01"/></svg><span><b>Ferramenta de apoio ao treino.</b> Os treinos são montados pelo app, ainda sem revisão de um profissional de educação física. Não substitui médico nem personal. <a href="#" onclick="mtComoMontamos();return false">Como montamos seu treino</a></span></div>
-
     <!-- Beta 40: Google primeiro (um toque, e-mail já verificado). E-mail e senha logo abaixo. -->
     <button class="btn btn-primary btn-block" id="google-btn" style="margin-top:4px;display:flex;align-items:center;justify-content:center;gap:10px" onclick="doGoogleSignIn()">
       <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v12.558h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.56 2.7-3.87 2.7-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.8.54-1.84.86-3.06.86-2.35 0-4.34-1.59-5.05-3.72H.96v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.95 10.7A5.4 5.4 0 0 1 3.67 9c0-.59.1-1.17.28-1.7V4.97H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.03l2.99-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.9 11.43 0 9 0A9 9 0 0 0 .96 4.97l2.99 2.33C4.66 5.17 6.65 3.58 9 3.58z"/></svg>
       <span id="google-btn-lbl">Continuar com Google</span>
     </button>
 
-    <div class="auth-teste" id="auth-teste"><svg class="pl-est" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2 6.4 20.2l1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor"/></svg><span><b>30 dias de Premium grátis.</b> Depois, você continua no Básico. Sem cartão ou cobrança automática. <a href="#" onclick="mtComoFuncionaTeste();return false">Como funciona?</a></span></div>
-
-    <div style="display:flex;align-items:center;gap:10px;margin:16px 0 8px">
-      <div style="flex:1;height:1px;background:var(--border)"></div>
-      <span style="font-size:12px;color:var(--text-mute)">ou com e-mail e senha</span>
-      <div style="flex:1;height:1px;background:var(--border)"></div>
-    </div>
+    <button type="button" class="btn btn-ghost btn-block" id="auth-abre" aria-expanded="false" aria-controls="auth-form" onclick="mtLoginEmail()">Usar e-mail e senha</button>
+    <div id="auth-err" role="alert" aria-atomic="true"></div>
 
     <!-- ENTRAR / CRIAR CONTA por e-mail (contas antigas de usuário continuam entrando) -->
-    <div id="auth-form" role="group" aria-label="Acesso por e-mail" onkeydown="mtAuthTecla70(event)">
+    <div id="auth-form" hidden role="group" aria-label="Acesso por e-mail" onkeydown="mtAuthTecla70(event)">
       <div class="field" style="margin-top:6px">
         <label for="auth-email" id="auth-user-lbl">E-mail ou usuário</label>
         <input class="input" id="auth-email" aria-describedby="auth-hint" enterkeyhint="next" type="text" autocomplete="username" placeholder="seu@email.com ou um usuário" autocapitalize="none" spellcheck="false" oninput="dicaLogin()">
@@ -3312,7 +3304,6 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
         <input class="input" id="auth-name" autocomplete="name" enterkeyhint="go" type="text" placeholder="Como quer ser chamado">
       </div>
       <button class="btn btn-primary btn-block" id="auth-submit" style="margin-top:4px" onclick="doEmailAuth()">Entrar</button>
-      <div id="auth-err" role="alert" aria-atomic="true" style="margin-top:10px"></div>
       <div class="row" style="justify-content:space-between;margin-top:10px">
         <button class="btn btn-ghost" style="padding:8px 10px;font-size:12px" onclick="toggleAuthMode()"><span id="auth-toggle-lbl">Criar uma conta</span></button>
         <button class="btn btn-ghost" style="padding:8px 10px;font-size:12px" id="auth-forgot" onclick="doResetPassword()">Esqueci a senha</button>
@@ -3320,7 +3311,10 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
     </div>
 
     
-    <details style="margin:12px 0;text-align:center"><summary style="cursor:pointer;padding:12px;font-weight:650">Preciso de ajuda</summary><div id="auth-contact" style="margin-top:8px"></div></details>
+    <p class="auth-teste" id="auth-teste">Conta nova ganha <b>30 dias de Premium</b>, sem cartão. <a href="#" onclick="mtComoFuncionaTeste();return false">Como funciona?</a></p>
+    <footer class="auth-pe"><nav id="auth-links"><a href="#" onclick="mtComoMontamos();return false">Como montamos</a><button type="button" aria-controls="auth-contact" aria-expanded="false" onclick="const c=document.getElementById('auth-contact'),a=c.hidden;c.hidden=!a;this.setAttribute('aria-expanded',a)">Ajuda</button></nav>
+      <div id="auth-contact" hidden></div>
+      <p>Ferramenta de apoio. Os planos são feitos pelo app, ainda sem revisão profissional, e não substituem médico nem personal.</p></footer>
   </div>
 </div>
 
@@ -3467,7 +3461,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
     </div>
     <div class="pick-card run" role="button" tabindex="0" onclick="pickModule('run')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pickModule('run')}">
       <div class="pick-icon" data-ico="corredor"></div>
-      <div><div class="pick-name">Corrida</div><div class="pick-desc">Do primeiro trote à maratona. Ritmos, zonas de esforço e progressão semana a semana.</div></div>
+      <div><div class="pick-name">Corrida ou caminhada</div><div class="pick-desc">Da primeira caminhada à maratona. Ritmos, zonas de esforço e progressão semana a semana.</div></div>
     </div>
   </div>
 </div>
@@ -3639,6 +3633,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
 
     <div class="field" data-wz="1"><label>Objetivo</label>
       <div class="radio-grid" id="run-goal">
+        <div class="opt" data-val="caminhar">Só caminhar</div>
         <div class="opt" data-val="comecar">Começar a correr</div>
         <div class="opt" data-val="condicionamento">Condicionamento</div>
         <div class="opt on" data-val="5km">5 km</div>
@@ -4186,7 +4181,7 @@ window.mt61Descobre = function(){ clearTimeout(window.__mt61t); var c = document
       <div class="help-links"><a href="#" onclick="openModal('faq');return false">FAQ / Sobre</a>·<a href="#" onclick="openModal('privacy');return false">Privacidade</a>·<a href="#" onclick="openModal('terms');return false">Termos</a></div>
     </div>
     <div style="text-align:center;margin:26px 0 10px;color:var(--text-mute);font-size:12px">
-      MetaTreino <span id="pf-version" style="font-weight:700">2027.1.5</span>
+      MetaTreino <span id="pf-version" style="font-weight:700">2027.2.0</span>
     </div>
   </div>
 </div>
@@ -4284,7 +4279,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   }, 1000);
 })();
 </script>
-<script src="./app.js?v=2027.1.5"></script>
+<script src="./app.js?v=2027.2.0"></script>
 <script>
 // RC 36.32: o app são dois arquivos. Com o segundo demorando (internet ou aparelho lento), a conta entrava só com o primeiro:
 // o Início abria com o desenho antigo e a limpeza de 90 dias apagava treinos antes de eles irem para o arquivo do histórico.
@@ -4302,7 +4297,7 @@ window.mtEsc = window.mtEsc || function(s){ return String(s==null?'':s).replace(
   if(typeof limpa === 'function') window.cleanupOldHistory = function(){ if(window.__mtPlus) return limpa.apply(this, arguments); };
 })();
 </script>
-<script src="./app-plus.js?v=2027.1.5"></script>
+<script src="./app-plus.js?v=2027.2.0"></script>
 <script>
 // Beta 36: app.js e app-plus.js precisam ser da MESMA versão. Se um deles não carregou ou veio de outra
 // versão (cache no meio de uma atualização), recarrega uma vez — senão partes antigas (como a tela antiga

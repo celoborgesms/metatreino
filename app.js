@@ -1,5 +1,5 @@
-// ===== MetaTreino 2027.1.5 =====
-const APP_VERSION = '2027.1.5';
+// ===== MetaTreino 2027.2.0 =====
+const APP_VERSION = '2027.2.0';
 const DATA_PREFIX = 'metatreino_cache_'; // cache local (fallback offline), agora indexado por UID do Google
 const ADMIN_EMAIL = 'celoborgesms@gmail.com';
 
@@ -3570,14 +3570,14 @@ function homeStatusLine(){
     // 00h–03h: ninguém deveria estar treinando. Tom leve, empurrando para cama (vem ANTES do "recomeçar").
     if(h < 3){
       const corujas = [
-        `🦉 Passou da meia-noite… O ${oQue} não vai fugir, mas seu sono, sim. Vai dormir!`,
-        `🦉 Uhu! A esta hora até a coruja já foi deitar. ${oQue.charAt(0).toUpperCase()+oQue.slice(1)} amanhã, combinado?`,
+        `🦉 Passou da meia-noite. Durma primeiro: o treino de hoje (${oQue}) espera você acordar.`,
+        `🦉 A esta hora o melhor é dormir. ${oQue.charAt(0).toUpperCase()+oQue.slice(1)} fica para depois de acordar.`,
         `🌙 Treinar agora? O único levantamento recomendado é o do cobertor. Boa noite!`,
         `🦉 Seu corpo constrói músculo dormindo. Tecnicamente, a cama é o melhor equipamento agora.`
       ];
       return corujas[new Date().getDate() % corujas.length];
     }
-    if(h < 6)  return `Madrugada e você aqui? Se for treinar ${oQue}, aqueça bem — o corpo ainda está frio. 🌙`;
+    if(h < 5)  return `Madrugada e você aqui? Se for treinar ${oQue}, aqueça bem — o corpo ainda está frio. 🌙`;
     // retorno após dias parado — só em horário de treinar (6h–21h), para não empurrar treino de madrugada/noite
     if(diasParado !== null && diasParado >= 5 && h < 21) return `Faz ${diasParado} dias desde o último treino. Hoje é um bom dia para recomeçar — comece leve. 👋`;
     if(h < 12) return streak>=3 ? `${streak} dias de sequência. Hoje tem ${oQue} — comece o dia mantendo a corrente. 🔥`
@@ -4255,7 +4255,7 @@ function renderTodayWorkout(w, isLift){
     <div class="today-meta">
       <span class="chip mono">⏱️ ${w.duration} min</span>
       ${w.distance?`<span class="chip mono">📍 ${w.distance}</span>`:''}
-      ${isLift?`<span class="chip">💪 ${w.exercises.length} exercícios</span>`:''}
+      ${isLift?`<span class="chip">💪 ${w.exercises.length} ${w.exercises.length===1?'exercício':'exercícios'}</span>`:''}
     </div>
     <div class="today-actions">
       <button class="btn btn-primary" onclick="openSession('${w.k||w.dayIdx}')">▶ Ver sessão</button>
@@ -5201,6 +5201,14 @@ function concluirSerie(i, opts){
   if(ultimaPrevista){ try{ if(restTimerInt) stopRestTimer(); }catch(e){} }
   renderSetLogModal();
 }
+// menor valor da meta de repetições (ou segundos) do exercício no plano de hoje: "12-15" → 12
+function repsAlvoDe(exId){
+  try{
+    const m = state.modules.lift, w = m && m.plan ? currentSelectedWorkout(m) : null, n = e=>e && e.id===exId;
+    const ex = (w && (w.exercises||[]).find(n)) || (typeof extrasDeHoje==='function' ? extrasDeHoje().find(n) : null);
+    const v = ex && /\d+/.exec(String(ex.reps||'')); return v ? +v[0] : 0;
+  }catch(e){ return 0; }
+}
 function addSet(){
   const sets = curLog.entry.sets;
   if(!Array.isArray(curLog.feitas)) curLog.feitas = sets.map(()=>true);
@@ -5210,7 +5218,7 @@ function addSet(){
   if(ultima >= 0 && !sets[ultima].__pre && !curLog.feitas[ultima] && +sets[ultima].reps > 0){ curLog.feitas[ultima] = true; if(!mtGuardaSeries73(false)){ curLog.feitas[ultima] = false; return; } if(descansoAutomatico()){ try{ startRestTimer(descansoDoExercicio(curLog.exId), curLog.exName || ''); }catch(e){} } }
   const last = sets[sets.length-1];
   const prev = getLastLog(curLog.exId);
-  const seedDefault = exUsaTempo(curLog.exId) ? 30 : 10;   // isométrico: começa sugerindo 30s
+  const seedDefault = repsAlvoDe(curLog.exId) || (exUsaTempo(curLog.exId) ? 30 : 10);   // começa na meta do plano (12-15 → 12); sem meta, 10 repetições ou 30 s
   const seed = last || (prev && prev.sets[0]) || {peso:0,reps:seedDefault};
   sets.push({ peso:parseFloat(seed.peso)||0, reps:parseInt(seed.reps)||seedDefault });
   curLog.feitas.push(false);
@@ -5283,11 +5291,15 @@ function finishLiftWorkout(k){
   // Beta 36: terminou o treino — o descanso que ainda contava (da última série) para aqui
   try{ if(restTimerInt) stopRestTimer(); }catch(e){}
   // Pergunta como a pessoa terminou o treino (auto-regulação)
+  const _hj = mtDia0Ts(Date.now()), _tot = (w.exercises||[]).length;
+  const _fez = (w.exercises||[]).filter(ex=>(state.progress[ex.id]||[]).some(p=>!p.sid && mtDia0Ts(p.date)===_hj && p.sets && p.sets.length)).length;
+  const _falta = _fez < _tot;
   const html = `
     <h3>💪 Qual foi o esforço do treino?</h3>
+    ${_falta ? `<div class="note note-warn" role="note" style="margin:0 0 12px"><div class="note-line">Você registrou <b>${_fez} de ${_tot}</b> exercícios. Se salvar assim, o treino fica no histórico como parcial e contam só os grupos que você treinou.</div></div>` : ''}
     <p style="color:var(--text-dim);font-size:13px">De 1 (muito leve) a 10 (esforço máximo). Pense nas séries do treino: <b>quantas repetições ainda sairiam?</b> Ajuda a ajustar o próximo treino.</p>
     ${rpeHtml(5, 'musc')}
-    <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="confirmLiftWorkout('${k}')">✅ Salvar treino</button>`;
+    <button class="btn btn-primary btn-block" style="margin-top:14px" onclick="confirmLiftWorkout('${k}')">${_falta ? 'Salvar treino parcial' : '✅ Salvar treino'}</button>${_falta ? '<button class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Continuar treinando</button>' : ''}`;
   $('modal-inner').innerHTML = html;
   $('modal-back').classList.add('on');
   bindOpts('modal-inner');
@@ -5324,7 +5336,11 @@ function confirmLiftWorkout(k){
   // RC 3: o mesmo treino já feito em outro dia desta semana = treino ADICIONAL (atividade real, fora do plano)
   const _jaNaSemana = entradaConcluidaSemana(w, 'lift');
   const _adicional = !!(_jaNaSemana && mtDia0Ts(_jaNaSemana.at) !== mtDia0Ts(Date.now()));
-  mod.history.push({ id:w.k, name:'Treino '+w.k+' — '+w.name+(_adicional?' (adicional)':''), at:Date.now(), duration:realDuration, plannedDuration:w.duration, module:'lift', feel, rpe, parts:[...(w.parts||[])], exercisesDone,
+  // só entram os grupos realmente treinados; "parcial" guarda quantos exercícios do plano foram feitos
+  const _ids = new Set(exercisesDone.map(e=>e.id)), _plan = (w.exercises||[]), _nFez = _plan.filter(e=>_ids.has(e.id)).length;
+  const _gr = new Set(exercisesDone.map(e=>e.part)), _partes = _nFez < _plan.length ? (w.parts||[]).filter(p=>_gr.has(p)) : [...(w.parts||[])];
+  mod.history.push({ id:w.k, name:'Treino '+w.k+' — '+w.name+(_adicional?' (adicional)':''), at:Date.now(), duration:realDuration, plannedDuration:w.duration, module:'lift', feel, rpe, parts: _partes.length ? _partes : [..._gr].filter(Boolean), exercisesDone,
+    parcial: _nFez < _plan.length ? { feitos:_nFez, total:_plan.length } : undefined,
     adaptedWith: adaptInfo.active ? adaptReasonText() : null, adicional: _adicional || undefined, sid: _sid });
   _entradas.forEach(en=>{ en.sid = _sid; });   // as séries deste treino ficam presas a ele (fecha a sessão)
   ensureStats(); // deriva liftTotal do histórico — NÃO somar manualmente (contava em dobro)
@@ -6259,7 +6275,7 @@ const DESAFIO_BASES = {
   lift:      {cat:'lift',  emo:'🏋️', nome:'Ferro em Brasa',     desc:t=>`${t} treinos de musculação no mês`,                tiers:[6,10,14],    val:()=>(state.modules.lift?.history||[]).filter(x=>x.at>=monthStartTs()).length},
   series:    {cat:'lift',  emo:'🧱', nome:'Construtor de Séries',desc:t=>`${t} séries registradas no mês`,                  tiers:[60,120,200], val:()=>{ const ini=monthStartTs(); let n=0; Object.values(_progMes()).forEach(arr=>(arr||[]).forEach(p=>{ if(p.date>=ini) n+=(p.sets||[]).length; })); return n; }},
   variedade: {cat:'lift',  emo:'🧭', nome:'Explorador',         desc:t=>`Treine ${t} exercícios diferentes`,                tiers:[10,16,24],   val:()=>{ const ini=monthStartTs(); return Object.values(_progMes()).filter(arr=>(arr||[]).some(p=>p.date>=ini && (p.sets||[]).length)).length; }},
-  grupos:    {cat:'lift',  emo:'🧬', nome:'Corpo Inteiro',      desc:t=>`Treine ${t} grupos musculares diferentes`,         tiers:[4,6,8],      val:()=>{ const set=new Set(); (state.modules.lift?.history||[]).filter(x=>x.at>=monthStartTs()).forEach(x=>(x.parts||[]).forEach(p=>set.add(p))); return set.size; }},
+  grupos:    {cat:'lift',  emo:'🧬', nome:'Corpo Inteiro',      desc:t=>`Treine ${t} grupos musculares diferentes`,         tiers:[4,6,8],      val:()=>{ const set=new Set(); (state.modules.lift?.history||[]).filter(x=>x.at>=monthStartTs()).forEach(x=>{ const f=(x.exercisesDone||[]).map(e=>e && e.part).filter(Boolean); (f.length ? f : (x.parts||[])).forEach(p=>set.add(p)); }); return set.size; }},   // grupos com série registrada; registro antigo sem exercícios usa os grupos do plano
   prs:       {cat:'lift',  emo:'💥', nome:'Quebrador de Limites',desc:t=>`Bata ${t} recorde${t>1?'s':''} pessoal${t>1?'is':''}`,tiers:[1,3,5],   val:()=>((typeof mtPrsReais==='function') ? mtPrsReais() : []).filter(p=>p.at>=monthStartTs()).length},   // RC 4: a referência do 1º registro não é recorde
   pernas:    {cat:'lift',  emo:'🦵', nome:'Dia de Perna Garantido',desc:t=>`${t} treinos com pernas ou glúteos`,            tiers:[2,4,6],      val:()=>(state.modules.lift?.history||[]).filter(x=>x.at>=monthStartTs() && (x.parts||[]).some(p=>['Pernas','Glúteos','Panturrilha'].includes(p))).length},
   km:        {cat:'run',   emo:'🏃', nome:'Maratonista do Mês', desc:t=>`Corra ${t} km somados no mês`,                     tiers:[15,30,50],   val:()=>+somaKm((state.modules.run?.history||[]).filter(x=>x.at>=monthStartTs() && (!x.activity||x.activity==='corrida'))).toFixed(1)},
@@ -8834,7 +8850,7 @@ function runWeatherTips(quando){
   const temp = Math.round(w.temp), code = w.code, wind = w.wind||0;
   const hora = quando ? new Date(quando).getHours() : new Date().getHours();
   const prefixo = w.previsto ? `Previsão para ${String(new Date(quando).getHours()).padStart(2,'0')}:00 — ` : '';
-  const comSol = hora >= 6 && hora < 18;      // sol no céu
+  const comSol = hora >= 5 && hora < 18;      // sol no céu
   const solForte = hora >= 9 && hora < 17;    // sol castigando
   const tempestade = code>=95, chuva=(code>=61&&code<=67)||(code>=80&&code<=82), garoa=code>=51&&code<=57, neve=code>=71&&code<=77, neblina=code===45||code===48;
   const dicas = [];
