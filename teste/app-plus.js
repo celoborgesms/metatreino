@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.2.5-dev.2 — app-plus.js
+// MetaTreino 2027.2.5-dev.3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.2.5-dev.2' };
+const MTP = { versao: '2027.2.5-dev.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -62664,19 +62664,20 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const VS = {
     m:{ f:'academia', un:[0, 468, 1000, 732], a:['ipe', [-154, 409, 501, 520], [-141, 410, 486, 260], [97.2, 930]], ag:[725, 395], lago:[60, 700, 866, 896], ch:1045 },
     d:{ f:'descanso', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1140, pi:[508, 655, .55] },   // 36.50: rede, fogueira de lenha e bancos de tronco
-    c:{ f:'corrida', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[880, 640, .6], n:[[267.7, 1028.8], [591, 1037.4], [527.2, 1111.8], [155.3, 1092.1]] },
+    c:{ f:'parquepista', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[610, 640, .55], n:[[314.1, 1031.4], [542, 991], [673.2, 1045.5], [425.1, 1101.8]], pc:{ n:null, pi:[1330, 495, .65] } },
     cal:{ f:'calistenia', un:CHAO, a:IPE2, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130 },
-    cam:{ f:'caminhada', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130, pi:[520, 660, .52] },
-    cic:{ f:'ciclovia', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1140, pi:[560, 690, .55] },   // 2027.2.5: caminho próprio, em S (não é mais a curva da pista de corrida com outra cor)
-    // 2027.2.5: musculação e cardio feitos no mesmo dia. Cenários próprios, feitos inteiros em 3D (fonte/arte/cena27.py): o galpão com a pista em volta,
-    // com a ciclovia ou com a trilha. pc: o que muda no computador
-    mc:{ f:'treinopista', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130, pi:[900, 715, .45], n:[[400, 1009], [690, 1020], [708, 1103], [336, 1089]], pc:{ n:[[1040, 923], [1330, 933], [1362, 1006], [990, 993]], pi:[1640, 490, .7] } },
-    mb:{ f:'treinociclo', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1140, pi:[72, 720, .45], pc:{ pi:[560, 490, .7] } },
-    mw:{ f:'treinotrilha', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1130, pi:[815, 700, .42], pc:{ pi:[1760, 490, .7] } } };
+    cam:{ f:'parquepista', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[610, 640, .55], n:[[314.1, 1031.4], [542, 991], [673.2, 1045.5], [425.1, 1101.8]], pc:{ n:null, pi:[1330, 495, .65] } },
+    cic:{ f:'parqueciclo', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1122, pi:[380, 640, .55], n:[[448.2, 999.7], [683.5, 1038.5], [599.9, 1103], [335.1, 1049.1]], pc:{ n:null, pi:[960, 495, .65] } },
+    // 2027.2.5: um parque só, feito em 3D (fonte/arte/cena27.py) e visto de três lugares. A pista azul serve para corrida e caminhada; a ciclovia é outra pista,
+    // que corre ao lado, com grama no meio. As duas aparecem sempre; muda qual está em primeiro plano. Com musculação e cardio feitos no mesmo dia, a vista é a do
+    // galpão com as duas passando na frente. n: cantos do número, sempre na pista usada hoje (no computador o cartão cobre esse pedaço do chão, então não aparece). pc: o que muda no computador
+    mc:{ f:'parque', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1126, pi:[300, 697, .42], n:[[525.7, 956.5], [728.2, 958.2], [772.7, 1001.2], [508.9, 998.5]], pc:{ n:null, pi:[1720, 500, .65] } },
+    mw:{ f:'parque', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1126, pi:[300, 697, .42], n:[[525.7, 956.5], [728.2, 958.2], [772.7, 1001.2], [508.9, 998.5]], pc:{ n:null, pi:[1720, 500, .65] } },
+    mb:{ f:'parque', un:CHAO, a:IPE, ag:[725, 395], lago:[60, 700, 866, 896], ch:1126, pi:[300, 697, .42], n:[[499.6, 1029.5], [755.7, 1034], [803.8, 1094.6], [473.8, 1087.8]], pc:{ n:null, pi:[1720, 500, .65] } } };
   const PCA = ['ipe', [1743, 224, 533, 554], [1757, 226, 518, 277], [2009.6, 778]];   // no computador a grama destes cenários começa um pouco mais embaixo: a árvore desce junto
-  const JUNTOS = ['mc', 'mb', 'mw', 'cic'], JUNTO = { run:'mc', bike:'mb', walk:'mw' };
+  const PARQUE = ['c', 'cam', 'cic', 'mc', 'mb', 'mw'], JUNTO = { run:'mc', bike:'mb', walk:'mw' };
   const PC = { un:[0, 377, 2200, 663], t:'serra-p', tu:[0, 151, 2200, 689], ceu:'ceu-p', cu:[0, -40, 2200, 640], a:['ipe', [1743, 166, 533, 554], [1757, 168, 518, 277], [2009.6, 720]], ag:[1585, 235], lago:[930, 1500, 696, 760], ch:905, pi:[1500, 440, .7], n:[[912, 866], [1178.5, 868.7], [1126.6, 913.5], [827.9, 908.7]] };
-  const lugar = (v, pc) => pc ? Object.assign({}, PC, { f:(v === 'd' ? 'academia' : (VS[v] || VS.m).f) + '-p' }, JUNTOS.includes(v) ? { a:PCA } : null, (VS[v] || {}).pc) : VS[v] || VS.m;
+  const lugar = (v, pc) => pc ? Object.assign({}, PC, { f:(v === 'd' ? 'academia' : (VS[v] || VS.m).f) + '-p' }, PARQUE.includes(v) ? { a:PCA } : null, (VS[v] || {}).pc) : VS[v] || VS.m;
   const COR = { amanhecer:'#b9bec5', dia:'#5c9fc8', tarde:'#9f8a8f', noite:'#182441', chuva:'#97a0a7', neblina:'#c3cacd' };
   // RC 36.47: estas pinturas perderam a chama e as argolas (agora são peças que se movem). Nome novo porque o cache de imagens atravessa versões:
   // com o nome antigo, o aparelho mostraria a fogueira pintada por baixo da viva
@@ -62703,9 +62704,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     }catch(e){ return 'm'; }
   }
   function humor(E){ if(R.hasAttribute('data-foco')) return 'noite'; const c = E.clima; if(E.hora === 'noite') return 'noite'; if(E.chuva) return 'chuva'; if(c === 'nevoa') return 'neblina'; return E.hora; }
-  // o número pintado na pista é o do treino de hoje: distância; sem distância, os minutos; sem treino de corrida, nada
+  // o número pintado na pista é o do treino de hoje: distância; sem distância, os minutos; vale para corrida, caminhada e bicicleta, cada uma na sua pista; só musculação, nada
   function numero(reusar){
-    try{ if(!reusar) vista(); if(!hoje || hoje.m !== 'run') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
+    try{ if(!reusar) vista(); if(!hoje || hoje.m === 'lift') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
       if(hoje.st !== 'feito'){ const w = ((state.modules.run.plan || {}).workouts || []).find(x => x.dayIdx === ((new Date().getDay() + 6) % 7) + 1); km = w && +w.targetKm || 0; min = w && +w.duration || min; }
       return km ? (km >= 10 ? Math.round(km) : Math.round(km*10)/10).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
   }
@@ -62748,10 +62749,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // ---------- temporadas (RC 36.32): uma peça no primeiro plano ----------
   // verão: guarda-sol e coco · Carnaval: serpentina e confete · outono: folhas secas · festa junina: bandeirinhas e fogueira
   // agosto e setembro: florada do ipê · primavera: flores do campo. Natal e Ano Novo continuam com as peças deles.
-  const CABE = {   // [x, largura, y do pé]
-    mc:{ flor:[[-96, 168, 1160], [874, 180, 1160]], folha:[-120, 300, 965] }, mb:{ flor:[[-96, 168, 1124], [874, 180, 1124]], folha:[-150, 300, 960], lenha:[810, 130, 1122] }, mw:{ flor:[[874, 180, 1114]], folha:[560, 300, 1112], lenha:[610, 130, 1112] },
-    cic:{ praia:[480, 150, 962], flor:[[-96, 168, 1124]], folha:[-130, 250, 1120], lenha:[14, 130, 1130] },
-    'mc-p':{ folha:[1900, 300, 900] }, 'mb-p':{ praia:[430, 220, 893], flor:[[1700, 380, 900]], folha:[1700, 336, 912], lenha:[480, 190, 893] }, 'mw-p':{ praia:[330, 210, 893], flor:[[1750, 380, 900]], folha:[1750, 336, 912], lenha:[360, 180, 900] }, 'cic-p':{ praia:[430, 220, 893], flor:[[330, 380, 893]], folha:[372, 300, 912], lenha:[480, 190, 893] } };
+  const QP = { praia:[640, 170, 1118], flor:[[874, 180, 1124]], folha:[560, 300, 1120], lenha:[860, 130, 1120] }, QC = { praia:[150, 170, 1118], flor:[[-96, 168, 1124]], folha:[-60, 300, 1120], lenha:[30, 130, 1125] }, QG = { flor:[[-96, 168, 1130]], folha:[-120, 300, 1130], lenha:[10, 120, 1128] },   // [x, largura, y do pé]: no primeiro plano da pista, da ciclovia e do galpão
+    PP = { praia:[1750, 200, 900], flor:[[1700, 380, 905]], folha:[1750, 336, 912], lenha:[1760, 170, 900] }, PC2 = { praia:[430, 200, 900], flor:[[330, 380, 905]], folha:[372, 300, 912], lenha:[480, 170, 900] }, PG = { praia:[250, 200, 900], flor:[[200, 380, 905]], folha:[200, 336, 912], lenha:[330, 170, 900] };
+  const CABE = { c:QP, cam:QP, cic:QC, mc:QG, mb:QG, mw:QG, 'c-p':PP, 'cam-p':PP, 'cic-p':PC2, 'mc-p':PG, 'mb-p':PG, 'mw-p':PG };
   function temporada(v, m, E, lv, pc, P){
     const e = E.epoca; if(!e || e === 'natal' || e === 'anonovo' || R.hasAttribute('data-foco')) return '';
     const base = pc ? 893 : P.ch - 26, luz = m === 'noite' ? 'filter:brightness(.42) saturate(.75) hue-rotate(8deg);' : m === 'tarde' ? 'filter:brightness(.82) sepia(.28) saturate(1.15);' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.8) brightness(.92);' : '';
@@ -62778,8 +62778,8 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // ---------- RC 36.47: vida ----------
   // Tudo aqui é peça pequena, movida só por transform e opacity. A chama é um filme de 48 quadros da simulação de fogo das cartas.
   // LZ: cabeça das lâmpadas [x, y, largura], da mais perto para a mais longe
-  const LZ = { c:[[666, 874, 19], [942, 832, 17], [318, 833, 12]], cam:[[244, 1046, 28], [190, 919, 19], [726, 933, 21], [718, 836, 10]], mc:[[19, 858, 16], [859, 874, 17], [334, 969, 26], [136, 811, 11]], mb:[[-37, 884, 18], [383, 877, 17], [648, 900, 21], [103, 827, 13]], mw:[[329, 882, 18], [268, 999, 29], [872, 859, 16]], cic:[[407, 972, 27], [45, 882, 18], [439, 843, 14], [768, 826, 13]], cal:[[857, 835, 14]],
-    'c-p':[[522, 834, 25], [917, 729, 14], [1266, 769, 19], [1542, 728, 15]], 'cam-p':[[843, 942, 29], [790, 814, 19], [1442, 826, 22], [1318, 731, 10], [1410, 669, 8]], 'mc-p':[[669, 790, 16], [1509, 806, 17], [997, 856, 24], [786, 743, 11]], 'mb-p':[[613, 816, 18], [1033, 809, 17], [1298, 832, 21], [753, 759, 13]], 'mw-p':[[979, 814, 18], [918, 931, 29], [1522, 791, 16]], 'cic-p':[[1057, 904, 27], [695, 814, 18], [1089, 775, 14], [1418, 758, 13]], 'cal-p':[[558, 776, 21], [1545, 724, 14]] };
+  const LZ = { c:[[48, 924, 21], [482, 883, 18], [821, 847, 15], [784, 930, 22]], cam:[[48, 924, 21], [482, 883, 18], [821, 847, 15], [784, 930, 22]], cic:[[934, 922, 21], [512, 881, 18], [191, 845, 14], [109, 907, 20]], mc:[[246, 905, 20], [795, 911, 20], [66, 841, 14], [338, 843, 14]], mw:[[246, 905, 20], [795, 911, 20], [66, 841, 14], [338, 843, 14]], mb:[[246, 905, 20], [795, 911, 20], [66, 841, 14], [338, 843, 14]], cal:[[857, 835, 14]],
+    'c-p':[[698, 856, 21], [1132, 815, 18], [1471, 779, 15], [1434, 862, 22]], 'cam-p':[[698, 856, 21], [1132, 815, 18], [1471, 779, 15], [1434, 862, 22]], 'cic-p':[[1584, 854, 21], [1162, 813, 18], [841, 777, 14], [759, 839, 20]], 'mc-p':[[896, 837, 20], [1445, 843, 20], [716, 773, 14], [988, 775, 14]], 'mw-p':[[896, 837, 20], [1445, 843, 20], [716, 773, 14], [988, 775, 14]], 'mb-p':[[896, 837, 20], [1445, 843, 20], [716, 773, 14], [988, 775, 14]], 'cal-p':[[558, 776, 21], [1545, 724, 14]] };
   const FOGO = [325, 977];   // topo da lenha no descanso
   const chamaDe = (x, y, l, a, at, esp) => `<i class="vl-ch" style="${cx(x - l/2, y - a, l, a)}${esp ? 'transform:scaleX(-1);' : ''}--at:${at}s"><b><u style="background-image:url('${img('chama')}')"></u></b></i>`;
   // ---------- 36.49 teste 3: garças e vaga-lumes ----------
@@ -62799,7 +62799,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
         o += `<i class="vl-ave${on('bichos')}" style="left:0;top:${u(y0)};width:${z};height:${z};--n:vl-v${g}${i};--d:${T}s;--e:${(espera - T).toFixed(1)}s;--p:translate3d(${u(c[0])},${u(c[1])},0) scale(${c[3].toFixed(2)})"><em${volta ? ' class="vl-esp"' : ''}><b style="--t:${sorte(2.7, 3.3).toFixed(2)}s;--at:${(-sorte(0, 3)).toFixed(2)}s"><u style="background-image:url('${f}')"></u></b></em></i>`; } });
     return o; }
   // 36.60: poucos, lentos e espalhados. Cada cena tem mais de uma faixa de grama ou de lago [x0, x1, y0, y1] e eles se dividem entre elas, com distância mínima
-  const VAGA = { m:[[8, 90, 891, 1020], [852, 962, 831, 912]], d:[[20, 389, 815, 909], [408, 936, 877, 946]], c:[[20, 339, 888, 970], [762, 950, 926, 1004]], cam:[[40, 380, 880, 1010], [480, 960, 860, 1000]], cic:[[20, 300, 1020, 1110], [450, 900, 880, 960]], mc:[[120, 420, 890, 960], [300, 860, 1108, 1128]], mb:[[560, 960, 960, 1090], [20, 150, 890, 930]], mw:[[500, 960, 1010, 1100], [40, 300, 890, 1000]], cal:[[20, 420, 800, 890], [520, 980, 800, 890]] };
+  const VAGA = { c:[[40, 520, 880, 925], [520, 960, 1060, 1110]], cam:[[40, 520, 880, 925], [520, 960, 1060, 1110]], cic:[[20, 420, 1050, 1110], [560, 960, 880, 930]], mc:[[20, 240, 1060, 1115], [380, 900, 925, 950]], mw:[[20, 240, 1060, 1115], [380, 900, 925, 950]], mb:[[20, 240, 1060, 1115], [380, 900, 925, 950]], m:[[8, 90, 891, 1020], [852, 962, 831, 912]], d:[[20, 389, 815, 909], [408, 936, 877, 946]], cal:[[20, 420, 800, 890], [520, 980, 800, 890]] };
   function vagalumes(v, E, lv, pc, on){
     const e = estacao(E), n = lv ? 2 : v==="m" ? 3 : { junina:3, ipe:4, outono:4 }[e] || 5, A = pc ? [[620, 1180, 700, 860], [1240, 1900, 700, 860]] : VAGA[v] || VAGA.d, W = A.map(a => a[1] - a[0]), T = W[0] + W[1], J = []; let o = '';
     for(let i = 0; i < n; i++){ let t = (i + sorte(.2, .8))/n*T, a = t < W[0] ? A[0] : A[1]; const x = t < W[0] ? a[0] + t : a[0] + t - W[0]; let y = 0; for(let q = 0; q < 12; q++){ y = sorte(a[2], a[3]); if(J.every(p => Math.hypot(p[0] - x, p[1] - y) > 90)) break; } J.push([x, y]);
@@ -62811,7 +62811,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   // ---------- 36.50: aniversário discreto ----------
   // Uma plaquinha de madeira baixa, reta, na grama (na academia, presa à parede de ripas). Só no dia, sem confete, balão, bolo ou faixa.
   // [x, y, largura, só a tábua (sem os pés)]
-  const NIVER = { c:[26, 956, 214], cam:[600, 1004, 214], cic:[30, 1040, 190], mc:[95, 893, 140], mb:[720, 1005, 200], mw:[520, 1036, 190], cal:[199, 972, 138, 1], d:[650, 908, 190], m:[532, 800, 170, 1], 'c-p':[640, 822, 210], 'cam-p':[1010, 822, 210], 'cic-p':[470, 840, 210], 'mc-p':[350, 788, 170], 'mb-p':[1700, 840, 210], 'mw-p':[1770, 840, 210], 'cal-p':[800, 822, 210], 'm-p':[1290, 818, 210], 'd-p':[1290, 818, 210] };
+  const NIVER = { c:[650, 1052, 168], cam:[650, 1052, 168], cic:[20, 1045, 175], mc:[870, 985, 120], mw:[870, 985, 120], mb:[870, 985, 120], 'c-p':[1850, 862, 190], 'cam-p':[1850, 862, 190], 'cic-p':[200, 865, 190], 'mc-p':[340, 840, 190], 'mw-p':[340, 840, 190], 'mb-p':[340, 840, 190], cal:[199, 972, 138, 1], d:[650, 908, 190], m:[532, 800, 170, 1], 'cal-p':[800, 822, 210], 'm-p':[1290, 818, 210], 'd-p':[1290, 818, 210] };
   function nomeFesta(){ let n = ''; try{ const p = state.user && state.user.profile; n = String((p && p.nickname) || (state.user && state.user.name) || '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}'.-]/gu, ''); }catch(e){} return n.length > 14 ? '' : n; }
   function comemora(v, m, pc){ const N = NIVER[pc ? v + '-p' : v]; if(!N) return ''; const [x, y, w, so] = N, n = nomeFesta(), t = (n ? 'Parabéns, ' + n : 'Parabéns'), noite = m === 'noite', lar = Math.min(318, t.length*21);
     return `<div class="vl-img vl-letra" style="position:absolute;${cx(x, y, w, w*.419)}${so ? 'clip-path:inset(0 0 30% 0);' : ''}"><svg viewBox="0 0 420 176" width="100%" height="100%" aria-hidden="true"><image href="${img('det-plaquinha')}" width="420" height="176" style="${noite ? 'filter:brightness(.5) saturate(.85)' : m === 'tarde' ? 'filter:brightness(.82) sepia(.2)' : m === 'chuva' || m === 'neblina' ? 'filter:saturate(.75) brightness(.86)' : ''}"/><text x="210" y="71" text-anchor="middle" textLength="${lar}" lengthAdjust="spacingAndGlyphs" fill="${noite ? '#e3c995' : '#2e1c10'}">${t.replace(/[&<>]/g, '')}</text></svg></div>`; }
@@ -62823,9 +62823,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const dado = (d, sal) => { let h = 2166136261 ^ sal; for(const c of d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate()) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return (h >>> 0) % 100; };
   const sorteio = d => { let n = dado(d, 50); for(const [k, p] of DIAS){ if(n < p) return k; n -= p; } return ''; };
   const ONDE = {   // livro: assento do banco (ou tapete); pomba: encosto, mourão, barra; lirios: na grama
-    livro:{ c:{ n:'corrida', dia:[118.5, 848.9, 98.1, 59.3], tarde:[117.6, 852.6, 86.1, 25.9], amanhecer:[116.7, 850.7, 85.2, 27.8] }, cam:{ n:'caminhada', dia:[72.2, 878.5, 87.0, 36.1], tarde:[71.3, 883.1, 96.3, 30.6], amanhecer:[69.4, 881.3, 96.3, 33.3] }, d:{ n:'descanso', dia:[633.3, 1026.7, 100.9, 45.4], tarde:[630.6, 1026.7, 105.6, 45.4], amanhecer:[629.6, 1026.7, 108.3, 46.3] } },   // 36.52: recortes renderizados dentro da própria cena (fonte/arte/vale/livro.py), um por horário
-    pomba:{ c:[212, 831, 46], cam:[186, 846, 48], d:[950, 648, 46], cal:[334, 640, 44], cic:[150, 824, 40], m:[660, 1010, 46] },
-    lirios:{ c:[24, 1010, 84], cam:[36, 1004, 84], d:[474, 958, 78], cic:[24, 1040, 84] } };
+    livro:{ d:{ n:'descanso', dia:[633.3, 1026.7, 100.9, 45.4], tarde:[630.6, 1026.7, 105.6, 45.4], amanhecer:[629.6, 1026.7, 108.3, 46.3] } },   // 36.52: recortes renderizados dentro da própria cena (fonte/arte/vale/livro.py), um por horário
+    pomba:{ c:[250, 824, 40], cam:[250, 824, 40], cic:[548, 812, 36], d:[950, 648, 46], cal:[334, 640, 44], m:[660, 1010, 46] },
+    lirios:{ c:[880, 1030, 84], cam:[880, 1030, 84], cic:[40, 1030, 84], d:[474, 958, 78],  } };
   function detalhe(v, m, E, pc, foco, natal, ano){
     if(foco || natal || ano || E.niver || E.epoca === 'carnaval' || E.data) return ''; const d = new Date(), forcado = window.__mtTeste && window.__fe, k = forcado || sorteio(d), claro = m === 'dia' || m === 'amanhecer' || m === 'tarde', c = E.clima, limpo = !E.chuva && c !== 'nevoa' && c !== 'nublado' && c !== 'neve';
     if(E.chuva || c === 'nevoa') return '';
@@ -62902,7 +62902,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
       const [X, Y] = FOGO; o += `<i class="vl-ca${on('luzes')}" style="${cx(X - 190, Y - 190, 380, 330)}"></i>` + chamaDe(X - 20, Y + 34, 96, 104, -.7, 1) + chamaDe(X + 24, Y + 34, 92, 94, -1.5) + chamaDe(X, Y + 30, 138, 158, 0);
       if(!lv) for(let i = 0; i < 5; i++) o += `<i class="vl-brasa${on('luzes')}" style="${cx(X - 22 + i*11, Y - 40, 5 + i % 2*2, 5 + i % 2*2)}--x:${[14, -18, 26, -9, 20][i]}px;animation-duration:${(2.6 + i*.43).toFixed(2)}s;animation-delay:${(-i*.77).toFixed(2)}s"></i>`; }
     if(v === 'cal' && !pc) for(const [x, l, d] of [[150, 62, 0], [212, 84, -1.3]]){ const f = 146; o += `<i class="vl-arg${on('arvore')}" style="${cx(x, 638, l, 184)}background:url('${img('argolas-' + m)}') ${u(-(x - 150))} 0/${u(f)} ${u(184)} no-repeat;transform-origin:${u(l*.45)} 0;animation-delay:${d}s"></i>`; }
-    if(v !== 'm' && v !== 'cal' && (!E.epoca || E.epoca === 'verao' || E.epoca === 'carnaval' || E.epoca === 'anonovo')){ const T = (v === 'mc' ? [] : pc && ['mw', 'mb', 'cic'].includes(v) ? [[1960, 905, 250]] : v === 'mw' ? [[830, 1150, 236]] : !pc && v === 'cic' ? [] : !pc && v === 'mb' ? [[-70, 1150, 240]] : pc ? [[1960, 905, 250], [600, 925, 210]] : v === 'd' ? [[-84, 1158, 220], [842, 1158, 230]] : v === 'c' ? [[826, 1150, 250]] : v === 'cam' ? [[-84, 1158, 230], [812, 1150, 250]] : [[-70, 1150, 240], [830, 1150, 236]]).filter(t => E.epoca !== 'verao' || (t[0] > 800 && v !== 'c' && v !== 'cic' && !pc));
+    if(v !== 'm' && v !== 'cal' && (!E.epoca || E.epoca === 'verao' || E.epoca === 'carnaval' || E.epoca === 'anonovo')){ const T = (PARQUE.includes(v) ? (v === 'c' || v === 'cam' ? [pc ? [1960, 905, 250] : [830, 1150, 236]] : pc ? [[330, 925, 210]] : v === 'cic' ? [] : [[-70, 1150, 240]]) : pc ? [[1960, 905, 250], [600, 925, 210]] : [[-84, 1158, 220], [842, 1158, 230]]).filter(t => E.epoca !== 'verao' || (t[0] > 800 && !PARQUE.includes(v) && !pc));
       const luz = { noite:'filter:brightness(.36) saturate(.7) hue-rotate(10deg);', tarde:'filter:brightness(.72) sepia(.3) saturate(1.2);', chuva:'filter:saturate(.7) brightness(.8);', neblina:'filter:saturate(.45) brightness(1.15);opacity:.8;', amanhecer:'filter:brightness(.92) saturate(.85);' }[m] || '';
       T.forEach((t, i) => { o += `<i class="vl-cp${on('arvore')}" style="${cx(t[0], t[1] - t[2]*.867, t[2], t[2]*.867)}background-image:url('${img('capim')}');${luz}animation-delay:${-i*1.9}s"></i>`; }); }
     return o; }
@@ -62917,12 +62917,12 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   const solPiso = c => `<div class="vl-piso${c === 'entrenuvens' ? ' vl-luz-n' : ''}" style="position:absolute;${cx(0, 958, 1000, 108)}clip-path:polygon(3% 23%,51% 4%,100% 18%,100% 40%,9.8% 99%)"><i style="${cx(-40 + 560*horaSol(), 0, 420, 108)}transform:skewX(${(28 - 56*horaSol()).toFixed(1)}deg)"></i></div>`;
   // toalha e garrafa: só depois que o treino de hoje foi registrado; no dia seguinte está tudo arrumado de novo
   const usou = () => !!(hoje && hoje.st === 'feito');
-  const USO = { m:[['barra', 276.8, 854, 55.5, 54.3], ['chao', 350, 962.4, 55.3, 39.7]], c:[['banco', 104.8, 826.7, 117, 80.3]], cam:[['banco2', 51.9, 852, 140.8, 97]] };
+  const USO = { c:[['banco', 146, 824, 97, 66]], cam:[['banco', 146, 824, 97, 66]], m:[['barra', 276.8, 854, 55.5, 54.3], ['chao', 350, 962.4, 55.3, 39.7]],  };
   const luzUso = (v, m) => m === 'noite' ? (v === 'm' ? 'filter:brightness(.66) sepia(.3);' : 'filter:brightness(.36) saturate(.7) hue-rotate(8deg);') : m === 'tarde' ? 'filter:brightness(.78) sepia(.3);' : m === 'chuva' ? 'filter:saturate(.7) brightness(.72);' : m === 'neblina' ? 'filter:saturate(.6) brightness(1.05);opacity:.86;' : m === 'amanhecer' ? 'filter:brightness(.88) sepia(.12);' : v === 'm' ? 'filter:brightness(.92);' : '';
   const uso = (v, m, E, livro) => !E.usou || !USO[v] || (v !== 'm' && (E.chuva || livro)) ? '' : USO[v].map(q => `<i class="vl-img vl-uso" style="${cx(q[1], q[2], q[3], q[4])}background-image:url('${img('uso-' + q[0])}');${luzUso(v, m)}"></i>`).join('');
   // ---------- RC 36.59: a árvore do tempo de treino (regras em rc3659-a). Só no celular; medidas em milésimos da largura ----------
   // [x do pé, y do pé, alturas das quatro fases] e, depois do primeiro ano, mais uma por ano completo: [x, y, altura]
-  const ARVT = { m:[[806, 950, 58, 92, 138, 188], [738, 934, 96], [905, 944, 118]], c:[[438, 893, 66, 112, 190, 275], [585, 884, 168], [690, 878, 128]], cam:[[436, 890, 66, 112, 190, 275], [575, 882, 168], [312, 880, 132]], d:[[400, 884, 62, 104, 175, 245], [510, 880, 150], [292, 878, 124]], cal:[[452, 880, 46, 74, 112, 150], [335, 874, 100], [600, 874, 84]], mc:[[908, 962, 48, 78, 118, 160]], mb:[[70, 925, 50, 84, 130, 170]], mw:[[110, 990, 46, 74, 112, 150]] };
+  const ARVT = { c:[[70, 905, 66, 112, 190, 275], [590, 872, 160], [700, 872, 120]], cam:[[70, 905, 66, 112, 190, 275], [590, 872, 160], [700, 872, 120]], cic:[[395, 872, 60, 100, 165, 230], [300, 872, 120], [690, 874, 130]], mc:[[300, 876, 50, 80, 120, 165]], mw:[[300, 876, 50, 80, 120, 165]], mb:[[300, 876, 50, 80, 120, 165]], m:[[806, 950, 58, 92, 138, 188], [738, 934, 96], [905, 944, 118]], d:[[400, 884, 62, 104, 175, 245], [510, 880, 150], [292, 878, 124]], cal:[[452, 880, 46, 74, 112, 150], [335, 874, 100], [600, 874, 84]],  };
   function arvores(v, m, E, natal){
     const L = ARVT[v], X = window.MTLugar && window.MTLugar.estado(); if(!L || !X || !X.arvore || (natal && v === 'd')) return '';
     const uma = (x, y, h) => { const w = h*431/447; return `<i class="vl-img" style="${cx(x - w*.34, y - h*.045, w*.68, h*.1)}background:radial-gradient(closest-side,rgba(14,24,10,.5),transparent)"></i><i class="vl-img vl-lg" data-k="arvore" style="background:url('${img(arvore('ipe', E) + '-' + m)}') 0 0/${u(w)} ${u(h*672/447)} no-repeat;${cx(x - w*.5, y - h, w, h)}"></i>`; };
@@ -62992,9 +62992,9 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
       for(const x of [237,501,720])s+=halo(x,64,65,42,'#ffd996',noite?.48:.26)+halo(x,65,16,6,'#fffadf',.93)+halo(x-14,243,146,29,'#fbb862',noite?.26:.14);
       add('frente',0,704,945,294,s);
     }
-    if(v==='c'&&(F||quente||noite)){
+    if((v==='c'||v==='cam')&&!pc&&(F||quente||noite)){
       let s=halo(396,200,186,21,'#b6e1ff',F?.22:.07);
-      if(luz)for(const [x,y,k] of [[613,123,1],[890,81,.62]]){
+      if(luz)for(const [x,y,k] of [[735,165,1],[75,205,.8]]){
         s+=halo(x,y,47*k,69*k,'#ffcd80',F?.34:.16);
         for(let i=0;i<10;i++)s+=halo(x+Math.sin(i*23)*6,y+(i-5)*8*k,7+i*3%13,2,'#ffe6b2',(F?.48:.23)*(1-i/12));
       }
@@ -63044,7 +63044,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     o += apagada ? `<i class="vl-frente" style="${peca(chao, 'chuva', P.un)}${luzN}"></i>` : `<i class="vl-frente" style="${peca(chao, m, P.un)}${gal ? `clip-path:polygon(0 0,${TELHA[0]}% 0,${TELHA[0]}% ${TELHA[1]}%,100% ${TELHA[2]}%,100% 100%,0 100%);` : ''}${corPe}"></i>`;   // à noite com chuva a fogueira fica apagada
     if(des) o += rede(apagada ? 'chuva' : m, E, !!on('arvore'), apagada ? luzN : '');
     if(gal && !lv) o += lampadas(m, P, corPe, on); if(gal && aberto && m === 'dia') o += solPiso(c); if(!pc && !foco){ o += arvores(v, m, E, natal); o += uso(v, m, E, k === 'livro'); }
-    if(!foco) o += pista(P.f.startsWith('corrida') || P.f.startsWith('treinopista') ? P.n : null, txt, m);
+    if(!foco) o += pista(PARQUE.includes(v) ? P.n : null, txt, m);
     if(E.varal && !foco) o += `<i class="vl-img" style="${pc ? cx(1240, 405, 960, 145) : v === 'm' ? cx(0, 560, 1000, 151) : cx(0, 536, 1000, 151)}background-image:url('${img('varal')}')"></i>`;
     o += E.niver ? '' : temporada(v, m, E, lv, pc, P);
     if(!foco){ o += queda(E, P.a, lv, pc); if(E.niver) o += comemora(v, m, pc); }
@@ -63063,8 +63063,8 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
 
       // Respingos no solo descoberto e na pista, fora da área coberta.
       if(!gal && v !== 'd' && F>1) for(let i=0;i<(lv?3:8);i++){
-        const trilha = v==='c' && !pc;
-        o+=p(trilha ? 175+i*43 : (pc?200:35)+i*(pc?331:173)%(w-90),trilha ? 1120-i*21 : chao-110+i*61%117,14+i*7%12,i);
+        const trilha = (v==='c' || v==='cam') && !pc;
+        o+=p(trilha ? 175+i*43 : (pc?200:35)+i*(pc?331:173)%(w-90),trilha ? 1105-i*9 : chao-110+i*61%117,14+i*7%12,i);
       }
       if(lv) for(let i = 0; i < (F===1?5:F===2?10:16); i++) o += `<i class="vl-gota" style="left:${(i*6.3 + 2) % 100}%;--d:${(.78 + i*.13 % .4).toFixed(2)}s;animation-delay:${(-i*.21).toFixed(2)}s"></i>`;
       else o += `<i class="vl-cai" style="--h:${u(747)};background:url('${img('chuva3')}') 0 0/${u(560)} ${u(747)};--d:${F===1?1.14:F===2?.84:.69}s;opacity:${F===1?.16:F===2?.41:.65}"></i>`;
@@ -63093,7 +63093,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   window.mtValeCena = function(modo, E, parado, lv){
     if(modo === 'mede'){ mede('home'); return; }
     if(modo === 'sem'){ ++pedido; chave = ''; caixa.replaceChildren(); return; }
-    if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = (v === 'c' || v === 'mc') && modo === 'home' ? numero(true) : '';
+    if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = PARQUE.includes(v) && modo === 'home' ? numero(true) : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
     E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
@@ -63132,7 +63132,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     const epoca = window.MT3615C.epoca();
     // só os lugares do plano de quem usa (mais o descanso), e não todos
     const pc = cena.dataset.vista === 'p', L = [], H = ['dia', 'noite', 'tarde', 'amanhecer'], usa = new Set(['m', 'd', vista()]); try{ mtSemanaIntegrada().dias.forEach(d => { d.itens.forEach(i => usa.add(i.m === 'lift' ? (i.cali ? 'cal' : 'm') : i.m === 'walk' ? 'cam' : i.m === 'bike' ? 'cic' : 'c')); const o = d.itens.find(i => i.m !== 'lift'); if(o && d.itens.some(i => i.m === 'lift' && !i.cali)) usa.add(JUNTO[o.m] || 'mc'); }); }catch(e){}
-    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); if(!pc) S.add('descanso3').add('rede'); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['corrida', 'caminhada', 'descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
+    const S = new Set(); usa.forEach(v => { const P = lugar(v, pc); [P.f, P.t || 'serra', P.ceu || 'ceu'].concat(P.a ? arvore(P.a[0], { epoca:window.MT3615C.epoca() }) : []).forEach(n => S.add(n)); }); if(!pc) S.add('descanso3').add('rede'); S.add('nuvens'); S.forEach(n => H.forEach(m => L.push(img(n + '-' + m)))); ['treinos', 'desafios', 'progresso', 'perfil'].forEach(a => ['dia', 'noite'].forEach(h => L.push(img('topo-' + a + '-' + h)))); L.push(img('lua2'), img('agua'), img(pc ? 'lagoa-p' : 'lagoa'), ...(pc ? [] : ['uso-barra', 'uso-chao', 'uso-banco', 'uso-banco2', 'det-plaquinha'].map(img)), ...['descanso'].flatMap(n => ['dia', 'tarde', 'amanhecer'].map(h => img('livro-' + n + '-' + h))), img('det-pomba'), img('pomba'), img('chuva3'), img('chuva4')); try{ const q = { verao:'praia', carnaval:'serpentina', outono:'folhas', junina:'lenha', ipe:'ipes', primavera:'flores' }[window.MT3615C.epoca()]; if(q) L.push(...(q === 'lenha' ? ['dia', 'tarde', 'noite'].map(h => img('lenha-' + h)) : [img('ep-' + q)])); const est = estacao({ epoca:window.MT3615C.epoca() }); new Set([...usa].map(v => (lugar(v, pc).t || 'serra').slice(5))).forEach(x => est && L.push(img('mata-' + est + x))); L.push(img('ave')); }catch(e){}
     const lista = [...new Set(L)];
     const assinatura = [epoca, pc, ...lista].join('|');
     if(ultimo71 === assinatura) return;
