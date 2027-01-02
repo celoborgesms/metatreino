@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.4.0 — app-plus.js
+// MetaTreino 2027.5.0 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.4.0' };
+const MTP = { versao: '2027.5.0' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -22039,7 +22039,7 @@ function mtTestarVibracao(){
     return 'sem-api';
   }
   const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;
-  let ret = false; try{ ret = !!navigator.vibrate(400); }catch(e){ ret = false; }
+  let ret = false; try{ ret = !!navigator.vibrate(1200); }catch(e){ ret = false; }
   if(!st) return ret ? 'enviado' : 'recusado';
   if(!ret){
     st.innerHTML = ativo ? '<b>O navegador recusou a vibração</b> (a chamada voltou negada). Abra o MetaTreino pelo Chrome atualizado e tente de novo.'
@@ -23339,7 +23339,7 @@ function _cronTick(){
   const s = _cronSeg(); el.textContent = fmtTempo(s);
   const bar = $('cron-bar'); if(bar && MT_CRON.alvo) bar.style.width = Math.min(100, Math.round(s/MT_CRON.alvo*100)) + '%';
   if(MT_CRON.alvo && s >= MT_CRON.alvo && !MT_CRON.avisou){ MT_CRON.avisou = true; const st = $('cron-st'); if(st) st.textContent = 'Alvo atingido — toque em Concluir quando terminar';
-    try{ if(typeof restVibrarLigado !== 'function' || restVibrarLigado()) navigator.vibrate && navigator.vibrate([180,80,180]); }catch(e){} }
+    try{ if(typeof restVibrarLigado !== 'function' || restVibrarLigado()) navigator.vibrate && navigator.vibrate(1200); }catch(e){} }
 }
 function mtCronIniciar(i){
   if(!curLog) return;
@@ -36313,7 +36313,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       return 'sem-api';
     }
     const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;
-    let ret = false; try{ ret = !!navigator.vibrate([400, 150, 400]); }catch(e){ ret = false; }
+    let ret = false; try{ ret = !!navigator.vibrate([1200, 250, 1200]); }catch(e){ ret = false; }
     if(!ret){
       statusTeste(ativo
         ? '<b>O navegador recusou a vibração</b> (a chamada voltou negada). Abra o MetaTreino pelo Chrome atualizado, fora do modo silencioso, e tente de novo.'
@@ -36429,7 +36429,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
         const c = captura; captura = null;
         const d = mt32DecisaoFim({ atrasoMs: c.atrasoMs, ligado: c.ligado,
           permissao: permissao(), visivel: document.visibilityState === 'visible' });
-        if(d.vibrarAgora){ try{ navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); }catch(e){} }
+        if(d.vibrarAgora){ try{ navigator.vibrate && navigator.vibrate([1200, 250, 1200]); }catch(e){} }
         if(d.notificar){
           mostrarNotificacao('Descanso acabou', {
             body: c.nome ? `Hora da próxima série de ${c.nome}.` : 'Hora da próxima série.',
@@ -36458,7 +36458,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       }
       ls('mt32_descanso_pendente', null);
       ls('mt32_descanso_avisado', String(p.fimEm));
-      try{ navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); }catch(e){}
+      try{ navigator.vibrate && navigator.vibrate([1200, 250, 1200]); }catch(e){}
       avisa('Descanso acabou — próxima série!');
       if(permissao() === 'granted') mostrarNotificacao('Descanso acabou', {
         body: p.nome ? `Hora da próxima série de ${p.nome}.` : 'Hora da próxima série.',
@@ -38176,8 +38176,8 @@ function mt33PresetDeEstado(st, chavesExistentes){
 // Vibração: quem governa é a preferência do interruptor. O resultado do teste
 // (mt_vib_ok) é só diagnóstico — nunca trava (era a armadilha até a RC32.2).
 function mt33VibrarLigado(prefSalva){ return prefSalva !== '0'; }
-const MT33_PADRAO_TESTE = [500, 150, 500, 150, 700];   // forte e inconfundível
-const MT33_PADRAO_FIM = [400, 150, 400, 150, 600];
+const MT33_PADRAO_TESTE = [1200, 250, 1200];   // forte e inconfundível
+const MT33_PADRAO_FIM = [1200, 250, 1200];   // 2027.5: pulsos acima de 1 s não dependem do Feedback tátil
 function mt33DiagResumo(d){
   d = d || {};
   return {
@@ -40278,7 +40278,8 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     try{ return typeof restVibrarLigado === 'function' ? !!restVibrarLigado()
       : ls('mt_descanso_vibrar') !== '0'; }catch(e){ return true; }
   }
-  function cronoLigado(){ return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
+  function cronoLigado(){ if(window.mtGuarda && mtGuarda.ativo()) return false;   // 2027.5: o controle de mídia já fica na barra
+    return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
   function icone(){ try{ return new URL('./icon-512.png', document.baseURI).href; }
     catch(e){ return 'icon-512.png'; } }
   function suporteTrigger(){
@@ -40425,7 +40426,8 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     return mostrar(p.titulo, p.opcoes, c.teste ? 'teste' : 'fim');
   }
   function vibraReserva(){
-    try{ if(navigator.vibrate) navigator.vibrate(MT351_PADRAO_VIBRACAO.slice()); }catch(e){}
+    try{ if(navigator.vibrate) navigator.vibrate([1200, 250, 1200]);   // 2027.5: acima de 1 s o Android não depende do Feedback tátil
+     }catch(e){}
   }
   window.restTermina = function(){
     const fimEm = fimAtual(), nome = nomeAtual();
@@ -66592,7 +66594,7 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     const min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = dica(v), feitos = prog.length - faz.length;
     const cab = !faz.length ? (prog.some(x => x.st === 'feito' || x.st === 'antes') ? 'Tudo feito por hoje' : 'Hoje você vai descansar') : feitos && prog.length > 1 ? 'Falta ' + (v.k === 'run' ? (caminha() ? 'a caminhada' : 'a corrida') : 'a ' + nomeMod('lift').toLowerCase()) : prog.length > 1 ? 'Dois treinos hoje' : 'Treino de hoje';
     const nRun = caminha() ? 'caminhada' : 'corrida';
-    const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Começar ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino')}</button>`
+    const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Ver ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino') + ' de hoje'}</button>`
       : `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('run','${v.w.k || v.w.dayIdx}')">Ver ${nRun} de hoje</button><button type="button" class="btn btn-ghost btn-block hj-reg" onclick="mtHojeRegistra('${v.w.dayIdx}')">Já fiz, registrar</button>`;
     return `<section class="hj" aria-label="Treinos de hoje"><header><h2>${esc(cab)}</h2>${faz.length && min ? `<span>${esc(fmtDur(min, true))}</span>` : ''}</header>
       <div class="hj-ls">${L.map((x, i) => linha(x, i, prog.length)).join('')}</div>
@@ -66611,7 +66613,7 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
   // ---------- toques ----------
   const poe = k => { if(mod(k)) state.active = k; };
   window.mtHojeAbre = (k, w) => { poe(k); openSession(w); };
-  window.mtHojeComeca = (k, w) => { poe(k); openSession(w); if(k === 'lift' && typeof mtSessaoIniciar === 'function') try{ const s = mtSessao(); if(!s) mtSessaoIniciar(w, Date.now(), 'manual'); else if(s.pausadoDesde) mtSessaoContinuar(true); }catch(e){ console.log('começar treino:', e); } };
+  window.mtHojeComeca = (k, w) => { poe(k); openSession(w); };   // 2027.5: só leva para Treinos; quem inicia o tempo é o Começar treino
   window.mtHojeRegistra = d => { poe('run'); openRunLog(String(d)); };
   window.mtHojeLivre = () => { if(mod('run')){ poe('run'); openRunLog('livre'); } else openActivityLog(); };
   window.mtHojeVolta = (k, w) => { poe(k); unskipWorkout(w); renderHome(); };
@@ -67135,13 +67137,17 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
   const confirmadas = () => { const c = atual(); return c ? (c.feitas || []).filter(Boolean).length : 0; };
   const feito = e => salvas(e.id) > 0;
 
+  // 2027.5: a ordem é uma lista só (state.treinoOrdem[treino].l), a mesma na página e aqui. Quem não mexeu segue a ordem do plano
+  // (ou a que tinha escolhido no antigo "Organizar"). Exercício trocado
+  // fica no lugar do antigo; exercício novo entra no fim.
+  function ordena(L, id){ try{ const o = (state.treinoOrdem || {})[String(_twk(currentSelectedWorkout(state.modules.lift)))], l = o && o.l; if(!Array.isArray(l) || !l.length) return L; const ha = L.map(id), vago = l.filter(x => !ha.includes(x)), lugar = {}; ha.filter(x => !l.includes(x)).forEach((x, i) => { lugar[x] = i < vago.length ? l.indexOf(vago[i]) : 1e6; }); const p = x => { const k = id(x); return k in lugar ? lugar[k] : l.indexOf(k); }; return L.map((x, i) => [x, i]).sort((a, b) => p(a[0]) - p(b[0]) || a[1] - b[1]).map(x => x[0]); }catch(e){ return L; } }
   // ordem e nomes: os que estão na tela (já com trocas, extras e ordem pessoal)
   function lista(){
     const L = [], ja = new Set();
     document.querySelectorAll('#scr-sessions [onclick*="openSetLog("]').forEach(b => {
       const m = /openSetLog\(\s*'((?:[^'\\]|\\.)*)'/.exec(b.getAttribute('onclick') || ''), id = m && m[1].replace(/\\(.)/g, '$1'); if(!id || ja.has(id)) return; ja.add(id);
       const c = b.closest('.ex'), al = c && c.querySelector('.ex-desc b'); L.push({ id, nome:nomeDoEx(id) || id, alvo:al ? al.textContent.trim() : '' }); });
-    return L;
+    return ordena(L, e => e.id);
   }
   function tempo(){ try{ const s = mtSessao(); return s ? _tsFmt(mtSessaoTempos(s).efetivo).replace(/^(\d+)m (\d+)s$/, '$1:$2') + (s.pausadoDesde ? ' ⏸' : '') : ''; }catch(e){ return ''; } }
 
@@ -67168,7 +67174,7 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
   let indo = false;
   function vaiPara(i){ if(!T || indo || i < 0 || i >= T.L.length || i === T.i) return; indo = true; const t = T; document.body.classList.add('tt-indo'); guarda(); setTimeout(() => { indo = false; document.body.classList.remove('tt-indo'); if(T && T !== t) return; if(aberta() && atual()) return; T = t; T.i = i; abre(); }, 90); }
   window.mtTT = {
-    aberto:() => !!T,
+    aberto:() => !!T, ordena,
     segue(id){ const k = T ? T.L.findIndex(e => e.id === id) : -1; if(k >= 0 && k !== T.i){ T.i = k; guardaPonto(); } },
     vai:vaiPara, prox(){ if(!T) return; const f = T.L.findIndex((e, k) => k > T.i && !feito(e)); vaiPara(f >= 0 ? f : T.i + 1); },
     falta(){ const k = T.L.findIndex((e, j) => j !== T.i && !feito(e)); if(k >= 0) vaiPara(k); },
@@ -67220,12 +67226,33 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
       if(c) return `Próxima: série ${confirmadas() + 1} de ${Math.max(c.entry.sets.length, 1)}`; }catch(e){}
     return px0.apply(this, arguments); }; }
 
+  // ---------- zerar o treino de hoje: só o tempo, ou tudo ----------
+  // séries já fechadas num treino salvo (com sid) não entram: essas se apagam pelo Histórico
+  const deHoje = () => Object.entries(state.progress || {}).map(([id, L]) => [id, (L || []).filter(x => x && x.date >= h0() && !x.sid && (x.sets || []).length)]).filter(x => x[1].length);
+  window.mtTreinoZerar = function(){
+    const H = deHoje(), n = H.reduce((a, x) => a + x[1].reduce((b, y) => b + y.sets.length, 0), 0), m = mi(), b = $i('modal-back'); if(!m || !b) return;
+    m.classList.remove('modal-video', 'modal-ex');
+    m.innerHTML = `<h3>Zerar o treino de hoje?</h3><p style="margin:0 0 14px;line-height:1.5;color:var(--text-dim)">${n ? `Você registrou ${n} ${n === 1 ? 'série' : 'séries'} em ${H.length} ${H.length === 1 ? 'exercício' : 'exercícios'} hoje. Seus treinos de outros dias não mudam.` : 'Ainda não há séries registradas hoje.'}</p>
+      ${n ? `<button type="button" class="btn btn-block tt-apaga" onclick="mtTreinoZera(true)">Apagar ${n === 1 ? 'a série' : `as ${n} séries`} e começar do zero</button>` : ''}
+      <button type="button" class="btn ${n ? 'btn-ghost' : 'btn-primary'} btn-block" style="margin-top:8px" onclick="mtTreinoZera(false)">Zerar só o tempo</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button>`;
+    b.classList.add('on');
+  };
+  window.mtTreinoZera = function(tudo){
+    try{
+      if(tudo) deHoje().forEach(([id, L]) => { const S = new Set(L); state.progress[id] = state.progress[id].filter(x => !S.has(x)); if(!state.progress[id].length) delete state.progress[id]; });
+      if(tudo && typeof mtPrRecalcularTudo === 'function') mtPrRecalcularTudo();
+      state.liftSessao = null; try{ localStorage.removeItem(CH); }catch(e){} if(typeof restTimerInt !== 'undefined' && restTimerInt) stopRestTimer();
+      saveData(); closeModal(); goTab('sessions'); toast(tudo ? 'Treino de hoje zerado. Pode começar de novo.' : 'Tempo zerado. As séries continuam salvas.');
+    }catch(e){ console.log('zerar treino:', e); toast('Não consegui zerar agora. Nada foi apagado do histórico.'); }
+  };
+
   // ---------- entrada: dentro da barra de tempo do treino ----------
   if(typeof _mtTreinoBarra === 'function'){ const b0 = _mtTreinoBarra; window._mtTreinoBarra = function(w){
     const h = b0.apply(this, arguments);
     try{ const wk = String(_twk(w)).replace(/['\\]/g, ''), E = (w && w.exercises) || [], n = E.filter(e => salvas(e.id) > 0).length, s = mtSessao(); if(!E.length) return h;
       const t = n >= E.length ? 'Rever o treino' : n || s ? 'Continuar treino' : 'Começar treino', sub = n >= E.length ? '' : n ? ` · ${n} de ${E.length}` : '';
-      return h.replace(/<\/div>\s*$/, `<button type="button" class="tt-ir" onclick="mtTreinoTela('${wk}')">${t}${sub}</button></div>`).replace('class="trc"', `class="trc${s ? '' : ' tt-novo'}"`);
+      return h.replace(/<button[^>]*trc-org[\s\S]*?<\/button>/, n || s ? '<button type="button" class="trc-b tt-zera" onclick="mtTreinoZerar()">Zerar treino</button>' : '').replace(/<\/div>\s*$/, `<button type="button" class="tt-ir" onclick="mtTreinoTela('${wk}')">${t}${sub}</button></div>`).replace('class="trc"', `class="trc${s ? '' : ' tt-novo'}"`);
     }catch(e){ return h; } }; }
 
   // Voltar do celular com o teclado de números aberto: fecha só o teclado (antes fechava o registro inteiro)
@@ -67237,8 +67264,9 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
 
   const st = document.createElement('style'); st.id = 'rc3702a'; st.textContent = `
 .trc .tt-ir{grid-column:1/-1;order:9;min-height:54px;border:0;border-radius:16px;background:var(--cheio,var(--primary));color:var(--on-primary,#111);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
-.trc.tt-novo .trc-t+.trc-b{display:none}.trc.tt-novo .trc-t{grid-column:span 4!important}.trc.tt-novo .trc-org{grid-column:span 2!important}
-#modal-back:has(>#modal-inner.tt){padding:0!important;align-items:stretch!important}body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
+.trc.tt-novo .trc-t+.trc-b{display:none}.trc.tt-novo .trc-t{grid-column:span 4!important}.trc.tt-novo .trc-t:not(:has(~.tt-zera)){grid-column:1/-1!important}.trc .tt-zera{grid-column:span 2;min-height:42px;margin:0;padding:6px 4px;font-size:13px;border-radius:12px}.trc:not(.tt-novo) .tt-zera{grid-column:1/-1}.trc .mt354-sessao-reiniciar,.trc .mt356-encerrar{display:none!important}
+#modal-back:has(>#modal-inner.tt){padding:0!important;align-items:stretch!important}#modal-inner .tt-apaga{background:var(--danger);color:#1c0506;border:0;font-weight:800}html.tema-claro #modal-inner .tt-apaga{color:#fff}
+body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
 html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-height:none!important;min-height:0;border-radius:0!important;border:0!important;animation:none!important;display:flex;flex-direction:column;padding-top:0;padding-bottom:0;box-sizing:border-box}
 .tt>*{flex:none}.tt>.jan-topo,.tt>h3,.tt #sl-copia,.tt .sl-auto,.tt .jan-pe>.row,.tt>.mt62-so,.tt>p:has(.sl-prog),.tt .exm-t,.tt .exi figcaption{display:none!important}
 .tt-cab{position:sticky;top:0;z-index:7;margin:0 -20px 10px!important;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--t-modal,var(--bg-2))}
@@ -67273,6 +67301,8 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
   if(typeof window === 'undefined' || typeof mtGancho !== 'function' || typeof window.mtTreinoTela !== 'function') return;
   const $i = id => document.getElementById(id), esc = t => mtEsc(String(t == null ? '' : t)), R = document.documentElement;
   const OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></svg>', VAI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
+  const SOBE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6"/></svg>', DESCE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>', ORD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.5v15M8 4.5L4.5 8M8 4.5L11.5 8M16 19.5v-15M16 19.5L12.5 16M16 19.5l3.5-3.5"/></svg>';
+  let muda = false;
   const CONHECIDAS = /openSetLog\(|playExercise\(|openSwapExercise\(|openExProgress\(|mtFavAlternar\(|openExerciseSheet\(|mt358Execucao\(|mt354VideoExecucao/;
   const h0 = () => new Date().setHours(0, 0, 0, 0), series = id => ((state.progress || {})[id] || []).filter(x => x && x.date >= h0()).reduce((n, x) => n + (x.sets || []).length, 0);
   const idDe = c => c.dataset.ex || ((/openSetLog\(\s*'((?:[^'\\]|\\.)*)'/.exec((c.querySelector('[onclick*="openSetLog("]') || { getAttribute(){ return ''; } }).getAttribute('onclick')) || [])[1] || '').replace(/\\(.)/g, '$1');
@@ -67281,16 +67311,17 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
 
   function monta(){
     const s = $i('session-detail-slot'), v = $i('tl-lista'); if(!s) return;
-    const C = state.active === 'lift' ? [...s.querySelectorAll('.block .ex')].filter(idDe) : [];
+    const C = state.active === 'lift' ? mtTT.ordena([...s.querySelectorAll('.block .ex')].filter(idDe), idDe) : [];
     if(!C.length){ if(v) v.remove(); return; }
     const abre = liberado(); let feitos = 0; const J = [];
     C.forEach((c, k) => {
       const id = idDe(c), nome = nomeDoEx(id) || id, al = c.querySelector('.ex-desc b'), n = series(id), pl = seriesPlanejadas(id) || 0, im = c.querySelector('.exi-mini img'), js = esc(mtJsStr(id)), ok = n > 0; if(ok) feitos++;
       const ex = [...c.querySelectorAll('button[onclick],a[onclick]')].filter(b => !CONHECIDAS.test(b.getAttribute('onclick')) && b.textContent.trim());
+      const gp = c.closest('.block').querySelector('.block-name'), gr = gp && gp.childNodes[0] ? gp.childNodes[0].textContent.trim() : '';
       const st = ok ? (pl && n < pl ? `${n} de ${pl} séries` : n === 1 ? '1 série' : `${n} séries`) : '';
-      J.push(`<li class="${ok ? 'ok' : ''}"><button type="button" class="tl-v" onclick="mtTL('${js}')" aria-label="${esc(nome)}${ok ? ', registrado: ' + st : ''}"><span class="tl-im">${im ? `<img src="${esc(im.getAttribute('src'))}" alt="" width="52" height="52" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<i>${ok ? OK : k + 1}</i></span><span class="tl-t"><b>${esc(nome)}</b><small>${[al ? esc(al.textContent.trim()) : '', st && `<em>${st}</em>`].filter(Boolean).join(' · ')}</small></span><span class="tl-s">${VAI}</span></button>${ex.map(b => `<button type="button" class="tl-a" onclick="${esc(b.getAttribute('onclick'))}">${esc(b.textContent.trim())}</button>`).join('')}</li>`);
+      J.push(`<li class="${ok ? 'ok' : ''}"><button type="button" class="tl-v" onclick="mtTL('${js}')" aria-label="${esc(nome)}${ok ? ', registrado: ' + st : ''}"><span class="tl-im">${im ? `<img src="${esc(im.getAttribute('src'))}" alt="" width="52" height="52" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<i>${ok ? OK : k + 1}</i></span><span class="tl-t"><b>${esc(nome)}</b><small>${[esc(gr), al ? esc(al.textContent.trim()) : '', st && `<em>${st}</em>`].filter(Boolean).join(' · ')}</small></span>${muda ? '' : `<span class="tl-s">${VAI}</span>`}</button>${muda ? `<span class="tl-m"><button type="button" onclick="mtTLMove('${js}',-1)" ${k ? '' : 'disabled'} aria-label="Subir ${esc(nome)}">${SOBE}</button><button type="button" onclick="mtTLMove('${js}',1)" ${k < C.length - 1 ? '' : 'disabled'} aria-label="Descer ${esc(nome)}">${DESCE}</button></span>` : ex.map(b => `<button type="button" class="tl-a" onclick="${esc(b.getAttribute('onclick'))}">${esc(b.textContent.trim())}</button>`).join('')}</li>`);
     });
-    const h = `<div class="tl-c"><h3>Exercícios</h3><span>${abre || feitos ? `${feitos} de ${C.length} ${feitos === 1 ? 'feito' : 'feitos'}` : C.length}</span></div><ol>${J.join('')}</ol>`;
+    const h = `<div class="tl-c"><div><h3>${muda ? 'Mudar a ordem' : 'Exercícios'}</h3><span>${muda ? 'Toque nas setas' : abre || feitos ? `${feitos} de ${C.length} ${feitos === 1 ? 'feito' : 'feitos'}` : C.length}</span></div>${C.length > 1 ? `<button type="button" class="tl-o${muda ? ' on' : ''}" onclick="mtTLOrdem(${!muda})">${muda ? 'Pronto' : ORD + 'Ordem'}</button>` : ''}</div><ol>${J.join('')}</ol>${muda && ((state.treinoOrdem || {})[wkAtual()]) ? '<button type="button" class="tl-p" onclick="mtTLPadrao()">Voltar à ordem do plano</button>' : ''}`;
     let e = v; const and = s.querySelector(':scope>.tr-anda'), antes = and || s.querySelector(':scope>#mg-card') || s.querySelector(':scope>.block');
     if(!e){ e = document.createElement('section'); e.id = 'tl-lista'; e.className = 'card'; }
     if(antes && e.nextElementSibling !== antes) antes.before(e); else if(!antes && !e.parentNode) s.appendChild(e);
@@ -67298,15 +67329,27 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
     s.querySelectorAll(':scope>.block').forEach(b => b.classList.toggle('tl-some', !!b.querySelector('.ex')));
     const sv = [...s.querySelectorAll('button[onclick*="finishLiftWorkout("]')]; sv.forEach(b => b.classList.toggle('tl-some', !feitos || /registre ao menos/i.test(b.textContent)));
   }
+  // ---------- mudar a ordem na própria lista ----------
+  const ids = () => mtTT.ordena([...document.querySelectorAll('#session-detail-slot .block .ex')].filter(idDe), idDe).map(idDe);
+  window.mtTLOrdem = v => { muda = !!v; tenta(); };
+  window.mtTLMove = function(id, d){
+    const L = ids(), i = L.indexOf(id), j = i + d; if(i < 0 || j < 0 || j >= L.length) return;
+    const pos = () => { const o = {}; document.querySelectorAll('#tl-lista li').forEach((e, k) => { o[L[k]] = e.getBoundingClientRect().top; }); return o; }, antes = pos(); [L[i], L[j]] = [L[j], L[i]];
+    const w = wkAtual(); state.treinoOrdem = state.treinoOrdem || {}; (state.treinoOrdem[w] = state.treinoOrdem[w] || {}).l = L; saveData(); tenta();
+    const li = [...document.querySelectorAll('#tl-lista li')]; if(!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) li.forEach((e, k) => { const a = antes[L[k]], dy = a - e.getBoundingClientRect().top; if(dy && e.animate) e.animate([{ transform:`translateY(${dy}px)` }, { transform:'none' }], { duration:170, easing:'ease-out' }); });
+    const b = li[j] && (li[j].querySelectorAll('.tl-m button')[d < 0 ? 0 : 1]); if(b && !b.disabled) b.focus({ preventScroll:true });
+  };
+  window.mtTLPadrao = () => { const w = wkAtual(); if(state.treinoOrdem) delete state.treinoOrdem[w]; saveData(); renderSessions(); toast('Ordem do plano de volta.'); };
+
   const tenta = () => { try{ monta(); R.classList.add('tl-on'); }catch(e){ R.classList.remove('tl-on'); const v = $i('tl-lista'); if(v) v.remove(); console.log('lista curta:', e); } };
   const logo = () => { tenta(); olha(); [0, 90].forEach(ms => setTimeout(tenta, ms)); };
   ['renderSessions', 'selectSession', 'mtTrocaAplicar'].forEach(f => { if(typeof window[f] === 'function') mtGancho(f, { depois:logo }); });
-  mtGancho('goTab', { depois(t){ if(t === 'sessions') logo(); } });
+  mtGancho('goTab', { depois(t){ muda = false; if(t === 'sessions') logo(); } });
 
   // a página troca partes dela depois (dia liberado, treino pulado, extra): a lista acompanha
   let ag = 0, olho = null;
   const olha = () => { const s = $i('session-detail-slot'); if(!s || olho === s) return; olho = s; new MutationObserver(() => { if(ag) return; ag = setTimeout(() => { ag = 0; tenta(); }, 60); }).observe(s, { childList:true }); };
-  window.mtTL = function(id){
+  window.mtTL = function(id){ if(muda) return;
     (window.openExerciseSheet || playExercise)(nomeDoEx(id) || id, id);
     const poe = () => { const m = $i('modal-inner'), b = $i('modal-back'); if(!m || !b || !b.classList.contains('on') || $i('tl-trocar') || series(id)) return;   // já tem série hoje: trocar apagaria o sentido do registro
       const f = [...m.querySelectorAll('button')].filter(x => /^\s*Fechar\s*$/.test(x.textContent)).pop(); if(!f) return;
@@ -67322,13 +67365,15 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
     return reg0.apply(this, arguments);
   };
 
-  // "Começar/Continuar treino" do Início já entra na tela de treino
+  // Início: "Continuar treino" (já começado e sem terminar) volta para o exercício; antes de começar, só mostra a aba Treinos
   const hoje0 = window.mtHojeComeca;
-  if(typeof hoje0 === 'function') window.mtHojeComeca = function(m){ const r = hoje0.apply(this, arguments); if(m === 'lift') setTimeout(() => { const s = $i('scr-sessions'), b = $i('modal-back'); if(s && s.classList.contains('active') && !(b && b.classList.contains('on')) && !mtTT.aberto() && liberado() && $i('tl-lista')) mtTreinoTela(wkAtual()); }, 160); return r; };
+  if(typeof hoje0 === 'function') window.mtHojeComeca = function(m){ const r = hoje0.apply(this, arguments); if(m === 'lift' && mtSessao()) setTimeout(() => { const s = $i('scr-sessions'), b = $i('modal-back'); if(s && s.classList.contains('active') && !(b && b.classList.contains('on')) && !mtTT.aberto() && liberado() && document.querySelector('#tl-lista li:not(.ok)')) mtTreinoTela(wkAtual()); }, 160); return r; };
 
   const st = document.createElement('style'); st.id = 'rc3702b'; st.textContent = `
 .tl-on #session-detail-slot>.tl-some,.tl-on #session-detail-slot .tl-some[onclick],.tl-on #session-detail-slot>#tl-lista~.tr-anda{display:none!important}
-#tl-lista{padding:14px 14px 6px;margin:14px 0 12px}.tl-c{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}.tl-c h3{margin:0;font-size:17px;color:var(--text-strong)}.tl-c span{font-size:13.5px;color:var(--text-dim)}
+#tl-lista{padding:14px 14px 6px;margin:14px 0 12px}.tl-c{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}.tl-c>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}.tl-o{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--border-strong);border-radius:13px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.tl-o svg{width:17px;height:17px;fill:none;stroke:var(--primary);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tl-o.on{background:var(--cheio,var(--primary));border-color:transparent;color:var(--on-primary,#111)}
+.tl-m{display:flex;gap:6px;flex:none}.tl-m button{width:46px;height:46px;padding:0;border:1px solid var(--border-strong);border-radius:13px;background:var(--surface-2);display:grid;place-items:center;cursor:pointer}.tl-m button:disabled{opacity:.3}.tl-m svg{width:22px;height:22px;fill:none;stroke:var(--text-strong);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.tl-p{display:block;width:100%;min-height:46px;border:0;border-top:1px solid var(--border);background:none;color:var(--text-dim);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.tl-c h3{margin:0;font-size:17px;color:var(--text-strong)}.tl-c span{font-size:13.5px;color:var(--text-dim)}
 #tl-lista ol{list-style:none;margin:0;padding:0}#tl-lista li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border)}#tl-lista li:first-child{border-top:0}
 .tl-v{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:70px;padding:8px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
 .tl-im{position:relative;flex:none;width:52px;height:52px;border-radius:12px;background:var(--surface-2)}.tl-im img{display:block;width:52px;height:52px;border-radius:12px;object-fit:cover}.tl-im i{position:absolute;left:-5px;top:-5px;min-width:22px;height:22px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:var(--bg-2);color:var(--text-strong);border:1.5px solid var(--border-strong)}
@@ -67338,5 +67383,116 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
 #tl-trocar{margin-bottom:8px!important}body:has(#rest-timer-banner.min) .mt311-sem{padding-bottom:64px}
 .mt311-sem-mais{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.mt311-sem-mais .btn{min-height:46px;font-size:14px;padding:6px 8px}
 .tl-a{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}`;
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// 2027.5 — FIM DO DESCANSO COM A TELA APAGADA E VIBRAÇÃO SEM O "FEEDBACK TÁTIL" (01/01/2027)
+//  Por que falhava: com a tela bloqueada o Android congela a página, e o relógio do descanso para junto. Notificação parada na barra não
+//  segura a página. O que segura é áudio tocando: aí o Chrome mantém o app vivo e mostra o controle na tela de bloqueio.
+//  • "bloqueada": toca um áudio do tamanho exato do descanso, quase todo inaudível (20 Hz, bem baixo), com o alarme gravado no fim. Mesmo que
+//    a página congele, o alarme sai, porque faz parte do áudio. Custo: música de outro app pausa (o Android só deixa um áudio principal).
+//  • desligado (padrão, "acesa"): o app só impede a tela de apagar sozinha durante o descanso. Não mexe na música. Se a pessoa apertar o
+//    botão de bloquear, o aviso pode não sair.
+//  • Vibração: o Android trata pulso de até 1 s como "toque" e obedece ao Feedback tátil. Pulso maior entra como mídia. Por isso 1,2 s.
+//  Não confirmado em aparelho por quem escreveu: o comportamento bloqueado depende do fabricante e da economia de bateria.
+// =====================================================================
+const MT_GUARDA = (function(){
+  const MODOS = ['bloqueada', 'acesa'], TAXA = 8000, CAUDA = 2.6;
+  // áudio: silêncio audível só para o navegador + três toques no fim. bip = false: descanso sem som
+  function amostras(seg, bip){
+    const n = Math.max(1, Math.round((Math.max(0, seg) + CAUDA) * TAXA)), a = new Int16Array(n), t0 = Math.max(0, seg), W = 2 * Math.PI;
+    for(let i = 0; i < n; i++) a[i] = Math.round(66 * Math.sin(W * 20 * i / TAXA));   // ~-57 dBFS: acima do corte do Chrome (-72), fora do que o ouvido percebe
+    if(bip) [[0, 784], [.42, 988], [.84, 1318]].forEach(([d, f], k) => { const dur = k === 2 ? 1.1 : .36, i0 = Math.round((t0 + d) * TAXA), m = Math.round(dur * TAXA);
+      for(let i = 0; i < m && i0 + i < n; i++){ const t = i / TAXA, e = Math.min(1, t / .012) * Math.pow(1 - i / m, 1.6); a[i0 + i] = Math.max(-32767, Math.min(32767, Math.round(26000 * e * (.78 * Math.sin(W * f * t) + .22 * Math.sin(W * 2 * f * t))))); } });
+    return a;
+  }
+  function wav(a){ const b = new ArrayBuffer(44 + a.length * 2), v = new DataView(b), s = (p, t) => { for(let i = 0; i < t.length; i++) v.setUint8(p + i, t.charCodeAt(i)); };
+    s(0, 'RIFF'); v.setUint32(4, 36 + a.length * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, TAXA, true); v.setUint32(28, TAXA * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, a.length * 2, true); new Int16Array(b, 44).set(a); return b; }
+  return { MODOS, TAXA, CAUDA, FORTE:[1200, 250, 1200], amostras, wav, modo:v => MODOS.includes(v) ? v : 'acesa' };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT_GUARDA;
+if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
+
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  const G = MT_GUARDA, CH = 'mt_descanso_bloqueio', $i = id => document.getElementById(id);
+  const le = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } }, poe = (k, v) => { try{ localStorage.setItem(k, v); }catch(e){} };
+  const modo = () => G.modo(le(CH)), rodando = () => typeof restTimerInt !== 'undefined' && !!restTimerInt, pausado = () => typeof restPausaRestante !== 'undefined' && restPausaRestante != null, fim = () => typeof restFimEm !== 'undefined' ? +restFimEm || 0 : 0;
+
+  // ---------- vibração forte ----------
+  window.mtVibraForte = () => { try{ return !!(navigator.vibrate && navigator.vibrate(G.FORTE)); }catch(e){ return false; } };
+
+  // ---------- tela acesa ----------
+  let trava = null, pedindo = false;
+  async function acende(){ if(trava || pedindo || !('wakeLock' in navigator) || !rodando() || pausado() || document.visibilityState !== 'visible') return;
+    pedindo = true; try{ const t = await navigator.wakeLock.request('screen'); if(!rodando()) t.release().catch(() => {}); else { trava = t; t.addEventListener('release', () => { if(trava === t) trava = null; }); } }catch(e){} pedindo = false; }
+  function apaga(){ const t = trava; trava = null; if(t) t.release().catch(() => {}); }
+
+  // ---------- guardião de áudio ----------
+  let som = null, url = '', alvo = 0;
+  function largaUrl(){ if(url){ const u = url; url = ''; setTimeout(() => URL.revokeObjectURL(u), 1000); } }
+  function midia(){
+    const m = navigator.mediaSession; if(!m) return;
+    try{ m.metadata = new MediaMetadata({ title:'Descanso', artist:(typeof restNomeEx !== 'undefined' && restNomeEx) || 'MetaTreino', album:'MetaTreino', artwork:[{ src:'./icon-512.png', sizes:'512x512', type:'image/png' }] }); }catch(e){}
+    const on = (a, f) => { try{ m.setActionHandler(a, f); }catch(e){} };
+    on('play', () => { if(rodando() && pausado()) restPausa(); else if(som) som.play().catch(() => {}); }); on('pause', () => { if(rodando() && !pausado()) restPausa(); });
+    on('seekbackward', () => { if(rodando()) restAjusta(-15); }); on('seekforward', () => { if(rodando()) restAjusta(15); }); on('nexttrack', () => { if(rodando()) rtPular(); }); on('stop', () => { if(rodando()) rtPular(); });
+  }
+  function solta(){
+    alvo = 0; if(som){ try{ som.pause(); som.removeAttribute('src'); som.load(); }catch(e){} } largaUrl();
+    const m = navigator.mediaSession; if(m) try{ m.metadata = null; m.playbackState = 'none'; ['play', 'pause', 'seekbackward', 'seekforward', 'nexttrack', 'stop'].forEach(a => { try{ m.setActionHandler(a, null); }catch(e){} }); }catch(e){}
+  }
+  function toca(){
+    if(modo() !== 'bloqueada' || !rodando()) return; if(pausado()){ if(som) som.pause(); alvo = 0; const m = navigator.mediaSession; if(m) m.playbackState = 'paused'; return; }
+    const f = fim(), resta = (f - Date.now()) / 1000; if(resta < .4 || f === alvo) return;
+    try{
+      if(!som){ som = new Audio(); som.preload = 'auto'; som.addEventListener('ended', () => { if(!rodando()) solta(); }); }
+      const mudo = typeof restMuted !== 'undefined' && !!restMuted, antes = url; url = URL.createObjectURL(new Blob([G.wav(G.amostras(resta, !mudo))], { type:'audio/wav' })); if(antes) setTimeout(() => URL.revokeObjectURL(antes), 1500);
+      som.src = url; alvo = f; const p = som.play(); if(p && p.catch) p.catch(e => { alvo = 0; console.log('guardião do descanso:', e && e.name); });
+      if(!mudo && typeof restCancelaSom === 'function') try{ restCancelaSom(); restSomAgendado = { nodes:[], fim:f }; }catch(e){}   // um alarme só: o do áudio
+      midia(); const m = navigator.mediaSession; if(m) m.playbackState = 'playing';
+    }catch(e){ alvo = 0; console.log('guardião do descanso:', e); }
+  }
+  const seguro = () => !!(alvo && som && !som.paused);
+  window.mtGuarda = { modo, ativo:() => modo() === 'bloqueada' && rodando(), seguro };
+
+  const muda = () => { acende(); if(pausado()) apaga(); toca(); };
+  ['startRestTimer', 'restAjusta', 'restPausa', 'restRetomar', 'toggleRestMute'].forEach(f => { if(typeof window[f] === 'function') mtGancho(f, { depois(){ if(f === 'toggleRestMute') alvo = 0; muda(); } }); });
+  // no fim certo o áudio segue até terminar o alarme; pular ou trocar encerra na hora
+  mtGancho('stopRestTimer', { depois(){ apaga(); if(!alvo) return solta(); if(Date.now() >= alvo - 400) setTimeout(() => { if(!rodando()) solta(); }, 3200); else solta(); } });
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') acende(); });
+
+  // ---------- fim do descanso: vibração que não depende do Feedback tátil, e o convite quando o aviso chegou tarde ----------
+  const termina0 = window.restTermina;
+  if(typeof termina0 === 'function') window.restTermina = function(){
+    const atraso = fim() ? Date.now() - fim() : 0, vib = typeof restVibrarLigado !== 'function' || restVibrarLigado(), r = termina0.apply(this, arguments);
+    if(vib && atraso < 15000) window.mtVibraForte();
+    if(atraso > 4000 && atraso < 1800000 && modo() !== 'bloqueada' && !le('mt_descanso_bloqueio_perg')) setTimeout(convida, 900);
+    return r;
+  };
+  function convida(){
+    if(typeof appConfirm !== 'function' || (document.querySelector('#modal-back.on') && !document.querySelector('#modal-inner.tt'))) return; if(document.querySelector('#modal-inner.tt')) return avisa();
+    poe('mt_descanso_bloqueio_perg', '1');
+    appConfirm('O descanso terminou com a tela apagada e o celular não deixou o app avisar. Posso tocar o alarme mesmo com a tela bloqueada. Só que, durante o descanso, a música de outros apps pausa.', () => window.mtGuardaModo('bloqueada'), { title:'Avisar com a tela bloqueada?', okLabel:'Ligar' });
+  }
+  // dentro da tela de treino não abre janela por cima do registro: diz onde liga
+  function avisa(){ if(typeof toast === 'function') toast('O descanso acabou com a tela apagada. Para avisar mesmo bloqueado, ligue em “Mais”, no cronômetro.', 7000); }
+
+  // ---------- escolha: em Notificações e no "Mais" do cronômetro ----------
+  window.mtGuardaModo = function(v){ v = G.modo(v); poe(CH, v); if(v !== 'bloqueada') solta(); alvo = 0; muda();
+    const c = $i('gd-op'); if(c){ c.classList.toggle('on', v === 'bloqueada'); c.setAttribute('aria-checked', v === 'bloqueada'); } document.querySelectorAll('.gd-rt').forEach(b => { b.setAttribute('aria-pressed', v === 'bloqueada'); });
+    if(typeof toast === 'function') toast(v === 'bloqueada' ? 'O fim do descanso vai tocar mesmo com a tela bloqueada.' : 'Com a tela bloqueada, o fim do descanso pode não tocar.'); };
+  // cópia do interruptor de "Fim do descanso", para ficar igual aos outros
+  if(typeof window.mt359ConfigNotificacoes === 'function') mtGancho('mt359ConfigNotificacoes', { depois(){
+    const a = document.querySelector('#modal-inner .mt359-switch'); if(!a || $i('gd-op')) return; const b = a.cloneNode(true), on = modo() === 'bloqueada', t = b.querySelector('b,strong'), d = b.querySelector('small,em');
+    b.id = 'gd-op'; b.classList.toggle('on', on); ['onclick', 'data-k', 'aria-pressed', 'aria-label'].forEach(x => b.removeAttribute(x)); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on);
+    if(t) t.textContent = 'Tocar com a tela bloqueada'; if(d) d.textContent = 'Toca o alarme do descanso mesmo bloqueado. A música de outros apps pausa durante o descanso.';
+    b.onclick = () => window.mtGuardaModo(modo() === 'bloqueada' ? 'acesa' : 'bloqueada'); a.insertAdjacentElement('afterend', b);
+  } });
+  function noCronometro(){ const l = document.querySelector('#rest-timer-banner .rt2-linha'); if(!l || l.querySelector('.gd-rt')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'gd-rt'; b.textContent = 'Tocar bloqueado'; b.setAttribute('aria-pressed', modo() === 'bloqueada'); b.onclick = () => window.mtGuardaModo(modo() === 'bloqueada' ? 'acesa' : 'bloqueada'); l.appendChild(b); }
+  mtGancho('startRestTimer', { depois:noCronometro });
+
+  const st = document.createElement('style'); st.id = 'rc3703a'; st.textContent = `
+.gd-rt{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:none;color:var(--text-dim);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.gd-rt[aria-pressed=true]{border-color:var(--primary);color:var(--primary-2,var(--primary))}`;
   document.head.appendChild(st);
 })();

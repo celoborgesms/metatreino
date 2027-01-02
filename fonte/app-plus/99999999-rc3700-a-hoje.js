@@ -98,7 +98,7 @@
     const min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = dica(v), feitos = prog.length - faz.length;
     const cab = !faz.length ? (prog.some(x => x.st === 'feito' || x.st === 'antes') ? 'Tudo feito por hoje' : 'Hoje você vai descansar') : feitos && prog.length > 1 ? 'Falta ' + (v.k === 'run' ? (caminha() ? 'a caminhada' : 'a corrida') : 'a ' + nomeMod('lift').toLowerCase()) : prog.length > 1 ? 'Dois treinos hoje' : 'Treino de hoje';
     const nRun = caminha() ? 'caminhada' : 'corrida';
-    const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Começar ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino')}</button>`
+    const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Ver ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino') + ' de hoje'}</button>`
       : `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('run','${v.w.k || v.w.dayIdx}')">Ver ${nRun} de hoje</button><button type="button" class="btn btn-ghost btn-block hj-reg" onclick="mtHojeRegistra('${v.w.dayIdx}')">Já fiz, registrar</button>`;
     return `<section class="hj" aria-label="Treinos de hoje"><header><h2>${esc(cab)}</h2>${faz.length && min ? `<span>${esc(fmtDur(min, true))}</span>` : ''}</header>
       <div class="hj-ls">${L.map((x, i) => linha(x, i, prog.length)).join('')}</div>
@@ -117,7 +117,7 @@
   // ---------- toques ----------
   const poe = k => { if(mod(k)) state.active = k; };
   window.mtHojeAbre = (k, w) => { poe(k); openSession(w); };
-  window.mtHojeComeca = (k, w) => { poe(k); openSession(w); if(k === 'lift' && typeof mtSessaoIniciar === 'function') try{ const s = mtSessao(); if(!s) mtSessaoIniciar(w, Date.now(), 'manual'); else if(s.pausadoDesde) mtSessaoContinuar(true); }catch(e){ console.log('começar treino:', e); } };
+  window.mtHojeComeca = (k, w) => { poe(k); openSession(w); };   // 2027.5: só leva para Treinos; quem inicia o tempo é o Começar treino
   window.mtHojeRegistra = d => { poe('run'); openRunLog(String(d)); };
   window.mtHojeLivre = () => { if(mod('run')){ poe('run'); openRunLog('livre'); } else openActivityLog(); };
   window.mtHojeVolta = (k, w) => { poe(k); unskipWorkout(w); renderHome(); };

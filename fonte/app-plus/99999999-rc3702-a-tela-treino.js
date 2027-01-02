@@ -19,13 +19,17 @@
   const confirmadas = () => { const c = atual(); return c ? (c.feitas || []).filter(Boolean).length : 0; };
   const feito = e => salvas(e.id) > 0;
 
+  // 2027.5: a ordem é uma lista só (state.treinoOrdem[treino].l), a mesma na página e aqui. Quem não mexeu segue a ordem do plano
+  // (ou a que tinha escolhido no antigo "Organizar"). Exercício trocado
+  // fica no lugar do antigo; exercício novo entra no fim.
+  function ordena(L, id){ try{ const o = (state.treinoOrdem || {})[String(_twk(currentSelectedWorkout(state.modules.lift)))], l = o && o.l; if(!Array.isArray(l) || !l.length) return L; const ha = L.map(id), vago = l.filter(x => !ha.includes(x)), lugar = {}; ha.filter(x => !l.includes(x)).forEach((x, i) => { lugar[x] = i < vago.length ? l.indexOf(vago[i]) : 1e6; }); const p = x => { const k = id(x); return k in lugar ? lugar[k] : l.indexOf(k); }; return L.map((x, i) => [x, i]).sort((a, b) => p(a[0]) - p(b[0]) || a[1] - b[1]).map(x => x[0]); }catch(e){ return L; } }
   // ordem e nomes: os que estão na tela (já com trocas, extras e ordem pessoal)
   function lista(){
     const L = [], ja = new Set();
     document.querySelectorAll('#scr-sessions [onclick*="openSetLog("]').forEach(b => {
       const m = /openSetLog\(\s*'((?:[^'\\]|\\.)*)'/.exec(b.getAttribute('onclick') || ''), id = m && m[1].replace(/\\(.)/g, '$1'); if(!id || ja.has(id)) return; ja.add(id);
       const c = b.closest('.ex'), al = c && c.querySelector('.ex-desc b'); L.push({ id, nome:nomeDoEx(id) || id, alvo:al ? al.textContent.trim() : '' }); });
-    return L;
+    return ordena(L, e => e.id);
   }
   function tempo(){ try{ const s = mtSessao(); return s ? _tsFmt(mtSessaoTempos(s).efetivo).replace(/^(\d+)m (\d+)s$/, '$1:$2') + (s.pausadoDesde ? ' ⏸' : '') : ''; }catch(e){ return ''; } }
 
@@ -52,7 +56,7 @@
   let indo = false;
   function vaiPara(i){ if(!T || indo || i < 0 || i >= T.L.length || i === T.i) return; indo = true; const t = T; document.body.classList.add('tt-indo'); guarda(); setTimeout(() => { indo = false; document.body.classList.remove('tt-indo'); if(T && T !== t) return; if(aberta() && atual()) return; T = t; T.i = i; abre(); }, 90); }
   window.mtTT = {
-    aberto:() => !!T,
+    aberto:() => !!T, ordena,
     segue(id){ const k = T ? T.L.findIndex(e => e.id === id) : -1; if(k >= 0 && k !== T.i){ T.i = k; guardaPonto(); } },
     vai:vaiPara, prox(){ if(!T) return; const f = T.L.findIndex((e, k) => k > T.i && !feito(e)); vaiPara(f >= 0 ? f : T.i + 1); },
     falta(){ const k = T.L.findIndex((e, j) => j !== T.i && !feito(e)); if(k >= 0) vaiPara(k); },
@@ -104,12 +108,33 @@
       if(c) return `Próxima: série ${confirmadas() + 1} de ${Math.max(c.entry.sets.length, 1)}`; }catch(e){}
     return px0.apply(this, arguments); }; }
 
+  // ---------- zerar o treino de hoje: só o tempo, ou tudo ----------
+  // séries já fechadas num treino salvo (com sid) não entram: essas se apagam pelo Histórico
+  const deHoje = () => Object.entries(state.progress || {}).map(([id, L]) => [id, (L || []).filter(x => x && x.date >= h0() && !x.sid && (x.sets || []).length)]).filter(x => x[1].length);
+  window.mtTreinoZerar = function(){
+    const H = deHoje(), n = H.reduce((a, x) => a + x[1].reduce((b, y) => b + y.sets.length, 0), 0), m = mi(), b = $i('modal-back'); if(!m || !b) return;
+    m.classList.remove('modal-video', 'modal-ex');
+    m.innerHTML = `<h3>Zerar o treino de hoje?</h3><p style="margin:0 0 14px;line-height:1.5;color:var(--text-dim)">${n ? `Você registrou ${n} ${n === 1 ? 'série' : 'séries'} em ${H.length} ${H.length === 1 ? 'exercício' : 'exercícios'} hoje. Seus treinos de outros dias não mudam.` : 'Ainda não há séries registradas hoje.'}</p>
+      ${n ? `<button type="button" class="btn btn-block tt-apaga" onclick="mtTreinoZera(true)">Apagar ${n === 1 ? 'a série' : `as ${n} séries`} e começar do zero</button>` : ''}
+      <button type="button" class="btn ${n ? 'btn-ghost' : 'btn-primary'} btn-block" style="margin-top:8px" onclick="mtTreinoZera(false)">Zerar só o tempo</button>
+      <button type="button" class="btn btn-ghost btn-block" style="margin-top:8px" onclick="closeModal()">Cancelar</button>`;
+    b.classList.add('on');
+  };
+  window.mtTreinoZera = function(tudo){
+    try{
+      if(tudo) deHoje().forEach(([id, L]) => { const S = new Set(L); state.progress[id] = state.progress[id].filter(x => !S.has(x)); if(!state.progress[id].length) delete state.progress[id]; });
+      if(tudo && typeof mtPrRecalcularTudo === 'function') mtPrRecalcularTudo();
+      state.liftSessao = null; try{ localStorage.removeItem(CH); }catch(e){} if(typeof restTimerInt !== 'undefined' && restTimerInt) stopRestTimer();
+      saveData(); closeModal(); goTab('sessions'); toast(tudo ? 'Treino de hoje zerado. Pode começar de novo.' : 'Tempo zerado. As séries continuam salvas.');
+    }catch(e){ console.log('zerar treino:', e); toast('Não consegui zerar agora. Nada foi apagado do histórico.'); }
+  };
+
   // ---------- entrada: dentro da barra de tempo do treino ----------
   if(typeof _mtTreinoBarra === 'function'){ const b0 = _mtTreinoBarra; window._mtTreinoBarra = function(w){
     const h = b0.apply(this, arguments);
     try{ const wk = String(_twk(w)).replace(/['\\]/g, ''), E = (w && w.exercises) || [], n = E.filter(e => salvas(e.id) > 0).length, s = mtSessao(); if(!E.length) return h;
       const t = n >= E.length ? 'Rever o treino' : n || s ? 'Continuar treino' : 'Começar treino', sub = n >= E.length ? '' : n ? ` · ${n} de ${E.length}` : '';
-      return h.replace(/<\/div>\s*$/, `<button type="button" class="tt-ir" onclick="mtTreinoTela('${wk}')">${t}${sub}</button></div>`).replace('class="trc"', `class="trc${s ? '' : ' tt-novo'}"`);
+      return h.replace(/<button[^>]*trc-org[\s\S]*?<\/button>/, n || s ? '<button type="button" class="trc-b tt-zera" onclick="mtTreinoZerar()">Zerar treino</button>' : '').replace(/<\/div>\s*$/, `<button type="button" class="tt-ir" onclick="mtTreinoTela('${wk}')">${t}${sub}</button></div>`).replace('class="trc"', `class="trc${s ? '' : ' tt-novo'}"`);
     }catch(e){ return h; } }; }
 
   // Voltar do celular com o teclado de números aberto: fecha só o teclado (antes fechava o registro inteiro)
@@ -121,8 +146,9 @@
 
   const st = document.createElement('style'); st.id = 'rc3702a'; st.textContent = `
 .trc .tt-ir{grid-column:1/-1;order:9;min-height:54px;border:0;border-radius:16px;background:var(--cheio,var(--primary));color:var(--on-primary,#111);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
-.trc.tt-novo .trc-t+.trc-b{display:none}.trc.tt-novo .trc-t{grid-column:span 4!important}.trc.tt-novo .trc-org{grid-column:span 2!important}
-#modal-back:has(>#modal-inner.tt){padding:0!important;align-items:stretch!important}body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
+.trc.tt-novo .trc-t+.trc-b{display:none}.trc.tt-novo .trc-t{grid-column:span 4!important}.trc.tt-novo .trc-t:not(:has(~.tt-zera)){grid-column:1/-1!important}.trc .tt-zera{grid-column:span 2;min-height:42px;margin:0;padding:6px 4px;font-size:13px;border-radius:12px}.trc:not(.tt-novo) .tt-zera{grid-column:1/-1}.trc .mt354-sessao-reiniciar,.trc .mt356-encerrar{display:none!important}
+#modal-back:has(>#modal-inner.tt){padding:0!important;align-items:stretch!important}#modal-inner .tt-apaga{background:var(--danger);color:#1c0506;border:0;font-weight:800}html.tema-claro #modal-inner .tt-apaga{color:#fff}
+body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
 html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-height:none!important;min-height:0;border-radius:0!important;border:0!important;animation:none!important;display:flex;flex-direction:column;padding-top:0;padding-bottom:0;box-sizing:border-box}
 .tt>*{flex:none}.tt>.jan-topo,.tt>h3,.tt #sl-copia,.tt .sl-auto,.tt .jan-pe>.row,.tt>.mt62-so,.tt>p:has(.sl-prog),.tt .exm-t,.tt .exi figcaption{display:none!important}
 .tt-cab{position:sticky;top:0;z-index:7;margin:0 -20px 10px!important;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--t-modal,var(--bg-2))}

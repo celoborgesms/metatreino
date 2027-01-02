@@ -162,7 +162,8 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     try{ return typeof restVibrarLigado === 'function' ? !!restVibrarLigado()
       : ls('mt_descanso_vibrar') !== '0'; }catch(e){ return true; }
   }
-  function cronoLigado(){ return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
+  function cronoLigado(){ if(window.mtGuarda && mtGuarda.ativo()) return false;   // 2027.5: o controle de mídia já fica na barra
+    return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
   function icone(){ try{ return new URL('./icon-512.png', document.baseURI).href; }
     catch(e){ return 'icon-512.png'; } }
   function suporteTrigger(){
@@ -309,7 +310,8 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     return mostrar(p.titulo, p.opcoes, c.teste ? 'teste' : 'fim');
   }
   function vibraReserva(){
-    try{ if(navigator.vibrate) navigator.vibrate(MT351_PADRAO_VIBRACAO.slice()); }catch(e){}
+    try{ if(navigator.vibrate) navigator.vibrate([1200, 250, 1200]);   // 2027.5: acima de 1 s o Android não depende do Feedback tátil
+     }catch(e){}
   }
   window.restTermina = function(){
     const fimEm = fimAtual(), nome = nomeAtual();

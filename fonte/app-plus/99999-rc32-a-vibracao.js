@@ -198,7 +198,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       return 'sem-api';
     }
     const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;
-    let ret = false; try{ ret = !!navigator.vibrate([400, 150, 400]); }catch(e){ ret = false; }
+    let ret = false; try{ ret = !!navigator.vibrate([1200, 250, 1200]); }catch(e){ ret = false; }
     if(!ret){
       statusTeste(ativo
         ? '<b>O navegador recusou a vibração</b> (a chamada voltou negada). Abra o MetaTreino pelo Chrome atualizado, fora do modo silencioso, e tente de novo.'
@@ -314,7 +314,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
         const c = captura; captura = null;
         const d = mt32DecisaoFim({ atrasoMs: c.atrasoMs, ligado: c.ligado,
           permissao: permissao(), visivel: document.visibilityState === 'visible' });
-        if(d.vibrarAgora){ try{ navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); }catch(e){} }
+        if(d.vibrarAgora){ try{ navigator.vibrate && navigator.vibrate([1200, 250, 1200]); }catch(e){} }
         if(d.notificar){
           mostrarNotificacao('Descanso acabou', {
             body: c.nome ? `Hora da próxima série de ${c.nome}.` : 'Hora da próxima série.',
@@ -343,7 +343,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
       }
       ls('mt32_descanso_pendente', null);
       ls('mt32_descanso_avisado', String(p.fimEm));
-      try{ navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 300]); }catch(e){}
+      try{ navigator.vibrate && navigator.vibrate([1200, 250, 1200]); }catch(e){}
       avisa('Descanso acabou — próxima série!');
       if(permissao() === 'granted') mostrarNotificacao('Descanso acabou', {
         body: p.nome ? `Hora da próxima série de ${p.nome}.` : 'Hora da próxima série.',

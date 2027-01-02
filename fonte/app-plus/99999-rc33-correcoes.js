@@ -45,8 +45,8 @@ function mt33PresetDeEstado(st, chavesExistentes){
 // Vibração: quem governa é a preferência do interruptor. O resultado do teste
 // (mt_vib_ok) é só diagnóstico — nunca trava (era a armadilha até a RC32.2).
 function mt33VibrarLigado(prefSalva){ return prefSalva !== '0'; }
-const MT33_PADRAO_TESTE = [500, 150, 500, 150, 700];   // forte e inconfundível
-const MT33_PADRAO_FIM = [400, 150, 400, 150, 600];
+const MT33_PADRAO_TESTE = [1200, 250, 1200];   // forte e inconfundível
+const MT33_PADRAO_FIM = [1200, 250, 1200];   // 2027.5: pulsos acima de 1 s não dependem do Feedback tátil
 function mt33DiagResumo(d){
   d = d || {};
   return {

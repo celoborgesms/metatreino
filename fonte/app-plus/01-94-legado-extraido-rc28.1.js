@@ -21944,7 +21944,7 @@ function mtTestarVibracao(){
     return 'sem-api';
   }
   const ativo = navigator.userActivation ? navigator.userActivation.hasBeenActive : true;
-  let ret = false; try{ ret = !!navigator.vibrate(400); }catch(e){ ret = false; }
+  let ret = false; try{ ret = !!navigator.vibrate(1200); }catch(e){ ret = false; }
   if(!st) return ret ? 'enviado' : 'recusado';
   if(!ret){
     st.innerHTML = ativo ? '<b>O navegador recusou a vibração</b> (a chamada voltou negada). Abra o MetaTreino pelo Chrome atualizado e tente de novo.'
@@ -23244,7 +23244,7 @@ function _cronTick(){
   const s = _cronSeg(); el.textContent = fmtTempo(s);
   const bar = $('cron-bar'); if(bar && MT_CRON.alvo) bar.style.width = Math.min(100, Math.round(s/MT_CRON.alvo*100)) + '%';
   if(MT_CRON.alvo && s >= MT_CRON.alvo && !MT_CRON.avisou){ MT_CRON.avisou = true; const st = $('cron-st'); if(st) st.textContent = 'Alvo atingido — toque em Concluir quando terminar';
-    try{ if(typeof restVibrarLigado !== 'function' || restVibrarLigado()) navigator.vibrate && navigator.vibrate([180,80,180]); }catch(e){} }
+    try{ if(typeof restVibrarLigado !== 'function' || restVibrarLigado()) navigator.vibrate && navigator.vibrate(1200); }catch(e){} }
 }
 function mtCronIniciar(i){
   if(!curLog) return;
