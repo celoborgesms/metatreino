@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.3.0 — app-plus.js
+// MetaTreino 2027.4.0 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.3.0' };
+const MTP = { versao: '2027.4.0' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -27835,7 +27835,7 @@ const _tsMin = ms => { const m = Math.round(ms/60000); return m >= 60 ? `${Math.
 function _mtTreinoBarra(w){
   const wk = _twk(w), s = mtSessao();
   let tempo;
-  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa ao registrar o primeiro exercício</small></span></span>
+  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa em “Começar treino”</small></span></span>
       <button type="button" class="trc-b" onclick="mtSessaoComecar('${wk}')">Começar agora</button>`;
   else if(s.pausadoDesde) tempo = `<span class="trc-t trc-pausa"><span class="trc-ico">⏸</span><span><b id="trc-v">${_tsFmt(mtSessaoTempos(s).efetivo)}</b><small>pausado</small></span></span>
       <button type="button" class="trc-b trc-prim" onclick="mtSessaoContinuar()">Continuar</button>`;
@@ -44449,7 +44449,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     window.mt354SessaoReiniciar = function(btn){
       if(!MT356.sessaoTransicao(estadoSessao(), 'reiniciar').permitido){
         if(typeof toast === 'function')
-          toast('Não há tempo de sessão para reiniciar. Use “Começar agora” se quiser contar.');
+          toast('Não há tempo de sessão para reiniciar. Toque em “Começar treino” para contar.');
         return;
       }
       const r = _rein.apply(this, arguments);
@@ -44491,7 +44491,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     if(est === 'encerrado'){
       const small = trc.querySelector('.trc-t small');
       if(small && !/encerrada/.test(small.textContent))
-        small.textContent = 'sessão encerrada · toque em Começar agora para contar de novo';
+        small.textContent = 'sessão encerrada · toque em Começar treino para contar de novo';
     }
     if(!MT356.sessaoNotifica(est)) fechaNotifSessao();
     // um único estado fonte: tempo, botão e selo contam a mesma história
@@ -50219,18 +50219,11 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     if(typeof window.mt357dPlanoBTela === 'function')
       lista.push({ rotulo:'Plano B de hoje', sub:'Academia fechada, viagem ou imprevisto',
         onclick:'mt357dPlanoBTela()' });
-    lista.push(
-      { rotulo:'Por que esta leitura?', sub:'Motivos da prontidão, sem ocupar a Home',
-        onclick:'mt353Porque()' },
-      { rotulo:'Carga da semana', sub:'Análise dos registros da semana',
-        onclick:'mt353CargaSemana()' },
-      { rotulo:'Resumo da semana', sub:'Fechamento, programação e progressão',
-        onclick:'mt353ResumoSemana()' }
-    );
+    // 2027.4: "Por que esta leitura?" e "Carga da semana" foram para o Resumo; em Treinos, Resumo e Biblioteca já têm botão ao lado
+    if(origem !== 'treinos') lista.push({ rotulo:'Resumo da semana', sub:'Fechamento, carga, prontidão e progressão',
+        onclick:'mt353ResumoSemana()' });
     if(origem === 'treinos'){
       lista.push(
-        { rotulo:'Biblioteca de exercícios', sub:'Ficha e vídeo de todos os exercícios',
-          onclick:"closeModal();goTab('library')" },
         { rotulo:'Meu plano', sub:'Dias, objetivo e ajustes do plano',
           onclick:"closeModal();goTab('plan')" }
       );
@@ -56192,13 +56185,16 @@ if(typeof window !== 'undefined'){
       <div class="mt311-sem-rec"><small>Para a próxima semana</small><b>${esc(S.recomendacao)}</b></div>
       ${ia ? `<button type="button" class="btn btn-primary btn-block" onclick="mt3611AnalisarSemana()">Analisar com a IA</button><small class="mt311-sem-nota">A pergunta só é enviada quando você toca. Precisa de internet.</small>` : ''}
       ${antigo ? `<details class="mt311-sem-ant"><summary>Fechamento e progressão</summary><div>${antigo}</div></details>` : ''}
+      <div class="mt311-sem-mais"><button type="button" class="btn btn-ghost" onclick="mt353CargaSemana()">Carga da semana</button><button type="button" class="btn btn-ghost" onclick="mt353Porque()">Prontidão de hoje</button></div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button></div>`;
   }
   window.mt3611ResumoSemana = function(){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
     const I = window.mtIntel && window.mtIntel(true);
     if(!I){ mi.innerHTML = '<div class="mt311-sem"><h3>Sua semana</h3><p>Não foi possível montar o resumo agora.</p><button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>'; mb.classList.add('on'); return; }
-    mi.innerHTML = html(I); mi.dataset.tela = 'mt311-semana'; mb.classList.add('on');
+    // nome do exercício no lugar do código ("supino-reto-com-barra")
+    const nomes = t => String(t).replace(/(^|[\s>])([a-z0-9]+(?:-[a-z0-9]+)+)(?=[\s,.:;<]|$)/g, (m, e, id) => { try{ const n = nomeDoEx(id); return n && n !== id ? e + esc(n) : m; }catch(x){ return m; } });
+    mi.innerHTML = html(I).split(/(<[^>]*>)/).map((x, i) => i % 2 ? x : nomes(x)).join(''); mi.dataset.tela = 'mt311-semana'; mb.classList.add('on');
     try{ state.resumoSemVisto = semanaChave(); if(typeof saveData === 'function') saveData(); }catch(e){}
   };
   window.mt353ResumoSemana = window.mt3611ResumoSemana;   // o atalho "Resumo da semana" passa a abrir o novo resumo
@@ -67117,4 +67113,230 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
 @media(max-width:350px){.pg-c>b{font-size:16px}.pg-nums b{font-size:16px}}`;
   document.head.appendChild(st);
   if(document.readyState !== 'loading') try{ if(state && state.user && scr() && scr().classList.contains('active')) desenha(); }catch(e){}
+})();
+// =====================================================================
+// 2027.4 — TELA DE TREINO: um exercício por vez (01/01/2027)
+//  • "Começar treino" (ou "Continuar") abre o primeiro exercício que falta: desenho, séries, descanso e "Próximo" na mesma tela.
+//  • É o MESMO registro de séries de sempre, com outra apresentação: o que é salvo, a carga sugerida, o descanso, o som, a notificação,
+//    a retomada e o esforço no fim não mudam.
+//  • O descanso fica sempre no rodapé e diz o que vem depois: a próxima série ou o próximo exercício.
+//  • O Voltar do celular, com o teclado de números aberto, fecha só o teclado.
+//  • Série não confirmada (✓) não é salva. Sair guarda as confirmadas; "Continuar" volta ao ponto certo.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof mtGancho !== 'function' || typeof window.openSetLog !== 'function') return;
+  const $i = id => document.getElementById(id), esc = t => mtEsc(String(t == null ? '' : t)), svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  const SETA = '<path d="M14.5 5.5L8 12l6.5 6.5"/>', X = '<path d="M6 6l12 12M18 6L6 18"/>';
+  let T = null;   // { wk, L:[{id, nome, alvo}], i, fora }
+  const mi = () => $i('modal-inner'), aberta = () => { const b = $i('modal-back'); return !!(b && b.classList.contains('on')); };
+  const h0 = () => new Date().setHours(0, 0, 0, 0);
+  const salvas = id => ((state.progress || {})[id] || []).filter(x => x && x.date >= h0()).reduce((n, x) => n + (x.sets || []).length, 0);
+  const meu = () => T && T.L[T.i], atual = () => T && typeof curLog !== 'undefined' && curLog && meu() && curLog.exId === meu().id ? curLog : null;
+  const confirmadas = () => { const c = atual(); return c ? (c.feitas || []).filter(Boolean).length : 0; };
+  const feito = e => salvas(e.id) > 0;
+
+  // ordem e nomes: os que estão na tela (já com trocas, extras e ordem pessoal)
+  function lista(){
+    const L = [], ja = new Set();
+    document.querySelectorAll('#scr-sessions [onclick*="openSetLog("]').forEach(b => {
+      const m = /openSetLog\(\s*'((?:[^'\\]|\\.)*)'/.exec(b.getAttribute('onclick') || ''), id = m && m[1].replace(/\\(.)/g, '$1'); if(!id || ja.has(id)) return; ja.add(id);
+      const c = b.closest('.ex'), al = c && c.querySelector('.ex-desc b'); L.push({ id, nome:nomeDoEx(id) || id, alvo:al ? al.textContent.trim() : '' }); });
+    return L;
+  }
+  function tempo(){ try{ const s = mtSessao(); return s ? _tsFmt(mtSessaoTempos(s).efetivo).replace(/^(\d+)m (\d+)s$/, '$1:$2') + (s.pausadoDesde ? ' ⏸' : '') : ''; }catch(e){ return ''; } }
+
+  window.mtTreinoTela = function(wk, id){
+    const L = lista(); if(!L.length) return toast('Não há exercícios para registrar neste dia.');
+    let i = id ? L.findIndex(e => e.id === id) : -1;
+    if(i < 0){ const u = ultimo(wk), k = L.findIndex(e => e.id === u); i = k >= 0 && salvas(u) < (seriesPlanejadas(u) || 1) ? k : L.findIndex((e, j) => j > k && !feito(e)); if(i < 0) i = L.findIndex(e => !feito(e)); }   // de onde parou
+    if(i < 0) i = 0;
+    T = { wk, L, i }; try{ if(!mtSessao()){ mtSessaoIniciar(wk, Date.now(), 'manual'); } else if(mtSessao().pausadoDesde) mtSessaoContinuar(true); }catch(e){}
+    abre();
+  };
+  const CH = 'mt_tt_ultimo';   // só neste aparelho: em que exercício a pessoa estava hoje
+  function ultimo(wk){ try{ const u = JSON.parse(localStorage.getItem(CH) || 'null'); return u && u.d === h0() && u.wk === wk ? u.id : ''; }catch(e){ return ''; } }
+  function guardaPonto(){ try{ localStorage.setItem(CH, JSON.stringify({ d:h0(), wk:T.wk, id:meu().id })); }catch(x){} }
+  function abre(){ const e = meu(); if(!e) return; guardaPonto(); document.body.classList.add('tt-on'); openSetLog(e.id, e.nome); if(!aberta()){ solta(); return; } completa(); veste(); const m = mi(); if(m) m.scrollTop = 0; }
+  // voltou a um exercício pela metade: as séries que faltam do plano reaparecem, sem confirmar (só a confirmada é salva)
+  function completa(){ try{ const c = atual(), S = c && c.entry.sets, n = c ? Math.min(6, seriesPlanejadas(c.exId) || 0) : 0; if(!S || !S.length || S.length >= n || !confirmadas()) return; const u = S[S.length - 1];
+    while(S.length < n){ S.push({ peso:+u.peso || 0, reps:u.reps, __pre:true }); c.feitas.push(false); } renderSetLogModal(); }catch(e){ console.log('séries que faltam:', e); } }
+  // saiu sem nenhuma série hoje: o tempo volta a zero sozinho
+  function zera(){ try{ const s = mtSessao(); if(!s || Object.values(state.progress || {}).some(L => (L || []).some(x => x && x.date >= h0() && (x.sets || []).length))) return; state.liftSessao = null; saveData(); _tsAtualiza(); }catch(e){ console.log('tempo sem séries:', e); } }
+  function solta(){ if(T) setTimeout(() => { if(!T) zera(); }, 160); T = null; document.body.classList.remove('tt-on'); const m = mi(); if(m) m.classList.remove('tt'); }
+  // guarda as séries confirmadas do exercício aberto e fecha o registro dele
+  function guarda(){ calado = Date.now() + 900; const c = atual(); if(!c) return; closeSetLog(confirmadas() > 0); }
+  let indo = false;
+  function vaiPara(i){ if(!T || indo || i < 0 || i >= T.L.length || i === T.i) return; indo = true; const t = T; document.body.classList.add('tt-indo'); guarda(); setTimeout(() => { indo = false; document.body.classList.remove('tt-indo'); if(T && T !== t) return; if(aberta() && atual()) return; T = t; T.i = i; abre(); }, 90); }
+  window.mtTT = {
+    aberto:() => !!T,
+    segue(id){ const k = T ? T.L.findIndex(e => e.id === id) : -1; if(k >= 0 && k !== T.i){ T.i = k; guardaPonto(); } },
+    vai:vaiPara, prox(){ if(!T) return; const f = T.L.findIndex((e, k) => k > T.i && !feito(e)); vaiPara(f >= 0 ? f : T.i + 1); },
+    falta(){ const k = T.L.findIndex((e, j) => j !== T.i && !feito(e)); if(k >= 0) vaiPara(k); },
+    sai(){ const t = T; indo = true; guarda(); setTimeout(() => { indo = false; if(aberta() && T === t && atual()) return; solta(); if(aberta()) closeModal(); goTab('sessions'); }, 90); },
+    fim(){ const wk = T.wk; indo = true; guarda(); setTimeout(() => { indo = false; solta(); if(aberta()) closeModal(); goTab('sessions'); setTimeout(() => finishLiftWorkout(wk), 120); }, 120); },
+    como(){ const e = meu(); T.fora = 'como'; (window.openExerciseSheet || playExercise)(e.nome, e.id); mi().classList.remove('tt'); },
+    troca(){ const e = meu(); if(confirmadas()) return toast('Você já confirmou séries deste exercício. Para trocar, apague-as ou siga para o próximo.'); indo = true; closeSetLog(false); setTimeout(() => { indo = false; T.fora = 'troca'; document.body.classList.remove('tt-on'); openSwapExercise(e.id); const m = mi(); if(m) m.classList.remove('tt'); }, 90); },
+    volta(){ if(!T) return; const f = T.fora; T.fora = ''; if(f === 'troca'){ const n = T.i; goTab('sessions'); setTimeout(() => { if(!T) return; const L = lista(); if(!L.length) return solta(); T.L = L; T.i = Math.min(n, L.length - 1); abre(); }, 160); } else abre(); }
+  };
+
+  // avisos que repetem o que a tela já mostra (série salva, grupo concluído) ficam de fora enquanto ela está aberta
+  let calado = 0; const toast0 = window.toast;
+  if(typeof toast0 === 'function') window.toast = function(t){ if((T || Date.now() < calado) && /^\W*Série salva|conclu[ií]d[oa]s? · seguindo para/i.test(String(t).replace(/<[^>]*>/g, '').trim())) return; return toast0.apply(this, arguments); };
+  // ---------- apresentação ----------
+  function veste(){
+    const m = mi(), c = atual(); if(!m) return; if(!c || !$i('rt-dock')){ m.classList.remove('tt'); return; }
+    m.classList.add('tt'); const e = meu(), n = T.L.length;
+    let cab = m.querySelector('.tt-cab');
+    if(!cab){ cab = document.createElement('div'); cab.className = 'tt-cab'; m.prepend(cab); }
+    const hc = `<div class="tt-l1"><button type="button" class="tt-b" onclick="mtTT.sai()" aria-label="Sair da tela de treino. As séries confirmadas ficam salvas">${svg(X)}</button><span>Exercício <b>${T.i + 1}</b> de ${n}</span><span class="tt-tempo" aria-label="Tempo de treino">${tempo()}</span></div>
+      <div class="tt-passos">${T.L.map((x, k) => `<button type="button" class="${k === T.i ? 'on' : ''}${feito(x) || (k === T.i && confirmadas()) ? ' ok' : ''}" onclick="mtTT.vai(${k})" aria-label="${esc(x.nome)}${feito(x) ? ', registrado' : ''}"${k === T.i ? ' aria-current="step"' : ''}><i></i></button>`).join('')}</div>`;
+    if(cab.__h !== hc){ cab.innerHTML = hc; cab.__h = hc; }
+    let f = m.querySelector('.tt-fig'); if(f && f.__id !== e.id){ f.remove(); f = null; }
+    if(!f){ let fig = ''; try{ fig = mt3617.painel(e.nome, e.id); }catch(x){} f = document.createElement('div'); f.className = 'tt-fig' + (fig ? '' : ' sem'); f.__id = e.id;
+      f.innerHTML = `${fig}<div class="tt-nl"><div class="tt-nome"><h2>${esc(e.nome)}</h2><small>${[esc(e.alvo), descanso(e.id)].filter(Boolean).join(' · ')}</small></div><div class="tt-ac"><button type="button" onclick="mtTT.como()">Técnica</button><button type="button" onclick="mtTT.troca()">Trocar</button></div></div>`; cab.after(f); }
+    m.querySelectorAll(':scope>.mt3510-dica').forEach(d => { if(d.__tt) return; d.__tt = 1; d.addEventListener('click', () => d.classList.toggle('tt-ab')); });
+    const pe = m.querySelector('.jan-pe'), d = $i('rt-dock');
+    if(pe){
+      if(d.parentNode !== pe) pe.prepend(d);
+      const nv = pe.querySelector('[onclick="addSet()"]'); if(nv) pe.before(nv);   // "Nova série" fica junto das séries
+      let r = pe.querySelector('.tt-pe'); if(!r){ r = document.createElement('div'); r.className = 'tt-pe'; pe.appendChild(r); }
+      const total = (c.entry.sets || []).length, ok = confirmadas(), tudo = total > 0 && ok >= total, faltam = T.L.filter((x, k) => k !== T.i && !feito(x)).length, ult = T.i === n - 1;
+      let hp = `<button type="button" class="tt-ant" onclick="mtTT.vai(${T.i - 1})" ${T.i ? '' : 'disabled'} aria-label="Exercício anterior">${svg(SETA)}</button>`;
+      if(!faltam) hp += `<button type="button" class="tt-px${tudo ? ' pronto' : ''}" onclick="mtTT.fim()">Concluir treino</button>`;
+      else if(ult) hp += `<button type="button" class="tt-px sec" onclick="mtTT.fim()">Concluir</button><button type="button" class="tt-px${tudo ? ' pronto' : ''}" onclick="mtTT.falta()">${faltam === 1 ? 'Falta 1 exercício' : `Faltam ${faltam} exercícios`}</button>`;
+      else hp += `<button type="button" class="tt-px${tudo ? ' pronto' : ''}" onclick="mtTT.prox()">${ok ? 'Próximo exercício' : 'Pular por agora'}</button>`;
+      if(r.__h !== hp){ r.innerHTML = hp; r.__h = hp; }
+    }
+  }
+  function descanso(id){ try{ return 'descanso\u00a0' + fmtTempo(descansoDoExercicio(id)); }catch(e){ return ''; } }
+  const veste2 = () => { if(!T || T.fora) return; try{ veste(); }catch(e){ console.log('tela de treino:', e); } };
+  mtGancho('renderSetLogModal', { depois(){ if(!T) return; veste2(); [0, 50, 120].forEach(ms => setTimeout(veste2, ms)); } });
+  // fechou por outro caminho (✕ de outra janela, Voltar do celular): volta para o exercício ou sai da tela de treino
+  mtGancho('closeModal', { depois(){ if(!T || indo) return; const t = T; setTimeout(() => { if(T !== t || indo || aberta()) return; if(T.fora) mtTT.volta(); else { solta(); const s = document.querySelector('.screen.active'); if(s && s.id === 'scr-sessions') renderSessions(); } }, 60); } });
+  setInterval(() => { if(!T || document.hidden) return; const e = document.querySelector('.tt .tt-tempo'); if(e){ const v = tempo(); if(e.textContent !== v) e.textContent = v; } }, 1000);
+  // o descanso diz o que vem depois
+  if(typeof _rtProx === 'function'){ const px0 = _rtProx; window._rtProx = function(){
+    try{ const c = atual(); if(c && c.entry.sets.length && confirmadas() >= c.entry.sets.length){ const p = T.L.find((e, k) => k > T.i && !feito(e)) || T.L.find((e, k) => k !== T.i && !feito(e)); return p ? `Depois: ${esc(p.nome)}` : 'Última série feita'; }
+      if(c) return `Próxima: série ${confirmadas() + 1} de ${Math.max(c.entry.sets.length, 1)}`; }catch(e){}
+    return px0.apply(this, arguments); }; }
+
+  // ---------- entrada: dentro da barra de tempo do treino ----------
+  if(typeof _mtTreinoBarra === 'function'){ const b0 = _mtTreinoBarra; window._mtTreinoBarra = function(w){
+    const h = b0.apply(this, arguments);
+    try{ const wk = String(_twk(w)).replace(/['\\]/g, ''), E = (w && w.exercises) || [], n = E.filter(e => salvas(e.id) > 0).length, s = mtSessao(); if(!E.length) return h;
+      const t = n >= E.length ? 'Rever o treino' : n || s ? 'Continuar treino' : 'Começar treino', sub = n >= E.length ? '' : n ? ` · ${n} de ${E.length}` : '';
+      return h.replace(/<\/div>\s*$/, `<button type="button" class="tt-ir" onclick="mtTreinoTela('${wk}')">${t}${sub}</button></div>`).replace('class="trc"', `class="trc${s ? '' : ' tt-novo'}"`);
+    }catch(e){ return h; } }; }
+
+  // Voltar do celular com o teclado de números aberto: fecha só o teclado (antes fechava o registro inteiro)
+  const fecha0 = window.closeModal;
+  window.closeModal = function(){
+    const e = window.event; if(!(e && e.type === 'popstate' && document.documentElement.classList.contains('nr-aberta') && aberta())) return fecha0.apply(this, arguments);
+    nrFechar(); $i('modal-back').classList.add('on');   // a janela continua aberta e volta a registrar o Voltar
+  };
+
+  const st = document.createElement('style'); st.id = 'rc3702a'; st.textContent = `
+.trc .tt-ir{grid-column:1/-1;order:9;min-height:54px;border:0;border-radius:16px;background:var(--cheio,var(--primary));color:var(--on-primary,#111);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.trc.tt-novo .trc-t+.trc-b{display:none}.trc.tt-novo .trc-t{grid-column:span 4!important}.trc.tt-novo .trc-org{grid-column:span 2!important}
+#modal-back:has(>#modal-inner.tt){padding:0!important;align-items:stretch!important}body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
+html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-height:none!important;min-height:0;border-radius:0!important;border:0!important;animation:none!important;display:flex;flex-direction:column;padding-top:0;padding-bottom:0;box-sizing:border-box}
+.tt>*{flex:none}.tt>.jan-topo,.tt>h3,.tt #sl-copia,.tt .sl-auto,.tt .jan-pe>.row,.tt>.mt62-so,.tt>p:has(.sl-prog),.tt .exm-t,.tt .exi figcaption{display:none!important}
+.tt-cab{position:sticky;top:0;z-index:7;margin:0 -20px 10px!important;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--t-modal,var(--bg-2))}
+.tt-l1{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:6px;font-size:15px;color:var(--text-dim)}.tt-l1 b{color:var(--text-strong)}.tt-l1>span:nth-child(2){text-align:center;padding-left:20px}
+.tt-b,.tt-ant{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--text);display:grid;place-items:center;padding:0;cursor:pointer}.tt-b svg,.tt-ant svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tt-tempo{min-width:64px;text-align:right;font-size:17px;font-weight:800;color:var(--text-strong);font-variant-numeric:tabular-nums}
+.tt-passos{display:flex;gap:5px}.tt-passos button{flex:1;min-width:0;height:26px;padding:0;border:0;background:none;cursor:pointer;display:grid;align-items:center}.tt-passos i{display:block;height:5px;border-radius:9px;background:var(--border-strong);opacity:.6}.tt-passos .ok i{background:var(--primary);opacity:1}.tt-passos .on i{height:8px;opacity:1;box-shadow:0 0 0 2px var(--t-modal,var(--bg-2)),0 0 0 3.5px var(--primary)}
+.tt-fig{margin-bottom:12px}.tt-fig .exi{margin:0 0 12px;border-radius:18px;overflow:hidden}.tt-fig .exm-q{max-height:min(21vh,190px)}.tt-fig .exi:not(.exm){background:#d8f0fb}.tt-fig .exi:not(.exm) .exi-par,.tt-fig .exi:not(.exm) .exi-par>div{height:min(21vh,190px)!important;aspect-ratio:auto!important;min-height:0}.tt-fig .exi:not(.exm) img{height:100%!important;width:100%!important;aspect-ratio:auto!important;object-fit:contain}
+.tt-nome h2{margin:0;font-size:20px;line-height:1.2;color:var(--text-strong)}.tt-nome small{display:block;margin-top:3px;font-size:14px;color:var(--text-dim)}
+.tt-nl{display:flex;align-items:center;gap:10px}.tt-nome{flex:1;min-width:0}.tt-ac{display:flex;gap:6px;flex:none}.tt-ac button{min-height:44px;padding:0 13px;border-radius:14px;border:1px solid var(--border-strong);background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.tt>.jan-pe{margin-top:auto;position:sticky;bottom:0;flex-direction:column!important;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px))!important}.tt>.jan-pe>*{width:100%!important;flex:none!important}
+.tt-pe{display:flex;gap:10px;align-items:center}.tt-ant{flex:none;width:54px;height:54px;border-radius:16px;background:var(--surface-2)}.tt-ant:disabled{opacity:.35}
+.tt-px{flex:1;min-height:54px;padding:0 10px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface-2);color:var(--text-strong);font:inherit;font-size:16.5px;font-weight:800;cursor:pointer}.tt-px.pronto{background:var(--cheio,var(--primary));border-color:transparent;color:var(--on-primary,#111)}.tt-px.sec{flex:.7}
+.tt .rc29-prox .set-ok[aria-pressed=false]{background:none!important;border:2px solid var(--primary)!important;color:var(--primary)!important}
+.tt #rt-dock>.rt2{width:100%!important;max-width:none!important;box-sizing:border-box}
+.tt #rt-dock{position:static!important;margin:0!important;padding:0!important}
+.tt>.mt3510-dica{padding:10px 12px!important;margin-bottom:8px!important;cursor:pointer}.tt>.mt3510-dica:not(.tt-ab) .card-sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.tt>[onclick="addSet()"]{min-height:44px;margin:8px 0 12px!important}
+@media(max-width:350px){.tt-nl{flex-wrap:wrap}.tt-nome{flex:1 0 100%}}
+@media(max-height:640px){.tt-fig .exi{display:none}}`;
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// 2027.4 — LISTA CURTA DO TREINO (01/01/2027)
+//  • Em Treinos, cada exercício ocupa uma linha: desenho, nome, séries e o que já foi feito. Tocar só mostra
+//    (desenho, técnica, vídeo) e oferece "Trocar": o tempo não conta. Registrar é pelo Começar ou Continuar treino.
+//  • Os cartões antigos continuam montados, sem aparecer: é deles que saem ordem, trocas e extras. Ação que só existia no cartão
+//    (ex.: tirar um exercício extra) vira um botão na linha.
+//  • Registrar por qualquer caminho (Início, aviso do descanso, assistente) abre a tela de treino.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof mtGancho !== 'function' || typeof window.mtTreinoTela !== 'function') return;
+  const $i = id => document.getElementById(id), esc = t => mtEsc(String(t == null ? '' : t)), R = document.documentElement;
+  const OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></svg>', VAI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
+  const CONHECIDAS = /openSetLog\(|playExercise\(|openSwapExercise\(|openExProgress\(|mtFavAlternar\(|openExerciseSheet\(|mt358Execucao\(|mt354VideoExecucao/;
+  const h0 = () => new Date().setHours(0, 0, 0, 0), series = id => ((state.progress || {})[id] || []).filter(x => x && x.date >= h0()).reduce((n, x) => n + (x.sets || []).length, 0);
+  const idDe = c => c.dataset.ex || ((/openSetLog\(\s*'((?:[^'\\]|\\.)*)'/.exec((c.querySelector('[onclick*="openSetLog("]') || { getAttribute(){ return ''; } }).getAttribute('onclick')) || [])[1] || '').replace(/\\(.)/g, '$1');
+  const liberado = () => !!$i('trc') && !$i('mt39-dia');
+  const wkAtual = () => { try{ return String(_twk(currentSelectedWorkout(state.modules.lift))); }catch(e){ return ''; } };
+
+  function monta(){
+    const s = $i('session-detail-slot'), v = $i('tl-lista'); if(!s) return;
+    const C = state.active === 'lift' ? [...s.querySelectorAll('.block .ex')].filter(idDe) : [];
+    if(!C.length){ if(v) v.remove(); return; }
+    const abre = liberado(); let feitos = 0; const J = [];
+    C.forEach((c, k) => {
+      const id = idDe(c), nome = nomeDoEx(id) || id, al = c.querySelector('.ex-desc b'), n = series(id), pl = seriesPlanejadas(id) || 0, im = c.querySelector('.exi-mini img'), js = esc(mtJsStr(id)), ok = n > 0; if(ok) feitos++;
+      const ex = [...c.querySelectorAll('button[onclick],a[onclick]')].filter(b => !CONHECIDAS.test(b.getAttribute('onclick')) && b.textContent.trim());
+      const st = ok ? (pl && n < pl ? `${n} de ${pl} séries` : n === 1 ? '1 série' : `${n} séries`) : '';
+      J.push(`<li class="${ok ? 'ok' : ''}"><button type="button" class="tl-v" onclick="mtTL('${js}')" aria-label="${esc(nome)}${ok ? ', registrado: ' + st : ''}"><span class="tl-im">${im ? `<img src="${esc(im.getAttribute('src'))}" alt="" width="52" height="52" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<i>${ok ? OK : k + 1}</i></span><span class="tl-t"><b>${esc(nome)}</b><small>${[al ? esc(al.textContent.trim()) : '', st && `<em>${st}</em>`].filter(Boolean).join(' · ')}</small></span><span class="tl-s">${VAI}</span></button>${ex.map(b => `<button type="button" class="tl-a" onclick="${esc(b.getAttribute('onclick'))}">${esc(b.textContent.trim())}</button>`).join('')}</li>`);
+    });
+    const h = `<div class="tl-c"><h3>Exercícios</h3><span>${abre || feitos ? `${feitos} de ${C.length} ${feitos === 1 ? 'feito' : 'feitos'}` : C.length}</span></div><ol>${J.join('')}</ol>`;
+    let e = v; const and = s.querySelector(':scope>.tr-anda'), antes = and || s.querySelector(':scope>#mg-card') || s.querySelector(':scope>.block');
+    if(!e){ e = document.createElement('section'); e.id = 'tl-lista'; e.className = 'card'; }
+    if(antes && e.nextElementSibling !== antes) antes.before(e); else if(!antes && !e.parentNode) s.appendChild(e);
+    if(e.__h !== h){ e.innerHTML = h; e.__h = h; }
+    s.querySelectorAll(':scope>.block').forEach(b => b.classList.toggle('tl-some', !!b.querySelector('.ex')));
+    const sv = [...s.querySelectorAll('button[onclick*="finishLiftWorkout("]')]; sv.forEach(b => b.classList.toggle('tl-some', !feitos || /registre ao menos/i.test(b.textContent)));
+  }
+  const tenta = () => { try{ monta(); R.classList.add('tl-on'); }catch(e){ R.classList.remove('tl-on'); const v = $i('tl-lista'); if(v) v.remove(); console.log('lista curta:', e); } };
+  const logo = () => { tenta(); olha(); [0, 90].forEach(ms => setTimeout(tenta, ms)); };
+  ['renderSessions', 'selectSession', 'mtTrocaAplicar'].forEach(f => { if(typeof window[f] === 'function') mtGancho(f, { depois:logo }); });
+  mtGancho('goTab', { depois(t){ if(t === 'sessions') logo(); } });
+
+  // a página troca partes dela depois (dia liberado, treino pulado, extra): a lista acompanha
+  let ag = 0, olho = null;
+  const olha = () => { const s = $i('session-detail-slot'); if(!s || olho === s) return; olho = s; new MutationObserver(() => { if(ag) return; ag = setTimeout(() => { ag = 0; tenta(); }, 60); }).observe(s, { childList:true }); };
+  window.mtTL = function(id){
+    (window.openExerciseSheet || playExercise)(nomeDoEx(id) || id, id);
+    const poe = () => { const m = $i('modal-inner'), b = $i('modal-back'); if(!m || !b || !b.classList.contains('on') || $i('tl-trocar') || series(id)) return;   // já tem série hoje: trocar apagaria o sentido do registro
+      const f = [...m.querySelectorAll('button')].filter(x => /^\s*Fechar\s*$/.test(x.textContent)).pop(); if(!f) return;
+      const t = document.createElement('button'); t.type = 'button'; t.id = 'tl-trocar'; t.className = 'btn btn-ghost btn-block'; t.textContent = 'Trocar exercício'; t.onclick = () => openSwapExercise(id); f.before(t); };
+    poe(); setTimeout(poe, 120);
+  };
+
+  // um caminho só para registrar
+  const reg0 = window.openSetLog;
+  window.openSetLog = function(id){
+    if(!mtTT.aberto() && state.active === 'lift'){ try{ const s = $i('scr-sessions'); if(s && !s.classList.contains('active')) goTab('sessions'); if(liberado() && [...document.querySelectorAll('#session-detail-slot .block .ex')].some(c => idDe(c) === id)) return mtTreinoTela(wkAtual(), id); }catch(e){ console.log('registrar:', e); } }
+    else mtTT.segue(id);   // par combinado: "Ir para…" muda de exercício dentro da própria tela
+    return reg0.apply(this, arguments);
+  };
+
+  // "Começar/Continuar treino" do Início já entra na tela de treino
+  const hoje0 = window.mtHojeComeca;
+  if(typeof hoje0 === 'function') window.mtHojeComeca = function(m){ const r = hoje0.apply(this, arguments); if(m === 'lift') setTimeout(() => { const s = $i('scr-sessions'), b = $i('modal-back'); if(s && s.classList.contains('active') && !(b && b.classList.contains('on')) && !mtTT.aberto() && liberado() && $i('tl-lista')) mtTreinoTela(wkAtual()); }, 160); return r; };
+
+  const st = document.createElement('style'); st.id = 'rc3702b'; st.textContent = `
+.tl-on #session-detail-slot>.tl-some,.tl-on #session-detail-slot .tl-some[onclick],.tl-on #session-detail-slot>#tl-lista~.tr-anda{display:none!important}
+#tl-lista{padding:14px 14px 6px;margin:14px 0 12px}.tl-c{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}.tl-c h3{margin:0;font-size:17px;color:var(--text-strong)}.tl-c span{font-size:13.5px;color:var(--text-dim)}
+#tl-lista ol{list-style:none;margin:0;padding:0}#tl-lista li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border)}#tl-lista li:first-child{border-top:0}
+.tl-v{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:70px;padding:8px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.tl-im{position:relative;flex:none;width:52px;height:52px;border-radius:12px;background:var(--surface-2)}.tl-im img{display:block;width:52px;height:52px;border-radius:12px;object-fit:cover}.tl-im i{position:absolute;left:-5px;top:-5px;min-width:22px;height:22px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:var(--bg-2);color:var(--text-strong);border:1.5px solid var(--border-strong)}
+.tl-im:not(:has(img)) i{left:15px;top:15px}#tl-lista .ok .tl-im i{background:var(--primary);border-color:var(--primary)}.tl-im i svg{width:14px;height:14px;fill:none;stroke:#17130a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}html.tema-claro .tl-im i svg{stroke:#fff}
+.tl-t{flex:1;min-width:0}.tl-t b,.tl-t small{display:block}.tl-t b{font-size:16px;line-height:1.25;color:var(--text-strong)}.tl-t small{margin-top:2px;font-size:13.5px;color:var(--text-dim)}.tl-t em{font-style:normal;color:var(--primary-2,var(--primary));font-weight:700}
+.tl-s svg{display:block;width:20px;height:20px;fill:none;stroke:var(--text-dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#tl-trocar{margin-bottom:8px!important}body:has(#rest-timer-banner.min) .mt311-sem{padding-bottom:64px}
+.mt311-sem-mais{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.mt311-sem-mais .btn{min-height:46px;font-size:14px;padding:6px 8px}
+.tl-a{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}`;
+  document.head.appendChild(st);
 })();

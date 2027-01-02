@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.4.0-dev.2 — app-plus.js
+// MetaTreino 2027.4.0-dev.3 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.4.0-dev.2' };
+const MTP = { versao: '2027.4.0-dev.3' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -27835,7 +27835,7 @@ const _tsMin = ms => { const m = Math.round(ms/60000); return m >= 60 ? `${Math.
 function _mtTreinoBarra(w){
   const wk = _twk(w), s = mtSessao();
   let tempo;
-  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa ao registrar o primeiro exercício</small></span></span>
+  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa em “Começar treino”</small></span></span>
       <button type="button" class="trc-b" onclick="mtSessaoComecar('${wk}')">Começar agora</button>`;
   else if(s.pausadoDesde) tempo = `<span class="trc-t trc-pausa"><span class="trc-ico">⏸</span><span><b id="trc-v">${_tsFmt(mtSessaoTempos(s).efetivo)}</b><small>pausado</small></span></span>
       <button type="button" class="trc-b trc-prim" onclick="mtSessaoContinuar()">Continuar</button>`;
@@ -44449,7 +44449,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     window.mt354SessaoReiniciar = function(btn){
       if(!MT356.sessaoTransicao(estadoSessao(), 'reiniciar').permitido){
         if(typeof toast === 'function')
-          toast('Não há tempo de sessão para reiniciar. Use “Começar agora” se quiser contar.');
+          toast('Não há tempo de sessão para reiniciar. Toque em “Começar treino” para contar.');
         return;
       }
       const r = _rein.apply(this, arguments);
@@ -44491,7 +44491,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     if(est === 'encerrado'){
       const small = trc.querySelector('.trc-t small');
       if(small && !/encerrada/.test(small.textContent))
-        small.textContent = 'sessão encerrada · toque em Começar agora para contar de novo';
+        small.textContent = 'sessão encerrada · toque em Começar treino para contar de novo';
     }
     if(!MT356.sessaoNotifica(est)) fechaNotifSessao();
     // um único estado fonte: tempo, botão e selo contam a mesma história
@@ -50219,18 +50219,11 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     if(typeof window.mt357dPlanoBTela === 'function')
       lista.push({ rotulo:'Plano B de hoje', sub:'Academia fechada, viagem ou imprevisto',
         onclick:'mt357dPlanoBTela()' });
-    lista.push(
-      { rotulo:'Por que esta leitura?', sub:'Motivos da prontidão, sem ocupar a Home',
-        onclick:'mt353Porque()' },
-      { rotulo:'Carga da semana', sub:'Análise dos registros da semana',
-        onclick:'mt353CargaSemana()' },
-      { rotulo:'Resumo da semana', sub:'Fechamento, programação e progressão',
-        onclick:'mt353ResumoSemana()' }
-    );
+    // 2027.4: "Por que esta leitura?" e "Carga da semana" foram para o Resumo; em Treinos, Resumo e Biblioteca já têm botão ao lado
+    if(origem !== 'treinos') lista.push({ rotulo:'Resumo da semana', sub:'Fechamento, carga, prontidão e progressão',
+        onclick:'mt353ResumoSemana()' });
     if(origem === 'treinos'){
       lista.push(
-        { rotulo:'Biblioteca de exercícios', sub:'Ficha e vídeo de todos os exercícios',
-          onclick:"closeModal();goTab('library')" },
         { rotulo:'Meu plano', sub:'Dias, objetivo e ajustes do plano',
           onclick:"closeModal();goTab('plan')" }
       );
@@ -56192,13 +56185,16 @@ if(typeof window !== 'undefined'){
       <div class="mt311-sem-rec"><small>Para a próxima semana</small><b>${esc(S.recomendacao)}</b></div>
       ${ia ? `<button type="button" class="btn btn-primary btn-block" onclick="mt3611AnalisarSemana()">Analisar com a IA</button><small class="mt311-sem-nota">A pergunta só é enviada quando você toca. Precisa de internet.</small>` : ''}
       ${antigo ? `<details class="mt311-sem-ant"><summary>Fechamento e progressão</summary><div>${antigo}</div></details>` : ''}
+      <div class="mt311-sem-mais"><button type="button" class="btn btn-ghost" onclick="mt353CargaSemana()">Carga da semana</button><button type="button" class="btn btn-ghost" onclick="mt353Porque()">Prontidão de hoje</button></div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button></div>`;
   }
   window.mt3611ResumoSemana = function(){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
     const I = window.mtIntel && window.mtIntel(true);
     if(!I){ mi.innerHTML = '<div class="mt311-sem"><h3>Sua semana</h3><p>Não foi possível montar o resumo agora.</p><button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>'; mb.classList.add('on'); return; }
-    mi.innerHTML = html(I); mi.dataset.tela = 'mt311-semana'; mb.classList.add('on');
+    // nome do exercício no lugar do código ("supino-reto-com-barra")
+    const nomes = t => String(t).replace(/(^|[\s>])([a-z0-9]+(?:-[a-z0-9]+)+)(?=[\s,.:;<]|$)/g, (m, e, id) => { try{ const n = nomeDoEx(id); return n && n !== id ? e + esc(n) : m; }catch(x){ return m; } });
+    mi.innerHTML = html(I).split(/(<[^>]*>)/).map((x, i) => i % 2 ? x : nomes(x)).join(''); mi.dataset.tela = 'mt311-semana'; mb.classList.add('on');
     try{ state.resumoSemVisto = semanaChave(); if(typeof saveData === 'function') saveData(); }catch(e){}
   };
   window.mt353ResumoSemana = window.mt3611ResumoSemana;   // o atalho "Resumo da semana" passa a abrir o novo resumo
@@ -67154,7 +67150,7 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
     let i = id ? L.findIndex(e => e.id === id) : -1;
     if(i < 0){ const u = ultimo(wk), k = L.findIndex(e => e.id === u); i = k >= 0 && salvas(u) < (seriesPlanejadas(u) || 1) ? k : L.findIndex((e, j) => j > k && !feito(e)); if(i < 0) i = L.findIndex(e => !feito(e)); }   // de onde parou
     if(i < 0) i = 0;
-    T = { wk, L, i }; try{ if(!mtSessao()) mtSessaoIniciar(wk, Date.now(), 'manual'); else if(mtSessao().pausadoDesde) mtSessaoContinuar(true); }catch(e){}
+    T = { wk, L, i }; try{ if(!mtSessao()){ mtSessaoIniciar(wk, Date.now(), 'manual'); } else if(mtSessao().pausadoDesde) mtSessaoContinuar(true); }catch(e){}
     abre();
   };
   const CH = 'mt_tt_ultimo';   // só neste aparelho: em que exercício a pessoa estava hoje
@@ -67164,7 +67160,9 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
   // voltou a um exercício pela metade: as séries que faltam do plano reaparecem, sem confirmar (só a confirmada é salva)
   function completa(){ try{ const c = atual(), S = c && c.entry.sets, n = c ? Math.min(6, seriesPlanejadas(c.exId) || 0) : 0; if(!S || !S.length || S.length >= n || !confirmadas()) return; const u = S[S.length - 1];
     while(S.length < n){ S.push({ peso:+u.peso || 0, reps:u.reps, __pre:true }); c.feitas.push(false); } renderSetLogModal(); }catch(e){ console.log('séries que faltam:', e); } }
-  function solta(){ T = null; document.body.classList.remove('tt-on'); const m = mi(); if(m) m.classList.remove('tt'); }
+  // saiu sem nenhuma série hoje: o tempo volta a zero sozinho
+  function zera(){ try{ const s = mtSessao(); if(!s || Object.values(state.progress || {}).some(L => (L || []).some(x => x && x.date >= h0() && (x.sets || []).length))) return; state.liftSessao = null; saveData(); _tsAtualiza(); }catch(e){ console.log('tempo sem séries:', e); } }
+  function solta(){ if(T) setTimeout(() => { if(!T) zera(); }, 160); T = null; document.body.classList.remove('tt-on'); const m = mi(); if(m) m.classList.remove('tt'); }
   // guarda as séries confirmadas do exercício aberto e fecha o registro dele
   function guarda(){ calado = Date.now() + 900; const c = atual(); if(!c) return; closeSetLog(confirmadas() > 0); }
   let indo = false;
@@ -67265,8 +67263,8 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
 })();
 // =====================================================================
 // 2027.4 — LISTA CURTA DO TREINO (01/01/2027)
-//  • Em Treinos, cada exercício ocupa uma linha: desenho, nome, séries e o que já foi feito. Tocar abre a tela de treino nele.
-//  • Em dia que ainda não abriu, tocar mostra a técnica e a linha traz "Trocar".
+//  • Em Treinos, cada exercício ocupa uma linha: desenho, nome, séries e o que já foi feito. Tocar só mostra
+//    (desenho, técnica, vídeo) e oferece "Trocar": o tempo não conta. Registrar é pelo Começar ou Continuar treino.
 //  • Os cartões antigos continuam montados, sem aparecer: é deles que saem ordem, trocas e extras. Ação que só existia no cartão
 //    (ex.: tirar um exercício extra) vira um botão na linha.
 //  • Registrar por qualquer caminho (Início, aviso do descanso, assistente) abre a tela de treino.
@@ -67290,7 +67288,7 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
       const id = idDe(c), nome = nomeDoEx(id) || id, al = c.querySelector('.ex-desc b'), n = series(id), pl = seriesPlanejadas(id) || 0, im = c.querySelector('.exi-mini img'), js = esc(mtJsStr(id)), ok = n > 0; if(ok) feitos++;
       const ex = [...c.querySelectorAll('button[onclick],a[onclick]')].filter(b => !CONHECIDAS.test(b.getAttribute('onclick')) && b.textContent.trim());
       const st = ok ? (pl && n < pl ? `${n} de ${pl} séries` : n === 1 ? '1 série' : `${n} séries`) : '';
-      J.push(`<li class="${ok ? 'ok' : ''}"><button type="button" class="tl-v" onclick="mtTL('${js}')" aria-label="${esc(nome)}${ok ? ', registrado: ' + st : ''}"><span class="tl-im">${im ? `<img src="${esc(im.getAttribute('src'))}" alt="" width="52" height="52" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<i>${ok ? OK : k + 1}</i></span><span class="tl-t"><b>${esc(nome)}</b><small>${[al ? esc(al.textContent.trim()) : '', st && `<em>${st}</em>`].filter(Boolean).join(' · ')}</small></span>${abre ? `<span class="tl-s">${VAI}</span>` : ''}</button>${abre ? '' : `<button type="button" class="tl-a" onclick="openSwapExercise('${js}')" aria-label="Trocar ${esc(nome)}">Trocar</button>`}${ex.map(b => `<button type="button" class="tl-a" onclick="${esc(b.getAttribute('onclick'))}">${esc(b.textContent.trim())}</button>`).join('')}</li>`);
+      J.push(`<li class="${ok ? 'ok' : ''}"><button type="button" class="tl-v" onclick="mtTL('${js}')" aria-label="${esc(nome)}${ok ? ', registrado: ' + st : ''}"><span class="tl-im">${im ? `<img src="${esc(im.getAttribute('src'))}" alt="" width="52" height="52" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<i>${ok ? OK : k + 1}</i></span><span class="tl-t"><b>${esc(nome)}</b><small>${[al ? esc(al.textContent.trim()) : '', st && `<em>${st}</em>`].filter(Boolean).join(' · ')}</small></span><span class="tl-s">${VAI}</span></button>${ex.map(b => `<button type="button" class="tl-a" onclick="${esc(b.getAttribute('onclick'))}">${esc(b.textContent.trim())}</button>`).join('')}</li>`);
     });
     const h = `<div class="tl-c"><h3>Exercícios</h3><span>${abre || feitos ? `${feitos} de ${C.length} ${feitos === 1 ? 'feito' : 'feitos'}` : C.length}</span></div><ol>${J.join('')}</ol>`;
     let e = v; const and = s.querySelector(':scope>.tr-anda'), antes = and || s.querySelector(':scope>#mg-card') || s.querySelector(':scope>.block');
@@ -67308,7 +67306,13 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
   // a página troca partes dela depois (dia liberado, treino pulado, extra): a lista acompanha
   let ag = 0, olho = null;
   const olha = () => { const s = $i('session-detail-slot'); if(!s || olho === s) return; olho = s; new MutationObserver(() => { if(ag) return; ag = setTimeout(() => { ag = 0; tenta(); }, 60); }).observe(s, { childList:true }); };
-  window.mtTL = function(id){ if(liberado()) return mtTreinoTela(wkAtual(), id); (window.openExerciseSheet || playExercise)(nomeDoEx(id) || id, id); };
+  window.mtTL = function(id){
+    (window.openExerciseSheet || playExercise)(nomeDoEx(id) || id, id);
+    const poe = () => { const m = $i('modal-inner'), b = $i('modal-back'); if(!m || !b || !b.classList.contains('on') || $i('tl-trocar') || series(id)) return;   // já tem série hoje: trocar apagaria o sentido do registro
+      const f = [...m.querySelectorAll('button')].filter(x => /^\s*Fechar\s*$/.test(x.textContent)).pop(); if(!f) return;
+      const t = document.createElement('button'); t.type = 'button'; t.id = 'tl-trocar'; t.className = 'btn btn-ghost btn-block'; t.textContent = 'Trocar exercício'; t.onclick = () => openSwapExercise(id); f.before(t); };
+    poe(); setTimeout(poe, 120);
+  };
 
   // um caminho só para registrar
   const reg0 = window.openSetLog;
@@ -67331,6 +67335,8 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
 .tl-im:not(:has(img)) i{left:15px;top:15px}#tl-lista .ok .tl-im i{background:var(--primary);border-color:var(--primary)}.tl-im i svg{width:14px;height:14px;fill:none;stroke:#17130a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}html.tema-claro .tl-im i svg{stroke:#fff}
 .tl-t{flex:1;min-width:0}.tl-t b,.tl-t small{display:block}.tl-t b{font-size:16px;line-height:1.25;color:var(--text-strong)}.tl-t small{margin-top:2px;font-size:13.5px;color:var(--text-dim)}.tl-t em{font-style:normal;color:var(--primary-2,var(--primary));font-weight:700}
 .tl-s svg{display:block;width:20px;height:20px;fill:none;stroke:var(--text-dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#tl-trocar{margin-bottom:8px!important}body:has(#rest-timer-banner.min) .mt311-sem{padding-bottom:64px}
+.mt311-sem-mais{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.mt311-sem-mais .btn{min-height:46px;font-size:14px;padding:6px 8px}
 .tl-a{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}`;
   document.head.appendChild(st);
 })();

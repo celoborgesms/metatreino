@@ -91,7 +91,7 @@ const _tsMin = ms => { const m = Math.round(ms/60000); return m >= 60 ? `${Math.
 function _mtTreinoBarra(w){
   const wk = _twk(w), s = mtSessao();
   let tempo;
-  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa ao registrar o primeiro exercício</small></span></span>
+  if(!s) tempo = `<span class="trc-t"><span class="trc-ico">⏱</span><span><b>Tempo de treino</b><small>começa em “Começar treino”</small></span></span>
       <button type="button" class="trc-b" onclick="mtSessaoComecar('${wk}')">Começar agora</button>`;
   else if(s.pausadoDesde) tempo = `<span class="trc-t trc-pausa"><span class="trc-ico">⏸</span><span><b id="trc-v">${_tsFmt(mtSessaoTempos(s).efetivo)}</b><small>pausado</small></span></span>
       <button type="button" class="trc-b trc-prim" onclick="mtSessaoContinuar()">Continuar</button>`;

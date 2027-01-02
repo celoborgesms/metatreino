@@ -261,7 +261,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     window.mt354SessaoReiniciar = function(btn){
       if(!MT356.sessaoTransicao(estadoSessao(), 'reiniciar').permitido){
         if(typeof toast === 'function')
-          toast('Não há tempo de sessão para reiniciar. Use “Começar agora” se quiser contar.');
+          toast('Não há tempo de sessão para reiniciar. Toque em “Começar treino” para contar.');
         return;
       }
       const r = _rein.apply(this, arguments);
@@ -303,7 +303,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT356;
     if(est === 'encerrado'){
       const small = trc.querySelector('.trc-t small');
       if(small && !/encerrada/.test(small.textContent))
-        small.textContent = 'sessão encerrada · toque em Começar agora para contar de novo';
+        small.textContent = 'sessão encerrada · toque em Começar treino para contar de novo';
     }
     if(!MT356.sessaoNotifica(est)) fechaNotifSessao();
     // um único estado fonte: tempo, botão e selo contam a mesma história

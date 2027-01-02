@@ -48,13 +48,16 @@
       <div class="mt311-sem-rec"><small>Para a próxima semana</small><b>${esc(S.recomendacao)}</b></div>
       ${ia ? `<button type="button" class="btn btn-primary btn-block" onclick="mt3611AnalisarSemana()">Analisar com a IA</button><small class="mt311-sem-nota">A pergunta só é enviada quando você toca. Precisa de internet.</small>` : ''}
       ${antigo ? `<details class="mt311-sem-ant"><summary>Fechamento e progressão</summary><div>${antigo}</div></details>` : ''}
+      <div class="mt311-sem-mais"><button type="button" class="btn btn-ghost" onclick="mt353CargaSemana()">Carga da semana</button><button type="button" class="btn btn-ghost" onclick="mt353Porque()">Prontidão de hoje</button></div>
       <button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" onclick="closeModal()">Fechar</button></div>`;
   }
   window.mt3611ResumoSemana = function(){
     const mi = $id('modal-inner'), mb = $id('modal-back'); if(!mi || !mb) return;
     const I = window.mtIntel && window.mtIntel(true);
     if(!I){ mi.innerHTML = '<div class="mt311-sem"><h3>Sua semana</h3><p>Não foi possível montar o resumo agora.</p><button type="button" class="btn btn-ghost btn-block" onclick="closeModal()">Fechar</button></div>'; mb.classList.add('on'); return; }
-    mi.innerHTML = html(I); mi.dataset.tela = 'mt311-semana'; mb.classList.add('on');
+    // nome do exercício no lugar do código ("supino-reto-com-barra")
+    const nomes = t => String(t).replace(/(^|[\s>])([a-z0-9]+(?:-[a-z0-9]+)+)(?=[\s,.:;<]|$)/g, (m, e, id) => { try{ const n = nomeDoEx(id); return n && n !== id ? e + esc(n) : m; }catch(x){ return m; } });
+    mi.innerHTML = html(I).split(/(<[^>]*>)/).map((x, i) => i % 2 ? x : nomes(x)).join(''); mi.dataset.tela = 'mt311-semana'; mb.classList.add('on');
     try{ state.resumoSemVisto = semanaChave(); if(typeof saveData === 'function') saveData(); }catch(e){}
   };
   window.mt353ResumoSemana = window.mt3611ResumoSemana;   // o atalho "Resumo da semana" passa a abrir o novo resumo

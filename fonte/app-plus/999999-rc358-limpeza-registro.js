@@ -135,18 +135,11 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT358;
     if(typeof window.mt357dPlanoBTela === 'function')
       lista.push({ rotulo:'Plano B de hoje', sub:'Academia fechada, viagem ou imprevisto',
         onclick:'mt357dPlanoBTela()' });
-    lista.push(
-      { rotulo:'Por que esta leitura?', sub:'Motivos da prontidão, sem ocupar a Home',
-        onclick:'mt353Porque()' },
-      { rotulo:'Carga da semana', sub:'Análise dos registros da semana',
-        onclick:'mt353CargaSemana()' },
-      { rotulo:'Resumo da semana', sub:'Fechamento, programação e progressão',
-        onclick:'mt353ResumoSemana()' }
-    );
+    // 2027.4: "Por que esta leitura?" e "Carga da semana" foram para o Resumo; em Treinos, Resumo e Biblioteca já têm botão ao lado
+    if(origem !== 'treinos') lista.push({ rotulo:'Resumo da semana', sub:'Fechamento, carga, prontidão e progressão',
+        onclick:'mt353ResumoSemana()' });
     if(origem === 'treinos'){
       lista.push(
-        { rotulo:'Biblioteca de exercícios', sub:'Ficha e vídeo de todos os exercícios',
-          onclick:"closeModal();goTab('library')" },
         { rotulo:'Meu plano', sub:'Dias, objetivo e ajustes do plano',
           onclick:"closeModal();goTab('plan')" }
       );
