@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.4.0-dev.1 — app-plus.js
+// MetaTreino 2027.4.0-dev.2 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.4.0-dev.1' };
+const MTP = { versao: '2027.4.0-dev.2' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -67122,7 +67122,7 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
 // 2027.4 — TELA DE TREINO: um exercício por vez (01/01/2027)
 //  • "Começar treino" (ou "Continuar") abre o primeiro exercício que falta: desenho, séries, descanso e "Próximo" na mesma tela.
 //  • É o MESMO registro de séries de sempre, com outra apresentação: o que é salvo, a carga sugerida, o descanso, o som, a notificação,
-//    a retomada e o esforço no fim não mudam. O botão "Registrar" da lista continua abrindo a janela de antes.
+//    a retomada e o esforço no fim não mudam.
 //  • O descanso fica sempre no rodapé e diz o que vem depois: a próxima série ou o próximo exercício.
 //  • O Voltar do celular, com o teclado de números aberto, fecha só o teclado.
 //  • Série não confirmada (✓) não é salva. Sair guarda as confirmadas; "Continuar" volta ao ponto certo.
@@ -67159,7 +67159,8 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
   };
   const CH = 'mt_tt_ultimo';   // só neste aparelho: em que exercício a pessoa estava hoje
   function ultimo(wk){ try{ const u = JSON.parse(localStorage.getItem(CH) || 'null'); return u && u.d === h0() && u.wk === wk ? u.id : ''; }catch(e){ return ''; } }
-  function abre(){ const e = meu(); if(!e) return; try{ localStorage.setItem(CH, JSON.stringify({ d:h0(), wk:T.wk, id:e.id })); }catch(x){} document.body.classList.add('tt-on'); openSetLog(e.id, e.nome); if(!aberta()){ solta(); return; } completa(); veste(); const m = mi(); if(m) m.scrollTop = 0; }
+  function guardaPonto(){ try{ localStorage.setItem(CH, JSON.stringify({ d:h0(), wk:T.wk, id:meu().id })); }catch(x){} }
+  function abre(){ const e = meu(); if(!e) return; guardaPonto(); document.body.classList.add('tt-on'); openSetLog(e.id, e.nome); if(!aberta()){ solta(); return; } completa(); veste(); const m = mi(); if(m) m.scrollTop = 0; }
   // voltou a um exercício pela metade: as séries que faltam do plano reaparecem, sem confirmar (só a confirmada é salva)
   function completa(){ try{ const c = atual(), S = c && c.entry.sets, n = c ? Math.min(6, seriesPlanejadas(c.exId) || 0) : 0; if(!S || !S.length || S.length >= n || !confirmadas()) return; const u = S[S.length - 1];
     while(S.length < n){ S.push({ peso:+u.peso || 0, reps:u.reps, __pre:true }); c.feitas.push(false); } renderSetLogModal(); }catch(e){ console.log('séries que faltam:', e); } }
@@ -67169,6 +67170,8 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
   let indo = false;
   function vaiPara(i){ if(!T || indo || i < 0 || i >= T.L.length || i === T.i) return; indo = true; const t = T; document.body.classList.add('tt-indo'); guarda(); setTimeout(() => { indo = false; document.body.classList.remove('tt-indo'); if(T && T !== t) return; if(aberta() && atual()) return; T = t; T.i = i; abre(); }, 90); }
   window.mtTT = {
+    aberto:() => !!T,
+    segue(id){ const k = T ? T.L.findIndex(e => e.id === id) : -1; if(k >= 0 && k !== T.i){ T.i = k; guardaPonto(); } },
     vai:vaiPara, prox(){ if(!T) return; const f = T.L.findIndex((e, k) => k > T.i && !feito(e)); vaiPara(f >= 0 ? f : T.i + 1); },
     falta(){ const k = T.L.findIndex((e, j) => j !== T.i && !feito(e)); if(k >= 0) vaiPara(k); },
     sai(){ const t = T; indo = true; guarda(); setTimeout(() => { indo = false; if(aberta() && T === t && atual()) return; solta(); if(aberta()) closeModal(); goTab('sessions'); }, 90); },
@@ -67190,8 +67193,8 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
     const hc = `<div class="tt-l1"><button type="button" class="tt-b" onclick="mtTT.sai()" aria-label="Sair da tela de treino. As séries confirmadas ficam salvas">${svg(X)}</button><span>Exercício <b>${T.i + 1}</b> de ${n}</span><span class="tt-tempo" aria-label="Tempo de treino">${tempo()}</span></div>
       <div class="tt-passos">${T.L.map((x, k) => `<button type="button" class="${k === T.i ? 'on' : ''}${feito(x) || (k === T.i && confirmadas()) ? ' ok' : ''}" onclick="mtTT.vai(${k})" aria-label="${esc(x.nome)}${feito(x) ? ', registrado' : ''}"${k === T.i ? ' aria-current="step"' : ''}><i></i></button>`).join('')}</div>`;
     if(cab.__h !== hc){ cab.innerHTML = hc; cab.__h = hc; }
-    let f = m.querySelector('.tt-fig');
-    if(!f){ let fig = ''; try{ fig = mt3617.painel(e.nome, e.id); }catch(x){} f = document.createElement('div'); f.className = 'tt-fig' + (fig ? '' : ' sem');
+    let f = m.querySelector('.tt-fig'); if(f && f.__id !== e.id){ f.remove(); f = null; }
+    if(!f){ let fig = ''; try{ fig = mt3617.painel(e.nome, e.id); }catch(x){} f = document.createElement('div'); f.className = 'tt-fig' + (fig ? '' : ' sem'); f.__id = e.id;
       f.innerHTML = `${fig}<div class="tt-nl"><div class="tt-nome"><h2>${esc(e.nome)}</h2><small>${[esc(e.alvo), descanso(e.id)].filter(Boolean).join(' · ')}</small></div><div class="tt-ac"><button type="button" onclick="mtTT.como()">Técnica</button><button type="button" onclick="mtTT.troca()">Trocar</button></div></div>`; cab.after(f); }
     m.querySelectorAll(':scope>.mt3510-dica').forEach(d => { if(d.__tt) return; d.__tt = 1; d.addEventListener('click', () => d.classList.toggle('tt-ab')); });
     const pe = m.querySelector('.jan-pe'), d = $i('rt-dock');
@@ -67237,7 +67240,7 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
   const st = document.createElement('style'); st.id = 'rc3702a'; st.textContent = `
 .trc .tt-ir{grid-column:1/-1;order:9;min-height:54px;border:0;border-radius:16px;background:var(--cheio,var(--primary));color:var(--on-primary,#111);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
 .trc.tt-novo .trc-t+.trc-b{display:none}.trc.tt-novo .trc-t{grid-column:span 4!important}.trc.tt-novo .trc-org{grid-column:span 2!important}
-body.tt-on #modal-back{padding:0!important;align-items:stretch!important}body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
+#modal-back:has(>#modal-inner.tt){padding:0!important;align-items:stretch!important}body.tt-indo #modal-back{display:flex!important;opacity:1!important;visibility:visible!important}
 html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-height:none!important;min-height:0;border-radius:0!important;border:0!important;animation:none!important;display:flex;flex-direction:column;padding-top:0;padding-bottom:0;box-sizing:border-box}
 .tt>*{flex:none}.tt>.jan-topo,.tt>h3,.tt #sl-copia,.tt .sl-auto,.tt .jan-pe>.row,.tt>.mt62-so,.tt>p:has(.sl-prog),.tt .exm-t,.tt .exi figcaption{display:none!important}
 .tt-cab{position:sticky;top:0;z-index:7;margin:0 -20px 10px!important;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 8px;background:var(--t-modal,var(--bg-2))}
@@ -67245,7 +67248,7 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
 .tt-b,.tt-ant{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--text);display:grid;place-items:center;padding:0;cursor:pointer}.tt-b svg,.tt-ant svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .tt-tempo{min-width:64px;text-align:right;font-size:17px;font-weight:800;color:var(--text-strong);font-variant-numeric:tabular-nums}
 .tt-passos{display:flex;gap:5px}.tt-passos button{flex:1;min-width:0;height:26px;padding:0;border:0;background:none;cursor:pointer;display:grid;align-items:center}.tt-passos i{display:block;height:5px;border-radius:9px;background:var(--border-strong);opacity:.6}.tt-passos .ok i{background:var(--primary);opacity:1}.tt-passos .on i{height:8px;opacity:1;box-shadow:0 0 0 2px var(--t-modal,var(--bg-2)),0 0 0 3.5px var(--primary)}
-.tt-fig{margin-bottom:12px}.tt-fig .exi{margin:0 0 12px;border-radius:18px;overflow:hidden}.tt-fig .exm-q{max-height:min(21vh,190px)}.tt-fig .exi:not(.exm) img{max-height:min(21vh,190px);object-fit:contain;width:100%}
+.tt-fig{margin-bottom:12px}.tt-fig .exi{margin:0 0 12px;border-radius:18px;overflow:hidden}.tt-fig .exm-q{max-height:min(21vh,190px)}.tt-fig .exi:not(.exm){background:#d8f0fb}.tt-fig .exi:not(.exm) .exi-par,.tt-fig .exi:not(.exm) .exi-par>div{height:min(21vh,190px)!important;aspect-ratio:auto!important;min-height:0}.tt-fig .exi:not(.exm) img{height:100%!important;width:100%!important;aspect-ratio:auto!important;object-fit:contain}
 .tt-nome h2{margin:0;font-size:20px;line-height:1.2;color:var(--text-strong)}.tt-nome small{display:block;margin-top:3px;font-size:14px;color:var(--text-dim)}
 .tt-nl{display:flex;align-items:center;gap:10px}.tt-nome{flex:1;min-width:0}.tt-ac{display:flex;gap:6px;flex:none}.tt-ac button{min-height:44px;padding:0 13px;border-radius:14px;border:1px solid var(--border-strong);background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .tt>.jan-pe{margin-top:auto;position:sticky;bottom:0;flex-direction:column!important;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px))!important}.tt>.jan-pe>*{width:100%!important;flex:none!important}
@@ -67258,5 +67261,76 @@ html #modal-inner.tt{width:100%;max-width:560px;margin:0 auto;height:100dvh;max-
 .tt>[onclick="addSet()"]{min-height:44px;margin:8px 0 12px!important}
 @media(max-width:350px){.tt-nl{flex-wrap:wrap}.tt-nome{flex:1 0 100%}}
 @media(max-height:640px){.tt-fig .exi{display:none}}`;
+  document.head.appendChild(st);
+})();
+// =====================================================================
+// 2027.4 — LISTA CURTA DO TREINO (01/01/2027)
+//  • Em Treinos, cada exercício ocupa uma linha: desenho, nome, séries e o que já foi feito. Tocar abre a tela de treino nele.
+//  • Em dia que ainda não abriu, tocar mostra a técnica e a linha traz "Trocar".
+//  • Os cartões antigos continuam montados, sem aparecer: é deles que saem ordem, trocas e extras. Ação que só existia no cartão
+//    (ex.: tirar um exercício extra) vira um botão na linha.
+//  • Registrar por qualquer caminho (Início, aviso do descanso, assistente) abre a tela de treino.
+// =====================================================================
+(function(){
+  if(typeof window === 'undefined' || typeof mtGancho !== 'function' || typeof window.mtTreinoTela !== 'function') return;
+  const $i = id => document.getElementById(id), esc = t => mtEsc(String(t == null ? '' : t)), R = document.documentElement;
+  const OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.5"/></svg>', VAI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
+  const CONHECIDAS = /openSetLog\(|playExercise\(|openSwapExercise\(|openExProgress\(|mtFavAlternar\(|openExerciseSheet\(|mt358Execucao\(|mt354VideoExecucao/;
+  const h0 = () => new Date().setHours(0, 0, 0, 0), series = id => ((state.progress || {})[id] || []).filter(x => x && x.date >= h0()).reduce((n, x) => n + (x.sets || []).length, 0);
+  const idDe = c => c.dataset.ex || ((/openSetLog\(\s*'((?:[^'\\]|\\.)*)'/.exec((c.querySelector('[onclick*="openSetLog("]') || { getAttribute(){ return ''; } }).getAttribute('onclick')) || [])[1] || '').replace(/\\(.)/g, '$1');
+  const liberado = () => !!$i('trc') && !$i('mt39-dia');
+  const wkAtual = () => { try{ return String(_twk(currentSelectedWorkout(state.modules.lift))); }catch(e){ return ''; } };
+
+  function monta(){
+    const s = $i('session-detail-slot'), v = $i('tl-lista'); if(!s) return;
+    const C = state.active === 'lift' ? [...s.querySelectorAll('.block .ex')].filter(idDe) : [];
+    if(!C.length){ if(v) v.remove(); return; }
+    const abre = liberado(); let feitos = 0; const J = [];
+    C.forEach((c, k) => {
+      const id = idDe(c), nome = nomeDoEx(id) || id, al = c.querySelector('.ex-desc b'), n = series(id), pl = seriesPlanejadas(id) || 0, im = c.querySelector('.exi-mini img'), js = esc(mtJsStr(id)), ok = n > 0; if(ok) feitos++;
+      const ex = [...c.querySelectorAll('button[onclick],a[onclick]')].filter(b => !CONHECIDAS.test(b.getAttribute('onclick')) && b.textContent.trim());
+      const st = ok ? (pl && n < pl ? `${n} de ${pl} séries` : n === 1 ? '1 série' : `${n} séries`) : '';
+      J.push(`<li class="${ok ? 'ok' : ''}"><button type="button" class="tl-v" onclick="mtTL('${js}')" aria-label="${esc(nome)}${ok ? ', registrado: ' + st : ''}"><span class="tl-im">${im ? `<img src="${esc(im.getAttribute('src'))}" alt="" width="52" height="52" loading="lazy" decoding="async" onerror="this.remove()">` : ''}<i>${ok ? OK : k + 1}</i></span><span class="tl-t"><b>${esc(nome)}</b><small>${[al ? esc(al.textContent.trim()) : '', st && `<em>${st}</em>`].filter(Boolean).join(' · ')}</small></span>${abre ? `<span class="tl-s">${VAI}</span>` : ''}</button>${abre ? '' : `<button type="button" class="tl-a" onclick="openSwapExercise('${js}')" aria-label="Trocar ${esc(nome)}">Trocar</button>`}${ex.map(b => `<button type="button" class="tl-a" onclick="${esc(b.getAttribute('onclick'))}">${esc(b.textContent.trim())}</button>`).join('')}</li>`);
+    });
+    const h = `<div class="tl-c"><h3>Exercícios</h3><span>${abre || feitos ? `${feitos} de ${C.length} ${feitos === 1 ? 'feito' : 'feitos'}` : C.length}</span></div><ol>${J.join('')}</ol>`;
+    let e = v; const and = s.querySelector(':scope>.tr-anda'), antes = and || s.querySelector(':scope>#mg-card') || s.querySelector(':scope>.block');
+    if(!e){ e = document.createElement('section'); e.id = 'tl-lista'; e.className = 'card'; }
+    if(antes && e.nextElementSibling !== antes) antes.before(e); else if(!antes && !e.parentNode) s.appendChild(e);
+    if(e.__h !== h){ e.innerHTML = h; e.__h = h; }
+    s.querySelectorAll(':scope>.block').forEach(b => b.classList.toggle('tl-some', !!b.querySelector('.ex')));
+    const sv = [...s.querySelectorAll('button[onclick*="finishLiftWorkout("]')]; sv.forEach(b => b.classList.toggle('tl-some', !feitos || /registre ao menos/i.test(b.textContent)));
+  }
+  const tenta = () => { try{ monta(); R.classList.add('tl-on'); }catch(e){ R.classList.remove('tl-on'); const v = $i('tl-lista'); if(v) v.remove(); console.log('lista curta:', e); } };
+  const logo = () => { tenta(); olha(); [0, 90].forEach(ms => setTimeout(tenta, ms)); };
+  ['renderSessions', 'selectSession', 'mtTrocaAplicar'].forEach(f => { if(typeof window[f] === 'function') mtGancho(f, { depois:logo }); });
+  mtGancho('goTab', { depois(t){ if(t === 'sessions') logo(); } });
+
+  // a página troca partes dela depois (dia liberado, treino pulado, extra): a lista acompanha
+  let ag = 0, olho = null;
+  const olha = () => { const s = $i('session-detail-slot'); if(!s || olho === s) return; olho = s; new MutationObserver(() => { if(ag) return; ag = setTimeout(() => { ag = 0; tenta(); }, 60); }).observe(s, { childList:true }); };
+  window.mtTL = function(id){ if(liberado()) return mtTreinoTela(wkAtual(), id); (window.openExerciseSheet || playExercise)(nomeDoEx(id) || id, id); };
+
+  // um caminho só para registrar
+  const reg0 = window.openSetLog;
+  window.openSetLog = function(id){
+    if(!mtTT.aberto() && state.active === 'lift'){ try{ const s = $i('scr-sessions'); if(s && !s.classList.contains('active')) goTab('sessions'); if(liberado() && [...document.querySelectorAll('#session-detail-slot .block .ex')].some(c => idDe(c) === id)) return mtTreinoTela(wkAtual(), id); }catch(e){ console.log('registrar:', e); } }
+    else mtTT.segue(id);   // par combinado: "Ir para…" muda de exercício dentro da própria tela
+    return reg0.apply(this, arguments);
+  };
+
+  // "Começar/Continuar treino" do Início já entra na tela de treino
+  const hoje0 = window.mtHojeComeca;
+  if(typeof hoje0 === 'function') window.mtHojeComeca = function(m){ const r = hoje0.apply(this, arguments); if(m === 'lift') setTimeout(() => { const s = $i('scr-sessions'), b = $i('modal-back'); if(s && s.classList.contains('active') && !(b && b.classList.contains('on')) && !mtTT.aberto() && liberado() && $i('tl-lista')) mtTreinoTela(wkAtual()); }, 160); return r; };
+
+  const st = document.createElement('style'); st.id = 'rc3702b'; st.textContent = `
+.tl-on #session-detail-slot>.tl-some,.tl-on #session-detail-slot .tl-some[onclick],.tl-on #session-detail-slot>#tl-lista~.tr-anda{display:none!important}
+#tl-lista{padding:14px 14px 6px;margin:14px 0 12px}.tl-c{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}.tl-c h3{margin:0;font-size:17px;color:var(--text-strong)}.tl-c span{font-size:13.5px;color:var(--text-dim)}
+#tl-lista ol{list-style:none;margin:0;padding:0}#tl-lista li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border)}#tl-lista li:first-child{border-top:0}
+.tl-v{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:70px;padding:8px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.tl-im{position:relative;flex:none;width:52px;height:52px;border-radius:12px;background:var(--surface-2)}.tl-im img{display:block;width:52px;height:52px;border-radius:12px;object-fit:cover}.tl-im i{position:absolute;left:-5px;top:-5px;min-width:22px;height:22px;border-radius:50%;box-sizing:border-box;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:var(--bg-2);color:var(--text-strong);border:1.5px solid var(--border-strong)}
+.tl-im:not(:has(img)) i{left:15px;top:15px}#tl-lista .ok .tl-im i{background:var(--primary);border-color:var(--primary)}.tl-im i svg{width:14px;height:14px;fill:none;stroke:#17130a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}html.tema-claro .tl-im i svg{stroke:#fff}
+.tl-t{flex:1;min-width:0}.tl-t b,.tl-t small{display:block}.tl-t b{font-size:16px;line-height:1.25;color:var(--text-strong)}.tl-t small{margin-top:2px;font-size:13.5px;color:var(--text-dim)}.tl-t em{font-style:normal;color:var(--primary-2,var(--primary));font-weight:700}
+.tl-s svg{display:block;width:20px;height:20px;fill:none;stroke:var(--text-dim);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tl-a{flex:none;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:12px;background:none;color:var(--text);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}`;
   document.head.appendChild(st);
 })();
