@@ -56,7 +56,7 @@
   let indo = false;
   function vaiPara(i){ if(!T || indo || i < 0 || i >= T.L.length || i === T.i) return; indo = true; const t = T; document.body.classList.add('tt-indo'); guarda(); setTimeout(() => { indo = false; document.body.classList.remove('tt-indo'); if(T && T !== t) return; if(aberta() && atual()) return; T = t; T.i = i; abre(); }, 90); }
   window.mtTT = {
-    aberto:() => !!T, ordena,
+    aberto:() => !!T, ordena, ponto:() => T && meu() ? { wk:T.wk, id:meu().id } : null,
     segue(id){ const k = T ? T.L.findIndex(e => e.id === id) : -1; if(k >= 0 && k !== T.i){ T.i = k; guardaPonto(); } },
     vai:vaiPara, prox(){ if(!T) return; const f = T.L.findIndex((e, k) => k > T.i && !feito(e)); vaiPara(f >= 0 ? f : T.i + 1); },
     falta(){ const k = T.L.findIndex((e, j) => j !== T.i && !feito(e)); if(k >= 0) vaiPara(k); },

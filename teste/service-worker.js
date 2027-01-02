@@ -1,7 +1,7 @@
 // ENDEREÇO DE TESTE: cache, banco e avisos separados do app publicado
 { const F = IDBFactory.prototype, ab = F.open; F.open = function(n, v){ return v === undefined ? ab.call(this, 'teste:' + n) : ab.call(this, 'teste:' + n, v); }; }
 const meuCache = { match: async (r, o) => { for(const n of await caches.keys()) if(n.startsWith('mtteste')){ const x = await (await caches.open(n)).match(r, o); if(x) return x; } return undefined; } };
-const APP_VERSION = '2027.5.1-dev.1';
+const APP_VERSION = '2027.5.2-dev.1';
 const CACHE = 'mtteste-' + APP_VERSION;
 // manifest.json entra aqui de propósito: é o arquivo que o Chrome consulta pra
 // detectar mudança de ícone/nome e reemitir o app instalado. Em cache-first ele

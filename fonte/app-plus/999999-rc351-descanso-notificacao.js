@@ -162,8 +162,7 @@ if(typeof window !== 'undefined' && typeof document !== 'undefined') (function()
     try{ return typeof restVibrarLigado === 'function' ? !!restVibrarLigado()
       : ls('mt_descanso_vibrar') !== '0'; }catch(e){ return true; }
   }
-  function cronoLigado(){ if(window.mtGuarda && mtGuarda.ativo()) return false;   // 2027.5: o controle de mídia já fica na barra
-    return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
+  function cronoLigado(){ return mt351CronometroLigado(ls('mt_descanso_notif_cronometro')); }
   function icone(){ try{ return new URL('./icon-512.png', document.baseURI).href; }
     catch(e){ return 'icon-512.png'; } }
   function suporteTrigger(){
