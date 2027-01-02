@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.6.0-dev.1 — app-plus.js
+// MetaTreino 2027.7.0-dev.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.6.0-dev.1' };
+const MTP = { versao: '2027.7.0-dev.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -29950,7 +29950,7 @@ function mtSemanaCartaoHTML(){
   if(W.tot.walk.p || W.tot.walk.f) L.push(`<span class="si-leg walk">${_siIco('walk')} Caminhada ${cont(W.tot.walk)}</span>`);
   if(W.tot.bike.p || W.tot.bike.f) L.push(`<span class="si-leg bike">${_siIco('bike')} Ciclismo ${cont(W.tot.bike)}</span>`);
   const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';
-  return `<div class="si-cab"><h3>Semana</h3><span class="si-res">${resumo}</span></div>
+  return `<div class="si-cab"><h3>Semana</h3><span class="si-res">${W.plan && !W.ferias ? '<svg class="si-band" viewBox="0 0 14 18" width="12" height="15" aria-hidden="true"><path d="M2 17V1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M2.600 1.500C6 .2 8.500 3.400 13 1.800L11.200 5.600 13 9.400C8.500 11 6 7.800 2.600 9Z" fill="#f3a22c"/></svg> ' : ''}${resumo}</span></div>
     <div class="si-dias">${W.dias.map(dia).join('')}</div>
     ${_siLinhas(W.dias.find(x=>x.t0 === sel))}
     ${W.plan ? `<div class="si-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso da semana"><i style="width:${pct}%"></i></div>` : ''}
@@ -38095,6 +38095,7 @@ if(typeof document !== 'undefined' && typeof window !== 'undefined') (function()
 .rc32-vetor-btns .btn{padding:8px 13px;font-size:12px;min-height:38px}
 /* Home enxuta: resto recolhido atrás de "ver mais" (avisos e treino de hoje nunca somem) */
 /* RC 36.14: a Semana (#home-quick) fica sempre à vista: é nela que aparecem os dias planejados */
+#scr-home .wrap.rc32-enxuto > #home-evo,   /* 2027.7: repetia a aba Progresso; continua em Ver mais */
 #scr-home .wrap.rc32-enxuto > #home-metrics,
 #scr-home .wrap.rc32-enxuto > .quote,
 #scr-home .wrap.rc32-enxuto > .plan-card,
@@ -62924,6 +62925,22 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     }
     return camadas;
   }
+  // ---------- 2027.7: a trilha da semana ----------
+  // Uma trilha sobe a crista da pedra da cachoeira até o topo (o único trecho da serra que aparece em todas as vistas; o galpão cobre o morro). Cada treino feito na semana leva a bandeira um trecho acima; com a semana completa ela chega ao topo.
+  // É um desenho parado, sem imagem nova e sem animação: não pesa. Sem plano ou de férias, não aparece. Coordenadas da imagem da serra (1000 × 669).
+  const TRI = (function(){ const A = [[637, 222], [642, 186], [653, 150], [668, 118], [687, 92], [712, 78], [742, 69], [774, 57], [804, 41], [828, 24], [850, 13]], Q = []; let d = 0;
+    for(let i = 0; i < A.length - 1; i++){ const p = A[Math.max(0, i - 1)], a = A[i], b = A[i + 1], n = A[Math.min(A.length - 1, i + 2)]; for(let k = i ? 1 : 0; k <= 10; k++){ const t = k/10, f = j => .5*(2*a[j] + (b[j] - p[j])*t + (2*p[j] - 5*a[j] + 4*b[j] - n[j])*t*t + (3*a[j] - p[j] - 3*b[j] + n[j])*t*t*t), x = f(0), y = f(1); if(Q.length) d += Math.hypot(x - Q[Q.length - 1][0], y - Q[Q.length - 1][1]); Q.push([x, y, d]); } } return Q; })();
+  function semana(){ try{ const W = mtSemanaIntegrada(); return W.ferias || !W.plan ? null : { f:Math.max(0, Math.min(W.plan, +W.feitos || 0)), n:W.plan }; }catch(e){ return null; } }
+  function trilha(m, pc){
+    const S = semana(); if(!S) return ''; const T = TRI[TRI.length - 1][2], ate = S.f/S.n*T, noite = m === 'noite', ic = Math.max(0, TRI.findIndex(p => p[2] >= ate - .01)), [bx, by] = TRI[ic], larg = y => 3.4 + 1.6*Math.max(0, y)/222;
+    const cor = { noite:'#e9bd76', tarde:'#ffdf9f', chuva:'#e0cf9f', neblina:'#ded3ae', amanhecer:'#f7e3ad' }[m] || '#ffe9ae';
+    // em seis faixas, para a trilha afinar com a distância
+    const risca = (a, b, c, op, mais, tr) => { let o = ''; for(let i = a; i < b; i += 13){ const f = TRI.slice(i, Math.min(b, i + 13) + 1); if(f.length > 1) o += `<path d="M${f.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}" stroke="${c}" stroke-opacity="${op}" stroke-width="${(larg(f[0][1]) + mais).toFixed(1)}"${tr ? ` stroke-dasharray="${tr}"` : ''}/>`; } return o; };
+    const marco = k => TRI[Math.max(0, TRI.findIndex(p => p[2] >= k/S.n*T - .01))], marcos = Array.from({ length:S.n - 1 }, (_, k) => k + 1).filter(k => k > S.f).map(k => marco(k)).map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.4" fill="#fff" fill-opacity="${noite ? .6 : .95}" stroke="#1c2733" stroke-opacity=".35" stroke-width="1.4"/>`).join(''), e = .9, topo = TRI[TRI.length - 1], cheia = S.f >= S.n;
+    return `<div class="vl-img vl-trilha" data-f="${S.f}" data-n="${S.n}" style="position:absolute;${pc ? cx(939.4, 151, 873, 656) : cx(...SERRA)}"><svg viewBox="0 0 1000 669" width="100%" height="100%" preserveAspectRatio="none" style="overflow:visible" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${risca(ic, TRI.length - 1, '#fff', noite ? .34 : .7, -.6, '7 8')}${risca(0, ic, noite ? '#0b1220' : '#3c3a1c', .55, 3)}${risca(0, ic, cor, 1, 0)}</g>`
+      + marcos + (cheia ? '' : `<circle cx="${topo[0]}" cy="${topo[1]}" r="6" fill="#f3a22c" fill-opacity="${noite ? .8 : 1}" stroke="#fff" stroke-opacity=".9" stroke-width="2"/>`)
+      + (noite || m === 'tarde' ? `<radialGradient id="vl-tg"><stop offset="0" stop-color="#ffc768" stop-opacity=".55"/><stop offset="1" stop-color="#ffc768" stop-opacity="0"/></radialGradient><circle cx="${bx}" cy="${by - 34}" r="62" fill="url(#vl-tg)"/>` : '')
+      + `<g transform="translate(${bx.toFixed(1)} ${by.toFixed(1)}) scale(${e.toFixed(2)})"><ellipse rx="11" ry="3.6" fill="#10160a" fill-opacity=".4"/><path d="M0 0V-76" stroke="${noite ? '#cfd6e2' : '#fff'}" stroke-width="4.4" stroke-linecap="round"/><path d="M1.5-75C14-82 27-68 44-74L37-58.500 44-44C27-38 14-52 1.500-45Z" fill="#f3a22c" stroke="#8a4f08" stroke-opacity=".55" stroke-width="1.6" stroke-linejoin="round"/></g></svg></div>`; }
   function monta(v, m, E, lv, pc, txt){
     const P = lugar(v, pc), w = pc ? 2200 : 1000, sem = tira(), on = k => sem.includes(k) ? ' vl-fixo' : '', c = E.clima;
     const foco = R.hasAttribute('data-foco'), noite = m === 'noite', nub = c === 'nublado' || c === 'neve' || (noite && (E.chuva || c === 'nevoa')), seco = !E.chuva && c !== 'nevoa', limpo = noite && !nub && !foco;
@@ -62951,6 +62968,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     o += `<i class="vl-img vl-lagoa" style="${pc ? cx(0, 668.5, 2200, 171.2) : cx(0, 826.6, 1000, 163)}background-image:url('${img(pc ? 'lagoa-p' : 'lagoa')}');${luzDe(m)}"></i>`;
     if(!foco) o += vidaFundo(v, m, E, lv, pc, false, on, k !== 'pomba');   // sombra e pássaros na frente da serra
     const ag = P.ag; o += `<div class="vl-ag${on('agua')}" style="${pc ? cx(ag[0] - 9, ag[1], 18, 148) : cx(ag[0] - 13, ag[1] + 2, 28, 153)}opacity:${noite ? .5 : .75}"><i style="background-image:url('${img('agua')}')"></i></div>`;
+    if(!foco) o += trilha(m, pc);
     if(seco && !foco){ const L = P.lago, q = lv ? 0 : pc ? 6 : 4; o += `<div class="vl-g${on('lago')}">`; for(let i = 0; i < q; i++) o += `<i class="vl-br" style="${cx(L[0] + (L[1] - L[0])*((i*.381 + .07) % 1), L[2] + (L[3] - L[2])*((i*.618 + .2) % 1), 34 + i*13 % 40, 5)}--d:${(1.7 + i*.37 % 1.6).toFixed(2)}s;animation-delay:${(-i*.83).toFixed(2)}s;${m === 'tarde' ? '--b:255,226,170' : noite ? '--b:170,200,240' : ''}"></i>`; o += '</div>'; }
     if(calor && seco && !foco) o += `<i class="vl-veu" style="${cx(0, -40, w, pc ? 860 : 940)}background:${calor === 'frio' ? `linear-gradient(180deg,rgba(168,196,222,${noite ? .04 : .2}),rgba(190,208,224,${noite ? .1 : .3}) 80%,transparent)` : `linear-gradient(180deg,transparent 30%,rgba(255,206,128,${noite ? .03 : .2}) 85%,transparent)`}"></i>`;
     if(m === 'neblina' || m === 'amanhecer' || m === 'chuva' || c === 'nevoa' || (calor === 'frio' && noite)) o += `<i class="vl-bruma" style="${pc ? cx(0, 330, 4400, 300) : cx(0, 560, 3200, 330)}background-image:url('${img('bruma')}');opacity:${c === 'nevoa' ? (noite ? .35 : .85) : .4}"></i>`;
@@ -63018,7 +63036,7 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
     if(modo === 'home') vAtual = vista(); const pc = mede(modo), m = humor(E), v = modo === 'home' ? vAtual : (chave.split('|')[0] || vista()), txt = PARQUE.includes(v) && modo === 'home' ? numero(true) : '';
     const foco = R.hasAttribute('data-foco'), claro = !foco && (m === 'dia' || m === 'amanhecer' || m === 'neblina') && !(E.clima === 'neve');
     R.classList.toggle('vl-claro', claro); cena.classList.toggle('vl-parado', !!parado); cena.style.setProperty('background', foco ? '#050505' : COR[m]);
-    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
+    E.usou = modo === 'home' ? usou() : false; const k = [v, m, E.k, lv, pc, foco, E.usou, window.MTLugar && modo === 'home' && !pc ? window.MTLugar.estado().k : '', JSON.stringify(semana()), m === 'dia' ? new Date().getHours() : '', window.__mtTeste ? window.__hs : '', tira().join(), txt, txt || E.niver || !parado ? R.style.getPropertyValue('--u') : '', E.niver ? nomeFesta() : '', ar(), new Date().getDate(), m === 'noite' ? lua().alta : '', window.__mtTeste ? window.__fe : '', choveu(), v === 'd' && !pc ? Math.round(forca(E).v/5) : ''].join('|'); if(k === chave) return; chave = k;
     const n = ++pedido, P = lugar(v, pc), des = v === 'd' && !pc, molha = des && m === 'noite' && (E.chuva || tira().includes('luzes')), L = (des ? (molha ? [] : ['descanso3', 'rede']) : [P.f]).concat(P.t || 'serra', P.ceu || 'ceu', P.a ? arvore(P.a[0], E) : []);
     const poe = () => { if(n !== pedido) return; const q = document.createElement('div'); q.className = 'vl-q'; q.innerHTML = monta(v, m, E, lv, pc, txt); caixa.replaceChildren(q); redeLiga(E); cena.dataset.vista = pc ? 'p' : v; cena.dataset.lugar = P.f; try{ window.mt3615Cena.corda(); }catch(e){} };
     // as peças entram juntas: nunca aparece o chão sem a serra. Se uma faltar (sem internet), fica a cor do céu e tenta de novo na próxima
