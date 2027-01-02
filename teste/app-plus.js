@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.5.0-dev.1 — app-plus.js
+// MetaTreino 2027.5.1-dev.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.5.0-dev.1' };
+const MTP = { versao: '2027.5.1-dev.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -67226,6 +67226,18 @@ html.tema-claro .pg-dias .f svg{stroke:#fff}html.tema-claro .pg-nov summary span
       if(c) return `Próxima: série ${confirmadas() + 1} de ${Math.max(c.entry.sets.length, 1)}`; }catch(e){}
     return px0.apply(this, arguments); }; }
 
+  // ---------- série confirmada sempre começa o descanso (2027.5.1) ----------
+  // antes a última série de cada exercício não começava. Ficam de fora: o 1º do bi-set (descansa depois do par) e a última série do treino
+  if(typeof window.concluirSerie === 'function'){ const c0 = window.concluirSerie; window.concluirSerie = function(i){
+    const ok = () => { const c = atual(); return !!(c && (c.feitas || [])[i]); }, id = atual() && atual().exId, era = ok(), r = c0.apply(this, arguments);
+    if(id && !era) setTimeout(() => { try{
+      const c = atual(); if(!c || c.exId !== id || !ok() || (typeof restTimerInt !== 'undefined' && restTimerInt)) return;
+      const bi = typeof mtBiPar === 'function' && mtBiPar(id); if(bi && bi.papel === 'primeiro') return;
+      if(T && confirmadas() >= c.entry.sets.length && !T.L.some((e, k) => k !== T.i && !feito(e))) return;
+      const s = +descansoDoExercicio(id) || 0; if(s > 0) startRestTimer(s, c.exName);
+    }catch(e){ console.log('descanso da série:', e); } }, 60);
+    return r; }; }
+
   // ---------- zerar o treino de hoje: só o tempo, ou tudo ----------
   // séries já fechadas num treino salvo (com sid) não entram: essas se apagam pelo Histórico
   const deHoje = () => Object.entries(state.progress || {}).map(([id, L]) => [id, (L || []).filter(x => x && x.date >= h0() && !x.sid && (x.sets || []).length)]).filter(x => x[1].length);
@@ -67408,7 +67420,16 @@ const MT_GUARDA = (function(){
   }
   function wav(a){ const b = new ArrayBuffer(44 + a.length * 2), v = new DataView(b), s = (p, t) => { for(let i = 0; i < t.length; i++) v.setUint8(p + i, t.charCodeAt(i)); };
     s(0, 'RIFF'); v.setUint32(4, 36 + a.length * 2, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, TAXA, true); v.setUint32(28, TAXA * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, a.length * 2, true); new Int16Array(b, 44).set(a); return b; }
-  return { MODOS, TAXA, CAUDA, FORTE:[1200, 250, 1200], amostras, wav, modo:v => MODOS.includes(v) ? v : 'acesa' };
+  // o que aconteceu com o áudio enquanto a tela esteve apagada (2027.5.1). d: fim previsto, escondeu, voltou, tocou até (último sinal), acabou, parou, negado
+  function laudo(d){
+    if(!d || !d.escondeu) return null; const s = x => Math.max(0, Math.round((x - d.escondeu) / 1000));
+    if(d.negado) return { k:'negado', t:'O navegador não deixou o áudio começar. Toque na tela e tente de novo.' };
+    if(d.voltou && d.voltou < d.fim - 500) return null;   // voltou antes do fim: não dá para concluir nada
+    if(d.parou && d.parou < d.fim) return { k:'parou', t:`O celular parou o áudio ${s(d.parou)} s depois de bloquear. Costuma ser outro app de música ou uma ligação tomando o som.` };
+    if(d.alarme && Math.abs(d.alarme - d.fim) <= 3000) return { k:'ok', t:'O alarme tocou na hora, com a tela bloqueada. Se você não ouviu, confira o volume de mídia e se o som não foi para um fone.' };
+    return { k:'congelou', t:`O Android congelou o app ${s(d.sinal || d.escondeu)} s depois de bloquear. Nas configurações do celular, em Apps, abra o MetaTreino (e o Chrome) e deixe a bateria em “Sem restrições”.` };
+  }
+  return { MODOS, TAXA, CAUDA, laudo, FORTE:[1200, 250, 1200], amostras, wav, modo:v => MODOS.includes(v) ? v : 'acesa' };
 })();
 if(typeof module !== 'undefined' && module.exports) module.exports = MT_GUARDA;
 if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
@@ -67429,7 +67450,7 @@ if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
   function apaga(){ const t = trava; trava = null; if(t) t.release().catch(() => {}); }
 
   // ---------- guardião de áudio ----------
-  let som = null, url = '', alvo = 0;
+  let som = null, url = '', alvo = 0, D = null, trocando = false, teste = false;
   function largaUrl(){ if(url){ const u = url; url = ''; setTimeout(() => URL.revokeObjectURL(u), 1000); } }
   function midia(){
     const m = navigator.mediaSession; if(!m) return;
@@ -67446,9 +67467,12 @@ if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
     if(modo() !== 'bloqueada' || !rodando()) return; if(pausado()){ if(som) som.pause(); alvo = 0; const m = navigator.mediaSession; if(m) m.playbackState = 'paused'; return; }
     const f = fim(), resta = (f - Date.now()) / 1000; if(resta < .4 || f === alvo) return;
     try{
-      if(!som){ som = new Audio(); som.preload = 'auto'; som.addEventListener('ended', () => { if(!rodando()) solta(); }); }
+      if(!som){ som = new Audio(); som.preload = 'auto'; som.addEventListener('ended', () => { if(!rodando()) solta(); });
+        // o áudio avisa a posição mesmo com os relógios da página atrasados: é ele que encerra o descanso na hora
+        som.addEventListener('timeupdate', () => { const t = Date.now(); if(D && alvo){ D.sinal = t; if(t >= alvo && !D.alarme) D.alarme = t; } if(alvo && t >= alvo && rodando() && !pausado() && fim() === alvo && typeof restTermina === 'function') restTermina(); });
+        som.addEventListener('pause', () => { if(alvo && rodando() && !pausado() && !som.ended && Date.now() < alvo && D && !trocando) { D.parou = Date.now(); const a = alvo; setTimeout(() => { if(alvo === a && som && som.paused && rodando() && !pausado()) som.play().then(() => { if(D) D.parou = 0; }).catch(() => {}); }, 1500); } }); }
       const mudo = typeof restMuted !== 'undefined' && !!restMuted, antes = url; url = URL.createObjectURL(new Blob([G.wav(G.amostras(resta, !mudo))], { type:'audio/wav' })); if(antes) setTimeout(() => URL.revokeObjectURL(antes), 1500);
-      som.src = url; alvo = f; const p = som.play(); if(p && p.catch) p.catch(e => { alvo = 0; console.log('guardião do descanso:', e && e.name); });
+      trocando = true; setTimeout(() => { trocando = false; }, 300); som.src = url; alvo = f; D = { fim:f, escondeu:document.hidden ? Date.now() : 0 }; const p = som.play(); if(p && p.catch) p.catch(e => { if(e && e.name === 'AbortError') return; alvo = 0; if(D) D.negado = 1; console.log('guardião do descanso:', e && e.name); });
       if(!mudo && typeof restCancelaSom === 'function') try{ restCancelaSom(); restSomAgendado = { nodes:[], fim:f }; }catch(e){}   // um alarme só: o do áudio
       midia(); const m = navigator.mediaSession; if(m) m.playbackState = 'playing';
     }catch(e){ alvo = 0; console.log('guardião do descanso:', e); }
@@ -67460,7 +67484,13 @@ if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
   ['startRestTimer', 'restAjusta', 'restPausa', 'restRetomar', 'toggleRestMute'].forEach(f => { if(typeof window[f] === 'function') mtGancho(f, { depois(){ if(f === 'toggleRestMute') alvo = 0; muda(); } }); });
   // no fim certo o áudio segue até terminar o alarme; pular ou trocar encerra na hora
   mtGancho('stopRestTimer', { depois(){ apaga(); if(!alvo) return solta(); if(Date.now() >= alvo - 400) setTimeout(() => { if(!rodando()) solta(); }, 3200); else solta(); } });
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') acende(); });
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden){ if(D && !D.escondeu) D.escondeu = Date.now(); return; }
+    acende(); if(!D || !D.escondeu) return; const d = D; d.voltou = Date.now();
+    const L = G.laudo(d); if(!L){ if(Date.now() < d.fim) d.escondeu = 0; else teste = false; return; } D = null; poe('mt_descanso_laudo', JSON.stringify({ k:L.k, t:L.t, em:Date.now() }));
+    if(teste || L.k !== 'ok'){ const t = teste; teste = false; setTimeout(() => { if(t && typeof appAlert === 'function') appAlert(L.t, { title:L.k === 'ok' ? 'Funcionou' : 'Não tocou' }); else if(typeof toast === 'function') toast(L.t, 9000); }, 700); }
+  });
+  window.mtGuardaTeste = function(){ if(rodando()) return toast('Espere o descanso atual acabar para testar.'); poe(CH, 'bloqueada'); teste = true; closeModal(); startRestTimer(20, 'Teste do aviso'); toast('Bloqueie a tela agora. O alarme toca em 20 segundos.', 8000); };
 
   // ---------- fim do descanso: vibração que não depende do Feedback tátil, e o convite quando o aviso chegou tarde ----------
   const termina0 = window.restTermina;
@@ -67476,11 +67506,11 @@ if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
     appConfirm('O descanso terminou com a tela apagada e o celular não deixou o app avisar. Posso tocar o alarme mesmo com a tela bloqueada. Só que, durante o descanso, a música de outros apps pausa.', () => window.mtGuardaModo('bloqueada'), { title:'Avisar com a tela bloqueada?', okLabel:'Ligar' });
   }
   // dentro da tela de treino não abre janela por cima do registro: diz onde liga
-  function avisa(){ if(typeof toast === 'function') toast('O descanso acabou com a tela apagada. Para avisar mesmo bloqueado, ligue em “Mais”, no cronômetro.', 7000); }
+  function avisa(){ if(typeof toast === 'function') toast('O descanso acabou com a tela apagada. Para avisar mesmo bloqueado, ligue na linha de baixo do cronômetro.', 7000); }
 
   // ---------- escolha: em Notificações e no "Mais" do cronômetro ----------
   window.mtGuardaModo = function(v){ v = G.modo(v); poe(CH, v); if(v !== 'bloqueada') solta(); alvo = 0; muda();
-    const c = $i('gd-op'); if(c){ c.classList.toggle('on', v === 'bloqueada'); c.setAttribute('aria-checked', v === 'bloqueada'); } document.querySelectorAll('.gd-rt').forEach(b => { b.setAttribute('aria-pressed', v === 'bloqueada'); });
+    const c = $i('gd-op'); if(c){ c.classList.toggle('on', v === 'bloqueada'); c.setAttribute('aria-checked', v === 'bloqueada'); } noCronometro();
     if(typeof toast === 'function') toast(v === 'bloqueada' ? 'O fim do descanso vai tocar mesmo com a tela bloqueada.' : 'Com a tela bloqueada, o fim do descanso pode não tocar.'); };
   // cópia do interruptor de "Fim do descanso", para ficar igual aos outros
   if(typeof window.mt359ConfigNotificacoes === 'function') mtGancho('mt359ConfigNotificacoes', { depois(){
@@ -67488,11 +67518,16 @@ if(typeof window !== 'undefined') window.MT_GUARDA = MT_GUARDA;
     b.id = 'gd-op'; b.classList.toggle('on', on); ['onclick', 'data-k', 'aria-pressed', 'aria-label'].forEach(x => b.removeAttribute(x)); b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on);
     if(t) t.textContent = 'Tocar com a tela bloqueada'; if(d) d.textContent = 'Toca o alarme do descanso mesmo bloqueado. A música de outros apps pausa durante o descanso.';
     b.onclick = () => window.mtGuardaModo(modo() === 'bloqueada' ? 'acesa' : 'bloqueada'); a.insertAdjacentElement('afterend', b);
+    let u = null; try{ u = JSON.parse(le('mt_descanso_laudo') || 'null'); }catch(e){}
+    b.insertAdjacentHTML('afterend', `<div class="gd-teste"><button type="button" class="btn btn-ghost btn-block" onclick="mtGuardaTeste()">Testar com a tela bloqueada</button>${u && u.t ? `<p>Último resultado: ${u.t}</p>` : ''}</div>`);
   } });
-  function noCronometro(){ const l = document.querySelector('#rest-timer-banner .rt2-linha'); if(!l || l.querySelector('.gd-rt')) return; const b = document.createElement('button'); b.type = 'button'; b.className = 'gd-rt'; b.textContent = 'Tocar bloqueado'; b.setAttribute('aria-pressed', modo() === 'bloqueada'); b.onclick = () => window.mtGuardaModo(modo() === 'bloqueada' ? 'acesa' : 'bloqueada'); l.appendChild(b); }
+  // sempre à vista no cronômetro: avisa ou não com a tela bloqueada, e muda num toque
+  const rot = () => modo() === 'bloqueada' ? '<span>Avisa com a tela bloqueada</span><b>Ligado</b>' : '<span>Tela bloqueada: pode não avisar</span><b>Ligar</b>';
+  function noCronometro(){ const e = $i('rest-timer-banner'); if(!e) return; let b = e.querySelector('.gd-rt'); if(!b){ b = document.createElement('button'); b.type = 'button'; b.className = 'gd-rt'; b.onclick = () => window.mtGuardaModo(modo() === 'bloqueada' ? 'acesa' : 'bloqueada'); e.appendChild(b); } b.innerHTML = rot(); b.setAttribute('aria-pressed', modo() === 'bloqueada'); }
   mtGancho('startRestTimer', { depois:noCronometro });
 
   const st = document.createElement('style'); st.id = 'rc3703a'; st.textContent = `
-.gd-rt{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--border-strong);background:none;color:var(--text-dim);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.gd-rt[aria-pressed=true]{border-color:var(--primary);color:var(--primary-2,var(--primary))}`;
+.gd-rt{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;margin-top:6px;padding:0 4px;border:0;border-top:1px solid var(--border);background:none;color:var(--text-dim);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}.gd-rt b{color:var(--primary-2,var(--primary));font-size:14px}.rt2.min .gd-rt{display:none!important}
+.gd-teste{padding:0 0 12px;border-bottom:1px solid var(--border)}.gd-teste p{margin:8px 0 0;font-size:13px;line-height:1.45;color:var(--text-dim)}`;
   document.head.appendChild(st);
 })();

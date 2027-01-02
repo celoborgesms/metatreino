@@ -108,6 +108,18 @@
       if(c) return `Próxima: série ${confirmadas() + 1} de ${Math.max(c.entry.sets.length, 1)}`; }catch(e){}
     return px0.apply(this, arguments); }; }
 
+  // ---------- série confirmada sempre começa o descanso (2027.5.1) ----------
+  // antes a última série de cada exercício não começava. Ficam de fora: o 1º do bi-set (descansa depois do par) e a última série do treino
+  if(typeof window.concluirSerie === 'function'){ const c0 = window.concluirSerie; window.concluirSerie = function(i){
+    const ok = () => { const c = atual(); return !!(c && (c.feitas || [])[i]); }, id = atual() && atual().exId, era = ok(), r = c0.apply(this, arguments);
+    if(id && !era) setTimeout(() => { try{
+      const c = atual(); if(!c || c.exId !== id || !ok() || (typeof restTimerInt !== 'undefined' && restTimerInt)) return;
+      const bi = typeof mtBiPar === 'function' && mtBiPar(id); if(bi && bi.papel === 'primeiro') return;
+      if(T && confirmadas() >= c.entry.sets.length && !T.L.some((e, k) => k !== T.i && !feito(e))) return;
+      const s = +descansoDoExercicio(id) || 0; if(s > 0) startRestTimer(s, c.exName);
+    }catch(e){ console.log('descanso da série:', e); } }, 60);
+    return r; }; }
+
   // ---------- zerar o treino de hoje: só o tempo, ou tudo ----------
   // séries já fechadas num treino salvo (com sid) não entram: essas se apagam pelo Histórico
   const deHoje = () => Object.entries(state.progress || {}).map(([id, L]) => [id, (L || []).filter(x => x && x.date >= h0() && !x.sid && (x.sets || []).length)]).filter(x => x[1].length);
