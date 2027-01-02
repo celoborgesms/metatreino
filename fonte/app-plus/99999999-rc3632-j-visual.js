@@ -15,7 +15,7 @@
   const TOPO = { 'scr-sessions':['treinos', 'Treinos'], 'scr-challenges':['desafios', 'Desafios'], 'scr-perf':['progresso', 'Progresso'], 'scr-history':['progresso', 'Histórico'], 'scr-profile':['perfil', 'Perfil'] };
   function sub(id){
     const mod = state.active === 'run' ? 'Corrida' : ({ calistenia:'Calistenia', hibrido:'Híbrido' })[typeof modalidadeAtual === 'function' ? modalidadeAtual() : ''] || 'Musculação';
-    return id === 'scr-challenges' ? 'Suas conquistas' : id === 'scr-profile' ? 'Seu canto no app' : mod;
+    return id === 'scr-history' ? 'Todos os seus treinos' : id === 'scr-perf' && !R.classList.contains('mt-desk') ? 'Como você está evoluindo' : id === 'scr-challenges' ? 'Suas conquistas' : id === 'scr-profile' ? 'Seu canto no app' : mod;
   }
   // 36.49 teste 2: na corrida o topo de Treinos é a pista e na calistenia são as barras (antes, sempre os halteres)
   const cenaDe = (id, c) => { if(id !== 'scr-sessions') return c; const m = sub(id); return m === 'Corrida' ? 'corrida' : m === 'Calistenia' ? 'calistenia' : c; };

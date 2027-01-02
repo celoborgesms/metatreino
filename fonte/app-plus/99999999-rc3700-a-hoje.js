@@ -31,12 +31,14 @@
     const M = mod(k), hj = d0(); if(!M) return [];
     const reg = entriesHoje(M), w = M.plan && planStartTs(M) < hj + DIA ? M.plan.workouts.find(x => x.dayIdx === getDayIdx()) : null, out = [];
     let usado = null;
+    // registro que cumpriu o treino de OUTRO dia não vale também pelo de hoje (antes o Início dizia "tudo feito" e Treinos dizia que faltava)
+    const deOutro = x => { const o = M.plan && M.plan.workouts.find(y => String(y.k) === String(x.id || x.k) && y.dayIdx !== getDayIdx()), e = o && entradaConcluidaSemana(o, k); return e && e.at === x.at ? o.dayIdx : 0; };
     if(w){
-      usado = reg.find(x => x.id === w.k || x.k === w.k) || (k === 'lift' ? reg[reg.length - 1] : reg.filter(x => (x.activity || 'corrida') !== 'bike').pop()) || null;
+      const livres = reg.filter(x => !deOutro(x)); usado = livres.find(x => x.id === w.k || x.k === w.k) || (k === 'lift' ? livres[livres.length - 1] : livres.filter(x => (x.activity || 'corrida') !== 'bike').pop()) || null;
       const antes = !usado && entradaConcluidaSemana(w, k), pulo = !usado && (state.skips || []).some(s => s.at === hj && s.module === k && skipEDoTreino(s, w)), n = k === 'lift' && !usado ? feitosHoje(k, w) : 0;
       out.push({ k, w, st: usado ? 'feito' : antes ? 'antes' : pulo ? 'pulado' : n ? 'andando' : 'fazer', reg: usado || antes || null, n });
     }
-    reg.filter(x => x !== usado).forEach(x => out.push({ k, w:null, st:'feito', reg:x, extra:true }));
+    reg.filter(x => x !== usado).forEach(x => out.push({ k, w:null, st:'feito', reg:x, extra:true, de:deOutro(x) }));
     return out;
   }
   // corrida-chave (longão, tiros, ritmo) rende mais com as pernas descansadas; nos outros dias a musculação vem primeiro
@@ -74,7 +76,7 @@
     const feito = x.st === 'feito' || x.st === 'antes', nome = x.w ? tituloDe(x.k, x.w) : liso(x.reg.name) || nomeMod(x.k);
     const sub = x.st === 'feito' ? (x.reg.parcial ? 'Parcial · ' : 'Feito · ') + resumoReg(x) : x.st === 'antes' ? 'Você já fez ' + (di(x.reg.at) > 5 ? 'no ' : 'na ') + DS[di(x.reg.at)] : x.st === 'pulado' ? 'Você pulou hoje' : x.st === 'andando' ? `Em andamento · ${x.n} de ${x.w.exercises.length} exercícios` : detalhe(x.k, x.w);
     const marca = feito ? `<i class="hj-n ok">${ic('ok')}</i>` : n > 1 ? `<i class="hj-n">${i + 1}</i>` : `<i class="hj-n ic">${ic(x.k)}</i>`;
-    const corpo = `${marca}<span class="hj-tx"><small>${x.extra ? 'Atividade extra' : esc(nomeMod(x.k))}</small><b>${esc(nome)}</b><span>${esc(sub.replace(/ · $/, ''))}</span></span>`;
+    const corpo = `${marca}<span class="hj-tx"><small>${x.de ? esc(nomeMod(x.k) + (x.de < getDayIdx() ? ' · era o treino de ' : ' · treino adiantado de ') + DS[x.de]) : x.extra ? 'Atividade extra' : esc(nomeMod(x.k))}</small><b>${esc(nome)}</b><span>${esc(sub.replace(/ · $/, ''))}</span></span>`;
     if(x.st === 'pulado') return `<div class="hj-l ${x.k} pulado">${corpo}<button type="button" class="hj-mini" onclick="mtHojeVolta('${x.k}','${x.w.k}')">Voltar atrás</button></div>`;
     return x.w ? `<button type="button" class="hj-l ${x.k} ${x.st}" onclick="mtHojeAbre('${x.k}','${x.w.k || x.w.dayIdx}')" aria-label="${esc(nomeMod(x.k) + ': ' + nome + '. ' + sub)}">${corpo}<i class="hj-vai" aria-hidden="true">›</i></button>` : `<div class="hj-l ${x.k} ${x.st}">${corpo}</div>`;
   }
@@ -90,12 +92,12 @@
     const livre = `<button type="button" class="hj-mini" onclick="mtHojeLivre()">${X.length ? 'Registrar outra atividade' : 'Registrar atividade'}</button>`;
     if(!prog.length){
       const ini = MK.filter(temPlano).map(k => d0(planStartTs(mod(k)))), espera = ini.length && Math.min(...ini) > d0(), A = antecipaveis();
-      return `<section class="hj" aria-label="Hoje"><div class="hj-desc"><i class="hj-n ic">${ic('lua')}</i><span class="hj-tx"><b>${L.length ? 'Atividade feita hoje' : espera ? 'Seu plano ainda não começou' : 'Hoje é descanso'}</b><span>${esc(proxTxt(P) || 'Nenhum treino marcado nos próximos dias.')}</span></span></div>
+      return `<section class="hj" aria-label="Hoje"><div class="hj-desc"><i class="hj-n ic">${ic('lua')}</i><span class="hj-tx"><b>${L.some(x => x.de) ? 'Treino feito hoje' : L.length ? 'Atividade feita hoje' : espera ? 'Seu plano ainda não começou' : 'Hoje é descanso'}</b><span>${esc(proxTxt(P) || 'Nenhum treino marcado nos próximos dias.')}</span></span></div>
         ${L.map((x, i) => linha(x, i, 1)).join('')}
         ${A.length ? `<details class="hj-ant"><summary>${espera ? 'Começar antes' : 'Antecipar um treino'}</summary>${A.map(x => `<button type="button" class="hj-l ${x.k}" onclick="mtHojeAbre('${x.k}','${x.w.k || x.w.dayIdx}')"><i class="hj-n ic">${ic(x.k)}</i><span class="hj-tx"><small>${esc(DS[di(x.t)])}</small><b>${esc(tituloDe(x.k, x.w))}</b><span>${esc(detalhe(x.k, x.w))}</span></span><i class="hj-vai" aria-hidden="true">›</i></button>`).join('')}</details>` : ''}
         <div class="hj-rod">${livre}</div></section>`;
     }
-    const min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = dica(v), feitos = prog.length - faz.length;
+    const ja = v && v.st === 'fazer' && L.find(x => x.de && x.k === v.k), min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = ja ? `Você já fez hoje o treino de ${DS[ja.de]}. O de hoje pode ficar para outro dia: não precisa fazer os dois.` : dica(v), feitos = prog.length - faz.length;
     const cab = !faz.length ? (prog.some(x => x.st === 'feito' || x.st === 'antes') ? 'Tudo feito por hoje' : 'Hoje você vai descansar') : feitos && prog.length > 1 ? 'Falta ' + (v.k === 'run' ? (caminha() ? 'a caminhada' : 'a corrida') : 'a ' + nomeMod('lift').toLowerCase()) : prog.length > 1 ? 'Dois treinos hoje' : 'Treino de hoje';
     const nRun = caminha() ? 'caminhada' : 'corrida';
     const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Ver ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino') + ' de hoje'}</button>`

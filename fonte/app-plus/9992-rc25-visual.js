@@ -129,7 +129,7 @@ function _siPadraoSel(W){
 }
 function _siLinhas(x){
   if(!x || !_siAbre(x)) return '';
-  const det = i=>i.m !== 'lift' ? (i.km ? `${i.km.toFixed(1).replace('.', ',')} km` : i.min ? `${Math.round(i.min)} min` : '') : (i.min ? `${Math.round(i.min)} min` : '');
+  const det = i=>i.m !== 'lift' ? (i.km ? `${(Math.round(i.km*100)/100).toLocaleString('pt-BR')} km` : i.min ? `${Math.round(i.min)} min` : '') : (i.min ? `${Math.round(i.min)} min` : '');
   return `<div class="si-lista" role="group" aria-label="${SI_DIA_LONGO[x.d-1]}: ${x.itens.length} ${x.itens.length === 1 ? 'atividade' : 'atividades'}">
     <div class="si-lista-t">${x.hoje ? 'Hoje · ' : ''}${SI_DIA_LONGO[x.d-1]}</div>
     ${x.itens.map((i, k)=>`<button type="button" class="si-linha ${i.m} ${i.st}" onclick="mtSiAbrir(${x.t0},${k})">
@@ -148,7 +148,7 @@ function mtSemanaCartaoHTML(){
   // feitos além do previsto aparecem como "extra" (antes: "4 de 2")
   const cont = T=>T.p ? `<b>${T.cumpridos || 0}</b> de ${T.p}${T.extras ? ` + ${T.extras} ${T.extras === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
   const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift', _siNomeLift() === 'Calistenia')} ${_siNomeLift()} ${cont(W.tot.lift)}</span>`);
-  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
+  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${(Math.round(W.tot.run.km*100)/100).toLocaleString('pt-BR')} km` : ''}</span>`);
   if(W.tot.walk.p || W.tot.walk.f) L.push(`<span class="si-leg walk">${_siIco('walk')} Caminhada ${cont(W.tot.walk)}</span>`);
   if(W.tot.bike.p || W.tot.bike.f) L.push(`<span class="si-leg bike">${_siIco('bike')} Ciclismo ${cont(W.tot.bike)}</span>`);
   const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';

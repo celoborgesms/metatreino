@@ -19,7 +19,7 @@
   function assunto(e){
     const id = e.id;
     if(['pg-semana', 'pg-cartoes', 'perf-personalizar', 'mt62-prog', 'perf-empty', 'perf-mod'].includes(id) || e.classList.contains('seg-nav')) return 'ini';
-    if(id === 'pg-volta') return 'volta';
+    if(id === 'pg-volta') return 'volta'; if(id === 'pg-qual') return 'const';
     if(e.classList.contains('pf-sec')) return 'x';
     if(id === 'ev-card' || id === 'perf-cali') return 'forca';
     if(id === 'card-records') return run() ? 'corrida' : 'forca';
@@ -42,7 +42,7 @@
   function valor(k){
     try{
       if(k === 'forca'){ const d = document.querySelector('#ev-card .ev-c-d'), p = /([+\-−]\s?[\d.,]+%)/.exec(T(d)), b = T(d && d.querySelector('b')); if(p && b) return [p[1], b]; const n = document.querySelectorAll('#records-list .rec-row').length; return n ? [T(document.querySelector('#records-list .rec-val')), 'seu maior recorde'] : ['Recordes', 'aparecem com os registros']; }
-      if(k === 'corrida'){ const g = Date.now() - 30 * 864e5, L = ((state.modules.run || {}).history || []).filter(h => h && h.at >= g && h.activity !== 'forca'), km = L.reduce((s, h) => s + (+h.distance || 0), 0); return L.length ? [num(km, km < 100 ? 1 : 0) + ' km', 'nos últimos 30 dias'] : ['Sem registro', 'nos últimos 30 dias']; }
+      if(k === 'corrida'){ const g = Date.now() - 30 * 864e5, L = ((state.modules.run || {}).history || []).filter(h => h && h.at >= g && h.activity !== 'forca'), km = L.reduce((s, h) => s + (+h.distance || 0), 0); return L.length ? [(Math.round(km * 100) / 100).toLocaleString('pt-BR') + ' km', 'nos últimos 30 dias'] : ['Sem registro', 'nos últimos 30 dias']; }
       if(k === 'musculos'){ const r = T(document.querySelector('.mt36r-perf-cab b')); const [a, ...b] = r.split(' · '); return /sem estimativa/i.test(a) ? ['Sem estimativa', 'aparece com os registros'] : r ? [a.replace(/^Músculos /i, '').replace(/^./, c => c.toUpperCase()), (b.join(' · ') || 'recuperação de hoje').replace(/^falta o sono$/i, 'sono ainda não informado')] : ['Mapa', 'músculos da semana']; }
       if(k === 'corpo'){ const W = (state.weights || []).filter(x => +x.weight).sort((a, b) => a.date - b.date), u = W[W.length - 1]; if(!u) return ['Registrar', 'peso, medidas e fotos']; const a = W.length > 1 ? u.weight - W[0].weight : 0; return [num(u.weight, 1) + ' kg', Math.abs(a) >= .1 ? `${a > 0 ? '+' : '−'}${num(Math.abs(a), 1)} kg desde o início` : 'última pesagem']; }
       if(k === 'metas'){ const L = mdItens(); if(!L.length) return ['Criar meta', 'força, corrida ou peso']; const p = mdPrincipal(); return [Math.round(p.pct) + '%', p.peso ? 'meta de peso' : p.m.nome || 'meta de corrida']; }
@@ -57,7 +57,7 @@
     const est = d => d.itens.some(i => i.st === 'feito') ? ['f', 'treino feito'] : d.itens.some(i => i.st === 'hoje') ? ['h', 'treino de hoje'] : d.itens.some(i => i.st === 'previsto') ? ['p', 'treino previsto'] : d.itens.some(i => i.st === 'faltou' || i.st === 'pulou') ? ['n', 'não feito'] : ['', 'sem treino'];
     return `<div class="pg-sem-t"><b>Esta semana</b><small>${falta ? `${falta === 1 ? 'falta 1 treino' : `faltam ${falta} treinos`}` : F.length ? 'tudo feito' : 'sem treino previsto'}</small></div>
       <div class="pg-dias">${L.map((d, i) => { const [c, t] = est(d); return `<span class="${c}${d.hoje ? ' hoje' : ''}" role="img" aria-label="${N[i]}: ${t}"><i>${c === 'f' ? svg('<path d="M6 12.5l4 4 8-9"/>') : ''}</i><small>${D[i]}</small></span>`; }).join('')}</div>
-      <div class="pg-nums"><span><b>${F.length}</b><small>${F.length === 1 ? 'treino' : 'treinos'}</small></span><span><b>${h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`}</b><small>treinando</small></span>${km ? `<span><b>${num(km, 1)} km</b><small>percorridos</small></span>` : ''}</div>`;
+      <div class="pg-nums"><span><b>${F.length}</b><small>${F.length === 1 ? 'treino' : 'treinos'}</small></span><span><b>${h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`}</b><small>treinando</small></span>${km ? `<span><b>${(Math.round(km * 100) / 100).toLocaleString('pt-BR')} km</b><small>percorridos</small></span>` : ''}</div>`;
   }
   function desenha(){
     const w = wrap(), s = scr(); if(!w || !s || !state.modules) return;
@@ -65,15 +65,23 @@
     if(desk()){ if(s.dataset.vista) s.removeAttribute('data-vista'); return; }
     let a = $i('pg-semana'), c = $i('pg-cartoes'), v = $i('pg-volta');
     if(!a){ a = document.createElement('section'); a.id = 'pg-semana'; a.className = 'card'; c = document.createElement('div'); c.id = 'pg-cartoes'; v = document.createElement('div'); v.id = 'pg-volta'; v.innerHTML = `<button type="button" onclick="mtProgressoVoltar()" aria-label="Voltar para Progresso">${svg('<path d="M14.5 5.5L8 12l6.5 6.5"/>')}</button><h2></h2>`; w.append(a, c, v); marca(); }
-    const S = comConteudo(), ord = run() ? ['corrida', 'const', 'musculos', 'corpo', 'metas', 'forca'] : ['forca', 'const', 'musculos', 'corpo', 'metas', 'corrida'];
-    const hs = semana(), hc = ord.filter(k => S.has(k)).map(k => { const [x, y] = valor(k); return `<button type="button" class="card pg-c" data-k="${k}" onclick="mtProgressoAbrir('${k}')"><span class="pg-k">${svg(ICO[k])}${NOME[k]}</span><b>${esc(x)}</b><small>${esc(y)}</small></button>`; }).join('');
+    const S = comConteudo(), M = state.modules, tL = !!M.lift, tR = !!M.run; if(tL) S.add('forca'); if(tR) S.add('corrida');
+    const nl = ({ calistenia:'Calistenia', hibrido:'Musculação e calistenia' })[typeof modalidadeAtual === 'function' ? modalidadeAtual() : ''] || 'Musculação', G = [[nl, tL ? ['forca', 'musculos'] : []], ['Corrida e cardio', tR || S.has('corrida') ? ['corrida'] : []], ['Você', ['const', 'corpo', 'metas'].concat(tL ? [] : ['musculos'])]];
+    const hs = semana(), hc = G.map(([t, ks]) => { const L = ks.filter(k => S.has(k)); return L.length ? `<h3>${esc(t)}</h3>` + L.map((k, i) => { const [x, y] = valor(k); return `<button type="button" class="card pg-c${L.length % 2 && i === L.length - 1 ? ' larga' : ''}" data-k="${k}" onclick="mtProgressoAbrir('${k}')"><span class="pg-k">${svg(ICO[k])}${k === 'corrida' ? 'Distância e ritmo' : NOME[k]}</span><b>${esc(x)}</b><small>${esc(y)}</small></button>`; }).join('') : ''; }).join('');
     if(a.__h !== hs){ a.innerHTML = hs; a.__h = hs; } if(c.__h !== hc){ c.innerHTML = hc; c.__h = hc; }
     if(visto !== 'ini' && !S.has(visto)) visto = 'ini';
+    // Constância tem gráficos das duas modalidades: a escolha fica ali dentro
+    let q = $i('pg-qual'); if(visto === 'const' && tL && tR){ if(!q){ q = document.createElement('div'); q.id = 'pg-qual'; q.className = 'mod-toggle'; q.setAttribute('role', 'group'); q.setAttribute('aria-label', 'Modalidade dos gráficos'); w.append(q); } const hq = [['lift', nl], ['run', 'Corrida e cardio']].map(([m, n]) => `<button type="button" class="seg ${state.active === m ? 'on' : ''}" aria-pressed="${state.active === m}" onclick="mtProgressoQual('${m}')">${esc(n)}</button>`).join(''); if(q.__h !== hq){ q.innerHTML = hq; q.__h = hq; } } else if(q) q.remove();
     if(s.dataset.vista !== visto) s.dataset.vista = visto;
     const h = v.querySelector('h2'), n = NOME[visto] || ''; if(h.textContent !== n) h.textContent = n;
   }
   function vai(k){ visto = k; desenha(); scrollTo(0, 0); if(k !== 'ini') try{ dispatchEvent(new Event('resize')); }catch(e){} }
+  // cada assunto abre já na modalidade dele; ao sair de Progresso a modalidade volta a ser a de antes
+  let antes = null;
+  function usa(m){ if(!state.modules[m] || state.active === m) return; if(antes == null) antes = state.active; state.active = m; const v = visto; renderPerf(); visto = v; }
+  window.mtProgressoQual = m => { usa(m); desenha(); };
   window.mtProgressoAbrir = function(k){
+    if(!desk()){ if(k === 'forca') usa('lift'); else if(k === 'corrida') usa('run'); }
     const so = [...wrap().children].filter(e => e.dataset.pg === k), cd = $i('cd-entrada');   // só a porta do cardio: abre direto
     if(k === 'corrida' && !run() && cd && so.every(e => e === cd || e.id === 'perf-run-card')) return cd.click();
     try{ history.pushState({ mtPg:k }, ''); }catch(e){} vai(k);
@@ -82,7 +90,7 @@
   addEventListener('popstate', () => { if(visto !== 'ini' && !(history.state && history.state.mtPg)){ const aqui = scr() && scr().classList.contains('active'); visto = 'ini'; if(aqui) vai('ini'); } });
   // tocar na aba (ou vir de outra tela) começa pelos cartões; redesenhar a própria tela não tira a pessoa de onde está
   addEventListener('click', e => { const t = e.target.closest && e.target.closest('.tab'); if(t && visto !== 'ini'){ visto = 'ini'; setTimeout(() => { if(scr().classList.contains('active')) vai('ini'); }, 0); } }, true);
-  mtGancho('goTab', { depois(t){ if(t !== 'perf') visto = 'ini'; if(t === 'perf'){ desenha(); [60, 400].forEach(ms => setTimeout(() => { if(state.ui && state.ui.tab === 'perf' || scr().classList.contains('active')) desenha(); }, ms)); } } });
+  mtGancho('goTab', { antes(t){ if(t !== 'perf' && antes != null){ if(state.modules[antes]) state.active = antes; antes = null; } }, depois(t){ if(t !== 'perf') visto = 'ini'; if(t === 'perf'){ desenha(); [60, 400].forEach(ms => setTimeout(() => { if(state.ui && state.ui.tab === 'perf' || scr().classList.contains('active')) desenha(); }, ms)); } } });
   mtGancho('perfAplica', { depois(){ try{ desenha(); }catch(e){ console.log('progresso:', e); } } });
   // atalhos antigos que rolavam até um bloco
   const corpo0 = window.pfIrCorpo; if(typeof corpo0 === 'function') window.pfIrCorpo = function(){ if(desk()) return corpo0.apply(this, arguments); goTab('perf'); setTimeout(() => { try{ pfCorpoAtualiza(); }catch(e){} mtProgressoAbrir('corpo'); }, 120); };
@@ -111,7 +119,7 @@ ${Object.keys(NOME).map(k => `#scr-perf[data-vista=${k}] .wrap>:not([data-pg=${k
 .pg-dias .f i{background:var(--primary)}.pg-dias .f svg{width:18px;height:18px;fill:none;stroke:var(--on-primary,#17130a);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.pg-dias :is(.p,.h) i{background:none;border:2px solid var(--border-strong)}.pg-dias .h i{border-color:var(--primary)}
 .pg-dias small{font-size:12px;color:var(--text-dim)}.pg-dias .hoje small{color:var(--text-strong);font-weight:800}
 .pg-nums{display:flex;gap:10px;border-top:1px solid var(--border);padding-top:12px}.pg-nums span{flex:1;min-width:0}.pg-nums b,.pg-nums small{display:block}.pg-nums b{font-size:19px;color:var(--text-strong);font-variant-numeric:tabular-nums;white-space:nowrap}.pg-nums small{font-size:12.5px;color:var(--text-dim)}
-#pg-cartoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#pg-cartoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#pg-cartoes h3{grid-column:1/-1;margin:10px 2px 0;font-size:16px;font-weight:800;color:var(--text-strong)}#pg-cartoes .larga{grid-column:1/-1;min-height:92px}#scr-perf .wrap>#pg-qual{order:-55!important;margin:0 0 12px}
 html .pg-c.card{margin:0;padding:14px;min-height:112px;text-align:left;display:flex;flex-direction:column;cursor:pointer;color:var(--text);font:inherit}.pg-c:active{transform:scale(.985)}
 .pg-k{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--text-dim);margin-bottom:auto;padding-bottom:10px}.pg-k svg{flex:none;width:19px;height:19px;fill:none;stroke:var(--primary);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pg-c>b{font-size:20px;line-height:1.2;color:var(--text-strong);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.pg-c>small{font-size:12.5px;line-height:1.35;color:var(--text-dim);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

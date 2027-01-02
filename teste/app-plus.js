@@ -1,5 +1,5 @@
 // =====================================================================
-// MetaTreino 2027.5.2-dev.1 — app-plus.js
+// MetaTreino 2027.6.0-dev.1 — app-plus.js
 // Camada de evolução carregada DEPOIS do app.js. Não recria nada que já funciona:
 // estende, corrige e acrescenta. Todas as funções do app.js continuam valendo.
 //
@@ -8,7 +8,7 @@
 // =====================================================================
 'use strict';
 
-const MTP = { versao: '2027.5.2-dev.1' };
+const MTP = { versao: '2027.6.0-dev.1' };
 
 // ---------- GANCHOS ----------
 // Jeito único de acrescentar comportamento às funções de tela do app.js, sem
@@ -29927,7 +29927,7 @@ function _siPadraoSel(W){
 }
 function _siLinhas(x){
   if(!x || !_siAbre(x)) return '';
-  const det = i=>i.m !== 'lift' ? (i.km ? `${i.km.toFixed(1).replace('.', ',')} km` : i.min ? `${Math.round(i.min)} min` : '') : (i.min ? `${Math.round(i.min)} min` : '');
+  const det = i=>i.m !== 'lift' ? (i.km ? `${(Math.round(i.km*100)/100).toLocaleString('pt-BR')} km` : i.min ? `${Math.round(i.min)} min` : '') : (i.min ? `${Math.round(i.min)} min` : '');
   return `<div class="si-lista" role="group" aria-label="${SI_DIA_LONGO[x.d-1]}: ${x.itens.length} ${x.itens.length === 1 ? 'atividade' : 'atividades'}">
     <div class="si-lista-t">${x.hoje ? 'Hoje · ' : ''}${SI_DIA_LONGO[x.d-1]}</div>
     ${x.itens.map((i, k)=>`<button type="button" class="si-linha ${i.m} ${i.st}" onclick="mtSiAbrir(${x.t0},${k})">
@@ -29946,7 +29946,7 @@ function mtSemanaCartaoHTML(){
   // feitos além do previsto aparecem como "extra" (antes: "4 de 2")
   const cont = T=>T.p ? `<b>${T.cumpridos || 0}</b> de ${T.p}${T.extras ? ` + ${T.extras} ${T.extras === 1 ? 'extra' : 'extras'}` : ''}` : `<b>${T.f}</b>`;
   const L = []; if(W.tot.lift.p || W.tot.lift.f) L.push(`<span class="si-leg lift">${_siIco('lift', _siNomeLift() === 'Calistenia')} ${_siNomeLift()} ${cont(W.tot.lift)}</span>`);
-  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${W.tot.run.km.toFixed(1).replace('.', ',')} km` : ''}</span>`);
+  if(W.tot.run.p || W.tot.run.f) L.push(`<span class="si-leg run">${_siIco('run')} Corrida ${cont(W.tot.run)}${W.tot.run.km ? ` · ${(Math.round(W.tot.run.km*100)/100).toLocaleString('pt-BR')} km` : ''}</span>`);
   if(W.tot.walk.p || W.tot.walk.f) L.push(`<span class="si-leg walk">${_siIco('walk')} Caminhada ${cont(W.tot.walk)}</span>`);
   if(W.tot.bike.p || W.tot.bike.f) L.push(`<span class="si-leg bike">${_siIco('bike')} Ciclismo ${cont(W.tot.bike)}</span>`);
   const resumo = W.ferias ? 'Férias: a semana não conta' : W.plan ? `<b>${W.feitos}</b> de ${W.plan} ${W.plan === 1 ? 'treino' : 'treinos'}` : W.feitos ? `<b>${W.feitos}</b> ${W.feitos === 1 ? 'atividade' : 'atividades'}` : 'Sem treinos previstos';
@@ -62627,9 +62627,10 @@ html:not(.tema-claro) .exm-q::after{content:'';position:absolute;inset:0;backgro
   function humor(E){ if(R.hasAttribute('data-foco')) return 'noite'; const c = E.clima; if(E.hora === 'noite') return 'noite'; if(E.chuva) return 'chuva'; if(c === 'nevoa') return 'neblina'; return E.hora; }
   // o número pintado na pista é o do treino de hoje: distância; sem distância, os minutos; vale para corrida, caminhada e bicicleta, cada uma na sua pista; só musculação, nada
   function numero(reusar){
-    try{ if(!reusar) vista(); if(!hoje || hoje.m === 'lift') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
+    try{ if(!reusar) vista(); if(!hoje || hoje.m === 'lift') return ''; if(hoje.st !== 'feito'){ const f = (mtSemanaIntegrada().dias.find(x => x.hoje) || { itens:[] }).itens.filter(i => i.st === 'feito' && i.m === hoje.m).pop(); if(f) hoje = f; }   // já correu hoje (mesmo sendo o treino de outro dia): vale o que foi feito, não o previsto
+      let km = +hoje.km || 0, min = +hoje.min || 0;
       if(hoje.st !== 'feito'){ const w = ((state.modules.run.plan || {}).workouts || []).find(x => x.dayIdx === ((new Date().getDay() + 6) % 7) + 1); km = w && +w.targetKm || 0; min = w && +w.duration || min; }
-      return km ? (km >= 10 ? Math.round(km) : Math.round(km*10)/10).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
+      return km ? (Math.round(km*100)/100).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
   }
   // quatro cantos do chão → transformação do texto (fica parado: não pesa na animação)
   function pista(Q, txt, m){ if(!Q || !txt) return ''; const w = 300, a = 96, k = parseFloat(R.style.getPropertyValue('--u')) || .4, P = Q.map(c => [c[0] - Q[0][0], c[1] - Q[0][1]]), [p, q, r, s] = P;
@@ -63754,7 +63755,7 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT32G;
   const TOPO = { 'scr-sessions':['treinos', 'Treinos'], 'scr-challenges':['desafios', 'Desafios'], 'scr-perf':['progresso', 'Progresso'], 'scr-history':['progresso', 'Histórico'], 'scr-profile':['perfil', 'Perfil'] };
   function sub(id){
     const mod = state.active === 'run' ? 'Corrida' : ({ calistenia:'Calistenia', hibrido:'Híbrido' })[typeof modalidadeAtual === 'function' ? modalidadeAtual() : ''] || 'Musculação';
-    return id === 'scr-challenges' ? 'Suas conquistas' : id === 'scr-profile' ? 'Seu canto no app' : mod;
+    return id === 'scr-history' ? 'Todos os seus treinos' : id === 'scr-perf' && !R.classList.contains('mt-desk') ? 'Como você está evoluindo' : id === 'scr-challenges' ? 'Suas conquistas' : id === 'scr-profile' ? 'Seu canto no app' : mod;
   }
   // 36.49 teste 2: na corrida o topo de Treinos é a pista e na calistenia são as barras (antes, sempre os halteres)
   const cenaDe = (id, c) => { if(id !== 'scr-sessions') return c; const m = sub(id); return m === 'Corrida' ? 'corrida' : m === 'Calistenia' ? 'calistenia' : c; };
@@ -66526,12 +66527,14 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     const M = mod(k), hj = d0(); if(!M) return [];
     const reg = entriesHoje(M), w = M.plan && planStartTs(M) < hj + DIA ? M.plan.workouts.find(x => x.dayIdx === getDayIdx()) : null, out = [];
     let usado = null;
+    // registro que cumpriu o treino de OUTRO dia não vale também pelo de hoje (antes o Início dizia "tudo feito" e Treinos dizia que faltava)
+    const deOutro = x => { const o = M.plan && M.plan.workouts.find(y => String(y.k) === String(x.id || x.k) && y.dayIdx !== getDayIdx()), e = o && entradaConcluidaSemana(o, k); return e && e.at === x.at ? o.dayIdx : 0; };
     if(w){
-      usado = reg.find(x => x.id === w.k || x.k === w.k) || (k === 'lift' ? reg[reg.length - 1] : reg.filter(x => (x.activity || 'corrida') !== 'bike').pop()) || null;
+      const livres = reg.filter(x => !deOutro(x)); usado = livres.find(x => x.id === w.k || x.k === w.k) || (k === 'lift' ? livres[livres.length - 1] : livres.filter(x => (x.activity || 'corrida') !== 'bike').pop()) || null;
       const antes = !usado && entradaConcluidaSemana(w, k), pulo = !usado && (state.skips || []).some(s => s.at === hj && s.module === k && skipEDoTreino(s, w)), n = k === 'lift' && !usado ? feitosHoje(k, w) : 0;
       out.push({ k, w, st: usado ? 'feito' : antes ? 'antes' : pulo ? 'pulado' : n ? 'andando' : 'fazer', reg: usado || antes || null, n });
     }
-    reg.filter(x => x !== usado).forEach(x => out.push({ k, w:null, st:'feito', reg:x, extra:true }));
+    reg.filter(x => x !== usado).forEach(x => out.push({ k, w:null, st:'feito', reg:x, extra:true, de:deOutro(x) }));
     return out;
   }
   // corrida-chave (longão, tiros, ritmo) rende mais com as pernas descansadas; nos outros dias a musculação vem primeiro
@@ -66569,7 +66572,7 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     const feito = x.st === 'feito' || x.st === 'antes', nome = x.w ? tituloDe(x.k, x.w) : liso(x.reg.name) || nomeMod(x.k);
     const sub = x.st === 'feito' ? (x.reg.parcial ? 'Parcial · ' : 'Feito · ') + resumoReg(x) : x.st === 'antes' ? 'Você já fez ' + (di(x.reg.at) > 5 ? 'no ' : 'na ') + DS[di(x.reg.at)] : x.st === 'pulado' ? 'Você pulou hoje' : x.st === 'andando' ? `Em andamento · ${x.n} de ${x.w.exercises.length} exercícios` : detalhe(x.k, x.w);
     const marca = feito ? `<i class="hj-n ok">${ic('ok')}</i>` : n > 1 ? `<i class="hj-n">${i + 1}</i>` : `<i class="hj-n ic">${ic(x.k)}</i>`;
-    const corpo = `${marca}<span class="hj-tx"><small>${x.extra ? 'Atividade extra' : esc(nomeMod(x.k))}</small><b>${esc(nome)}</b><span>${esc(sub.replace(/ · $/, ''))}</span></span>`;
+    const corpo = `${marca}<span class="hj-tx"><small>${x.de ? esc(nomeMod(x.k) + (x.de < getDayIdx() ? ' · era o treino de ' : ' · treino adiantado de ') + DS[x.de]) : x.extra ? 'Atividade extra' : esc(nomeMod(x.k))}</small><b>${esc(nome)}</b><span>${esc(sub.replace(/ · $/, ''))}</span></span>`;
     if(x.st === 'pulado') return `<div class="hj-l ${x.k} pulado">${corpo}<button type="button" class="hj-mini" onclick="mtHojeVolta('${x.k}','${x.w.k}')">Voltar atrás</button></div>`;
     return x.w ? `<button type="button" class="hj-l ${x.k} ${x.st}" onclick="mtHojeAbre('${x.k}','${x.w.k || x.w.dayIdx}')" aria-label="${esc(nomeMod(x.k) + ': ' + nome + '. ' + sub)}">${corpo}<i class="hj-vai" aria-hidden="true">›</i></button>` : `<div class="hj-l ${x.k} ${x.st}">${corpo}</div>`;
   }
@@ -66585,12 +66588,12 @@ html.com-cena #scr-home #home-goal .mt-relogio{color:#ffdb94!important;font-size
     const livre = `<button type="button" class="hj-mini" onclick="mtHojeLivre()">${X.length ? 'Registrar outra atividade' : 'Registrar atividade'}</button>`;
     if(!prog.length){
       const ini = MK.filter(temPlano).map(k => d0(planStartTs(mod(k)))), espera = ini.length && Math.min(...ini) > d0(), A = antecipaveis();
-      return `<section class="hj" aria-label="Hoje"><div class="hj-desc"><i class="hj-n ic">${ic('lua')}</i><span class="hj-tx"><b>${L.length ? 'Atividade feita hoje' : espera ? 'Seu plano ainda não começou' : 'Hoje é descanso'}</b><span>${esc(proxTxt(P) || 'Nenhum treino marcado nos próximos dias.')}</span></span></div>
+      return `<section class="hj" aria-label="Hoje"><div class="hj-desc"><i class="hj-n ic">${ic('lua')}</i><span class="hj-tx"><b>${L.some(x => x.de) ? 'Treino feito hoje' : L.length ? 'Atividade feita hoje' : espera ? 'Seu plano ainda não começou' : 'Hoje é descanso'}</b><span>${esc(proxTxt(P) || 'Nenhum treino marcado nos próximos dias.')}</span></span></div>
         ${L.map((x, i) => linha(x, i, 1)).join('')}
         ${A.length ? `<details class="hj-ant"><summary>${espera ? 'Começar antes' : 'Antecipar um treino'}</summary>${A.map(x => `<button type="button" class="hj-l ${x.k}" onclick="mtHojeAbre('${x.k}','${x.w.k || x.w.dayIdx}')"><i class="hj-n ic">${ic(x.k)}</i><span class="hj-tx"><small>${esc(DS[di(x.t)])}</small><b>${esc(tituloDe(x.k, x.w))}</b><span>${esc(detalhe(x.k, x.w))}</span></span><i class="hj-vai" aria-hidden="true">›</i></button>`).join('')}</details>` : ''}
         <div class="hj-rod">${livre}</div></section>`;
     }
-    const min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = dica(v), feitos = prog.length - faz.length;
+    const ja = v && v.st === 'fazer' && L.find(x => x.de && x.k === v.k), min = faz.reduce((s, x) => s + (+x.w.duration || 0), 0), dc = ja ? `Você já fez hoje o treino de ${DS[ja.de]}. O de hoje pode ficar para outro dia: não precisa fazer os dois.` : dica(v), feitos = prog.length - faz.length;
     const cab = !faz.length ? (prog.some(x => x.st === 'feito' || x.st === 'antes') ? 'Tudo feito por hoje' : 'Hoje você vai descansar') : feitos && prog.length > 1 ? 'Falta ' + (v.k === 'run' ? (caminha() ? 'a caminhada' : 'a corrida') : 'a ' + nomeMod('lift').toLowerCase()) : prog.length > 1 ? 'Dois treinos hoje' : 'Treino de hoje';
     const nRun = caminha() ? 'caminhada' : 'corrida';
     const bt = !v ? '' : v.k === 'lift' ? `<button type="button" class="btn btn-primary btn-block hj-ir" onclick="mtHojeComeca('lift','${v.w.k}')">${v.st === 'andando' && v.n >= v.w.exercises.length ? 'Concluir treino' : v.st === 'andando' ? 'Continuar treino' : 'Ver ' + (prog.length > 1 ? nomeMod('lift').toLowerCase() : 'treino') + ' de hoje'}</button>`
@@ -67004,7 +67007,7 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
   function assunto(e){
     const id = e.id;
     if(['pg-semana', 'pg-cartoes', 'perf-personalizar', 'mt62-prog', 'perf-empty', 'perf-mod'].includes(id) || e.classList.contains('seg-nav')) return 'ini';
-    if(id === 'pg-volta') return 'volta';
+    if(id === 'pg-volta') return 'volta'; if(id === 'pg-qual') return 'const';
     if(e.classList.contains('pf-sec')) return 'x';
     if(id === 'ev-card' || id === 'perf-cali') return 'forca';
     if(id === 'card-records') return run() ? 'corrida' : 'forca';
@@ -67027,7 +67030,7 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
   function valor(k){
     try{
       if(k === 'forca'){ const d = document.querySelector('#ev-card .ev-c-d'), p = /([+\-−]\s?[\d.,]+%)/.exec(T(d)), b = T(d && d.querySelector('b')); if(p && b) return [p[1], b]; const n = document.querySelectorAll('#records-list .rec-row').length; return n ? [T(document.querySelector('#records-list .rec-val')), 'seu maior recorde'] : ['Recordes', 'aparecem com os registros']; }
-      if(k === 'corrida'){ const g = Date.now() - 30 * 864e5, L = ((state.modules.run || {}).history || []).filter(h => h && h.at >= g && h.activity !== 'forca'), km = L.reduce((s, h) => s + (+h.distance || 0), 0); return L.length ? [num(km, km < 100 ? 1 : 0) + ' km', 'nos últimos 30 dias'] : ['Sem registro', 'nos últimos 30 dias']; }
+      if(k === 'corrida'){ const g = Date.now() - 30 * 864e5, L = ((state.modules.run || {}).history || []).filter(h => h && h.at >= g && h.activity !== 'forca'), km = L.reduce((s, h) => s + (+h.distance || 0), 0); return L.length ? [(Math.round(km * 100) / 100).toLocaleString('pt-BR') + ' km', 'nos últimos 30 dias'] : ['Sem registro', 'nos últimos 30 dias']; }
       if(k === 'musculos'){ const r = T(document.querySelector('.mt36r-perf-cab b')); const [a, ...b] = r.split(' · '); return /sem estimativa/i.test(a) ? ['Sem estimativa', 'aparece com os registros'] : r ? [a.replace(/^Músculos /i, '').replace(/^./, c => c.toUpperCase()), (b.join(' · ') || 'recuperação de hoje').replace(/^falta o sono$/i, 'sono ainda não informado')] : ['Mapa', 'músculos da semana']; }
       if(k === 'corpo'){ const W = (state.weights || []).filter(x => +x.weight).sort((a, b) => a.date - b.date), u = W[W.length - 1]; if(!u) return ['Registrar', 'peso, medidas e fotos']; const a = W.length > 1 ? u.weight - W[0].weight : 0; return [num(u.weight, 1) + ' kg', Math.abs(a) >= .1 ? `${a > 0 ? '+' : '−'}${num(Math.abs(a), 1)} kg desde o início` : 'última pesagem']; }
       if(k === 'metas'){ const L = mdItens(); if(!L.length) return ['Criar meta', 'força, corrida ou peso']; const p = mdPrincipal(); return [Math.round(p.pct) + '%', p.peso ? 'meta de peso' : p.m.nome || 'meta de corrida']; }
@@ -67042,7 +67045,7 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
     const est = d => d.itens.some(i => i.st === 'feito') ? ['f', 'treino feito'] : d.itens.some(i => i.st === 'hoje') ? ['h', 'treino de hoje'] : d.itens.some(i => i.st === 'previsto') ? ['p', 'treino previsto'] : d.itens.some(i => i.st === 'faltou' || i.st === 'pulou') ? ['n', 'não feito'] : ['', 'sem treino'];
     return `<div class="pg-sem-t"><b>Esta semana</b><small>${falta ? `${falta === 1 ? 'falta 1 treino' : `faltam ${falta} treinos`}` : F.length ? 'tudo feito' : 'sem treino previsto'}</small></div>
       <div class="pg-dias">${L.map((d, i) => { const [c, t] = est(d); return `<span class="${c}${d.hoje ? ' hoje' : ''}" role="img" aria-label="${N[i]}: ${t}"><i>${c === 'f' ? svg('<path d="M6 12.5l4 4 8-9"/>') : ''}</i><small>${D[i]}</small></span>`; }).join('')}</div>
-      <div class="pg-nums"><span><b>${F.length}</b><small>${F.length === 1 ? 'treino' : 'treinos'}</small></span><span><b>${h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`}</b><small>treinando</small></span>${km ? `<span><b>${num(km, 1)} km</b><small>percorridos</small></span>` : ''}</div>`;
+      <div class="pg-nums"><span><b>${F.length}</b><small>${F.length === 1 ? 'treino' : 'treinos'}</small></span><span><b>${h ? `${h} h${m ? ' ' + String(m).padStart(2, '0') : ''}` : `${m} min`}</b><small>treinando</small></span>${km ? `<span><b>${(Math.round(km * 100) / 100).toLocaleString('pt-BR')} km</b><small>percorridos</small></span>` : ''}</div>`;
   }
   function desenha(){
     const w = wrap(), s = scr(); if(!w || !s || !state.modules) return;
@@ -67050,15 +67053,23 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
     if(desk()){ if(s.dataset.vista) s.removeAttribute('data-vista'); return; }
     let a = $i('pg-semana'), c = $i('pg-cartoes'), v = $i('pg-volta');
     if(!a){ a = document.createElement('section'); a.id = 'pg-semana'; a.className = 'card'; c = document.createElement('div'); c.id = 'pg-cartoes'; v = document.createElement('div'); v.id = 'pg-volta'; v.innerHTML = `<button type="button" onclick="mtProgressoVoltar()" aria-label="Voltar para Progresso">${svg('<path d="M14.5 5.5L8 12l6.5 6.5"/>')}</button><h2></h2>`; w.append(a, c, v); marca(); }
-    const S = comConteudo(), ord = run() ? ['corrida', 'const', 'musculos', 'corpo', 'metas', 'forca'] : ['forca', 'const', 'musculos', 'corpo', 'metas', 'corrida'];
-    const hs = semana(), hc = ord.filter(k => S.has(k)).map(k => { const [x, y] = valor(k); return `<button type="button" class="card pg-c" data-k="${k}" onclick="mtProgressoAbrir('${k}')"><span class="pg-k">${svg(ICO[k])}${NOME[k]}</span><b>${esc(x)}</b><small>${esc(y)}</small></button>`; }).join('');
+    const S = comConteudo(), M = state.modules, tL = !!M.lift, tR = !!M.run; if(tL) S.add('forca'); if(tR) S.add('corrida');
+    const nl = ({ calistenia:'Calistenia', hibrido:'Musculação e calistenia' })[typeof modalidadeAtual === 'function' ? modalidadeAtual() : ''] || 'Musculação', G = [[nl, tL ? ['forca', 'musculos'] : []], ['Corrida e cardio', tR || S.has('corrida') ? ['corrida'] : []], ['Você', ['const', 'corpo', 'metas'].concat(tL ? [] : ['musculos'])]];
+    const hs = semana(), hc = G.map(([t, ks]) => { const L = ks.filter(k => S.has(k)); return L.length ? `<h3>${esc(t)}</h3>` + L.map((k, i) => { const [x, y] = valor(k); return `<button type="button" class="card pg-c${L.length % 2 && i === L.length - 1 ? ' larga' : ''}" data-k="${k}" onclick="mtProgressoAbrir('${k}')"><span class="pg-k">${svg(ICO[k])}${k === 'corrida' ? 'Distância e ritmo' : NOME[k]}</span><b>${esc(x)}</b><small>${esc(y)}</small></button>`; }).join('') : ''; }).join('');
     if(a.__h !== hs){ a.innerHTML = hs; a.__h = hs; } if(c.__h !== hc){ c.innerHTML = hc; c.__h = hc; }
     if(visto !== 'ini' && !S.has(visto)) visto = 'ini';
+    // Constância tem gráficos das duas modalidades: a escolha fica ali dentro
+    let q = $i('pg-qual'); if(visto === 'const' && tL && tR){ if(!q){ q = document.createElement('div'); q.id = 'pg-qual'; q.className = 'mod-toggle'; q.setAttribute('role', 'group'); q.setAttribute('aria-label', 'Modalidade dos gráficos'); w.append(q); } const hq = [['lift', nl], ['run', 'Corrida e cardio']].map(([m, n]) => `<button type="button" class="seg ${state.active === m ? 'on' : ''}" aria-pressed="${state.active === m}" onclick="mtProgressoQual('${m}')">${esc(n)}</button>`).join(''); if(q.__h !== hq){ q.innerHTML = hq; q.__h = hq; } } else if(q) q.remove();
     if(s.dataset.vista !== visto) s.dataset.vista = visto;
     const h = v.querySelector('h2'), n = NOME[visto] || ''; if(h.textContent !== n) h.textContent = n;
   }
   function vai(k){ visto = k; desenha(); scrollTo(0, 0); if(k !== 'ini') try{ dispatchEvent(new Event('resize')); }catch(e){} }
+  // cada assunto abre já na modalidade dele; ao sair de Progresso a modalidade volta a ser a de antes
+  let antes = null;
+  function usa(m){ if(!state.modules[m] || state.active === m) return; if(antes == null) antes = state.active; state.active = m; const v = visto; renderPerf(); visto = v; }
+  window.mtProgressoQual = m => { usa(m); desenha(); };
   window.mtProgressoAbrir = function(k){
+    if(!desk()){ if(k === 'forca') usa('lift'); else if(k === 'corrida') usa('run'); }
     const so = [...wrap().children].filter(e => e.dataset.pg === k), cd = $i('cd-entrada');   // só a porta do cardio: abre direto
     if(k === 'corrida' && !run() && cd && so.every(e => e === cd || e.id === 'perf-run-card')) return cd.click();
     try{ history.pushState({ mtPg:k }, ''); }catch(e){} vai(k);
@@ -67067,7 +67078,7 @@ html:not(.mt-desk) #scr-auth:has(#auth-form[hidden]) .ent-cena{height:max(392px,
   addEventListener('popstate', () => { if(visto !== 'ini' && !(history.state && history.state.mtPg)){ const aqui = scr() && scr().classList.contains('active'); visto = 'ini'; if(aqui) vai('ini'); } });
   // tocar na aba (ou vir de outra tela) começa pelos cartões; redesenhar a própria tela não tira a pessoa de onde está
   addEventListener('click', e => { const t = e.target.closest && e.target.closest('.tab'); if(t && visto !== 'ini'){ visto = 'ini'; setTimeout(() => { if(scr().classList.contains('active')) vai('ini'); }, 0); } }, true);
-  mtGancho('goTab', { depois(t){ if(t !== 'perf') visto = 'ini'; if(t === 'perf'){ desenha(); [60, 400].forEach(ms => setTimeout(() => { if(state.ui && state.ui.tab === 'perf' || scr().classList.contains('active')) desenha(); }, ms)); } } });
+  mtGancho('goTab', { antes(t){ if(t !== 'perf' && antes != null){ if(state.modules[antes]) state.active = antes; antes = null; } }, depois(t){ if(t !== 'perf') visto = 'ini'; if(t === 'perf'){ desenha(); [60, 400].forEach(ms => setTimeout(() => { if(state.ui && state.ui.tab === 'perf' || scr().classList.contains('active')) desenha(); }, ms)); } } });
   mtGancho('perfAplica', { depois(){ try{ desenha(); }catch(e){ console.log('progresso:', e); } } });
   // atalhos antigos que rolavam até um bloco
   const corpo0 = window.pfIrCorpo; if(typeof corpo0 === 'function') window.pfIrCorpo = function(){ if(desk()) return corpo0.apply(this, arguments); goTab('perf'); setTimeout(() => { try{ pfCorpoAtualiza(); }catch(e){} mtProgressoAbrir('corpo'); }, 120); };
@@ -67096,7 +67107,7 @@ ${Object.keys(NOME).map(k => `#scr-perf[data-vista=${k}] .wrap>:not([data-pg=${k
 .pg-dias .f i{background:var(--primary)}.pg-dias .f svg{width:18px;height:18px;fill:none;stroke:var(--on-primary,#17130a);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.pg-dias :is(.p,.h) i{background:none;border:2px solid var(--border-strong)}.pg-dias .h i{border-color:var(--primary)}
 .pg-dias small{font-size:12px;color:var(--text-dim)}.pg-dias .hoje small{color:var(--text-strong);font-weight:800}
 .pg-nums{display:flex;gap:10px;border-top:1px solid var(--border);padding-top:12px}.pg-nums span{flex:1;min-width:0}.pg-nums b,.pg-nums small{display:block}.pg-nums b{font-size:19px;color:var(--text-strong);font-variant-numeric:tabular-nums;white-space:nowrap}.pg-nums small{font-size:12.5px;color:var(--text-dim)}
-#pg-cartoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#pg-cartoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#pg-cartoes h3{grid-column:1/-1;margin:10px 2px 0;font-size:16px;font-weight:800;color:var(--text-strong)}#pg-cartoes .larga{grid-column:1/-1;min-height:92px}#scr-perf .wrap>#pg-qual{order:-55!important;margin:0 0 12px}
 html .pg-c.card{margin:0;padding:14px;min-height:112px;text-align:left;display:flex;flex-direction:column;cursor:pointer;color:var(--text);font:inherit}.pg-c:active{transform:scale(.985)}
 .pg-k{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--text-dim);margin-bottom:auto;padding-bottom:10px}.pg-k svg{flex:none;width:19px;height:19px;fill:none;stroke:var(--primary);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .pg-c>b{font-size:20px;line-height:1.2;color:var(--text-strong);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.pg-c>small{font-size:12.5px;line-height:1.35;color:var(--text-dim);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -67462,4 +67473,90 @@ if(typeof module !== 'undefined' && module.exports) module.exports = MT_VOLTA;
   // ---------- versão nova: espera o treino acabar ----------
   const pode0 = window._podeAtualizarAgora;
   if(typeof pode0 === 'function') window._podeAtualizarAgora = function(){ try{ if(q === 'treino' && !window.__mtOk) return false; const s = typeof mtSessao === 'function' && window.__mtOk && mtSessao(); if(s && Date.now() - (+s.inicio || +s.at || Date.now()) < 4 * 3600000) return false; }catch(e){} return pode0.apply(this, arguments); };
+})();
+// =====================================================================
+// 2027.6 — HISTÓRICO ÚNICO E DATA CERTA DO TREINO (02/01/2027)
+//  • Histórico mostra musculação, corrida, caminhada e bike juntos, por dia, com filtro. Não depende mais da modalidade aberta em Treinos.
+//    Só muda a lista: cada registro abre o mesmo detalhe de antes, e nada é regravado.
+//  • Treino do plano feito em outro dia: a aba Treinos diz quando foi feito, em vez de só marcar ✓ no dia previsto.
+//  • Registrar corrida: avisa que vai para a data de hoje e de que dia do plano é o treino.
+// =====================================================================
+const MT_HIST = (function(){
+  const tipo = (mk, x) => mk === 'lift' || (x && x.activity === 'forca') ? 'lift' : x.activity === 'caminhada' ? 'walk' : x.activity === 'bike' || x.activity === 'ciclismo' ? 'bike' : 'run';
+  function junta(mods){ const L = []; ['lift', 'run'].forEach(mk => (((mods || {})[mk] || {}).history || []).forEach((x, i) => { if(x && +x.at) L.push({ mk, i, x, t:tipo(mk, x) }); })); return L.sort((a, b) => b.x.at - a.x.at); }
+  const filtra = (L, f) => f === 'lift' ? L.filter(e => e.t === 'lift') : f === 'run' ? L.filter(e => e.t !== 'lift') : L;
+  const km = v => (Math.round((+v || 0) * 100) / 100).toLocaleString('pt-BR', { maximumFractionDigits:2 });
+  return { tipo, junta, filtra, km };
+})();
+if(typeof module !== 'undefined' && module.exports) module.exports = MT_HIST;
+
+(function(){
+  if(typeof window === 'undefined' || typeof document === 'undefined' || typeof mtGancho !== 'function') return;
+  const $i = id => document.getElementById(id), esc = t => mtEsc(String(t == null ? '' : t)), d0 = t => new Date(t).setHours(0, 0, 0, 0), POR = 12;
+  const D = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'], DL = ['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+  const liso = s => String(s || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s{2,}/g, ' ').trim();
+  if(typeof window.mtFmtKm === 'function') window.mtFmtKm = MT_HIST.km;   // a distância aparece igual em todo lugar (antes, 6,37 virava 6,4 em algumas telas)
+  const nomeL = () => ({ calistenia:'Calistenia', hibrido:'Musculação' })[typeof modalidadeAtual === 'function' ? modalidadeAtual() : ''] || 'Musculação';
+  const TIPO = { run:'Corrida', walk:'Caminhada', bike:'Bike' };
+  let filtro = 'tudo', pag = 0, antes = null;
+
+  function rotulo(t){ const n = Math.round((d0(Date.now()) - d0(t)) / 864e5), q = new Date(t), dm = q.toLocaleDateString('pt-BR', Object.assign({ day:'2-digit', month:'2-digit' }, q.getFullYear() !== new Date().getFullYear() && n > 60 ? { year:'numeric' } : {})); return n === 0 ? 'Hoje' : n === 1 ? 'Ontem, ' + dm : D[q.getDay()].replace(/^./, c => c.toUpperCase()) + ', ' + dm; }
+  function cartao(e){
+    const x = e.x, km = +x.distance > 0, min = +x.duration || 0, n = (x.exercisesDone || []).length, P = [min ? fmtDur(min, e.t === 'lift') : '', km ? MT_HIST.km(x.distance) + ' km' : '', e.t !== 'lift' && x.pace ? liso(x.pace).replace(/(\d)\.(\d)/, '$1,$2') : '', e.t === 'lift' && n ? n + (n === 1 ? ' exercício' : ' exercícios') : '', +x.rpe ? 'esforço ' + x.rpe + '/10' : '', x.parcial ? 'parcial' : ''].filter(Boolean);
+    const nome = liso(x.name).replace(/\s*[—-]\s*[\d.,]+ ?(?:km|min|h).*$/i, '') || TIPO[e.t] || nomeL(), tp = e.t === 'lift' ? (x.cali ? 'Calistenia' : nomeL()) : TIPO[e.t];
+    const ruim = e.mk === 'run' && typeof mtAtvInvalida === 'function' && mtAtvInvalida(x);
+    return `<button type="button" class="hu-l ${e.t}" onclick="mtHistAbre('${e.mk}',${+x.at},${e.i})"><i class="si-m ${e.t} feito">${_siIco(e.t, !!x.cali)}</i><span>${nome === tp && !x.imp ? '' : `<small>${nome === tp ? '' : esc(tp)}${x.imp ? (nome === tp ? 'Do relógio' : ' · do relógio') : ''}</small>`}<b>${esc(nome)}</b><span>${esc(P.join(' · '))}</span>${ruim ? '<em>Confira: ritmo impossível, não conta para recordes</em>' : ''}</span><u aria-hidden="true">›</u></button>`;
+  }
+  function lista(){
+    const box = $i('history-list'); if(!box || !state.modules) return; const T = MT_HIST.junta(state.modules), temL = T.some(e => e.t === 'lift'), temR = T.some(e => e.t !== 'lift'), dois = temL && temR; if(!dois) filtro = 'tudo';
+    const L = MT_HIST.filtra(T, filtro), np = Math.max(1, Math.ceil(L.length / POR)); pag = Math.max(0, Math.min(pag, np - 1)); const V = L.slice(pag * POR, pag * POR + POR);
+    let f = $i('hu-filtro'); if(dois){ if(!f){ f = document.createElement('div'); f.id = 'hu-filtro'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', 'Mostrar'); } f.innerHTML = [['tudo', 'Tudo'], ['lift', nomeL()], ['run', 'Corrida e cardio']].map(([k, n]) => `<button type="button" aria-pressed="${filtro === k}" onclick="mtHistFiltro('${k}')">${esc(n)}</button>`).join(''); const g = document.querySelector('#scr-history .stat-grid'); if(g && g.previousElementSibling !== f) g.before(f); } else if(f) f.remove();
+    const poe = (id, v) => { const e = $i(id); if(e && e.textContent !== v) e.textContent = v; }, h = L.reduce((s, e) => s + (+e.x.duration || 0), 0) / 60;
+    poe('h-count', String(L.length)); poe('h-lbl1', L.length === 1 ? 'Treino' : 'Treinos');
+    if(filtro === 'run'){ poe('h-total', L.reduce((s, e) => s + (+e.x.distance || 0), 0).toLocaleString('pt-BR', { maximumFractionDigits:1 }) + ' km'); poe('h-lbl3', 'Percorridos'); } else { poe('h-total', (h < 10 ? h.toLocaleString('pt-BR', { maximumFractionDigits:1 }) : Math.round(h)) + 'h'); poe('h-lbl3', 'Treinando'); }
+    const ico = (id, k) => { const e = $i(id); if(e && e.dataset.hu !== k){ e.dataset.hu = k; e.innerHTML = _icoHtml(k); } }; ico('h-icon', filtro === 'run' ? 'run' : 'dumbbell'); ico('h-icon3', 'clock');
+    const v0 = $i('history-empty'); if(v0) v0.style.display = L.length ? 'none' : '';
+    const evo = $i('hist-evo'); if(evo) evo.classList.toggle('hu-fora', filtro === 'tudo' && dois);
+    let ig = $i('integ-hist'); const quer = !!state.modules.run && filtro !== 'lift'; if(!quer){ if(ig) ig.remove(); } else if(!ig) box.insertAdjacentHTML('beforebegin', `<button type="button" class="card integ-hist" id="integ-hist" onclick="openIntegracoes()"><span class="ii-ico">⌚</span><span class="ii-tx"><b>Importar do relógio ou de outro app</b><small>Arquivos GPX, TCX e FIT</small></span><span class="ii-seta">›</span></button>`);
+    const r0 = $i('g32-rep'), nr = quer ? MT32G.repetidas(state.modules.run.history || []).length : 0; if(r0) r0.remove(); if(nr) box.insertAdjacentHTML('beforebegin', `<button type="button" id="g32-rep" class="card g32-rep" onclick="mt32Repetida()"><span><b>${nr === 1 ? 'Uma atividade parece repetida' : nr + ' atividades parecem repetidas'}</b><small>Contam em dobro na distância e no tempo.</small></span><b>Revisar</b></button>`);
+    let dia = 0, out = ''; V.forEach(e => { const d = d0(e.x.at); if(d !== dia){ out += `${dia ? '</div>' : ''}<h3 class="hu-d">${rotulo(d)}</h3><div class="hu-g">`; dia = d; } out += cartao(e); }); if(V.length) out += '</div>';
+    if(np > 1) out += `<nav class="hist-pag" aria-label="Páginas do histórico"><div class="hp-linha"><button type="button" class="hp-seta" ${pag ? '' : 'disabled'} aria-label="Mais recentes" onclick="mtHistPag(${pag - 1})">‹</button>${histPaginasCompactas(pag + 1, np).map(n => n === '…' ? '<span class="hp-ret" aria-hidden="true">…</span>' : `<button type="button" class="hp-n ${n === pag + 1 ? 'on' : ''}" ${n === pag + 1 ? 'aria-current="page"' : ''} aria-label="Página ${n}" onclick="mtHistPag(${n - 1})">${n}</button>`).join('')}<button type="button" class="hp-seta" ${pag < np - 1 ? '' : 'disabled'} aria-label="Mais antigos" onclick="mtHistPag(${pag + 1})">›</button></div></nav>`;
+    box.innerHTML = out;
+  }
+  const L = () => { try{ lista(); }catch(e){ console.log('histórico único:', e); } };
+  // o gráfico (computador) e o PDF seguem a modalidade filtrada; ao sair, volta a que estava aberta em Treinos
+  function usa(mk){ if(!state.modules[mk] || state.active === mk) return false; if(antes == null) antes = state.active; state.active = mk; return true; }
+  window.mtHistFiltro = k => { filtro = k; pag = 0; if(k === 'tudo' || !usa(k)) L(); else renderHistory(); };
+  window.mtHistPag = p => { pag = p; L(); const e = $i('hu-filtro') || $i('history-list'); if(e) scrollTo({ top:Math.max(0, e.getBoundingClientRect().top + scrollY - 12) }); };
+  window.mtHistAbre = (mk, at, i) => { const H = state.modules[mk].history || []; if(!H[i] || +H[i].at !== at) i = H.findIndex(x => x && +x.at === at); if(i < 0) return L(); usa(mk); openHistoryEntry(i); };
+  mtGancho('renderHistory', { depois:L });
+  mtGancho('goTab', { antes(t){ if(t !== 'history'){ if(antes != null && state.modules[antes]) state.active = antes; antes = null; filtro = 'tudo'; pag = 0; } }, depois(t){ if(t === 'history') setTimeout(L, 0); } });
+
+  // ---------- Treinos: quando o treino foi feito ----------
+  const dataPrevista = (mk, w) => typeof mtDataTreino === 'function' ? mtDataTreino(mk, w) : 0;
+  function fora(mk, w){ try{ const e = entradaConcluidaSemana(w, mk); return e && e.at && dataPrevista(mk, w) && d0(e.at) !== d0(dataPrevista(mk, w)) ? e : null; }catch(x){ return null; } }
+  const quando = t => { const n = Math.round((d0(Date.now()) - d0(t)) / 864e5); return n === 0 ? 'hoje' : n === 1 ? 'ontem' : D[new Date(t).getDay()]; };
+  function dias(){ try{
+    const mk = state.active, ws = ((state.modules[mk] || {}).plan || {}).workouts || [], C = [...document.querySelectorAll('#sessions-chips .dia-chip')]; if(C.length !== ws.length) return;
+    C.forEach((c, i) => { const e = fora(mk, ws[i]); let q = c.querySelector('.dc-q'); c.classList.toggle('dc-fora', !!e); if(!e){ if(q) q.remove(); return; } const t = 'feito ' + quando(e.at).slice(0, 5).replace(/^(segun|terça|quart|quint|sexta|sábad|domin)$/, m => m.slice(0, 3)); if(!q){ q = document.createElement('span'); q.className = 'dc-q'; c.appendChild(q); } if(q.textContent !== t) q.textContent = t; const a = c.title.replace(/ \(feito[^)]*\)/, '') + ` (feito ${quando(e.at)})`; c.title = a; c.setAttribute('aria-label', a); });
+    const on = C.findIndex(c => c.classList.contains('on')), w = on >= 0 ? ws[on] : currentSelectedWorkout(state.modules[mk]), e = w && fora(mk, w), hero = document.querySelector('#session-detail-slot .detail-hero'); let n = $i('hu-feito'); if(!e || !hero){ if(n) n.remove(); return; }
+    if(!n){ n = document.createElement('div'); n.id = 'hu-feito'; } n.innerHTML = `<b>Feito ${quando(e.at)}, ${new Date(e.at).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}</b><small>Este treino estava previsto para ${DL[w.dayIdx]}. No histórico ele fica no dia em que você fez.</small>`; if(hero.lastElementChild !== n) hero.appendChild(n);
+  }catch(x){ console.log('dia em que foi feito:', x); } }
+  const d2 = () => { dias(); setTimeout(dias, 60); };
+  mtGancho('renderSessions', { depois:d2 }); mtGancho('selectSession', { depois:d2 }); mtGancho('goTab', { depois(t){ if(t === 'sessions') d2(); } });
+
+  // ---------- registrar corrida: em que data vai ficar ----------
+  mtGancho('openRunLog', { depois(dia){ try{
+    const m = $i('modal-inner'), h = m && m.querySelector('h3'); if(!h || !$i('rl-h') || $i('hu-data')) return; const n = +dia, hj = new Date().getDay() || 7, tx = `Vai ser salvo com a data de hoje, ${D[hj % 7]}, ${new Date().toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}.` + (n >= 1 && n <= 7 && n !== hj ? ` É o treino que estava previsto para ${DL[n]}.` : '');
+    const p = h.nextElementSibling && h.parentNode.querySelector('.field'); (p || h).insertAdjacentHTML(p ? 'beforebegin' : 'afterend', `<p id="hu-data">${esc(tx)}</p>`);
+  }catch(e){ console.log('data do registro:', e); } } });
+
+  const st = document.createElement('style'); st.id = 'rc3704a'; st.textContent = `
+#hu-filtro{display:flex;gap:8px;margin:0 0 12px}#hu-filtro button{flex:1 1 auto;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:13px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer}#hu-filtro button[aria-pressed=true]{background:var(--cheio,var(--primary));border-color:transparent;color:var(--on-primary,#17130a)}
+.hu-d{margin:18px 2px 8px;font-size:14px;font-weight:800;color:var(--text-dim)}.hu-g{border:1px solid var(--border);border-radius:18px;background:var(--surface);overflow:hidden}
+.hu-l{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:11px 14px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}.hu-l+.hu-l{border-top:1px solid var(--border)}.hu-l>span{flex:1;min-width:0}.hu-l>span>*{display:block}.hu-l small{font-size:12.5px;color:var(--text-dim)}.hu-l b{font-size:15.5px;line-height:1.25;color:var(--text-strong);overflow-wrap:anywhere}.hu-l span span{margin-top:2px;font-size:13.5px;font-variant-numeric:tabular-nums}.hu-l em{font-style:normal;font-size:12.5px;color:var(--danger)}.hu-l>u{text-decoration:none;font-size:20px;color:var(--text-dim)}.hu-l>.si-m{flex:none;width:38px;height:38px}.hu-l>.si-m svg{width:21px;height:21px}
+#hist-evo.hu-fora{display:none!important}
+#sessions-chips .dc-q{font-size:11.5px;font-weight:700;line-height:1.1;color:var(--primary-2)}#sessions-chips .dia-chip.on .dc-q{color:var(--on-primary,#fff)}
+#hu-feito{margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--border-strong)}#hu-feito b,#hu-feito small{display:block}#hu-feito b{font-size:15.5px;color:var(--text-strong)}#hu-feito small{margin-top:2px;font-size:13px;line-height:1.45;color:var(--text-dim)}
+#hu-data{margin:0 0 12px;font-size:13.5px;line-height:1.45;color:var(--text)}`; document.head.appendChild(st);
 })();

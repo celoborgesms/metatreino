@@ -62,9 +62,10 @@
   function humor(E){ if(R.hasAttribute('data-foco')) return 'noite'; const c = E.clima; if(E.hora === 'noite') return 'noite'; if(E.chuva) return 'chuva'; if(c === 'nevoa') return 'neblina'; return E.hora; }
   // o número pintado na pista é o do treino de hoje: distância; sem distância, os minutos; vale para corrida, caminhada e bicicleta, cada uma na sua pista; só musculação, nada
   function numero(reusar){
-    try{ if(!reusar) vista(); if(!hoje || hoje.m === 'lift') return ''; let km = +hoje.km || 0, min = +hoje.min || 0;
+    try{ if(!reusar) vista(); if(!hoje || hoje.m === 'lift') return ''; if(hoje.st !== 'feito'){ const f = (mtSemanaIntegrada().dias.find(x => x.hoje) || { itens:[] }).itens.filter(i => i.st === 'feito' && i.m === hoje.m).pop(); if(f) hoje = f; }   // já correu hoje (mesmo sendo o treino de outro dia): vale o que foi feito, não o previsto
+      let km = +hoje.km || 0, min = +hoje.min || 0;
       if(hoje.st !== 'feito'){ const w = ((state.modules.run.plan || {}).workouts || []).find(x => x.dayIdx === ((new Date().getDay() + 6) % 7) + 1); km = w && +w.targetKm || 0; min = w && +w.duration || min; }
-      return km ? (km >= 10 ? Math.round(km) : Math.round(km*10)/10).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
+      return km ? (Math.round(km*100)/100).toLocaleString('pt-BR') + ' KM' : min ? Math.round(min) + ' MIN' : ''; }catch(e){ return ''; }
   }
   // quatro cantos do chão → transformação do texto (fica parado: não pesa na animação)
   function pista(Q, txt, m){ if(!Q || !txt) return ''; const w = 300, a = 96, k = parseFloat(R.style.getPropertyValue('--u')) || .4, P = Q.map(c => [c[0] - Q[0][0], c[1] - Q[0][1]]), [p, q, r, s] = P;
